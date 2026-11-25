@@ -52,9 +52,11 @@ func run() int {
 		options      alps.Options
 		configFile   string
 		printVersion bool
+		pledgeMode   string
 	)
 	flag.StringVar(&configFile, "config", "", "path to TOML configuration file")
 	flag.BoolVar(&printVersion, "version", false, "print version information and exit")
+	flag.StringVar(&pledgeMode, "pledge", "", "OpenBSD only: enforce or test, to pledge(2) and unveil(2) before serving")
 
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "usage: alps -config <path-to-config.toml>\n")
@@ -268,6 +270,18 @@ func run() int {
 	// An event stream lasts until the page goes, and the shutdown below
 	// would wait out its deadline for them.
 	httpServer.RegisterOnShutdown(safego.Func("ending the event streams", safego.Log(logger.Slog()), s.EndEventStreams))
+
+	if pledgeMode != "" {
+		if err := restrictProcess(pledgeMode, os.TempDir(), config.Logging.Output); err != nil {
+			logger.Errorf("pledge: %v", err)
+			return 1
+		}
+		logger.Infof("pledge: %s mode, pledge and unveil in effect", pledgeMode)
+		if pledgeMode == "selftest" {
+			pledgeSelfTest(logger.Infof)
+			return 1
+		}
+	}
 
 	listenerErrors := make(chan error, 1)
 	go func() {
