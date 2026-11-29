@@ -833,6 +833,15 @@ server = "smtps://smtp.migadu.com:465"
 # It also applies to every SMTP server a multi backend names.
 # insecure = false
 
+# A TLS client certificate for a server that asks for one (default: none).
+# PEM files, set both or neither, as for [provider.imap]. ALPS presents it on
+# smtps:// and STARTTLS alike, and still authenticates with the user's
+# password. It goes to this server alone: a multi backend that names another
+# SMTP server is sent none. A plaintext connection with a certificate stops
+# startup. The files are read once, at startup.
+# client_cert_file = "/etc/alps/smtp-client.crt"
+# client_key_file = "/etc/alps/smtp-client.key"
+
 
 # Plugin Configuration
 # Each plugin can have its own section with enabled flag and settings.

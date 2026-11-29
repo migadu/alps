@@ -15,20 +15,35 @@ func (s *Server) dialSMTP(username string) (*smtp.Client, error) {
 	return s.dialSMTPWithTimeout(username, s.Options.SMTPTimeout)
 }
 
-func (s *Server) dialSMTPWithTimeout(username string, timeout time.Duration) (*smtp.Client, error) {
-	host, useTLS, insecure := s.smtp.host, s.smtp.tls, s.smtp.insecure
+// smtpTarget is the submission server for username: where to dial, its
+// transport, and the TLS configuration that presents a client certificate
+// (nil for none).
+func (s *Server) smtpTarget(username string) (host string, useTLS, insecure bool, clientTLS *tls.Config, err error) {
+	host, useTLS, insecure = s.smtp.host, s.smtp.tls, s.smtp.insecure
+	clientTLS = s.smtp.clientTLS
 
 	// A provider that routes the mail store per domain may route submission
 	// the same way. An empty answer means it has no opinion for this login,
 	// and the globally configured server stands.
 	if raw := s.ServiceURLFor(provider.ServiceSMTP, username); raw != "" {
-		{
-			h, t, i, err := parseSMTPURL(raw, s.Options.SMTP.Insecure)
-			if err != nil {
-				return nil, fmt.Errorf("provider named an unusable SMTP server for %q: %v", username, err)
-			}
-			host, useTLS, insecure = h, t, i
+		h, t, i, err := parseSMTPURL(raw, s.Options.SMTP.Insecure)
+		if err != nil {
+			return "", false, false, nil, fmt.Errorf("provider named an unusable SMTP server for %q: %v", username, err)
 		}
+		// The [smtp] certificate is for the [smtp] server: another server a
+		// backend names is sent none.
+		if h != s.smtp.host {
+			clientTLS = nil
+		}
+		host, useTLS, insecure = h, t, i
+	}
+	return host, useTLS, insecure, clientTLS, nil
+}
+
+func (s *Server) dialSMTPWithTimeout(username string, timeout time.Duration) (*smtp.Client, error) {
+	host, useTLS, insecure, clientTLS, err := s.smtpTarget(username)
+	if err != nil {
+		return nil, err
 	}
 
 	if host == "" {
@@ -49,7 +64,6 @@ func (s *Server) dialSMTPWithTimeout(username string, timeout time.Duration) (*s
 	}
 
 	var c *smtp.Client
-	var err error
 	if useTLS {
 		serverName, _, splitErr := net.SplitHostPort(host)
 		if splitErr != nil {
@@ -57,7 +71,7 @@ func (s *Server) dialSMTPWithTimeout(username string, timeout time.Duration) (*s
 		}
 		// Include both the TCP connection and TLS handshake in the configured
 		// timeout, rather than the SMTP package's fixed dialer timeout.
-		conn, dialErr := tls.DialWithDialer(&net.Dialer{Timeout: dialTimeout}, "tcp", host, &tls.Config{ServerName: serverName})
+		conn, dialErr := tls.DialWithDialer(&net.Dialer{Timeout: dialTimeout}, "tcp", host, smtpTLSConfig(serverName, clientTLS))
 		err = dialErr
 		if err != nil {
 			return nil, fmt.Errorf("failed to connect to SMTPS server: %w", err)
@@ -80,7 +94,7 @@ func (s *Server) dialSMTPWithTimeout(username string, timeout time.Duration) (*s
 		if timeout > 0 {
 			timer = time.AfterFunc(timeout, func() { conn.Close(); close(expired) })
 		}
-		c, err = smtp.NewClientStartTLS(conn, &tls.Config{ServerName: serverName})
+		c, err = smtp.NewClientStartTLS(conn, smtpTLSConfig(serverName, clientTLS))
 		if timer != nil && !timer.Stop() {
 			<-expired
 			if c != nil {
@@ -109,6 +123,18 @@ func (s *Server) dialSMTPWithTimeout(username string, timeout time.Duration) (*s
 	}
 
 	return c, err
+}
+
+// smtpTLSConfig verifies the server's certificate against serverName and the
+// system roots, and presents the client certificate of clientTLS when it
+// holds one.
+func smtpTLSConfig(serverName string, clientTLS *tls.Config) *tls.Config {
+	if clientTLS == nil {
+		return &tls.Config{ServerName: serverName}
+	}
+	config := clientTLS.Clone()
+	config.ServerName = serverName
+	return config
 }
 
 // smtpMessageSizeLimit makes a short, cached capability probe. It authenticates

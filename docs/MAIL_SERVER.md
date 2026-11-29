@@ -42,9 +42,9 @@ Each session keeps its own IMAP connection, and by default opens a second one fo
 
 ### Client Certificates
 
-A server can ask for a TLS client certificate during the handshake. With `[provider.imap] client_cert_file` and `client_key_file` set, ALPS presents that certificate whenever the server asks, on `imaps://` and on `imap://` after STARTTLS, even where it does not match the CAs the server lists as acceptable: the server decides. Without them, it presents none.
+A server can ask for a TLS client certificate during the handshake. With `[provider.imap] client_cert_file` and `client_key_file` set, ALPS presents that certificate whenever the server asks, on `imaps://` and on `imap://` after STARTTLS, even where it does not match the CAs the server lists as acceptable: the server decides. Without them, it presents none. The same keys in `[smtp]` do this for submission (see [section 6](#6-smtp-submission)).
 
-The certificate is presented in addition to the password, not in its place: ALPS still signs in with `LOGIN` and the user's password, and does not use SASL `EXTERNAL`. So the server must accept a certificate together with a password login. It identifies the ALPS installation, not the user: every session presents the same certificate. This lets a server take password logins only from the machines that hold it, such as the ALPS nodes. On a cluster, every node needs the files.
+The certificate is presented in addition to the password, not in its place: ALPS still signs in with `LOGIN` (and `AUTH PLAIN` for SMTP) and the user's password, and does not use SASL `EXTERNAL`. So the server must accept a certificate together with a password login. It identifies the ALPS installation, not the user: every session presents the same certificate. This lets a server take password logins only from the machines that hold it, such as the ALPS nodes. On a cluster, every node needs the files.
 
 A server that refuses the certificate, or requires one when none is configured, fails the handshake. The sign-in then gets the 503 of a lost connection, and ALPS logs `sign-in failed` with the TLS error. A `multi` backend presents only the certificate it names itself, and the servers that `template` and `autodiscover` find are never sent one (see [CONFIGURATION.md](CONFIGURATION.md#providermulti)).
 
@@ -177,6 +177,8 @@ See [SEARCH.md](SEARCH.md#when-the-mail-server-limits-searches) for what the use
 | `smtp+insecure://` | Plaintext, no TLS | 587 |
 
 These ports apply to any host written without a port, a bracketed IPv6 address included. `[smtp] insecure = true` makes `smtp://` plaintext, including the `smtp://` URLs that `multi` names per domain. It does not relax certificate checks, and it never changes `smtps://`. TLS certificates are checked against the host's system roots. Over plaintext, the user's password crosses the network unencrypted.
+
+`[smtp] client_cert_file` and `client_key_file` name a TLS client certificate that ALPS presents whenever the submission server asks for one, before `AUTH PLAIN`, as for IMAP (see [Client Certificates](#client-certificates)). A server that refuses it fails the send as a failed connection, which is tried again (below). The certificate goes to `[smtp] server` alone: a `multi` backend's `smtp` that names another host or port is sent none.
 
 ALPS keeps no SMTP connection open. For each send it:
 
