@@ -21,7 +21,7 @@ require (
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/memberlist v0.7.0
-	github.com/migadu/go-imap v1.2.10
+	github.com/migadu/go-imap v1.4.0
 	github.com/migadu/go-webdav v1.0.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.59.0
@@ -70,6 +70,6 @@ require (
 	rsc.io/binaryregexp v0.2.0 // indirect
 )
 
-replace github.com/emersion/go-smtp => github.com/migadu/go-smtp v0.24.0-migadu.2
+replace github.com/emersion/go-smtp => github.com/migadu/go-smtp v1.0.0
 
 replace github.com/emersion/go-message => github.com/migadu/go-message v0.19.0

@@ -56,6 +56,11 @@ func smtpRefusalSession(t *testing.T, failure string, quietQuit bool) (*Session,
 				io.WriteString(conn, "250-fixture\r\n250 AUTH PLAIN\r\n")
 			case "AUTH":
 				io.WriteString(conn, "235 authenticated\r\n")
+			case "*":
+				// go-smtp cancels a failed AUTH with "*" expecting 501;
+				// replying 250 looks desynchronized and makes Quit abort
+				// without sending QUIT.
+				io.WriteString(conn, "501 cancelled\r\n")
 			default:
 				io.WriteString(conn, "250 accepted\r\n")
 			}
