@@ -59,10 +59,18 @@ func TestSMTPStartTLSFailureReleasesSocket(t *testing.T) {
 			return
 		}
 		defer conn.Close()
+		reader := bufio.NewReader(conn)
 		fmt.Fprint(conn, "554 unavailable\r\n")
 		conn.SetReadDeadline(time.Now().Add(time.Second))
-		var byte [1]byte
-		_, err = conn.Read(byte[:])
+		// RFC 5321 section 3.1 leaves a 554 greeting waiting for QUIT, which
+		// go-smtp sends before closing the socket.
+		if line, err := reader.ReadString('\n'); err != nil {
+			closed <- err
+			return
+		} else if strings.HasPrefix(line, "QUIT") {
+			fmt.Fprint(conn, "221 bye\r\n")
+		}
+		_, err = reader.ReadByte()
 		closed <- err
 	}()
 	s := &Server{Options: &Options{SMTPTimeout: 2 * time.Second}}
