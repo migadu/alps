@@ -40,6 +40,14 @@ Only the plain `NO` counts as a failed attempt for the username in ALPS's own si
 
 Each session keeps its own IMAP connection, and by default opens a second one for background work when it first has some, closing it once it has gone unused for a minute. With `push_new_mail` on, that second connection stays open while a mail page is open. While a command the session gave up on is still running, the session can hold a third for a moment. Every connection comes from ALPS's own address, so the server's per-user and per-address connection limits must leave room for them. See [SESSIONS.md](SESSIONS.md#the-session-architecture), and `background_connection` and `push_new_mail` in [CONFIGURATION.md](CONFIGURATION.md#12-session-limits).
 
+### Client Certificates
+
+A server can ask for a TLS client certificate during the handshake. With `[provider.imap] client_cert_file` and `client_key_file` set, ALPS presents that certificate whenever the server asks, on `imaps://` and on `imap://` after STARTTLS, even where it does not match the CAs the server lists as acceptable: the server decides. Without them, it presents none.
+
+The certificate is presented in addition to the password, not in its place: ALPS still signs in with `LOGIN` and the user's password, and does not use SASL `EXTERNAL`. So the server must accept a certificate together with a password login. It identifies the ALPS installation, not the user: every session presents the same certificate. This lets a server take password logins only from the machines that hold it, such as the ALPS nodes. On a cluster, every node needs the files.
+
+A server that refuses the certificate, or requires one when none is configured, fails the handshake. The sign-in then gets the 503 of a lost connection, and ALPS logs `sign-in failed` with the TLS error. A `multi` backend presents only the certificate it names itself, and the servers that `template` and `autodiscover` find are never sent one (see [CONFIGURATION.md](CONFIGURATION.md#providermulti)).
+
 ---
 
 ## 2. METADATA: Where ALPS Keeps Its Records

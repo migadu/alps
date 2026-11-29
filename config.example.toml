@@ -674,6 +674,16 @@ server = "imaps://imap.migadu.com:993"
 # alike.
 # insecure = false
 
+# A TLS client certificate for a server that asks for one (default: none).
+# PEM files: the certificate, with any intermediates after it, and its private
+# key. Set both or neither. ALPS presents it on imaps:// and STARTTLS alike,
+# and the user still signs in with their password: the certificate identifies
+# this installation, not the user. A plaintext connection (imap+insecure://,
+# or insecure = true) with a certificate stops startup. The files are read
+# once, at startup, so a renewed certificate takes effect after a restart.
+# client_cert_file = "/etc/alps/imap-client.crt"
+# client_key_file = "/etc/alps/imap-client.key"
+
 # Log the IMAP protocol exchange for this provider (default: false), through
 # [logging] at debug level, so only with level = "debug" there.
 # OR-ed with [server] debug. Dumps message content, so keep it off in production.
@@ -761,6 +771,9 @@ server = "imaps://imap.migadu.com:993"
 # global setting, so a backend never inherits an endpoint from another one.
 # Each endpoint a backend names is checked at startup by the rules of its
 # global setting, and one that cannot be used stops startup.
+# An imap backend takes the keys of [provider.imap], client_cert_file and
+# client_key_file included, and presents only the certificate it names. The
+# servers that template and autodiscover find are never sent one.
 # Logins routed by template or autodiscover, and every domain that falls
 # through to the default, use the smtp, carddav, caldav, managesieve and
 # password settings of [provider.multi.default]. Where the default names none,
