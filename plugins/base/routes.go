@@ -4553,6 +4553,9 @@ type UIPreferences struct {
 	ShowSenderAvatars  *bool    `json:"showSenderAvatars,omitempty"`
 	KeyboardShortcuts  *bool    `json:"keyboardShortcuts,omitempty"`
 	CustomMailboxOrder []string `json:"customMailboxOrder,omitempty"`
+	// CalendarOrder is ALPS's sidebar order when the CalDAV server cannot
+	// store it. A server that can store it is the source of the order.
+	CalendarOrder []string `json:"calendarOrder,omitempty"`
 
 	// UnsubscribedFolders names the folders the user unsubscribed from in
 	// alps, oldest first. The sidebar puts such a folder behind its More row
@@ -4949,6 +4952,9 @@ func handleSettings(ctx *alps.Context) error {
 				}
 				if req.UI.CustomMailboxOrder != nil {
 					settings.UI.CustomMailboxOrder = req.UI.CustomMailboxOrder
+				}
+				if req.UI.CalendarOrder != nil {
+					settings.UI.CalendarOrder = req.UI.CalendarOrder
 				}
 				// An empty list is a list: the last folder subscribed to again.
 				if req.UI.UnsubscribedFolders != nil {
