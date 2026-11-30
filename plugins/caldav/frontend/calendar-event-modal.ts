@@ -2,7 +2,7 @@ import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { addressOfPerson, calendarService, isAllDayEvent, meetingWebHref, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
+import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, isAllDayEvent, meetingWebHref, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import type { EventData, CalendarData } from './calendar-service';
@@ -38,6 +38,7 @@ export class CalendarEventModal extends LitElement {
     @state() summary = '';
     @state() location = '';
     @state() conferenceLink = '';
+    @state() classification = '';
     @state() calendarPath = '';
     @state() description = '';
     @state() startDate = '';
@@ -108,6 +109,7 @@ export class CalendarEventModal extends LitElement {
             this.askNotify = false;
             this.attendees = (this.event?.attendees ?? []).map(addressOfPerson);
             this.conferenceLink = this.event?.conferenceLink ?? '';
+            this.classification = this.event?.classification ?? '';
             if (this.event) {
                 this.summary = this.event.summary || '';
                 this.location = this.event.location || '';
@@ -304,6 +306,7 @@ export class CalendarEventModal extends LitElement {
                 conferenceLink: this.othersMeeting || link === (this.event?.conferenceLink ?? '')
                     ? undefined
                     : link ? meetingWebHref(link) : '',
+                classification: this.classification === (this.event?.classification ?? '') ? undefined : this.classification,
                 description: this.description,
                 start: startISO,
                 end: endISO,
@@ -361,6 +364,14 @@ export class CalendarEventModal extends LitElement {
             guest.email.toLowerCase(),
             this.i18nStore?.t(`invitations.statuses.${statusKey(guest.status)}`) ?? '',
         ]));
+
+        const classifications = Array.from(EVENT_CLASSIFICATIONS, ([value, key]) => ({
+            value, label: this.i18nStore?.t(key) ?? key,
+        }));
+        const originalClass = this.event?.classification;
+        if (originalClass && !EVENT_CLASSIFICATIONS.has(originalClass)) {
+            classifications.push({ value: originalClass, label: originalClass });
+        }
 
         return html`
             <ui-modal 
@@ -525,6 +536,17 @@ export class CalendarEventModal extends LitElement {
                         @input=${(e: any) => this.description = e.target.value}
                         placeholder=${this.i18nStore?.t('calendar.addDescription')}
                     ></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="event-classification">${this.i18nStore?.t('calendar.classification')}</label>
+                    <alps-select
+                        id="event-classification"
+                        label=${this.i18nStore?.t('calendar.classification')}
+                        .value=${this.classification}
+                        .options=${classifications}
+                        @change=${(e: Event) => this.classification = (e.target as HTMLSelectElement).value}
+                    ></alps-select>
                 </div>
 
                 <div slot="actions">

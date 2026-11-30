@@ -45,6 +45,13 @@ export default {
         joinMeeting: '加入会议',
         eventLink: '日程链接',
         invalidMeetingLink: '请输入以 {http} 或 {https} 开头的会议链接。',
+        classification: '日程分类',
+        classificationOptions: {
+            default: '默认',
+            public: '公开',
+            private: '私人',
+            confidential: '机密',
+        },
         notes: '备注',
         editEvent: '编辑活动',
         deleteEvent: '删除活动',

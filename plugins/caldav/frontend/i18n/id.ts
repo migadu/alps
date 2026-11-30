@@ -95,6 +95,13 @@ export default {
     joinMeeting: 'Gabung ke rapat',
     eventLink: 'Tautan acara',
     invalidMeetingLink: 'Masukkan tautan rapat yang diawali dengan {http} atau {https}.',
+    classification: 'Klasifikasi acara',
+    classificationOptions: {
+        default: 'Bawaan',
+        public: 'Publik',
+        private: 'Pribadi',
+        confidential: 'Rahasia',
+    },
     notes: 'Catatan',
     editEvent: 'Edit Acara',
     deleteEvent: 'Hapus Acara',

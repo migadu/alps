@@ -45,6 +45,13 @@ export default {
         joinMeeting: 'Deltag i mødet',
         eventLink: 'Begivenhedslink',
         invalidMeetingLink: 'Indtast et mødelink, der starter med {http} eller {https}.',
+        classification: 'Begivenhedsklassifikation',
+        classificationOptions: {
+            default: 'Standard',
+            public: 'Offentlig',
+            private: 'Privat',
+            confidential: 'Fortrolig',
+        },
         notes: 'Noter',
         editEvent: 'Rediger begivenhed',
         deleteEvent: 'Slet begivenhed',

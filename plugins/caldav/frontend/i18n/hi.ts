@@ -95,6 +95,13 @@ export default {
     joinMeeting: 'मीटिंग में शामिल हों',
     eventLink: 'इवेंट का लिंक',
     invalidMeetingLink: 'मीटिंग का ऐसा लिंक डालें जो {http} या {https} से शुरू हो।',
+    classification: 'इवेंट का वर्गीकरण',
+    classificationOptions: {
+        default: 'डिफ़ॉल्ट',
+        public: 'सार्वजनिक',
+        private: 'निजी',
+        confidential: 'गोपनीय',
+    },
     notes: 'नोट',
     editEvent: 'इवेंट बदलें',
     deleteEvent: 'इवेंट हटाएँ',

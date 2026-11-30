@@ -45,6 +45,13 @@ export default {
         joinMeeting: 'Unirse a la reunión',
         eventLink: 'Enlace del evento',
         invalidMeetingLink: 'Introduce un enlace de reunión que empiece por {http} o {https}.',
+        classification: 'Clasificación del evento',
+        classificationOptions: {
+            default: 'Predeterminada',
+            public: 'Pública',
+            private: 'Privada',
+            confidential: 'Confidencial',
+        },
         notes: 'Notas',
         editEvent: 'Editar evento',
         deleteEvent: 'Eliminar evento',

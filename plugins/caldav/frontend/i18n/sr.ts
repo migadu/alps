@@ -45,6 +45,13 @@ export default {
         joinMeeting: 'Pridruži se sastanku',
         eventLink: 'Link događaja',
         invalidMeetingLink: 'Unesite link za sastanak koji počinje sa {http} ili {https}.',
+        classification: 'Klasifikacija događaja',
+        classificationOptions: {
+            default: 'Podrazumevano',
+            public: 'Javno',
+            private: 'Privatno',
+            confidential: 'Poverljivo',
+        },
         notes: 'Beleške',
         editEvent: 'Izmeni događaj',
         deleteEvent: 'Obriši događaj',

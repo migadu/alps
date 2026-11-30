@@ -95,6 +95,13 @@ export default {
     joinMeeting: 'Присоединиться к встрече',
     eventLink: 'Ссылка на событие',
     invalidMeetingLink: 'Введите ссылку на встречу, начинающуюся с {http} или {https}.',
+    classification: 'Классификация события',
+    classificationOptions: {
+        default: 'По умолчанию',
+        public: 'Открытое',
+        private: 'Личное',
+        confidential: 'Конфиденциальное',
+    },
     notes: 'Заметки',
     editEvent: 'Изменить событие',
     deleteEvent: 'Удалить событие',

@@ -45,6 +45,13 @@ export default {
         joinMeeting: 'An Besprechung teilnehmen',
         eventLink: 'Terminlink',
         invalidMeetingLink: 'Geben Sie einen Besprechungslink ein, der mit {http} oder {https} beginnt.',
+        classification: 'Terminklassifizierung',
+        classificationOptions: {
+            default: 'Standard',
+            public: 'Öffentlich',
+            private: 'Privat',
+            confidential: 'Vertraulich',
+        },
         notes: 'Notizen',
         editEvent: 'Ereignis bearbeiten',
         deleteEvent: 'Ereignis löschen',

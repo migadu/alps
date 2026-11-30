@@ -95,6 +95,13 @@ export default {
     joinMeeting: '会議に参加',
     eventLink: '予定のリンク',
     invalidMeetingLink: '{http} または {https} で始まる会議リンクを入力してください。',
+    classification: '予定の公開区分',
+    classificationOptions: {
+        default: '既定',
+        public: '公開',
+        private: '非公開',
+        confidential: '機密',
+    },
     notes: 'メモ',
     editEvent: '予定を編集',
     deleteEvent: '予定を削除',

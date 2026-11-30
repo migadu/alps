@@ -243,6 +243,9 @@ type EventData struct {
 	ConferenceLink *string `json:"conferenceLink,omitempty"`
 	// EventURL is the separate iCalendar URL for general event details.
 	EventURL string `json:"eventUrl,omitempty"`
+	// Classification is the event's explicit iCalendar CLASS, when present.
+	// In an edit, an empty string clears it and omission leaves it alone.
+	Classification *string `json:"classification,omitempty"`
 	// The version this was read at. An edit sends it back, and is refused
 	// with 412 if the event has been saved elsewhere since.
 	ETag string `json:"etag,omitempty"`
@@ -302,7 +305,7 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 	// as the year 1.
 	start, end, _, _ := itemTimes(co.Data, event.Component)
 
-	return EventData{
+	data := EventData{
 		UID:            uid,
 		Summary:        summary,
 		Description:    description,
@@ -317,6 +320,27 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 		CalendarPath:   "", // populated later
 		ETag:           co.ETag,
 	}
+	if classification := eventClassification(event.Props); classification != "" {
+		data.Classification = &classification
+	}
+	return data
+}
+
+func eventClassification(props ical.Props) string {
+	value, _ := props.Text(ical.PropClass)
+	if standard := standardEventClassification(value); standard != "" {
+		return standard
+	}
+	return value
+}
+
+func standardEventClassification(value string) string {
+	upper := strings.ToUpper(value)
+	switch upper {
+	case "PUBLIC", "PRIVATE", "CONFIDENTIAL":
+		return upper
+	}
+	return ""
 }
 
 func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar caldav.Calendar, acct *schedulingAccount, isEnded bool) EventData {
@@ -474,6 +498,20 @@ func applyEventEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time,
 	}
 	setTextProp(event.Component, ical.PropDescription, strings.ReplaceAll(req.Description, "\r", ""))
 	setTextProp(event.Component, ical.PropLocation, req.Location)
+	if req.Classification != nil {
+		switch class := *req.Classification; {
+		case class == "":
+			event.Props.Del(ical.PropClass)
+		case class == eventClassification(event.Props):
+			// A client can send back the classification it was given.
+		default:
+			standard := standardEventClassification(class)
+			if standard == "" {
+				return alps.NewHTTPError(http.StatusBadRequest, "invalid event classification")
+			}
+			event.Props.SetText(ical.PropClass, standard)
+		}
+	}
 	return nil
 }
 

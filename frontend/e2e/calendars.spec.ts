@@ -240,3 +240,28 @@ test("a calendar color changes its event chips and survives reload with its othe
   await expect(chip).toHaveCSS("background-color", rgb);
   await expect(row.locator(".calendar-checkbox")).toHaveCSS("background-color", rgb);
 });
+
+test("an event's classification is saved and shown after a reload", async ({ page }) => {
+  const uid = `e2e-classification-${run}`;
+  const summary = `E2E Classification ${run}`;
+  await seedEvent({ uid, summary, dtstart: "20260616T090000Z", dtend: "20260616T100000Z" });
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+
+  const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
+  await chip.click();
+  const preview = page.locator("calendar-month-view calendar-event-preview").filter({ visible: true });
+  await preview.locator("alps-icon-btn.edit-btn").click();
+
+  const modal = page.locator("calendar-page calendar-event-modal");
+  const picker = modal.getByLabel("Event classification", { exact: true });
+  await expect(picker).toHaveValue("");
+  await picker.selectOption({ label: "Private" });
+  await modal.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(modal.locator("dialog")).toHaveCount(0);
+  expect(await readCalendarObject(uid)).toContain("CLASS:PRIVATE");
+
+  await page.reload();
+  await chip.click();
+  await expect(preview.getByText("Private", { exact: true })).toBeVisible();
+});

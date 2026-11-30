@@ -95,6 +95,13 @@ export default {
     joinMeeting: '加入會議',
     eventLink: '活動連結',
     invalidMeetingLink: '請輸入以 {http} 或 {https} 開頭的會議連結。',
+    classification: '活動分類',
+    classificationOptions: {
+        default: '預設',
+        public: '公開',
+        private: '私人',
+        confidential: '機密',
+    },
     notes: '備註',
     editEvent: '編輯行程',
     deleteEvent: '刪除行程',

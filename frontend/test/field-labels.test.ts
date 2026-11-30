@@ -258,6 +258,7 @@ describe('the event and task editors', () => {
       ['calendar.repeat', 'calendar.repeat'],
       ['calendar.location', 'calendar.location'],
       ['calendar.meetingLink', 'calendar.meetingLink'],
+      ['calendar.classification', 'calendar.classification'],
     ]);
   });
 

@@ -256,6 +256,10 @@ Calendar search looks at events from 3 months before to 3 months after today. It
 
 ALPS expands recurring events in their original time zones, including time zones defined by calendar objects. The grid and search results include additional dates and moved occurrences and leave out excluded dates and canceled occurrences. In a personal series, **Edit this occurrence** saves that occurrence independently and **Delete this occurrence** removes only it. Those actions require a strong calendar version and a date, UTC time, or time zone ALPS can resolve. A series with guests or with an exception that modifies later occurrences keeps the whole-series actions. **Edit entire series** opens at the original series start. For a personal series with individual exceptions, the entire-series editor can change details such as the title, while changes to the repeat rule, series times, and guests are refused. **Delete entire series** asks before removing every occurrence.
 
+### Event Classification
+
+The editor can mark an event **Public**, **Private** or **Confidential**. **Default** clears the classification, and the preview shows any classification stored on the event. The classification travels as iCalendar `CLASS`. The calendar server determines who can see the event and what details they can see. [RFC 5545 §3.8.1.3](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.8.1.3)
+
 ---
 
 ## 5. Scheduling, Invitations and Tasks

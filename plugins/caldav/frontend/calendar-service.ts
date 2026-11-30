@@ -50,6 +50,7 @@ export interface EventData {
     location?: string;
     conferenceLink?: string;
     eventUrl?: string;
+    classification?: string;
     rrule?: string;
     /** The original date or instant of an occurrence, even when moved. */
     recurrenceId?: string;
@@ -104,6 +105,13 @@ export function meetingWebHref(value?: string): string | undefined {
         return undefined;
     }
 }
+
+export const EVENT_CLASSIFICATIONS: ReadonlyMap<string, string> = new Map([
+    ['', 'calendar.classificationOptions.default'],
+    ['PUBLIC', 'calendar.classificationOptions.public'],
+    ['PRIVATE', 'calendar.classificationOptions.private'],
+    ['CONFIDENTIAL', 'calendar.classificationOptions.confidential'],
+]);
 
 export interface CalendarListing {
     calendars: CalendarData[];
