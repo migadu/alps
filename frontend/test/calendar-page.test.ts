@@ -483,3 +483,41 @@ describe('jump to date', () => {
     expect(el.viewMode).toBe('day');
   });
 });
+
+describe('agenda view', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+    window.location.hash = '';
+  });
+
+  it('opens a 7-day agenda view, filters its events, and steps by 7 days', async () => {
+    const store = Object.assign(new EventTarget(), {
+      recordRead: true,
+      state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
+      getState() { return this.state; },
+    });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [{ path: '/dav/work/', name: 'Work', description: '', color: '#2563eb' }],
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({
+      events: [
+        { uid: 'in', path: '/dav/work/in.ics', calendarPath: '/dav/work/', summary: 'In Agenda', start: '2026-09-16T10:00:00Z', end: '2026-09-16T11:00:00Z' },
+        { uid: 'out', path: '/dav/work/out.ics', calendarPath: '/dav/work/', summary: 'Later Month', start: '2026-09-25T10:00:00Z', end: '2026-09-25T11:00:00Z' },
+      ],
+    });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    history.replaceState(null, '', '#/calendar/agenda/2026-09-14');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    expect(el.viewMode).toBe('agenda');
+    await waitFor(() => el.events.length === 2, 'events to load');
+    await el.updateComplete;
+
+    const list = shadow<any>(el, 'calendar-list-view');
+    expect(list.events.map((e: any) => e.summary)).toEqual(['In Agenda']);
+
+    el.changeDate(1);
+    expect(window.location.hash).toBe('#/calendar/agenda/2026-09-21');
+  });
+});
