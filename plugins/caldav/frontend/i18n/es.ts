@@ -140,6 +140,8 @@ export default {
         repeatLastDate: 'Última fecha de repetición',
         repeatZone: 'Las fechas y días de repetición usan la zona {zone}.',
         repeatInvalid: 'Comprueba el intervalo, los días y el fin de la repetición.',
+        repeatTimeZone: 'Zona horaria de la serie',
+        repeatWallTimeInvalid: 'Elige horas de inicio y fin que ocurran una sola vez en la zona horaria de la serie.',
     },
     tasks: {
         title: 'Tareas',

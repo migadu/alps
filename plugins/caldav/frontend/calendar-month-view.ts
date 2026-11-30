@@ -316,7 +316,7 @@ export class CalendarMonthView extends LitElement {
                                 ${dayEvents.slice(0, 4).map(e => html`
                                     <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
                                         <button type="button" slot="trigger"
-                                            class="event-chip ${isAllDayEvent(e) ? 'all-day' : ''} ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}" 
+                                            class="event-chip ${isAllDayEvent(e) ? 'all-day' : ''} ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"
                                             style=${e.task ? `border-color: ${e.color}` : e.color ? `background-color: ${e.color}; color: ${textOnCalendarColor(e.color)}` : ''}
                                             title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                             ${e.task ? renderIcon('checkCircle') : ''}<bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>

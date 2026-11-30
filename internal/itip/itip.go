@@ -644,7 +644,8 @@ func Time(cal *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) {
 		return wall, false, nil
 	}
 	if loc, err := time.LoadLocation(tzid); err == nil {
-		return namedZoneTime(wall, loc), false, nil
+		t, _ := ResolveWallTime(wall, loc)
+		return t, false, nil
 	}
 	if zone := calendarZone(cal, tzid); zone != nil {
 		if offset, ok := zoneOffset(zone, wall, false); ok {
@@ -680,10 +681,10 @@ func calendarZone(cal *ical.Calendar, tzid string) *ical.Component {
 	return nil
 }
 
-// namedZoneTime reads an iCalendar wall clock through the system's zone data.
-// RFC 5545 §3.3.5 uses the pre-transition offset for a repeated or skipped
-// clock time. time.Date can choose either side of the transition.
-func namedZoneTime(wall time.Time, loc *time.Location) time.Time {
+// ResolveWallTime reads wall's UTC fields as a clock time in loc. The boolean
+// says whether that clock time occurs exactly once. For imported iCalendar
+// data RFC 5545 §3.3.5 uses the pre-transition offset for gaps and overlaps.
+func ResolveWallTime(wall time.Time, loc *time.Location) (time.Time, bool) {
 	t := time.Date(wall.Year(), wall.Month(), wall.Day(), wall.Hour(), wall.Minute(), wall.Second(), wall.Nanosecond(), loc)
 	start, end := t.ZoneBounds()
 	for _, transition := range []time.Time{start, end} {
@@ -695,10 +696,10 @@ func namedZoneTime(wall time.Time, loc *time.Location) time.Time {
 		first := transition.Add(time.Duration(min(before, after)) * time.Second)
 		last := transition.Add(time.Duration(max(before, after)) * time.Second)
 		if !wall.Before(first) && wall.Before(last) {
-			return wall.Add(-time.Duration(before) * time.Second).In(loc)
+			return wall.Add(-time.Duration(before) * time.Second).In(loc), false
 		}
 	}
-	return t
+	return t, true
 }
 
 // zoneOffset finds the most recent VTIMEZONE observance at a wall time or
@@ -750,12 +751,11 @@ func zoneOffset(tz *ical.Component, at time.Time, instant bool) (time.Duration, 
 		if rule := obs.Props.Get(ical.PropRecurrenceRule); rule != nil {
 			if opt, err := rrule.StrToROption(rule.Value); err == nil {
 				opt.Dtstart = start
-				// Zones are defined from long ago (Outlook's start in 1601), and
-				// rrule-go gives up expanding a yearly rule centuries before
-				// today. The rule's BY parts fix the day in any year, so it is
-				// started from the year before instead.
-				if opt.Freq == rrule.YEARLY && start.Year() < through.Year()-1 {
-					opt.Dtstart = time.Date(through.Year()-1, start.Month(), start.Day(), start.Hour(), start.Minute(), start.Second(), 0, time.UTC)
+				// The library otherwise stops an unbounded rule about 290 years
+				// after DTSTART. Keep its actual first onset to preserve count,
+				// interval and the wall date used by the yearly rule.
+				if opt.Freq == rrule.YEARLY && opt.Until.IsZero() {
+					opt.Until = through
 				}
 				if r, err := rrule.NewRRule(*opt); err == nil {
 					if t := r.Before(through, true); !t.IsZero() {

@@ -190,6 +190,8 @@ export default {
     repeatLastDate: '最後一次重複日期',
     repeatZone: '重複日期和星期採用 {zone} 時區。',
     repeatInvalid: '請檢查重複間隔、星期和結束條件。',
+    repeatTimeZone: '此系列的時區',
+    repeatWallTimeInvalid: '請選擇在此系列時區內只出現一次的開始和結束時間。',
   },
   tasks: {
     title: '工作',

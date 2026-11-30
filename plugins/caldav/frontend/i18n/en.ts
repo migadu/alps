@@ -140,6 +140,8 @@ export default {
         repeatLastDate: 'Last repeat date',
         repeatZone: 'Repeat dates and weekdays use {zone}.',
         repeatInvalid: 'Check the repeat interval, weekdays and end condition.',
+        repeatTimeZone: 'Time zone for this series',
+        repeatWallTimeInvalid: 'Choose start and end times that occur once in the series time zone.',
     },
     tasks: {
         title: 'Tasks',

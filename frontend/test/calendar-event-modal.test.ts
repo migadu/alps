@@ -249,4 +249,33 @@ describe('the event editor', () => {
         await el.handleSave();
         expect(update).toHaveBeenCalledWith(event.path, expect.objectContaining({ rrule: event.rrule }));
     });
+
+    it('sends new weekly wall times in the browser zone or an explicit UTC zone', async () => {
+        const detected = Intl.DateTimeFormat().resolvedOptions();
+        vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+            ...detected, timeZone: 'Europe/Berlin',
+        });
+        const create = vi.spyOn(calendarService, 'createEvent').mockResolvedValue({ ok: 'true', path: '/cal/work/weekly.ics' });
+        for (const zone of ['Europe/Berlin', 'UTC']) {
+            const el = await mount<El>('calendar-event-modal', {
+                i18nStore: { t: (key: string) => key },
+                calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
+            initialDate: new Date(2026, 9, 18, 9),
+                open: true,
+            });
+            el.summary = 'Weekly meeting';
+            const repeat = shadow<El>(el, '#event-repeat');
+            repeat.value = 'WEEKLY';
+            repeat.dispatchEvent(new Event('change', { bubbles: true }));
+            await el.updateComplete;
+            const input = shadow<El>(el, '#event-repeat-time-zone');
+            expect(input.value).toBe('Europe/Berlin');
+            input.value = zone;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            await el.handleSave();
+            expect(create).toHaveBeenLastCalledWith(expect.objectContaining({
+                start: '2026-10-18T09:00', end: '2026-10-18T10:00', timeZone: zone,
+            }));
+        }
+    });
 });

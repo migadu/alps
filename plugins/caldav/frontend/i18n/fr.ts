@@ -140,6 +140,8 @@ export default {
         repeatLastDate: 'Dernière date de répétition',
         repeatZone: 'Les dates et jours de répétition utilisent le fuseau {zone}.',
         repeatInvalid: 'Vérifiez l’intervalle, les jours et la fin de la répétition.',
+        repeatTimeZone: 'Fuseau horaire de la série',
+        repeatWallTimeInvalid: 'Choisissez des heures de début et de fin qui n’apparaissent qu’une fois dans le fuseau de la série.',
     },
     tasks: {
         title: 'Tâches',

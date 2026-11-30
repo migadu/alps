@@ -140,6 +140,8 @@ export default {
         repeatLastDate: 'Letztes Wiederholungsdatum',
         repeatZone: 'Wiederholungstage und -daten beziehen sich auf {zone}.',
         repeatInvalid: 'Überprüfen Sie das Intervall, die Wochentage und das Ende der Wiederholung.',
+        repeatTimeZone: 'Zeitzone für diese Serie',
+        repeatWallTimeInvalid: 'Wählen Sie Start- und Endzeiten, die in der Zeitzone der Serie genau einmal vorkommen.',
     },
     tasks: {
         title: 'Aufgaben',
