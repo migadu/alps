@@ -10,6 +10,7 @@ ALPS runs as a single process with no database. Sessions live in its memory, eac
 5. [Checking the Version](#5-checking-the-version)
 6. [Startup and Exit Status](#6-startup-and-exit-status)
 7. [Outbound Connections](#7-outbound-connections)
+8. [Docker Compose](#8-docker-compose)
 
 ---
 
@@ -363,3 +364,99 @@ Besides resolving host names, ALPS makes these lookups itself:
 - For BIMI logos: TXT `_dmarc.<domain>` and `<selector>._bimi.<domain>`.
 - At startup, for a `[plugin.caldav] server` given without a scheme: SRV `_caldavs._tcp.<domain>`, and the TXT record of the same name for the path ([CDAV.md](CDAV.md#caldav-auto-discovery)). If discovery fails, the CalDAV plugin loads without a global server.
 - At sign-in, with `[provider.multi] autodiscover = true` and a domain listed in `autodiscover_domains`: SRV `_imaps._tcp.<domain>`, then `_imap._tcp.<domain>`. An answer is kept for 15 minutes, and a lookup that fails or finds no usable record for 30 seconds ([CONFIGURATION.md](CONFIGURATION.md)).
+
+---
+
+## 8. Docker Compose
+
+The root `Dockerfile` builds the frontend with Node and `npm ci`, then compiles a
+static Go binary with that frontend embedded. Only the binary, Alpine runtime,
+CA certificates and time zone data enter the final image. Building does not
+rewrite the host's tracked `frontend/dist`. Optional build arguments `VERSION`,
+`COMMIT` and `BUILD_DATE` stamp `alps -version`; they default to `dev`, `unknown`
+and `unknown`. For example:
+
+```sh
+docker compose build --build-arg VERSION=dev --build-arg COMMIT="$(git rev-parse --short HEAD)" --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+```
+
+### Configuration and permissions
+
+Follow the [README quick start](../README.md#running-with-docker-compose). Compose
+bind-mounts an existing `config.toml` at `/etc/alps/config.toml` read-only. A missing
+file stops startup rather than creating a directory. The image contains no live
+configuration or credentials. Its `ENTRYPOINT` runs ALPS directly, so signals
+reach the server; its default arguments are `-config /etc/alps/config.toml`.
+
+The process runs as UID/GID 10001. With ordinary rootful Docker on Linux, make the
+configuration owned by your own user and group 10001, with mode 0640, as shown in
+the README. Rootless Docker or user namespace remapping needs permissions for
+the mapped identity instead. Keep secrets readable only by the operator and the
+container user. Relative paths in TOML resolve from `/`; use absolute paths for
+any additional mounts.
+
+The Compose defaults require `[server] addr = ":1323"`, built-in TLS disabled,
+`[logging] output = "stderr"` (or `"stdout"`) and `temp_dir` unset. The root
+filesystem is read-only. A private `/tmp` tmpfs, owned by UID/GID 10001 with mode
+0700, allows uploads and the BIMI cache up to a shared 2 GiB limit. Adjust that
+limit if attachment budgets require more space. Tmpfs uses host memory and may
+use swap; its contents are lost when the container stops. No persistent ALPS
+data volume is needed with the IMAP provider and external TLS termination;
+account settings remain in IMAP METADATA.
+
+Maildir needs writable mounts for its maildirs and a readable passwd file.
+File logging needs a writable log-directory mount. Built-in TLS needs the
+appropriate listener/port and certificate mounts; Let's Encrypt needs persistent
+writable certificate storage. These are custom deployments: adjust Compose and
+configuration together. A password plugin configured to run an external command
+also requires that command and its dependencies in a derived image.
+
+### Reverse proxy on the host
+
+The port mapping is `127.0.0.1:1323:1323`. Point the host proxy to
+`http://127.0.0.1:1323`, following [the TLS proxy examples](TLS.md#5-reverse-proxies).
+Forward `X-Forwarded-Proto`, `X-Forwarded-Host` and the client address; set WebAuthn
+`rpid` and `origins` explicitly for the public HTTPS hostname.
+
+The host proxy's connection normally reaches ALPS from the Docker bridge gateway,
+not from loopback. Inspect the service network:
+
+```sh
+docker inspect "$(docker compose ps -q alps)" --format '{{json .NetworkSettings.Networks}}'
+```
+
+Use its gateway as a candidate and confirm the actual source address in ALPS's
+access logs before setting `[server] trusted_proxies` to that single address
+(`/32` for IPv4 or `/128` for IPv6). Network and rootless Docker implementations
+can change the source address; check it again after recreating networks. Do not
+trust all addresses or all private networks. Restart ALPS after updating TOML.
+For SSE, disable proxy buffering and set the proxy read timeout longer than the
+20-second heartbeat; also allow the configured upload size, as described in
+[TLS.md](TLS.md#uploads-the-event-stream-and-caching).
+
+### Health, updates and shutdown
+
+```sh
+docker compose ps
+docker compose logs -f alps
+docker compose run --rm --no-deps alps -version
+# After updating the source:
+docker compose up -d --build
+# After editing configuration:
+docker compose up -d --force-recreate alps
+# Stop and remove the container and network:
+docker compose down
+```
+
+The healthcheck probes `GET /` every 30 seconds, with a 5-second timeout, three
+retries and a 10-second start period. This checks HTTP and the embedded frontend;
+it does not check IMAP, SMTP or other upstream services. Each probe adds an
+access-log entry. An unhealthy status alone does not restart the container;
+`restart: unless-stopped` applies when the process exits.
+
+Compose gives SIGTERM shutdown up to 60 seconds, covering ALPS's longest documented
+55-second shutdown. For a direct Docker run, use `--stop-timeout 60` too. A restart
+has the session and upload effects described in [What a Restart Loses](#2-what-a-restart-loses).
+Recreate the container after configuration edits so that a file replaced by an
+editor is mounted again. Keep `login_key` stable across rebuilds to retain session
+restoration.

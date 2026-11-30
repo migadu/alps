@@ -55,6 +55,34 @@ ALPS listens on `[server] addr`, default `:1323`. `alps -version` prints the ver
 
 `./run.sh` rebuilds `frontend/dist` and then runs `go run ./cmd/alps --config config.toml`. It does not run `npm install`, so run that in `frontend` once first.
 
+### Running with Docker Compose
+
+Docker Engine and the Compose plugin are sufficient: the image builds the frontend
+from source and then embeds it in the Go binary. No Go or Node.js installation is
+needed on the host.
+
+```sh
+cp config.example.toml config.toml
+# Edit config.toml as described below before starting.
+# Make it readable by the container's alps user (UID/GID 10001):
+sudo chown "$(id -u):10001" config.toml
+chmod 640 config.toml
+docker compose up -d --build
+docker compose logs -f alps
+```
+
+Set your own IMAP and SMTP servers in `config.toml`. Keep `[server] addr = ":1323"`,
+leave `temp_dir` unset, use `[logging] output = "stderr"`, and disable built-in TLS
+(`[tls] enabled = false`). Set `[webauthn] rpid` and `origins` to your public
+hostname and HTTPS origin. Configure `[server] trusted_proxies` for the host proxy's
+address as seen inside Docker, and forward the browser's scheme, host and client
+address as described in [Reverse Proxies](docs/TLS.md#5-reverse-proxies).
+
+Compose publishes HTTP only at `127.0.0.1:1323`, for a reverse proxy on the host.
+The mail servers are external. `localhost` in the container refers to the
+container itself. See [Docker Compose operations](docs/OPERATIONS.md#8-docker-compose)
+for proxy addressing, permissions, health checks, updates and shutdown.
+
 ### Running as a service
 
 `dist/alps.service` (systemd, config at `/etc/alps/config.toml`) and `dist/alps` (FreeBSD rc.d, config at `/usr/local/etc/alps/config.toml`) run `/usr/local/bin/alps -config <path>` as user `alps`. Their reload (`systemctl reload alps`, `service alps reload`) sends SIGHUP. SIGHUP reopens the log file when `[logging] output` is a file path, and does not reload the configuration; restart ALPS to apply configuration changes. SIGINT or SIGTERM ends open event streams and shuts down gracefully. Requests in progress get up to 30 seconds to finish, and the sessions' cleanup up to 5 more. With Let's Encrypt on S3 storage and `[cluster]`, stopping the certificate workers and leaving the cluster can add up to 20 seconds more, so a shutdown takes up to 55 seconds. The shipped systemd unit's `TimeoutStopSec=60` covers it. [Operating ALPS](docs/OPERATIONS.md) covers each [shutdown step](docs/OPERATIONS.md#1-signals-and-graceful-shutdown), the service files and their stop timeout, restarts, and what ALPS writes to disk.
