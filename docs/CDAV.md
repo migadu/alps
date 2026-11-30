@@ -274,6 +274,10 @@ The event editor can set a daily, weekly, monthly, or yearly repeat interval, se
 
 New timed series default to the browser's named time zone and offer UTC as a choice. The start and end fields are interpreted in that zone. ALPS stores the matching iCalendar time zone definition with a local-time series, so a 09:00 event stays at 09:00 in its zone through clock changes. On creation, ALPS asks the user to choose another time when the start or end falls in an hour that is skipped or repeated. All-day series use dates, and changes to an existing event keep its stored time representation.
 
+For an existing UTC series, open **Edit entire series** and select **Convert to local time**. Choose a named time zone and a local start hour, then review the current and converted schedules before saving. ALPS keeps the first occurrence’s date in the selected zone and uses the chosen clock time for future repeats. The save checks the series version shown in the preview.
+
+The conversion keeps supported personal exceptions with their original recurrence slots, including moved occurrences, excluded dates and additional dates. Monthly, yearly, and weekday-constrained repeats require an unchanged anchor date. Extra rule parts, range overrides and ambiguous or missing explicit wall times are refused. An organizer can convert a meeting without exceptions and guests receive the schedule update through the account’s scheduling mode.
+
 ### Event Classification
 
 The editor can mark an event **Public**, **Private** or **Confidential**. **Default** clears the classification, and the preview shows any classification stored on the event. The classification travels as iCalendar `CLASS`. The calendar server determines who can see the event and what details they can see. [RFC 5545 §3.8.1.3](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.8.1.3)

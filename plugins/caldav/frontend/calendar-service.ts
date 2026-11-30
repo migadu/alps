@@ -70,6 +70,7 @@ export interface EventData {
     repeat?: RepeatRule;
     /** The stored time zone for the repeat rule. An omitted zone uses UTC for timed saves. */
     repeatZone?: string;
+    utcRepeat?: boolean;
     /** The original date or instant of an occurrence, even when moved. */
     recurrenceId?: string;
     /** Whether the server can change this occurrence independently. */
@@ -125,7 +126,7 @@ export interface SavedEvent {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone'> & {
     repeatDraft?: RepeatRule;
     /** New timed series send local start/end fields in this named zone. */
     timeZone?: string;
@@ -154,6 +155,24 @@ export const EVENT_CLASSIFICATIONS: ReadonlyMap<string, string> = new Map([
 ]);
 
 export class EventWallTimeError extends HttpStatusError {}
+export class SeriesZoneUnsupported extends HttpStatusError {}
+
+export interface SeriesZoneInput {
+    etag: string;
+    timeZone: string;
+    wallTime: string;
+    lang?: string;
+}
+
+export interface SeriesZoneOccurrence { start: string; end: string }
+
+export interface SeriesZonePreview {
+    timeZone: string;
+    wallTime: string;
+    before: SeriesZoneOccurrence[];
+    after: SeriesZoneOccurrence[];
+}
+
 
 export interface CalendarListing {
     calendars: CalendarData[];
@@ -389,6 +408,23 @@ class CalendarService {
         });
         if (!response.ok) {
             throw new HttpStatusError(response.status, 'Failed to update event');
+        }
+        return response.json();
+    }
+
+    convertSeriesZone(path: string, input: SeriesZoneInput, apply: false): Promise<SeriesZonePreview>;
+    convertSeriesZone(path: string, input: SeriesZoneInput, apply: true): Promise<SavedEvent>;
+    async convertSeriesZone(path: string, input: SeriesZoneInput, apply: boolean): Promise<SavedEvent | SeriesZonePreview> {
+        const response = await fetchWithTimeout(`/calendar/events/${encodePathParam(path)}/convert-time-zone`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...input, apply }),
+        });
+        if (!response.ok) {
+            const rejected = await response.json().catch(() => null);
+            if (rejected?.error === 'calendar_invalid_repeat_wall_time') throw new EventWallTimeError(response.status, rejected.error);
+            if (rejected?.error === 'calendar_repeat_zone_unsupported') throw new SeriesZoneUnsupported(response.status, rejected.error);
+            throw new HttpStatusError(response.status, 'Failed to convert the series time zone');
         }
         return response.json();
     }

@@ -238,6 +238,8 @@ type EventData struct {
 	// The editor gets a model only when it can express the whole RRULE.
 	Repeat     *repeatRule `json:"repeat,omitempty"`
 	RepeatZone string      `json:"repeatZone,omitempty"`
+	// UTCRepeat enables explicit conversion of a series with a UTC anchor.
+	UTCRepeat bool `json:"utcRepeat,omitempty"`
 	// RecurrenceID is the occurrence's original date or instant in the
 	// resource named by Path, even when it has since been moved.
 	RecurrenceID string `json:"recurrenceId,omitempty"`
@@ -368,6 +370,7 @@ func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar calda
 	event.ReadOnly = calendar.ReadOnly || co.ReadOnly
 	event.Organizer, event.Attendees, event.Role, event.Status = meetingOf(item, acct).people()
 	event.Ended = isEnded
+	event.UTCRepeat = utcRepeat(item)
 	return event
 }
 
@@ -965,6 +968,7 @@ func registerRoutes(p *plugin) {
 					visible.RRule = ""
 					visible.Repeat = nil
 					visible.RepeatZone = ""
+					visible.UTCRepeat = false
 					events = append(events, visible)
 					if master.Props.Get(ical.PropRecurrenceID) == nil {
 						series[co.Path] = event
@@ -1188,6 +1192,7 @@ func registerRoutes(p *plugin) {
 
 	p.addRoute(http.MethodPost, "/calendar/events", updateEvent)
 	p.addRoute(http.MethodPost, "/calendar/events/{path}/edit", updateEvent)
+	p.addRoute(http.MethodPost, "/calendar/events/{path}/convert-time-zone", p.convertSeriesZone)
 
 	deleteObject := func(ctx *alps.Context) error {
 		path, err := parseObjectPath(ctx.Param("path"))
