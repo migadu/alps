@@ -140,6 +140,8 @@ export default {
         repeatLastDate: '最后一次重复日期',
         repeatZone: '重复日期和星期使用 {zone} 时区。',
         repeatInvalid: '请检查重复间隔、星期和结束条件。',
+        repeatTimeZone: '此系列的时区',
+        repeatWallTimeInvalid: '请选择在此系列时区内只出现一次的开始和结束时间。',
     },
     tasks: {
         title: '任务',

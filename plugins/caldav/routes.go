@@ -273,6 +273,8 @@ type EventData struct {
 // eventRequest is what the event editor sends.
 type eventRequest struct {
 	EventData
+	// A new timed repeat can provide a named zone and wall-clock Start/End.
+	TimeZone string `json:"timeZone,omitempty"`
 	// A changed repeat rule from the event editor, converted in the stored zone.
 	RepeatDraft *repeatRule `json:"repeatDraft,omitempty"`
 	// Notify says whether to tell the guests about the change. Unsaid is
@@ -493,6 +495,9 @@ func setEventTime(cal *ical.Calendar, props ical.Props, name string, instant tim
 }
 
 func eventEditorTimes(req eventRequest) (time.Time, time.Time, error) {
+	if req.TimeZone != "" {
+		return newRepeatTimes(req)
+	}
 	start, err := time.Parse(time.RFC3339, req.Start)
 	if err != nil {
 		return time.Time{}, time.Time{}, alps.NewHTTPError(http.StatusBadRequest, "invalid start date format")
@@ -510,7 +515,10 @@ func eventEditorTimes(req eventRequest) (time.Time, time.Time, error) {
 func applyEventEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time, req eventRequest) error {
 	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
 	event.Props.SetText(ical.PropSummary, req.Summary)
-	if !sameRecurringTimes(cal, event, start, end, req) {
+	if req.TimeZone != "" {
+		event.Props.SetDateTime(ical.PropDateTimeStart, start)
+		event.Props.SetDateTime(ical.PropDateTimeEnd, end)
+	} else if !sameRecurringTimes(cal, event, start, end, req) {
 		if err := setEventTimes(cal, event, start, end, req.AllDay); err != nil {
 			return err
 		}
@@ -993,6 +1001,9 @@ func registerRoutes(p *plugin) {
 		if req.RecurrenceID != "" && calendarObjectPath == "" {
 			return alps.NewHTTPError(http.StatusBadRequest, "an occurrence belongs to an existing series")
 		}
+		if req.TimeZone != "" && (calendarObjectPath != "" || req.AllDay || (req.RepeatDraft == nil && req.RRule == "")) {
+			return alps.NewHTTPError(http.StatusBadRequest, "a time zone is chosen only when creating a timed repeat")
+		}
 
 		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
@@ -1105,6 +1116,9 @@ func registerRoutes(p *plugin) {
 			cal = ical.NewCalendar()
 			cal.Props.SetText(ical.PropProductID, "-//migadu//alps//EN")
 			cal.Props.SetText(ical.PropVersion, "2.0")
+			if req.TimeZone != "" && start.Location() != time.UTC {
+				cal.Children = append(cal.Children, eventTimezone(start.Location()))
+			}
 			cal.Children = append(cal.Children, event.Component)
 		}
 

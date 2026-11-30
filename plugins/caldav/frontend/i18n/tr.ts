@@ -190,6 +190,8 @@ export default {
     repeatLastDate: 'Son tekrar tarihi',
     repeatZone: 'Tekrar tarihleri ve günleri {zone} saat dilimini kullanır.',
     repeatInvalid: 'Tekrarlama aralığını, günlerini ve bitiş koşulunu kontrol edin.',
+    repeatTimeZone: 'Bu serinin saat dilimi',
+    repeatWallTimeInvalid: 'Serinin saat diliminde yalnızca bir kez gerçekleşen başlangıç ve bitiş saatlerini seçin.',
   },
   tasks: {
     title: 'Görevler',

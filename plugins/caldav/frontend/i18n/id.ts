@@ -190,6 +190,8 @@ export default {
     repeatLastDate: 'Tanggal pengulangan terakhir',
     repeatZone: 'Tanggal dan hari pengulangan menggunakan zona waktu {zone}.',
     repeatInvalid: 'Periksa jarak pengulangan, hari, dan ketentuan berakhirnya.',
+    repeatTimeZone: 'Zona waktu rangkaian ini',
+    repeatWallTimeInvalid: 'Pilih waktu mulai dan selesai yang masing-masing hanya terjadi sekali di zona waktu rangkaian.',
   },
   tasks: {
     title: 'Tugas',

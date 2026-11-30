@@ -190,6 +190,8 @@ export default {
     repeatLastDate: '最後の繰り返し日',
     repeatZone: '繰り返しの日付と曜日には {zone} を使用します。',
     repeatInvalid: '繰り返し間隔、曜日、終了条件を確認してください。',
+    repeatTimeZone: 'このシリーズのタイムゾーン',
+    repeatWallTimeInvalid: 'シリーズのタイムゾーンで一度だけ現れる開始時刻と終了時刻を選んでください。',
   },
   tasks: {
     title: 'タスク',

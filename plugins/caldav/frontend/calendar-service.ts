@@ -127,6 +127,8 @@ export interface SavedEvent {
 /** What the event editor sends. */
 export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone'> & {
     repeatDraft?: RepeatRule;
+    /** New timed series send local start/end fields in this named zone. */
+    timeZone?: string;
     /** Whether to tell the guests about the change; unsaid is yes. */
     notify?: boolean;
     /** The language to write those messages in. */
@@ -150,6 +152,8 @@ export const EVENT_CLASSIFICATIONS: ReadonlyMap<string, string> = new Map([
     ['PRIVATE', 'calendar.classificationOptions.private'],
     ['CONFIDENTIAL', 'calendar.classificationOptions.confidential'],
 ]);
+
+export class EventWallTimeError extends HttpStatusError {}
 
 export interface CalendarListing {
     calendars: CalendarData[];
@@ -363,6 +367,12 @@ class CalendarService {
             body: JSON.stringify(event)
         });
         if (!response.ok) {
+            if (event.timeZone && response.status === 400) {
+                const rejected = await response.json().catch(() => null);
+                if (rejected?.error === 'calendar_invalid_repeat_wall_time') {
+                    throw new EventWallTimeError(response.status, rejected.error);
+                }
+            }
             throw new HttpStatusError(response.status, 'Failed to create event');
         }
         return response.json();

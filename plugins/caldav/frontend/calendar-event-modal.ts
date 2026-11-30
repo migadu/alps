@@ -3,7 +3,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
-import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, isAllDayEvent, meetingWebHref, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
+import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, isAllDayEvent, meetingWebHref, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import type { EventData, CalendarData, Reminder, RepeatRule } from './calendar-service';
@@ -69,6 +69,8 @@ export class CalendarEventModal extends LitElement {
     @state() private repeatEnd: 'never' | 'count' | 'until' = 'never';
     @state() private repeatCount = '1';
     @state() private repeatUntil = '';
+    @state() private repeatCreationZone = 'UTC';
+    private browserZone = 'UTC';
     private openedRepeat?: RepeatRule;
     @state() reminders: Reminder[] = [];
     private remindersChanged = false;
@@ -259,15 +261,15 @@ export class CalendarEventModal extends LitElement {
     }
 
     /** The form's start and end, as the server takes them. */
-    private formTimes(): { startISO: string; endISO: string } {
+    private formTimes(): { start: string; end: string } {
         if (this.isAllDay) {
             const endD = new Date(`${this.endDate}T00:00:00.000Z`);
             endD.setUTCDate(endD.getUTCDate() + 1);
-            return { startISO: `${this.startDate}T00:00:00.000Z`, endISO: endD.toISOString() };
+            return { start: `${this.startDate}T00:00:00.000Z`, end: endD.toISOString() };
         }
         return {
-            startISO: new Date(`${this.startDate}T${this.startTime || '00:00'}`).toISOString(),
-            endISO: new Date(`${this.endDate}T${this.endTime || '00:00'}`).toISOString(),
+            start: new Date(`${this.startDate}T${this.startTime || '00:00'}`).toISOString(),
+            end: new Date(`${this.endDate}T${this.endTime || '00:00'}`).toISOString(),
         };
     }
 
@@ -289,8 +291,12 @@ export class CalendarEventModal extends LitElement {
     /** Whether the form ends before it starts, which no event can. */
     private endsBeforeStart(): boolean {
         if (this.isAllDay) return this.endDate < this.startDate;
-        const { startISO, endISO } = this.formTimes();
-        return new Date(endISO).getTime() < new Date(startISO).getTime();
+        if (this.newTimedRepeat) {
+            const { start, end } = this.wallTimes();
+            return end < start;
+        }
+        const { start, end } = this.formTimes();
+        return new Date(end).getTime() < new Date(start).getTime();
     }
 
     /**
@@ -310,6 +316,8 @@ export class CalendarEventModal extends LitElement {
     }
 
     private resetRepeat() {
+        this.browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        this.repeatCreationZone = this.browserZone;
         const preset = repeatFrequencies.find(frequency => this.event?.rrule === `FREQ=${frequency}`);
         this.openedRepeat = this.event?.repeat ?? (preset ? { frequency: preset, interval: 1 } : undefined);
         const rule = this.openedRepeat;
@@ -330,6 +338,17 @@ export class CalendarEventModal extends LitElement {
         if (this.repeatEnd === 'count') draft.count = Number(this.repeatCount);
         if (this.repeatEnd === 'until') draft.untilDate = this.repeatUntil;
         return draft;
+    }
+
+    private get newTimedRepeat(): boolean {
+        return !this.event?.path && !this.isAllDay && repeatFrequencies.some(value => value === this.rruleFreq);
+    }
+
+    private wallTimes() {
+        return {
+            start: `${this.startDate}T${this.startTime || '00:00'}`,
+            end: `${this.endDate}T${this.endTime || '00:00'}`,
+        };
     }
 
     private validRepeat(): boolean {
@@ -375,7 +394,7 @@ export class CalendarEventModal extends LitElement {
         // asked for.
         // An event that is over, and stays over, tells nobody: moved to a time
         // still to come, it is news again.
-        const staysOver = !!this.event?.ended && new Date(this.formTimes().endISO) <= new Date();
+        const staysOver = !!this.event?.ended && new Date(this.formTimes().end) <= new Date();
         if (this.event?.path && !this.othersMeeting && tellsSomeone({ ...this.event, ended: staysOver }, this.scheduling)) {
             this.askNotify = true;
             return;
@@ -388,13 +407,16 @@ export class CalendarEventModal extends LitElement {
         if (!this.canSaveToCalendar) return;
         this.isSaving = true;
         const draft = this.repeatDraft();
+        const timeZone = this.newTimedRepeat ? this.repeatCreationZone : undefined;
         const sameDateType = !draft?.untilDate || this.isAllDay === (this.event ? isAllDayEvent(this.event) : false);
         const preserveRule = !this.editingOccurrence && (this.rruleFreq === 'CUSTOM'
             || (draft && sameDateType && sameRepeat(draft, this.openedRepeat)));
         const repeatDraft = preserveRule ? undefined : draft;
 
         try {
-            const { startISO, endISO } = this.formTimes();
+            // The server interprets the native input's local fields and can
+            // reject a skipped or repeated time without a browser guess.
+            const { start, end } = timeZone ? this.wallTimes() : this.formTimes();
             const link = this.conferenceLink.trim();
 
             const payload = {
@@ -405,8 +427,9 @@ export class CalendarEventModal extends LitElement {
                     : link ? meetingWebHref(link) : '',
                 classification: this.classification === (this.event?.classification ?? '') ? undefined : this.classification,
                 description: this.description,
-                start: startISO,
-                end: endISO,
+                start,
+                end,
+                timeZone,
                 allDay: this.isAllDay,
                 calendarPath: this.calendarPath,
                 rrule: preserveRule ? this.event?.rrule : undefined,
@@ -442,11 +465,13 @@ export class CalendarEventModal extends LitElement {
             // stays here until closed.
             const gone = isGone(e);
             const conflict = gone || isVersionConflict(e);
+            const badWallTime = e instanceof EventWallTimeError;
             const invalidRepeat = repeatDraft && e instanceof HttpStatusError && e.status === 400;
-            if (!gone && !invalidRepeat) console.error('Failed to save event', e);
+            if (!gone && !badWallTime && !invalidRepeat) console.error('Failed to save event', e);
             if (conflict) this.dispatchEvent(new CustomEvent('conflict'));
             const key = gone ? 'calendar.deletedElsewhere'
                 : conflict ? 'calendar.saveConflict'
+                : badWallTime ? 'calendar.repeatWallTimeInvalid'
                 : invalidRepeat ? 'calendar.repeatInvalid' : 'calendar.saveEventFailed';
             window.dispatchEvent(new CustomEvent('show-toast', {
                 detail: { message: this.i18nStore?.t(key), type: 'error', duration: 8000 }
@@ -460,6 +485,15 @@ export class CalendarEventModal extends LitElement {
         if (!this.rruleFreq || this.rruleFreq === 'CUSTOM') return '';
         return html`
             <div class="repeat-options">
+                ${this.newTimedRepeat ? html`
+                    <div class="form-group">
+                        <label for="event-repeat-time-zone">${this.i18nStore?.t('calendar.repeatTimeZone')}</label>
+                        <alps-select id="event-repeat-time-zone" label=${this.i18nStore?.t('calendar.repeatTimeZone') ?? ''}
+                            .value=${this.repeatCreationZone}
+                            .options=${[...new Set([this.browserZone, 'UTC'])].map(zone => ({ value: zone, label: zone }))}
+                            @change=${(e: Event) => this.repeatCreationZone = (e.target as HTMLSelectElement).value}></alps-select>
+                    </div>
+                ` : ''}
                 <div class="form-group">
                     <label for="event-repeat-interval">${this.i18nStore?.t('calendar.repeatInterval')}</label>
                     <input id="event-repeat-interval" name="repeatInterval" type="number" min="1" max=${repeatLimit}
@@ -508,7 +542,7 @@ export class CalendarEventModal extends LitElement {
                             @input=${(e: Event) => this.repeatUntil = (e.target as HTMLInputElement).value}>
                     ` : ''}
                 </fieldset>
-                ${!this.isAllDay && (this.rruleFreq === 'WEEKLY' || this.repeatEnd === 'until') ? html`
+                ${!this.isAllDay && !this.newTimedRepeat && (this.rruleFreq === 'WEEKLY' || this.repeatEnd === 'until') ? html`
                     <p class="repeat-zone">${isolatedSentence(this.i18nStore, 'calendar.repeatZone', {
                         zone: html`<bdi>${this.event?.repeatZone || 'UTC'}</bdi>`,
                     })}</p>

@@ -190,6 +190,8 @@ export default {
     repeatLastDate: '마지막 반복 날짜',
     repeatZone: '반복 날짜와 요일은 {zone} 시간대를 기준으로 합니다.',
     repeatInvalid: '반복 간격과 요일, 종료 조건을 확인하세요.',
+    repeatTimeZone: '이 반복 일정의 시간대',
+    repeatWallTimeInvalid: '반복 일정의 시간대에서 한 번만 나타나는 시작 및 종료 시각을 선택하세요.',
   },
   tasks: {
     title: '작업',

@@ -140,6 +140,8 @@ export default {
         repeatLastDate: 'Ultima data di ripetizione',
         repeatZone: 'Le date e i giorni di ripetizione usano il fuso {zone}.',
         repeatInvalid: 'Controlla l’intervallo, i giorni e la fine della ripetizione.',
+        repeatTimeZone: 'Fuso orario della serie',
+        repeatWallTimeInvalid: 'Scegli orari di inizio e fine che ricorrono una sola volta nel fuso orario della serie.',
     },
     tasks: {
         title: 'Attività',

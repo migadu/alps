@@ -140,6 +140,8 @@ export default {
         repeatLastDate: 'Poslednji datum ponavljanja',
         repeatZone: 'Datumi i dani ponavljanja su u vremenskoj zoni {zone}.',
         repeatInvalid: 'Proverite razmak, dane i način završetka ponavljanja.',
+        repeatTimeZone: 'Vremenska zona ove serije',
+        repeatWallTimeInvalid: 'Izaberite vreme početka i završetka koje se javlja tačno jednom u vremenskoj zoni serije.',
     },
     tasks: {
         title: 'Zadaci',

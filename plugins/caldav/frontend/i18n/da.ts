@@ -140,6 +140,8 @@ export default {
         repeatLastDate: 'Sidste gentagelsesdato',
         repeatZone: 'Gentagelsesdatoer og ugedage bruger {zone}.',
         repeatInvalid: 'Kontrollér gentagelsesintervallet, ugedagene og afslutningen.',
+        repeatTimeZone: 'Tidszone for denne serie',
+        repeatWallTimeInvalid: 'Vælg start- og sluttider, der kun forekommer én gang i seriens tidszone.',
     },
     tasks: {
         title: 'Opgaver',

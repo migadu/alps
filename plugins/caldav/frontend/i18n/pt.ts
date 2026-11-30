@@ -140,6 +140,8 @@ export default {
         repeatLastDate: 'Última data de repetição',
         repeatZone: 'As datas e os dias de repetição usam o fuso horário {zone}.',
         repeatInvalid: 'Verifique o intervalo, os dias e o fim da repetição.',
+        repeatTimeZone: 'Fuso horário desta série',
+        repeatWallTimeInvalid: 'Escolha horas de início e de fim que ocorram uma única vez no fuso horário da série.',
     },
     tasks: {
         title: 'Tarefas',
