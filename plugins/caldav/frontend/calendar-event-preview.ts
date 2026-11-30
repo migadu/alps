@@ -8,6 +8,7 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { EVENT_CLASSIFICATIONS, isAllDayEvent, meetingWebHref } from './calendar-service';
 import { dueOf, type TaskData } from './tasks-service';
 import { statusKey } from './invitation-service';
+import './calendar-event-state';
 import '../../../frontend/src/components/alps-button';
 import { isolatedCaption } from '../../../frontend/src/utils/bidi';
 
@@ -363,6 +364,7 @@ export class CalendarEventPreview extends LitElement {
             </div>
 
             <div class="card">
+                <calendar-event-state .event=${e} .i18nStore=${this.i18nStore} show-label></calendar-event-state>
                 <div class="date-primary">${this.formatEventDate(e)}</div>
                 <div class="date-secondary">${this.formatEventTimeRange(e)}</div>
             </div>

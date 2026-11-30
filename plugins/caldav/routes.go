@@ -240,6 +240,8 @@ type EventData struct {
 	RepeatZone string      `json:"repeatZone,omitempty"`
 	// UTCRepeat enables explicit conversion of a series with a UTC anchor.
 	UTCRepeat bool `json:"utcRepeat,omitempty"`
+	// EventState is VEVENT STATUS. Status below is the attendee's PARTSTAT.
+	EventState string `json:"eventState,omitempty"`
 	// RecurrenceID is the occurrence's original date or instant in the
 	// resource named by Path, even when it has since been moved.
 	RecurrenceID string `json:"recurrenceId,omitempty"`
@@ -309,6 +311,13 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 	uid, _ := event.Props.Text(ical.PropUID)
 	location, _ := event.Props.Text(ical.PropLocation)
 	conferenceLink, eventURL := eventLinks(event.Props)
+	eventState, _ := event.Props.Text(ical.PropStatus)
+	eventState = strings.ToLower(eventState)
+	switch eventState {
+	case "confirmed", "tentative", "cancelled":
+	default:
+		eventState = ""
+	}
 
 	var rrule string
 	if prop := event.Props.Get(ical.PropRecurrenceRule); prop != nil {
@@ -333,6 +342,7 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 		Repeat:         repeat,
 		RepeatZone:     repeatRuleZone(item.Props.Get(ical.PropDateTimeStart)),
 		AllDay:         eventIsAllDay(&event),
+		EventState:     eventState,
 		Start:          start.UTC().Format(time.RFC3339),
 		End:            end.UTC().Format(time.RFC3339),
 		Path:           co.Path,

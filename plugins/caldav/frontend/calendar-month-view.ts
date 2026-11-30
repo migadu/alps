@@ -7,6 +7,7 @@ import '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/alps-icon-btn';
 import './calendar-event-preview';
 import './calendar-week-number';
+import './calendar-event-state';
 
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
@@ -319,7 +320,9 @@ export class CalendarMonthView extends LitElement {
                                             class="event-chip ${isAllDayEvent(e) ? 'all-day' : ''} ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"
                                             style=${e.task ? `border-color: ${e.color}` : e.color ? `background-color: ${e.color}; color: ${textOnCalendarColor(e.color)}` : ''}
                                             title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
-                                            ${e.task ? renderIcon('checkCircle') : ''}<bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
+                                            ${e.task ? renderIcon('checkCircle') : html`
+                                                <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
+                                            `}<bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
                                         </button>
                                         <calendar-event-preview .event=${e}></calendar-event-preview>
                                     </alps-popup>

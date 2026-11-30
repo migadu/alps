@@ -318,6 +318,8 @@ A meeting can have at most 200 guests. Removing an event that has ended notifies
 
 The event preview offers **Join meeting** for the first attendee-facing HTTP or HTTPS `CONFERENCE` link. An HTTP or HTTPS `URL` for the event appears separately as **Event link**. The organizer can add a meeting link or edit the one shown. Clearing it removes that conference entry, so the next supported link can appear. Other conference entries and the event URL stay with the event.
 
+The calendar grids and list mark cancelled events, tentative meetings and invitations still awaiting your answer with distinct symbols. Opening the event shows the state in words.
+
 ### Invitations in Mail
 A message with a calendar part (`text/calendar`, `application/ics` or an `.ics` attachment, up to 1 MiB) gets a banner in the reader. The banner lets the user accept, mark tentative or decline, or apply an update, and lists up to 5 busy events that overlap the invitation. It is served by `GET /calendar/invitation`, `POST /calendar/invitation/respond` and `POST /calendar/invitation/apply`.
 
