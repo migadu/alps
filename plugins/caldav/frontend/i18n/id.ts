@@ -103,6 +103,7 @@ export default {
         confidential: 'Rahasia',
     },
     defaultEventDuration: 'Durasi standar acara',
+    defaultView: 'Tampilan kalender bawaan',
     notes: 'Catatan',
     editEvent: 'Edit Acara',
     deleteEvent: 'Hapus Acara',

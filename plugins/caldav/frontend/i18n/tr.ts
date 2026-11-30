@@ -103,6 +103,7 @@ export default {
         confidential: 'Gizli',
     },
     defaultEventDuration: 'Varsayılan etkinlik süresi',
+    defaultView: 'Varsayılan takvim görünümü',
     notes: 'Notlar',
     editEvent: 'Etkinliği Düzenle',
     deleteEvent: 'Etkinliği Sil',

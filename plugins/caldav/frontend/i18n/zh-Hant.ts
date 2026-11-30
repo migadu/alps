@@ -103,6 +103,7 @@ export default {
         confidential: '機密',
     },
     defaultEventDuration: '預設活動時長',
+    defaultView: '預設行事曆檢視',
     notes: '備註',
     editEvent: '編輯行程',
     deleteEvent: '刪除行程',

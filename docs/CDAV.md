@@ -260,6 +260,10 @@ ALPS expands recurring events in their original time zones, including time zones
 
 The editor can mark an event **Public**, **Private** or **Confidential**. **Default** clears the classification, and the preview shows any classification stored on the event. The classification travels as iCalendar `CLASS`. The calendar server determines who can see the event and what details they can see. [RFC 5545 §3.8.1.3](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.8.1.3)
 
+### Default Calendar View
+
+**Settings > Calendar > Default calendar view** sets the view used when opening Calendar without a view in the address. The default is Month. Links that specify a view and date open their own destination.
+
 ### New Event Duration
 
 **Settings > Calendar > Default event duration** sets the initial length of new timed events for this account. The default is one hour. The setting applies when opening the editor from **Add Event** or from a time slot. All-day events start with a single day, and existing events open with their saved times.

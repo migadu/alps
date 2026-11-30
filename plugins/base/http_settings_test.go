@@ -316,6 +316,33 @@ func TestHTTP_SettingsPersistCalendarEventDuration(t *testing.T) {
 	}
 }
 
+func TestHTTP_SettingsPersistCalendarDefaultView(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+
+	saved := func() string {
+		t.Helper()
+		var got struct {
+			Settings struct {
+				View string `json:"calendar_default_view"`
+			}
+		}
+		r := s.do(http.MethodGet, "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		return got.Settings.View
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"calendar_default_view": "week"}), http.StatusOK)
+	if got := saved(); got != "week" {
+		t.Fatalf("saved default calendar view %q, want week", got)
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"signature": "Ada"}), http.StatusOK)
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"calendar_default_view": "unknown"}), http.StatusBadRequest)
+	if got := saved(); got != "week" {
+		t.Fatalf("default calendar view after other writes %q, want week", got)
+	}
+}
+
 func TestHTTP_SettingsWeekStartFromCaldavOptions(t *testing.T) {
 	s := newTestServer(t)
 	s.server.Options.Plugins = map[string]alps.PluginConfig{

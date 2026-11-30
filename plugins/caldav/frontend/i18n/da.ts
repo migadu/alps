@@ -53,6 +53,7 @@ export default {
             confidential: 'Fortrolig',
         },
         defaultEventDuration: 'Standardvarighed for begivenheder',
+        defaultView: 'Standardvisning for kalenderen',
         notes: 'Noter',
         editEvent: 'Rediger begivenhed',
         deleteEvent: 'Slet begivenhed',

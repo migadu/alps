@@ -53,6 +53,7 @@ export default {
             confidential: 'Vertraulich',
         },
         defaultEventDuration: 'Standarddauer für Termine',
+        defaultView: 'Standardansicht des Kalenders',
         notes: 'Notizen',
         editEvent: 'Ereignis bearbeiten',
         deleteEvent: 'Ereignis löschen',

@@ -103,6 +103,7 @@ export default {
         confidential: 'Конфиденциальное',
     },
     defaultEventDuration: 'Длительность событий по умолчанию',
+    defaultView: 'Вид календаря по умолчанию',
     notes: 'Заметки',
     editEvent: 'Изменить событие',
     deleteEvent: 'Удалить событие',
