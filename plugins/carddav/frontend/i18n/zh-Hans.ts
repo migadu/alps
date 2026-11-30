@@ -40,6 +40,7 @@ export default {
     updateOneUnconfirmed: '无法确认该联系人是否已更新。请先刷新列表再重试。',
     unnamedContact: '未命名联系人',
     title: '联系人',
+    contactGroup: "联系人群组",
     allContacts: '所有联系人',
     favorites: '收藏夹',
     addContact: '添加联系人',

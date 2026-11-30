@@ -10,6 +10,16 @@ import { popupStyles } from './alps-popup.js';
 import { motionStyles } from '../utils/motion';
 import { isComposingKey } from '../utils/active-element';
 
+export interface AddressSuggestion {
+  name: string;
+  address: string;
+}
+
+export interface ContactGroupSuggestion {
+  name: string;
+  members: AddressSuggestion[];
+}
+
 @customElement('alps-address-input')
 export class AlpsAddressInput extends LitElement {
   /** For the warning beside a lookalike address, the field's one string. */
@@ -20,6 +30,7 @@ export class AlpsAddressInput extends LitElement {
   /** Optional visible context for a pill, keyed by its lower-case email address. */
   @property({ attribute: false }) addressNotes?: ReadonlyMap<string, string>;
   @property({ type: Boolean }) disabled = false;
+  @property({ type: Boolean, attribute: 'contact-groups' }) contactGroups = false;
   /**
    * The field's accessible name, given to its input as its aria-label: a
    * caption beside this element cannot name the input in this shadow root.
@@ -27,7 +38,7 @@ export class AlpsAddressInput extends LitElement {
   @property({ type: String }) label = '';
   
   @state() private inputText = '';
-  @state() private suggestions: { name: string, address: string }[] = [];
+  @state() private suggestions: (AddressSuggestion | ContactGroupSuggestion)[] = [];
   @state() private focusedSuggestionIndex = -1;
   private _suggestionTimeout: number | null = null;
   private _suggestionSeq = 0;
@@ -158,7 +169,8 @@ export class AlpsAddressInput extends LitElement {
       this._suggestionTimeout = window.setTimeout(async () => {
         this._suggestionTimeout = null;
         try {
-          const results = await registry.invokeHookAsync('composer:suggest', { query });
+          const results = await registry.invokeHookAsync('composer:suggest',
+            this.contactGroups ? { query, contactGroups: true } : { query });
           if (seq !== this._suggestionSeq) return;
           this.suggestions = results.flat();
           this.focusedSuggestionIndex = -1;
@@ -195,10 +207,7 @@ export class AlpsAddressInput extends LitElement {
         return;
       } else if (e.key === 'Enter' && this.focusedSuggestionIndex >= 0) {
         e.preventDefault();
-        this._cancelSuggestions();
-        const s = this.suggestions[this.focusedSuggestionIndex];
-        const addr = writtenAddress(s.name, s.address);
-        this._addAddress(addr);
+        this._chooseSuggestion(this.suggestions[this.focusedSuggestionIndex]);
         return;
       } else if (e.key === 'Escape') {
         e.preventDefault();
@@ -235,6 +244,31 @@ export class AlpsAddressInput extends LitElement {
       this.addresses = [...this.addresses, addr];
       this._notifyChange();
     }
+    this._finishAddressEntry(restoreFocus);
+  }
+
+  private _chooseSuggestion(suggestion: AddressSuggestion | ContactGroupSuggestion) {
+    if ('address' in suggestion) {
+      this._addAddress(writtenAddress(suggestion.name, suggestion.address));
+      return;
+    }
+
+    const seen = new Set(this.addresses.map(address => parseWrittenAddress(address).email.toLowerCase()));
+    const added: string[] = [];
+    for (const member of suggestion.members) {
+      const key = member.address.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      added.push(writtenAddress(member.name, member.address));
+    }
+    if (added.length > 0) {
+      this.addresses = [...this.addresses, ...added];
+      this._notifyChange();
+    }
+    this._finishAddressEntry();
+  }
+
+  private _finishAddressEntry(restoreFocus = true) {
     this.inputText = '';
     this._cancelSuggestions();
     this.suggestions = [];
@@ -420,7 +454,7 @@ export class AlpsAddressInput extends LitElement {
           ${this.suggestions.length > 0 ? html`
             <div class="suggestions-dropdown">
               ${this.suggestions.map((s, index) => html`
-                <button class="dropdown-item ${index === this.focusedSuggestionIndex ? 'active' : ''}"
+                <button type="button" class="dropdown-item ${index === this.focusedSuggestionIndex ? 'active' : ''}"
                   @mousedown=${(e: Event) => {
                     // Prevent mousedown from stealing focus from the input
                     e.preventDefault();
@@ -428,10 +462,13 @@ export class AlpsAddressInput extends LitElement {
                   @click=${(e: Event) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    const addr = writtenAddress(s.name, s.address);
-                    this._addAddress(addr);
+                    this._chooseSuggestion(s);
                   }}>
-                  <span class="item-text"><b><bdi>${s.name}</bdi></b> &lt;${addressText(s.address)}&gt;${addressWarning(s.address, this.i18nStore)}</span>
+                  <span class="item-text"><b><bdi>${s.name}</bdi></b>
+                    ${'address' in s
+                      ? html` &lt;${addressText(s.address)}&gt;${addressWarning(s.address, this.i18nStore)}`
+                      : html` · ${this.i18nStore?.t('contacts.contactGroup')}`}
+                  </span>
                 </button>
               `)}
             </div>

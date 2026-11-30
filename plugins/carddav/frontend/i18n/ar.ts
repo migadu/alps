@@ -80,6 +80,7 @@ export default {
     updateOneUnconfirmed: 'تعذر تأكيد تحديث جهة الاتصال. حدّث القائمة قبل المحاولة مجددًا.',
     unnamedContact: 'جهة اتصال بلا اسم',
     title: 'جهات الاتصال',
+    contactGroup: "مجموعة جهات اتصال",
     allContacts: 'كل جهات الاتصال',
     favorites: 'المفضلة',
     addContact: 'إضافة جهة اتصال',

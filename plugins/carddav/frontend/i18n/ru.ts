@@ -64,6 +64,7 @@ export default {
     updateOneUnconfirmed: 'Не удалось подтвердить обновление контакта. Обновите список перед повторной попыткой.',
     unnamedContact: 'Безымянный контакт',
     title: 'Контакты',
+    contactGroup: "Группа контактов",
     allContacts: 'Все контакты',
     favorites: 'Избранное',
     addContact: 'Добавить контакт',

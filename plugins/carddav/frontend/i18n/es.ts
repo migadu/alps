@@ -48,6 +48,7 @@ export default {
     updateOneUnconfirmed: 'No se pudo confirmar la actualización del contacto. Actualiza la lista antes de reintentar.',
     unnamedContact: 'Contacto sin nombre',
     title: 'Contactos',
+    contactGroup: "Grupo de contactos",
     allContacts: 'Todos los contactos',
     favorites: 'Favoritos',
     addContact: 'Añadir contacto',

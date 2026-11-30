@@ -1,4 +1,5 @@
 import { registry } from '../../../frontend/src/plugin-registry';
+import type { AddressSuggestion, ContactGroupSuggestion } from '../../../frontend/src/components/alps-address-input';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
 import { contactsService, isAddressBookUnavailable } from './contacts-service';
 
@@ -48,14 +49,15 @@ registry.registerHook('composer:send', async ({ recipients }: { recipients: stri
     }
 }, 'carddav');
 
-registry.registerHook('composer:suggest', async ({ query }: { query: string }) => {
+registry.registerHook('composer:suggest', async ({ query, contactGroups }: { query: string; contactGroups?: boolean }) => {
     try {
         const result = await contactsService.fetchContacts(query);
         const contactsList = result.contacts || [];
-        const suggestions: Array<{ name: string; address: string }> = [];
+        const suggestions: (AddressSuggestion | ContactGroupSuggestion)[] = [];
         const seen = new Set<string>();
 
         for (const c of contactsList) {
+            if (contactGroups && c.group) continue;
             const name = c.name || '';
             const emails: Array<{ value: string; type?: string }> = (c.emails && c.emails.length > 0)
                 ? c.emails
@@ -70,6 +72,13 @@ registry.registerHook('composer:suggest', async ({ query }: { query: string }) =
                         address: addr
                     });
                 }
+            }
+        }
+        if (contactGroups && contactsList.some((contact: { group?: boolean }) => contact.group)) {
+            try {
+                suggestions.push(...await contactsService.fetchContactGroups(query));
+            } catch {
+                // Contacts and typed addresses remain usable if group expansion is unavailable.
             }
         }
         return suggestions;
