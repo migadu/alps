@@ -46,8 +46,9 @@ test('event times accept shorthand and validate against the selected clock befor
     const response = await saved;
     expect(response.ok()).toBe(true);
     expect(response.request().postDataJSON()).toMatchObject({
-      start: clock === '12' ? '2026-09-14T13:30:00.000Z' : '2026-09-14T09:15:00.000Z',
-      end: clock === '12' ? '2026-09-14T14:30:00.000Z' : '2026-09-14T10:15:00.000Z',
+      start: clock === '12' ? '2026-09-14T13:30' : '2026-09-14T09:15',
+      end: clock === '12' ? '2026-09-14T14:30' : '2026-09-14T10:15',
+      timeZone: 'UTC',
     });
     await expect(dialog).toHaveCount(0);
   }

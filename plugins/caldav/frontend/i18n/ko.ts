@@ -273,6 +273,8 @@ export default {
     seriesZoneNotify: '참석자에게 업데이트된 초대장이 발송됩니다.',
     repeatTimeZone: '이 반복 일정의 시간대',
     repeatWallTimeInvalid: '반복 일정의 시간대에서 한 번만 나타나는 시작 및 종료 시각을 선택하세요.',
+    eventTimeZone: '일정 시간대',
+    eventWallTimeInvalid: '선택한 시간대에서 한 번만 나타나는 시작 및 종료 시각을 선택하세요.',
   },
   tasks: {
     title: '작업',

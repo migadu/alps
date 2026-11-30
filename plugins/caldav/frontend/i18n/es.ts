@@ -225,6 +225,8 @@ export default {
         seriesZoneNotify: 'Los invitados recibirán una invitación actualizada.',
         repeatTimeZone: 'Zona horaria de la serie',
         repeatWallTimeInvalid: 'Elige horas de inicio y fin que ocurran una sola vez en la zona horaria de la serie.',
+        eventTimeZone: 'Zona horaria del evento',
+        eventWallTimeInvalid: 'Elige horas de inicio y fin que ocurran una sola vez en la zona horaria seleccionada.',
     },
     tasks: {
         title: 'Tareas',

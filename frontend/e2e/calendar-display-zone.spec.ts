@@ -1,4 +1,4 @@
-import { expect, login, readCalendarObject, removeCalendarObject, seedEvent, test } from './fixtures';
+import { allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedEvent, test } from './fixtures';
 
 test.use({ timezoneId: 'America/New_York' });
 
@@ -47,5 +47,74 @@ test('a saved display zone places events on its own days and keeps all-day dates
     const restored = await page.request.put('/settings', { data: { calendar_display_zone: original } });
     expect(restored.ok()).toBe(true);
     for (const event of [summer, midnight, allDay]) await removeCalendarObject(event.uid);
+  }
+});
+
+test('new timed events start in the saved calendar zone and let the author choose another zone', async ({ page }) => {
+  await login(page);
+  const settings = await page.request.get('/settings');
+  expect(settings.ok()).toBe(true);
+  const original = (await settings.json()).Settings.calendar_display_zone ?? '';
+  const savedObjects: string[] = [];
+  const save = async () => {
+    const sent = page.waitForResponse(res => res.request().method() === 'POST' && new URL(res.url()).pathname === '/calendar/events');
+    await page.locator('calendar-event-modal').getByRole('button', { name: 'Save', exact: true }).click();
+    const response = await sent;
+    expect(response.ok()).toBe(true);
+    const { path } = await response.json() as { path: string };
+    const uid = path.split('/').at(-1)!.replace(/\.ics$/, '');
+    savedObjects.push(uid);
+    return readCalendarObject(uid);
+  };
+  try {
+    const changed = await page.request.put('/settings', { data: { calendar_display_zone: 'Europe/Berlin' } });
+    expect(changed.ok()).toBe(true);
+    await page.goto('/#/calendar/month/2026-10');
+    await page.reload();
+    const add = page.locator('calendar-page').getByRole('button', { name: 'Add Event', exact: true });
+    const editor = page.locator('calendar-event-modal');
+    const zone = editor.getByRole('combobox', { name: 'Event time zone', exact: true });
+    for (const repeating of [false, true]) {
+      await add.click();
+      await editor.getByLabel('Summary', { exact: true }).fill(`Zone authoring ${Date.now()} ${repeating}`);
+      if (repeating) await editor.getByRole('combobox', { name: 'Repeat', exact: true }).selectOption('WEEKLY');
+      await expect(zone).toHaveValue('Europe/Berlin');
+      if (repeating) await zone.selectOption('Asia/Tokyo');
+      await editor.getByLabel('Start Date', { exact: true }).fill('2026-10-25');
+      await editor.getByLabel('Start Time', { exact: true }).fill('9:00 AM');
+      await editor.getByLabel('End Date', { exact: true }).fill('2026-10-25');
+      await editor.getByLabel('End Time', { exact: true }).fill('10:00 AM');
+      const object = await save();
+      const selected = repeating ? 'Asia/Tokyo' : 'Europe/Berlin';
+      expect(object).toContain(`DTSTART;TZID=${selected}:20261025T090000`);
+      expect(object).toContain(`DTEND;TZID=${selected}:20261025T100000`);
+      expect(object).toContain(`TZID:${selected}`);
+      await expect(editor.getByRole('dialog')).toHaveCount(0);
+    }
+
+    await page.goto('/#/calendar/day/2026-03-29');
+    await page.locator('calendar-time-grid button.time-slot-button[data-slot="0-2"]').press('Enter');
+    await expect(zone).toHaveValue('Europe/Berlin');
+    const start = editor.getByLabel('Start Time', { exact: true });
+    await expect(start).toHaveValue('2:00 AM');
+    await editor.getByLabel('Summary', { exact: true }).fill('Skipped Berlin hour');
+    allowConsoleErrors(page, /Failed to load resource:.*400/);
+    const rejected = page.waitForResponse(res => res.request().method() === 'POST' && new URL(res.url()).pathname === '/calendar/events');
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await rejected).status()).toBe(400);
+    await expect(page.getByText('Choose start and end times that occur once in the selected time zone.')).toBeVisible();
+    await expect(start).toHaveValue('2:00 AM');
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    await page.locator('calendar-time-grid button.all-day-create').press('Enter');
+    await editor.getByLabel('Summary', { exact: true }).fill('Berlin all-day appointment');
+    await expect(zone).toHaveCount(0);
+    const allDay = await save();
+    expect(allDay).toContain('DTSTART;VALUE=DATE:20260329');
+    expect(allDay).toContain('DTEND;VALUE=DATE:20260330');
+  } finally {
+    const restored = await page.request.put('/settings', { data: { calendar_display_zone: original } });
+    expect(restored.ok()).toBe(true);
+    for (const uid of savedObjects) await removeCalendarObject(uid);
   }
 });

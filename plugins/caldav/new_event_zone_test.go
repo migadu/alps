@@ -78,6 +78,38 @@ func TestCalendarCreatesZonedRepeatAcrossClockChange(t *testing.T) {
 	}
 }
 
+func TestCalendarCreatesOneTimedEventWithItsChosenZone(t *testing.T) {
+	h := newHarness(t)
+	r := h.do("POST", "/calendar/events", map[string]any{
+		"summary": "Berlin appointment", "start": "2026-10-25T09:00", "end": "2026-10-25T10:00", "timeZone": "Europe/Berlin",
+	})
+	h.expect(r, http.StatusOK)
+	var saved eventSaved
+	h.decode(r, &saved)
+	stored := h.dav.get(t, saved.Path)
+	event := itip.Master(stored.Data)
+	for prop, want := range map[string]string{ical.PropDateTimeStart: "20261025T090000", ical.PropDateTimeEnd: "20261025T100000"} {
+		got := event.Props.Get(prop)
+		if got == nil || got.Value != want || got.Params.Get(ical.ParamTimezoneID) != "Europe/Berlin" {
+			t.Fatalf("expected %s in Europe/Berlin, got %+v", prop, got)
+		}
+	}
+	if event.Props.Get(ical.PropRecurrenceRule) != nil || len(stored.Data.Children) != 2 ||
+		stored.Data.Children[0].Name != ical.CompTimezone || valueIn(stored.Data.Children[0], ical.PropTimezoneID) != "Europe/Berlin" {
+		t.Fatalf("expected one event and a matching VTIMEZONE, got %+v", stored.Data.Children)
+	}
+
+	r = h.do("POST", "/calendar/events", map[string]any{
+		"summary": "Ambiguous appointment", "start": "2026-10-25T02:30", "end": "2026-10-25T03:30", "timeZone": "Europe/Berlin",
+	})
+	h.expect(r, http.StatusBadRequest)
+	var rejected struct{ Error string }
+	h.decode(r, &rejected)
+	if rejected.Error != "calendar_invalid_repeat_wall_time" {
+		t.Fatalf("expected a wall-clock refusal, got %+v", rejected)
+	}
+}
+
 func TestCalendarRejectsMissingAndRepeatedLocalTimesOnCreate(t *testing.T) {
 	h := newHarness(t)
 	for _, day := range []string{"2026-03-29", "2026-10-25"} {

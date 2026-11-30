@@ -225,6 +225,8 @@ export default {
         seriesZoneNotify: 'Les invités recevront une invitation mise à jour.',
         repeatTimeZone: 'Fuseau horaire de la série',
         repeatWallTimeInvalid: 'Choisissez des heures de début et de fin qui n’apparaissent qu’une fois dans le fuseau de la série.',
+        eventTimeZone: 'Fuseau horaire de l’événement',
+        eventWallTimeInvalid: 'Choisissez des heures de début et de fin qui n’apparaissent qu’une fois dans le fuseau horaire sélectionné.',
     },
     tasks: {
         title: 'Tâches',

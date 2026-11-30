@@ -225,6 +225,8 @@ export default {
         seriesZoneNotify: 'Gosti će dobiti ažuriran poziv.',
         repeatTimeZone: 'Vremenska zona ove serije',
         repeatWallTimeInvalid: 'Izaberite vreme početka i završetka koje se javlja tačno jednom u vremenskoj zoni serije.',
+        eventTimeZone: 'Vremenska zona događaja',
+        eventWallTimeInvalid: 'Izaberite vreme početka i završetka koje se javlja tačno jednom u izabranoj vremenskoj zoni.',
     },
     tasks: {
         title: 'Zadaci',

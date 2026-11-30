@@ -224,6 +224,8 @@ export default {
         seriesZoneNotify: 'Guests will receive an updated invitation.',
         repeatTimeZone: 'Time zone for this series',
         repeatWallTimeInvalid: 'Choose start and end times that occur once in the series time zone.',
+        eventTimeZone: 'Event time zone',
+        eventWallTimeInvalid: 'Choose start and end times that occur once in the selected time zone.',
     },
     tasks: {
         title: 'Tasks',

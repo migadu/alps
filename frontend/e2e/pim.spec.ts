@@ -324,7 +324,7 @@ test.describe("creating a timed repeat in Berlin", () => {
     await editor.getByLabel("End Date", { exact: true }).fill("2026-10-18");
     await editor.getByLabel("End Time", { exact: true }).fill("10:00 AM");
     await editor.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("WEEKLY");
-    await expect(editor.getByRole("combobox", { name: "Time zone for this series", exact: true })).toHaveValue("Europe/Berlin");
+    await expect(editor.getByRole("combobox", { name: "Event time zone", exact: true })).toHaveValue("Europe/Berlin");
     await editor.getByLabel("After a number of occurrences", { exact: true }).check();
     await editor.getByLabel("Number of occurrences", { exact: true }).fill("2");
     const sent = page.waitForResponse(response =>

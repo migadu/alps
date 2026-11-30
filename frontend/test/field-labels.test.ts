@@ -255,6 +255,7 @@ describe('the event and task editors', () => {
       ['calendar.time', 'calendar.startTime'],
       ['calendar.endDate', 'calendar.endDate'],
       ['calendar.time', 'calendar.endTime'],
+      ['calendar.eventTimeZone', 'calendar.eventTimeZone'],
       ['calendar.repeat', 'calendar.repeat'],
       ['calendar.location', 'calendar.location'],
       ['calendar.meetingLink', 'calendar.meetingLink'],

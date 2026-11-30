@@ -291,7 +291,7 @@ type EventData struct {
 type eventRequest struct {
 	EventData
 	Following bool `json:"following,omitempty"`
-	// A new timed repeat can provide a named zone and wall-clock Start/End.
+	// A new timed event can provide a named zone and wall-clock Start/End.
 	TimeZone string `json:"timeZone,omitempty"`
 	// A changed repeat rule from the event editor, converted in the stored zone.
 	RepeatDraft *repeatRule `json:"repeatDraft,omitempty"`
@@ -571,7 +571,7 @@ func eventEditorTimes(req eventRequest) (time.Time, time.Time, error) {
 		return time.Time{}, time.Time{}, nil
 	}
 	if req.TimeZone != "" {
-		return newRepeatTimes(req)
+		return newEventTimes(req)
 	}
 	layout := time.RFC3339
 	if req.Floating {
@@ -1262,8 +1262,8 @@ func registerRoutes(p *plugin) {
 		if req.ReplaceRepeat && !req.Following {
 			return alps.NewHTTPError(http.StatusBadRequest, "replacing a future repeat requires a range edit")
 		}
-		if req.TimeZone != "" && (calendarObjectPath != "" || req.AllDay || (req.RepeatDraft == nil && req.RRule == "")) {
-			return alps.NewHTTPError(http.StatusBadRequest, "a time zone is chosen only when creating a timed repeat")
+		if req.TimeZone != "" && (calendarObjectPath != "" || req.AllDay) {
+			return alps.NewHTTPError(http.StatusBadRequest, "a time zone is chosen only when creating a timed event")
 		}
 		if err := req.validateResolution(calendarObjectPath); err != nil {
 			return err

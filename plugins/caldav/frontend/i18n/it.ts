@@ -225,6 +225,8 @@ export default {
         seriesZoneNotify: 'Gli invitati riceveranno un invito aggiornato.',
         repeatTimeZone: 'Fuso orario della serie',
         repeatWallTimeInvalid: 'Scegli orari di inizio e fine che ricorrono una sola volta nel fuso orario della serie.',
+        eventTimeZone: 'Fuso orario dell’evento',
+        eventWallTimeInvalid: 'Scegli orari di inizio e fine che ricorrono una sola volta nel fuso orario selezionato.',
     },
     tasks: {
         title: 'Attività',

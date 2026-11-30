@@ -278,6 +278,8 @@ export default {
     seriesZoneNotify: 'سيتلقى المدعوون دعوة محدثة.',
     repeatTimeZone: 'المنطقة الزمنية لهذه السلسلة',
     repeatWallTimeInvalid: 'اختر وقتَي بدء وانتهاء يظهر كل منهما مرة واحدة في المنطقة الزمنية للسلسلة.',
+    eventTimeZone: 'المنطقة الزمنية للحدث',
+    eventWallTimeInvalid: 'اختر وقتَي بدء وانتهاء يظهر كل منهما مرة واحدة في المنطقة الزمنية المحددة.',
   },
   tasks: {
     title: 'المهام',
