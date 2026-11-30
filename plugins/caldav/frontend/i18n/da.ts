@@ -111,6 +111,8 @@ export default {
             confidential: 'Fortrolig',
         },
         defaultEventDuration: 'Standardvarighed for begivenheder',
+        displayZone: 'Tidszone til kalendervisning',
+        browserZone: 'Brug browserens tidszone',
         defaultView: 'Standardvisning for kalenderen',
         reminders: {
             title: 'Påmindelser',

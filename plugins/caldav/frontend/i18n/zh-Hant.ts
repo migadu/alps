@@ -160,6 +160,8 @@ export default {
         confidential: '機密',
     },
     defaultEventDuration: '預設活動時長',
+    displayZone: '行事曆顯示時區',
+    browserZone: '使用瀏覽器時區',
     defaultView: '預設行事曆檢視',
     reminders: {
         title: '提醒',

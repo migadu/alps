@@ -52,6 +52,7 @@ export default defineConfig({
           if (dependency === -1) return;
           const [name] = normalized.slice(dependency + modules.length).split('/', 1);
           if (name === 'openpgp') return 'openpgp';
+          if (name === 'temporal-polyfill' || name === 'temporal-utils') return 'calendar-temporal';
           if (name === '@tiptap' || name.startsWith('prosemirror-')) return 'editor';
           // The first paint needs some of vendor, but only the composer needs
           // the emoji table. Its own chunk keeps that download lazy.

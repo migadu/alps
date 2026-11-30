@@ -228,6 +228,8 @@ Open a writable calendar’s options menu in the Calendar sidebar and choose **S
 
 Calendar and Tasks mark collections that the server reports as read-only. You can browse them and open their events and tasks. Read-only collections are excluded from creation choices, and their saved items cannot be edited, removed, marked complete, or updated in response to an invitation. Calendar grids offer event creation actions when at least one event calendar can accept writes. When the server omits privilege information, ALPS leaves the usual actions available and the server decides whether to accept a write.
 
+In **Settings > Calendar**, choose **Calendar display time zone** to view timed events in a named zone, or choose **Use browser time zone**. The account keeps that preference. The calendar displays its selected date, places timed events on the named zone’s days, and uses that zone for the **Today** button. All-day dates and the stored time zone of each timed event are independent of this display preference.
+
 Clear a calendar's checkbox in the Calendar sidebar to hide its events and tasks from that view. ALPS keeps the choice with the account, so hidden calendars stay hidden when the page reloads or when you sign in from another browser. New calendars are visible by default. The account keeps the most recently hidden calendars that fit in its settings record, up to 200 paths or 8 KiB of path text.
 
 The Calendar sidebar shows descriptions beneath calendar names. Open **Description** in a calendar's menu to see the full text, edit it, or clear it. Descriptions are saved on the CalDAV server.

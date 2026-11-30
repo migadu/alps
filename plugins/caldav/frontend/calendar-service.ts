@@ -1,3 +1,4 @@
+import { browserCalendarZone, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { davReadError } from './dav-state';
 import { encodePathParam, fetchWithTimeout, HttpStatusError } from '../../../frontend/src/utils/fetch-utils';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
@@ -338,7 +339,13 @@ class CalendarService {
         return response.json();
     }
 
-    async fetchEvents(start: Date, end: Date, query?: string, searchWindow?: { start: Date; end: Date }): Promise<{ events: EventData[]; series?: Record<string, EventData>; failedCalendars?: number }> {
+    async fetchEvents(
+        start: Date,
+        end: Date,
+        query?: string,
+        searchWindow?: { start: Date; end: Date },
+        wallWindow?: { start: Date; end: Date },
+    ): Promise<{ events: EventData[]; series?: Record<string, EventData>; failedCalendars?: number }> {
         const params = new URLSearchParams();
         params.append('start', start.toISOString());
         params.append('end', end.toISOString());
@@ -350,7 +357,7 @@ class CalendarService {
                 params.append('search_end', searchWindow.end.toISOString());
             }
         }
-        const wallRange = query ? searchWindow : { start, end };
+        const wallRange = wallWindow ?? (query ? searchWindow : { start, end });
         if (wallRange) {
             params.append('wall_start', `${localDateKey(wallRange.start)}T00:00:00`);
             params.append('wall_end', `${localDateKey(wallRange.end)}T00:00:00`);
@@ -580,6 +587,21 @@ export function taskChips(tasks: TaskData[]): EventData[] {
  * draws seven days from here, and the page fetches the events for that window.
  * The window begins at midnight (00:00:00) so earlier hours are not excluded.
  */
+export function calendarRangeFilter(start: Date, end: Date, zone: CalendarZone) {
+    const timedStart = zone.startOfDay(start);
+    const timedEnd = zone.startOfDay(end);
+    const dateStart = browserCalendarZone.startOfDay(start);
+    const dateEnd = browserCalendarZone.startOfDay(end);
+    return (event: EventData) => {
+        const allDay = isAllDayEvent(event);
+        const from = allDay ? dateStart : timedStart;
+        const until = allDay ? dateEnd : timedEnd;
+        const begins = allDay ? eventDisplayDate(event.start, true) : zone.parseEventTime(event.start, event.floating);
+        const finishes = allDay ? eventDisplayDate(event.end, true) : zone.parseEventTime(event.end, event.floating);
+        return begins < until && (finishes > from || (begins >= from && +begins === +finishes));
+    };
+}
+
 export function weekStart(date: Date, firstDayOfWeek: number = 1): Date {
     const start = new Date(date);
     const diff = (start.getDay() - firstDayOfWeek + 7) % 7;

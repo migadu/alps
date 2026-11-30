@@ -112,6 +112,8 @@ export default {
             confidential: 'Poverljivo',
         },
         defaultEventDuration: 'Podrazumevano trajanje događaja',
+        displayZone: 'Vremenska zona prikaza kalendara',
+        browserZone: 'Koristi vremensku zonu pregledača',
         defaultView: 'Podrazumevani prikaz kalendara',
         reminders: {
             title: 'Podsetnici',

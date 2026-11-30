@@ -160,6 +160,8 @@ export default {
         confidential: 'Rahasia',
     },
     defaultEventDuration: 'Durasi standar acara',
+    displayZone: 'Zona waktu tampilan kalender',
+    browserZone: 'Gunakan zona waktu peramban',
     defaultView: 'Tampilan kalender bawaan',
     reminders: {
         title: 'Pengingat',

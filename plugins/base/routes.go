@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata" // Calendar settings accept named zones on standalone installations.
 	"unicode/utf8"
 
 	"github.com/emersion/go-message"
@@ -4607,6 +4608,7 @@ type Settings struct {
 	CalendarDefaultView   string `json:"calendar_default_view,omitempty"`
 	// The collection preferred for new calendar events. Empty selects automatically.
 	DefaultEventCalendar string `json:"default_event_calendar,omitempty"`
+	CalendarDisplayZone  string `json:"calendar_display_zone,omitempty"`
 }
 
 // Identity is another address the user sends from: an alias, or an address
@@ -4912,6 +4914,7 @@ func handleSettings(ctx *alps.Context) error {
 				CalendarEventDuration *int    `json:"calendar_event_duration"`
 				CalendarDefaultView   *string `json:"calendar_default_view"`
 				DefaultEventCalendar  *string `json:"default_event_calendar"`
+				CalendarDisplayZone   *string `json:"calendar_display_zone"`
 			}
 			if err := ctx.BindJSON(&req); err != nil {
 				return ctx.RespondBindError(err)
@@ -5041,6 +5044,16 @@ func handleSettings(ctx *alps.Context) error {
 					return alps.NewHTTPError(http.StatusBadRequest, "calendar event duration must be between 1 and 1440 minutes")
 				}
 				settings.CalendarEventDuration = duration
+			}
+			if req.CalendarDisplayZone != nil {
+				zone := *req.CalendarDisplayZone
+				if len(zone) > 64 || zone == "Local" {
+					return alps.NewHTTPError(http.StatusBadRequest, "invalid calendar display time zone")
+				}
+				if _, err := time.LoadLocation(zone); err != nil {
+					return alps.NewHTTPError(http.StatusBadRequest, "invalid calendar display time zone")
+				}
+				settings.CalendarDisplayZone = zone
 			}
 			if req.CalendarDefaultView != nil {
 				switch *req.CalendarDefaultView {

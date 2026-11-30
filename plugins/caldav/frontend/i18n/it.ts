@@ -112,6 +112,8 @@ export default {
             confidential: 'Riservato',
         },
         defaultEventDuration: 'Durata predefinita degli eventi',
+        displayZone: 'Fuso orario di visualizzazione del calendario',
+        browserZone: 'Usa il fuso orario del browser',
         defaultView: 'Vista predefinita del calendario',
         reminders: {
             title: 'Promemoria',

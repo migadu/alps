@@ -163,6 +163,8 @@ export default {
         confidential: 'Конфиденциальное',
     },
     defaultEventDuration: 'Длительность событий по умолчанию',
+    displayZone: 'Часовой пояс отображения календаря',
+    browserZone: 'Использовать часовой пояс браузера',
     defaultView: 'Вид календаря по умолчанию',
     reminders: {
         title: 'Напоминания',
