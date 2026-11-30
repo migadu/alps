@@ -1,11 +1,12 @@
 import { renderIcon } from '../../../frontend/src/utils/ui';
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
-import { isAllDayEvent, textOnCalendarColor } from './calendar-service';
+import { isAllDayEvent, textOnCalendarColor, weekNumber } from './calendar-service';
 import '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/alps-icon-btn';
 import './calendar-event-preview';
+import './calendar-week-number';
 
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
@@ -37,9 +38,12 @@ export class CalendarMonthView extends LitElement {
             height: 100%;
         }
 
+        .month-header, .month-grid {
+            grid-template-columns: 2rem repeat(7, minmax(0, 1fr));
+        }
+
         .month-header {
             display: grid;
-            grid-template-columns: repeat(7, 1fr);
             border-bottom: 1px solid var(--border-color, #e5e7eb);
             background: var(--bg-primary, #ffffff);
         }
@@ -53,15 +57,22 @@ export class CalendarMonthView extends LitElement {
             border-inline-end: 1px solid var(--border-color, #e5e7eb);
         }
         .month-header-cell:last-child { border-inline-end: none; }
+        .week-number-header {
+            border-inline-end: 1px solid var(--border-color, #e5e7eb);
+        }
 
         .month-grid {
             flex: 1;
             display: grid;
-            grid-template-columns: repeat(7, 1fr);
             grid-auto-rows: 1fr;
             background: var(--border-color, #e5e7eb);
             gap: 1px;
             border-bottom: 1px solid var(--border-color, #e5e7eb);
+        }
+
+        .month-grid calendar-week-number {
+            background-color: var(--bg-primary, #ffffff);
+            padding-block-start: 8px;
         }
 
         .month-cell {
@@ -222,14 +233,18 @@ export class CalendarMonthView extends LitElement {
         return html`
             <div class="month-view">
                 <div class="month-header">
+                    <div class="week-number-header" aria-hidden="true"></div>
                     ${dayNames.map(n => html`<div class="month-header-cell">${n}</div>`)}
                 </div>
                 <div class="month-grid">
-                    ${grid.map(d => {
+                    ${grid.map((d, index) => {
                         const isOtherMonth = d.getMonth() !== this.date.getMonth();
                         const isToday = d.getTime() === today.getTime();
                         const dayEvents = this.getEventsForDate(d, true).concat(this.getEventsForDate(d, false));
                         return html`
+                            ${index % 7 === 0 ? html`
+                                <calendar-week-number .value=${weekNumber(d)} .i18nStore=${this.i18nStore}></calendar-week-number>
+                            ` : nothing}
                             <div class="month-cell ${isOtherMonth ? 'other-month' : ''}" @click=${() => this.handleCellClick(d)} style="cursor: pointer;">
                                 <div class="date-number ${isToday ? 'today' : ''}">${d.getDate()}</div>
                                 ${dayEvents.slice(0, 4).map(e => html`

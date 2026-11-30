@@ -83,6 +83,7 @@ export default {
     noResults: 'Tidak ada acara yang cocok dengan pencarian Anda.',
     day: 'Hari',
     week: 'Minggu',
+    weekNumber: 'Minggu ke-{number}',
     month: 'Bulan',
     year: 'Tahun',
     view: 'Tampilan',

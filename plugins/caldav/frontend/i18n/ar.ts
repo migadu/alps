@@ -83,6 +83,7 @@ export default {
     noResults: 'لم يُعثَر على أحداث تطابق بحثك.',
     day: 'يوم',
     week: 'أسبوع',
+    weekNumber: 'الأسبوع {number}',
     month: 'شهر',
     year: 'سنة',
     view: 'العرض',

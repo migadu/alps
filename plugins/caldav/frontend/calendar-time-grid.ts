@@ -1,12 +1,13 @@
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { renderIcon } from '../../../frontend/src/utils/ui';
-import { LitElement, html, css, type PropertyValues } from 'lit';
+import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
 import { isAllDayEvent, textOnCalendarColor } from './calendar-service';
 import '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/alps-icon-btn';
 import './calendar-event-preview';
+import './calendar-week-number';
 
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
@@ -65,6 +66,7 @@ export class CalendarTimeGrid extends LitElement {
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
     @property({ type: Array }) days: Date[] = [];
+    @property({ type: Number }) weekNumber?: number;
     @property({ type: Array }) events: EventData[] = [];
     @state() private scrolled = false;
     /** The clock behind the now-line. It also decides which column is today,
@@ -121,6 +123,9 @@ export class CalendarTimeGrid extends LitElement {
         }
 
         .time-axis-spacer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
             width: 60px;
             flex-shrink: 0;
             box-sizing: border-box;
@@ -460,7 +465,11 @@ export class CalendarTimeGrid extends LitElement {
                 <div class="time-grid-scroll" @scroll=${this.handleScroll}>
                     <div class="header-wrapper ${this.scrolled ? 'scrolled' : ''}">
                         <div class="time-grid-header">
-                            <div class="time-axis-spacer"></div>
+                            <div class="time-axis-spacer">
+                                ${this.weekNumber !== undefined ? html`
+                                    <calendar-week-number .value=${this.weekNumber} .i18nStore=${this.i18nStore}></calendar-week-number>
+                                ` : nothing}
+                            </div>
                             <div class="time-grid-days">
                                 ${this.days.map(d => {
                                     const isToday = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();

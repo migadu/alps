@@ -83,6 +83,7 @@ export default {
     noResults: '沒有符合搜尋條件的行程。',
     day: '日',
     week: '週',
+    weekNumber: '第 {number} 週',
     month: '月',
     year: '年',
     view: '檢視',

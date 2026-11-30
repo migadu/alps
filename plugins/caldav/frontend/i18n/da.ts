@@ -33,6 +33,7 @@ export default {
         noResults: 'Ingen begivenheder matcher din søgning.',
         day: 'Dag',
         week: 'Uge',
+        weekNumber: 'Uge {number}',
         month: 'Måned',
         year: 'År',
         view: 'Visning',

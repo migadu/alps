@@ -33,6 +33,7 @@ export default {
         noResults: '未找到符合搜索条件的活动。',
         day: '日',
         week: '周',
+        weekNumber: '第 {number} 周',
         month: '月',
         year: '年',
         view: '视图',

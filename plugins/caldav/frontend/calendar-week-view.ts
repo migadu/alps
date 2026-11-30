@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { consume } from '@lit/context';
-import { weekStart } from './calendar-service';
+import { weekNumber, weekStart } from './calendar-service';
 import { customElement, property } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
@@ -44,9 +44,11 @@ export class CalendarWeekView extends LitElement {
     }
 
     render() {
+        const days = this.getWeekDays();
         return html`
             <calendar-time-grid 
-                .days=${this.getWeekDays()} 
+                .days=${days}
+                .weekNumber=${weekNumber(days[0])}
                 .events=${this.events}
                 .i18nStore=${this.i18nStore}
             ></calendar-time-grid>
