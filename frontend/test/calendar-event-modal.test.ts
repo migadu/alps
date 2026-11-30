@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-event-modal';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
-import { cleanup, mount, record, shadow, shadowAll } from './helpers/dom';
+import { cleanup, mount, record, shadow, shadowAll, waitFor } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -54,6 +54,19 @@ describe('the event editor', () => {
         const select = picker.shadowRoot!.querySelector('select')!;
 
         expect(select.disabled).toBe(false);
+        // Settings can arrive while the editor is open.
+        el.defaultEventCalendar = '/cal/home/';
+        await waitFor(() => select.value === '/cal/home/', 'the loaded default event calendar');
+
+        select.value = '/cal/work/';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        // A calendar refresh must respect the person's manual choice.
+        el.calendars = [...el.calendars];
+        await el.updateComplete;
+        await el.updateComplete;
+        await picker.updateComplete;
+        expect(select.value).toBe('/cal/work/');
+
         select.value = '/cal/home/';
         select.dispatchEvent(new Event('change', { bubbles: true }));
         el.summary = 'Dentist';

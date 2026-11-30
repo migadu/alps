@@ -70,6 +70,7 @@ export interface SettingsState {
   weekStart: number;
   calendarEventDuration: number;
   calendarDefaultView: CalendarView;
+  defaultEventCalendar: string;
   sortOrder: 'asc' | 'desc';
   messageSortCriteria: 'uid' | 'date';
   loginUsername?: string;
@@ -141,6 +142,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   weekStart: 1,
   calendarEventDuration: DEFAULT_CALENDAR_EVENT_DURATION,
   calendarDefaultView: 'month',
+  defaultEventCalendar: '',
   sortOrder: 'desc',
   messageSortCriteria: 'date',
   maxAttachmentMiB: 32,
@@ -199,6 +201,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   weekStart: { name: 'week_start', value: s => (Number(s.weekStart) === 0 ? 0 : 1) },
   calendarEventDuration: { name: 'calendar_event_duration', value: s => calendarEventDuration(s.calendarEventDuration) },
   calendarDefaultView: { name: 'calendar_default_view', value: s => calendarDefaultView(s.calendarDefaultView) },
+  defaultEventCalendar: { name: 'default_event_calendar', value: s => s.defaultEventCalendar },
   sortOrder: { name: 'sort_order', value: s => s.sortOrder },
   messageSortCriteria: { name: 'message_sort_criteria', value: s => s.messageSortCriteria },
 };
@@ -777,6 +780,7 @@ export class SettingsStore extends EventTarget {
           if (s.week_start !== undefined) updates.weekStart = Number(s.week_start) === 0 ? 0 : 1;
           updates.calendarEventDuration = calendarEventDuration(s.calendar_event_duration);
           updates.calendarDefaultView = calendarDefaultView(s.calendar_default_view);
+          updates.defaultEventCalendar = typeof s.default_event_calendar === 'string' ? s.default_event_calendar : '';
           if (s.sort_order !== undefined && s.sort_order !== "") updates.sortOrder = s.sort_order;
           if (s.message_sort_criteria !== undefined && s.message_sort_criteria !== "") updates.messageSortCriteria = s.message_sort_criteria;
           

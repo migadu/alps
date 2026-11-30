@@ -344,13 +344,15 @@ export class CalendarPage extends LitElement {
             white-space: nowrap;
         }
 
-        .calendar-item .calendar-lock {
+        .calendar-item .calendar-lock,
+        .calendar-item .calendar-default {
             flex: none;
             margin-inline-start: 8px;
             color: var(--text-secondary, #4b5563);
         }
 
-        .calendar-lock svg {
+        .calendar-lock svg,
+        .calendar-default svg {
             width: 14px;
             height: 14px;
             fill: currentColor;
@@ -1471,6 +1473,8 @@ export class CalendarPage extends LitElement {
 
         const visibleEvents = this.events.filter(e => this.isShown(e) && (!agenda || inAgenda(e, agenda)));
         const dateWindow = this.searchQuery ? searchWindow(this.searchDates ?? defaultSearchDates()) : undefined;
+        const defaultEventCalendar = this.settingsStore?.getState()?.defaultEventCalendar ?? '';
+        const defaultCalendarLabel = this.i18nStore?.t('calendar.defaultForNewEvents');
 
         return html`
             <app-header 
@@ -1562,6 +1566,11 @@ export class CalendarPage extends LitElement {
                                                 ` : ''}
                                             </div>
 
+                                            ${!c.readOnly && c.path === defaultEventCalendar ? html`
+                                                <span class="calendar-default" role="img" aria-label=${defaultCalendarLabel} title=${defaultCalendarLabel}>
+                                                    ${renderIcon('starFourFill')}
+                                                </span>
+                                            ` : ''}
                                             <div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
                                                 <alps-popup 
                                                     align="end" 
@@ -1571,6 +1580,19 @@ export class CalendarPage extends LitElement {
                                                 >
                                                     <alps-icon-btn slot="trigger" class="kebab-btn" icon="dotsThreeCircleVertical" title=${this.i18nStore?.t('general.moreOptions')}></alps-icon-btn>
                                                     ${c.readOnly ? '' : html`
+                                                        ${this.settingsStore ? html`
+                                                            <button type="button" class="dropdown-item" @click=${(event: Event) => {
+                                                                const trigger = event.currentTarget as HTMLElement;
+                                                                (trigger.closest('alps-popup') as AlpsPopup | null)?.close();
+                                                                void this.settingsStore.updateSettings({
+                                                                    defaultEventCalendar: c.path === defaultEventCalendar ? '' : c.path,
+                                                                });
+                                                            }}>
+                                                                ${renderIcon(c.path === defaultEventCalendar ? 'starFour' : 'starFourFill')}
+                                                                <span class="item-text">${this.i18nStore?.t(c.path === defaultEventCalendar
+                                                                    ? 'calendar.clearDefaultForNewEvents' : 'calendar.setDefaultForNewEvents')}</span>
+                                                            </button>
+                                                        ` : ''}
                                                         <button class="dropdown-item" @click=${(e: Event) => {
                                                             const popup = (e.target as HTMLElement).closest('alps-popup') as any;
                                                             if (popup) popup.close();
@@ -1785,6 +1807,7 @@ export class CalendarPage extends LitElement {
                 .initialDate=${this.initialDate}
                 .initialAllDay=${this.initialAllDay}
                 .calendars=${this.calendars}
+                .defaultEventCalendar=${defaultEventCalendar}
                 .scheduling=${this.scheduling}
                 @close=${this.handleModalClose}
                 @saved=${this.handleModalSaved}

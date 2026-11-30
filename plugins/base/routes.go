@@ -4605,6 +4605,8 @@ type Settings struct {
 	// Calendar preferences, with duration in whole minutes.
 	CalendarEventDuration int    `json:"calendar_event_duration,omitempty"`
 	CalendarDefaultView   string `json:"calendar_default_view,omitempty"`
+	// The collection preferred for new calendar events. Empty selects automatically.
+	DefaultEventCalendar string `json:"default_event_calendar,omitempty"`
 }
 
 // Identity is another address the user sends from: an alias, or an address
@@ -4909,6 +4911,7 @@ func handleSettings(ctx *alps.Context) error {
 
 				CalendarEventDuration *int    `json:"calendar_event_duration"`
 				CalendarDefaultView   *string `json:"calendar_default_view"`
+				DefaultEventCalendar  *string `json:"default_event_calendar"`
 			}
 			if err := ctx.BindJSON(&req); err != nil {
 				return ctx.RespondBindError(err)
@@ -5046,6 +5049,13 @@ func handleSettings(ctx *alps.Context) error {
 				default:
 					return alps.NewHTTPError(http.StatusBadRequest, "invalid default calendar view")
 				}
+			}
+			if req.DefaultEventCalendar != nil {
+				// The path shares the account's bounded METADATA entry.
+				if len(*req.DefaultEventCalendar) > 4096 {
+					return alps.NewHTTPError(http.StatusBadRequest, "default event calendar path is too long")
+				}
+				settings.DefaultEventCalendar = *req.DefaultEventCalendar
 			}
 		} else {
 			settings.MessagesPerPage, err = strconv.Atoi(ctx.FormValue("messages_per_page"))
