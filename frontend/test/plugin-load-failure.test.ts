@@ -134,7 +134,9 @@ describe('a plugin module that fails to define its page', () => {
 
 it('shows persistent translated recovery guidance and Back to Mail preserves the open composer', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  const sync = vi.spyOn(messageSync, 'fetch');
+  // The shell test needs to navigate to Mail. The mailbox tests cover its
+  // data loading, so settle the listing at the service boundary here.
+  const sync = vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
   let finishMailbox!: (response: Response) => void;
   const mailboxReply = new Promise<Response>(resolve => { finishMailbox = resolve; });
   const requestMailbox = vi.fn(() => mailboxReply);
@@ -177,6 +179,7 @@ it('shows persistent translated recovery guidance and Back to Mail preserves the
     expect(requestMailbox, 'the shell fixture must not leave a mailbox request pending at teardown').not.toHaveBeenCalled();
   } finally {
     root.remove();
+    // If a listing ever escapes the mock, let it finish in this DOM realm.
     finishMailbox(new Response(null, { status: 404 }));
     await Promise.all(sync.mock.results.filter(result => result.type === 'return').map(result => result.value));
   }
