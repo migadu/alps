@@ -12,6 +12,11 @@ export interface CalendarQuota {
     availableBytes?: number;
 }
 
+export interface CalendarStorageResult {
+    items: Array<{ path: string; uid: string; summary: string; calendar: string; bytes: number }>;
+    partial: boolean;
+}
+
 export interface CalendarImportCounts {
     imported: number;
     skipped: number;
@@ -336,6 +341,12 @@ class CalendarService {
         if (!response.ok) {
             throw await davReadError(response, 'calendars_unavailable');
         }
+        return response.json();
+    }
+
+    async fetchStorageItems(signal: AbortSignal): Promise<CalendarStorageResult> {
+        const response = await fetchWithTimeout('/calendar/storage/items', { signal, cache: 'no-store' });
+        if (!response.ok) throw new HttpStatusError(response.status, 'Failed to read calendar storage');
         return response.json();
     }
 

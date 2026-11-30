@@ -5,6 +5,11 @@ export default {
       home: '行事曆主目錄',
       used: '已使用',
       available: '可用',
+      largest: '占用空間最大的行程',
+      loading: '正在載入行程大小…',
+      unavailable: '伺服器未回報任何行程的大小。',
+      partial: '無法檢查部分行事曆。',
+      failed: '無法載入行程大小。',
     },
     includeInFreeBusy: '納入忙閒資訊',
     import: {

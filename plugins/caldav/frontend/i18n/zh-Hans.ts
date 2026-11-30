@@ -5,6 +5,11 @@ export default {
       home: '日历主目录',
       used: '已用',
       available: '可用',
+      largest: '占用空间最大的日程',
+      loading: '正在加载日程大小…',
+      unavailable: '服务器未报告任何日程的大小。',
+      partial: '无法检查部分日历。',
+      failed: '无法加载日程大小。',
     },
     includeInFreeBusy: '纳入忙闲信息',
     import: {

@@ -239,7 +239,9 @@ The Calendar sidebar shows descriptions beneath calendar names. Open **Descripti
 
 Open **Color** in a writable calendar's menu to pick its colour. ALPS writes the CalDAV `calendar-color` property so the sidebar and events use the same colour after reload. When a calendar has no usable colour on the server, ALPS chooses one from its path.
 
-**Calendar storage** in the sidebar appears when CalDAV reports space used or available for the calendar home or one of the displayed collections. Each scope shows only the figures reported for it, including zero available space. The server can report overlapping quotas, so the figures are never added together. [WebDAV quota properties](https://datatracker.ietf.org/doc/html/rfc4331#section-2)
+**Calendar storage** in the sidebar shows reported quotas for the calendar home and displayed collections. Each scope shows only the figures reported for it, including zero available space. The server can report overlapping quotas, so the figures are never added together. [WebDAV quota properties](https://datatracker.ietf.org/doc/html/rfc4331#section-2)
+
+Open Calendar storage to see up to ten of the largest event resources across accessible event calendars. Each item gives the calendar, the resource size reported by the server, and a link to review the event or recurring series. The list is available when the server reports item sizes, even without quota figures. When the scan reaches its time or response limit, or a collection fails, the sidebar identifies the list as incomplete. [WebDAV resource length](https://www.rfc-editor.org/rfc/rfc4918.html#section-15.4)
 
 ---
 

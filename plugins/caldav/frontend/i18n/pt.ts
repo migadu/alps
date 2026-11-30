@@ -5,6 +5,11 @@ export default {
       home: 'Pasta principal do calendário',
       used: 'Utilizado',
       available: 'Disponível',
+      largest: 'Eventos de maior tamanho',
+      loading: 'A carregar o tamanho dos eventos…',
+      unavailable: 'O servidor não indicou o tamanho de nenhum evento.',
+      partial: 'Não foi possível verificar alguns calendários.',
+      failed: 'Não foi possível carregar o tamanho dos eventos.',
     },
     includeInFreeBusy: 'Incluir nas informações de disponibilidade',
     import: {

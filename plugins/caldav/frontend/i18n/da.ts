@@ -5,6 +5,11 @@ export default {
       home: 'Kalenderens rodmappe',
       used: 'Brugt',
       available: 'Ledig',
+      largest: 'Største begivenheder',
+      loading: 'Indlæser begivenhedsstørrelser…',
+      unavailable: 'Serveren rapporterer ingen begivenhedsstørrelser.',
+      partial: 'Nogle kalendere kunne ikke kontrolleres.',
+      failed: 'Begivenhedsstørrelserne kunne ikke indlæses.',
     },
     includeInFreeBusy: 'Medtag i ledig/optaget',
     import: {

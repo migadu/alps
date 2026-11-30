@@ -5,6 +5,11 @@ export default {
       home: 'Kalender-Stammordner',
       used: 'Belegt',
       available: 'Verfügbar',
+      largest: 'Größte Termine',
+      loading: 'Termingrößen werden geladen…',
+      unavailable: 'Der Server meldet keine Termingrößen.',
+      partial: 'Einige Kalender konnten nicht geprüft werden.',
+      failed: 'Die Termingrößen konnten nicht geladen werden.',
     },
     includeInFreeBusy: 'In Frei/Gebucht einbeziehen',
     import: {

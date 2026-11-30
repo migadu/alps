@@ -5,6 +5,11 @@ export default {
       home: 'Racine du calendrier',
       used: 'Utilisé',
       available: 'Disponible',
+      largest: 'Événements les plus volumineux',
+      loading: 'Chargement de la taille des événements…',
+      unavailable: 'Le serveur n’a indiqué la taille d’aucun événement.',
+      partial: 'Certains calendriers n’ont pas pu être vérifiés.',
+      failed: 'Impossible de charger la taille des événements.',
     },
     includeInFreeBusy: 'Inclure dans les informations de disponibilité',
     import: {

@@ -5,6 +5,11 @@ export default {
       home: 'Cartella principale del calendario',
       used: 'Utilizzato',
       available: 'Disponibile',
+      largest: 'Eventi più grandi',
+      loading: 'Caricamento delle dimensioni degli eventi…',
+      unavailable: 'Il server non ha indicato le dimensioni di alcun evento.',
+      partial: 'Non è stato possibile controllare alcuni calendari.',
+      failed: 'Non è stato possibile caricare le dimensioni degli eventi.',
     },
     includeInFreeBusy: 'Includi nelle informazioni sulla disponibilità',
     import: {

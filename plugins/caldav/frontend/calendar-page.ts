@@ -10,7 +10,7 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
-import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, EventData } from './calendar-service';
+import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarStorageResult, EventData } from './calendar-service';
 import { eventLinkFrom, eventLinkHash, linkToEvent, type EventLink } from './event-links';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar';
@@ -174,6 +174,10 @@ export class CalendarPage extends LitElement {
 
     @state() calendars: CalendarData[] = [];
     @state() private calendarHomeQuota?: CalendarQuota;
+    @state() private storageOpen = false;
+    @state() private storageItems?: CalendarStorageResult;
+    @state() private storageItemsFailed = false;
+    private storageRead?: AbortController;
     @state() private savingCalendarOrder = false;
     @state() private savingCalendarFreeBusy = false;
     @state() private calendarOrderAnnouncement = '';
@@ -309,10 +313,23 @@ export class CalendarPage extends LitElement {
             font-weight: 500;
         }
 
-        .calendar-storage ul {
+        .calendar-storage ul,
+        .calendar-storage ol {
             list-style: none;
             margin-block: 8px 0;
             padding: 0;
+        }
+
+        .calendar-storage p {
+            margin-block: 8px 0;
+        }
+
+        .calendar-storage a {
+            color: var(--text-primary);
+        }
+
+        .storage-calendar {
+            display: block;
         }
 
         .calendar-storage li + li {
@@ -691,6 +708,9 @@ export class CalendarPage extends LitElement {
         super.disconnectedCallback();
         this.linkedRead?.abort();
         this.eventLink = undefined;
+        this.storageRead?.abort();
+        this.storageRead = undefined;
+        this.storageOpen = false;
         window.removeEventListener('resize', this.handleResize);
         window.removeEventListener('hashchange', this.handleHashChange);
         document.removeEventListener('keydown', this.handleShortcut);
@@ -1641,16 +1661,64 @@ export class CalendarPage extends LitElement {
         `;
     }
 
+    private async toggleCalendarStorage(event: Event) {
+        this.storageOpen = (event.currentTarget as HTMLDetailsElement).open;
+        if (!this.storageOpen || this.storageRead || !this.calendars.some(holdsEvents)) return;
+        const request = new AbortController();
+        this.storageRead = request;
+        this.storageItems = undefined;
+        this.storageItemsFailed = false;
+        try {
+            const items = await calendarService.fetchStorageItems(request.signal);
+            if (!request.signal.aborted) this.storageItems = items;
+        } catch {
+            if (!request.signal.aborted) this.storageItemsFailed = true;
+        } finally {
+            if (this.storageRead === request) this.storageRead = undefined;
+        }
+    }
+
+    private renderStorageItems() {
+        const t = (key: string) => this.i18nStore?.t(key) ?? '';
+        const listing = this.storageItems;
+        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchDates);
+        const status = this.storageItemsFailed ? 'failed' : !listing ? 'loading'
+            : listing.partial ? 'partial' : listing.items.length ? undefined : 'unavailable';
+        return html`
+            <p><strong>${t('calendar.storage.largest')}</strong></p>
+            <div role="status">${status ? html`<p>${t(`calendar.storage.${status}`)}</p>` : ''}</div>
+            ${listing?.items.length ? html`
+                <ol role="list">
+                    ${listing.items.map(item => html`
+                        <li>
+                            <a href=${eventLinkHash(base, { path: item.path, uid: item.uid, edit: false })}>
+                                <bdi>${item.summary || t('tasks.untitled')}</bdi>
+                            </a>
+                            <span class="storage-calendar">
+                                <bdi>${item.calendar}</bdi> · <bdi>${formatSize(item.bytes, this.i18nStore)}</bdi>
+                            </span>
+                        </li>
+                    `)}
+                </ol>
+            ` : ''}
+        `;
+    }
+
     private renderCalendarStorage(calendars: CalendarData[]) {
         const scopes = calendars.flatMap(c => c.quota ? [this.renderStorageScope(c.name, c.quota)] : []);
-        if (!this.calendarHomeQuota && !scopes.length) return '';
+        const hasQuota = this.calendarHomeQuota || scopes.length;
+        const hasEventCalendars = calendars.some(holdsEvents);
+        if (!hasQuota && !hasEventCalendars) return '';
         return html`
-            <details class="calendar-storage">
+            <details class="calendar-storage" ?open=${this.storageOpen} @toggle=${this.toggleCalendarStorage}>
                 <summary>${this.i18nStore?.t('calendar.storage.title')}</summary>
-                <ul role="list">
-                    ${this.calendarHomeQuota ? this.renderStorageScope(this.i18nStore?.t('calendar.storage.home') ?? '', this.calendarHomeQuota) : ''}
-                    ${scopes}
-                </ul>
+                ${hasQuota ? html`
+                    <ul role="list">
+                        ${this.calendarHomeQuota ? this.renderStorageScope(this.i18nStore?.t('calendar.storage.home') ?? '', this.calendarHomeQuota) : ''}
+                        ${scopes}
+                    </ul>
+                ` : ''}
+                ${this.storageOpen && hasEventCalendars ? this.renderStorageItems() : ''}
             </details>
         `;
     }
