@@ -316,14 +316,13 @@ func isUTCMidnight(value string) bool {
 // setEventTimes writes DTSTART and DTEND, as DATE values for an all-day event.
 //
 // The all-day date is the UTC calendar date of the instant the client sent,
-// which the frontend builds as UTC midnight of the day the user picked. Both
-// setters replace the property whole, so switching an event between all-day and
-// timed leaves no stale VALUE or TZID parameter behind.
+// which the frontend builds as UTC midnight of the day the user picked. A
+// timed edit writes the requested instant in each property's existing zone.
 //
 // DTEND is exclusive, so an all-day event ends on the day after its last at
 // the earliest. Written on its first day instead, it lasts no time at all, and
 // calendars draw it on no day.
-func setEventTimes(event *ical.Event, start, end time.Time, allDay bool) {
+func setEventTimes(cal *ical.Calendar, event *ical.Event, start, end time.Time, allDay bool) error {
 	if allDay {
 		first := dateOf(start.UTC())
 		after := dateOf(end.UTC())
@@ -332,10 +331,63 @@ func setEventTimes(event *ical.Event, start, end time.Time, allDay bool) {
 		}
 		event.Props.SetDate(ical.PropDateTimeStart, first)
 		event.Props.SetDate(ical.PropDateTimeEnd, after)
-		return
+		event.Props.Del(ical.PropDuration)
+		return nil
 	}
-	event.Props.SetDateTime(ical.PropDateTimeStart, start)
-	event.Props.SetDateTime(ical.PropDateTimeEnd, end)
+	if cal != nil && event.Props.Get(ical.PropDateTimeEnd) == nil {
+		oldStart, oldEnd, _, _ := itemTimes(cal, event.Component)
+		if !eventIsAllDay(event) && oldStart.Equal(start) && oldEnd.Equal(end) {
+			// An unchanged time can keep its DURATION or implicit end.
+			// A repeating event's DURATION can change with the clock.
+			return nil
+		}
+	}
+	if err := setEventTime(cal, event.Props, ical.PropDateTimeStart, start); err != nil {
+		return err
+	}
+	if err := setEventTime(cal, event.Props, ical.PropDateTimeEnd, end); err != nil {
+		return err
+	}
+	event.Props.Del(ical.PropDuration)
+	return nil
+}
+
+func setEventTime(cal *ical.Calendar, props ical.Props, name string, instant time.Time) error {
+	stored := props.Get(name)
+	zoneSource := stored
+	if zoneSource == nil && name == ical.PropDateTimeEnd {
+		// An event written with DURATION instead can have only a zoned
+		// DTSTART. Write the new DTEND in the same zone.
+		zoneSource = props.Get(ical.PropDateTimeStart)
+	}
+	tzid := ""
+	if zoneSource != nil {
+		tzid = zoneSource.Params.Get(ical.ParamTimezoneID)
+	}
+	if tzid == "" {
+		props.SetDateTime(name, instant.UTC())
+		return nil
+	}
+	instant = instant.Truncate(time.Second)
+	if stored != nil {
+		if previous, _, err := itip.Time(cal, stored); err == nil && previous.Equal(instant) {
+			return nil
+		}
+	}
+	local, ok := itip.ZonedTime(cal, instant, tzid)
+	if !ok {
+		return alps.NewHTTPError(http.StatusBadRequest, "the event time zone could not be resolved")
+	}
+	prop := ical.NewProp(name)
+	prop.Params.Set(ical.ParamTimezoneID, tzid)
+	prop.Value = local.Format("20060102T150405")
+	// A local date-time names the first instant in a repeated hour. Do
+	// not change the requested instant by writing the second under it.
+	if resolved, _, err := itip.Time(cal, prop); err != nil || !resolved.Equal(instant) {
+		return alps.NewHTTPError(http.StatusBadRequest, "the event time is ambiguous in its time zone")
+	}
+	props.Set(prop)
+	return nil
 }
 
 // errChangedElsewhere answers a save made against a version that is no longer
@@ -778,9 +830,9 @@ func registerRoutes(p *plugin) {
 
 		event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now())
 		event.Props.SetText(ical.PropSummary, req.Summary)
-		setEventTimes(event, start, end, req.AllDay)
-		event.Props.Del(ical.PropDuration)
-
+		if err := setEventTimes(before, event, start, end, req.AllDay); err != nil {
+			return err
+		}
 		if req.Description != "" {
 			description := strings.ReplaceAll(req.Description, "\r", "")
 			event.Props.SetText(ical.PropDescription, description)

@@ -189,6 +189,7 @@ The account's connection (see [Connections in Settings](#connections-in-settings
 ### Writes and Conflicts
 - An edit is a `PUT` with `If-Match` carrying the ETag that was read, when the ETag is strong. A weak ETag is not sent.
 - ALPS also checks the ETag the editor was opened at, so a change saved elsewhere meanwhile is refused with HTTP 412 `changed elsewhere since it was opened`.
+- A timed event keeps its existing time zone when edited. ALPS writes a changed time in that zone and preserves the calendar object's time zone definition. It refuses a time change with HTTP 400 if the zone cannot be resolved or the instant is the second time in a repeated clock hour, which an iCalendar local time cannot express.
 - A contact created in the contact editor is written with `If-None-Match: *`. New events and tasks are unconditional `PUT`s.
 - Deletes of events, tasks, calendars and contacts are unconditional. An event, task or contact that is already gone counts as deleted; a calendar must still be in the user's list, or the delete is refused with HTTP 403.
 - A cancellation applied from a message (see [Invitations in Mail](#invitations-in-mail)) deletes the calendar's copy with `If-Match`, at the version that was read.

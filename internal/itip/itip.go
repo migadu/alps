@@ -643,28 +643,67 @@ func Time(cal *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) {
 		return wall, false, nil
 	}
 	if loc, err := time.LoadLocation(tzid); err == nil {
-		t, err := time.ParseInLocation("20060102T150405", value, loc)
-		return t, false, err
+		return namedZoneTime(wall, loc), false, nil
 	}
-	if cal != nil {
-		for _, child := range cal.Children {
-			if child.Name != ical.CompTimezone {
-				continue
-			}
-			if id, _ := child.Props.Text(ical.PropTimezoneID); id != tzid {
-				continue
-			}
-			if offset, ok := zoneOffset(child, wall); ok {
-				return wall.Add(-offset).In(time.FixedZone(tzid, int(offset/time.Second))), false, nil
-			}
+	if zone := calendarZone(cal, tzid); zone != nil {
+		if offset, ok := zoneOffset(zone, wall, false); ok {
+			return wall.Add(-offset).In(time.FixedZone(tzid, int(offset/time.Second))), false, nil
 		}
 	}
 	return wall, false, nil
 }
 
-// zoneOffset returns the UTC offset a VTIMEZONE gives a wall-clock time: that
-// of the observance (STANDARD or DAYLIGHT) that began most recently before it.
-func zoneOffset(tz *ical.Component, wall time.Time) (time.Duration, bool) {
+// ZonedTime finds the local time of an instant in a TZID ALPS can resolve.
+func ZonedTime(cal *ical.Calendar, instant time.Time, tzid string) (time.Time, bool) {
+	if loc, err := time.LoadLocation(tzid); err == nil {
+		return instant.In(loc), true
+	}
+	if zone := calendarZone(cal, tzid); zone != nil {
+		if offset, ok := zoneOffset(zone, instant.UTC(), true); ok {
+			return instant.In(time.FixedZone(tzid, int(offset/time.Second))), true
+		}
+	}
+	return time.Time{}, false
+}
+
+func calendarZone(cal *ical.Calendar, tzid string) *ical.Component {
+	if cal != nil {
+		for _, child := range cal.Children {
+			if child.Name == ical.CompTimezone {
+				if id, _ := child.Props.Text(ical.PropTimezoneID); id == tzid {
+					return child
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// namedZoneTime reads an iCalendar wall clock through the system's zone data.
+// RFC 5545 §3.3.5 uses the pre-transition offset for a repeated or skipped
+// clock time. time.Date can choose either side of the transition.
+func namedZoneTime(wall time.Time, loc *time.Location) time.Time {
+	t := time.Date(wall.Year(), wall.Month(), wall.Day(), wall.Hour(), wall.Minute(), wall.Second(), wall.Nanosecond(), loc)
+	start, end := t.ZoneBounds()
+	for _, transition := range []time.Time{start, end} {
+		if transition.IsZero() {
+			continue
+		}
+		_, before := transition.Add(-time.Second).In(loc).Zone()
+		_, after := transition.In(loc).Zone()
+		first := transition.Add(time.Duration(min(before, after)) * time.Second)
+		last := transition.Add(time.Duration(max(before, after)) * time.Second)
+		if !wall.Before(first) && wall.Before(last) {
+			return wall.Add(-time.Duration(before) * time.Second).In(loc)
+		}
+	}
+	return t
+}
+
+// zoneOffset finds the most recent VTIMEZONE observance at a wall time or
+// UTC instant. The observances express onsets in the wall clock before the
+// transition, so their previous offsets convert those onsets to UTC.
+func zoneOffset(tz *ical.Component, at time.Time, instant bool) (time.Duration, bool) {
 	var (
 		best       time.Time
 		bestOffset time.Duration
@@ -688,16 +727,23 @@ func zoneOffset(tz *ical.Component, wall time.Time) (time.Duration, bool) {
 		if err != nil {
 			continue
 		}
-		if !haveEarliest || start.Before(earliest) {
-			earliest, haveEarliest = start, true
-			earliestFrom = to
-			if okFrom {
-				earliestFrom = from
-			}
+		if !okFrom {
+			from = to
+		}
+		// At a forward clock change, a skipped wall time uses the previous
+		// offset. For a repeated wall time the onset already comes after
+		// the repeated range, giving it the earlier offset as well.
+		shift := max(to-from, 0)
+		if instant {
+			shift = -from
+		}
+		through := at.Add(-shift)
+		if first := start.Add(shift); !haveEarliest || first.Before(earliest) {
+			earliest, earliestFrom, haveEarliest = first, from, true
 		}
 
 		onsets := []time.Time{}
-		if !start.After(wall) {
+		if !start.After(through) {
 			onsets = append(onsets, start)
 		}
 		if rule := obs.Props.Get(ical.PropRecurrenceRule); rule != nil {
@@ -707,11 +753,11 @@ func zoneOffset(tz *ical.Component, wall time.Time) (time.Duration, bool) {
 				// rrule-go gives up expanding a yearly rule centuries before
 				// today. The rule's BY parts fix the day in any year, so it is
 				// started from the year before instead.
-				if opt.Freq == rrule.YEARLY && start.Year() < wall.Year()-1 {
-					opt.Dtstart = time.Date(wall.Year()-1, start.Month(), start.Day(), start.Hour(), start.Minute(), start.Second(), 0, time.UTC)
+				if opt.Freq == rrule.YEARLY && start.Year() < through.Year()-1 {
+					opt.Dtstart = time.Date(through.Year()-1, start.Month(), start.Day(), start.Hour(), start.Minute(), start.Second(), 0, time.UTC)
 				}
 				if r, err := rrule.NewRRule(*opt); err == nil {
-					if t := r.Before(wall, true); !t.IsZero() {
+					if t := r.Before(through, true); !t.IsZero() {
 						onsets = append(onsets, t)
 					}
 				}
@@ -719,12 +765,13 @@ func zoneOffset(tz *ical.Component, wall time.Time) (time.Duration, bool) {
 		}
 		for _, rdate := range obs.Props[ical.PropRecurrenceDates] {
 			for _, v := range strings.Split(rdate.Value, ",") {
-				if t, err := time.ParseInLocation("20060102T150405", strings.TrimSpace(v), time.UTC); err == nil && !t.After(wall) {
+				if t, err := time.ParseInLocation("20060102T150405", strings.TrimSpace(v), time.UTC); err == nil && !t.After(through) {
 					onsets = append(onsets, t)
 				}
 			}
 		}
 		for _, t := range onsets {
+			t = t.Add(shift)
 			if !found || t.After(best) {
 				best, bestOffset, found = t, to, true
 			}
