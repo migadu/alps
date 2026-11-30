@@ -272,6 +272,18 @@ export class CalendarTimeGrid extends LitElement {
         alps-popup.time-event-popup::part(trigger) {
             block-size: 100%;
         }
+        .time-event, .event-chip {
+            border: 0;
+            font-family: inherit;
+            text-align: start;
+        }
+        .event-chip {
+            display: block;
+        }
+        .time-event:focus-visible, .event-chip:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -2px;
+        }
         .time-event {
             position: relative;
             display: flex;
@@ -294,6 +306,7 @@ export class CalendarTimeGrid extends LitElement {
         }
         .time-event-title {
             flex: 1;
+            display: block;
             font-weight: 500;
             margin-bottom: 2px;
         }
@@ -308,6 +321,7 @@ export class CalendarTimeGrid extends LitElement {
         }
 
         .event-chip {
+            inline-size: 100%;
             background-color: #f59e0b;
             color: #ffffff;
             font-size: 11px;
@@ -492,12 +506,12 @@ export class CalendarTimeGrid extends LitElement {
                                         <div class="all-day-cell" @click=${() => this.handleAllDayCellClick(d)} style="cursor: pointer;">
                                             ${allDayEvents.map(e => html`
                                                 <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
-                                                    <div slot="trigger"
+                                                    <button type="button" slot="trigger"
                                                         class="event-chip ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}" 
                                                         style=${e.task ? `border-color: ${e.color}` : e.color ? `background-color: ${e.color}; color: ${textOnCalendarColor(e.color)}` : ''}
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                                         ${e.task ? renderIcon('checkCircle') : ''}<bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
-                                                    </div>
+                                                    </button>
                                                     <calendar-event-preview .event=${e}></calendar-event-preview>
                                                 </alps-popup>
                                             `)}
@@ -534,13 +548,13 @@ export class CalendarTimeGrid extends LitElement {
                                                     align="start" position="bottom" 
                                                     style="top: ${top}px; height: ${height}px; --event-start: ${column * 100 / columns}%; --event-width: ${100 / columns}%;"
                                                     @click=${(ev: Event) => ev.stopPropagation()}>
-                                                    <div slot="trigger"
+                                                    <button type="button" slot="trigger"
                                                         class="time-event ${e.status === 'declined' ? 'declined' : ''}" 
                                                         style="${e.color ? `background-color: ${e.color}; border-color: ${e.color}; color: ${textOnCalendarColor(e.color)};` : ''}" 
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
-                                                        <div class="time-event-title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></div>
+                                                        <span class="time-event-title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></span>
                                                         <bdi class="time-event-hours">${end >= start ? clock.formatRange(start, end) : clock.format(start)}</bdi>
-                                                    </div>
+                                                    </button>
                                                     <calendar-event-preview .event=${e}></calendar-event-preview>
                                                 </alps-popup>
                                             `)}
