@@ -213,6 +213,25 @@ func recurrenceProperty(cal *ical.Calendar, start *ical.Prop, slot time.Time) (*
 	return id, nil
 }
 
+func storeDetachedOccurrence(cal *ical.Calendar, selected, master, item *ical.Component) {
+	if selected == master {
+		cal.Children = append(cal.Children, item)
+	} else if selected != item {
+		cal.Children[slices.Index(cal.Children, selected)] = item
+	}
+}
+
+func detachedOccurrenceAt(cal *ical.Calendar, master *ical.Component, selected eventOccurrence, id *ical.Prop) (*ical.Component, error) {
+	item := detachedOccurrence(selected.item, id)
+	if selected.item == master {
+		event := ical.Event{Component: item}
+		if err := setEventTimes(cal, &event, selected.start, selected.end, id.ValueType() == ical.ValueDate); err != nil {
+			return nil, err
+		}
+	}
+	return item, nil
+}
+
 // detachedOccurrence copies the properties of one generated slot without the
 // properties that define the recurrence set. Its caller supplies the dates.
 func detachedOccurrence(master *ical.Component, id *ical.Prop) *ical.Component {
@@ -228,7 +247,14 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 	if len(req.Attendees) != 0 || req.RRule != "" || req.RepeatDraft != nil {
 		return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change the guests or repeat rule")
 	}
-	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, personalSeries(co.Data), req.ETag, req.RecurrenceID)
+	master := personalSeries(co.Data)
+	var acct *schedulingAccount
+	var before *ical.Component
+	if master == nil && !req.Following {
+		acct = p.scheduling(ctx, client)
+		master = ownedMeetingSeries(co.Data, acct)
+	}
+	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, master, req.ETag, req.RecurrenceID)
 	if err != nil {
 		return err
 	}
@@ -248,7 +274,16 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 		return errOccurrenceUnsupported
 	}
 	event := ical.Event{Component: selected.item}
-	if detached == nil {
+	if acct != nil {
+		if req.edits("time") && req.AllDay != eventIsAllDay(&event) {
+			return alps.NewHTTPError(http.StatusBadRequest, "a meeting occurrence must keep its original date or time type")
+		}
+		before, err = detachedOccurrenceAt(co.Data, master, selected, id)
+		if err != nil {
+			return err
+		}
+		event.Component = itip.CloneComponent(before)
+	} else if detached == nil {
 		event.Component = detachedOccurrence(selected.item, id)
 		if !req.edits("time") {
 			// The first override takes the selected occurrence's times. Its
@@ -257,7 +292,6 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 				return err
 			}
 		}
-		co.Data.Children = append(co.Data.Children, event.Component)
 	}
 	if err := applyEventEdit(co.Data, &event, start, end, req); err != nil {
 		return err
@@ -267,7 +301,33 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 			return alps.NewHTTPError(http.StatusBadRequest, err)
 		}
 	}
-	return p.saveOccurrence(ctx, client, co)
+
+	var letters []letter
+	var from string
+	if before != nil {
+		prior := calendarWithOccurrence(co.Data, before)
+		after := calendarWithOccurrence(co.Data, event.Component)
+		letters, from = organize(acct, prior, after, nil, false, clock())
+		if acct.server || req.Notify != nil && !*req.Notify {
+			letters = nil
+		} else if len(letters) != 0 {
+			letter := &letters[0]
+			item := itip.Master(letter.cal)
+			filterOccurrenceGuests(item, acct)
+			letter.to = itip.Attendees(item)
+			if len(letter.to) == 0 {
+				letters = nil
+			} else if err := includeOccurrenceTimezones(letter.cal, item); err != nil {
+				return err
+			}
+		}
+	}
+	if detached == nil {
+		co.Data.Children = append(co.Data.Children, event.Component)
+	} else if selected.item != event.Component {
+		co.Data.Children[slices.Index(co.Data.Children, selected.item)] = event.Component
+	}
+	return p.saveOccurrence(ctx, client, co, acct, letters, from, req.Lang)
 }
 
 func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client, objectPath, version, key string, following, notify bool, lang string) error {
@@ -285,7 +345,7 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 	var acct *schedulingAccount
 	if master == nil && !following {
 		acct = p.scheduling(ctx, client)
-		master = cancellableMeetingSeries(co.Data, acct)
+		master = ownedMeetingSeries(co.Data, acct)
 	}
 	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, master, version, key)
 	if err != nil {
@@ -295,7 +355,7 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 		if err := cancelFollowing(co.Data, master, id); err != nil {
 			return err
 		}
-		return p.saveOccurrence(ctx, client, co)
+		return p.saveOccurrence(ctx, client, co, nil, nil, "", "")
 	}
 	var letters []letter
 	var from string
@@ -314,7 +374,11 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 	exclusion := *id
 	exclusion.Name = ical.PropExceptionDates
 	master.Props[exclusion.Name] = append(master.Props[exclusion.Name], exclusion)
-	version, err = p.putCalendar(ctx, client, co.Path, co.Data, co.ETag)
+	return p.saveOccurrence(ctx, client, co, acct, letters, from, lang)
+}
+
+func (p *plugin) saveOccurrence(ctx *alps.Context, client *caldav.Client, co *caldav.CalendarObject, acct *schedulingAccount, letters []letter, from, lang string) error {
+	version, err := p.putCalendar(ctx, client, co.Path, co.Data, co.ETag)
 	if err != nil {
 		return err
 	}
@@ -360,12 +424,4 @@ func cancelFollowing(cal *ical.Calendar, master *ical.Component, id *ical.Prop) 
 	cal.Children = slices.DeleteFunc(cal.Children, func(item *ical.Component) bool { return removed[item] })
 	cal.Children = append(cal.Children, marker)
 	return nil
-}
-
-func (p *plugin) saveOccurrence(ctx *alps.Context, client *caldav.Client, co *caldav.CalendarObject) error {
-	version, err := p.putCalendar(ctx, client, co.Path, co.Data, co.ETag)
-	if err != nil {
-		return err
-	}
-	return ctx.JSON(http.StatusOK, eventSaved{OK: "true", Saved: Saved{Path: co.Path, ETag: version}})
 }

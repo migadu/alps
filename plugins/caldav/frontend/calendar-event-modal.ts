@@ -1049,7 +1049,7 @@ export class CalendarEventModal extends LitElement {
                 </div>
 
                 <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
-                    <input type="checkbox" id="allday-checkbox" .checked=${this.isAllDay} ?disabled=${this.editingFollowing}
+                    <input type="checkbox" id="allday-checkbox" .checked=${this.isAllDay} ?disabled=${this.editingFollowing || (this.editingOccurrence && this.event?.role === 'organizer')}
                         @change=${(e: any) => this.setStart({ isAllDay: e.target.checked })}>
                     <label for="allday-checkbox" style="margin-bottom: 0; cursor: pointer;">${this.i18nStore?.t('calendar.allDay')}</label>
                 </div>

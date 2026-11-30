@@ -1620,7 +1620,9 @@ export class CalendarPage extends LitElement {
             : !!choice?.event.canEditOccurrence;
         const followingOnly = choice != null && choice.action !== 'respond' && !canTargetSingle;
         const showFollowingExtra = choice != null && choice.action !== 'respond'
-            && !followingOnly && (deletingOccurrence ? !!choice.event.canEditOccurrence : !!choice.event.canEditFollowing);
+            && !followingOnly && (deletingOccurrence
+                ? !!choice.event.canEditOccurrence && !choice.event.canCancelOccurrence
+                : !!choice.event.canEditFollowing);
         const deleteOne = this.eventToDelete?.deleteOccurrenceId;
         const deletingSeries = !deleteOne && this.eventToDelete?.seriesMaster;
         const deleteTarget = deletingSeries || this.eventToDelete;

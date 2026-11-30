@@ -696,4 +696,38 @@ describe('calendar sidebar ordering', () => {
     expect(saveOrder).toHaveBeenCalledWith(['/dav/holidays/', '/dav/work/']);
     expect(updateSettings).toHaveBeenCalledWith({ calendarOrder: ['/dav/holidays/', '/dav/work/'] });
   });
+
+  it('omits delete-following when deleting an editable meeting occurrence', async () => {
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [{ path: '/dav/work/', name: 'Work', description: '', color: '#2563eb' }],
+      scheduling: 'email',
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    history.replaceState(null, '', '#/calendar/month/2026-10');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
+    await waitFor(() => el.calendars.length === 1, 'calendars to load');
+
+    call(el, 'askDeleteEvent', {
+      uid: 'meeting-edit',
+      path: '/dav/work/meeting-edit.ics',
+      etag: '"v1"',
+      recurrenceId: '2026-10-25T07:00:00Z',
+      summary: 'Weekly meeting',
+      start: '2026-10-25T07:00:00Z',
+      end: '2026-10-25T08:00:00Z',
+      role: 'organizer',
+      canEditOccurrence: true,
+      canCancelOccurrence: true,
+      canEditFollowing: false,
+      seriesMaster: { uid: 'meeting-edit', path: '/dav/work/meeting-edit.ics', summary: 'Weekly meeting', start: '2026-10-18T07:00:00Z', end: '2026-10-18T08:00:00Z' },
+    });
+    await el.updateComplete;
+
+    const confirm = shadow<any>(el, 'ui-confirm');
+    await confirm.updateComplete;
+    expect(confirm.confirmText).toBe('Delete this occurrence');
+    expect(confirm.querySelector('[slot="extra-action"]')).toBeNull();
+  });
 });

@@ -113,7 +113,8 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 			rangeAnchor := detached != nil && detached.Params.Get(ical.ParamRange) != ""
 			result.Event.CanEditOccurrence = !rangeAnchor
 			result.Event.CanEditFollowing = detached == nil || rangeAnchor
-		} else if writable && cancellableMeetingSeries(co.Data, acct) != nil {
+		} else if writable && ownedMeetingSeries(co.Data, acct) != nil {
+			result.Event.CanEditOccurrence = true
 			result.Event.CanCancelOccurrence = true
 			result.Event.Ended = !occurrence.end.After(clock())
 		}

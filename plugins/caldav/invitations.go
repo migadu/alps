@@ -191,7 +191,9 @@ type invitation struct {
 	// copy is the calendar object with the same UID, if the user has one.
 	copy     *caldav.CalendarObject
 	copyItem *ical.Component
-	state    string
+	// occurrence holds the target of a scoped REQUEST against a full series.
+	occurrence *receivedOccurrence
+	state      string
 	// verified reports that the message comes from whoever may say what it
 	// says: the organizer for an update or a cancellation, the attendee for
 	// a reply.
@@ -220,6 +222,11 @@ func (p *plugin) inspectInvitation(ctx *alps.Context, mailbox, uid string) (*inv
 	}
 	if inv.copy != nil {
 		inv.copyItem = itip.Master(inv.copy.Data)
+		if inv.method == itip.MethodRequest && inv.item.Name == ical.CompEvent && inv.item.Props.Get(ical.PropRecurrenceID) != nil &&
+			!inv.matchOccurrenceRequest(ctx.Request.Context()) {
+			inv.state = invUnsupported
+			return inv, nil
+		}
 	}
 	// A reply need not carry when the event is, or its rule: the copy says.
 	source := inv.msg.cal
@@ -774,11 +781,16 @@ func registerInvitationRoutes(p *plugin) {
 		}
 
 		now := time.Now()
-		var cal *ical.Calendar
+		var cal, reply *ical.Calendar
 		var objectPath, baseETag string
 		if inv.copy != nil {
 			objectPath, baseETag = inv.copy.Path, inv.copy.ETag
-			if inv.state == invUpdate {
+			if inv.occurrence != nil {
+				cal, reply, err = inv.updatedOccurrenceCopy()
+				if err != nil {
+					return err
+				}
+			} else if inv.state == invUpdate {
 				cal = itip.Update(inv.copy.Data, inv.msg.cal, inv.me)
 			} else {
 				cal = itip.Clone(inv.copy.Data)
@@ -791,7 +803,10 @@ func registerInvitationRoutes(p *plugin) {
 			objectPath = path.Join(target.Path, uuid.New().String()+".ics")
 			cal = itip.Stored(inv.msg.cal)
 		}
-		if !itip.Answer(cal, inv.me, status) {
+		if reply == nil {
+			reply = cal
+		}
+		if !itip.Answer(reply, inv.me, status) {
 			return alps.NewHTTPError(http.StatusConflict, "your calendar's copy does not list you")
 		}
 		stampItems(cal, now)
@@ -800,7 +815,7 @@ func registerInvitationRoutes(p *plugin) {
 		if err != nil {
 			return err
 		}
-		saved, _ := p.sendReply(ctx, inv.acct, cal, inv.me, req.Lang)
+		saved, _ := p.sendReply(ctx, inv.acct, reply, inv.me, req.Lang)
 		saved.Path, saved.ETag = objectPath, etag
 		return ctx.JSON(http.StatusOK, saved)
 	})
@@ -828,6 +843,11 @@ func registerInvitationRoutes(p *plugin) {
 			var cal *ical.Calendar
 			if inv.method == itip.MethodPublish {
 				cal = itip.Stored(inv.msg.cal)
+			} else if inv.occurrence != nil {
+				cal, _, err = inv.updatedOccurrenceCopy()
+				if err != nil {
+					return err
+				}
 			} else {
 				cal = itip.Update(inv.copy.Data, inv.msg.cal, inv.me)
 			}
