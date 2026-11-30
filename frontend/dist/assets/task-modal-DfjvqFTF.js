@@ -1,4 +1,4 @@
-import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";import{a as s,n as c,t as l}from"./alps-button-CpHD7EtV.js";import{c as u,o as d}from"./fetch-utils-Be7rVZpV.js";import{t as f}from"./ui-confirm-DOt3tUnY.js";import"./alps-input-DNuFPQi0.js";import{Et as p,_t as m,et as h,lt as g,pt as _,st as v,wt as y}from"./index-BkhrnU1X.js";import"./alps-address-input-CtLDfg3B.js";import{_ as b,p as x}from"./settings-store-u74Nh7JC.js";var S=[`DAILY`,`WEEKLY`,`MONTHLY`,`YEARLY`];function C(e){return e?S.find(t=>e===`FREQ=${t}`)??`CUSTOM`:``}var w=e=>String(e).padStart(2,`0`),T=class extends n{constructor(...e){super(...e),this.open=!1,this.lists=[],this.defaultList=``,this.scheduling=`email`,this.title=``,this.description=``,this.dueDate=``,this.dueTime=``,this.allDay=!0,this.status=`needs-action`,this.priority=0,this.percent=0,this.repeat=``,this.calendarPath=``,this.saving=!1,this.attendees=[],this.askNotify=!1,this.originalRRule=``,this.openedDue={date:``,time:``,allDay:!0}}static{this.styles=[c,f,a`
+import{S as e,_ as t,b as n,d as r,f as i,p as a,u as o}from"./lit-C1JpwTAY.js";import{a as s,n as c,t as l}from"./alps-button-Cmn_CG8k.js";import{c as u,o as d}from"./fetch-utils-C9Aux7Zn.js";import{t as f}from"./ui-confirm-Bw5PnpCU.js";import"./alps-input-D3b3u6vx.js";import{Et as p,_t as m,et as h,lt as g,pt as _,st as v,wt as y}from"./index-DfYCiYTH.js";import"./alps-address-input-S8BDfTXV.js";import{_ as b,p as x}from"./settings-store-BtcIr3DT.js";var S=[`DAILY`,`WEEKLY`,`MONTHLY`,`YEARLY`];function C(e){return e?S.find(t=>e===`FREQ=${t}`)??`CUSTOM`:``}var w=e=>String(e).padStart(2,`0`),T=class extends t{constructor(...e){super(...e),this.open=!1,this.lists=[],this.defaultList=``,this.scheduling=`email`,this.title=``,this.description=``,this.dueDate=``,this.dueTime=``,this.allDay=!0,this.status=`needs-action`,this.priority=0,this.percent=0,this.repeat=``,this.calendarPath=``,this.saving=!1,this.attendees=[],this.askNotify=!1,this.originalRRule=``,this.openedDue={date:``,time:``,allDay:!0}}static{this.styles=[c,f,e`
             .form-group {
                 margin-bottom: 16px;
                 flex: 1;
@@ -72,9 +72,9 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
             .actions .delete {
                 margin-inline-end: auto;
             }
-        `]}willUpdate(e){e.has(`open`)&&this.open?this.reset():this.open&&!this.task&&e.has(`lists`)&&!this.canSaveToList&&(this.calendarPath=this.newTaskList())}newTaskList(){let e=_(this.lists);return(e.find(e=>e.path===this.defaultList)??e[0])?.path??``}get readOnly(){let e=this.task;return!!e&&(e.readOnly===!0||this.lists.some(t=>t.path===e.calendarPath&&t.readOnly))}get canSaveToList(){return this.task?!this.readOnly:this.lists.some(e=>e.path===this.calendarPath&&!e.readOnly)}reset(){let e=this.task;this.title=e?.title??``,this.description=e?.description??``,this.status=e?.status??`needs-action`,this.priority=e?.priority??0,this.percent=e?.percentComplete??0,this.calendarPath=e?.calendarPath||this.newTaskList(),this.originalRRule=e?.rrule??``,this.repeat=C(this.originalRRule),this.dueDate=``,this.dueTime=``,this.allDay=!e?.due||e.allDay;let t=e?m(e):null;t&&(this.dueDate=`${t.getFullYear()}-${w(t.getMonth()+1)}-${w(t.getDate())}`,this.allDay||(this.dueTime=`${w(t.getHours())}:${w(t.getMinutes())}`)),this.openedDue={date:this.dueDate,time:this.dueTime,allDay:this.allDay},this.attendees=(e?.attendees??[]).map(h),this.askNotify=!1}get assignedToUser(){return this.task?.role===`attendee`}input(){let e=``,t=this.dueDate===this.openedDue.date&&this.dueTime===this.openedDue.time&&this.allDay===this.openedDue.allDay;this.task&&t?e=this.task.due??``:this.dueDate&&(e=this.allDay?`${this.dueDate}T00:00:00Z`:new Date(`${this.dueDate}T${this.dueTime||`09:00`}`).toISOString());let n=e?this.repeat===`CUSTOM`?this.originalRRule:this.repeat?`FREQ=${this.repeat}`:``:``;return{title:this.title.trim(),description:this.description,due:e,allDay:this.allDay,status:this.status,percentComplete:this.status===`completed`?100:this.percent,priority:this.priority,rrule:n,calendarPath:this.calendarPath,etag:this.task?.etag}}setStatus(e){this.status===`completed`&&e!==`completed`&&this.percent>=100&&(this.percent=0),this.status=e}close(){this.open=!1,this.dispatchEvent(new CustomEvent(`close`))}requestDelete(){this.readOnly||this.dispatchEvent(new CustomEvent(`delete`,{detail:{task:this.task}}))}async handleSave(){this.shadowRoot?.querySelector(`alps-address-input.assignees`)?.commitPending(),!this.saving&&this.title.trim()&&this.calendarPath&&this.canSaveToList&&(this.task?.role===`organizer`&&g(this.task,this.scheduling)?this.askNotify=!0:await this.save())}async save(e){if(this.askNotify=!1,this.canSaveToList){this.saving=!0;try{let t=!this.task,n={...this.input(),attendees:this.assignedToUser?void 0:this.attendees.map(v).filter(e=>e!==null),notify:e,lang:this.i18nStore?.getLanguage?.()},r=this.task?await y.updateTask(this.task.path,n):await y.createTask(n);r?.sendFailed&&window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(`invitations.notTold`),type:`error`,duration:8e3}})),this.open=!1,this.dispatchEvent(new CustomEvent(`saved`,{detail:{task:r,created:t}}))}catch(e){let t=d(e),n=t||u(e);t||console.error(`Failed to save task`,e),n&&this.dispatchEvent(new CustomEvent(`conflict`));let r=t?`tasks.deletedElsewhere`:n?`tasks.saveConflict`:`tasks.saveFailed`;window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(r),type:`error`,duration:8e3}}))}finally{this.saving=!1}}}priorityOptions(){let e=e=>this.i18nStore?.t(e)??e,t=[{value:`0`,label:e(`tasks.priorities.none`)},{value:`1`,label:e(`tasks.priorities.high`)},{value:`5`,label:e(`tasks.priorities.medium`)},{value:`9`,label:e(`tasks.priorities.low`)}];if(!t.some(e=>e.value===String(this.priority))){let n=this.priority<=4?`tasks.priorities.high`:this.priority===5?`tasks.priorities.medium`:`tasks.priorities.low`;t.push({value:String(this.priority),label:e(n)})}return t}render(){if(!this.open)return o``;let e=e=>this.i18nStore?.t(e)??e,t=!!this.dueDate,n=this.task,r=this.readOnly,i=_(this.lists);return o`
+        `]}willUpdate(e){e.has(`open`)&&this.open?this.reset():this.open&&!this.task&&e.has(`lists`)&&!this.canSaveToList&&(this.calendarPath=this.newTaskList())}newTaskList(){let e=_(this.lists);return(e.find(e=>e.path===this.defaultList)??e[0])?.path??``}get readOnly(){let e=this.task;return!!e&&(e.readOnly===!0||this.lists.some(t=>t.path===e.calendarPath&&t.readOnly))}get canSaveToList(){return this.task?!this.readOnly:this.lists.some(e=>e.path===this.calendarPath&&!e.readOnly)}reset(){let e=this.task;this.title=e?.title??``,this.description=e?.description??``,this.status=e?.status??`needs-action`,this.priority=e?.priority??0,this.percent=e?.percentComplete??0,this.calendarPath=e?.calendarPath||this.newTaskList(),this.originalRRule=e?.rrule??``,this.repeat=C(this.originalRRule),this.dueDate=``,this.dueTime=``,this.allDay=!e?.due||e.allDay;let t=e?m(e):null;t&&(this.dueDate=`${t.getFullYear()}-${w(t.getMonth()+1)}-${w(t.getDate())}`,this.allDay||(this.dueTime=`${w(t.getHours())}:${w(t.getMinutes())}`)),this.openedDue={date:this.dueDate,time:this.dueTime,allDay:this.allDay},this.attendees=(e?.attendees??[]).map(h),this.askNotify=!1}get assignedToUser(){return this.task?.role===`attendee`}input(){let e=``,t=this.dueDate===this.openedDue.date&&this.dueTime===this.openedDue.time&&this.allDay===this.openedDue.allDay;this.task&&t?e=this.task.due??``:this.dueDate&&(e=this.allDay?`${this.dueDate}T00:00:00Z`:new Date(`${this.dueDate}T${this.dueTime||`09:00`}`).toISOString());let n=e?this.repeat===`CUSTOM`?this.originalRRule:this.repeat?`FREQ=${this.repeat}`:``:``;return{title:this.title.trim(),description:this.description,due:e,allDay:this.allDay,status:this.status,percentComplete:this.status===`completed`?100:this.percent,priority:this.priority,rrule:n,calendarPath:this.calendarPath,etag:this.task?.etag}}setStatus(e){this.status===`completed`&&e!==`completed`&&this.percent>=100&&(this.percent=0),this.status=e}close(){this.open=!1,this.dispatchEvent(new CustomEvent(`close`))}requestDelete(){this.readOnly||this.dispatchEvent(new CustomEvent(`delete`,{detail:{task:this.task}}))}async handleSave(){this.shadowRoot?.querySelector(`alps-address-input.assignees`)?.commitPending(),!this.saving&&this.title.trim()&&this.calendarPath&&this.canSaveToList&&(this.task?.role===`organizer`&&g(this.task,this.scheduling)?this.askNotify=!0:await this.save())}async save(e){if(this.askNotify=!1,this.canSaveToList){this.saving=!0;try{let t=!this.task,n={...this.input(),attendees:this.assignedToUser?void 0:this.attendees.map(v).filter(e=>e!==null),notify:e,lang:this.i18nStore?.getLanguage?.()},r=this.task?await y.updateTask(this.task.path,n):await y.createTask(n);r?.sendFailed&&window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(`invitations.notTold`),type:`error`,duration:8e3}})),this.open=!1,this.dispatchEvent(new CustomEvent(`saved`,{detail:{task:r,created:t}}))}catch(e){let t=d(e),n=t||u(e);t||console.error(`Failed to save task`,e),n&&this.dispatchEvent(new CustomEvent(`conflict`));let r=t?`tasks.deletedElsewhere`:n?`tasks.saveConflict`:`tasks.saveFailed`;window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(r),type:`error`,duration:8e3}}))}finally{this.saving=!1}}}priorityOptions(){let e=e=>this.i18nStore?.t(e)??e,t=[{value:`0`,label:e(`tasks.priorities.none`)},{value:`1`,label:e(`tasks.priorities.high`)},{value:`5`,label:e(`tasks.priorities.medium`)},{value:`9`,label:e(`tasks.priorities.low`)}];if(!t.some(e=>e.value===String(this.priority))){let n=this.priority<=4?`tasks.priorities.high`:this.priority===5?`tasks.priorities.medium`:`tasks.priorities.low`;t.push({value:String(this.priority),label:e(n)})}return t}render(){if(!this.open)return n``;let e=e=>this.i18nStore?.t(e)??e,t=!!this.dueDate,r=this.task,i=this.readOnly,a=_(this.lists);return n`
             <ui-modal
-                heading=${e(r?`calendar.readOnly`:n?`tasks.editTask`:`tasks.newTask`)}
+                heading=${e(i?`calendar.readOnly`:r?`tasks.editTask`:`tasks.newTask`)}
                 width="460px"
                 ?dismissible=${!this.saving}
                 @cancel=${this.close}
@@ -86,14 +86,14 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                         id="task-title"
                         label=${e(`tasks.titleField`)}
                         class="title-input"
-                        ?disabled=${r}
+                        ?disabled=${i}
                         .value=${this.title}
                         placeholder=${e(`tasks.titlePlaceholder`)}
                         @input=${e=>{this.title=e.target.value}}
                     ></alps-input>
                 </div>
 
-                ${!n&&i.length>1?o`
+                ${!r&&a.length>1?n`
                     <div class="form-group">
                         <label for="task-list">${e(`tasks.list`)}</label>
                         <alps-select
@@ -101,7 +101,7 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                             class="list-select"
                             label=${e(`tasks.list`)}
                             .value=${this.calendarPath}
-                            .options=${i.map(e=>({value:e.path,label:e.name}))}
+                            .options=${a.map(e=>({value:e.path,label:e.name}))}
                             @change=${e=>{this.calendarPath=e.target.value}}
                         ></alps-select>
                     </div>
@@ -114,20 +114,20 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                             id="task-due"
                             label=${e(`tasks.due`)}
                             class="due-date"
-                            ?disabled=${r}
+                            ?disabled=${i}
                             type="date"
                             .value=${this.dueDate}
                             @input=${e=>{this.dueDate=e.target.value}}
                         ></alps-input>
                     </div>
-                    ${t&&!this.allDay?o`
+                    ${t&&!this.allDay?n`
                         <div class="form-group">
                             <label for="task-time">${e(`tasks.time`)}</label>
                             <alps-input
                                 id="task-time"
                                 label=${e(`tasks.time`)}
                                 class="due-time"
-                                ?disabled=${r}
+                                ?disabled=${i}
                                 type="time"
                                 .value=${this.dueTime}
                                 @input=${e=>{this.dueTime=e.target.value}}
@@ -135,12 +135,12 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                         </div>
                     `:``}
                 </div>
-                ${t?o`
+                ${t?n`
                     <label class="checkbox">
                         <input
                             class="all-day"
                             type="checkbox"
-                            ?disabled=${r}
+                            ?disabled=${i}
                             .checked=${this.allDay}
                             @change=${e=>{this.allDay=e.target.checked,!this.allDay&&!this.dueTime&&(this.dueTime=`09:00`)}}
                         />
@@ -149,13 +149,13 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                 `:``}
 
                 <div class="form-row">
-                    ${n?o`
+                    ${r?n`
                         <div class="form-group">
                             <label for="task-status">${e(`tasks.status`)}</label>
                             <alps-select
                                 id="task-status"
                                 class="status-select"
-                                ?disabled=${r}
+                                ?disabled=${i}
                                 label=${e(`tasks.status`)}
                                 .value=${this.status}
                                 .options=${[{value:`needs-action`,label:e(`tasks.statuses.needsAction`)},{value:`in-process`,label:e(`tasks.statuses.inProcess`)},{value:`completed`,label:e(`tasks.statuses.completed`)},{value:`cancelled`,label:e(`tasks.statuses.cancelled`)}]}
@@ -168,7 +168,7 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                         <alps-select
                             id="task-priority"
                             class="priority-select"
-                            ?disabled=${r}
+                            ?disabled=${i}
                             label=${e(`tasks.priority`)}
                             .value=${String(this.priority)}
                             .options=${this.priorityOptions()}
@@ -178,7 +178,7 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                 </div>
 
                 <div class="form-row">
-                    ${n?o`
+                    ${r?n`
                         <div class="form-group">
                             <label for="task-percent">${e(`tasks.percentComplete`)}</label>
                             <input
@@ -189,24 +189,24 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                                 max="100"
                                 step="1"
                                 .value=${String(this.status===`completed`?100:this.percent)}
-                                ?disabled=${r||this.status===`completed`}
+                                ?disabled=${i||this.status===`completed`}
                                 @change=${e=>{let t=Number(e.target.value);this.percent=Math.max(0,Math.min(100,Math.round(t||0)))}}
                             />
                         </div>
                     `:``}
                     <div class="form-group">
                         <label for="task-repeat">${e(`tasks.repeat`)}</label>
-                        ${t?o`
+                        ${t?n`
                             <alps-select
                                 id="task-repeat"
                                 class="repeat-select"
-                                ?disabled=${r}
+                                ?disabled=${i}
                                 label=${e(`tasks.repeat`)}
                                 .value=${this.repeat}
                                 .options=${[{value:``,label:e(`calendar.repeatNone`)},{value:`DAILY`,label:e(`calendar.repeatDaily`)},{value:`WEEKLY`,label:e(`calendar.repeatWeekly`)},{value:`MONTHLY`,label:e(`calendar.repeatMonthly`)},{value:`YEARLY`,label:e(`calendar.repeatYearly`)},...this.repeat===`CUSTOM`?[{value:`CUSTOM`,label:e(`calendar.repeatCustom`)}]:[]]}
                                 @change=${e=>{this.repeat=e.target.value}}
                             ></alps-select>
-                        `:o`<div class="hint">${e(`tasks.repeatNeedsDue`)}</div>`}
+                        `:n`<div class="hint">${e(`tasks.repeatNeedsDue`)}</div>`}
                     </div>
                 </div>
 
@@ -214,44 +214,44 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                     <label for="task-notes">${e(`tasks.notes`)}</label>
                     <textarea dir="auto"
                         id="task-notes"
-                        ?readonly=${r}
+                        ?readonly=${i}
                         .value=${this.description}
                         placeholder=${e(`tasks.addNotes`)}
                         @input=${e=>{this.description=e.target.value}}
                     ></textarea>
                 </div>
 
-                ${this.assignedToUser?o`
+                ${this.assignedToUser?n`
                     <div class="assigned">
-                        <div><span class="label">${e(`tasks.assignedBy`)}</span> ${n?.organizer?x(n.organizer.name,n.organizer.email):``}</div>
+                        <div><span class="label">${e(`tasks.assignedBy`)}</span> ${r?.organizer?x(r.organizer.name,r.organizer.email):``}</div>
                     </div>
-                `:o`
+                `:n`
                     <div class="form-group">
                         <label for="task-assignees">${e(`tasks.assignTo`)}</label>
                         <alps-address-input
                             id="task-assignees"
                             class="assignees"
-                            ?disabled=${r}
+                            ?disabled=${i}
                             label=${e(`tasks.assignTo`)}
                             .addresses=${this.attendees}
                             @addresses-changed=${e=>{this.attendees=e.detail.addresses}}
                         ></alps-address-input>
                     </div>
-                    ${n?.role===`organizer`&&n.attendees?.length?o`
+                    ${r?.role===`organizer`&&r.attendees?.length?n`
                         <div class="assigned answers">
-                            ${n.attendees.map(t=>o`<div>${b(this.i18nStore,`tasks.assigneeAnswer`,{name:x(t.name,t.email),status:e(`invitations.statuses.${p(t.status)}`)})}</div>`)}
+                            ${r.attendees.map(t=>n`<div>${b(this.i18nStore,`tasks.assigneeAnswer`,{name:x(t.name,t.email),status:e(`invitations.statuses.${p(t.status)}`)})}</div>`)}
                         </div>
                     `:``}
                 `}
 
                 <div slot="actions" class="actions">
-                    ${n&&!r?o`
+                    ${r&&!i?n`
                         <alps-button class="delete" variant="danger" ?disabled=${this.saving} @click=${this.requestDelete}>
                             ${e(`tasks.delete`)}
                         </alps-button>
                     `:``}
-                    <alps-button variant="text" ?disabled=${this.saving} @click=${this.close}>${e(r?`general.close`:`general.cancel`)}</alps-button>
-                    ${r?``:o`<alps-button
+                    <alps-button variant="text" ?disabled=${this.saving} @click=${this.close}>${e(i?`general.close`:`general.cancel`)}</alps-button>
+                    ${i?``:n`<alps-button
                         class="save"
                         variant="primary"
                         ?disabled=${this.saving||!this.title.trim()||!this.calendarPath||!this.canSaveToList}
@@ -261,7 +261,7 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                 </div>
             </ui-modal>
 
-            ${this.askNotify?o`
+            ${this.askNotify?n`
                 <ui-confirm
                     heading=${e(`invitations.notifyTitle`)}
                     message=${e(`tasks.notifyChanges`)}
@@ -272,4 +272,4 @@ import{d as e,f as t,g as n,l as r,u as i,x as a,y as o}from"./lit-Drqu7DG3.js";
                     @cancel=${()=>{this.askNotify=!1}}
                 ></ui-confirm>
             `:``}
-        `}};l([t({context:s})],T.prototype,`i18nStore`,void 0),l([i({type:Boolean})],T.prototype,`open`,void 0),l([i({attribute:!1})],T.prototype,`task`,void 0),l([i({type:Array})],T.prototype,`lists`,void 0),l([i({type:String})],T.prototype,`defaultList`,void 0),l([i({type:String})],T.prototype,`scheduling`,void 0),l([r()],T.prototype,`title`,void 0),l([r()],T.prototype,`description`,void 0),l([r()],T.prototype,`dueDate`,void 0),l([r()],T.prototype,`dueTime`,void 0),l([r()],T.prototype,`allDay`,void 0),l([r()],T.prototype,`status`,void 0),l([r()],T.prototype,`priority`,void 0),l([r()],T.prototype,`percent`,void 0),l([r()],T.prototype,`repeat`,void 0),l([r()],T.prototype,`calendarPath`,void 0),l([r()],T.prototype,`saving`,void 0),l([r()],T.prototype,`attendees`,void 0),l([r()],T.prototype,`askNotify`,void 0),T=l([e(`task-modal`)],T);
+        `}};l([a({context:s})],T.prototype,`i18nStore`,void 0),l([r({type:Boolean})],T.prototype,`open`,void 0),l([r({attribute:!1})],T.prototype,`task`,void 0),l([r({type:Array})],T.prototype,`lists`,void 0),l([r({type:String})],T.prototype,`defaultList`,void 0),l([r({type:String})],T.prototype,`scheduling`,void 0),l([o()],T.prototype,`title`,void 0),l([o()],T.prototype,`description`,void 0),l([o()],T.prototype,`dueDate`,void 0),l([o()],T.prototype,`dueTime`,void 0),l([o()],T.prototype,`allDay`,void 0),l([o()],T.prototype,`status`,void 0),l([o()],T.prototype,`priority`,void 0),l([o()],T.prototype,`percent`,void 0),l([o()],T.prototype,`repeat`,void 0),l([o()],T.prototype,`calendarPath`,void 0),l([o()],T.prototype,`saving`,void 0),l([o()],T.prototype,`attendees`,void 0),l([o()],T.prototype,`askNotify`,void 0),T=l([i(`task-modal`)],T);

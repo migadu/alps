@@ -68,57 +68,86 @@ func xmlEscape(s string) string {
 	return b.String()
 }
 
-// renameMultiStatus is what a 207 answer to a rename says, as far as the
-// rename goes: a status for each property, or one for the calendar as a whole.
-type renameMultiStatus struct {
+var (
+	calendarDisplayNameProperty = xml.Name{Space: "DAV:", Local: "displayname"}
+	calendarDescriptionProperty = xml.Name{Space: "urn:ietf:params:xml:ns:caldav", Local: "calendar-description"}
+)
+
+// calendarUpdateBody omits unchanged properties and removes an explicitly
+// cleared description. Both changes, when present, go in one PROPPATCH.
+func calendarUpdateBody(name, description *string) (string, []xml.Name) {
+	var set strings.Builder
+	var properties []xml.Name
+	if name != nil {
+		fmt.Fprintf(&set, "<D:displayname>%s</D:displayname>", xmlEscape(*name))
+		properties = append(properties, calendarDisplayNameProperty)
+	}
+	if description != nil {
+		properties = append(properties, calendarDescriptionProperty)
+		if *description != "" {
+			fmt.Fprintf(&set, "<C:calendar-description>%s</C:calendar-description>", xmlEscape(*description))
+		}
+	}
+	var body strings.Builder
+	body.WriteString(xml.Header + `<D:propertyupdate xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">`)
+	if set.Len() > 0 {
+		fmt.Fprintf(&body, "<D:set><D:prop>%s</D:prop></D:set>", set.String())
+	}
+	if description != nil && *description == "" {
+		body.WriteString("<D:remove><D:prop><C:calendar-description/></D:prop></D:remove>")
+	}
+	body.WriteString("</D:propertyupdate>")
+	return body.String(), properties
+}
+
+type calendarUpdateMultiStatus struct {
 	Responses []struct {
 		Status    string `xml:"DAV: status"`
 		Propstats []struct {
 			Prop struct {
-				DisplayName *struct{} `xml:"DAV: displayname"`
+				Names []struct{ XMLName xml.Name } `xml:",any"`
 			} `xml:"DAV: prop"`
 			Status string `xml:"DAV: status"`
 		} `xml:"DAV: propstat"`
 	} `xml:"DAV: response"`
 }
 
-// renameAnswered reads the server's answer to a rename sent with method. A
-// 2xx is a rename done, except a 207 Multi-Status: that answers property by
-// property (RFC 4918 section 9.2), and a server that will not take the name,
-// with a 403 or a 409, says so in there and not in the status line. So a 207
-// is a rename done only when the display name's propstat is 2xx, or, with no
-// propstat for it, the calendar's own status is.
-func renameAnswered(resp *http.Response, method string) error {
+// calendarUpdateAnswered checks each property in a 207 Multi-Status response.
+// A server can refuse one in a propstat while the overall status stays 207.
+func calendarUpdateAnswered(resp *http.Response, method string, properties []xml.Name) error {
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("failed to rename calendar via %s: %s", method, resp.Status)
+		return fmt.Errorf("failed to update calendar via %s: %s", method, resp.Status)
 	}
 	if resp.StatusCode != http.StatusMultiStatus {
 		return nil
 	}
-	var ms renameMultiStatus
+	var ms calendarUpdateMultiStatus
 	if err := xml.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&ms); err != nil {
-		return fmt.Errorf("failed to rename calendar via %s: unreadable answer: %v", method, err)
+		return fmt.Errorf("failed to update calendar via %s: unreadable answer: %v", method, err)
 	}
-	var named, whole string
+	named := make(map[xml.Name]string)
+	var whole string
 	for _, r := range ms.Responses {
 		if r.Status != "" {
 			whole = r.Status
 		}
 		for _, ps := range r.Propstats {
-			if ps.Prop.DisplayName != nil {
-				named = ps.Status
+			for _, name := range ps.Prop.Names {
+				named[name.XMLName] = ps.Status
 			}
 		}
 	}
-	status := named
-	if status == "" {
-		status = whole
-	}
-	if status == "" {
-		return fmt.Errorf("failed to rename calendar via %s: no status for the name", method)
-	}
-	if code := statusLineCode(status); code/100 != 2 {
-		return fmt.Errorf("failed to rename calendar via %s: %s", method, status)
+	for _, property := range properties {
+		status := named[property]
+		if status == "" {
+			status = whole
+		}
+		if status == "" {
+			return fmt.Errorf("failed to update calendar via %s: no status for %s", method, property.Local)
+		}
+		if code := statusLineCode(status); code/100 != 2 {
+			return fmt.Errorf("failed to update calendar via %s: %s: %s", method, property.Local, status)
+		}
 	}
 	return nil
 }
@@ -604,13 +633,17 @@ func registerRoutes(p *plugin) {
 
 	p.addRoute(http.MethodPatch, "/calendar/calendars/{path}", func(ctx *alps.Context) error {
 		var req struct {
-			Name string `json:"name"`
+			Name        *string `json:"name"`
+			Description *string `json:"description"`
 		}
 		if err := ctx.BindJSON(&req); err != nil {
 			return ctx.RespondBindError(err)
 		}
-		if req.Name == "" {
+		if req.Name != nil && *req.Name == "" {
 			return alps.NewHTTPError(http.StatusBadRequest, "Calendar name is required")
+		}
+		if req.Name == nil && req.Description == nil {
+			return alps.NewHTTPError(http.StatusBadRequest, "Calendar name or description is required")
 		}
 
 		calPath, err := parseObjectPath(ctx.Param("path"))
@@ -623,9 +656,7 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 
-		// One of the user's calendars, as for a delete. The PROPPATCH below
-		// sets the display name of whatever the path names: the principal,
-		// the home set, an event.
+		// Collection metadata belongs on a calendar in the user's listing.
 		calPath, err = requireCalendarPath(calPath, calendars)
 		if err != nil {
 			return err
@@ -637,14 +668,7 @@ func registerRoutes(p *plugin) {
 			targetURL.Path += "/"
 		}
 
-		xmlPayload := fmt.Sprintf(`<?xml version="1.0" encoding="utf-8" ?>
-<D:propertyupdate xmlns:D="DAV:">
-  <D:set>
-    <D:prop>
-      <D:displayname>%s</D:displayname>
-    </D:prop>
-  </D:set>
-</D:propertyupdate>`, xmlEscape(req.Name))
+		xmlPayload, properties := calendarUpdateBody(req.Name, req.Description)
 
 		hc := p.httpClient(ctx)
 
@@ -671,10 +695,10 @@ func registerRoutes(p *plugin) {
 				return err
 			}
 			defer resp2.Body.Close()
-			if err := renameAnswered(resp2, "POST"); err != nil {
+			if err := calendarUpdateAnswered(resp2, "POST", properties); err != nil {
 				return err
 			}
-		} else if err := renameAnswered(resp, "PROPPATCH"); err != nil {
+		} else if err := calendarUpdateAnswered(resp, "PROPPATCH", properties); err != nil {
 			return err
 		}
 

@@ -2,6 +2,7 @@ import { isCalDAVNotConfigured } from './dav-state';
 import '../../../frontend/src/components/alps-banner';
 import { LitElement, html, css } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
@@ -29,6 +30,7 @@ import './calendar-list-view';
 import './alps-sidebar-calendar';
 import '../../../frontend/src/components/alps-nav-buttons';
 import '../../../frontend/src/components/ui-prompt';
+import type { PromptField } from '../../../frontend/src/components/ui-prompt';
 import '../../../frontend/src/components/ui-confirm';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import '../../../frontend/src/components/alps-popup';
@@ -115,9 +117,9 @@ export class CalendarPage extends LitElement {
     @state() private isMobile = window.innerWidth <= 768;
     @state() private mobileSidebarOpen = false;
     @state() private promptOpen = false;
-    // Empty until a prompt opens: adding and renaming each set the field, with
-    // its label read from the dictionary at that moment.
-    @state() private promptFields: Array<{ id: string; label: string; autofocus?: boolean; value?: string }> = [];
+    @state() private promptFields: PromptField[] = [];
+    @state() private promptBusy = false;
+    @state() private promptErrors: Record<string, string> = {};
 
     private syncIntervalTimer: ReturnType<typeof setInterval> | null = null;
     /** Counts the reads fetchData starts. A navigation, the periodic refresh
@@ -127,8 +129,8 @@ export class CalendarPage extends LitElement {
      * failure, which says nothing about that view, is not reported. Leaving
      * the page counts too (disconnectedCallback). */
     private fetchSeq = 0;
-    @state() private promptMode: 'add' | 'rename' | null = null;
-    @state() private promptTarget: any = null;
+    @state() private promptMode: 'add' | 'rename' | 'description' | null = null;
+    @state() private promptTarget: CalendarData | null = null;
     @state() private calendarToDelete: any = null;
     @state() private eventToDelete: any = null;
     /** Who tells guests about changes, as the calendar listing says: the server, or alps by email. */
@@ -235,6 +237,11 @@ export class CalendarPage extends LitElement {
             fill: currentColor;
         }
 
+        .calendar-item .calendar-description {
+            display: block;
+            font-size: 12px;
+            color: var(--text-secondary, #4b5563);
+        }
         /* Drawn in the calendar's colour, the legend for its events.
            Forced colors would paint the box and its fill in system colours
            and lose the colour: kept. The check says whether it is on. */
@@ -876,11 +883,42 @@ export class CalendarPage extends LitElement {
         this.promptOpen = true;
     }
 
-    private handleRenameCalendar(calendar: any) {
+    private handleRenameCalendar(calendar: CalendarData) {
         this.promptFields = [{ id: 'name', label: this.i18nStore?.t('calendar.calendarName'), value: calendar.name, autofocus: true }];
         this.promptMode = 'rename';
         this.promptTarget = calendar;
         this.promptOpen = true;
+    }
+
+    private handleEditCalendarDescription(calendar: CalendarData) {
+        this.promptFields = [{
+            id: 'description',
+            label: this.i18nStore?.t('calendar.description'),
+            value: calendar.description,
+            autofocus: true,
+            multiline: true,
+        }];
+        this.promptMode = 'description';
+        this.promptTarget = calendar;
+        this.promptErrors = {};
+        this.promptOpen = true;
+    }
+
+    private async saveCalendarDescription(calendar: CalendarData, description: string) {
+        if (description === calendar.description) {
+            this.promptOpen = false;
+            return;
+        }
+        this.promptBusy = true;
+        try {
+            await calendarService.updateCalendarDescription(calendar.path, description);
+            this.promptOpen = false;
+            await this.fetchData();
+        } catch {
+            this.promptErrors = { description: this.i18nStore?.t('calendar.saveCalendarFailed') ?? '' };
+        } finally {
+            this.promptBusy = false;
+        }
     }
 
     private handleDeleteCalendar(calendar: any) {
@@ -1052,6 +1090,10 @@ export class CalendarPage extends LitElement {
     }
 
     private async handlePromptSubmit(e: CustomEvent) {
+        if (this.promptMode === 'description' && this.promptTarget) {
+            await this.saveCalendarDescription(this.promptTarget, e.detail.description);
+            return;
+        }
         this.promptOpen = false;
         const name = e.detail.name;
         if (!name) return;
@@ -1083,6 +1125,8 @@ export class CalendarPage extends LitElement {
         const deleteTarget = deletingSeries ?? this.eventToDelete;
         const deleteHeading = deleteTarget?.task ? 'tasks.deleteTask' : deletingSeries ? 'calendar.deleteSeries' : 'calendar.deleteEvent';
         const monthName = this.i18nStore?.t(`calendar.months.${this.currentDate.getMonth()}`);
+        const promptHeading = this.promptMode === 'add' ? 'calendar.addCalendar'
+            : this.promptMode === 'rename' ? 'calendar.renameCalendar' : 'calendar.description';
         const year = this.currentDate.getFullYear();
         let title = '';
         if (this.searchQuery) {
@@ -1157,7 +1201,7 @@ export class CalendarPage extends LitElement {
                             <div class="sidebar-scroll-content">
                                 <div class="calendars-list">
                                     <alps-sidebar-heading heading=${this.i18nStore?.t('calendar.myCalendars') ?? ''}></alps-sidebar-heading>
-                                    ${this.calendars.map(c => html`
+                                    ${this.calendars.map((c, index) => html`
                                         <div class="calendar-item" @click=${() => this.toggleCalendar(c.path)}>
                                             <!-- The calendar's checkbox: one Tab stop, named by
                                                  the calendar. Not the whole row, which also
@@ -1165,13 +1209,20 @@ export class CalendarPage extends LitElement {
                                             <div class="calendar-control"
                                                 role="checkbox"
                                                 tabindex="0"
+                                                aria-label=${c.name}
+                                                aria-describedby=${ifDefined(c.description ? `calendar-description-${index}` : undefined)}
                                                 aria-checked=${this.hiddenCalendarPaths.has(c.path) ? 'false' : 'true'}
                                                 @keydown=${(e: KeyboardEvent) => this.handleCheckboxKeyDown(e, () => this.toggleCalendar(c.path))}
                                             >
                                                 <div class="calendar-checkbox ${this.hiddenCalendarPaths.has(c.path) ? '' : 'checked'}" style="--cal-color: ${c.color}; --cal-text: ${textOnCalendarColor(c.color)}">
                                                     ${this.hiddenCalendarPaths.has(c.path) ? '' : renderIcon('check')}
                                                 </div>
-                                                <span><bdi>${c.name}</bdi></span>
+                                                <span>
+                                                    <bdi>${c.name}</bdi>
+                                                    ${c.description ? html`
+                                                        <span id=${`calendar-description-${index}`} class="calendar-description" title=${c.description}><bdi>${c.description}</bdi></span>
+                                                    ` : ''}
+                                                </span>
                                                 ${c.readOnly ? html`
                                                     <span class="calendar-lock" role="img" aria-label=${this.i18nStore?.t('calendar.readOnly')} title=${this.i18nStore?.t('calendar.readOnly')}>
                                                         ${renderIcon('lock')}
@@ -1193,6 +1244,13 @@ export class CalendarPage extends LitElement {
                                                         this.handleRenameCalendar(c);
                                                     }}>
                                                         ${renderIcon('pen')} <span class="item-text">${this.i18nStore?.t('calendar.rename')}</span>
+                                                    </button>
+                                                    <button class="dropdown-item" @click=${(e: Event) => {
+                                                        const popup = (e.currentTarget as HTMLElement).closest('alps-popup') as any;
+                                                        popup?.close();
+                                                        this.handleEditCalendarDescription(c);
+                                                    }}>
+                                                        ${renderIcon('fileText')} <span class="item-text">${this.i18nStore?.t('calendar.description')}</span>
                                                     </button>
                                                     ${this.calendars.length > 1 && !isDefaultCalendarPath(c.path) ? html`
                                                         <button class="dropdown-item text-danger" @click=${(e: Event) => {
@@ -1382,8 +1440,10 @@ export class CalendarPage extends LitElement {
 
             ${this.promptOpen ? html`
                 <ui-prompt 
-                    heading="${this.promptMode === 'add' ? (this.i18nStore?.t('calendar.addCalendar')) : (this.i18nStore?.t('calendar.renameCalendar'))}" 
+                    heading=${this.i18nStore?.t(promptHeading)}
                     .fields=${this.promptFields}
+                    .busy=${this.promptBusy}
+                    .errors=${this.promptErrors}
                     @submit=${this.handlePromptSubmit} 
                     @cancel=${this.handlePromptCancel}
                 ></ui-prompt>

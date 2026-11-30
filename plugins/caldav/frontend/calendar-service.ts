@@ -253,16 +253,24 @@ class CalendarService {
     }
 
     async renameCalendar(path: string, name: string): Promise<{ ok: string }> {
+        return this.patchCalendar(path, { name });
+    }
+
+    async updateCalendarDescription(path: string, description: string): Promise<{ ok: string }> {
+        return this.patchCalendar(path, { description });
+    }
+
+    private async patchCalendar(path: string, changes: Partial<Pick<CalendarData, 'name' | 'description'>>): Promise<{ ok: string }> {
         const encodedPath = encodePathParam(path);
         const response = await fetchWithTimeout(`/calendar/calendars/${encodedPath}`, {
             method: 'PATCH',
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ name })
+            body: JSON.stringify(changes)
         });
         if (!response.ok) {
-            throw new Error('Failed to rename calendar');
+            throw new HttpStatusError(response.status, 'Failed to update calendar');
         }
         return response.json();
     }

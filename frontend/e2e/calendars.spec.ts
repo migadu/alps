@@ -177,3 +177,30 @@ test("an imported meeting link can be opened and edited", async ({ page }) => {
   expect(await readCalendarObject(uid)).toContain(`CONFERENCE;VALUE=URI:${edited}`);
   expect(await readCalendarObject(uid)).toContain(`URL:${details}`);
 });
+
+test("a calendar description can be edited and cleared without renaming it", async ({ page }) => {
+  const summary = "Trips & visits\nFirst half of the year";
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+  const row = calendarRow(page, "Calendar");
+  await expect(row).toBeVisible({ timeout: 15_000 });
+
+  await fromMenu(row, "Description");
+  const prompt = page.locator("calendar-page ui-prompt");
+  const description = prompt.getByRole("textbox", { name: "Description", exact: true });
+  await description.fill("Trips & visits");
+  await description.press("Enter");
+  await expect(description).toHaveValue("Trips & visits\n");
+  await description.fill(summary);
+  await prompt.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(row.locator(".calendar-description")).toHaveText(/Trips & visits/);
+
+  await page.reload();
+  await expect(row.getByRole("checkbox", { name: "Calendar", exact: true })).toBeChecked({ timeout: 15_000 });
+  await fromMenu(row, "Description");
+  await expect(description).toHaveValue(summary);
+  await description.clear();
+  await prompt.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(row.locator(".calendar-description")).toHaveCount(0);
+  await expect(row.getByRole("checkbox", { name: "Calendar", exact: true })).toBeChecked();
+});
