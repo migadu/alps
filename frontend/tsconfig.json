@@ -10,8 +10,7 @@
     "paths": {
       "lit": ["./node_modules/lit"],
       "lit/*": ["./node_modules/lit/*"],
-      "@lit/*": ["./node_modules/@lit/*"],
-      "rrule": ["./node_modules/rrule"]
+      "@lit/*": ["./node_modules/@lit/*"]
     },
 
     /* Bundler mode */

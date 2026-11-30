@@ -73,9 +73,8 @@ test("a seeded event appears in the calendar", async ({ page }) => {
 });
 
 test("a recurring series renders each of its occurrences", async ({ page }) => {
-  // The DAV server answers a time-range query with the series' master alone,
-  // one object; the calendar page expands the rule itself. If that expansion
-  // were lost, the series would render once, on its first date.
+  // The DAV server answers a time-range query with the series' master alone.
+  // ALPS expands that object into the occurrences it sends to the page.
   const summary = `E2E Weekly ${run}`;
   await seedEvent({
     uid: `e2e-weekly-${run}`,

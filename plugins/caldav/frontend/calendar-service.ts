@@ -37,6 +37,10 @@ export interface EventData {
     color?: string;
     location?: string;
     rrule?: string;
+    /** The original date or instant of an occurrence, even when moved. */
+    recurrenceId?: string;
+    /** The master read with this occurrence. The editor opens the series. */
+    seriesMaster?: EventData;
     /** Stated by the server from the event's own DTSTART; see isAllDayEvent. */
     allDay?: boolean;
     /** The version the event was read at. Sent back with an edit, which the
@@ -67,7 +71,7 @@ export interface SavedEvent {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'recurrenceId' | 'seriesMaster'> & {
     /** Whether to tell the guests about the change; unsaid is yes. */
     notify?: boolean;
     /** The language to write those messages in. */
@@ -187,10 +191,11 @@ class CalendarService {
         return response.json();
     }
 
-    async fetchEvents(start: Date, end: Date, query?: string): Promise<{ events: EventData[]; failedCalendars?: number }> {
+    async fetchEvents(start: Date, end: Date, query?: string): Promise<{ events: EventData[]; series?: Record<string, EventData>; failedCalendars?: number }> {
         const params = new URLSearchParams();
         params.append('start', start.toISOString());
         params.append('end', end.toISOString());
+        params.append('instances', '1');
         if (query) {
             params.append('query', query);
         }

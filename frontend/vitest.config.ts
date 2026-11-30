@@ -10,7 +10,6 @@ export default defineConfig({
       lit: path.resolve(__dirname, './node_modules/lit'),
       '@lit': path.resolve(__dirname, './node_modules/@lit'),
       openpgp: path.resolve(__dirname, './node_modules/openpgp'),
-      rrule: path.resolve(__dirname, './node_modules/rrule'),
     },
   },
   // Vite's dev server refuses to read outside the inferred root, which would

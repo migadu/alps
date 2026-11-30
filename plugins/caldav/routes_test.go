@@ -1,6 +1,7 @@
 package alpscaldav
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/emersion/go-ical"
+	"github.com/migadu/alps/internal/itip"
 	"github.com/migadu/go-webdav/caldav"
 )
 
@@ -52,6 +54,14 @@ func calendarObjectOf(event *ical.Event) *caldav.CalendarObject {
 	cal := ical.NewCalendar()
 	cal.Children = append(cal.Children, event.Component)
 	return &caldav.CalendarObject{Data: cal}
+}
+
+func extractEventData(co *caldav.CalendarObject) (EventData, error) {
+	master := itip.Master(co.Data)
+	if master == nil || master.Name != ical.CompEvent {
+		return EventData{}, fmt.Errorf("no event in calendar object")
+	}
+	return eventDataFor(co, master), nil
 }
 
 // All-day events are written as DATE values and reported with an explicit

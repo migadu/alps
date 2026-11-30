@@ -18,7 +18,6 @@ import '../../../frontend/src/components/alps-toolbar';
 import '../../../frontend/src/components/alps-create-button';
 import './calendar-event-modal';
 import './task-modal';
-import { RRule } from 'rrule';
 
 // Import our modular view components
 import './calendar-mini-month';
@@ -645,52 +644,21 @@ export class CalendarPage extends LitElement {
             } else {
                 start = new Date(this.currentDate);
                 start.setHours(0, 0, 0, 0);
-                end = new Date(this.currentDate);
-                end.setHours(23, 59, 59, 999);
+                end = new Date(start);
+                end.setDate(end.getDate() + 1);
             }
 
             const evRes = await calendarService.fetchEvents(start, end, this.searchQuery);
             if (seq !== this.fetchSeq) return;
             if ((evRes.failedCalendars ?? 0) > 0) this.reportFailure('calendar.someCalendarsFailed');
-            const rawEvents = evRes.events || [];
-            const expandedEvents: EventData[] = [];
-
-            for (const ev of rawEvents) {
-                if (ev.rrule) {
-                    try {
-                        const evStart = new Date(ev.start);
-                        const evEnd = new Date(ev.end);
-                        const durationMs = evEnd.getTime() - evStart.getTime();
-
-                        const options = RRule.parseString(ev.rrule);
-                        options.dtstart = evStart;
-                        const ruleObj = new RRule(options);
-
-                        const occurrences = ruleObj.between(start, end, true);
-                        
-                        for (const d of occurrences) {
-                            expandedEvents.push({
-                                ...ev,
-                                start: d.toISOString(),
-                                end: new Date(d.getTime() + durationMs).toISOString()
-                            });
-                        }
-                    } catch (err) {
-                        console.error('Failed to parse rrule for event', ev.uid, err);
-                        expandedEvents.push(ev);
-                    }
-                } else {
-                    expandedEvents.push(ev);
-                }
-            }
-
             const tasks = (await tasksLoad)?.tasks ?? [];
             if (seq !== this.fetchSeq) return;
             // Every calendar listed, the task lists among them: a task's chip
             // is drawn in its list's colour.
             const colorOf = calendarColors(calRes.calendars);
-            this.events = [...expandedEvents, ...taskChips(tasks)].map(ev => ({
+            this.events = [...(evRes.events ?? []), ...taskChips(tasks)].map(ev => ({
                 ...ev,
+                seriesMaster: evRes.series?.[ev.path],
                 color: ev.color || colorOf(ev.calendarPath || ev.path)
             }));
 
@@ -775,7 +743,7 @@ export class CalendarPage extends LitElement {
             this.taskModalOpen = true;
             return;
         }
-        this.selectedEvent = event;
+        this.selectedEvent = event.seriesMaster ?? event;
         this.initialDate = undefined;
         this.initialAllDay = undefined;
         this.modalOpen = true;

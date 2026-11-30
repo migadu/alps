@@ -1,0 +1,284 @@
+package alpscaldav
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/emersion/go-ical"
+	"github.com/migadu/alps/internal/itip"
+	"github.com/teambition/rrule-go"
+)
+
+const (
+	eventWallTime = "20060102T150405"
+	maxRuleSteps  = 250_000
+)
+
+type eventOccurrence struct {
+	item       *ical.Component
+	key        string
+	start, end time.Time
+}
+
+type eventOverride struct {
+	eventOccurrence
+	slot          time.Time
+	cancelled     bool
+	thisAndFuture bool
+}
+
+// occurrenceKey is the original slot within a calendar object. It stays the
+// same if this occurrence is moved. DATE values identify a day on its own.
+func occurrenceKey(start time.Time, allDay bool) string {
+	if allDay {
+		return start.Format(time.DateOnly)
+	}
+	return start.UTC().Format(time.RFC3339)
+}
+
+func isRecurringEvent(cal *ical.Calendar, master *ical.Component) bool {
+	return master.Props.Get(ical.PropRecurrenceRule) != nil ||
+		len(master.Props[ical.PropRecurrenceDates]) != 0 ||
+		len(master.Props[ical.PropExceptionDates]) != 0 ||
+		master.Props.Get(ical.PropRecurrenceID) != nil || len(cal.Events()) > 1
+}
+
+func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component, from, until time.Time) ([]eventOccurrence, error) {
+	baseStart, baseEnd, _, ok := itemTimes(cal, master)
+	if !ok {
+		return nil, fmt.Errorf("invalid event times")
+	}
+	event := ical.Event{Component: master}
+	allDay := eventIsAllDay(&event)
+	length := baseEnd.Sub(baseStart)
+	overrides, err := eventOverrides(cal, allDay)
+	if err != nil {
+		return nil, err
+	}
+	var ranges []eventOverride
+	earliest, latest := from.Add(-length), until
+	for _, override := range overrides {
+		if !override.thisAndFuture {
+			continue
+		}
+		ranges = append(ranges, override)
+		if !override.cancelled {
+			shift := override.start.Sub(override.slot)
+			if first := from.Add(-shift).Add(-override.end.Sub(override.start)); first.Before(earliest) {
+				earliest = first
+			}
+			if last := until.Add(-shift); last.After(latest) {
+				latest = last
+			}
+		}
+	}
+	slots := make(map[string]eventOccurrence)
+	if master.Props.Get(ical.PropRecurrenceID) == nil {
+		add := func(start, end time.Time) {
+			occ := eventOccurrence{item: master, key: occurrenceKey(start, allDay), start: start, end: end}
+			// Each range takes effect at its original slot, through the
+			// next range's slot. A detached instance is applied below.
+			if n, _ := slices.BinarySearchFunc(ranges, start, func(o eventOverride, t time.Time) int {
+				return o.slot.Compare(t)
+			}); n > 0 {
+				o := ranges[n-1]
+				if o.cancelled {
+					return
+				}
+				occ.item = o.item
+				occ.start = start.Add(o.start.Sub(o.slot))
+				occ.end = occ.start.Add(o.end.Sub(o.start))
+			}
+			if eventOverlaps(occ.start, occ.end, from, until) {
+				slots[occ.key] = occ
+			}
+		}
+		add(baseStart, baseEnd)
+		if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
+			if err := expandRule(ctx, cal, master, rule.Value, earliest, latest, func(start time.Time) {
+				add(start, start.Add(length))
+			}); err != nil {
+				return nil, err
+			}
+		}
+		for _, property := range master.Props[ical.PropRecurrenceDates] {
+			for _, value := range strings.Split(property.Value, ",") {
+				start, end, err := dateOccurrence(cal, &property, strings.TrimSpace(value), length)
+				if err != nil {
+					return nil, fmt.Errorf("RDATE: %w", err)
+				}
+				add(start, end)
+			}
+		}
+		for _, p := range master.Props[ical.PropExceptionDates] {
+			for _, value := range strings.Split(p.Value, ",") {
+				p.Value = strings.TrimSpace(value)
+				when, _, err := itip.Time(cal, &p)
+				if err != nil {
+					return nil, fmt.Errorf("EXDATE: %w", err)
+				}
+				delete(slots, occurrenceKey(when, allDay))
+			}
+		}
+	}
+
+	for _, override := range overrides {
+		delete(slots, override.key)
+		if !override.cancelled && eventOverlaps(override.start, override.end, from, until) {
+			slots[override.key] = override.eventOccurrence
+		}
+	}
+	out := slices.Collect(maps.Values(slots))
+	slices.SortFunc(out, func(a, b eventOccurrence) int {
+		if n := a.start.Compare(b.start); n != 0 {
+			return n
+		}
+		return cmp.Compare(a.key, b.key)
+	})
+	return out, nil
+}
+
+func eventOverrides(cal *ical.Calendar, allDay bool) ([]eventOverride, error) {
+	var overrides []eventOverride
+	for _, item := range cal.Events() {
+		id := item.Props.Get(ical.PropRecurrenceID)
+		if id == nil {
+			continue
+		}
+		original, isDate, err := itip.Time(cal, id)
+		if err != nil {
+			return nil, fmt.Errorf("RECURRENCE-ID: %w", err)
+		}
+		key := occurrenceKey(original, isDate || allDay)
+		status, _ := item.Props.Text(ical.PropStatus)
+		start, end, _, ok := itemTimes(cal, item.Component)
+		cancelled := strings.EqualFold(status, "CANCELLED")
+		if ok || cancelled {
+			overrides = append(overrides, eventOverride{
+				eventOccurrence: eventOccurrence{item: item.Component, key: key, start: start, end: end},
+				slot:            original,
+				cancelled:       cancelled,
+				thisAndFuture:   strings.EqualFold(id.Params.Get(ical.ParamRange), "THISANDFUTURE"),
+			})
+		}
+	}
+	slices.SortStableFunc(overrides, func(a, b eventOverride) int { return a.slot.Compare(b.slot) })
+	return overrides, nil
+}
+
+// An instant event belongs to the view whose half-open range contains it.
+// An event that takes time belongs to every view it overlaps.
+func eventOverlaps(start, end, from, until time.Time) bool {
+	return start.Before(until) && (end.After(from) || start.Equal(end) && !start.Before(from))
+}
+
+func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component, value string, from, until time.Time, add func(time.Time)) error {
+	start := master.Props.Get(ical.PropDateTimeStart)
+	options, err := rrule.StrToROption(value)
+	if err != nil {
+		return err
+	}
+	tzid := start.Params.Get(ical.ParamTimezoneID)
+	var wallStart time.Time
+	if tzid == "" {
+		wallStart, _, err = itip.Time(cal, start)
+	} else {
+		wallStart, err = time.Parse(eventWallTime, strings.TrimSpace(start.Value))
+	}
+	if err != nil {
+		return err
+	}
+	options.Dtstart = wallStart.UTC()
+	deadline := options.Until
+	count := options.Count
+	if tzid != "" {
+		// Generate local dates and times independently of their changing UTC
+		// offsets. Resolve each wall time through the original TZID later.
+		// RFC 5545 counts only real dates and times and gives zoned UNTIL
+		// as a UTC instant. Give the wall time iterator room on either
+		// side of such a UTC boundary for the UTC offset.
+		if !deadline.IsZero() {
+			options.Until = deadline.Add(24 * time.Hour)
+		}
+		options.Count = 0
+	}
+	limit := until
+	firstWall := from
+	if tzid != "" {
+		limit = limit.Add(24 * time.Hour)
+		firstWall = firstWall.Add(-24 * time.Hour)
+	}
+	rule, err := rrule.NewRRule(*options)
+	if err != nil {
+		return err
+	}
+	next := rule.Iterator()
+	for step, valid := 0, 0; step < maxRuleSteps; step++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		wall, ok := next()
+		if !ok || !wall.Before(limit) {
+			return nil
+		}
+		if count == 0 && wall.Before(firstWall) {
+			continue
+		}
+		at := wall
+		if tzid != "" {
+			point := *start
+			point.Value = wall.Format(eventWallTime)
+			at, _, err = itip.Time(cal, &point)
+			if err != nil {
+				return err
+			}
+			// A rule skips wall times lost when the clock jumps forward.
+			// Preserve the original DTSTART, which does not come from here.
+			if local, ok := itip.ZonedTime(cal, at, tzid); ok && local.Format(eventWallTime) != point.Value && !wall.Equal(wallStart) {
+				continue
+			}
+			if !deadline.IsZero() && at.After(deadline) {
+				return nil
+			}
+		}
+		if !at.Before(from) {
+			add(at)
+		}
+		valid++
+		if count > 0 && valid == count {
+			return nil
+		}
+	}
+	return fmt.Errorf("recurrence exceeds %d rule steps in the requested range", maxRuleSteps)
+}
+
+func dateOccurrence(cal *ical.Calendar, property *ical.Prop, value string, length time.Duration) (start, end time.Time, err error) {
+	point := *property
+	first, last, period := strings.Cut(value, "/")
+	if period {
+		point.Params = maps.Clone(point.Params)
+		point.Params.Del(ical.ParamValue)
+	}
+	point.Value = first
+	start, _, err = itip.Time(cal, &point)
+	if err != nil {
+		return start, end, err
+	}
+	if !period {
+		return start, start.Add(length), nil
+	}
+	point.Value = last
+	if strings.HasPrefix(last, "P") || strings.HasPrefix(last, "+P") {
+		duration := ical.NewProp(ical.PropDuration)
+		duration.Value = last
+		d, err := duration.Duration()
+		return start, start.Add(d), err
+	}
+	end, _, err = itip.Time(cal, &point)
+	return start, end, err
+}
