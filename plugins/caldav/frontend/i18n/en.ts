@@ -5,6 +5,11 @@ export default {
       home: 'Calendar home',
       used: 'Used',
       available: 'Available',
+      largest: 'Largest events',
+      loading: 'Loading event sizes…',
+      unavailable: 'The server did not report any event sizes.',
+      partial: 'Some calendars could not be checked.',
+      failed: 'Event sizes could not be loaded.',
     },
     includeInFreeBusy: 'Include in free/busy',
     import: {

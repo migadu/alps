@@ -5,6 +5,11 @@ export default {
       home: 'Takvim ana klasörü',
       used: 'Kullanılan',
       available: 'Kullanılabilir',
+      largest: 'En büyük etkinlikler',
+      loading: 'Etkinlik boyutları yükleniyor…',
+      unavailable: 'Sunucu hiçbir etkinliğin boyutunu bildirmedi.',
+      partial: 'Bazı takvimler denetlenemedi.',
+      failed: 'Etkinlik boyutları yüklenemedi.',
     },
     includeInFreeBusy: 'Uygunluk bilgilerine dahil et',
     import: {

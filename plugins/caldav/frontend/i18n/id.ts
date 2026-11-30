@@ -5,6 +5,11 @@ export default {
       home: 'Folder utama kalender',
       used: 'Terpakai',
       available: 'Tersedia',
+      largest: 'Acara terbesar',
+      loading: 'Memuat ukuran acara…',
+      unavailable: 'Server tidak melaporkan ukuran acara apa pun.',
+      partial: 'Beberapa kalender tidak dapat diperiksa.',
+      failed: 'Ukuran acara tidak dapat dimuat.',
     },
     includeInFreeBusy: 'Sertakan dalam informasi bebas/sibuk',
     import: {

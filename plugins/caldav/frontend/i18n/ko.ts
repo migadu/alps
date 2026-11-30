@@ -5,6 +5,11 @@ export default {
       home: '캘린더 홈',
       used: '사용량',
       available: '사용 가능',
+      largest: '용량이 큰 일정',
+      loading: '일정 크기를 불러오는 중…',
+      unavailable: '서버가 일정 크기를 제공하지 않았습니다.',
+      partial: '일부 캘린더를 확인할 수 없었습니다.',
+      failed: '일정 크기를 불러오지 못했습니다.',
     },
     includeInFreeBusy: '빈 시간/바쁜 시간 정보에 포함',
     import: {

@@ -5,6 +5,11 @@ export default {
       home: 'Carpeta raíz del calendario',
       used: 'Usado',
       available: 'Disponible',
+      largest: 'Eventos de mayor tamaño',
+      loading: 'Cargando el tamaño de los eventos…',
+      unavailable: 'El servidor no indicó el tamaño de ningún evento.',
+      partial: 'No se pudieron comprobar algunos calendarios.',
+      failed: 'No se pudo cargar el tamaño de los eventos.',
     },
     includeInFreeBusy: 'Incluir en la información de disponibilidad',
     import: {

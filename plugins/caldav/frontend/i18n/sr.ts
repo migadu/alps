@@ -5,6 +5,11 @@ export default {
       home: 'Početna fascikla kalendara',
       used: 'Zauzeto',
       available: 'Dostupno',
+      largest: 'Najveći događaji',
+      loading: 'Učitavanje veličine događaja…',
+      unavailable: 'Server nije prijavio veličinu nijednog događaja.',
+      partial: 'Neki kalendari nisu mogli da se provere.',
+      failed: 'Veličina događaja nije mogla da se učita.',
     },
     includeInFreeBusy: 'Uključi u podatke o dostupnosti',
     import: {
