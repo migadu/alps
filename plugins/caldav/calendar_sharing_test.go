@@ -1,0 +1,207 @@
+package alpscaldav
+
+import (
+	"bytes"
+	"encoding/xml"
+	"fmt"
+	"io"
+	"net/http"
+	"sync"
+	"testing"
+
+	"github.com/migadu/go-webdav/caldav"
+)
+
+func TestCalendarSharingListsGrantsChangesAndRevokesNamedAccess(t *testing.T) {
+	dav := &sharingDAV{t: t, advertised: true, canShare: true, sharees: map[string]string{"mailto:existing@example.com": "read"}}
+	h := startHarness(t, harnessOptions{wrap: dav.wrap})
+	route := "/calendar/calendars/" + pathParam(testCalendar) + "/sharing"
+
+	existing := map[string]string{"mailto:existing@example.com": "read"}
+	assertCalendarShares(t, h, h.do("GET", route, nil), existing)
+	assertCalendarShares(t, h, h.do("PUT", route, map[string]string{"email": "new+calendar@example.com", "access": "read-write"}), map[string]string{
+		"mailto:existing@example.com":     "read",
+		"mailto:new+calendar@example.com": "read-write",
+	})
+	assertCalendarShares(t, h, h.do("PUT", route, map[string]string{"href": "mailto:existing@example.com", "access": "read-write"}), map[string]string{
+		"mailto:existing@example.com":     "read-write",
+		"mailto:new+calendar@example.com": "read-write",
+	})
+	assertCalendarShares(t, h, h.do("PUT", route, map[string]string{"href": "mailto:new+calendar@example.com", "access": "no-access"}), map[string]string{
+		"mailto:existing@example.com": "read-write",
+	})
+	h.expect(h.do("PUT", route, map[string]string{"href": "mailto:absent@example.com", "access": "no-access"}), http.StatusNotFound)
+	h.expect(h.do("PUT", route, map[string]string{"email": "refused@example.com", "access": "read"}), http.StatusForbidden)
+	assertCalendarShares(t, h, h.do("GET", route, nil), map[string]string{"mailto:existing@example.com": "read-write"})
+	if dav.postCount() != 4 {
+		t.Fatalf("sent %d mutations, want four confirmed or refused changes", dav.postCount())
+	}
+}
+
+func TestCalendarSharingRequiresTheProfileAndSharePrivilege(t *testing.T) {
+	for _, test := range []struct {
+		name                string
+		advertised, allowed bool
+		access              string
+		readOnly            bool
+	}{
+		{name: "ordinary CalDAV", allowed: true},
+		{name: "no sharing privilege", advertised: true},
+		{name: "received share", advertised: true, allowed: true, access: "read-write"},
+		{name: "read-only calendar", advertised: true, allowed: true, readOnly: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dav := &sharingDAV{t: t, advertised: test.advertised, canShare: test.allowed, access: test.access}
+			h := startHarness(t, harnessOptions{wrap: dav.wrap})
+			if test.readOnly {
+				h.dav.calendars = []caldav.Calendar{{Path: testCalendar, ReadOnly: true, SupportedComponentSet: []string{"VEVENT"}}}
+			}
+			route := "/calendar/calendars/" + pathParam(testCalendar) + "/sharing"
+			r := h.do("GET", route, nil)
+			h.expect(r, http.StatusOK)
+			var state struct{ Available bool }
+			h.decode(r, &state)
+			if state.Available {
+				t.Fatalf("unsupported sharing was offered: %s", r.body)
+			}
+			h.expect(h.do("PUT", route, map[string]string{"email": "new@example.com", "access": "read"}), http.StatusForbidden)
+			if dav.postCount() != 0 {
+				t.Fatal("an unavailable share was sent to the server")
+			}
+		})
+	}
+}
+
+func assertCalendarShares(t *testing.T, h *harness, r response, want map[string]string) {
+	t.Helper()
+	h.expect(r, http.StatusOK)
+	var state struct {
+		Available bool
+		Sharees   []struct{ Href, Access, Status string }
+	}
+	h.decode(r, &state)
+	if !state.Available || len(state.Sharees) != len(want) {
+		t.Fatalf("read-back did not report %v: %s", want, r.body)
+	}
+	for _, sharee := range state.Sharees {
+		if sharee.Access != want[sharee.Href] || sharee.Status != "accepted" {
+			t.Errorf("unexpected sharee: %+v", sharee)
+		}
+	}
+}
+
+type sharingDAV struct {
+	t          *testing.T
+	advertised bool
+	canShare   bool
+	access     string
+
+	mu      sync.Mutex
+	sharees map[string]string
+	posts   int
+}
+
+func (d *sharingDAV) postCount() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.posts
+}
+
+func (d *sharingDAV) wrap(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != testCalendar {
+			next.ServeHTTP(w, r)
+			return
+		}
+		switch r.Method {
+		case http.MethodOptions:
+			w.Header().Add("DAV", "1, calendar-access")
+			if d.advertised {
+				w.Header().Add("DAV", "resource-sharing")
+			}
+		case "PROPFIND":
+			data, err := io.ReadAll(r.Body)
+			if err != nil {
+				d.t.Error(err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if !bytes.Contains(data, []byte("share-access")) {
+				r.Body = io.NopCloser(bytes.NewReader(data))
+				next.ServeHTTP(w, r)
+				return
+			}
+			if r.Header.Get("Depth") != "0" {
+				d.t.Errorf("expected Depth: 0, got %q", r.Header.Get("Depth"))
+			}
+			d.list(w)
+		case http.MethodPost:
+			d.change(w, r)
+		default:
+			next.ServeHTTP(w, r)
+		}
+	})
+}
+
+func (d *sharingDAV) list(w http.ResponseWriter) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	w.Header().Set("Content-Type", "application/xml")
+	w.WriteHeader(http.StatusMultiStatus)
+	fmt.Fprintf(w, `<D:multistatus xmlns:D="DAV:"><D:response><D:href>%s</D:href><D:propstat><D:prop><D:current-user-privilege-set>`, testCalendar)
+	if d.canShare {
+		fmt.Fprint(w, `<D:privilege><D:share/></D:privilege>`)
+	}
+	fmt.Fprint(w, `</D:current-user-privilege-set>`)
+	access := d.access
+	if access == "" {
+		access = "not-shared"
+		if len(d.sharees) != 0 {
+			access = "shared-owner"
+		}
+	}
+	fmt.Fprintf(w, `<D:share-access><D:%s/></D:share-access><D:invite>`, access)
+	for href, level := range d.sharees {
+		fmt.Fprint(w, "<D:sharee><D:href>")
+		_ = xml.EscapeText(w, []byte(href))
+		fmt.Fprintf(w, `</D:href><D:invite-accepted/><D:share-access><D:%s/></D:share-access></D:sharee>`, level)
+	}
+	fmt.Fprint(w, `</D:invite></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`)
+}
+
+func (d *sharingDAV) change(w http.ResponseWriter, r *http.Request) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.posts++
+	if r.Header.Get("Content-Type") != "application/davsharing+xml" {
+		d.t.Errorf("wrong sharing content type: %q", r.Header.Get("Content-Type"))
+	}
+	var update struct {
+		XMLName xml.Name `xml:"DAV: share-resource"`
+		Sharee  struct {
+			Href   string `xml:"DAV: href"`
+			Access struct {
+				Level struct{ XMLName xml.Name } `xml:",any"`
+			} `xml:"DAV: share-access"`
+		} `xml:"DAV: sharee"`
+	}
+	if err := xml.NewDecoder(r.Body).Decode(&update); err != nil {
+		d.t.Error(err)
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	level := update.Sharee.Access.Level.XMLName
+	if !d.canShare || update.Sharee.Href == "mailto:refused@example.com" {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	if level.Space != "DAV:" {
+		d.t.Errorf("sharing privilege has namespace %q", level.Space)
+	}
+	if level.Local == "no-access" {
+		delete(d.sharees, update.Sharee.Href)
+	} else {
+		d.sharees[update.Sharee.Href] = level.Local
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

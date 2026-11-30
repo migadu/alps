@@ -76,6 +76,71 @@ describe('CalDAV storage', () => {
   });
 });
 
+describe('calendar sharing', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+  });
+
+  async function openCalendarMenu(available: boolean, readOnly = false) {
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [{ name: 'Work', description: '', path: '/calendar/work/', readOnly }],
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    const lookup = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ available, sharees: [] }));
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
+    await waitFor(() => el.calendars.length === 1, 'the calendars to load');
+    const menu = shadow(el, '.calendar-actions alps-popup');
+    menu.dispatchEvent(new CustomEvent('popup-open'));
+    if (!readOnly) {
+      await waitFor(() => lookup.mock.calls.some(([href]) => String(href).endsWith('/sharing')), 'the sharing capability check');
+    }
+    await el.updateComplete;
+    return { menu, lookup };
+  }
+
+  it('offers Share for a calendar whose server confirms that access can be managed', async () => {
+    const { menu } = await openCalendarMenu(true);
+    await waitFor(() => menu.textContent?.includes('Share…'), 'the Share action');
+  });
+
+  it('keeps the action out of the menu when sharing is unavailable', async () => {
+    const { menu } = await openCalendarMenu(false);
+    expect(menu.textContent).not.toContain('Share…');
+  });
+
+  it('skips the sharing probe on read-only calendars', async () => {
+    const { menu, lookup } = await openCalendarMenu(true, true);
+    expect(lookup.mock.calls.some(([href]) => String(href).endsWith('/sharing'))).toBe(false);
+    expect(menu.textContent).not.toContain('Share…');
+  });
+
+  it('shows confirmed access and restores the selection if a write is refused', async () => {
+    const sharee = { href: 'mailto:teammate@example.com', access: 'read-write', status: 'accepted' };
+    const request = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ available: true, sharees: [{ ...sharee, access: 'read' }] }))
+      .mockResolvedValueOnce(Response.json({ error: 'refused' }, { status: 403 }));
+    const el = await mount<any>('calendar-share-dialog', {
+      calendar: { name: 'Work', description: '', path: '/calendar/work/' },
+      sharees: [sharee],
+      i18nStore: new I18nStore(),
+    });
+    const access = shadow<HTMLSelectElement>(el, 'select[aria-label]');
+    expect(access.value).toBe('read-write');
+    access.value = 'read';
+    access.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitFor(() => shadow(el, '[role=status]').textContent?.includes('Sharing updated.'), 'confirmed access');
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({ href: sharee.href, access: 'read' });
+    expect(access.value).toBe('read');
+
+    access.value = 'read-write';
+    access.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitFor(() => shadow(el, '[role=alert]').textContent?.includes('refused this change'), 'the server refusal');
+    expect(access.value).toBe('read');
+  });
+});
+
 describe('stepping by a period', () => {
   const step = (date: Date, mode: string, offset: number) => {
     window.location.hash = '';
