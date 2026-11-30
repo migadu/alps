@@ -1042,6 +1042,7 @@ export class CalendarEventModal extends LitElement {
                         <alps-address-input
                             id="event-guests"
                             class="guests"
+                            contact-groups
                             label=${this.i18nStore?.t('invitations.guests')}
                             .addresses=${this.attendees}
                             .addressNotes=${guestNotes}

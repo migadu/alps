@@ -40,6 +40,7 @@ export default {
     updateOneUnconfirmed: '連絡先の更新を確認できませんでした。再試行する前に一覧を更新してください。',
     unnamedContact: '名前のない連絡先',
     title: '連絡先',
+    contactGroup: "連絡先グループ",
     allContacts: 'すべての連絡先',
     favorites: 'お気に入り',
     addContact: '連絡先を追加',

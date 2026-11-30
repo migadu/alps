@@ -31,6 +31,7 @@ type ContactProperty struct {
 type ContactData struct {
 	UID          string            `json:"uid"`
 	Name         string            `json:"name"`
+	Group        bool              `json:"group,omitempty"`
 	Email        string            `json:"email"`
 	Emails       []ContactProperty `json:"emails,omitempty"`
 	Phone        string            `json:"phone,omitempty"`
@@ -229,6 +230,7 @@ func extractContactData(card vcard.Card, path string) ContactData {
 	return ContactData{
 		UID:          uid,
 		Name:         fn,
+		Group:        isContactGroup(card),
 		Email:        email,
 		Emails:       emails,
 		Phone:        phone,
@@ -738,6 +740,7 @@ func registerRoutes(p *plugin) {
 		})
 	})
 
+	p.addRoute(http.MethodGet, "/contacts/group-suggestions", p.contactGroupSuggestions)
 	p.addRoute(http.MethodGet, "/contacts/{path}", func(ctx *alps.Context) error {
 		path, err := parseObjectPath(ctx.Param("path"))
 		if err != nil {

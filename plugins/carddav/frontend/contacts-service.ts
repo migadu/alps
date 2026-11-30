@@ -1,4 +1,5 @@
 import { fetchWithTimeout, encodePathParam, HttpStatusError, isGone, outcomeUnknown } from '../../../frontend/src/utils/fetch-utils';
+import type { ContactGroupSuggestion } from '../../../frontend/src/components/alps-address-input';
 
 export interface ContactProperty {
   value: string;
@@ -112,6 +113,15 @@ export function isAddressBookUnavailable(error: unknown): boolean {
 }
 
 class ContactsService {
+  async fetchContactGroups(query: string): Promise<ContactGroupSuggestion[]> {
+    const res = await fetchWithTimeout(`/contacts/group-suggestions?query=${encodeURIComponent(query)}`);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new HttpStatusError(res.status, data.error || 'contacts_unavailable');
+    }
+    return res.json();
+  }
+
   async fetchContacts(query: string = '') {
     const url = query ? `/contacts?query=${encodeURIComponent(query)}` : '/contacts';
     // Full vCards, including photos and keys, can take minutes to load. Match

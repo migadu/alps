@@ -48,6 +48,7 @@ export default {
     updateOneUnconfirmed: 'Det kunne ikke bekræftes, at kontakten blev opdateret. Opdater listen, før du prøver igen.',
     unnamedContact: 'Unavngiven kontakt',
     title: 'Kontakter',
+    contactGroup: "Kontaktgruppe",
     allContacts: 'Alle kontakter',
     favorites: 'Favoritter',
     addContact: 'Tilføj kontakt',

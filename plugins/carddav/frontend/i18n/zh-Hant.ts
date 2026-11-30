@@ -40,6 +40,7 @@ export default {
     updateOneUnconfirmed: '無法確認聯絡人是否已更新。請重新整理清單後再重試。',
     unnamedContact: '未命名的聯絡人',
     title: '聯絡人',
+    contactGroup: "聯絡人群組",
     allContacts: '所有聯絡人',
     favorites: '收藏',
     addContact: '新增聯絡人',

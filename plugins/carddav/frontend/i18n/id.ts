@@ -40,6 +40,7 @@ export default {
     updateOneUnconfirmed: 'Pembaruan kontak tidak dapat dikonfirmasi. Segarkan daftar sebelum mencoba lagi.',
     unnamedContact: 'Kontak Tanpa Nama',
     title: 'Kontak',
+    contactGroup: "Grup kontak",
     allContacts: 'Semua Kontak',
     favorites: 'Favorit',
     addContact: 'Tambah Kontak',

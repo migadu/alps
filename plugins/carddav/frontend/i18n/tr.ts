@@ -48,6 +48,7 @@ export default {
     updateOneUnconfirmed: 'Kişinin güncellendiği doğrulanamadı. Yeniden denemeden önce listeyi yenileyin.',
     unnamedContact: 'Adsız Kişi',
     title: 'Kişiler',
+    contactGroup: "Kişi grubu",
     allContacts: 'Tüm Kişiler',
     favorites: 'Sık Kullanılanlar',
     addContact: 'Kişi Ekle',

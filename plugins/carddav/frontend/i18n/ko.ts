@@ -40,6 +40,7 @@ export default {
     updateOneUnconfirmed: '연락처 업데이트를 확인하지 못했습니다. 다시 시도하기 전에 목록을 새로고침하세요.',
     unnamedContact: '이름 없는 연락처',
     title: '연락처',
+    contactGroup: "연락처 그룹",
     allContacts: '모든 연락처',
     favorites: '즐겨찾기',
     addContact: '연락처 추가',

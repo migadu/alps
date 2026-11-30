@@ -48,6 +48,7 @@ export default {
     updateOneUnconfirmed: 'संपर्क के अपडेट होने की पुष्टि नहीं हो सकी। फिर कोशिश करने से पहले सूची रीफ़्रेश करें।',
     unnamedContact: 'बिना नाम का संपर्क',
     title: 'संपर्क',
+    contactGroup: "संपर्क समूह",
     allContacts: 'सभी संपर्क',
     favorites: 'पसंदीदा',
     addContact: 'संपर्क जोड़ें',

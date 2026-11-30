@@ -56,6 +56,7 @@ export default {
     updateOneUnconfirmed: 'Nije bilo moguće potvrditi ažuriranje kontakta. Osvežite listu pre ponovnog pokušaja.',
     unnamedContact: 'Neimenovani kontakt',
     title: 'Kontakti',
+    contactGroup: "Grupa kontakata",
     allContacts: 'Svi kontakti',
     favorites: 'Omiljeni',
     addContact: 'Dodaj kontakt',

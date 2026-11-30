@@ -273,6 +273,8 @@ With carddav on and a CardDAV server for the account, every To, Cc and Bcc recip
 
 As the user types an address in the composer, it suggests contacts whose name (`FN`) or email (`EMAIL`) matches the text.
 
+The Calendar guest field also suggests vCard groups in the account's address book. Selecting a group adds its members as individual guests, including nested groups and direct email members. Members that resolve to the same address appear once. Missing members and groups with no deliverable addresses are skipped. You can review and remove individual guests before saving.
+
 ### Calendar Views
 
 In Day and Week views, timed events that overlap appear side by side within their day. A timed event with no overlap uses the full day column.
