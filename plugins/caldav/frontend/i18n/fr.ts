@@ -72,6 +72,12 @@ export default {
             otherKept: 'Les autres rappels de cet événement sont conservés.',
             atStart: 'Au début',
             presetBeforeStart: '{duration} avant le début',
+            atDue: 'À l’échéance',
+            presetBeforeDue: '{duration} avant l’échéance',
+            beforeDue: 'Avant l’échéance',
+            afterDue: 'Après l’échéance',
+            otherTaskKept: 'Les autres rappels de cette tâche sont conservés.',
+            taskNeedsDue: 'Choisissez une date d’échéance pour ajouter des rappels.',
             units: {
                 'minute': 'Minutes',
                 'hour': 'Heures',

@@ -72,6 +72,12 @@ export default {
             otherKept: 'Andere Erinnerungen bleiben für diesen Termin erhalten.',
             atStart: 'Zum Beginn',
             presetBeforeStart: '{duration} vor Beginn',
+            atDue: 'Bei Fälligkeit',
+            presetBeforeDue: '{duration} vor Fälligkeit',
+            beforeDue: 'Vor Fälligkeit',
+            afterDue: 'Nach Fälligkeit',
+            otherTaskKept: 'Andere Erinnerungen bleiben für diese Aufgabe erhalten.',
+            taskNeedsDue: 'Wählen Sie ein Fälligkeitsdatum, um Erinnerungen hinzuzufügen.',
             units: {
                 'minute': 'Minuten',
                 'hour': 'Stunden',

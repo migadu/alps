@@ -122,6 +122,12 @@ export default {
         otherKept: 'Bu etkinliğin diğer hatırlatıcıları korunur.',
         atStart: 'Başlangıçta',
         presetBeforeStart: 'Başlangıçtan {duration} önce',
+        atDue: 'Son tarihte',
+        presetBeforeDue: 'Son tarihten {duration} önce',
+        beforeDue: 'Son tarihten önce',
+        afterDue: 'Son tarihten sonra',
+        otherTaskKept: 'Bu görevin diğer hatırlatıcıları korunur.',
+        taskNeedsDue: 'Hatırlatıcı eklemek için bir son tarih seçin.',
         units: {
             'minute': 'Dakika',
             'hour': 'Saat',

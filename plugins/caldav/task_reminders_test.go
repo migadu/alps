@@ -78,3 +78,23 @@ func TestTaskRequiresADueDateForNewReminders(t *testing.T) {
 	body["reminders"] = []Reminder{{Amount: 15, Unit: "minute", When: "before-start"}}
 	h.expect(h.do(http.MethodPost, "/calendar/tasks", body), http.StatusBadRequest)
 }
+
+func TestTaskDueDateStillAnchorsAnUnsupportedAlarm(t *testing.T) {
+	h := newHarness(t)
+	path := testCalendar + "report.ics"
+	todo := newTodo("report", setProp(ical.PropSummary, "Write report"), setProp(ical.PropDue, "20260916T090000Z"))
+	alarm := testAlarm("AUDIO", "-PT5M", "")
+	alarm.Props.Get(ical.PropTrigger).Params = ical.Params{ical.ParamRelated: {"END"}}
+	todo.Children = append(todo.Children, alarm)
+	h.dav.save(path, calendarOf(todo))
+	loaded := findTask(t, h.listTasks("").Tasks, "Write report")
+	if !loaded.OtherDueReminders {
+		t.Fatal("the editor needs the due-date requirement for the imported alarm")
+	}
+	edit := "/calendar/tasks/" + pathParam(path) + "/edit"
+	h.expect(h.do(http.MethodPost, edit, map[string]any{"title": "Write report", "reminders": []Reminder{}}), http.StatusBadRequest)
+	stored := storedTask(t, h, path)
+	if valueIn(stored, ical.PropDue) != "20260916T090000Z" || len(stored.Children) != 1 {
+		t.Fatal("refusing the edit must preserve the due date and audio alarm")
+	}
+}

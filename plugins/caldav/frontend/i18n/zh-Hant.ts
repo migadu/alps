@@ -122,6 +122,12 @@ export default {
         otherKept: '此活動的其他提醒會保留。',
         atStart: '開始時',
         presetBeforeStart: '開始前 {duration}',
+        atDue: '到期時',
+        presetBeforeDue: '到期前 {duration}',
+        beforeDue: '到期前',
+        afterDue: '到期後',
+        otherTaskKept: '此工作的其他提醒會保留。',
+        taskNeedsDue: '請選擇到期日期以新增提醒。',
         units: {
             'minute': '分鐘',
             'hour': '小時',

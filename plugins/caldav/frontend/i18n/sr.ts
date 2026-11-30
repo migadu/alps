@@ -72,6 +72,12 @@ export default {
             otherKept: 'Ostali podsetnici za ovaj događaj se čuvaju.',
             atStart: 'Na početku',
             presetBeforeStart: '{duration} pre početka',
+            atDue: 'U roku',
+            presetBeforeDue: '{duration} pre roka',
+            beforeDue: 'Pre roka',
+            afterDue: 'Posle roka',
+            otherTaskKept: 'Ostali podsetnici za ovaj zadatak se čuvaju.',
+            taskNeedsDue: 'Izaberite rok da biste dodali podsetnike.',
             units: {
                 'minute': 'Minuti',
                 'hour': 'Sati',

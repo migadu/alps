@@ -122,6 +122,12 @@ export default {
         otherKept: '이 일정의 다른 알림은 유지됩니다.',
         atStart: '시작할 때',
         presetBeforeStart: '시작 {duration} 전',
+        atDue: '기한 시점',
+        presetBeforeDue: '기한 {duration} 전',
+        beforeDue: '기한 전',
+        afterDue: '기한 후',
+        otherTaskKept: '이 작업의 다른 알림은 유지됩니다.',
+        taskNeedsDue: '알림을 추가하려면 기한을 선택하세요.',
         units: {
             'minute': '분',
             'hour': '시간',

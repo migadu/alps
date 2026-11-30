@@ -122,6 +122,12 @@ export default {
         otherKept: 'تبقى التذكيرات الأخرى في هذا الحدث.',
         atStart: 'عند البدء',
         presetBeforeStart: '{duration} قبل البدء',
+        atDue: 'عند حلول الموعد',
+        presetBeforeDue: '{duration} قبل حلول الموعد',
+        beforeDue: 'قبل الموعد',
+        afterDue: 'بعد الموعد',
+        otherTaskKept: 'تبقى التذكيرات الأخرى في هذه المهمة.',
+        taskNeedsDue: 'اختر تاريخ الاستحقاق لإضافة تذكيرات.',
         units: {
             'minute': 'دقائق',
             'hour': 'ساعات',

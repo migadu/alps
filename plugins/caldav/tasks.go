@@ -44,9 +44,12 @@ type TaskData struct {
 	Completed string `json:"completed,omitempty"`
 	// PercentComplete is 0 to 100, Priority RFC 5545's 1 (highest) to 9, with
 	// 0 for none.
-	PercentComplete int    `json:"percentComplete,omitempty"`
-	Priority        int    `json:"priority,omitempty"`
-	RRule           string `json:"rrule,omitempty"`
+	PercentComplete   int        `json:"percentComplete,omitempty"`
+	Priority          int        `json:"priority,omitempty"`
+	RRule             string     `json:"rrule,omitempty"`
+	Reminders         []Reminder `json:"reminders,omitempty"`
+	OtherReminders    bool       `json:"otherReminders,omitempty"`
+	OtherDueReminders bool       `json:"otherDueReminders,omitempty"`
 	// Organizer and Attendees are who a task is assigned by and to. Role is
 	// the user's part in that, "organizer" or "attendee", and Answer their
 	// own answer when it was assigned to them.
@@ -67,16 +70,17 @@ type TaskData struct {
 
 // TaskInput is what the task editor sends: every field it has, each time.
 type TaskInput struct {
-	Title           string `json:"title"`
-	Description     string `json:"description"`
-	Due             string `json:"due"`
-	AllDay          bool   `json:"allDay"`
-	Status          string `json:"status"`
-	PercentComplete int    `json:"percentComplete"`
-	Priority        int    `json:"priority"`
-	RRule           string `json:"rrule"`
-	CalendarPath    string `json:"calendarPath"`
-	ETag            string `json:"etag"`
+	Title           string     `json:"title"`
+	Description     string     `json:"description"`
+	Due             string     `json:"due"`
+	AllDay          bool       `json:"allDay"`
+	Status          string     `json:"status"`
+	PercentComplete int        `json:"percentComplete"`
+	Priority        int        `json:"priority"`
+	RRule           string     `json:"rrule"`
+	CalendarPath    string     `json:"calendarPath"`
+	ETag            string     `json:"etag"`
+	Reminders       []Reminder `json:"reminders"`
 	// Attendees are whom the task is assigned to; left out, it stays assigned
 	// as it is.
 	Attendees []Person `json:"attendees"`
@@ -108,6 +112,8 @@ func (in *TaskInput) parse() (time.Time, error) {
 		if due, err = time.Parse(time.RFC3339, in.Due); err != nil {
 			return due, alps.NewHTTPError(http.StatusBadRequest, "invalid due date format")
 		}
+	} else if len(in.Reminders) > 0 {
+		return due, alps.NewHTTPError(http.StatusBadRequest, "task reminders need a due date")
 	}
 	if in.RRule != "" {
 		// The rule is anchored at a date, and a task with none has nothing to
@@ -302,6 +308,8 @@ func extractTask(co *caldav.CalendarObject) (TaskData, error) {
 	if prop := todo.Props.Get(ical.PropRecurrenceRule); prop != nil {
 		task.RRule = prop.Value
 	}
+	task.Reminders, task.OtherReminders = remindersOf(todo)
+	task.OtherDueReminders = task.Due != "" && task.OtherReminders && taskHasDueAlarm(todo, true)
 	return task, nil
 }
 
@@ -311,9 +319,10 @@ func stampTask(todo *ical.Component, now time.Time) {
 }
 
 // applyTask writes the editor's fields onto a VTODO. Every property and
-// component the editor has no field for is left as it was: alarms, attendees,
+// component the editor has no field for is left as it was: attendees,
 // categories, other clients' X- properties.
-func applyTask(todo *ical.Component, in TaskInput, due time.Time, now time.Time) {
+func applyTask(todo *ical.Component, in TaskInput, due time.Time, now time.Time) error {
+	hadDue := todo.Props.Get(ical.PropDue) != nil
 	todo.Props.SetText(ical.PropSummary, strings.TrimSpace(in.Title))
 	setTextProp(todo, ical.PropDescription, strings.ReplaceAll(in.Description, "\r", ""))
 
@@ -353,7 +362,19 @@ func applyTask(todo *ical.Component, in TaskInput, due time.Time, now time.Time)
 	}
 	setIntProp(todo, ical.PropPercentComplete, percent)
 	setIntProp(todo, ical.PropPriority, in.Priority)
+	if in.Reminders != nil {
+		if err := replaceReminders(todo, in.Reminders); err != nil {
+			return err
+		}
+	}
+	// A VTODO can alternatively have DTSTART plus DURATION as its end. An
+	// unrelated edit to an imported task keeps existing alarms as well.
+	hasAlternateEnd := todo.Props.Get(ical.PropDateTimeStart) != nil && todo.Props.Get(ical.PropDuration) != nil
+	if hadDue && in.Due == "" && !hasAlternateEnd && taskHasDueAlarm(todo, false) {
+		return fmt.Errorf("task reminders need a due date")
+	}
 	stampTask(todo, now)
+	return nil
 }
 
 // alignStart keeps DTSTART valid against the DUE just written: RFC 5545 has
@@ -709,7 +730,9 @@ func registerTaskRoutes(p *plugin) {
 		todo := ical.NewComponent(ical.CompToDo)
 		todo.Props.SetText(ical.PropUID, id)
 		todo.Props.SetDateTime(ical.PropCreated, now.UTC())
-		applyTask(todo, in, due, now)
+		if err := applyTask(todo, in, due, now); err != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, err)
+		}
 
 		cal := ical.NewCalendar()
 		cal.Props.SetText(ical.PropProductID, "-//migadu//alps//EN")
@@ -756,7 +779,9 @@ func registerTaskRoutes(p *plugin) {
 		now := time.Now()
 		before := itip.Clone(co.Data)
 		wasDone := taskStatus(todo) == taskCompleted
-		applyTask(todo, in, due, now)
+		if err := applyTask(todo, in, due, now); err != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, err)
+		}
 		letters, from := organize(acct, before, co.Data, assignees, in.Attendees != nil, now)
 		// An assignee who finished, or reopened, the task in the editor: see
 		// progress.

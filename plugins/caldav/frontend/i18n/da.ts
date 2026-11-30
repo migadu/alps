@@ -72,6 +72,12 @@ export default {
             otherKept: 'Andre påmindelser bevares på denne begivenhed.',
             atStart: 'Ved start',
             presetBeforeStart: '{duration} før start',
+            atDue: 'Ved forfald',
+            presetBeforeDue: '{duration} før forfald',
+            beforeDue: 'Før forfald',
+            afterDue: 'Efter forfald',
+            otherTaskKept: 'Andre påmindelser bevares på denne opgave.',
+            taskNeedsDue: 'Vælg en forfaldsdato for at tilføje påmindelser.',
             units: {
                 'minute': 'Minutter',
                 'hour': 'Timer',

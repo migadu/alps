@@ -72,6 +72,12 @@ export default {
             otherKept: 'El evento conserva los demás recordatorios.',
             atStart: 'Al comenzar',
             presetBeforeStart: '{duration} antes del inicio',
+            atDue: 'Al vencer',
+            presetBeforeDue: '{duration} antes del vencimiento',
+            beforeDue: 'Antes del vencimiento',
+            afterDue: 'Después del vencimiento',
+            otherTaskKept: 'La tarea conserva los demás recordatorios.',
+            taskNeedsDue: 'Elige una fecha de vencimiento para añadir recordatorios.',
             units: {
                 'minute': 'Minutos',
                 'hour': 'Horas',

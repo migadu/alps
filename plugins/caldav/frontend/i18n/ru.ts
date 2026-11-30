@@ -122,6 +122,12 @@ export default {
         otherKept: 'Остальные напоминания для этого события сохраняются.',
         atStart: 'В начале',
         presetBeforeStart: 'За {duration} до начала',
+        atDue: 'В срок',
+        presetBeforeDue: 'За {duration} до срока',
+        beforeDue: 'До срока',
+        afterDue: 'После срока',
+        otherTaskKept: 'Остальные напоминания для этой задачи сохраняются.',
+        taskNeedsDue: 'Укажите срок, чтобы добавить напоминания.',
         units: {
             'minute': 'Минуты',
             'hour': 'Часы',

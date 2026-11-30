@@ -72,6 +72,12 @@ export default {
             otherKept: 'Other reminders are kept on this event.',
             atStart: 'At start',
             presetBeforeStart: '{duration} before start',
+            atDue: 'At due time',
+            presetBeforeDue: '{duration} before due',
+            beforeDue: 'Before due',
+            afterDue: 'After due',
+            otherTaskKept: 'Other reminders are kept on this task.',
+            taskNeedsDue: 'Choose a due date to add reminders.',
             units: {
                 'minute': 'Minutes',
                 'hour': 'Hours',

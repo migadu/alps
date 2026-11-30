@@ -25,6 +25,9 @@ export class CalendarReminderEditor extends LitElement {
     @property({ attribute: false }) reminders: Reminder[] = [];
     @property({ attribute: false }) i18nStore?: I18nStore;
     @property({ type: Boolean }) otherReminders = false;
+    @property({ type: Boolean }) taskMode = false;
+    @property({ type: Boolean }) canAdd = true;
+    @property({ type: Boolean }) disabled = false;
 
     static styles = css`
         fieldset { border: 0; padding: 0; margin: 0 0 16px; min-inline-size: 0; }
@@ -46,6 +49,7 @@ export class CalendarReminderEditor extends LitElement {
             font: inherit;
         }
         .other-reminders { margin-block: 6px; color: var(--text-secondary); font-size: 13px; }
+        .quantity input:disabled { opacity: 0.7; }
     `;
 
     private t(key: string, params?: Record<string, unknown>) {
@@ -68,17 +72,23 @@ export class CalendarReminderEditor extends LitElement {
     private add(event: Event) {
         const select = event.currentTarget as AlpsSelect;
         const choice = select.value === 'custom' ? CUSTOM : PRESETS.find(({ amount, unit }) => `${amount}-${unit}` === select.value);
-        if (choice) this.change([...this.reminders, { ...choice }]);
+        if (choice && !this.disabled && this.canAdd) {
+            this.change([...this.reminders, { ...choice, when: this.taskMode ? 'before-end' : choice.when }]);
+        }
         select.value = '';
     }
 
     render() {
+        const locked = this.disabled || !this.canAdd;
         const locale = this.i18nStore?.getIntlLanguage?.();
         const units = Object.keys(UNIT_SECONDS).map(value => ({ value, label: this.t(`units.${value}`) }));
-        const relationships = RELATIONSHIPS.map(value => ({ value, label: this.t(`when.${value}`) }));
+        const relationships = (this.taskMode ? RELATIONSHIPS.slice(2) : RELATIONSHIPS).map(value => ({
+            value,
+            label: this.t(this.taskMode ? (value === 'before-end' ? 'beforeDue' : 'afterDue') : `when.${value}`),
+        }));
         const presets = PRESETS.map(({ amount, unit }) => ({
             value: `${amount}-${unit}`,
-            label: amount === 0 ? this.t('atStart') : this.t('presetBeforeStart', {
+            label: amount === 0 ? this.t(this.taskMode ? 'atDue' : 'atStart') : this.t(this.taskMode ? 'presetBeforeDue' : 'presetBeforeStart', {
                 duration: new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(amount),
             }),
         }));
@@ -90,6 +100,7 @@ export class CalendarReminderEditor extends LitElement {
                         <div class="quantity">
                             <label for="reminder-amount-${index}">${this.t('amount')}</label>
                             <input id="reminder-amount-${index}" type="number" dir="ltr" min="0" step="1" required
+                                ?disabled=${locked}
                                 max=${Math.floor(MAX_SECONDS / UNIT_SECONDS[reminder.unit])}
                                 .value=${Number.isNaN(reminder.amount) ? '' : String(reminder.amount)}
                                 @input=${(event: Event) => this.edit(index, { amount: (event.target as HTMLInputElement).valueAsNumber })}
@@ -98,24 +109,27 @@ export class CalendarReminderEditor extends LitElement {
                         <div class="unit">
                             <label for="reminder-unit-${index}">${this.t('unit')}</label>
                             <alps-select id="reminder-unit-${index}" class="reminder-unit" label=${this.t('unit')}
-                                .options=${units} .value=${reminder.unit}
+                                .options=${units} .value=${reminder.unit} ?disabled=${locked}
                                 @change=${(event: Event) => this.edit(index, { unit: (event.currentTarget as AlpsSelect).value as ReminderUnit })}
                             ></alps-select>
                         </div>
                         <div class="when">
                             <label for="reminder-when-${index}">${this.t('relationship')}</label>
                             <alps-select id="reminder-when-${index}" class="reminder-when" label=${this.t('relationship')}
-                                .options=${relationships} .value=${reminder.when}
+                                .options=${relationships} .value=${reminder.when} ?disabled=${locked}
                                 @change=${(event: Event) => this.edit(index, { when: (event.currentTarget as AlpsSelect).value as ReminderWhen })}
                             ></alps-select>
                         </div>
-                        <alps-icon-btn icon="trash" title=${this.t('remove')}
-                            @click=${() => this.change(this.reminders.filter((_, i) => i !== index))}
-                        ></alps-icon-btn>
+                        ${!this.disabled ? html`
+                            <alps-icon-btn icon="trash" title=${this.t('remove')}
+                                @click=${() => this.change(this.reminders.filter((_, i) => i !== index))}
+                            ></alps-icon-btn>
+                        ` : ''}
                     </div>
                 `)}
-                ${this.otherReminders ? html`<p class="other-reminders">${this.t('otherKept')}</p>` : ''}
-                <alps-select class="add-reminder" label=${this.t('add')}
+                ${this.otherReminders ? html`<p class="other-reminders">${this.t(this.taskMode ? 'otherTaskKept' : 'otherKept')}</p>` : ''}
+                ${!this.disabled && !this.canAdd ? html`<p class="other-reminders">${this.t('taskNeedsDue')}</p>` : ''}
+                <alps-select class="add-reminder" label=${this.t('add')} ?disabled=${locked}
                     .options=${[{ value: '', label: this.t('add'), disabled: true }, ...presets, { value: 'custom', label: this.t('custom') }]}
                     @change=${this.add}
                 ></alps-select>

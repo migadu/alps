@@ -72,6 +72,12 @@ export default {
             otherKept: 'Gli altri promemoria dell’evento vengono conservati.',
             atStart: 'All’inizio',
             presetBeforeStart: '{duration} prima dell’inizio',
+            atDue: 'Alla scadenza',
+            presetBeforeDue: '{duration} prima della scadenza',
+            beforeDue: 'Prima della scadenza',
+            afterDue: 'Dopo la scadenza',
+            otherTaskKept: 'Gli altri promemoria dell’attività vengono conservati.',
+            taskNeedsDue: 'Scegli una data di scadenza per aggiungere promemoria.',
             units: {
                 'minute': 'Minuti',
                 'hour': 'Ore',
