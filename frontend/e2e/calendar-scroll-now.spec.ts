@@ -21,9 +21,15 @@ test('the time grid starts near now and lets the user keep a different scroll po
 
     await grid.evaluate(el => { el.scrollTop = 50; });
     const calendar = page.getByRole('checkbox', { name: 'Calendar', exact: true });
+    const wasChecked = await calendar.isChecked();
     await calendar.click();
-    await expect(calendar).not.toBeChecked();
+    await expect(calendar).toBeChecked({ checked: !wasChecked });
     expect(await grid.evaluate(el => el.scrollTop)).toBe(50);
+
+    const refreshed = page.waitForResponse(res => new URL(res.url()).pathname === '/calendar/events');
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    expect((await refreshed).ok()).toBe(true);
+    await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBe(50);
 
     await page.goto(`/#/calendar/${view}/${previousWeek}`);
     await expect(nowLine).toHaveCount(0);
