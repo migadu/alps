@@ -81,6 +81,8 @@ export default {
     rename: 'Ubah Nama',
     delete: 'Hapus',
     addCalendar: 'Tambah Kalender',
+    exportCalendar: 'Ekspor kalender',
+    exportFailed: 'Kalender tidak dapat diekspor.',
     previousMonth: 'Bulan sebelumnya',
     nextMonth: 'Bulan berikutnya',
     renameCalendar: 'Ubah Nama Kalender',

@@ -31,6 +31,8 @@ export default {
         rename: 'Omdøb',
         delete: 'Slet',
         addCalendar: 'Tilføj kalender',
+        exportCalendar: 'Eksportér kalender',
+        exportFailed: 'Kalenderen kunne ikke eksporteres.',
         previousMonth: 'Forrige måned',
         nextMonth: 'Næste måned',
         renameCalendar: 'Omdøb kalender',

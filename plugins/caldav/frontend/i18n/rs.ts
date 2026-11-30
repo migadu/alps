@@ -31,6 +31,8 @@ export default {
         rename: 'Преименуј',
         delete: 'Обриши',
         addCalendar: 'Додај календар',
+        exportCalendar: 'Извези календар',
+        exportFailed: 'Календар није могао да се извезе.',
         previousMonth: 'Претходни месец',
         nextMonth: 'Следећи месец',
         renameCalendar: 'Преименуј календар',

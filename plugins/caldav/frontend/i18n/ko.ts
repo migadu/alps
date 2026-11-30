@@ -81,6 +81,8 @@ export default {
     rename: '이름 변경',
     delete: '삭제',
     addCalendar: '캘린더 추가',
+    exportCalendar: '캘린더 내보내기',
+    exportFailed: '캘린더를 내보낼 수 없습니다.',
     previousMonth: '이전 달',
     nextMonth: '다음 달',
     renameCalendar: '캘린더 이름 변경',

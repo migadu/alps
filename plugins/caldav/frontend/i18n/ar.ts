@@ -81,6 +81,8 @@ export default {
     rename: 'إعادة تسمية',
     delete: 'حذف',
     addCalendar: 'إضافة تقويم',
+    exportCalendar: 'تصدير التقويم',
+    exportFailed: 'تعذّر تصدير التقويم.',
     previousMonth: 'الشهر السابق',
     nextMonth: 'الشهر التالي',
     renameCalendar: 'إعادة تسمية التقويم',

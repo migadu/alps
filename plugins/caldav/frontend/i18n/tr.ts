@@ -81,6 +81,8 @@ export default {
     rename: 'Yeniden Adlandır',
     delete: 'Sil',
     addCalendar: 'Takvim Ekle',
+    exportCalendar: 'Takvimi dışa aktar',
+    exportFailed: 'Takvim dışa aktarılamadı.',
     previousMonth: 'Önceki ay',
     nextMonth: 'Sonraki ay',
     renameCalendar: 'Takvimi Yeniden Adlandır',

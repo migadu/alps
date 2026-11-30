@@ -81,6 +81,8 @@ export default {
     rename: 'नाम बदलें',
     delete: 'हटाएँ',
     addCalendar: 'कैलेंडर जोड़ें',
+    exportCalendar: 'कैलेंडर निर्यात करें',
+    exportFailed: 'कैलेंडर निर्यात नहीं किया जा सका।',
     previousMonth: 'पिछला महीना',
     nextMonth: 'अगला महीना',
     renameCalendar: 'कैलेंडर का नाम बदलें',

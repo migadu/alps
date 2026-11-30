@@ -289,6 +289,12 @@ class CalendarService {
         return response.json();
     }
 
+    async exportCalendar(path: string): Promise<Blob> {
+        const response = await fetchWithTimeout(`/calendar/calendars/${encodeURIComponent(path)}/export`);
+        if (!response.ok) throw await davReadError(response, 'calendar_export_failed');
+        return response.blob();
+    }
+
     async fetchEvents(start: Date, end: Date, query?: string, searchWindow?: { start: Date; end: Date }): Promise<{ events: EventData[]; series?: Record<string, EventData>; failedCalendars?: number }> {
         const params = new URLSearchParams();
         params.append('start', start.toISOString());

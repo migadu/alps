@@ -81,6 +81,8 @@ export default {
     rename: '名前を変更',
     delete: '削除',
     addCalendar: 'カレンダーを追加',
+    exportCalendar: 'カレンダーをエクスポート',
+    exportFailed: 'カレンダーをエクスポートできませんでした。',
     previousMonth: '前月',
     nextMonth: '翌月',
     renameCalendar: 'カレンダー名を変更',

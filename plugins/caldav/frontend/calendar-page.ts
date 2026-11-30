@@ -1123,6 +1123,22 @@ export class CalendarPage extends LitElement {
         }
     }
 
+    private async handleExportCalendar(calendar: CalendarData) {
+        const account = this.username;
+        try {
+            const data = await calendarService.exportCalendar(calendar.path);
+            if (this.username !== account) return;
+            const url = URL.createObjectURL(data);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${calendar.name.trim() || 'calendar'}.ics`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 0);
+        } catch {
+            if (this.isConnected && account === this.username) this.reportFailure('calendar.exportFailed');
+        }
+    }
+
     private handleDeleteCalendar(calendar: any) {
         this.calendarToDelete = calendar;
     }
@@ -1546,7 +1562,7 @@ export class CalendarPage extends LitElement {
                                                 ` : ''}
                                             </div>
 
-                                            ${c.readOnly && orderedCalendars.length <= 1 ? '' : html`<div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
+                                            <div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
                                                 <alps-popup 
                                                     align="end" 
                                                     position="bottom"
@@ -1586,6 +1602,13 @@ export class CalendarPage extends LitElement {
                                                             </button>
                                                         ` : ''}
                                                     `}
+                                                    <button type="button" class="dropdown-item" @click=${(e: Event) => {
+                                                        const popup = (e.currentTarget as HTMLElement).closest('alps-popup') as (HTMLElement & { close(): void }) | null;
+                                                        popup?.close();
+                                                        void this.handleExportCalendar(c);
+                                                    }}>
+                                                        ${renderIcon('downloadSimple')} <span class="item-text">${this.i18nStore?.t('calendar.exportCalendar')}</span>
+                                                    </button>
                                                     ${orderedCalendars.length > 1 ? html`
                                                         <button class="dropdown-item" ?disabled=${this.savingCalendarOrder || index === 0}
                                                             @click=${(event: MouseEvent) => this.moveCalendar(event, c, -1)}>
@@ -1605,7 +1628,7 @@ export class CalendarPage extends LitElement {
                                                         </button>
                                                     ` : ''}
                                                 </alps-popup>
-                                            </div>`}
+                                            </div>
                                         </div>
                                     `)}
                                     <div class="calendar-item tasks-toggle" @click=${this.toggleTasks}>
