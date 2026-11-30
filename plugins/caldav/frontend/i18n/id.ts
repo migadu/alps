@@ -102,6 +102,7 @@ export default {
         private: 'Pribadi',
         confidential: 'Rahasia',
     },
+    defaultEventDuration: 'Durasi standar acara',
     notes: 'Catatan',
     editEvent: 'Edit Acara',
     deleteEvent: 'Hapus Acara',

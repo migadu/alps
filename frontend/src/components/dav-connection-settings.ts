@@ -2,12 +2,14 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
-import { activeUsername, settingsContext, SettingsStore } from '../store/settings-store';
+import { activeUsername, calendarEventDuration, settingsContext, SettingsStore } from '../store/settings-store';
 import type { UnsavedChanges } from './settings-window';
 import type { AlpsInput } from './alps-input';
+import type { AlpsSelect } from './alps-select';
 import './alps-input';
 import './alps-button';
 import './alps-setting-group';
+import './alps-select';
 import './ui-confirm';
 
 type Service = 'caldav' | 'carddav';
@@ -475,6 +477,38 @@ export class DavConnectionSettings extends LitElement implements UnsavedChanges 
 @customElement('alps-caldav-settings')
 export class CalDAVSettings extends DavConnectionSettings {
   protected service: Service = 'caldav';
+
+  private updateDurationPicker = () => this.requestUpdate();
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.settingsStore?.addEventListener('change', this.updateDurationPicker);
+  }
+
+  disconnectedCallback() {
+    this.settingsStore?.removeEventListener('change', this.updateDurationPicker);
+    super.disconnectedCallback();
+  }
+
+  render() {
+    const label = this.i18nStore?.t('calendar.defaultEventDuration');
+    const minutes = calendarEventDuration(this.settingsStore?.getState().calendarEventDuration);
+    const choices = [...new Set([15, 30, 45, 60, 90, 120, minutes])].sort((a, b) => a - b);
+    const format = new Intl.NumberFormat(this.i18nStore?.getIntlLanguage?.(), {
+      style: 'unit', unit: 'minute', unitDisplay: 'long',
+    });
+    return html`
+      ${super.render()}
+      <alps-setting-group label=${label}>
+        <alps-select label=${label} .value=${String(minutes)}
+          .options=${choices.map(value => ({ value: String(value), label: format.format(value) }))}
+          @change=${(event: Event) => void this.settingsStore?.updateSettings({
+            calendarEventDuration: Number((event.currentTarget as AlpsSelect).value),
+          })}
+        ></alps-select>
+      </alps-setting-group>
+    `;
+  }
 }
 
 @customElement('alps-carddav-settings')

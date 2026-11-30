@@ -102,6 +102,7 @@ export default {
         private: 'Личное',
         confidential: 'Конфиденциальное',
     },
+    defaultEventDuration: 'Длительность событий по умолчанию',
     notes: 'Заметки',
     editEvent: 'Изменить событие',
     deleteEvent: 'Удалить событие',

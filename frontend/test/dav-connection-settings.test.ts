@@ -134,7 +134,7 @@ describe('DAV settings using the shared settings controls', () => {
   it('groups custom credentials under Authentication with placeholders and native accessible names', async () => {
     const el = await open();
     await useMail(el);
-    const groups = shadowAll<El>(el, 'alps-setting-group');
+    const groups = shadowAll<El>(el, 'form alps-setting-group');
     expect(groups).toHaveLength(2);
     const authentication = groups[1];
     expect(authentication.label).toBe('settings.dav.authentication');

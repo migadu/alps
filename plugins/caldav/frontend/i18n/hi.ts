@@ -102,6 +102,7 @@ export default {
         private: 'निजी',
         confidential: 'गोपनीय',
     },
+    defaultEventDuration: 'इवेंट की डिफ़ॉल्ट अवधि',
     notes: 'नोट',
     editEvent: 'इवेंट बदलें',
     deleteEvent: 'इवेंट हटाएँ',

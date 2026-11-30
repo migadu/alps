@@ -52,6 +52,7 @@ export default {
             private: 'Privado',
             confidential: 'Confidencial',
         },
+        defaultEventDuration: 'Duração predefinida dos eventos',
         notes: 'Notas',
         editEvent: 'Editar evento',
         deleteEvent: 'Eliminar evento',

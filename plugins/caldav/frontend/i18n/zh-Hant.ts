@@ -102,6 +102,7 @@ export default {
         private: '私人',
         confidential: '機密',
     },
+    defaultEventDuration: '預設活動時長',
     notes: '備註',
     editEvent: '編輯行程',
     deleteEvent: '刪除行程',

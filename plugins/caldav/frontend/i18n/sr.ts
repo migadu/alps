@@ -52,6 +52,7 @@ export default {
             private: 'Privatno',
             confidential: 'Poverljivo',
         },
+        defaultEventDuration: 'Podrazumevano trajanje događaja',
         notes: 'Beleške',
         editEvent: 'Izmeni događaj',
         deleteEvent: 'Obriši događaj',

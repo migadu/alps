@@ -102,6 +102,7 @@ export default {
         private: 'خاص',
         confidential: 'سري',
     },
+    defaultEventDuration: 'المدة الافتراضية للحدث',
     notes: 'ملاحظات',
     editEvent: 'تعديل الحدث',
     deleteEvent: 'حذف الحدث',

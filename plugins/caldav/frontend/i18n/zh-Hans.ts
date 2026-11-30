@@ -52,6 +52,7 @@ export default {
             private: '私人',
             confidential: '机密',
         },
+        defaultEventDuration: '默认日程时长',
         notes: '备注',
         editEvent: '编辑活动',
         deleteEvent: '删除活动',
