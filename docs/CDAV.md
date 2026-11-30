@@ -223,6 +223,8 @@ Clear a calendar's checkbox in the Calendar sidebar to hide its events and tasks
 
 The UI components are Lit web components in `plugins/caldav/frontend` and `plugins/carddav/frontend`. The connection section both plugins add to Settings is `frontend/src/components/dav-connection-settings.ts`.
 
+Timed blocks in Day and Week display their time range using **Time Format**. Opening a block shows the full times when the grid is narrow.
+
 Contact lists and searches fetch complete vCards, including photos and keys. ALPS gives each listing a five-minute deadline, set before resolving the connection, shared by discovery, DAV reads and writing the response. This replaces the ordinary HTTP write deadline for that request and extends the personal DAV client's timeout to five minutes. Canceling a request cancels its DAV work, and a stalled listing still expires.
 
 The browser allows five minutes to receive response headers and a further five minutes to read the body; ALPS's total listing deadline still applies. Other contact reads and writes keep the 25-second browser timeout, the normal personal DAV limit and the configured HTTP write timeout. Reverse proxies must allow long contact responses too: raising only their timeout does not change ALPS's or the browser's deadlines.

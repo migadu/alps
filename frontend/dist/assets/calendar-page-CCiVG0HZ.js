@@ -1,4 +1,4 @@
-import{Ct as e,Et as t,Tt as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g as l,gt as u,h as d,it as f,lt as p,m as ee,nt as m,o as h,ot as te,rt as ne,s as re,st as g,tt as _,ut as v,wt as y}from"./index-CiI1Qzzj.js";import{_ as b,a as ie,d as x,f as S,g as C,l as w,u as T,x as E,y as D}from"./lit-Drqu7DG3.js";import{a as O,n as k,t as A,x as j}from"./alps-button-DdfhRKHt.js";import{_ as ae,o as oe,p as M}from"./settings-store-Dl7cgtXG.js";import{c as N,o as P}from"./fetch-utils-Cd3coHFw.js";import{t as F}from"./ui-confirm-GmhNhME9.js";import"./alps-input-ua7Z33Y5.js";import"./alps-address-input-BtPfxfw6.js";import"./task-modal-B6UuT4ZH.js";import{t as I}from"./alps-popup-DPnF9_AR.js";import"./alps-icon-btn-CXnQ77I9.js";var L=0,R=class extends C{constructor(...e){super(...e),this.options=[],this.value=``,this.label=``,this.name=`alps-toggle-${++L}`}static{this.styles=[k,E`
+import{Ct as e,Et as t,Tt as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g as l,gt as u,h as d,it as f,lt as p,m as ee,nt as m,o as h,ot as te,rt as ne,s as re,st as g,tt as _,ut as v,wt as y}from"./index-DY7tsUzO.js";import{_ as b,a as ie,d as x,f as S,g as C,l as w,u as T,x as E,y as D}from"./lit-Drqu7DG3.js";import{a as O,n as k,t as A,x as j}from"./alps-button-DdfhRKHt.js";import{_ as ae,o as oe,p as M}from"./settings-store-Dl7cgtXG.js";import{c as N,o as P}from"./fetch-utils-Cd3coHFw.js";import{t as F}from"./ui-confirm-GmhNhME9.js";import"./alps-input-ua7Z33Y5.js";import"./alps-address-input-BtPfxfw6.js";import"./task-modal-C7wrPUDf.js";import{t as I}from"./alps-popup-DPnF9_AR.js";import"./alps-icon-btn-CXnQ77I9.js";var L=0,R=class extends C{constructor(...e){super(...e),this.options=[],this.value=``,this.label=``,this.name=`alps-toggle-${++L}`}static{this.styles=[k,E`
     :host {
       display: inline-flex;
     }
@@ -620,7 +620,7 @@ import{Ct as e,Et as t,Tt as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
                 <div class="card-label">${this.i18nStore?.t(`calendar.notes`)}</div>
                 <div class="description-text" dir="auto">${e.description}</div>
             </div>`:``}
-        `}};A([S({context:O})],V.prototype,`i18nStore`,void 0),A([T({type:Object})],V.prototype,`event`,void 0),V=A([x(`calendar-event-preview`)],V);function H(e,t,n){let r=new Date(e.start),i=new Date(e.end),a=r<t?t:r,o=i>n?n:i,s=1152,c=e=>(e.getHours()+e.getMinutes()/60)*48,l=r<=t?0:c(a),u=i>n?s:c(o),d=u<=l&&o>a?(o.getTime()-a.getTime())/36e5*48:u-l;return{event:e,top:l,height:Math.min(Math.max(d,20),s-l)}}function U(e,t,n){let r=[],i,a=e.map(e=>H(e,t,n)).sort((e,t)=>e.top-t.top||t.height-e.height);for(let e of a){(!i||e.top>=i.bottom)&&(i={bottom:0,columnEnds:[],events:[]},r.push(i));let t=i.columnEnds.findIndex(t=>t<=e.top),n=t===-1?i.columnEnds.length:t,a=e.top+e.height;i.columnEnds[n]=a,i.bottom=Math.max(i.bottom,a),i.events.push({...e,column:n})}return r.flatMap(({columnEnds:e,events:t})=>t.map(t=>({...t,columns:e.length})))}var W=class extends C{constructor(...e){super(...e),this.clock=new t(this),this.days=[],this.events=[],this.scrolled=!1,this.now=new Date}connectedCallback(){super.connectedCallback(),this.now=new Date,this.nowTimer=window.setInterval(()=>{this.now=new Date},6e4)}disconnectedCallback(){super.disconnectedCallback(),this.nowTimer!==void 0&&(clearInterval(this.nowTimer),this.nowTimer=void 0)}static{this.styles=[k,E`
+        `}};A([S({context:O})],V.prototype,`i18nStore`,void 0),A([T({type:Object})],V.prototype,`event`,void 0),V=A([x(`calendar-event-preview`)],V);function H(e,t,n){let r=new Date(e.start),i=new Date(e.end),a=r<t?t:r,o=i>n?n:i,s=1152,c=e=>(e.getHours()+e.getMinutes()/60)*48,l=r<=t?0:c(a),u=i>n?s:c(o),d=u<=l&&o>a?(o.getTime()-a.getTime())/36e5*48:u-l;return{event:e,start:r,end:i,top:l,height:Math.min(Math.max(d,20),s-l)}}function U(e,t,n){let r=[],i,a=e.map(e=>H(e,t,n)).sort((e,t)=>e.top-t.top||t.height-e.height);for(let e of a){(!i||e.top>=i.bottom)&&(i={bottom:0,columnEnds:[],events:[]},r.push(i));let t=i.columnEnds.findIndex(t=>t<=e.top),n=t===-1?i.columnEnds.length:t,a=e.top+e.height;i.columnEnds[n]=a,i.bottom=Math.max(i.bottom,a),i.events.push({...e,column:n})}return r.flatMap(({columnEnds:e,events:t})=>t.map(t=>({...t,columns:e.length})))}var W=class extends C{constructor(...e){super(...e),this.clock=new t(this),this.days=[],this.events=[],this.scrolled=!1,this.now=new Date}connectedCallback(){super.connectedCallback(),this.now=new Date,this.nowTimer=window.setInterval(()=>{this.now=new Date},6e4)}disconnectedCallback(){super.disconnectedCallback(),this.nowTimer!==void 0&&(clearInterval(this.nowTimer),this.nowTimer=void 0)}static{this.styles=[k,E`
         :host {
             display: flex;
             flex-direction: column;
@@ -802,6 +802,9 @@ import{Ct as e,Et as t,Tt as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
         }
         .time-event {
             position: relative;
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
             width: 100%;
             height: 100%;
             background-color: rgba(37, 99, 235, 0.9);
@@ -818,8 +821,18 @@ import{Ct as e,Et as t,Tt as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
             background-color: var(--accent-fill, #2563eb);
         }
         .time-event-title {
+            flex: 1;
             font-weight: 500;
             margin-bottom: 2px;
+        }
+        .time-event-hours {
+            max-inline-size: 65%;
+        }
+        .time-event-title, .time-event-hours {
+            min-inline-size: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .event-chip {
@@ -886,17 +899,17 @@ import{Ct as e,Et as t,Tt as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
             border-radius: 50%;
             background-color: var(--error, #ef4444);
         }
-    `]}getEventsForDate(e,t){return this.events?this.events.filter(n=>{let r=f(n);if(t!==r)return!1;let i=new Date(e);i.setHours(0,0,0,0);let a=new Date(e);if(a.setHours(23,59,59,999),r){let e=n.start.split(`T`)[0],t=n.end.split(`T`)[0],r=new Date(e+`T00:00:00`),a=new Date(t+`T00:00:00`);return r<=i&&a>i}{let e=new Date(n.start),t=new Date(n.end);return t.getTime()===i.getTime()&&e.getTime()<t.getTime()?!1:e<=a&&t>=i}}):[]}handleColumnClick(e,t){let n=e.currentTarget.getBoundingClientRect(),r=e.clientY-n.top,i=Math.floor(r/48),a=new Date(t);a.setHours(i,0,0,0),this.dispatchEvent(new CustomEvent(`create-event`,{detail:{date:a,allDay:!1},bubbles:!0,composed:!0}))}handleAllDayCellClick(e){let t=new Date(e);t.setHours(0,0,0,0),this.dispatchEvent(new CustomEvent(`create-event`,{detail:{date:t,allDay:!0},bubbles:!0,composed:!0}))}handleScroll(e){let t=e.target;this.scrolled=t.scrollTop>0}render(){let e=Array.from({length:24},(e,t)=>t),t=new Date(this.now);return t.setHours(0,0,0,0),D`
+    `]}getEventsForDate(e,t){return this.events?this.events.filter(n=>{let r=f(n);if(t!==r)return!1;let i=new Date(e);i.setHours(0,0,0,0);let a=new Date(e);if(a.setHours(23,59,59,999),r){let e=n.start.split(`T`)[0],t=n.end.split(`T`)[0],r=new Date(e+`T00:00:00`),a=new Date(t+`T00:00:00`);return r<=i&&a>i}{let e=new Date(n.start),t=new Date(n.end);return t.getTime()===i.getTime()&&e.getTime()<t.getTime()?!1:e<=a&&t>=i}}):[]}handleColumnClick(e,t){let n=e.currentTarget.getBoundingClientRect(),r=e.clientY-n.top,i=Math.floor(r/48),a=new Date(t);a.setHours(i,0,0,0),this.dispatchEvent(new CustomEvent(`create-event`,{detail:{date:a,allDay:!1},bubbles:!0,composed:!0}))}handleAllDayCellClick(e){let t=new Date(e);t.setHours(0,0,0,0),this.dispatchEvent(new CustomEvent(`create-event`,{detail:{date:t,allDay:!0},bubbles:!0,composed:!0}))}handleScroll(e){let t=e.target;this.scrolled=t.scrollTop>0}render(){let e=Array.from({length:24},(e,t)=>t),t=new Intl.DateTimeFormat(void 0,{hour:`2-digit`,minute:`2-digit`,hour12:this.clock.hour12}),n=new Date(this.now);return n.setHours(0,0,0,0),D`
             <div class="time-grid-container">
                 <div class="time-grid-scroll" @scroll=${this.handleScroll}>
                     <div class="header-wrapper ${this.scrolled?`scrolled`:``}">
                         <div class="time-grid-header">
                             <div class="time-axis-spacer"></div>
                             <div class="time-grid-days">
-                                ${this.days.map(e=>{let n=e.getFullYear()===t.getFullYear()&&e.getMonth()===t.getMonth()&&e.getDate()===t.getDate();return D`
+                                ${this.days.map(e=>{let t=e.getFullYear()===n.getFullYear()&&e.getMonth()===n.getMonth()&&e.getDate()===n.getDate();return D`
                                         <div class="time-grid-day-header">
                                             <span class="time-grid-day-name">${this.i18nStore?.t(`calendar.daysShort.${e.getDay()}`)}</span>
-                                            <span class="time-grid-day-number ${n?`today`:``}">${e.getDate()}</span>
+                                            <span class="time-grid-day-number ${t?`today`:``}">${e.getDate()}</span>
                                         </div>
                                     `})}
                             </div>
@@ -927,26 +940,27 @@ import{Ct as e,Et as t,Tt as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
                     <div class="time-grid-body">
                         <div class="time-axis">
                             ${e.map(e=>D`
-                                <div class="time-label" style="top: ${e*48}px">${new Date(2e3,0,1,e).toLocaleTimeString(void 0,{hour:`2-digit`,minute:`2-digit`,hour12:this.clock.hour12})}</div>
+                                <div class="time-label" style="top: ${e*48}px">${t.format(new Date(2e3,0,1,e))}</div>
                             `)}
                         </div>
                         <div class="time-grid-columns">
-                            ${this.days.map(e=>{let n=this.getEventsForDate(e,!1),r=new Date(e);r.setHours(0,0,0,0);let i=new Date(e);i.setHours(23,59,59,999);let a=r.getTime()===t.getTime();return D`
+                            ${this.days.map(e=>{let r=this.getEventsForDate(e,!1),i=new Date(e);i.setHours(0,0,0,0);let a=new Date(e);a.setHours(23,59,59,999);let o=i.getTime()===n.getTime();return D`
                                     <div class="time-column" @click=${t=>this.handleColumnClick(t,e)} style="cursor: pointer;">
-                                        ${a?D`
+                                        ${o?D`
                                             <div class="now-line" style="top: ${(this.now.getHours()+this.now.getMinutes()/60)*48}px"></div>
                                         `:``}
-                                        ${U(n,r,i).map(({event:e,top:t,height:n,column:r,columns:i})=>D`
+                                        ${U(r,i,a).map(({event:e,start:n,end:r,top:i,height:a,column:o,columns:s})=>D`
                                                 <alps-popup 
                                                     class="time-event-popup"
                                                     align="start" position="bottom" 
-                                                    style="top: ${t}px; height: ${n}px; --event-start: ${r*100/i}%; --event-width: ${100/i}%;"
+                                                    style="top: ${i}px; height: ${a}px; --event-start: ${o*100/s}%; --event-width: ${100/s}%;"
                                                     @click=${e=>e.stopPropagation()}>
                                                     <div slot="trigger"
                                                         class="time-event ${e.status===`declined`?`declined`:``}" 
                                                         style="${e.color?`background-color: ${e.color}; border-color: ${e.color}; color: ${v(e.color)};`:``}" 
                                                         title="${e.summary||this.i18nStore?.t(`calendar.noTitle`)}">
                                                         <div class="time-event-title"><bdi>${e.summary||this.i18nStore?.t(`calendar.noTitle`)}</bdi></div>
+                                                        <bdi class="time-event-hours">${r>=n?t.formatRange(n,r):t.format(n)}</bdi>
                                                     </div>
                                                     <calendar-event-preview .event=${e}></calendar-event-preview>
                                                 </alps-popup>

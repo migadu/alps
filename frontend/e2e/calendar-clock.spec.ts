@@ -22,6 +22,9 @@ test('calendar and tasks follow the chosen clock and changes made over an open c
     await page.goto(`/#/calendar/day/${day}`);
     await expect(page.locator('calendar-time-grid .time-label').nth(14)).toHaveText(hour);
     const chip = page.locator('calendar-time-grid .time-event').filter({ hasText: 'Clock event' });
+    await expect(chip.locator('.time-event-hours')).toHaveText(format === '24'
+      ? /14:30\s*–\s*15:30/
+      : /2:30\s*–\s*3:30\s*PM/);
     await chip.click();
     await expect(page.locator('calendar-event-preview').filter({ visible: true })).toContainText(time);
     await page.keyboard.press('Escape');
