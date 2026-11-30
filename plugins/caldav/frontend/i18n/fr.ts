@@ -35,6 +35,13 @@ export default {
         other: '{count} événements importés',
       },
     },
+      sharing: {
+        readWrite: 'Peut modifier',
+        refused: 'Le serveur de calendrier a refusé cette modification.',
+        unconfirmed: 'Impossible de confirmer la modification. Rouvrez cette boîte de dialogue pour vérifier.',
+        invalid: 'Impossible de remettre l’invitation',
+        updated: 'Partage mis à jour.',
+      },
       someCalendarsFailed: "Certains calendriers n’ont pas pu être lus. Leurs événements sont absents.",
       readOnly: 'Lecture seule',
       defaultForNewEvents: 'Calendrier par défaut pour les nouveaux événements',

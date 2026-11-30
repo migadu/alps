@@ -35,6 +35,13 @@ export default {
         other: 'Uvezeno je {count} događaja',
       },
     },
+      sharing: {
+        readWrite: 'Može da uređuje',
+        refused: 'Server kalendara je odbio ovu izmenu.',
+        unconfirmed: 'Izmena nije potvrđena. Ponovo otvorite ovaj dijalog da proverite.',
+        invalid: 'Poziv nije mogao da se isporuči',
+        updated: 'Deljenje je ažurirano.',
+      },
       someCalendarsFailed: "Neke kalendare nije moguće pročitati. Njihovi događaji nisu prikazani.",
       readOnly: 'Samo za čitanje',
       defaultForNewEvents: 'Podrazumevani kalendar za nove događaje',
