@@ -39,6 +39,8 @@ export interface EventData {
     rrule?: string;
     /** The original date or instant of an occurrence, even when moved. */
     recurrenceId?: string;
+    /** Whether the server can change this occurrence independently. */
+    canEditOccurrence?: boolean;
     /** The master read with this occurrence. The editor opens the series. */
     seriesMaster?: EventData;
     /** Stated by the server from the event's own DTSTART; see isAllDayEvent. */
@@ -71,7 +73,7 @@ export interface SavedEvent {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path' | 'recurrenceId' | 'seriesMaster'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'seriesMaster'> & {
     /** Whether to tell the guests about the change; unsaid is yes. */
     notify?: boolean;
     /** The language to write those messages in. */
@@ -294,17 +296,19 @@ class CalendarService {
         return response.json();
     }
 
-    async deleteEvent(path: string, options: { notify?: boolean; lang?: string } = {}): Promise<{ ok: string; sent?: boolean; sendFailed?: boolean }> {
+    async deleteEvent(path: string, options: { notify?: boolean; lang?: string; recurrenceId?: string; etag?: string } = {}): Promise<{ ok: string; sent?: boolean; sendFailed?: boolean }> {
         const encodedPath = encodePathParam(path);
         const params = new URLSearchParams();
         if (options.notify === false) params.set('notify', '0');
         if (options.lang) params.set('lang', options.lang);
+        if (options.recurrenceId !== undefined) params.set('recurrenceId', options.recurrenceId);
+        if (options.etag) params.set('etag', options.etag);
         const query = params.toString() ? `?${params.toString()}` : '';
         const response = await fetchWithTimeout(`/calendar/events/${encodedPath}${query}`, {
             method: 'DELETE'
         });
         if (!response.ok) {
-            throw new Error('Failed to delete event');
+            throw new HttpStatusError(response.status, 'Failed to delete event');
         }
         return response.json();
     }
