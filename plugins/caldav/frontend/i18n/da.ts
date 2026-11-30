@@ -203,6 +203,7 @@ export default {
         repeatLastDate: 'Sidste gentagelsesdato',
         repeatZone: 'Gentagelsesdatoer og ugedage bruger {zone}.',
         repeatInvalid: 'Kontrollér gentagelsesintervallet, ugedagene og afslutningen.',
+        repeatChangeUnconfirmed: 'Kalenderserveren bekræftede ikke ændringen af gentagelsen. Opdater kalenderen, før du prøver igen.',
         convertSeriesZone: 'Konvertér til lokal tid',
         previewSeriesZone: 'Se konverteringen',
         confirmSeriesZone: 'Konvertér serien',

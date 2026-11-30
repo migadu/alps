@@ -252,6 +252,7 @@ export default {
     repeatLastDate: '最後の繰り返し日',
     repeatZone: '繰り返しの日付と曜日には {zone} を使用します。',
     repeatInvalid: '繰り返し間隔、曜日、終了条件を確認してください。',
+    repeatChangeUnconfirmed: 'カレンダーサーバーは繰り返し設定の変更を確認できませんでした。カレンダーを更新してから再試行してください。',
     convertSeriesZone: '現地時刻に変換',
     previewSeriesZone: '変換をプレビュー',
     confirmSeriesZone: 'シリーズを変換',

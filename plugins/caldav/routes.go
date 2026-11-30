@@ -255,6 +255,8 @@ type EventData struct {
 	// CanCancelOccurrence identifies a cancellation that uses meeting scheduling.
 	CanCancelOccurrence bool `json:"canCancelOccurrence,omitempty"`
 	CanCancelFollowing  bool `json:"canCancelFollowing,omitempty"`
+	// A scoped read uses this to show the series rule after a conflict.
+	SeriesMaster *EventData `json:"seriesMaster,omitempty"`
 	// A response can change one occurrence of an invitation the attendee holds.
 	CanRespondOccurrence bool `json:"canRespondOccurrence,omitempty"`
 	SeriesDetailsOnly    bool `json:"seriesDetailsOnly,omitempty"`
@@ -293,6 +295,8 @@ type eventRequest struct {
 	TimeZone string `json:"timeZone,omitempty"`
 	// A changed repeat rule from the event editor, converted in the stored zone.
 	RepeatDraft *repeatRule `json:"repeatDraft,omitempty"`
+	// ReplaceRepeat distinguishes removing the future rule from leaving it alone.
+	ReplaceRepeat bool `json:"replaceRepeat,omitempty"`
 	// ResolveFields names the fields picked from a draft after a conflict.
 	// An ordinary save omits it.
 	ResolveFields []string `json:"resolveFields,omitempty"`
@@ -320,9 +324,13 @@ func (req eventRequest) validateResolution(objectPath string) error {
 	for _, field := range req.ResolveFields {
 		switch field {
 		case "summary", "location", "description", "time", "conferenceLink", "classification", "reminders":
-		case "rrule", "attendees":
-			if req.RecurrenceID != "" {
-				return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change the guests or repeat rule")
+		case "rrule":
+			if req.RecurrenceID != "" && (!req.Following || !req.ReplaceRepeat) {
+				return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change its repeat rule")
+			}
+		case "attendees":
+			if req.RecurrenceID != "" && req.Following {
+				return alps.NewHTTPError(http.StatusBadRequest, "a range edit cannot change the guests")
 			}
 		default:
 			return alps.NewHTTPError(http.StatusBadRequest, "unknown event field %q", field)
@@ -1176,7 +1184,7 @@ func registerRoutes(p *plugin) {
 		acct := p.scheduling(ctx, c)
 		isEnded := ended(co.Data, clock())
 		if key := ctx.Request.URL.Query().Get("recurrenceId"); key != "" {
-			_, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, occurrenceSeries(co.Data), co.ETag, key)
+			master, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, occurrenceSeries(co.Data), co.ETag, key)
 			if err != nil {
 				return err
 			}
@@ -1185,6 +1193,10 @@ func registerRoutes(p *plugin) {
 			event.Start = eventTimeString(occurrence.start, event.Floating)
 			event.End = eventTimeString(occurrence.end, event.Floating)
 			event.RRule = ""
+			if occurrence.item == master && movablePersonalSeries(co.Data) != nil {
+				series := listedEvent(co, master, calendar, acct, isEnded)
+				event.SeriesMaster = &series
+			}
 			return ctx.JSON(http.StatusOK, event)
 		}
 		if len(co.Data.Events()) != 1 && personalSeries(co.Data) == nil &&
@@ -1215,6 +1227,9 @@ func registerRoutes(p *plugin) {
 		}
 		if req.Following && req.RecurrenceID == "" {
 			return alps.NewHTTPError(http.StatusBadRequest, "a range edit needs an original occurrence date or time")
+		}
+		if req.ReplaceRepeat && !req.Following {
+			return alps.NewHTTPError(http.StatusBadRequest, "replacing a future repeat requires a range edit")
 		}
 		if req.TimeZone != "" && (calendarObjectPath != "" || req.AllDay || (req.RepeatDraft == nil && req.RRule == "")) {
 			return alps.NewHTTPError(http.StatusBadRequest, "a time zone is chosen only when creating a timed repeat")

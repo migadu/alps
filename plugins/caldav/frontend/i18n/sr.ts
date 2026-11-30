@@ -204,6 +204,7 @@ export default {
         repeatLastDate: 'Poslednji datum ponavljanja',
         repeatZone: 'Datumi i dani ponavljanja su u vremenskoj zoni {zone}.',
         repeatInvalid: 'Proverite razmak, dane i način završetka ponavljanja.',
+        repeatChangeUnconfirmed: 'Server kalendara nije potvrdio izmenu ponavljanja. Osvežite kalendar pre nego što pokušate ponovo.',
         convertSeriesZone: 'Pretvori u lokalno vreme',
         previewSeriesZone: 'Pregled promene',
         confirmSeriesZone: 'Pretvori seriju',

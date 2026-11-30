@@ -511,13 +511,19 @@ export class CalendarEventModal extends LitElement {
         return this.event ? !this.event.readOnly && !calendar?.readOnly : !!calendar && !calendar.readOnly && holdsEvents(calendar);
     }
 
+    private get followingRepeatSource(): EventData | undefined {
+        if (this.editingFollowing && this.event?.canMoveFollowing) return this.event.seriesMaster;
+        return undefined;
+    }
+
     private resetRepeat() {
         this.browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
         this.repeatCreationZone = this.browserZone;
-        const preset = repeatFrequencies.find(frequency => this.event?.rrule === `FREQ=${frequency}`);
-        this.openedRepeat = this.event?.repeat ?? (preset ? { frequency: preset, interval: 1 } : undefined);
+        const source = this.followingRepeatSource ?? this.event;
+        const preset = repeatFrequencies.find(frequency => source?.rrule === `FREQ=${frequency}`);
+        this.openedRepeat = source?.repeat ?? (preset ? { frequency: preset, interval: 1 } : undefined);
         const rule = this.openedRepeat;
-        this.rruleFreq = rule?.frequency ?? (this.event?.rrule ? 'CUSTOM' : '');
+        this.rruleFreq = rule?.frequency ?? (source?.rrule ? 'CUSTOM' : '');
         this.repeatInterval = String(rule?.interval ?? 1);
         this.repeatDays = rule?.weekdays ?? [];
         this.repeatEnd = rule?.untilDate ? 'until' : rule?.count ? 'count' : 'never';
@@ -527,13 +533,18 @@ export class CalendarEventModal extends LitElement {
 
     private repeatDraft(): RepeatRule | undefined {
         const frequency = repeatFrequencies.find(value => value === this.rruleFreq);
-        if (!frequency || this.editingOccurrence) return undefined;
+        if (!frequency || (this.editingOccurrence && !this.followingRepeatSource)) return undefined;
         const draft: RepeatRule = { frequency, interval: Number(this.repeatInterval) };
         const selected = weekdays.filter(day => this.repeatDays.includes(day));
         if (frequency === 'WEEKLY' && selected.length) draft.weekdays = selected;
         if (this.repeatEnd === 'count') draft.count = Number(this.repeatCount);
         if (this.repeatEnd === 'until') draft.untilDate = this.repeatUntil;
         return draft;
+    }
+
+    private replacesFollowingRepeat(draft = this.repeatDraft()): boolean {
+        return Boolean(this.followingRepeatSource && this.rruleFreq !== 'CUSTOM'
+            && (draft ? !sameRepeat(draft, this.openedRepeat) : this.followingRepeatSource.rrule));
     }
 
     private get newTimedRepeat(): boolean {
@@ -584,7 +595,7 @@ export class CalendarEventModal extends LitElement {
         }
         const reminderEditor = this.shadowRoot?.querySelector<CalendarReminderEditor>('calendar-reminder-editor');
         if (reminderEditor && !reminderEditor.reportValidity()) return;
-        if (!this.validRepeat()) return;
+        if ((!this.editingFollowing || this.replacesFollowingRepeat()) && !this.validRepeat()) return;
         // Said here, in the user's words: the server refuses an event that
         // ends before it starts with a failure that does not say why, or
         // quietly makes an all-day one a single day.
@@ -617,7 +628,8 @@ export class CalendarEventModal extends LitElement {
         const sameDateType = !draft?.untilDate || this.isAllDay === (this.event ? isAllDayEvent(this.event) : false);
         const preserveRule = detailsOnly || (!this.editingOccurrence && (this.rruleFreq === 'CUSTOM'
             || (draft && sameDateType && sameRepeat(draft, this.openedRepeat))));
-        const repeatDraft = preserveRule ? undefined : draft;
+        const replaceRepeat = this.replacesFollowingRepeat(draft);
+        const repeatDraft = (this.editingFollowing ? replaceRepeat : !preserveRule) ? draft : undefined;
         // The server interprets the native input's local fields and can
         // reject a skipped or repeated time without a browser guess.
         const { start, end } = storedTimes ?? (timeZone ? this.wallTimes() : this.formTimes());
@@ -639,6 +651,7 @@ export class CalendarEventModal extends LitElement {
             repeatDraft,
             recurrenceId: this.editingOccurrence ? this.event?.recurrenceId : undefined,
             following: this.editingFollowing || undefined,
+            replaceRepeat: replaceRepeat || undefined,
             reminders: this.remindersChanged ? this.reminders : undefined,
             // The version this editor opened; see EventData.etag.
             etag: this.event?.etag,
@@ -684,14 +697,16 @@ export class CalendarEventModal extends LitElement {
             }
             const gone = isGone(e);
             const badWallTime = e instanceof EventWallTimeError;
+            const repeatUnconfirmed = e instanceof HttpStatusError && e.message === 'calendar_repeat_unconfirmed';
             const invalidRepeat = Boolean((resolution ?? draft)?.repeatDraft) && e instanceof HttpStatusError && e.status === 400;
-            if (!gone && !badWallTime && !invalidRepeat) console.error('Failed to save event', e);
-            if (gone) {
+            if (!gone && !badWallTime && !invalidRepeat && !repeatUnconfirmed) console.error('Failed to save event', e);
+            if (gone || repeatUnconfirmed) {
                 this.conflict = undefined;
                 this.dispatchEvent(new CustomEvent('conflict'));
             }
             const key = gone ? 'calendar.deletedElsewhere'
                 : badWallTime ? 'calendar.repeatWallTimeInvalid'
+                : repeatUnconfirmed ? 'calendar.repeatChangeUnconfirmed'
                 : invalidRepeat ? 'calendar.repeatInvalid' : 'calendar.saveEventFailed';
             window.dispatchEvent(new CustomEvent('show-toast', {
                 detail: { message: this.i18nStore?.t(key), type: 'error', duration: 8000 }
@@ -873,9 +888,9 @@ export class CalendarEventModal extends LitElement {
                             @input=${(e: Event) => this.repeatUntil = (e.target as HTMLInputElement).value}>
                     ` : ''}
                 </fieldset>
-                ${!this.isAllDay && !this.newTimedRepeat && (this.rruleFreq === 'WEEKLY' || this.repeatEnd === 'until') ? html`
+                ${!this.isAllDay && !this.newTimedRepeat && !this.event?.floating && (this.rruleFreq === 'WEEKLY' || this.repeatEnd === 'until') ? html`
                     <p class="repeat-zone">${isolatedSentence(this.i18nStore, 'calendar.repeatZone', {
-                        zone: html`<bdi>${this.event?.repeatZone || 'UTC'}</bdi>`,
+                        zone: html`<bdi>${(this.followingRepeatSource ?? this.event)?.repeatZone || 'UTC'}</bdi>`,
                     })}</p>
                 ` : ''}
             </div>
@@ -1082,7 +1097,7 @@ export class CalendarEventModal extends LitElement {
                     <label for="allday-checkbox" style="margin-bottom: 0; cursor: pointer;">${this.i18nStore?.t('calendar.allDay')}</label>
                 </div>
 
-                ${!this.editingOccurrence ? html`<div class="form-group">
+                ${!this.editingOccurrence || this.followingRepeatSource ? html`<div class="form-group">
                     <label for="event-repeat">${this.i18nStore?.t('calendar.repeat')}</label>
                     <alps-select
                         id="event-repeat"
@@ -1095,7 +1110,7 @@ export class CalendarEventModal extends LitElement {
                             { value: 'WEEKLY', label: this.i18nStore?.t('calendar.repeatWeekly') },
                             { value: 'MONTHLY', label: this.i18nStore?.t('calendar.repeatMonthly') },
                             { value: 'YEARLY', label: this.i18nStore?.t('calendar.repeatYearly') },
-                            ...(this.event?.rrule && !this.openedRepeat ? [{ value: 'CUSTOM', label: this.i18nStore?.t('calendar.repeatCustom') }] : [])
+                            ...((this.followingRepeatSource ?? this.event)?.rrule && !this.openedRepeat ? [{ value: 'CUSTOM', label: this.i18nStore?.t('calendar.repeatCustom') }] : [])
                         ]}
                         @change=${(e: any) => this.rruleFreq = e.target.value}
                     ></alps-select>

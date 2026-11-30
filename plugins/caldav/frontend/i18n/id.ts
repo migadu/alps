@@ -252,6 +252,7 @@ export default {
     repeatLastDate: 'Tanggal pengulangan terakhir',
     repeatZone: 'Tanggal dan hari pengulangan menggunakan zona waktu {zone}.',
     repeatInvalid: 'Periksa jarak pengulangan, hari, dan ketentuan berakhirnya.',
+    repeatChangeUnconfirmed: 'Server kalender belum mengonfirmasi perubahan pengulangan. Muat ulang kalender sebelum mencoba lagi.',
     convertSeriesZone: 'Ubah ke waktu setempat',
     previewSeriesZone: 'Pratinjau perubahan waktu',
     confirmSeriesZone: 'Ubah waktu rangkaian',

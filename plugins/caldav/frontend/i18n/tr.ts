@@ -253,6 +253,7 @@ export default {
     repeatLastDate: 'Son tekrar tarihi',
     repeatZone: 'Tekrar tarihleri ve günleri {zone} saat dilimini kullanır.',
     repeatInvalid: 'Tekrarlama aralığını, günlerini ve bitiş koşulunu kontrol edin.',
+    repeatChangeUnconfirmed: 'Takvim sunucusu tekrarlama değişikliğini onaylamadı. Yeniden denemeden önce takvimi yenileyin.',
     convertSeriesZone: 'Yerel saate dönüştür',
     previewSeriesZone: 'Dönüşümü önizle',
     confirmSeriesZone: 'Diziyi dönüştür',

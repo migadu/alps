@@ -154,6 +154,7 @@ export interface SavedEvent {
 /** What the event editor sends. */
 export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'canEditFollowing' | 'canMoveFollowing' | 'canCancelOccurrence' | 'canCancelFollowing' | 'canRespondOccurrence' | 'seriesDetailsOnly' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone' | 'canMove'> & {
     following?: boolean;
+    replaceRepeat?: boolean;
     repeatDraft?: RepeatRule;
     /** New timed series send local start/end fields in this named zone. */
     timeZone?: string;
@@ -486,7 +487,9 @@ class CalendarService {
             body: JSON.stringify(event)
         });
         if (!response.ok) {
-            throw new HttpStatusError(response.status, 'Failed to update event');
+            const body = event.replaceRepeat && response.status === 409 ? await response.json().catch(() => null) : null;
+            throw new HttpStatusError(response.status, body?.error === 'calendar_repeat_unconfirmed'
+                ? body.error : 'Failed to update event');
         }
         return response.json();
     }

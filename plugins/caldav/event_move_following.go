@@ -19,11 +19,12 @@ import (
 	"github.com/migadu/go-webdav/caldav"
 )
 
-const moveSplitProperty = "X-ALPS-MOVE-SPLIT-ID"
+const seriesSplitProperty = "X-ALPS-MOVE-SPLIT-ID"
 
 var (
 	errMoveFollowingUnsupported = alps.NewHTTPError(http.StatusUnprocessableEntity, "this series cannot move selected occurrences")
 	errMoveUnconfirmed          = alps.NewHTTPError(http.StatusConflict, "calendar_move_unconfirmed")
+	errSeriesSplitUnconfirmed   = errors.New("calendar split could not be confirmed")
 )
 
 func movablePersonalSeries(cal *ical.Calendar) *ical.Component {
@@ -40,18 +41,16 @@ func movablePersonalSeries(cal *ical.Calendar) *ical.Component {
 	return master
 }
 
-// A second calendar object keeps the original UID and recurrence anchor.
-// Remove its earlier slots explicitly so that BY rules retain their phase.
-// The source needs only a shorter rule and its own exceptions.
-func dividePersonalSeries(ctx context.Context, cal *ical.Calendar, master *ical.Component, cut time.Time) (past, future *ical.Calendar, err error) {
+// Partition the original rule and exceptions by recurrence ID. Return the
+// earlier rule slots for callers that keep the original recurrence anchor.
+func dividePersonalSeries(ctx context.Context, cal *ical.Calendar, master *ical.Component, cut time.Time) (past, future *ical.Calendar, earlierRuleSlots []time.Time, err error) {
 	startProp := master.Props.Get(ical.PropDateTimeStart)
 	start, _, err := itip.Time(cal, startProp)
 	if err != nil {
-		return nil, nil, errMoveFollowingUnsupported
+		return nil, nil, nil, errMoveFollowingUnsupported
 	}
 	past, future = itip.Clone(cal), itip.Clone(cal)
 	pastMaster, futureMaster := itip.Master(past), itip.Master(future)
-	var earlierRuleSlots []time.Time
 	if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
 		err := expandRule(ctx, cal, master, rule.Value, start, cut, func(at time.Time) {
 			if at.Before(cut) {
@@ -59,7 +58,7 @@ func dividePersonalSeries(ctx context.Context, cal *ical.Calendar, master *ical.
 			}
 		})
 		if err != nil {
-			return nil, nil, errMoveFollowingUnsupported
+			return nil, nil, nil, errMoveFollowingUnsupported
 		}
 		if len(earlierRuleSlots) == 0 {
 			pastMaster.Props.Del(ical.PropRecurrenceRule)
@@ -74,25 +73,20 @@ func dividePersonalSeries(ctx context.Context, cal *ical.Calendar, master *ical.
 	}
 	hasPastDates, err := separateSeriesExceptions(past, pastMaster, cut, true)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if _, err := separateSeriesExceptions(future, futureMaster, cut, false); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if len(earlierRuleSlots) == 0 && !start.Before(cut) && !hasPastDates {
-		// The whole object belongs at the destination. Its original MOVE has
-		// one atomic write and keeps the original calendar bytes.
-		return nil, nil, nil
+		return nil, future, nil, nil
 	}
 	if start.Before(cut) {
 		earlierRuleSlots = append(earlierRuleSlots, start)
 	} else if err := excludeMoveSlots(past, pastMaster, []time.Time{start}); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	if err := excludeMoveSlots(future, futureMaster, earlierRuleSlots); err != nil {
-		return nil, nil, err
-	}
-	return past, future, nil
+	return past, future, earlierRuleSlots, nil
 }
 
 func separateSeriesExceptions(cal *ical.Calendar, master *ical.Component, cut time.Time, keepEarlier bool) (bool, error) {
@@ -183,28 +177,28 @@ func definiteDAVRefusal(err error) bool {
 	return errors.Is(err, davsave.ErrConflict) || (errors.As(err, &refusal) && refusal.Code/100 == 4)
 }
 
-func (p *plugin) movePersonalSuffix(ctx *alps.Context, client *caldav.Client, original *caldav.CalendarObject,
-	source, destination, key string, past, future *ical.Calendar) error {
+func (p *plugin) writePersonalSeriesSplit(ctx *alps.Context, client *caldav.Client, original *caldav.CalendarObject,
+	source, destination, key string, past, future *ical.Calendar) (Saved, error) {
 	mark := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join([]string{source, destination, original.ETag, key}, "\x00"))))
-	past.Props.SetText(moveSplitProperty, mark)
-	future.Props.SetText(moveSplitProperty, mark)
+	past.Props.SetText(seriesSplitProperty, mark)
+	future.Props.SetText(seriesSplitProperty, mark)
 	before, err := moveCalendarBytes(original.Data)
 	if err != nil {
-		return err
+		return Saved{}, err
 	}
 	pastBytes, err := moveCalendarBytes(past)
 	if err != nil {
-		return err
+		return Saved{}, err
 	}
 	futureBytes, err := moveCalendarBytes(future)
 	if err != nil {
-		return err
+		return Saved{}, err
 	}
 	request := ctx.Request.Context()
 	if err := request.Err(); err != nil {
-		return err
+		return Saved{}, err
 	}
-	// A browser that leaves during a move must not interrupt cleanup after
+	// A browser that leaves during a split must not interrupt cleanup after
 	// either write. Bound the detached write and verification phase.
 	operation, cancel := context.WithTimeout(context.WithoutCancel(request), 15*time.Second)
 	defer cancel()
@@ -215,7 +209,7 @@ func (p *plugin) movePersonalSuffix(ctx *alps.Context, client *caldav.Client, or
 	defer p.reports.invalidate(conn.cacheKey, destination)
 	destVersion, createErr := davsave.Create(operation, conn.client, destURL, ical.MIMEType, futureBytes)
 	if createErr != nil && !errors.Is(createErr, davsave.ErrConflict) && definiteDAVRefusal(createErr) {
-		return moveRequestError(createErr)
+		return Saved{}, createErr
 	}
 	created, _ := client.GetCalendarObject(operation, destination)
 	if createErr != nil || !davsave.Strong(destVersion) {
@@ -223,9 +217,9 @@ func (p *plugin) movePersonalSuffix(ctx *alps.Context, client *caldav.Client, or
 		// independently created copy, including when a response was lost.
 		if !matchesMovedCalendar(created, futureBytes) {
 			if errors.Is(createErr, davsave.ErrConflict) {
-				return moveRequestError(createErr)
+				return Saved{}, createErr
 			}
-			return errMoveUnconfirmed
+			return Saved{}, errSeriesSplitUnconfirmed
 		}
 		destVersion = created.ETag
 	}
@@ -233,7 +227,7 @@ func (p *plugin) movePersonalSuffix(ctx *alps.Context, client *caldav.Client, or
 		if createErr == nil && davsave.Strong(destVersion) {
 			_ = davsave.Delete(operation, conn.client, destURL, destVersion, nil)
 		}
-		return errMoveUnconfirmed
+		return Saved{}, errSeriesSplitUnconfirmed
 	}
 	newSourceVersion, writeErr := davsave.Put(operation, conn.client, sourceURL, ical.MIMEType, pastBytes, original.ETag)
 	storedSource, _ := client.GetCalendarObject(operation, source)
@@ -242,35 +236,35 @@ func (p *plugin) movePersonalSuffix(ctx *alps.Context, client *caldav.Client, or
 		(writeErr == nil && davsave.Strong(newSourceVersion) && storedSource != nil && davsave.Same(storedSource.ETag, newSourceVersion))
 	destPresent := storedDest != nil && davsave.Same(storedDest.ETag, destVersion)
 	if sourceMoved && destPresent {
-		return ctx.JSON(http.StatusOK, Saved{Path: destination, ETag: destVersion})
+		return Saved{Path: destination, ETag: destVersion}, nil
 	}
 	var destinationMark string
 	if storedDest != nil && storedDest.Data != nil {
-		destinationMark, _ = storedDest.Data.Props.Text(moveSplitProperty)
+		destinationMark, _ = storedDest.Data.Props.Text(seriesSplitProperty)
 	}
 	destGone := notFound(destReadErr) || (storedDest != nil && destinationMark != mark)
 	if sourceMoved && destGone && davsave.Strong(storedSource.ETag) {
 		// The destination can disappear or be replaced during the source
 		// update. Restore the original only over our verified source split.
 		_, _ = davsave.Put(operation, conn.client, sourceURL, ical.MIMEType, before, storedSource.ETag)
-		return errMoveUnconfirmed
+		return Saved{}, errSeriesSplitUnconfirmed
 	}
 	if storedSource == nil || storedSource.Data == nil || (!davsave.Same(storedSource.ETag, original.ETag) && !definiteDAVRefusal(writeErr)) {
-		return errMoveUnconfirmed
+		return Saved{}, errSeriesSplitUnconfirmed
 	}
-	currentMark, _ := storedSource.Data.Props.Text(moveSplitProperty)
+	currentMark, _ := storedSource.Data.Props.Text(seriesSplitProperty)
 	if currentMark == mark {
-		return errMoveUnconfirmed
+		return Saved{}, errSeriesSplitUnconfirmed
 	}
 	if writeErr == nil {
-		return errMoveUnconfirmed
+		return Saved{}, errSeriesSplitUnconfirmed
 	}
 	// A conditional rollback can never delete a copy that another client
 	// changed. Check for an already-completed deletion if its reply is lost.
 	if err := davsave.Delete(operation, conn.client, destURL, destVersion, nil); err != nil {
 		if _, readErr := client.GetCalendarObject(operation, destination); !notFound(readErr) {
-			return errMoveUnconfirmed
+			return Saved{}, errSeriesSplitUnconfirmed
 		}
 	}
-	return moveRequestError(writeErr)
+	return Saved{}, writeErr
 }

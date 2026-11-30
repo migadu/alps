@@ -202,6 +202,7 @@ export default {
         repeatLastDate: '最后一次重复日期',
         repeatZone: '重复日期和星期使用 {zone} 时区。',
         repeatInvalid: '请检查重复间隔、星期和结束条件。',
+        repeatChangeUnconfirmed: '日历服务器未确认重复设置的更改。请刷新日历后再试。',
         convertSeriesZone: '转换为当地时间',
         previewSeriesZone: '预览转换',
         confirmSeriesZone: '转换整个系列',

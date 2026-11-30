@@ -204,6 +204,7 @@ export default {
         repeatLastDate: 'Ultima data di ripetizione',
         repeatZone: 'Le date e i giorni di ripetizione usano il fuso {zone}.',
         repeatInvalid: 'Controlla l’intervallo, i giorni e la fine della ripetizione.',
+        repeatChangeUnconfirmed: 'Il server del calendario non ha confermato la modifica della ripetizione. Aggiorna il calendario prima di riprovare.',
         convertSeriesZone: 'Converti in ora locale',
         previewSeriesZone: 'Anteprima della conversione',
         confirmSeriesZone: 'Converti la serie',

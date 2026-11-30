@@ -253,6 +253,7 @@ export default {
     repeatLastDate: 'दोहराव की आखिरी तारीख',
     repeatZone: 'दोहराव की तारीखों और दिनों के लिए {zone} समय क्षेत्र इस्तेमाल होता है।',
     repeatInvalid: 'दोहराव का अंतराल, दिन और समाप्ति की शर्त जाँचें।',
+    repeatChangeUnconfirmed: 'कैलेंडर सर्वर ने दोहराव में बदलाव की पुष्टि नहीं की। दोबारा कोशिश करने से पहले कैलेंडर रीफ़्रेश करें।',
     convertSeriesZone: 'स्थानीय समय में बदलें',
     previewSeriesZone: 'बदलाव का पूर्वावलोकन',
     confirmSeriesZone: 'शृंखला बदलें',

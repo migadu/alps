@@ -78,12 +78,23 @@ func (p *plugin) moveEvent(ctx *alps.Context) error {
 		if err != nil {
 			return errMoveFollowingUnsupported
 		}
-		past, future, err := dividePersonalSeries(ctx.Request.Context(), co.Data, master, cut)
+		past, future, earlier, err := dividePersonalSeries(ctx.Request.Context(), co.Data, master, cut)
 		if err != nil {
 			return err
 		}
-		if future != nil {
-			return p.movePersonalSuffix(ctx, c, co, source, destination, req.RecurrenceID, past, future)
+		if past != nil {
+			// The destination retains the original anchor so BY rules stay in phase.
+			if err := excludeMoveSlots(future, itip.Master(future), earlier); err != nil {
+				return err
+			}
+			saved, err := p.writePersonalSeriesSplit(ctx, c, co, source, destination, req.RecurrenceID, past, future)
+			if errors.Is(err, errSeriesSplitUnconfirmed) {
+				return errMoveUnconfirmed
+			}
+			if err != nil {
+				return moveRequestError(err)
+			}
+			return ctx.JSON(http.StatusOK, saved)
 		}
 	}
 
