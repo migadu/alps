@@ -192,6 +192,7 @@ export default {
     endDate: 'समाप्त होने की तारीख',
     time: 'समय',
     startTime: 'शुरू होने का समय',
+    invalidTime: "{example} जैसा समय दर्ज करें।",
     endTime: 'समाप्त होने का समय',
     addLocation: 'स्थान जोड़ें',
     addDescription: 'विवरण जोड़ें',

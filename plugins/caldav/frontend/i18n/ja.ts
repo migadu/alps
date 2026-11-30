@@ -192,6 +192,7 @@ export default {
     endDate: '終了日',
     time: '時刻',
     startTime: '開始時刻',
+    invalidTime: "{example} のように時刻を入力してください。",
     endTime: '終了時刻',
     addLocation: '場所を追加',
     addDescription: '説明を追加',

@@ -142,6 +142,7 @@ export default {
         endDate: '结束日期',
         time: '时间',
         startTime: '开始时间',
+        invalidTime: "请输入类似 {example} 的时间。",
         endTime: '结束时间',
         addLocation: '添加地点',
         addDescription: '添加描述',

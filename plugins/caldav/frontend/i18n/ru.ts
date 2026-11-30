@@ -192,6 +192,7 @@ export default {
     endDate: 'Дата окончания',
     time: 'Время',
     startTime: 'Время начала',
+    invalidTime: "Введите время, например {example}.",
     endTime: 'Время окончания',
     addLocation: 'Добавить место',
     addDescription: 'Добавить описание',

@@ -192,6 +192,7 @@ export default {
     endDate: 'Tanggal Akhir',
     time: 'Waktu',
     startTime: 'Waktu Mulai',
+    invalidTime: "Masukkan waktu seperti {example}.",
     endTime: 'Waktu Selesai',
     addLocation: 'Tambah lokasi',
     addDescription: 'Tambah deskripsi',

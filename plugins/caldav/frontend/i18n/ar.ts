@@ -192,6 +192,7 @@ export default {
     endDate: 'تاريخ الانتهاء',
     time: 'الوقت',
     startTime: 'وقت البدء',
+    invalidTime: "أدخل وقتًا مثل {example}.",
     endTime: 'وقت الانتهاء',
     addLocation: 'إضافة موقع',
     addDescription: 'إضافة وصف',

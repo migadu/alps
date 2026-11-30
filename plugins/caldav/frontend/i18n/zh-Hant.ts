@@ -192,6 +192,7 @@ export default {
     endDate: '結束日期',
     time: '時間',
     startTime: '開始時間',
+    invalidTime: "請輸入類似 {example} 的時間。",
     endTime: '結束時間',
     addLocation: '新增地點',
     addDescription: '新增說明',

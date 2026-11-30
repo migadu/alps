@@ -360,10 +360,10 @@ test("the account's default duration applies to a new timed event", async ({ pag
     const morning = await page.evaluate(() => new Date(2026, 5, 16, 8, 5).getTime());
     await page.clock.setFixedTime(morning);
     await page.goto("/#/calendar/day/2026-06-16");
-    await page.locator("calendar-page alps-create-button").click();
+    await page.getByRole("button", { name: "Add Event", exact: true }).click();
     const modal = page.locator("calendar-page calendar-event-modal");
-    await expect(modal.locator("#event-start-time input")).toHaveValue("09:00");
-    await expect(modal.locator("#event-end-time input")).toHaveValue("09:45");
+    await expect(modal.getByLabel("Start Time", { exact: true })).toHaveValue(/^0?9:00(?:\s*AM)?$/i);
+    await expect(modal.getByLabel("End Time", { exact: true })).toHaveValue(/^0?9:45(?:\s*AM)?$/i);
   } finally {
     const restored = await page.request.put("/settings", { data: { calendar_event_duration: original } });
     expect(restored.ok()).toBe(true);

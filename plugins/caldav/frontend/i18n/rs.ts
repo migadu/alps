@@ -142,6 +142,7 @@ export default {
         endDate: 'Датум завршетка',
         time: 'Време',
         startTime: 'Време почетка',
+        invalidTime: "Унесите време као што је {example}.",
         endTime: 'Време завршетка',
         addLocation: 'Додај локацију',
         addDescription: 'Додај опис',
