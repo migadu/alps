@@ -134,6 +134,43 @@ END:VCALENDAR
 	}
 }
 
+func TestCalendarSearchAcceptsExplicitPastDates(t *testing.T) {
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	h.dav.save(testCalendar+"archived.ics", parseICS(t, `BEGIN:VCALENDAR
+PRODID:-//ALPS//EN
+VERSION:2.0
+BEGIN:VEVENT
+UID:archived
+SUMMARY:Archived practice
+DTSTAMP:20240901T000000Z
+DTSTART:20240907T170000Z
+DTEND:20240907T180000Z
+RRULE:FREQ=WEEKLY;COUNT=3
+END:VEVENT
+END:VCALENDAR
+`))
+
+	base := "/calendar/events?start=2026-09-14T00:00:00Z&end=2026-09-15T00:00:00Z&query=Archived&instances=1"
+	r := h.do("GET", base+"&search_start=2024-09-14T00:00:00Z&search_end=2024-09-20T00:00:00Z", nil)
+	h.expect(r, http.StatusOK)
+	var result struct{ Events []EventData }
+	h.decode(r, &result)
+	if len(result.Events) != 1 || result.Events[0].Start != "2024-09-14T17:00:00Z" {
+		t.Fatalf("explicit dates returned %+v, want only the 14 September occurrence", result.Events)
+	}
+
+	for _, params := range []string{
+		"&search_start=2024-09-14T00:00:00Z",
+		"&search_start=2024-09-14T00:00:00Z&search_end=yesterday",
+		"&search_start=2024-09-14T00:00:00Z&search_end=2024-09-13T00:00:00Z",
+		"&search_start=2024-09-14T00:00:00Z&search_end=2026-09-20T00:00:00Z",
+	} {
+		r := h.do("GET", base+params, nil)
+		h.expect(r, http.StatusBadRequest)
+	}
+}
+
 func TestCalendarListsDateBasedRecurringOccurrences(t *testing.T) {
 	h := newHarness(t)
 	h.dav.returnWholeObjects = true
