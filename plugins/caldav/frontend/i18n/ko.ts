@@ -1,5 +1,11 @@
 export default {
   calendar: {
+    storage: {
+      title: '캘린더 저장 공간',
+      home: '캘린더 홈',
+      used: '사용량',
+      available: '사용 가능',
+    },
     includeInFreeBusy: '빈 시간/바쁜 시간 정보에 포함',
       someCalendarsFailed: "일부 캘린더를 읽지 못했습니다. 해당 일정이 표시되지 않습니다.",
       readOnly: '읽기 전용',

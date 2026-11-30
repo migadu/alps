@@ -1,6 +1,8 @@
 package alpscaldav
 
 import (
+	"bytes"
+	"io"
 	"net/http"
 	"path"
 	"strings"
@@ -27,7 +29,17 @@ func TestLiveButMovedHomeSetExpires(t *testing.T) {
 		movedHandler := homeSetMoves(&moved, &mu, &targets)(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if moved.Load() && r.Method == "PROPFIND" && r.URL.Path == testHome {
-				staleReads.Add(1)
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				// The optional properties have their own read. Count the
+				// collection discovery that exercises the home-set cache.
+				if bytes.Contains(body, []byte("resourcetype")) {
+					staleReads.Add(1)
+				}
 				w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 				w.WriteHeader(http.StatusMultiStatus)
 				w.Write([]byte(`<D:multistatus xmlns:D="DAV:"/>`))

@@ -177,7 +177,8 @@ type CalendarData struct {
 	Color string `json:"color,omitempty"`
 	// The components the calendar accepts, as the server states them; none
 	// stated means all. Lets the calendar page leave out a task-only list.
-	Components []string `json:"components,omitempty"`
+	Components []string       `json:"components,omitempty"`
+	Quota      *CalendarQuota `json:"quota,omitempty"`
 	// An omitted value means the server did not confirm support for free/busy.
 	IncludeInFreeBusy *bool `json:"includeInFreeBusy,omitempty"`
 	// ReadOnly reports collections for which the server gives read access only.
@@ -610,31 +611,35 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 
-		var properties calendarProperties
-		if len(calendars) > 0 {
-			conn := p.requestConnection(ctx)
-			lock := p.calendarOrderLock(conn)
-			lock.Lock()
-			properties, _ = readCalendarProperties(ctx.Request.Context(), conn, home)
-			lock.Unlock()
-			orderListedCalendars(calendars, properties.ranks)
-		}
+		conn := p.requestConnection(ctx)
+		lock := p.calendarOrderLock(conn)
+		lock.Lock()
+		properties, _ := readCalendarProperties(ctx.Request.Context(), conn, home)
+		lock.Unlock()
+		orderListedCalendars(calendars, properties.ranks)
 
 		// An empty home is listed as [], not null, which the page cannot filter.
 		calDatas := []CalendarData{}
 		for _, calendar := range calendars {
 			data := listedCalendar(calendar)
-			if value, known := properties.freeBusy[normalizeDAVPath(calendar.Path)]; known {
+			path := normalizeDAVPath(calendar.Path)
+			if value, known := properties.freeBusy[path]; known {
 				data.IncludeInFreeBusy = &value
 			}
+			data.Quota = properties.quotas[path]
 			calDatas = append(calDatas, data)
 		}
 
-		return ctx.JSON(http.StatusOK, map[string]interface{}{
+		response := map[string]interface{}{
 			"calendars": calDatas,
 			// Who sends invitations and replies: "server" or "email".
 			"scheduling": p.scheduling(ctx, c).mode(),
-		})
+		}
+		homePath := normalizeDAVPath(resolveDAVPath(conn.url, home))
+		if quota := properties.quotas[homePath]; quota != nil {
+			response["quota"] = quota
+		}
+		return ctx.JSON(http.StatusOK, response)
 	})
 
 	p.addRoute(http.MethodPut, "/calendar/calendars/order", p.calendarOrder)

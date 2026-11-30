@@ -5,6 +5,11 @@ import { getTagTextColor } from '../../../frontend/src/utils/flags';
 import { dueOf, isClosed, type TaskData } from './tasks-service';
 import type { InvitationPerson, SavedInvitation } from './invitation-service';
 
+export interface CalendarQuota {
+    usedBytes?: number;
+    availableBytes?: number;
+}
+
 export interface CalendarData {
     name: string;
     description: string;
@@ -13,6 +18,7 @@ export interface CalendarData {
     color?: string;
     /** The components the calendar takes, as its server states them; none stated means all. */
     components?: string[];
+    quota?: CalendarQuota;
     includeInFreeBusy?: boolean;
     readOnly?: boolean;
 }
@@ -135,6 +141,8 @@ export const EVENT_CLASSIFICATIONS: ReadonlyMap<string, string> = new Map([
 
 export interface CalendarListing {
     calendars: CalendarData[];
+    /** Quota reported for the calendar home, independently of its collections. */
+    quota?: CalendarQuota;
     /** Who sends invitations and replies: the calendar server, or alps by email. */
     scheduling?: 'server' | 'email';
 }

@@ -1,5 +1,11 @@
 export default {
   calendar: {
+    storage: {
+      title: 'कैलेंडर का संग्रहण',
+      home: 'कैलेंडर का मुख्य फ़ोल्डर',
+      used: 'इस्तेमाल किया गया',
+      available: 'उपलब्ध',
+    },
     includeInFreeBusy: 'खाली/व्यस्त समय में शामिल करें',
       someCalendarsFailed: "कुछ कैलेंडर पढ़े नहीं जा सके। उनके इवेंट दिखाई नहीं दे रहे हैं।",
       readOnly: 'केवल पढ़ने के लिए',

@@ -1,5 +1,11 @@
 export default {
   calendar: {
+    storage: {
+      title: 'Хранилище календаря',
+      home: 'Корневая папка календаря',
+      used: 'Занято',
+      available: 'Доступно',
+    },
     includeInFreeBusy: 'Учитывать в сведениях о занятости',
       someCalendarsFailed: "Не удалось прочитать некоторые календари. Их события не показаны.",
       readOnly: 'Только для чтения',

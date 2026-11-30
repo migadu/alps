@@ -9,7 +9,7 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { CALENDAR_VIEW_CHOICES, calendarDefaultView, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, eventDisplayDate, holdsEvents, isAllDayEvent, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
-import type { CalendarData, EventData } from './calendar-service';
+import type { CalendarData, CalendarQuota, EventData } from './calendar-service';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar-strip';
@@ -36,7 +36,7 @@ import type { PromptField } from '../../../frontend/src/components/ui-prompt';
 import '../../../frontend/src/components/ui-confirm';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import { AlpsPopup, popupStyles } from '../../../frontend/src/components/alps-popup';
-import { renderIcon } from '../../../frontend/src/utils/ui';
+import { formatSize, renderIcon } from '../../../frontend/src/utils/ui';
 import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
 import { motionStyles } from '../../../frontend/src/utils/motion';
@@ -128,6 +128,7 @@ export class CalendarPage extends LitElement {
     settingsStore!: SettingsStore;
 
     @state() calendars: CalendarData[] = [];
+    @state() private calendarHomeQuota?: CalendarQuota;
     @state() private savingCalendarOrder = false;
     @state() private savingCalendarFreeBusy = false;
     @state() private calendarOrderAnnouncement = '';
@@ -227,6 +228,45 @@ export class CalendarPage extends LitElement {
         .calendars-list {
             flex: 1;
             overflow-y: auto;
+        }
+
+        .calendar-storage {
+            margin-block-start: 12px;
+            padding-inline: 8px;
+            color: var(--text-secondary);
+            font-size: 0.8125rem;
+            overflow-wrap: anywhere;
+        }
+
+        .calendar-storage summary {
+            cursor: pointer;
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .calendar-storage ul {
+            list-style: none;
+            margin-block: 8px 0;
+            padding: 0;
+        }
+
+        .calendar-storage li + li {
+            margin-block-start: 8px;
+        }
+
+        .calendar-storage dl {
+            margin-block: 2px 0;
+        }
+
+        .calendar-storage dl > div {
+            display: flex;
+            justify-content: space-between;
+            column-gap: 4px;
+        }
+
+        .calendar-storage dd {
+            margin: 0;
+            white-space: nowrap;
         }
 
         .calendar-item {
@@ -774,6 +814,7 @@ export class CalendarPage extends LitElement {
                 ...c,
                 color: colorOf(c.path)
             }));
+            this.calendarHomeQuota = calRes.quota;
 
             this.listedCalendarPaths = new Set(this.calendars.map(c => c.path));
             // A newly listed calendar starts visible. Forget one that is no
@@ -791,6 +832,7 @@ export class CalendarPage extends LitElement {
                     this.events = [];
                     this.calendars = [];
                     this.listedCalendarPaths = new Set();
+                    this.calendarHomeQuota = undefined;
                 }
                 return;
             }
@@ -1284,6 +1326,42 @@ export class CalendarPage extends LitElement {
         }
     }
 
+    private renderStorageScope(name: string, quota: CalendarQuota) {
+        return html`
+            <li>
+                <bdi>${name}</bdi>
+                <dl>
+                    ${quota.usedBytes !== undefined ? html`
+                        <div>
+                            <dt>${this.i18nStore?.t('calendar.storage.used')}</dt>
+                            <dd><bdi>${formatSize(quota.usedBytes, this.i18nStore)}</bdi></dd>
+                        </div>
+                    ` : ''}
+                    ${quota.availableBytes !== undefined ? html`
+                        <div>
+                            <dt>${this.i18nStore?.t('calendar.storage.available')}</dt>
+                            <dd><bdi>${formatSize(quota.availableBytes, this.i18nStore)}</bdi></dd>
+                        </div>
+                    ` : ''}
+                </dl>
+            </li>
+        `;
+    }
+
+    private renderCalendarStorage(calendars: CalendarData[]) {
+        const scopes = calendars.flatMap(c => c.quota ? [this.renderStorageScope(c.name, c.quota)] : []);
+        if (!this.calendarHomeQuota && !scopes.length) return '';
+        return html`
+            <details class="calendar-storage">
+                <summary>${this.i18nStore?.t('calendar.storage.title')}</summary>
+                <ul role="list">
+                    ${this.calendarHomeQuota ? this.renderStorageScope(this.i18nStore?.t('calendar.storage.home') ?? '', this.calendarHomeQuota) : ''}
+                    ${scopes}
+                </ul>
+            </details>
+        `;
+    }
+
     get username() {
         return this.settingsStore?.getState().loginUsername || '';
     }
@@ -1481,6 +1559,7 @@ export class CalendarPage extends LitElement {
                                             <span>${this.i18nStore?.t('tasks.title')}</span>
                                         </div>
                                     </div>
+                                    ${this.renderCalendarStorage(orderedCalendars)}
                                 </div>
 
                                 <alps-sidebar-calendar

@@ -1,5 +1,11 @@
 export default {
     calendar: {
+    storage: {
+      title: 'Stockage du calendrier',
+      home: 'Racine du calendrier',
+      used: 'Utilisé',
+      available: 'Disponible',
+    },
     includeInFreeBusy: 'Inclure dans les informations de disponibilité',
       someCalendarsFailed: "Certains calendriers n’ont pas pu être lus. Leurs événements sont absents.",
       readOnly: 'Lecture seule',
