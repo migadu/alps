@@ -689,9 +689,9 @@ describe('calendar sidebar ordering', () => {
     expect(rows).toHaveLength(2);
     const readOnlyRow = rows[1];
     const buttons = Array.from(readOnlyRow.querySelectorAll('button.dropdown-item')) as HTMLButtonElement[];
-    expect(buttons.map(b => b.textContent?.trim())).toEqual(['Move Up', 'Move Down']);
+    expect(buttons.map(b => b.textContent?.trim())).toEqual(['Export calendar', 'Move Up', 'Move Down']);
 
-    buttons[0].click();
+    buttons.find(b => b.textContent?.trim() === 'Move Up')!.click();
     await waitFor(() => updateSettings.mock.calls.length === 1, 'calendarOrder fallback saved');
     expect(saveOrder).toHaveBeenCalledWith(['/dav/holidays/', '/dav/work/']);
     expect(updateSettings).toHaveBeenCalledWith({ calendarOrder: ['/dav/holidays/', '/dav/work/'] });

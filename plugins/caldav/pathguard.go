@@ -15,6 +15,25 @@ func normalizeDAVPath(raw string) string {
 
 var errCalendarReadOnly = alps.NewHTTPError(http.StatusForbidden, "calendar is read-only")
 
+// requireReadableCalendarPath checks that a read names one of the user's
+// calendars (including read-only ones), and returns its normalized path.
+func requireReadableCalendarPath(raw string, calendars []caldav.Calendar) (string, error) {
+	if raw == "" {
+		return "", alps.NewHTTPError(http.StatusBadRequest, "missing calendar path")
+	}
+	if len(calendars) == 0 {
+		return "", alps.NewHTTPError(http.StatusForbidden, "path is not one of your calendars")
+	}
+
+	cleaned := normalizeDAVPath(raw)
+	for _, cal := range calendars {
+		if normalizeDAVPath(cal.Path) == cleaned {
+			return cleaned, nil
+		}
+	}
+	return "", alps.NewHTTPError(http.StatusForbidden, "path is not one of your calendars")
+}
+
 // requireCalendarPath checks that a write names one of the user's writable
 // calendars, and returns its normalized path.
 //
@@ -24,17 +43,10 @@ var errCalendarReadOnly = alps.NewHTTPError(http.StatusForbidden, "calendar is r
 // has corrected three times elsewhere, and it does nothing at all about a path
 // pointing somewhere other than a calendar.
 func requireCalendarPath(raw string, calendars []caldav.Calendar) (string, error) {
-	if raw == "" {
-		return "", alps.NewHTTPError(http.StatusBadRequest, "missing calendar path")
+	cleaned, err := requireReadableCalendarPath(raw, calendars)
+	if err != nil {
+		return "", err
 	}
-	// With no calendar listed, no path is one of them. That is refused as
-	// any other path that is not, and not as an internal error: an account
-	// with no calendar is a state the server can be in.
-	if len(calendars) == 0 {
-		return "", alps.NewHTTPError(http.StatusForbidden, "path is not one of your calendars")
-	}
-
-	cleaned := normalizeDAVPath(raw)
 	for _, cal := range calendars {
 		if normalizeDAVPath(cal.Path) == cleaned {
 			if cal.ReadOnly {

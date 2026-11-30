@@ -160,6 +160,7 @@ CalDAV:
 | --- | --- | --- |
 | `GET`, `POST` | `/calendar/calendars` | List calendars; create one. |
 | `PATCH`, `DELETE` | `/calendar/calendars/{path}` | Update a calendar's name, description or colour, or delete it. |
+| `GET` | `/calendar/calendars/{path}/export` | Download an event calendar as iCalendar. |
 | `GET`, `POST` | `/calendar/events` | List events (`start`, `end`, `query`, optional `search_start` and `search_end`); create one. |
 | `POST` | `/calendar/events/{path}/edit` | Save an event. |
 | `DELETE` | `/calendar/events/{path}` | Delete an event. |
@@ -214,6 +215,7 @@ CalDAV shows every calendar in the home set, and an empty home is valid. Users c
 - change the sidebar order with **Move Up** and **Move Down** in the calendar's menu. Calendar reads Apple's optional `calendar-order` property in one additional home-set `PROPFIND`. Equal orders and calendars without an order keep their relative server order. A reorder writes the property where possible, with the account's ALPS settings keeping the chosen order if the CalDAV server cannot store it;
 - choose **Include in free/busy** in a calendar's menu when the server provides its free/busy setting. ALPS reads and verifies changes to the [CalDAV collection property](https://datatracker.ietf.org/doc/html/rfc6638#section-9.1). The calendar's checkbox continues to show or hide events in ALPS;
 - delete them. A calendar whose path ends in `/default` cannot be deleted from ALPS.
+- export their events. Open a calendar's menu and choose **Export calendar** to download an iCalendar file. The file includes recurring series, exceptions, reminders and the events' time-zone definitions across all dates. Exporting leaves the server's events and scheduling state alone.
 
 Calendar and Tasks mark collections that the server reports as read-only. You can browse them and open their events and tasks. Read-only collections are excluded from creation choices, and their saved items cannot be edited, removed, marked complete, or updated in response to an invitation. When the server omits privilege information, ALPS leaves the usual actions available and the server decides whether to accept a write.
 

@@ -31,6 +31,8 @@ export default {
         rename: 'Umbenennen',
         delete: 'Löschen',
         addCalendar: 'Kalender hinzufügen',
+        exportCalendar: 'Kalender exportieren',
+        exportFailed: 'Der Kalender konnte nicht exportiert werden.',
         previousMonth: 'Vorheriger Monat',
         nextMonth: 'Nächster Monat',
         renameCalendar: 'Kalender umbenennen',

@@ -31,6 +31,8 @@ export default {
         rename: '重命名',
         delete: '删除',
         addCalendar: '添加日历',
+        exportCalendar: '导出日历',
+        exportFailed: '无法导出日历。',
         previousMonth: '上个月',
         nextMonth: '下个月',
         renameCalendar: '重命名日历',

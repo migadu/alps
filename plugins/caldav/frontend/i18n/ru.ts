@@ -81,6 +81,8 @@ export default {
     rename: 'Переименовать',
     delete: 'Удалить',
     addCalendar: 'Добавить календарь',
+    exportCalendar: 'Экспортировать календарь',
+    exportFailed: 'Не удалось экспортировать календарь.',
     previousMonth: 'Предыдущий месяц',
     nextMonth: 'Следующий месяц',
     renameCalendar: 'Переименовать календарь',
