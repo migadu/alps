@@ -19,6 +19,8 @@ export default {
         title: 'Kalender',
         myCalendars: 'Mine kalendere',
         addEvent: 'Tilføj begivenhed',
+        addEventOn: 'Tilføj begivenhed den {date}',
+        addEventAt: 'Tilføj begivenhed den {date} kl. {time}',
         rename: 'Omdøb',
         delete: 'Slet',
         addCalendar: 'Tilføj kalender',

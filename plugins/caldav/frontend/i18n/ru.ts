@@ -69,6 +69,8 @@ export default {
     title: 'Календарь',
     myCalendars: 'Мои календари',
     addEvent: 'Добавить событие',
+    addEventOn: 'Добавить событие на {date}',
+    addEventAt: 'Добавить событие на {date} в {time}',
     rename: 'Переименовать',
     delete: 'Удалить',
     addCalendar: 'Добавить календарь',

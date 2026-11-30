@@ -19,6 +19,8 @@ export default {
         title: '日历',
         myCalendars: '我的日历',
         addEvent: '添加活动',
+        addEventOn: '在 {date} 添加活动',
+        addEventAt: '在 {date} {time} 添加活动',
         rename: '重命名',
         delete: '删除',
         addCalendar: '添加日历',

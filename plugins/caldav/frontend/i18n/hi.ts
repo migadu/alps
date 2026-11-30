@@ -69,6 +69,8 @@ export default {
     title: 'कैलेंडर',
     myCalendars: 'मेरे कैलेंडर',
     addEvent: 'इवेंट जोड़ें',
+    addEventOn: '{date} को इवेंट जोड़ें',
+    addEventAt: '{date} को {time} बजे इवेंट जोड़ें',
     rename: 'नाम बदलें',
     delete: 'हटाएँ',
     addCalendar: 'कैलेंडर जोड़ें',

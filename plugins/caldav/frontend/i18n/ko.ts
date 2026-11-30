@@ -69,6 +69,8 @@ export default {
     title: '캘린더',
     myCalendars: '내 캘린더',
     addEvent: '일정 추가',
+    addEventOn: '{date}에 일정 추가',
+    addEventAt: '{date} {time}에 일정 추가',
     rename: '이름 변경',
     delete: '삭제',
     addCalendar: '캘린더 추가',

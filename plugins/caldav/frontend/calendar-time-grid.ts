@@ -69,6 +69,7 @@ export class CalendarTimeGrid extends LitElement {
     @property({ type: Number }) weekNumber?: number;
     @property({ type: Array }) events: EventData[] = [];
     @state() private scrolled = false;
+    @state() private keyboardSlot?: { day: number; hour: number };
     /** The clock behind the now-line. It also decides which column is today,
      *  so the line cannot sit in a column the header no longer marks. */
     @state() private now = new Date();
@@ -204,6 +205,7 @@ export class CalendarTimeGrid extends LitElement {
             grid-auto-columns: minmax(0, 1fr);
         }
         .all-day-cell {
+            position: relative;
             border-inline-end: 1px solid var(--border-color, #e5e7eb);
             padding: 2px;
             box-sizing: border-box;
@@ -212,6 +214,10 @@ export class CalendarTimeGrid extends LitElement {
             gap: 2px;
         }
         .all-day-cell:last-child { border-inline-end: none; }
+        .all-day-create {
+            position: absolute;
+            inset: 0;
+        }
 
         .time-grid-scroll {
             flex: 1;
@@ -259,6 +265,33 @@ export class CalendarTimeGrid extends LitElement {
             position: relative;
         }
         .time-column:last-child { border-inline-end: none; }
+
+        /* The timed grid provides keyboard targets on the same hour lines.
+           The pointer continues to hit the existing columns and event blocks. */
+        .time-slot-grid {
+            position: absolute;
+            inset: 0;
+            z-index: 4;
+            pointer-events: none;
+        }
+        .time-slot-row {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+            block-size: 48px;
+        }
+        .time-slot-button, .all-day-create {
+            display: block;
+            inline-size: 100%;
+            block-size: 100%;
+            background: transparent;
+            border: 0;
+            pointer-events: none;
+        }
+        .time-slot-button:focus-visible, .all-day-create:focus-visible {
+            outline: 2px solid var(--text-primary, #111827);
+            outline-offset: -2px;
+        }
 
         alps-popup.time-event-popup {
             position: absolute;
@@ -420,8 +453,10 @@ export class CalendarTimeGrid extends LitElement {
         const target = e.currentTarget as HTMLElement;
         const rect = target.getBoundingClientRect();
         const y = e.clientY - rect.top;
-        const hour = Math.floor(y / 48);
+        this.createTimedEvent(date, Math.floor(y / 48));
+    }
 
+    private createTimedEvent(date: Date, hour: number) {
         const newDate = new Date(date);
         newDate.setHours(hour, 0, 0, 0);
 
@@ -444,6 +479,31 @@ export class CalendarTimeGrid extends LitElement {
             bubbles: true,
             composed: true
         }));
+    }
+
+    private handleSlotKey(event: KeyboardEvent, day: number, hour: number) {
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const inline = getComputedStyle(this).direction === 'rtl' ? -1 : 1;
+        switch (event.key) {
+            case 'ArrowLeft': day -= inline; break;
+            case 'ArrowRight': day += inline; break;
+            case 'ArrowUp': hour--; break;
+            case 'ArrowDown': hour++; break;
+            default: return;
+        }
+
+        const next = this.renderRoot.querySelector<HTMLButtonElement>(`button[data-slot="${day}-${hour}"]`);
+        if (!next || next.getClientRects().length === 0) return;
+        event.preventDefault();
+        this.keyboardSlot = { day, hour };
+        next.focus({ preventScroll: true });
+        next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        // The sticky date and all-day header may cover a slot the browser
+        // otherwise considers in view.
+        const scroller = this.renderRoot.querySelector<HTMLElement>('.time-grid-scroll')!;
+        const header = this.renderRoot.querySelector<HTMLElement>('.header-wrapper')!;
+        const hidden = header.getBoundingClientRect().bottom - next.getBoundingClientRect().top;
+        if (hidden > 0) scroller.scrollTop -= hidden;
     }
 
 
@@ -470,9 +530,16 @@ export class CalendarTimeGrid extends LitElement {
 
     render() {
         const hours = Array.from({length: 24}, (_, i) => i);
-        const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 });
+        const locale = this.i18nStore?.getIntlLanguage?.();
+        const fullDate = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
+        const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 });
+        const dateLabels = this.days.map(date => fullDate.format(date));
+        const hourLabels = hours.map(hour => clock.format(new Date(2000, 0, 1, hour)));
         const today = new Date(this.now);
         today.setHours(0,0,0,0);
+        const todayColumn = this.days.findIndex(date => date.toDateString() === today.toDateString());
+        const rawTabStop = this.keyboardSlot ?? { day: Math.max(todayColumn, 0), hour: todayColumn === -1 ? 0 : this.now.getHours() };
+        const tabStop = { day: Math.min(rawTabStop.day, Math.max(this.days.length - 1, 0)), hour: rawTabStop.hour };
 
         return html`
             <div class="time-grid-container">
@@ -500,10 +567,13 @@ export class CalendarTimeGrid extends LitElement {
                         <div class="all-day-row">
                             <div class="all-day-label">${this.i18nStore?.t('calendar.allDay')?.toLowerCase()}</div>
                             <div class="all-day-content">
-                                ${this.days.map(d => {
+                                ${this.days.map((d, day) => {
                                     const allDayEvents = this.getEventsForDate(d, true);
                                     return html`
                                         <div class="all-day-cell" @click=${() => this.handleAllDayCellClick(d)} style="cursor: pointer;">
+                                            <button type="button" class="all-day-create"
+                                                aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: dateLabels[day] })}
+                                                @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleAllDayCellClick(d); }}></button>
                                             ${allDayEvents.map(e => html`
                                                 <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
                                                     <button type="button" slot="trigger"
@@ -529,6 +599,22 @@ export class CalendarTimeGrid extends LitElement {
                             `)}
                         </div>
                         <div class="time-grid-columns">
+                            <div class="time-slot-grid" role="grid" aria-label=${this.i18nStore?.t('calendar.addEvent')}>
+                                ${hours.map(hour => html`
+                                    <div class="time-slot-row" role="row">
+                                        ${this.days.map((date, day) => html`
+                                            <div role="gridcell">
+                                                <button type="button" class="time-slot-button"
+                                                    data-slot="${day}-${hour}"
+                                                    tabindex=${day === tabStop.day && hour === tabStop.hour ? 0 : -1}
+                                                    aria-label=${this.i18nStore?.t('calendar.addEventAt', { date: dateLabels[day], time: hourLabels[hour] })}
+                                                    @keydown=${(event: KeyboardEvent) => this.handleSlotKey(event, day, hour)}
+                                                    @click=${() => this.createTimedEvent(date, hour)}></button>
+                                            </div>
+                                        `)}
+                                    </div>
+                                `)}
+                            </div>
                             ${this.days.map(d => {
                                 const timedEvents = this.getEventsForDate(d, false);
                                 const dayStart = new Date(d);

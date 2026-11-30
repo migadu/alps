@@ -259,6 +259,8 @@ The **Go to date** button in the Calendar toolbar opens any selected date in Day
 
 In Month, Week and Day, an event or task on the grid can be focused with Tab and opened with Enter or Space. Escape closes its preview and returns focus to the event or task.
 
+To add an all-day event, focus a date in Month or the All Day row in Week or Day, then press Enter or Space. To add a timed event, focus the hour grid and use the arrow keys to choose a day and time before pressing Enter or Space.
+
 ### Calendar Search
 Calendar search looks at events from 3 months before to 3 months after today. It includes recurring occurrences throughout that window, independent of the range on screen. It matches titles, descriptions and locations, ignoring case. Without a search, events are read for the requested range, or the current month when none is given.
 
