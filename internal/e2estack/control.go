@@ -1,16 +1,17 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
-	"github.com/emersion/go-sasl"
 	"github.com/migadu/alps/internal/connerr"
-	"github.com/migadu/alps/plugins/managesieve"
 	"github.com/migadu/go-imap"
 	"github.com/migadu/go-imap/imapclient"
+	"github.com/migadu/go-managesieve/managesieveclient"
 )
 
 // The control API is what browser tests call to put an account into a known
@@ -57,7 +58,7 @@ func (c *control) handler() http.Handler {
 	})
 	mux.HandleFunc("POST /reset/settings", c.withAccount(c.resetSettings))
 	mux.HandleFunc("POST /reset/sieve", c.withAccount(c.resetSieve))
-	mux.HandleFunc("POST /reset/dav", c.withAccount(func(a account) error {
+	mux.HandleFunc("POST /reset/dav", c.withAccount(func(_ context.Context, a account) error {
 		c.dav.dropUser(a.Username)
 		return nil
 	}))
@@ -102,21 +103,21 @@ func (c *control) mailbox(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (c *control) withAccount(fn func(account) error) http.HandlerFunc {
+func (c *control) withAccount(fn func(context.Context, account) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var a account
 		if err := json.NewDecoder(r.Body).Decode(&a); err != nil || a.Username == "" {
 			http.Error(w, "expected {\"username\", \"password\"}", http.StatusBadRequest)
 			return
 		}
-		err := fn(a)
+		err := fn(r.Context(), a)
 		if droppedConnection(err) {
 			// sora ends every login in flight on a node whenever it ends any
 			// account's sessions, as its credential-change poll does a few
 			// seconds after a test deletes an account: the login succeeds and
 			// the connection closes before the next command. A reset is the
 			// same however often it runs, so it runs once more (#982).
-			err = fn(a)
+			err = fn(r.Context(), a)
 		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -134,7 +135,7 @@ func droppedConnection(err error) bool {
 
 // resetSettings removes every METADATA entry alps wrote, so the next
 // session starts from its defaults.
-func (c *control) resetSettings(a account) error {
+func (c *control) resetSettings(_ context.Context, a account) error {
 	client, err := c.creds.login(a.Username, a.Password)
 	if err != nil {
 		return fmt.Errorf("imap login: %w", err)
@@ -166,25 +167,27 @@ func (c *control) resetSettings(a account) error {
 
 // resetSieve leaves the account with no scripts at all. The active one has to
 // be switched off first: a server refuses to delete the script it is running.
-func (c *control) resetSieve(a account) error {
-	client, err := managesieve.Dial(c.sieveAddr)
+func (c *control) resetSieve(ctx context.Context, a account) error {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	client, err := managesieveclient.Dial(ctx, c.sieveAddr, managesieveclient.Options{})
 	if err != nil {
 		return fmt.Errorf("managesieve dial: %w", err)
 	}
 	defer client.Close()
 
-	if err := client.Authenticate(sasl.NewPlainClient("", a.Username, a.Password)); err != nil {
+	if err := client.AuthenticatePlain(ctx, "", a.Username, a.Password); err != nil {
 		return err
 	}
-	if err := client.SetActive(""); err != nil {
+	if err := client.SetActive(ctx, ""); err != nil {
 		return fmt.Errorf("setactive: %w", err)
 	}
-	scripts, err := client.ListScripts()
+	scripts, err := client.ListScripts(ctx)
 	if err != nil {
 		return err
 	}
 	for _, s := range scripts {
-		if err := client.DeleteScript(s.Name); err != nil {
+		if err := client.DeleteScript(ctx, s.Name); err != nil {
 			return fmt.Errorf("deletescript %q: %w", s.Name, err)
 		}
 	}

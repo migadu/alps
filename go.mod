@@ -22,6 +22,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/memberlist v0.7.0
 	github.com/migadu/go-imap v1.4.0
+	github.com/migadu/go-managesieve v1.0.0
 	github.com/migadu/go-webdav v1.0.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.59.0

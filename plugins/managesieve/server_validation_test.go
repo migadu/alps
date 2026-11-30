@@ -3,7 +3,6 @@ package managesieve
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -24,6 +23,9 @@ func TestServerSupportedExtensionCanBeSavedAndValidated(t *testing.T) {
 	defer account.mu.Unlock()
 	if account.checked != 1 {
 		t.Fatal("validation did not ask server with CHECKSCRIPT")
+	}
+	if account.checkedScript != script {
+		t.Errorf("CHECKSCRIPT validated %q, want %q", account.checkedScript, script)
 	}
 }
 func checkScriptHTTP(t *testing.T, client *http.Client, base, script string, status int, diagnostic string) {
@@ -48,18 +50,6 @@ func TestServerScriptRefusalIsAValidationDiagnostic(t *testing.T) {
 	checkScriptHTTP(t, client, base, "require [\"include\"];\nbad;", http.StatusBadRequest, "line 2: unknown action")
 }
 
-func TestCheckScriptSendsTheFullLiteral(t *testing.T) {
-	content := "require [\"include\"];\ninclude \"common\";\n"
-	got := commandSent(t, func(c *MSClient) {
-		if err := c.CheckScript(content); err != nil {
-			t.Error(err)
-		}
-	})
-	want := fmt.Sprintf("CHECKSCRIPT {%d+}\r\n%s\r\n", len(content), content)
-	if got != want {
-		t.Fatalf("sent %q, want %q", got, want)
-	}
-}
 func TestUploadRefusalKeepsThePreviousScriptActive(t *testing.T) {
 	account := &sieveAccount{validationErr: "line 2: rejected action"}
 	account.store("active", "keep;")
