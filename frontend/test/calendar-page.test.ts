@@ -697,7 +697,7 @@ describe('calendar sidebar ordering', () => {
     expect(updateSettings).toHaveBeenCalledWith({ calendarOrder: ['/dav/holidays/', '/dav/work/'] });
   });
 
-  it('omits delete-following when deleting an editable meeting occurrence', async () => {
+  it('asks whether to notify guests when deleting this and following occurrences from a past meeting instance of an ongoing series', async () => {
     vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
       calendars: [{ path: '/dav/work/', name: 'Work', description: '', color: '#2563eb' }],
       scheduling: 'email',
@@ -713,21 +713,29 @@ describe('calendar sidebar ordering', () => {
       uid: 'meeting-edit',
       path: '/dav/work/meeting-edit.ics',
       etag: '"v1"',
-      recurrenceId: '2026-10-25T07:00:00Z',
+      recurrenceId: '2026-10-18T07:00:00Z',
       summary: 'Weekly meeting',
-      start: '2026-10-25T07:00:00Z',
-      end: '2026-10-25T08:00:00Z',
+      start: '2026-10-18T07:00:00Z',
+      end: '2026-10-18T08:00:00Z',
+      ended: true,
       role: 'organizer',
       canEditOccurrence: true,
       canCancelOccurrence: true,
       canEditFollowing: false,
-      seriesMaster: { uid: 'meeting-edit', path: '/dav/work/meeting-edit.ics', summary: 'Weekly meeting', start: '2026-10-18T07:00:00Z', end: '2026-10-18T08:00:00Z' },
+      seriesMaster: { uid: 'meeting-edit', path: '/dav/work/meeting-edit.ics', summary: 'Weekly meeting', start: '2026-10-18T07:00:00Z', end: '2026-10-18T08:00:00Z', ended: false },
     });
     await el.updateComplete;
 
-    const confirm = shadow<any>(el, 'ui-confirm');
-    await confirm.updateComplete;
-    expect(confirm.confirmText).toBe('Delete this occurrence');
-    expect(confirm.querySelector('[slot="extra-action"]')).toBeNull();
+    const scopeConfirm = shadow<any>(el, 'ui-confirm');
+    await scopeConfirm.updateComplete;
+    const followingBtn = scopeConfirm.querySelector('[slot="extra-action"]') as HTMLElement | null;
+    expect(followingBtn?.textContent?.trim()).toBe('Delete this and following occurrences');
+    followingBtn!.click();
+    await el.updateComplete;
+
+    const deleteMeeting = shadow<any>(el, 'ui-confirm.delete-meeting');
+    expect(deleteMeeting).not.toBeNull();
+    await deleteMeeting.updateComplete;
+    expect(deleteMeeting.heading).toBe('Delete this and following occurrences');
   });
 });
