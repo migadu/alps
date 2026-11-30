@@ -121,6 +121,7 @@ export default {
     weekNumber: 'Minggu ke-{number}',
     agenda: 'Agenda',
     emptyAgenda: 'Tidak ada acara dalam periode ini.',
+    showEventsForDay: "Tampilkan acara pada {date}",
     month: 'Bulan',
     year: 'Tahun',
     view: 'Tampilan',

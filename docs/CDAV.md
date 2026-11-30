@@ -273,6 +273,8 @@ In Month, Week and Day, an event or task on the grid can be focused with Tab and
 
 To add an all-day event, focus a date in Month or the All Day row in Week or Day, then press Enter or Space. To add a timed event, focus the hour grid and use the arrow keys to choose a day and time before pressing Enter or Space.
 
+On narrow screens, Week lists the selected week's entries with their dates and times. Month shows how many entries each day contains. Selecting a count opens Agenda at that date. Resizing Week keeps the selected date and switches the presentation between the list and the grid.
+
 ### Calendar Search
 Calendar search matches event titles, descriptions and locations, ignoring case. It starts with the dates from three months before to three months after today. Select **Search dates** to search an earlier or later period of up to 366 days, including both chosen dates. Recurring events are included throughout the search range. The address keeps an explicit choice so it can be reopened. Without a search, events are read for the view's range, or the current month when none is given.
 

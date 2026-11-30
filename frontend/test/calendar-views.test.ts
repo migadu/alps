@@ -497,3 +497,23 @@ it('shows a labelled cue for tentative, unanswered and cancelled events in the g
     expect(labels).toEqual(expected);
   }
 });
+
+it('shows day count triggers in compact month view and opens the day agenda', async () => {
+  inZone('UTC');
+  const day = new Date(2024, 8, 10);
+  const events = [
+    event({ uid: 'a', summary: 'First', start: '2024-09-10T09:00:00Z', end: '2024-09-10T10:00:00Z' }),
+    event({ uid: 'b', summary: 'Second', start: '2024-09-10T11:00:00Z', end: '2024-09-10T12:00:00Z' }),
+  ];
+  const month = await mount('calendar-month-view', { date: day, events, compact: true, i18nStore: i18n });
+  expect(shadowAll(month, '.event-chip')).toHaveLength(0);
+  const counts = shadowAll<HTMLButtonElement>(month, 'button.day-count');
+  expect(counts).toHaveLength(1);
+  expect(counts[0].textContent?.trim()).toBe('2');
+
+  const opened: Date[] = [];
+  month.addEventListener('show-day-events', (e: Event) => opened.push((e as CustomEvent<{ date: Date }>).detail.date));
+  counts[0].click();
+  expect(opened).toHaveLength(1);
+  expect(opened[0].getDate()).toBe(10);
+});

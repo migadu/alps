@@ -121,6 +121,7 @@ export default {
     weekNumber: '第{number}週',
     agenda: '予定一覧',
     emptyAgenda: 'この期間に予定はありません。',
+    showEventsForDay: "{date}の予定を表示",
     month: '月',
     year: '年',
     view: '表示',

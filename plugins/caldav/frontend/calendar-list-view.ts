@@ -36,6 +36,7 @@ export class CalendarListView extends LitElement {
             width: 100%;
             padding: 0;
             list-style: none;
+            container-type: inline-size;
         }
 
         .no-results {
@@ -134,6 +135,17 @@ export class CalendarListView extends LitElement {
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+        }
+
+        @container (max-width: 380px) {
+            .event-item {
+                gap: 12px;
+                padding-block: 12px;
+                padding-inline: 4px;
+            }
+
+            .event-date { inline-size: 4.5rem; }
+            .event-title bdi { white-space: normal; overflow-wrap: anywhere; }
         }
     `];
 
