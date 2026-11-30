@@ -333,6 +333,8 @@ export default {
         mailSubmissionUnconfirmed: "日历已更改。无法确认邮件服务器是否接受了提交。",
         mailSubmissionPartial: "日历已更改。邮件服务器已接受部分邮件的提交。其余提交尚未确认。",
         inboxTitle: "邀请收件箱",
+        inboxReview: "查看邀请",
+        inboxPending: { other: "{count} 条待处理邀请" },
         inboxEmpty: "没有待处理的邀请。",
         inboxFailed: "无法加载邀请收件箱。",
         inboxPartial: "部分邀请无法加载。",

@@ -334,6 +334,8 @@ export default {
         mailSubmissionUnconfirmed: "The calendar changed. Email submission could not be confirmed.",
         mailSubmissionPartial: "The calendar changed. The mail server accepted some submissions. The rest are unconfirmed.",
         inboxTitle: "Invitation inbox",
+        inboxReview: "Review invitation",
+        inboxPending: { one: "{count} pending invitation", other: "{count} pending invitations" },
         inboxEmpty: "No pending invitations.",
         inboxFailed: "Could not load the invitation inbox.",
         inboxPartial: "Some invitations could not be loaded.",

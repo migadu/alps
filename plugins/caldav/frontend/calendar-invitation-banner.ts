@@ -48,11 +48,14 @@ export class CalendarInvitationBanner extends LitElement {
 
     @property() mailbox = '';
     @property() uid = '';
+    /** In the inbox, opening the disclosure is only an inspection. */
+    @property({ type: Boolean, reflect: true }) inbox = false;
 
     @state() view: InvitationView | null = null;
     @state() busy = false;
     @state() notice: { key: string; tone: 'info' | 'error' } | null = null;
     @state() calendarPath = '';
+    @state() private inspectionStatus = 'messageList.loading';
 
     /** Drops a read that a newer one for another message has overtaken. */
     private loadSeq = 0;
@@ -71,6 +74,9 @@ export class CalendarInvitationBanner extends LitElement {
         :host {
             display: block;
             margin: 12px 16px 0;
+        }
+        :host([inbox]) {
+            margin: .625rem 0 0;
         }
         .card {
             display: flex;
@@ -129,7 +135,9 @@ export class CalendarInvitationBanner extends LitElement {
         .actions:empty {
             display: none;
         }
-        alps-select {
+        .destination {
+            display: grid;
+            gap: 4px;
             min-width: 140px;
         }
     `;
@@ -165,26 +173,38 @@ export class CalendarInvitationBanner extends LitElement {
         const seq = ++this.loadSeq;
         const { mailbox, uid } = this;
         if (!mailbox || !uid) return;
+        this.inspectionStatus = 'messageList.loading';
         let view: InvitationView | null;
         try {
             view = await invitationService.fetchInvitation(mailbox, uid);
         } catch (err) {
             console.error('Failed to read the invitation', err);
-            if (seq === this.loadSeq) this.view = null;
+            if (seq === this.loadSeq) {
+                this.view = null;
+                this.inspectionStatus = 'invitations.inboxFailed';
+            }
             return;
         }
         if (seq !== this.loadSeq) return;
         this.view = view;
-        if (!view) return;
+        if (!view) {
+            this.inspectionStatus = 'invitations.inboxChanged';
+            return;
+        }
         const choices = writableCalendars(view.calendars);
         if (view.copy || !choices.some(c => c.path === this.calendarPath)) {
             this.calendarPath = view.copy?.calendarPath || choices[0]?.path || '';
         }
         const key = JSON.stringify([mailbox, uid]);
-        if (view.autoApply && this.canWrite(view) && !this.autoApplied.has(key)) {
+        if (!this.inbox && view.autoApply && this.canWrite(view) && !this.autoApplied.has(key)) {
             this.autoApplied.add(key);
             await this.apply();
         }
+    }
+
+    private reportSaved(key: string, tone: 'info' | 'error' = 'info'): void {
+        if (this.inbox) this.dispatchEvent(new CustomEvent('invitation-saved', { detail: key }));
+        else this.notice = { key, tone };
     }
 
     private async respond(status: Answer) {
@@ -204,9 +224,8 @@ export class CalendarInvitationBanner extends LitElement {
             // Answered all the same once the user has moved on: the next read
             // of that message shows the answer.
             if (!this.isCurrent(visit)) return;
-            this.notice = saved.sendFailed
-                ? { key: 'invitations.sendFailed', tone: 'error' }
-                : { key: saved.sent ? 'invitations.sent' : 'invitations.saved', tone: 'info' };
+            const key = saved.sendFailed ? 'invitations.sendFailed' : saved.sent ? 'invitations.sent' : 'invitations.saved';
+            this.reportSaved(key, saved.sendFailed ? 'error' : 'info');
         } catch (err) {
             console.error('Failed to answer the invitation', err);
             if (!this.isCurrent(visit)) return;
@@ -227,7 +246,7 @@ export class CalendarInvitationBanner extends LitElement {
             const saved = await invitationService.apply({ mailbox: this.mailbox, uid: this.uid, calendarPath: this.calendarPath });
             if (!this.isCurrent(visit)) return;
             const key = saved.removed ? 'invitations.removed' : view.state === 'add' ? 'invitations.added' : 'invitations.updated';
-            this.notice = { key, tone: 'info' };
+            this.reportSaved(key);
         } catch (err) {
             console.error('Failed to update the calendar', err);
             if (!this.isCurrent(visit)) return;
@@ -324,14 +343,15 @@ export class CalendarInvitationBanner extends LitElement {
         const choices = writableCalendars(v.calendars);
         if (v.copy || choices.length < 2) return nothing;
         return html`
-            <alps-select
-                .value=${this.calendarPath}
-                .options=${choices.map(c => ({ value: c.path, label: c.name }))}
-                title=${this.t('invitations.calendar')}
-                label=${this.t('invitations.calendar')}
-                ?disabled=${this.busy}
-                @change=${(e: Event) => { this.calendarPath = (e.target as HTMLSelectElement).value; }}
-            ></alps-select>
+            <label class="destination">${this.t('invitations.calendar')}
+                <alps-select
+                    .value=${this.calendarPath}
+                    .options=${choices.map(c => ({ value: c.path, label: c.name }))}
+                    label=${this.t('invitations.calendar')}
+                    ?disabled=${this.busy}
+                    @change=${(e: Event) => { this.calendarPath = (e.target as HTMLSelectElement).value; }}
+                ></alps-select>
+            </label>
         `;
     }
 
@@ -350,10 +370,10 @@ export class CalendarInvitationBanner extends LitElement {
                 >${this.t(label)}</alps-button>
             `;
             return html`
+                ${this.renderPicker(v)}
                 ${answer('accepted', 'invitations.accept')}
                 ${answer('tentative', 'invitations.maybe')}
                 ${answer('declined', 'invitations.decline')}
-                ${this.renderPicker(v)}
                 ${v.state === 'update' ? this.applyButton('invitations.updateCalendar') : nothing}
             `;
         }
@@ -361,7 +381,7 @@ export class CalendarInvitationBanner extends LitElement {
             case 'update': return this.applyButton('invitations.updateCalendar');
             case 'cancel': return this.applyButton('invitations.removeFromCalendar');
             case 'reply': return this.applyButton('invitations.recordAnswer');
-            case 'add': return html`${this.applyButton('invitations.addToCalendar')}${this.renderPicker(v)}`;
+            case 'add': return html`${this.renderPicker(v)}${this.applyButton('invitations.addToCalendar')}`;
         }
         return nothing;
     }
@@ -372,16 +392,18 @@ export class CalendarInvitationBanner extends LitElement {
 
     render() {
         const v = this.view;
-        if (!v) return nothing;
+        if (!v) return this.inbox ? html`<div role="status">${this.t(this.inspectionStatus)}</div>` : nothing;
         const cancelled = v.method === 'cancel';
         const kind = this.t(`invitations.kinds.${this.kindKey(v)}`);
         const when = this.when(v);
         return html`
-            <div class="card" role="region" aria-label=${kind}>
-                <div class="icon">${renderIcon(v.kind === 'task' ? 'checkCircle' : 'calendar')}</div>
+            <div class="card" role="region" aria-label=${this.inbox && v.summary ? v.summary : kind}>
+                ${this.inbox ? nothing : html`<div class="icon">${renderIcon(v.kind === 'task' ? 'checkCircle' : 'calendar')}</div>`}
                 <div class="body">
-                    <div class="eyebrow">${kind}</div>
-                    <div class="title ${cancelled ? 'struck' : ''}"><bdi>${v.summary || this.t('calendar.noTitle')}</bdi></div>
+                    ${this.inbox ? nothing : html`
+                        <div class="eyebrow">${kind}</div>
+                        <div class="title ${cancelled ? 'struck' : ''}"><bdi>${v.summary || this.t('calendar.noTitle')}</bdi></div>
+                    `}
                     ${when ? html`<div class="when">${when}${v.rrule ? html`, ${this.t('invitations.repeats')}` : nothing}</div>` : nothing}
                     ${v.location ? html`<div class="muted where">${v.location}</div>` : nothing}
                     ${v.method === 'reply' && v.replier

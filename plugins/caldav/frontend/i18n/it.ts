@@ -335,6 +335,8 @@ export default {
         mailSubmissionUnconfirmed: "Il calendario è stato modificato. Non è stato possibile confermare l’invio dell’email.",
         mailSubmissionPartial: "Il calendario è stato modificato. Il server di posta ha accettato alcuni invii. Gli altri non sono confermati.",
         inboxTitle: "Posta in arrivo degli inviti",
+        inboxReview: "Esamina invito",
+        inboxPending: { one: "{count} invito in sospeso", other: "{count} inviti in sospeso" },
         inboxEmpty: "Nessun invito in attesa.",
         inboxFailed: "Impossibile caricare la posta in arrivo degli inviti.",
         inboxPartial: "Impossibile caricare alcuni inviti.",

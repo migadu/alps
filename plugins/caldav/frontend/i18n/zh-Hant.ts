@@ -383,6 +383,8 @@ export default {
     mailSubmissionUnconfirmed: "行事曆已變更。無法確認郵件伺服器是否接受送出請求。",
     mailSubmissionPartial: "行事曆已變更。郵件伺服器已接受部分送出請求。其餘尚未確認。",
     inboxTitle: "邀請收件匣",
+    inboxReview: "查看邀請",
+    inboxPending: { other: "{count} 封待處理的邀請" },
     inboxEmpty: "沒有待處理的邀請。",
     inboxFailed: "無法載入邀請收件匣。",
     inboxPartial: "部分邀請無法載入。",

@@ -385,6 +385,8 @@ export default {
     mailSubmissionUnconfirmed: "O calendário foi alterado. Não foi possível confirmar o envio do e-mail.",
     mailSubmissionPartial: "O calendário foi alterado. O servidor de e-mail aceitou alguns envios. Os demais ainda não foram confirmados.",
     inboxTitle: "Caixa de entrada de convites",
+    inboxReview: "Revisar convite",
+    inboxPending: { one: "{count} convite pendente", other: "{count} convites pendentes" },
     inboxEmpty: "Não há convites pendentes.",
     inboxFailed: "Não foi possível carregar a caixa de entrada de convites.",
     inboxPartial: "Não foi possível carregar alguns convites.",

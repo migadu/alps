@@ -334,6 +334,8 @@ export default {
         mailSubmissionUnconfirmed: "Kalenderen blev ændret. Afsendelsen af mailen kunne ikke bekræftes.",
         mailSubmissionPartial: "Kalenderen blev ændret. Mailserveren accepterede nogle afsendelser. Resten kunne ikke bekræftes.",
         inboxTitle: "Indbakke til invitationer",
+        inboxReview: "Gennemgå invitation",
+        inboxPending: { one: "{count} afventende invitation", other: "{count} afventende invitationer" },
         inboxEmpty: "Ingen afventende invitationer.",
         inboxFailed: "Kunne ikke indlæse indbakken til invitationer.",
         inboxPartial: "Nogle invitationer kunne ikke indlæses.",

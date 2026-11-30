@@ -1,11 +1,13 @@
 import { consume } from '@lit/context';
-import { LitElement, css, html } from 'lit';
+import { LitElement, css, html, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import '../../../frontend/src/components/alps-button';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { isolatedCaption } from '../../../frontend/src/utils/bidi';
 import { isGone, isSessionExpiry, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import { calendarService } from './calendar-service';
+import './calendar-invitation-banner';
 import { isCalDAVNotConfigured } from './dav-state';
 import { invitationService, type InvitationInboxItem, type InvitationInboxView } from './invitation-service';
 
@@ -17,6 +19,7 @@ export class CalendarInvitationsPage extends LitElement {
     @state() private responding = false;
     @state() private loadError = '';
     @state() private answerNotice = '';
+    @state() private reviewedMessages = new Set<string>();
     private generation = 0;
 
     static styles = css`
@@ -52,9 +55,17 @@ export class CalendarInvitationsPage extends LitElement {
             list-style: none;
             padding-inline-start: 0;
         }
-        .row {
+        li {
             border-block-start: 1px solid var(--border-color);
             padding-block: .75rem;
+        }
+        details {
+            margin-block-start: .625rem;
+        }
+        summary {
+            inline-size: fit-content;
+            color: var(--accent-color);
+            cursor: pointer;
         }
         .summary {
             margin: 0;
@@ -72,6 +83,7 @@ export class CalendarInvitationsPage extends LitElement {
         this.view = undefined;
         this.answerNotice = '';
         this.responding = false;
+        this.reviewedMessages = new Set();
         void this.load();
     }
 
@@ -119,6 +131,27 @@ export class CalendarInvitationsPage extends LitElement {
         }
     }
 
+    private renderEmailReview(uid: string) {
+        return keyed(uid, html`
+            <details @toggle=${(event: Event) => {
+                if ((event.currentTarget as HTMLDetailsElement).open && !this.reviewedMessages.has(uid)) {
+                    this.reviewedMessages = new Set(this.reviewedMessages).add(uid);
+                }
+            }}>
+                <summary>${this.i18nStore?.t('invitations.inboxReview')}</summary>
+                ${this.reviewedMessages.has(uid) ? html`
+                    <calendar-invitation-banner inbox mailbox="INBOX" .uid=${uid}
+                        @invitation-saved=${(event: CustomEvent<string>) => {
+                            this.answerNotice = event.detail;
+                            this.renderRoot.querySelector('h1')?.focus({ preventScroll: true });
+                            void this.load();
+                        }}
+                    ></calendar-invitation-banner>
+                ` : nothing}
+            </details>
+        `);
+    }
+
     private renderItem(item: InvitationInboxItem) {
         const t = (key: string) => this.i18nStore?.t(key);
         const title = item.summary || t('calendar.noTitle');
@@ -128,25 +161,32 @@ export class CalendarInvitationsPage extends LitElement {
             <alps-button ?disabled=${this.responding || this.loading}
                 @click=${() => this.respond(item, status)}>${t(label)}</alps-button>
         `;
-        return html`<li class="row">
-            <div>
-                <h2 class="summary">${item.messageUid
-                    ? html`<a href=${`#/mailbox/INBOX?${new URLSearchParams({ uid: item.messageUid })}`}><bdi>${title}</bdi></a>`
-                    : html`<bdi>${title}</bdi>`}</h2>
-                <p class="meta">${t(`invitations.kinds.${kind}`)}${item.person ? html` · ${isolatedCaption(item.person.name, item.person.email)}` : ''}</p>
-                ${item.source === 'server' ? html`<p class="meta">${t('invitations.inboxServerItem')}</p>` : ''}
-            </div>
-            ${item.canRespond && item.copy ? html`<div class="actions">
-                ${answer('accepted', 'invitations.accept')}
-                ${answer('tentative', 'invitations.maybe')}
-                ${answer('declined', 'invitations.decline')}
-            </div>` : ''}
-        </li>`;
+        return html`
+            <li>
+                <div class="row">
+                    <div>
+                        <h2 class="summary">${item.messageUid
+                            ? html`<a href=${`#/mailbox/INBOX?${new URLSearchParams({ uid: item.messageUid })}`}><bdi>${title}</bdi></a>`
+                            : html`<bdi>${title}</bdi>`}</h2>
+                        <p class="meta">${t(`invitations.kinds.${kind}`)}${item.person ? html` · ${isolatedCaption(item.person.name, item.person.email)}` : ''}</p>
+                        ${item.source === 'server' ? html`<p class="meta">${t('invitations.inboxServerItem')}</p>` : ''}
+                    </div>
+                    ${item.source === 'server' && item.canRespond && item.copy ? html`<div class="actions">
+                        ${answer('accepted', 'invitations.accept')}
+                        ${answer('tentative', 'invitations.maybe')}
+                        ${answer('declined', 'invitations.decline')}
+                    </div>` : ''}
+                </div>
+                ${item.source === 'email' && item.method === 'request' && item.messageUid
+                    ? this.renderEmailReview(item.messageUid) : nothing}
+            </li>
+        `;
     }
 
     render() {
-        const t = (key: string) => this.i18nStore?.t(key);
+        const t = (key: string, params?: Record<string, unknown>) => this.i18nStore?.t(key, params);
         const partial = this.view?.mailFailed || this.view?.serverFailed || this.view?.calendarError;
+        const pending = this.view?.items.filter(item => item.canRespond).length ?? 0;
         const status = this.loading ? 'messageList.loading' : this.loadError || (partial ? 'invitations.inboxPartial'
             : this.view?.items.length ? '' : 'invitations.inboxEmpty');
         return html`<section aria-labelledby="inbox-title">
@@ -157,6 +197,7 @@ export class CalendarInvitationsPage extends LitElement {
             <h1 id="inbox-title" tabindex="-1">${t('invitations.inboxTitle')}</h1>
             <div role="status">
                 ${this.answerNotice ? html`<p>${t(this.answerNotice)}</p>` : ''}
+                ${this.view?.items.length ? html`<p>${t('invitations.inboxPending', { count: pending })}</p>` : ''}
                 ${status ? html`<p>${t(status)}</p>` : ''}
                 ${this.view?.mailLimited ? html`<p>${t('invitations.inboxMailLimited')}</p>` : ''}
             </div>

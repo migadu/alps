@@ -335,6 +335,8 @@ export default {
         mailSubmissionUnconfirmed: "Kalendar je promenjen. Slanje poruke nije moglo da se potvrdi.",
         mailSubmissionPartial: "Kalendar je promenjen. Server pošte je prihvatio slanje nekih poruka. Ostale nisu potvrđene.",
         inboxTitle: "Sanduče sa pozivnicama",
+        inboxReview: "Pregledaj pozivnicu",
+        inboxPending: { one: "{count} pozivnica čeka odgovor", few: "{count} pozivnice čekaju odgovor", other: "{count} pozivnica čeka odgovor" },
         inboxEmpty: "Nema pozivnica na čekanju.",
         inboxFailed: "Učitavanje sandučeta sa pozivnicama nije uspelo.",
         inboxPartial: "Neke pozivnice nisu mogle da se učitaju.",

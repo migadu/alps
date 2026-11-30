@@ -334,6 +334,8 @@ export default {
         mailSubmissionUnconfirmed: "Der Kalender wurde geändert. Die Annahme der E-Mail konnte nicht bestätigt werden.",
         mailSubmissionPartial: "Der Kalender wurde geändert. Der Mailserver hat einige E-Mails zum Versand angenommen. Die Annahme der übrigen ist unbestätigt.",
         inboxTitle: "Einladungseingang",
+        inboxReview: "Einladung prüfen",
+        inboxPending: { one: "{count} offene Einladung", other: "{count} offene Einladungen" },
         inboxEmpty: "Keine offenen Einladungen.",
         inboxFailed: "Der Einladungseingang konnte nicht geladen werden.",
         inboxPartial: "Einige Einladungen konnten nicht geladen werden.",
