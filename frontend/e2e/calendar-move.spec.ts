@@ -1,0 +1,35 @@
+import { expect, login, readCalendarObject, resetDav, seedEvent, test } from "./fixtures";
+
+test.afterEach(async () => {
+  await resetDav();
+});
+
+test("the event preview can move a saved event to another calendar", async ({ page }) => {
+  const suffix = Date.now();
+  const uid = `e2e-calendar-move-${suffix}`;
+  const summary = `E2E Move ${suffix}`;
+  const destination = `E2E Destination ${suffix}`;
+  await seedEvent({ uid, summary, dtstart: "20260616T090000Z", dtend: "20260616T100000Z" });
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+  await page.locator('calendar-page alps-icon-btn[title="Add Calendar"]').click();
+  const prompt = page.locator("calendar-page ui-prompt");
+  await prompt.locator("input").fill(destination);
+  await prompt.getByRole("button", { name: "Save", exact: true }).click();
+  const target = page.getByRole("checkbox", { name: destination, exact: true });
+  await expect(target).toBeVisible();
+
+  const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
+  await chip.click();
+  await page.locator("calendar-event-preview").getByRole("button", { name: "Move event", exact: true }).click();
+  const move = page.getByRole("dialog", { name: "Move event" });
+  await move.getByLabel("Calendar", { exact: true }).selectOption({ label: destination });
+  await move.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(move).toHaveCount(0);
+  expect(await readCalendarObject(uid)).toBeNull();
+
+  await page.reload();
+  await expect(chip).toBeVisible();
+  await target.click();
+  await expect(chip).toHaveCount(0);
+});
