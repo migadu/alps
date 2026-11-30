@@ -34,6 +34,8 @@ export default {
         day: 'Día',
         week: 'Semana',
         weekNumber: 'Semana {number}',
+        agenda: 'Agenda',
+        emptyAgenda: 'No hay eventos en este período.',
         month: 'Mes',
         year: 'Año',
         view: 'Vista',

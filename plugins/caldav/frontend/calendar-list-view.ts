@@ -4,7 +4,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import type { EventData } from './calendar-service';
-import { isAllDayEvent } from './calendar-service';
+import { eventDisplayDate, isAllDayEvent } from './calendar-service';
 import './calendar-event-preview';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
@@ -15,6 +15,7 @@ export class CalendarListView extends LitElement {
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
     @property({ type: Array }) events: EventData[] = [];
+    @property({ attribute: false }) emptyLabel?: string;
 
     static styles = [motionStyles, css`
         :host {
@@ -32,6 +33,8 @@ export class CalendarListView extends LitElement {
             max-width: 800px;
             margin: 0 auto;
             width: 100%;
+            padding: 0;
+            list-style: none;
         }
 
         .no-results {
@@ -44,7 +47,14 @@ export class CalendarListView extends LitElement {
         .event-item {
             display: flex;
             padding: 16px;
-            border-bottom: 1px solid var(--border-color, #e5e7eb);
+            border: 0;
+            border-block-end: 1px solid var(--border-color, #e5e7eb);
+            box-sizing: border-box;
+            background: transparent;
+            inline-size: 100%;
+            color: inherit;
+            font: inherit;
+            text-align: start;
             cursor: pointer;
             transition: background-color 0.15s;
             align-items: flex-start;
@@ -132,53 +142,47 @@ export class CalendarListView extends LitElement {
         if (this.events.length === 0) {
             return html`
                 <div class="list-container">
-                    <div class="no-results">${this.i18nStore?.t('calendar.noResults')}</div>
+                    <div class="no-results">${this.emptyLabel ?? this.i18nStore?.t('calendar.noResults')}</div>
                 </div>
             `;
         }
 
         // Sort events chronologically
-        const sortedEvents = [...this.events].sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+        const sortedEvents = this.events.map(event => {
+            const allDay = isAllDayEvent(event);
+            return { event, allDay, date: eventDisplayDate(event.start, allDay) };
+        }).sort((a, b) => +a.date - +b.date);
 
         return html`
-            <div class="list-container">
-                ${sortedEvents.map(event => {
-                    // The server's own flag. The length-10 test never matched: every
-                    // event arrives as a full RFC 3339 instant, so an all-day event
-                    // was listed as timed, at midnight UTC in local time, under the
-                    // previous day's date anywhere west of UTC.
-                    const isAllDay = isAllDayEvent(event);
-                    const startDate = isAllDay
-                        ? new Date(event.start.split('T')[0] + 'T00:00:00')
-                        : new Date(event.start);
-                    
-                    return html`
+            <ol class="list-container" role="list">
+                ${sortedEvents.map(({ event, allDay, date: startDate }) => html`
+                    <li>
                         <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
-                            <div slot="trigger" class="event-item ${event.status === 'declined' ? 'declined' : ''}">
-                                <div class="event-date">
+                            <button type="button" slot="trigger" class="event-item ${event.status === 'declined' ? 'declined' : ''}">
+                                <span class="event-date">
                                     <span class="date-day">${startDate.getDate()}</span>
                                     <span class="date-month">${this.i18nStore?.t(`calendar.monthsShort.${startDate.getMonth()}`)} ${startDate.getFullYear()}</span>
                                     <span class="date-time">
-                                        ${isAllDay ? (this.i18nStore?.t('calendar.allDay')) : startDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 })}
+                                        ${allDay ? this.i18nStore?.t('calendar.allDay') : startDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 })}
                                     </span>
-                                </div>
-                                <div class="event-details">
-                                    <h3 class="event-title">
-                                        <div class="color-dot" style="background-color: ${event.color || '#2563eb'}"></div>
+                                </span>
+                                <span class="event-details">
+                                    <span class="event-title">
+                                        <span class="color-dot" style="background-color: ${event.color || '#2563eb'}"></span>
                                         <bdi>${event.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
-                                    </h3>
+                                    </span>
                                     ${event.location ? html`
-                                        <div class="event-location">
+                                        <span class="event-location">
                                             📍 ${event.location}
-                                        </div>
+                                        </span>
                                     ` : ''}
-                                </div>
-                            </div>
+                                </span>
+                            </button>
                             <calendar-event-preview .event=${event}></calendar-event-preview>
                         </alps-popup>
-                    `;
-                })}
-            </div>
+                    </li>
+                `)}
+            </ol>
         `;
     }
 }

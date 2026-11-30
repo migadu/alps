@@ -14,9 +14,9 @@ test("the view switch is a radio group that says which view is shown", async ({ 
 
   const views = page.locator("calendar-page").getByRole("radiogroup", { name: "View" });
   await expect(views).toBeVisible({ timeout: 15_000 });
-  await expect(views.getByRole("radio")).toHaveCount(4);
+  await expect(views.getByRole("radio")).toHaveCount(5);
   await expect(views.getByRole("radio", { name: "Week", exact: true })).toBeChecked();
-  for (const other of ["Day", "Month", "Year"]) {
+  for (const other of ["Day", "Month", "Year", "Agenda"]) {
     await expect(views.getByRole("radio", { name: other, exact: true })).not.toBeChecked();
   }
 

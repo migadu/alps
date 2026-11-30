@@ -84,6 +84,8 @@ export default {
     day: 'Gün',
     week: 'Hafta',
     weekNumber: '{number}. hafta',
+    agenda: 'Ajanda',
+    emptyAgenda: 'Bu dönemde etkinlik yok.',
     month: 'Ay',
     year: 'Yıl',
     view: 'Görünüm',

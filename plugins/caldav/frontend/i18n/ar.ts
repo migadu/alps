@@ -84,6 +84,8 @@ export default {
     day: 'يوم',
     week: 'أسبوع',
     weekNumber: 'الأسبوع {number}',
+    agenda: 'جدول المواعيد',
+    emptyAgenda: 'لا توجد أحداث في هذه الفترة.',
     month: 'شهر',
     year: 'سنة',
     view: 'العرض',

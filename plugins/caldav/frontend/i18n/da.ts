@@ -34,6 +34,8 @@ export default {
         day: 'Dag',
         week: 'Uge',
         weekNumber: 'Uge {number}',
+        agenda: 'Program',
+        emptyAgenda: 'Ingen begivenheder i denne periode.',
         month: 'Måned',
         year: 'År',
         view: 'Visning',

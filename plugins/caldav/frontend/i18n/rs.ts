@@ -34,6 +34,8 @@ export default {
         day: 'Дан',
         week: 'Недеља',
         weekNumber: 'Недеља {number}',
+        agenda: 'Распоред',
+        emptyAgenda: 'Нема догађаја у овом периоду.',
         month: 'Месец',
         year: 'Година',
         view: 'Приказ',

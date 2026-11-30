@@ -84,6 +84,8 @@ export default {
     day: '일',
     week: '주',
     weekNumber: '{number}주차',
+    agenda: '일정 목록',
+    emptyAgenda: '이 기간에 일정이 없습니다.',
     month: '월',
     year: '년',
     view: '보기',

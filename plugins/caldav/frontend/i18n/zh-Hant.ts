@@ -84,6 +84,8 @@ export default {
     day: '日',
     week: '週',
     weekNumber: '第 {number} 週',
+    agenda: '行程',
+    emptyAgenda: '這段期間沒有行程。',
     month: '月',
     year: '年',
     view: '檢視',
