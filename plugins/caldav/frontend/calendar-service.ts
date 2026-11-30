@@ -166,9 +166,9 @@ export interface SavedEvent {
     ok: string;
     path: string;
     etag?: string;
-    /** The guests were emailed about the change. */
+    /** The SMTP submission server accepted at least one message. */
     sent?: boolean;
-    /** Saved, but emailing the guests failed. */
+    /** Saved, with at least one email submission unconfirmed. */
     sendFailed?: boolean;
 }
 

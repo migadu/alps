@@ -367,6 +367,15 @@ export default {
     }
   },
   invitations: {
+    schedulingStatus: "캘린더 일정 처리 상태",
+    schedulePending: "대기 중",
+    scheduleSent: "전송됨",
+    scheduleDelivered: "전달되었다고 보고됨",
+    scheduleProcessed: "처리됨",
+    scheduleError: "일정 처리 오류",
+    mailSubmissionAccepted: "메일 서버가 캘린더 이메일 발송 요청을 수락했습니다.",
+    mailSubmissionUnconfirmed: "캘린더가 변경되었습니다. 이메일 발송 요청 수락 여부를 확인할 수 없습니다.",
+    mailSubmissionPartial: "캘린더가 변경되었습니다. 메일 서버가 일부 발송 요청을 수락했습니다. 나머지는 확인되지 않았습니다.",
     kinds: {
       invitation: '초대',
       updated: '업데이트된 초대',

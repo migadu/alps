@@ -369,6 +369,15 @@ export default {
     }
   },
   invitations: {
+    schedulingStatus: "Status do agendamento no calendário",
+    schedulePending: "Pendente",
+    scheduleSent: "Enviado",
+    scheduleDelivered: "Entrega informada",
+    scheduleProcessed: "Processado",
+    scheduleError: "Erro de agendamento",
+    mailSubmissionAccepted: "O servidor de e-mail aceitou o envio do e-mail do calendário.",
+    mailSubmissionUnconfirmed: "O calendário foi alterado. Não foi possível confirmar o envio do e-mail.",
+    mailSubmissionPartial: "O calendário foi alterado. O servidor de e-mail aceitou alguns envios. Os demais ainda não foram confirmados.",
     kinds: {
       invitation: 'Convite',
       updated: 'Convite atualizado',

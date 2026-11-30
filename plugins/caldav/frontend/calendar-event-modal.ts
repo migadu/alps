@@ -6,7 +6,7 @@ import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { calendarDisplayZone, calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
 import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, localDateKey, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
-import { statusKey, type CalendarResourceType } from './invitation-service';
+import { announceCalendarMailSubmission, statusKey, type CalendarResourceType } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import type { AvailabilityInput, AvailabilityResult, EventData, CalendarData, DirectorySuggestion, EventEditField, EventInput, EventResolution, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
 import { eventDifferences, guardedResolution } from './event-conflict';
@@ -808,11 +808,7 @@ export class CalendarEventModal extends LitElement {
                 ? await calendarService.updateEvent(this.event.path, payload)
                 : await calendarService.createEvent(draft);
 
-            if (saved?.sendFailed) {
-                window.dispatchEvent(new CustomEvent('show-toast', {
-                    detail: { message: this.i18nStore?.t('invitations.notTold'), type: 'error', duration: 8000 }
-                }));
-            }
+            announceCalendarMailSubmission(saved, key => this.i18nStore?.t(key));
             this.finishSave();
         } catch (e) {
             if (this.event?.path && draft && isVersionConflict(e)) {

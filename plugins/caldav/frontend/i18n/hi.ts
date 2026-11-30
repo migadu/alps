@@ -368,6 +368,15 @@ export default {
     }
   },
   invitations: {
+    schedulingStatus: "कैलेंडर शेड्यूलिंग की स्थिति",
+    schedulePending: "लंबित",
+    scheduleSent: "भेजा गया",
+    scheduleDelivered: "पहुँचने की सूचना मिली",
+    scheduleProcessed: "संसाधित",
+    scheduleError: "शेड्यूलिंग में त्रुटि",
+    mailSubmissionAccepted: "मेल सर्वर ने कैलेंडर ईमेल भेजने का अनुरोध स्वीकार किया।",
+    mailSubmissionUnconfirmed: "कैलेंडर बदल गया। ईमेल भेजने की पुष्टि नहीं हो सकी।",
+    mailSubmissionPartial: "कैलेंडर बदल गया। मेल सर्वर ने कुछ ईमेल भेजने के अनुरोध स्वीकार किए। बाकी की पुष्टि नहीं हुई।",
     kinds: {
       invitation: 'आमंत्रण',
       updated: 'अपडेट किया गया आमंत्रण',

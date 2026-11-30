@@ -432,6 +432,9 @@ func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar calda
 	event.CalendarPath = calendar.Path
 	event.ReadOnly = calendar.ReadOnly || co.ReadOnly
 	event.Organizer, event.Attendees, event.Role, event.Status = meetingOf(item, acct).people()
+	if event.Role == "organizer" && acct.server {
+		addGuestSchedulingStatuses(item, acct, event.Attendees)
+	}
 	event.Ended = isEnded
 	event.UTCRepeat = utcRepeat(item)
 	event.SeriesDetailsOnly = !event.ReadOnly && event.Role == "organizer" && item.Props.Get(ical.PropRecurrenceID) == nil &&

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -275,6 +277,9 @@ type Person struct {
 	// accepted, tentative, declined, delegated, and for tasks in-process and
 	// completed.
 	Status string `json:"status,omitempty"`
+	// SchedulingStatuses is the calendar server's most recent scheduling
+	// or reply result for this guest, per RFC 6638 sections 4.2 and 7.3.
+	SchedulingStatuses []string `json:"schedulingStatuses,omitempty"`
 	// Role is an attendee's role, lower-cased: req-participant,
 	// opt-participant, chair or non-participant.
 	Role string `json:"role,omitempty"`
@@ -282,6 +287,32 @@ type Person struct {
 
 func personOf(p itip.Party) Person {
 	return Person{Email: p.Address, Name: p.Name, UserType: p.UserType, Status: strings.ToLower(p.Status), Role: strings.ToLower(p.Role)}
+}
+
+var schedulingStatusCode = regexp.MustCompile(`^[0-9]+[.][0-9]+([.][0-9]+)?$`)
+
+// addGuestSchedulingStatuses reads only calendar server scheduling results.
+// Some servers encode a list as one quoted parameter, others as separate values.
+func addGuestSchedulingStatuses(item *ical.Component, acct *schedulingAccount, attendees []Person) {
+	statuses := make(map[string][]string)
+	for _, prop := range item.Props[ical.PropAttendee] {
+		agent := prop.Params.Get("SCHEDULE-AGENT")
+		address := itip.Address(prop.Value)
+		if address == "" || acct.owns(address) || (agent != "" && !strings.EqualFold(agent, "SERVER")) {
+			continue
+		}
+		for _, list := range prop.Params.Values("SCHEDULE-STATUS") {
+			for _, raw := range strings.Split(list, ",") {
+				code := strings.TrimSpace(raw)
+				if schedulingStatusCode.MatchString(code) && !slices.Contains(statuses[address], code) {
+					statuses[address] = append(statuses[address], code)
+				}
+			}
+		}
+	}
+	for i := range attendees {
+		attendees[i].SchedulingStatuses = statuses[attendees[i].Email]
+	}
 }
 
 // The answers the API takes, and the statuses they are.
@@ -361,9 +392,9 @@ type letter struct {
 	cal *ical.Calendar
 }
 
-// deliver emails scheduling messages as the user, one submission each, so a
-// retry after a failure repeats only the message that failed. On a server
-// that schedules on its own it sends nothing: see the top of this file.
+// deliver submits each scheduling message as the user and counts the
+// submissions the mail server accepted. On a server that schedules on its
+// own it sends nothing: see the top of this file.
 func (p *plugin) deliver(ctx *alps.Context, acct *schedulingAccount, from string, lang string, letters []letter) (sent int, err error) {
 	if acct.server {
 		return 0, nil

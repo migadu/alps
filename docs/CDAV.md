@@ -355,6 +355,10 @@ The user's own addresses are their address (the sign-in address, or a bare sign-
 
 A meeting's preview shows the guests' responses. Organizers also see the response beside each saved guest when editing the meeting.
 
+On an auto-scheduling server, an organizer’s event preview also shows the **Calendar scheduling status** codes reported for each guest. The codes can describe the server’s scheduling attempt or the guest’s iTIP reply. For example, `5.1` can indicate a scheduling delivery failure or a reply that reports an unavailable service. The code alone leaves the outcome of the original submission ambiguous, so a reliable per-guest retry needs more information from the server. [RFC 6638 §4.2](https://www.rfc-editor.org/rfc/rfc6638.html#section-4.2) · [RFC 6638 §7.3](https://www.rfc-editor.org/rfc/rfc6638.html#section-7.3) · [RFC 5546 §3.6.30](https://www.rfc-editor.org/rfc/rfc5546.html#section-3.6.30)
+
+When ALPS sends email for an event change, the result reports whether the SMTP server accepted the submission, including when only some submissions were confirmed. Subsequent delivery is handled by the mail system. [RFC 5321 §6.1](https://www.rfc-editor.org/rfc/rfc5321.html#section-6.1)
+
 A meeting can have at most 200 guests. Removing an event that has ended notifies nobody, and neither does a change to one that leaves it in the past; a change that moves it to a time still to come is sent as usual. An invitation to an event that has ended cannot be answered.
 
 The event preview offers **Join meeting** for the first attendee-facing HTTP or HTTPS `CONFERENCE` link. An HTTP or HTTPS `URL` for the event appears separately as **Event link**. The organizer can add a meeting link or edit the one shown. Clearing it removes that conference entry, so the next supported link can appear. Other conference entries and the event URL stay with the event.

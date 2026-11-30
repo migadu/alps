@@ -367,6 +367,15 @@ export default {
     }
   },
   invitations: {
+    schedulingStatus: "行事曆排程狀態",
+    schedulePending: "等待中",
+    scheduleSent: "已寄出",
+    scheduleDelivered: "回報已送達",
+    scheduleProcessed: "已處理",
+    scheduleError: "排程錯誤",
+    mailSubmissionAccepted: "郵件伺服器已接受行事曆郵件的送出請求。",
+    mailSubmissionUnconfirmed: "行事曆已變更。無法確認郵件伺服器是否接受送出請求。",
+    mailSubmissionPartial: "行事曆已變更。郵件伺服器已接受部分送出請求。其餘尚未確認。",
     kinds: {
       invitation: '邀請',
       updated: '已更新的邀請',
