@@ -13,7 +13,9 @@ does not send, a page that logs an error and renders nothing, a flow that only b
 IMAP server, a real SMTP submission and a real browser are all involved. Every test fails on any
 console error or uncaught exception on its page, not only on its own assertions.
 
-The repository has no CI configuration, so these tests run only when someone runs them locally.
+The [Build workflow](../.github/workflows/build.yml) runs the Go tests, the frontend unit tests and
+the typecheck of the browser specs on every pull request and push to `main`. The browser tests need
+sora and PostgreSQL, so they run only when someone runs them locally.
 `make test-all` runs the three tiers in turn: `make test`, `make test-frontend` and `make test-e2e`.
 `make test-frontend` and `make test-e2e` first run `npm ci` in `frontend` when `frontend/node_modules`
 is missing, and `make test-e2e E2E_ARGS=e2e/reading.spec.ts` passes its arguments to `scripts/e2e.sh`.

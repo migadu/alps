@@ -40,7 +40,10 @@ make build                                  # build/alps
 
 ## Checks
 
-There is no CI. Run what your change touches before you open a PR:
+CI ([`.github/workflows/build.yml`](.github/workflows/build.yml)) runs on every pull request and
+push to `main`: it builds the frontend and the server on Linux and Windows, fails when
+`frontend/dist` does not match the source, and runs every check below except the browser tests.
+Run what your change touches before you open a PR:
 
 ```sh
 go fmt ./... && go vet ./...
