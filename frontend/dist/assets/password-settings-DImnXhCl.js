@@ -1,4 +1,4 @@
-import{i as e}from"./fetch-utils-NR0_fxJX.js";import{S as t,_ as n,b as r,f as i,p as a,u as o}from"./lit-C1JpwTAY.js";import{a as s,t as c}from"./alps-button-nvyR0kz5.js";import"./index-yOr4GPjl.js";var l=class extends n{constructor(...e){super(...e),this.passwordForm={old:``,new:``,confirm:``},this.isSubmitting=!1}static{this.styles=t`
+import{i as e}from"./fetch-utils-NR0_fxJX.js";import{S as t,_ as n,b as r,f as i,p as a,u as o}from"./lit-C1JpwTAY.js";import{a as s,t as c}from"./alps-button-nvyR0kz5.js";import"./index-gym-nN09.js";var l=class extends n{constructor(...e){super(...e),this.passwordForm={old:``,new:``,confirm:``},this.isSubmitting=!1}static{this.styles=t`
 		input[type="password"] {
 			width: 100%;
 			box-sizing: border-box;
