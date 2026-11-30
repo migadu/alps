@@ -79,6 +79,8 @@ export default {
     deleteCalendar: 'Takvimi Sil',
     deleteCalendarConfirm: '"{name}" takvimini silmek istediğinize emin misiniz?',
     calendarName: 'Takvim Adı',
+    shortcutHint: "Tek karakterli kısayolları devre dışı bırakmak için bu seçeneği kapatın. Bu listeyi hesap menüsünden her zaman açabilirsiniz.",
+    focusSearch: "Takvim arama alanına git",
     searchResults: 'Arama Sonuçları',
     noResults: 'Aramanızla eşleşen etkinlik bulunamadı.',
     day: 'Gün',

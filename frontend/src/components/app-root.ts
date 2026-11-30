@@ -38,7 +38,7 @@ import { setLoginNotice } from '../utils/login-notice';
 import { signedOutOnPurpose } from '../utils/signed-out';
 import { applyUpdate, registerBusyProbe, reloadForMissingPage, reloadMissingPageWhenIdle, UPDATE_AVAILABLE_EVENT } from '../services/app-update';
 import { Logger } from '../utils/logger';
-import { isSettingsHash, settingsCategoryOf, settingsHash } from '../utils/routes';
+import { isSettingsHash, matchesTabRoute, settingsCategoryOf, settingsHash } from '../utils/routes';
 import { BACKGROUND_CHANGED_EVENT, ensurePageEntry, nextSettingsEntry, pageEntryId, settingsEntry, stampSettingsEntry, type SettingsEntry } from '../utils/settings-history';
 import { endBoot } from '../utils/boot-splash';
 import { anyEditKept } from '../utils/kept-edits';
@@ -1036,7 +1036,10 @@ export class AppRoot extends LitElement {
       <div class="route-view ${behind ? 'behind-window' : ''}" ?inert=${behind}>${view}</div>
       ${settings}
       ${this.shortcutsOpen ? html`
-        <keyboard-shortcuts-dialog @cancel=${() => { this.shortcutsOpen = false; }}></keyboard-shortcuts-dialog>
+        <keyboard-shortcuts-dialog
+          .calendar=${matchesTabRoute(window.location.hash, 'calendar')}
+          @cancel=${() => { this.shortcutsOpen = false; }}
+        ></keyboard-shortcuts-dialog>
       ` : nothing}
 
       <!-- Keyed by composer: a window's element is that composer's for its

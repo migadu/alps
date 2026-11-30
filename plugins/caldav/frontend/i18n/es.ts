@@ -29,6 +29,8 @@ export default {
         deleteCalendar: 'Eliminar calendario',
         deleteCalendarConfirm: '¿Seguro que quieres eliminar el calendario "{name}"?',
         calendarName: 'Nombre del calendario',
+        shortcutHint: "Desactiva esta opción para deshabilitar los atajos de un solo carácter. Siempre puedes abrir esta lista desde el menú de la cuenta.",
+        focusSearch: "Ir a la búsqueda del calendario",
         searchResults: 'Resultados de búsqueda',
         noResults: 'No se encontraron eventos coincidentes.',
         day: 'Día',

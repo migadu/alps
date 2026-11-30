@@ -13,6 +13,7 @@ import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../
 import '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar-strip';
 import { sectionHeadingStyles } from '../../../frontend/src/components/alps-sidebar-heading';
+import type { AppHeader } from '../../../frontend/src/components/app-header';
 import '../../../frontend/src/components/alps-toggle';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-toolbar';
@@ -35,10 +36,11 @@ import '../../../frontend/src/components/ui-confirm';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import '../../../frontend/src/components/alps-popup';
 import { renderIcon } from '../../../frontend/src/utils/ui';
-import { isSettingsHash } from '../../../frontend/src/utils/routes';
+import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
 import { popupStyles } from '../../../frontend/src/components/alps-popup';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
 
 type EditableCalendarProperty = 'description' | 'color';
 const VIEW_MODES = [...CALENDAR_VIEW_CHOICES, 'agenda'] as const;
@@ -524,6 +526,7 @@ export class CalendarPage extends LitElement {
         }
         window.addEventListener('resize', this.handleResize);
         window.addEventListener('hashchange', this.handleHashChange);
+        document.addEventListener('keydown', this.handleShortcut);
         if (this.settingsStore) {
             this._lastWeekStart = this.getFirstDayOfWeek();
             this.settingsStore.addEventListener('change', this._handleSettingsChange);
@@ -537,6 +540,7 @@ export class CalendarPage extends LitElement {
         super.disconnectedCallback();
         window.removeEventListener('resize', this.handleResize);
         window.removeEventListener('hashchange', this.handleHashChange);
+        document.removeEventListener('keydown', this.handleShortcut);
         if (this.settingsStore) {
             this.settingsStore.removeEventListener('change', this._handleSettingsChange);
         }
@@ -791,6 +795,32 @@ export class CalendarPage extends LitElement {
         if (!this.loading) {
             this.isSpinning = false;
         }
+    };
+
+    private handleShortcut = (e: KeyboardEvent) => {
+        if (!matchesTabRoute(window.location.hash, 'calendar') || !characterShortcutAllowed(e)) return;
+        if (e.shiftKey && e.key !== '/') return;
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            if (e.composedPath().some(node => node instanceof HTMLElement && node.tabIndex >= 0)) return;
+            const forward = getComputedStyle(this).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+            e.preventDefault();
+            this.changeDate(e.key === forward ? 1 : -1);
+            return;
+        }
+        if (this.settingsStore?.getState().keyboardShortcuts === false) return;
+        const view = CALENDAR_VIEW_SHORTCUTS.find(([key]) => key === e.key)?.[1];
+        if (view) {
+            this.setViewMode(view);
+        } else if (e.key === 't') {
+            this.goToToday();
+        } else if (e.key === 'c') {
+            this.openCreateModal();
+        } else if (e.key === '/') {
+            this.renderRoot.querySelector<AppHeader>('app-header')?.focusSearch();
+        } else {
+            return;
+        }
+        e.preventDefault();
     };
 
     private changeDate(offset: number, forceMode?: string) {

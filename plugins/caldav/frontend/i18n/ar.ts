@@ -79,6 +79,8 @@ export default {
     deleteCalendar: 'حذف التقويم',
     deleteCalendarConfirm: 'هل أنت متأكد من حذف التقويم «{name}»؟',
     calendarName: 'اسم التقويم',
+    shortcutHint: "أوقف هذا الخيار لتعطيل اختصارات الأحرف. يمكنك دائماً فتح هذه القائمة من قائمة الحساب.",
+    focusSearch: "البحث في التقويم",
     searchResults: 'نتائج البحث',
     noResults: 'لم يُعثَر على أحداث تطابق بحثك.',
     day: 'يوم',

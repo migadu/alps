@@ -79,6 +79,8 @@ export default {
     deleteCalendar: 'Hapus Kalender',
     deleteCalendarConfirm: 'Yakin ingin menghapus kalender "{name}"?',
     calendarName: 'Nama Kalender',
+    shortcutHint: "Matikan pengaturan ini untuk menonaktifkan pintasan satu karakter. Daftar ini selalu tersedia di menu akun.",
+    focusSearch: "Buka kolom pencarian kalender",
     searchResults: 'Hasil Pencarian',
     noResults: 'Tidak ada acara yang cocok dengan pencarian Anda.',
     day: 'Hari',

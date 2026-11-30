@@ -28,6 +28,10 @@ export class AppHeader extends LitElement {
   @consume({ context: i18nContext })
   i18nStore!: I18nStore;
 
+  focusSearch() {
+    this.renderRoot.querySelector<HTMLElement>('alps-input[slot="center"]')?.focus();
+  }
+
   connectedCallback() {
     super.connectedCallback();
     this.updateComplete.then(() => {

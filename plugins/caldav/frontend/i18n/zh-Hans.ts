@@ -29,6 +29,8 @@ export default {
         deleteCalendar: '删除日历',
         deleteCalendarConfirm: '确定要删除日历 “{name}” 吗？',
         calendarName: '日历名称',
+        shortcutHint: "关闭此选项可停用单字符快捷键。你随时可以从账户菜单打开此列表。",
+        focusSearch: "将焦点移至日历搜索框",
         searchResults: '搜索结果',
         noResults: '未找到符合搜索条件的活动。',
         day: '日',

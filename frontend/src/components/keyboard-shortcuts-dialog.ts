@@ -1,14 +1,16 @@
 import { LitElement, html, css } from 'lit';
-import { customElement } from 'lit/decorators.js';
+import { customElement, property } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { settingsContext, SettingsStore } from '../store/settings-store';
 import { modalButtonStyles, UIModal } from './ui-modal';
 import { motionStyles } from '../utils/motion';
+import { CALENDAR_VIEW_SHORTCUTS } from '../utils/keyboard-shortcuts';
 import './ui-modal';
 
 @customElement('keyboard-shortcuts-dialog')
 export class KeyboardShortcutsDialog extends LitElement {
+  @property({ type: Boolean }) calendar = false;
   @consume({ context: i18nContext }) i18nStore!: I18nStore;
   @consume({ context: settingsContext }) settingsStore!: SettingsStore;
 
@@ -48,6 +50,7 @@ export class KeyboardShortcutsDialog extends LitElement {
 
   render() {
     const t = (key: string) => this.i18nStore?.t(key);
+    const rtl = this.i18nStore?.getDirection() === 'rtl';
     return html`
       <ui-modal heading=${t('shortcuts.title')} .dismissible=${true} width="560px" @cancel=${this.close}>
         <label for="enabled"><input id="enabled" type="checkbox" autofocus
@@ -55,21 +58,36 @@ export class KeyboardShortcutsDialog extends LitElement {
           .checked=${this.settingsStore?.getState().keyboardShortcuts !== false}
           @change=${(e: Event) => { void this.settingsStore.updateSettings({ keyboardShortcuts: (e.target as HTMLInputElement).checked }); }}
         >${t('shortcuts.enabled')}</label>
-        <p id="enabled-hint" class="hint">${t('shortcuts.enabledHint')}</p>
+        <p id="enabled-hint" class="hint">${t(this.calendar ? 'calendar.shortcutHint' : 'shortcuts.enabledHint')}</p>
         <dl><dt><kbd>?</kbd></dt><dd>${t('shortcuts.title')}</dd></dl>
-        <h4>${t('shortcuts.mail')}</h4>
-        <p>${t('shortcuts.context')}</p>
-        <dl>
-          <dt><kbd>q</kbd></dt><dd>${t('messageReader.markRead')}</dd>
-          <dt><kbd>z</kbd></dt><dd>${t('messageReader.archive')}</dd>
-        </dl>
-        <h4>${t('shortcuts.navigation')}</h4>
-        <dl>
-          <dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd>${t('shortcuts.move')}</dd>
-          <dt><kbd>${t('shortcuts.enter')}</kbd></dt><dd>${t('shortcuts.open')}</dd>
-          <dt><kbd>${t('shortcuts.space')}</kbd></dt><dd>${t('shortcuts.select')}</dd>
-          <dt><kbd>${t('shortcuts.escape')}</kbd></dt><dd>${t('shortcuts.dismiss')}</dd>
-        </dl>
+        ${this.calendar ? html`
+          <h4>${t('calendar.title')}</h4>
+          <dl>
+            ${CALENDAR_VIEW_SHORTCUTS.map(([key, view]) => html`
+              <dt><kbd>${key}</kbd></dt><dd>${t(`calendar.${view}`)}</dd>
+            `)}
+            <dt><kbd>t</kbd></dt><dd>${t('calendar.today')}</dd>
+            <dt><kbd>c</kbd></dt><dd>${t('calendar.addEvent')}</dd>
+            <dt><kbd>/</kbd></dt><dd>${t('calendar.focusSearch')}</dd>
+            <dt><kbd>${rtl ? '→' : '←'}</kbd></dt><dd>${t('general.previous')}</dd>
+            <dt><kbd>${rtl ? '←' : '→'}</kbd></dt><dd>${t('general.next')}</dd>
+            <dt><kbd>${t('shortcuts.escape')}</kbd></dt><dd>${t('shortcuts.dismiss')}</dd>
+          </dl>
+        ` : html`
+          <h4>${t('shortcuts.mail')}</h4>
+          <p>${t('shortcuts.context')}</p>
+          <dl>
+            <dt><kbd>q</kbd></dt><dd>${t('messageReader.markRead')}</dd>
+            <dt><kbd>z</kbd></dt><dd>${t('messageReader.archive')}</dd>
+          </dl>
+          <h4>${t('shortcuts.navigation')}</h4>
+          <dl>
+            <dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd>${t('shortcuts.move')}</dd>
+            <dt><kbd>${t('shortcuts.enter')}</kbd></dt><dd>${t('shortcuts.open')}</dd>
+            <dt><kbd>${t('shortcuts.space')}</kbd></dt><dd>${t('shortcuts.select')}</dd>
+            <dt><kbd>${t('shortcuts.escape')}</kbd></dt><dd>${t('shortcuts.dismiss')}</dd>
+          </dl>
+        `}
         <button slot="actions" class="btn-confirm" type="button" @click=${this.close}>${t('general.close')}</button>
       </ui-modal>
     `;

@@ -79,6 +79,8 @@ export default {
     deleteCalendar: 'カレンダーを削除',
     deleteCalendarConfirm: 'カレンダー「{name}」を削除しますか？',
     calendarName: 'カレンダー名',
+    shortcutHint: "オフにすると、1文字のショートカットが無効になります。この一覧はアカウントメニューからいつでも開けます。",
+    focusSearch: "カレンダー検索欄に移動",
     searchResults: '検索結果',
     noResults: '検索条件に一致する予定がありません。',
     day: '日',

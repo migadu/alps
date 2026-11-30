@@ -1,6 +1,14 @@
 import { isComposingKey } from './active-element';
 import { topModal } from './modal-layers';
 
+export const CALENDAR_VIEW_SHORTCUTS = [
+  ['d', 'day'],
+  ['w', 'week'],
+  ['m', 'month'],
+  ['y', 'year'],
+  ['a', 'agenda'],
+] as const;
+
 /** Character commands belong to the page only when no editing surface owns the key. */
 export function characterShortcutAllowed(e: KeyboardEvent): boolean {
   if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || isComposingKey(e) || topModal()) return false;

@@ -79,6 +79,8 @@ export default {
     deleteCalendar: '刪除行事曆',
     deleteCalendarConfirm: '確定要刪除行事曆「{name}」嗎？',
     calendarName: '行事曆名稱',
+    shortcutHint: "關閉此選項可停用單字元快速鍵。你隨時可以從帳戶選單開啟此清單。",
+    focusSearch: "將焦點移至行事曆搜尋框",
     searchResults: '搜尋結果',
     noResults: '沒有符合搜尋條件的行程。',
     day: '日',

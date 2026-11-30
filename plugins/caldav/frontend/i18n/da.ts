@@ -29,6 +29,8 @@ export default {
         deleteCalendar: 'Slet kalender',
         deleteCalendarConfirm: 'Er du sikker på, at du vil slette kalenderen "{name}"?',
         calendarName: 'Kalendernavn',
+        shortcutHint: "Slå indstillingen fra for at deaktivere genveje med tegn. Du kan altid åbne listen fra kontomenuen.",
+        focusSearch: "Søg i kalenderen",
         searchResults: 'Søgeresultater',
         noResults: 'Ingen begivenheder matcher din søgning.',
         day: 'Dag',

@@ -29,6 +29,8 @@ export default {
         deleteCalendar: 'Obriši kalendar',
         deleteCalendarConfirm: 'Da li ste sigurni da želite da obrišete kalendar "{name}"?',
         calendarName: 'Ime kalendara',
+        shortcutHint: "Isključite ovu opciju da biste onemogućili prečice sa jednim znakom. Ovaj spisak uvek možete otvoriti iz menija naloga.",
+        focusSearch: "Pređi na pretragu kalendara",
         searchResults: 'Rezultati pretrage',
         noResults: 'Nije pronađen nijedan događaj.',
         day: 'Dan',
