@@ -609,3 +609,46 @@ describe('calendar keyboard shortcuts', () => {
     expect(window.location.hash).toBe('#/calendar/agenda/2026-09-15');
   });
 });
+
+describe('calendar sidebar ordering', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+    window.location.hash = '';
+  });
+
+  it('reorders a read-only calendar alongside writable calendars without exposing write actions', async () => {
+    const updateSettings = vi.fn().mockResolvedValue(undefined);
+    const store = Object.assign(new EventTarget(), {
+      recordRead: true,
+      state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month', calendarOrder: [] as string[] },
+      getState() { return this.state; },
+      updateSettings,
+    });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [
+        { path: '/dav/work/', name: 'Work', description: '', color: '#2563eb' },
+        { path: '/dav/holidays/', name: 'Holidays', description: '', color: '#16a34a', readOnly: true },
+      ],
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    const saveOrder = vi.spyOn(calendarService as any, 'reorderCalendars').mockResolvedValue({ persisted: false });
+    history.replaceState(null, '', '#/calendar/month/2026-09');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    await waitFor(() => el.calendars.length === 2, 'calendars to load');
+    await el.updateComplete;
+
+    const rows = Array.from(el.shadowRoot.querySelectorAll('.calendar-item:not(.tasks-toggle)')) as HTMLElement[];
+    expect(rows).toHaveLength(2);
+    const readOnlyRow = rows[1];
+    const buttons = Array.from(readOnlyRow.querySelectorAll('button.dropdown-item')) as HTMLButtonElement[];
+    expect(buttons.map(b => b.textContent?.trim())).toEqual(['Move Up', 'Move Down']);
+
+    buttons[0].click();
+    await waitFor(() => updateSettings.mock.calls.length === 1, 'calendarOrder fallback saved');
+    expect(saveOrder).toHaveBeenCalledWith(['/dav/holidays/', '/dav/work/']);
+    expect(updateSettings).toHaveBeenCalledWith({ calendarOrder: ['/dav/holidays/', '/dav/work/'] });
+  });
+});

@@ -8,7 +8,7 @@
 // the server's answers and the read after each agree, or this fails.
 
 import type { Locator, Page } from "@playwright/test";
-import { expect, login, readCalendarObject, resetDav, seedCalendarObject, seedEvent, test } from "./fixtures";
+import { expect, login, readCalendarObject, resetDav, resetSettings, seedCalendarObject, seedEvent, test } from "./fixtures";
 
 const run = Date.now();
 
@@ -30,6 +30,50 @@ async function fromMenu(row: Locator, entry: string): Promise<void> {
   await row.getByRole("button", { name: "More options" }).click();
   await row.locator("button.dropdown-item").filter({ hasText: entry }).click();
 }
+
+test("the order on a server without calendar-order survives reload and can be changed with the keyboard", async ({ page }) => {
+  const name = `E2E Order ${run}`;
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+  const rows = page.locator("calendar-page .calendars-list .calendar-item:not(.tasks-toggle) .calendar-control");
+  await expect(rows).toHaveText(["Calendar"]);
+
+  await page.locator('calendar-page alps-icon-btn[title="Add Calendar"]').click();
+  const prompt = page.locator("calendar-page ui-prompt");
+  await prompt.locator("input").fill(name);
+  await prompt.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(rows).toHaveText(["Calendar", name]);
+
+  try {
+    const row = calendarRow(page, name);
+    const trigger = row.getByRole("button", { name: "More options" });
+    await row.getByRole("checkbox").press("Tab");
+    await expect(trigger).toBeFocused();
+    await trigger.press("Enter");
+    const moveUp = row.getByRole("button", { name: "Move Up" });
+    await expect(moveUp).toBeEnabled();
+    const saved = page.waitForResponse(
+      (res) => res.request().method() === "PUT" && new URL(res.url()).pathname === "/settings" &&
+        Array.isArray(res.request().postDataJSON()?.ui?.calendarOrder),
+    );
+    await moveUp.press("Enter");
+    expect((await saved).status()).toBe(200);
+    await expect(rows).toHaveText([name, "Calendar"]);
+    await expect(trigger).toBeFocused();
+
+    await page.reload();
+    await expect(rows).toHaveText([name, "Calendar"]);
+    const savedAgain = page.waitForResponse(
+      (res) => res.request().method() === "PUT" && new URL(res.url()).pathname === "/settings" &&
+        Array.isArray(res.request().postDataJSON()?.ui?.calendarOrder),
+    );
+    await fromMenu(row, "Move Down");
+    expect((await savedAgain).status()).toBe(200);
+    await expect(rows).toHaveText(["Calendar", name]);
+  } finally {
+    await resetSettings();
+  }
+});
 
 test("a calendar made in the sidebar takes events, and is renamed and deleted", async ({ page }) => {
   const name = `E2E Trips ${run}`;
