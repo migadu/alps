@@ -160,6 +160,11 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 	if err := applyEventEdit(co.Data, &event, start, end, req); err != nil {
 		return err
 	}
+	if req.ConferenceLink != nil {
+		if err := setConferenceLink(event.Props, *req.ConferenceLink); err != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, err)
+		}
+	}
 	return p.saveOccurrence(ctx, client, co)
 }
 

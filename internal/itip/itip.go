@@ -331,7 +331,7 @@ var whenProps = []string{
 }
 
 // And those that say what it is.
-var whatProps = []string{ical.PropSummary, ical.PropLocation, ical.PropDescription, ical.PropStatus}
+var whatProps = []string{ical.PropSummary, ical.PropLocation, ical.PropDescription, ical.PropStatus, ical.PropConference}
 
 // Rescheduled reports whether b happens at another time than a.
 func Rescheduled(a, b *ical.Component) bool {

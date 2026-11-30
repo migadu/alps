@@ -48,6 +48,8 @@ export interface EventData {
     readOnly?: boolean;
     color?: string;
     location?: string;
+    conferenceLink?: string;
+    eventUrl?: string;
     rrule?: string;
     /** The original date or instant of an occurrence, even when moved. */
     recurrenceId?: string;
@@ -85,12 +87,23 @@ export interface SavedEvent {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'seriesMaster'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'seriesMaster' | 'eventUrl'> & {
     /** Whether to tell the guests about the change; unsaid is yes. */
     notify?: boolean;
     /** The language to write those messages in. */
     lang?: string;
 };
+
+/** A meeting action only opens an absolute HTTP(S) URL without credentials. */
+export function meetingWebHref(value?: string): string | undefined {
+    if (!value || !/^https?:\/\//i.test(value)) return undefined;
+    try {
+        const url = new URL(value);
+        return url.hostname && !url.username && !url.password ? url.href : undefined;
+    } catch {
+        return undefined;
+    }
+}
 
 export interface CalendarListing {
     calendars: CalendarData[];

@@ -268,6 +268,8 @@ A meeting's preview shows the guests' responses. Organizers also see the respons
 
 A meeting can have at most 200 guests. Removing an event that has ended notifies nobody, and neither does a change to one that leaves it in the past; a change that moves it to a time still to come is sent as usual. An invitation to an event that has ended cannot be answered.
 
+The event preview offers **Join meeting** for the first attendee-facing HTTP or HTTPS `CONFERENCE` link. An HTTP or HTTPS `URL` for the event appears separately as **Event link**. The organizer can add a meeting link or edit the one shown. Clearing it removes that conference entry, so the next supported link can appear. Other conference entries and the event URL stay with the event.
+
 ### Invitations in Mail
 A message with a calendar part (`text/calendar`, `application/ics` or an `.ics` attachment, up to 1 MiB) gets a banner in the reader. The banner lets the user accept, mark tentative or decline, or apply an update, and lists up to 5 busy events that overlap the invitation. It is served by `GET /calendar/invitation`, `POST /calendar/invitation/respond` and `POST /calendar/invitation/apply`.
 

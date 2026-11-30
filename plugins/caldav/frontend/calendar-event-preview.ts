@@ -5,7 +5,7 @@ import type { EventData } from './calendar-service';
 import '../../../frontend/src/components/alps-icon-btn';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { isAllDayEvent } from './calendar-service';
+import { isAllDayEvent, meetingWebHref } from './calendar-service';
 import { dueOf, type TaskData } from './tasks-service';
 import { statusKey } from './invitation-service';
 import '../../../frontend/src/components/alps-button';
@@ -122,6 +122,16 @@ export class CalendarEventPreview extends LitElement {
             color: var(--text-primary, #111827);
             white-space: pre-wrap;
             line-height: 1.5;
+        }
+
+        .event-links a {
+            color: var(--accent-color, #005a9e);
+            align-self: flex-start;
+            font-size: 13px;
+        }
+
+        .conference-link {
+            font-weight: 600;
         }
 
         .date-primary {
@@ -337,6 +347,8 @@ export class CalendarEventPreview extends LitElement {
 
         const e = this.event;
         const wholeSeriesOnly = e.seriesMaster && !e.canEditOccurrence;
+        const conferenceLink = meetingWebHref(e.conferenceLink);
+        const eventLink = meetingWebHref(e.eventUrl);
         return html`
             <div class="header">
                 <div class="title-container">
@@ -353,6 +365,13 @@ export class CalendarEventPreview extends LitElement {
                 <div class="date-primary">${this.formatEventDate(e)}</div>
                 <div class="date-secondary">${this.formatEventTimeRange(e)}</div>
             </div>
+
+            ${conferenceLink || eventLink ? html`
+                <div class="card event-links">
+                    ${conferenceLink ? html`<a class="conference-link" href=${conferenceLink} target="_blank" rel="noopener noreferrer">${this.i18nStore?.t('calendar.joinMeeting')}</a>` : ''}
+                    ${eventLink && eventLink !== conferenceLink ? html`<a class="event-link" href=${eventLink} target="_blank" rel="noopener noreferrer">${this.i18nStore?.t('calendar.eventLink')}</a>` : ''}
+                </div>
+            ` : ''}
 
             ${this.renderMeeting(e)}
 
