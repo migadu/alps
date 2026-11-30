@@ -695,6 +695,8 @@ func (p *plugin) deleteCalendarResource(ctx *alps.Context, href, etag string, he
 
 func registerRoutes(p *plugin) {
 	p.addRoute(http.MethodGet, "/calendar/calendars/{path}/export", p.exportCalendar)
+	p.addRoute(http.MethodPost, "/calendar/calendars/{path}/import", p.importCalendar)
+
 	p.addRoute(http.MethodGet, "/calendar/calendars", func(ctx *alps.Context) error {
 		c, home, calendars, err := p.clientWithHomeSet(ctx.Request.Context(), ctx.Session)
 		if err != nil {
