@@ -123,6 +123,7 @@ export class AppRoot extends LitElement {
   @state() private composerReady = false;
 
   @state() private toasts: ToastItem[] = [];
+  private toastCallbacks = new Map<number, () => void>();
   @state() private attachmentPreview: { attachments: any[]; mailbox: string; messageUid: string; index: number } | null = null;
   private toastIdCounter = 0;
   @state() private shortcutsOpen = false;
@@ -185,6 +186,9 @@ export class AppRoot extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    if (this.toasts.some(toast => !toast.show)) {
+      this.toasts = this.toasts.filter(toast => toast.show);
+    }
     
     // Initial auth check to prevent loading mailbox components if we are clearly not logged in
     const isLoggedIn = document.cookie.split(';').some(c => c.trim().startsWith('alps_logged_in=1')) ||
@@ -344,6 +348,8 @@ export class AppRoot extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    for (const cancel of this.toastCallbacks.values()) cancel();
+    this.toastCallbacks.clear();
     this.sessionDataGeneration++;
     clearTimeout(this.sessionDataRetry);
     this.composeStore.removeEventListener('change', this._handleComposeChange);
@@ -500,9 +506,11 @@ export class AppRoot extends LitElement {
     this.toasts = [...this.toasts, newToast];
 
     // Trigger animation after render
-    requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
+      this.toastCallbacks.delete(id);
       this.toasts = this.toasts.map(t => t.id === id ? { ...t, show: true } : t);
     });
+    this.toastCallbacks.set(id, () => cancelAnimationFrame(frame));
   };
 
   /**
@@ -534,12 +542,15 @@ export class AppRoot extends LitElement {
   }
 
   private _handleDismissToast(id: number) {
+    this.toastCallbacks.get(id)?.();
     this.toasts = this.toasts.map(t => t.id === id ? { ...t, show: false } : t);
     
     // Wait for the CSS transition (0.3s) before completely removing from DOM
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      this.toastCallbacks.delete(id);
       this.toasts = this.toasts.filter(t => t.id !== id);
     }, 300);
+    this.toastCallbacks.set(id, () => clearTimeout(timer));
   };
 
   private _handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -642,7 +653,6 @@ export class AppRoot extends LitElement {
         if (!customElements.get('alps-floating-composer')) {
           throw new Error('The composer module did not define its window');
         }
-        this.composerReady = true;
       })().catch((err) => {
         this.composerModule = null;
         this.composerFailed = true;
@@ -650,7 +660,9 @@ export class AppRoot extends LitElement {
         throw err;
       });
     }
-    return this.composerModule;
+    return this.composerModule.then(() => {
+      if (this.isConnected) this.composerReady = true;
+    });
   }
 
   /**
@@ -716,7 +728,9 @@ export class AppRoot extends LitElement {
   private _handleComposeChange = () => {
     const composers = this.composeStore.getState().activeComposers;
     if (composers.length > 0) {
-      this.ensureComposerLoaded().catch(() => this._composerUnavailable());
+      this.ensureComposerLoaded().catch(() => {
+        if (this.isConnected) this._composerUnavailable();
+      });
     } else {
       reloadMissingPageWhenIdle();
     }
