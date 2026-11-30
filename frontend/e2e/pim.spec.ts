@@ -72,7 +72,7 @@ test("a seeded event appears in the calendar", async ({ page }) => {
   await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toBeVisible({ timeout: 15_000 });
 });
 
-test("a recurring series renders each of its occurrences", async ({ page }) => {
+test("a recurring series renders each occurrence and names whole-series actions", async ({ page }) => {
   // The DAV server answers a time-range query with the series' master alone.
   // ALPS expands that object into the occurrences it sends to the page.
   const summary = `E2E Weekly ${run}`;
@@ -91,6 +91,26 @@ test("a recurring series renders each of its occurrences", async ({ page }) => {
   // chip also carries a (closed) preview naming the event.
   const chips = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await expect(chips.first()).toBeVisible({ timeout: 15_000 });
+  await expect(chips).toHaveCount(4);
+
+  await chips.nth(1).click();
+  const edit = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true });
+  await expect(edit).toHaveAttribute("title", "Edit entire series");
+  await edit.click();
+  const editor = page.locator("calendar-event-modal");
+  const editDialog = editor.getByRole("dialog", { name: "Edit entire series" });
+  await expect(editDialog).toBeVisible();
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(editDialog).not.toBeVisible();
+
+  await chips.nth(1).click();
+  const remove = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.delete-btn").filter({ visible: true });
+  await expect(remove).toHaveAttribute("title", "Delete entire series");
+  await remove.click();
+  const confirm = page.locator("calendar-page ui-confirm");
+  await expect(confirm.getByRole("dialog", { name: "Delete entire series" })).toBeVisible();
+  await expect(confirm).toContainText("Delete every occurrence of this recurring event?");
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(chips).toHaveCount(4);
 });
 
