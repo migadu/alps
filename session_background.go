@@ -359,15 +359,16 @@ func ownUse(p provider.MailProvider) provider.MailProvider {
 // for that operation to return: the session goes on with the connection it
 // holds rather than sign the user out, and holds no more than its two
 // meanwhile. It returns nil when the session has no background connection or
-// the operation loses it, and ctx's error when ctx is done first, with the
-// connection when it was handed over just then. The caller holds
-// providerLocker.
+// the operation loses it, and ctx's error when the wait is abandoned, with
+// the connection when it was handed over just then. Work finishing a
+// send gets the usual abandonment grace period after cancellation to
+// let the background operation return. The caller holds providerLocker.
 //
 // It does not wait for jobs, which is taken before providerLocker (see
 // UpdatePassword), and so does not wait behind the background operations
 // still to start either: the operation running hands the connection over as
 // it returns (see doneWithBackground).
-func (s *Session) reclaimBackground(ctx context.Context) (provider.MailProvider, error) {
+func (s *Session) reclaimBackground(ctx context.Context, finishMail bool) (provider.MailProvider, error) {
 	bg := &s.background
 	bg.mu.Lock()
 	if bg.p == nil || bg.ended {
@@ -392,6 +393,15 @@ func (s *Session) reclaimBackground(ctx context.Context) (provider.MailProvider,
 	case p := <-claim:
 		return p, nil
 	case <-ctx.Done():
+	}
+	if finishMail {
+		wait := time.NewTimer(s.manager.abandonedWait)
+		defer wait.Stop()
+		select {
+		case p := <-claim:
+			return p, nil
+		case <-wait.C:
+		}
 	}
 	bg.mu.Lock()
 	if bg.claim == claim {

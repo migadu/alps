@@ -27,6 +27,9 @@ func TestMailAfterTeardownDoesNotRetainAConnection(t *testing.T) {
 				t.Run(name, func(t *testing.T) {
 					c := &mailConnections{}
 					s := newBackgroundSession(t, c)
+					// This tests teardown, rather than the abandonment
+					// deadline. Give the worker the production grace period.
+					s.manager.abandonedWait = abandonedOperationWait
 					resume, done := make(chan struct{}), make(chan error, 1)
 					calls := 0
 					go func(held *Session) {

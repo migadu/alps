@@ -13,6 +13,8 @@ When a user signs in, ALPS creates a **Session** object in memory.
 3. **The Session Cookie**: ALPS issues an `alps_session` HTTP-only cookie to the user's browser. This cookie contains a unique, random token that maps the browser to the in-memory Session object on the server.
 4. **Caching**: Each Session has its own cache for message lists, flags and message structure. It is not shared with other sessions.
 
+When SMTP has accepted a message, ALPS can finish filing it in IMAP after the browser request ends. If the server refuses another connection at its per-account limit, ALPS gives an in-use background connection up to the same ten-second cancellation grace period to become available.
+
 ### Cookies
 
 | Cookie | Holds | Read by the page | Lifetime |
