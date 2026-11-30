@@ -1,4 +1,4 @@
-import{At as e,Ot as t,_t as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g as l,gt as u,h as d,ht as f,it as p,jt as m,kt as h,lt as g,m as ee,mt as _,nt as te,o as ne,ot as v,pt as y,rt as b,s as x,st as re,tt as ie,ut as ae,xt as oe}from"./index-BiVProce.js";import{S,_ as C,a as se,b as w,c as ce,d as T,f as E,p as D,u as O,v as k}from"./lit-C1JpwTAY.js";import{a as A,n as j,t as M,x as N}from"./alps-button-CjFQi2p9.js";import{a as le,b as ue,g as P,i as de,l as F,t as fe}from"./settings-store-CIrnAAEr.js";import{c as I,o as L}from"./fetch-utils-s1aHl0sv.js";import{t as pe}from"./ui-confirm-CIyVYS3K.js";import"./alps-input-d0iDVcmT.js";import"./alps-address-input-sn9hJwol.js";import"./task-modal-SF-MbiFu.js";import{t as me}from"./alps-popup-Co5tsf0L.js";import"./alps-icon-btn-C_4nSQKS.js";var he=0,R=class extends C{constructor(...e){super(...e),this.options=[],this.value=``,this.label=``,this.name=`alps-toggle-${++he}`}static{this.styles=[j,S`
+import{At as e,Ot as t,_t as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g as l,gt as u,h as d,ht as f,it as p,jt as m,kt as h,lt as g,m as ee,mt as _,nt as te,o as ne,ot as v,pt as y,rt as b,s as x,st as re,tt as ie,ut as ae,xt as oe}from"./index-DHXRYIPY.js";import{S,_ as C,a as se,b as w,c as ce,d as T,f as E,p as D,u as O,v as k}from"./lit-C1JpwTAY.js";import{a as A,n as j,t as M,x as N}from"./alps-button-CjFQi2p9.js";import{a as le,b as ue,g as P,i as de,l as F,t as fe}from"./settings-store-CIrnAAEr.js";import{c as I,o as L}from"./fetch-utils-s1aHl0sv.js";import{t as pe}from"./ui-confirm-CIyVYS3K.js";import"./alps-input-d0iDVcmT.js";import"./alps-address-input-sn9hJwol.js";import"./task-modal-DwggtfoI.js";import{t as me}from"./alps-popup-Co5tsf0L.js";import"./alps-icon-btn-C_4nSQKS.js";var he=0,R=class extends C{constructor(...e){super(...e),this.options=[],this.value=``,this.label=``,this.name=`alps-toggle-${++he}`}static{this.styles=[j,S`
     :host {
       display: inline-flex;
     }
@@ -1134,8 +1134,35 @@ import{At as e,Ot as t,_t as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
             opacity: 0.7;
         }
 
+        .month-cell-header {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+            gap: 2px;
+        }
+
+        .more-events {
+            min-inline-size: 0;
+            min-block-size: 24px;
+            padding-inline: 4px;
+            border: 0;
+            background: transparent;
+            color: var(--text-secondary, #4b5563);
+            font: inherit;
+            font-size: 11px;
+            text-align: start;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+        }
+
+        .more-events:is(:hover, :focus-visible) {
+            text-decoration: underline;
+        }
+
         .date-number {
-            align-self: flex-end;
+            margin-inline-start: auto;
             font-size: 13px;
             font-weight: 500;
             margin-bottom: 4px;
@@ -1198,7 +1225,7 @@ import{At as e,Ot as t,_t as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
         .event-chip.all-day {
             background-color: #f59e0b;
         }
-    `}getMonthGrid(){let e=this.date.getFullYear(),t=this.date.getMonth(),n=this.getFirstDayOfWeek(),r=(new Date(e,t,1).getDay()-n+7)%7,i=1-r,a=new Date(e,t+1,0).getDate(),o=Math.ceil((a+r)/7)*7,s=[];for(let n=0;n<o;n++)s.push(new Date(e,t,i+n));return s}getEventsForDate(e,t){return this.events?this.events.filter(n=>{let r=v(n);if(t!==r)return!1;let i=new Date(e);i.setHours(0,0,0,0);let a=new Date(e);if(a.setHours(23,59,59,999),r){let e=n.start.split(`T`)[0],t=n.end.split(`T`)[0],r=new Date(e+`T00:00:00`),a=new Date(t+`T00:00:00`);return r<=i&&a>i}{let e=new Date(n.start),t=new Date(n.end);return t.getTime()===i.getTime()&&e.getTime()<t.getTime()?!1:e<=a&&t>=i}}):[]}handleCellClick(e){this.dispatchEvent(new CustomEvent(`create-event`,{detail:{date:e,allDay:!0},bubbles:!0,composed:!0}))}render(){let e=this.getMonthGrid(),t=this.getFirstDayOfWeek(),n=Array.from({length:7},(e,n)=>{let r=(t+n)%7;return this.i18nStore?.t(`calendar.daysShort.${r}`)}),r=new Date;return r.setHours(0,0,0,0),w`
+    `}getMonthGrid(){let e=this.date.getFullYear(),t=this.date.getMonth(),n=this.getFirstDayOfWeek(),r=(new Date(e,t,1).getDay()-n+7)%7,i=1-r,a=new Date(e,t+1,0).getDate(),o=Math.ceil((a+r)/7)*7,s=[];for(let n=0;n<o;n++)s.push(new Date(e,t,i+n));return s}getEventsForDate(e,t){return this.events?this.events.filter(n=>{let r=v(n);if(t!==r)return!1;let i=new Date(e);i.setHours(0,0,0,0);let a=new Date(e);if(a.setHours(23,59,59,999),r){let e=n.start.split(`T`)[0],t=n.end.split(`T`)[0],r=new Date(e+`T00:00:00`),a=new Date(t+`T00:00:00`);return r<=i&&a>i}{let e=new Date(n.start),t=new Date(n.end);return t.getTime()===i.getTime()&&e.getTime()<t.getTime()?!1:e<=a&&t>=i}}):[]}handleCellClick(e){this.dispatchEvent(new CustomEvent(`create-event`,{detail:{date:e,allDay:!0},bubbles:!0,composed:!0}))}showDayEvents(e,t){e.stopPropagation(),this.dispatchEvent(new CustomEvent(`show-day-events`,{detail:{date:t},bubbles:!0,composed:!0}))}render(){let e=this.getMonthGrid(),t=this.getFirstDayOfWeek(),n=Array.from({length:7},(e,n)=>{let r=(t+n)%7;return this.i18nStore?.t(`calendar.daysShort.${r}`)}),r=new Date;return r.setHours(0,0,0,0),w`
             <div class="month-view">
                 <div class="month-header">
                     <div class="week-number-header" aria-hidden="true"></div>
@@ -1210,7 +1237,14 @@ import{At as e,Ot as t,_t as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
                                 <calendar-week-number .value=${f(e)} .i18nStore=${this.i18nStore}></calendar-week-number>
                             `:k}
                             <div class="month-cell ${n?`other-month`:``}" @click=${()=>this.handleCellClick(e)} style="cursor: pointer;">
-                                <div class="date-number ${i?`today`:``}">${e.getDate()}</div>
+                                <div class="month-cell-header">
+                                    ${a.length>4?w`
+                                        <button type="button" class="more-events" @click=${t=>this.showDayEvents(t,e)}>
+                                            ${this.i18nStore?.t(`calendar.moreEvents`,{count:a.length-4})}
+                                        </button>
+                                    `:``}
+                                    <div class="date-number ${i?`today`:``}">${e.getDate()}</div>
+                                </div>
                                 ${a.slice(0,4).map(e=>w`
                                     <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${e=>e.stopPropagation()}>
                                         <div slot="trigger"
@@ -1222,7 +1256,6 @@ import{At as e,Ot as t,_t as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
                                         <calendar-event-preview .event=${e}></calendar-event-preview>
                                     </alps-popup>
                                 `)}
-                                ${a.length>4?w`<div style="font-size: 11px; color: var(--text-muted); padding-inline-start: 4px;">${this.i18nStore?.t(`calendar.moreEvents`,{count:a.length-4})}</div>`:``}
                             </div>
                         `})}
                 </div>
@@ -2013,6 +2046,7 @@ import{At as e,Ot as t,_t as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
                                 .events=${d}
                                 .weekStart=${this.getFirstDayOfWeek()}
                                 @create-event=${e=>this.openCreateModal(e.detail.date,e.detail.allDay)}
+                                @show-day-events=${e=>this.navigate(`agenda`,e.detail.date)}
                                 @edit-event=${e=>this.openEditModal(e.detail.event)}
                                 @delete-event=${e=>this.askDeleteEvent(e.detail.event)}
                             ></calendar-month-view>

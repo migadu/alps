@@ -1436,6 +1436,7 @@ export class CalendarPage extends LitElement {
                                 .events=${visibleEvents}
                                 .weekStart=${this.getFirstDayOfWeek()}
                                 @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
+                                @show-day-events=${(e: CustomEvent<{ date: Date }>) => this.navigate('agenda', e.detail.date)}
                                 @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
                                 @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
                             ></calendar-month-view>

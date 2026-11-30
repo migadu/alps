@@ -88,8 +88,35 @@ export class CalendarMonthView extends LitElement {
             opacity: 0.7;
         }
 
+        .month-cell-header {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+            gap: 2px;
+        }
+
+        .more-events {
+            min-inline-size: 0;
+            min-block-size: 24px;
+            padding-inline: 4px;
+            border: 0;
+            background: transparent;
+            color: var(--text-secondary, #4b5563);
+            font: inherit;
+            font-size: 11px;
+            text-align: start;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+        }
+
+        .more-events:is(:hover, :focus-visible) {
+            text-decoration: underline;
+        }
+
         .date-number {
-            align-self: flex-end;
+            margin-inline-start: auto;
             font-size: 13px;
             font-weight: 500;
             margin-bottom: 4px;
@@ -217,6 +244,15 @@ export class CalendarMonthView extends LitElement {
         }));
     }
 
+    private showDayEvents(event: MouseEvent, date: Date) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('show-day-events', {
+            detail: { date },
+            bubbles: true,
+            composed: true,
+        }));
+    }
+
 
 
 
@@ -246,7 +282,14 @@ export class CalendarMonthView extends LitElement {
                                 <calendar-week-number .value=${weekNumber(d)} .i18nStore=${this.i18nStore}></calendar-week-number>
                             ` : nothing}
                             <div class="month-cell ${isOtherMonth ? 'other-month' : ''}" @click=${() => this.handleCellClick(d)} style="cursor: pointer;">
-                                <div class="date-number ${isToday ? 'today' : ''}">${d.getDate()}</div>
+                                <div class="month-cell-header">
+                                    ${dayEvents.length > 4 ? html`
+                                        <button type="button" class="more-events" @click=${(event: MouseEvent) => this.showDayEvents(event, d)}>
+                                            ${this.i18nStore?.t('calendar.moreEvents', { count: dayEvents.length - 4 })}
+                                        </button>
+                                    ` : ''}
+                                    <div class="date-number ${isToday ? 'today' : ''}">${d.getDate()}</div>
+                                </div>
                                 ${dayEvents.slice(0, 4).map(e => html`
                                     <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
                                         <div slot="trigger"
@@ -258,7 +301,6 @@ export class CalendarMonthView extends LitElement {
                                         <calendar-event-preview .event=${e}></calendar-event-preview>
                                     </alps-popup>
                                 `)}
-                                ${dayEvents.length > 4 ? html`<div style="font-size: 11px; color: var(--text-muted); padding-inline-start: 4px;">${this.i18nStore?.t('calendar.moreEvents', { count: dayEvents.length - 4 })}</div>` : ''}
                             </div>
                         `;
                     })}
