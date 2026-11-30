@@ -1,6 +1,6 @@
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { renderIcon } from '../../../frontend/src/utils/ui';
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
 import { isAllDayEvent, textOnCalendarColor } from './calendar-service';
@@ -433,6 +433,20 @@ export class CalendarTimeGrid extends LitElement {
     private handleScroll(e: Event) {
         const target = e.target as HTMLElement;
         this.scrolled = target.scrollTop > 0;
+    }
+
+    protected updated(changed: PropertyValues<this>) {
+        if (!changed.has('days') || !this.days.length) return;
+        const previous = changed.get('days');
+        if (previous?.length === this.days.length &&
+            this.days.every((day, i) => day.toDateString() === previous[i].toDateString())) return;
+
+        // The day and week views reuse the same scroll container on navigation.
+        // Position it once per date range, leaving minutes and data refreshes
+        // free to update without moving someone who has scrolled elsewhere.
+        const scroll = this.renderRoot.querySelector<HTMLElement>('.time-grid-scroll');
+        const line = this.renderRoot.querySelector<HTMLElement>('.now-line');
+        if (scroll) scroll.scrollTop = line ? Math.max(0, line.offsetTop - 2 * 48) : 0;
     }
 
     render() {

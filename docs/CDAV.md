@@ -238,6 +238,8 @@ CalDAV and CardDAV have no push connection like IMAP IDLE, so the pages poll. Th
 
 Leaving the page stops its timer, so nothing refreshes calendars, tasks or contacts while the user is in Mail. Coming back to Calendar or Tasks loads fresh data. Contacts reuses its last successful listing when it is newer than the **Check mail interval** (five minutes when no interval is set); an older or failed listing is refreshed on return. Refreshing the same contact list keeps its existing rows usable while the new data loads. The refresh button always requests new data.
 
+Day and Week open near the current time when they include today. Refreshing the same dates keeps the current scroll position.
+
 ### Address Suggestions and Saved Recipients
 With carddav on and a CardDAV server for the account, every To, Cc and Bcc recipient of a sent message is saved to the user's first address book. A recipient whose address is already in it (matched ignoring case) is left alone.
 
