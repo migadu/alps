@@ -14,6 +14,7 @@ import {
   deliver,
   expect,
   login,
+  readCalendarObject,
   readContact,
   removeCalendarObject,
   removeContact,
@@ -72,12 +73,13 @@ test("a seeded event appears in the calendar", async ({ page }) => {
   await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toBeVisible({ timeout: 15_000 });
 });
 
-test("a recurring series renders each occurrence and names whole-series actions", async ({ page }) => {
+test("a personal series can edit and delete one occurrence", async ({ page }) => {
   // The DAV server answers a time-range query with the series' master alone.
   // ALPS expands that object into the occurrences it sends to the page.
   const summary = `E2E Weekly ${run}`;
+  const uid = `e2e-weekly-${run}`;
   await seedEvent({
-    uid: `e2e-weekly-${run}`,
+    uid,
     summary,
     dtstart: "20260601T090000Z",
     dtend: "20260601T093000Z",
@@ -95,23 +97,43 @@ test("a recurring series renders each occurrence and names whole-series actions"
 
   await chips.nth(1).click();
   const edit = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true });
-  await expect(edit).toHaveAttribute("title", "Edit entire series");
+  await expect(edit).toHaveAttribute("title", "Edit Event");
   await edit.click();
+  const chooseScope = page.locator("calendar-page ui-confirm");
+  await chooseScope.getByRole("button", { name: "Edit this occurrence", exact: true }).click();
   const editor = page.locator("calendar-event-modal");
-  const editDialog = editor.getByRole("dialog", { name: "Edit entire series" });
+  const editDialog = editor.getByRole("dialog", { name: "Edit this occurrence" });
   await expect(editDialog).toBeVisible();
-  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  const renamed = `Renamed ${summary}`;
+  await editor.getByLabel("Summary", { exact: true }).fill(renamed);
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editDialog).not.toBeVisible();
+  const changed = page.locator("calendar-month-view .event-chip", { hasText: renamed });
+  await expect(changed).toBeVisible();
+  await expect(chips).toHaveCount(4);
+  const saved = await readCalendarObject(uid);
+  expect(saved).toContain("DTSTART:20260601T090000Z");
+  expect(saved).toMatch(/RECURRENCE-ID(?:;[^:\r\n]+)?:20260608T090000Z/);
 
-  await chips.nth(1).click();
+  await changed.click();
   const remove = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.delete-btn").filter({ visible: true });
-  await expect(remove).toHaveAttribute("title", "Delete entire series");
+  await expect(remove).toHaveAttribute("title", "Delete Event");
   await remove.click();
   const confirm = page.locator("calendar-page ui-confirm");
+  await confirm.getByRole("button", { name: "Delete entire series", exact: true }).click();
   await expect(confirm.getByRole("dialog", { name: "Delete entire series" })).toBeVisible();
   await expect(confirm).toContainText("Delete every occurrence of this recurring event?");
   await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(chips).toHaveCount(4);
+
+  await changed.click();
+  await remove.click();
+  await chooseScope.getByRole("button", { name: "Delete this occurrence", exact: true }).click();
+  await expect(chips).toHaveCount(3);
+  await expect(changed).toHaveCount(0);
+  const afterDelete = await readCalendarObject(uid);
+  expect(afterDelete).toMatch(/EXDATE(?:;[^:\r\n]+)?:20260608T090000Z/);
+  expect(afterDelete).toContain("RRULE:FREQ=WEEKLY;COUNT=4");
 });
 
 test("a seeded contact is listed", async ({ page }) => {

@@ -337,4 +337,60 @@ describe('rendering a recurring event', () => {
     await el.updateComplete;
     expect(shadow(el, 'ui-confirm.delete-meeting').getAttribute('heading')).toBe('Delete entire series');
   });
+
+  it('saves just the later occurrence with its original slot and the listed version', async () => {
+    const editable = { etag: 'v2', canEditOccurrence: true };
+    const { el, month, master, moved } = await laterOccurrencePage({}, editable);
+    const save = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ path: master.path, ok: 'true' });
+    const modal = shadow<any>(el, 'calendar-event-modal');
+    modal.i18nStore = el.i18nStore;
+
+    month.dispatchEvent(new CustomEvent('edit-event', { detail: { event: month.events[0] } }));
+    await el.updateComplete;
+    const scope = shadow<any>(el, 'ui-confirm');
+    expect(scope.confirmText).toBe('Edit this occurrence');
+    expect(scope.secondaryText).toBe('Edit entire series');
+    scope.dispatchEvent(new CustomEvent('confirm'));
+    await el.updateComplete;
+    await modal.updateComplete;
+    expect(shadow<HTMLElement & { heading: string }>(modal, 'ui-modal').heading).toBe('Edit this occurrence');
+    expect(modal.event).toMatchObject(moved);
+    expect(modal.shadowRoot.querySelector('#event-repeat')).toBeNull();
+
+    modal.summary = 'Just this review';
+    await modal.handleSave();
+    expect(save).toHaveBeenCalledWith(master.path, expect.objectContaining({
+      summary: 'Just this review',
+      start: new Date(moved.start).toISOString(),
+      recurrenceId: moved.recurrenceId,
+      etag: editable.etag,
+      rrule: undefined,
+    }));
+  });
+
+  it('offers a scoped delete and waits for another confirmation before deleting the entire series', async () => {
+    const editable = { etag: 'v2', canEditOccurrence: true };
+    const { el, month, master, moved } = await laterOccurrencePage({}, editable);
+    const remove = vi.spyOn(calendarService, 'deleteEvent').mockResolvedValue({ ok: 'true' });
+    const choose = () => month.dispatchEvent(new CustomEvent('delete-event', { detail: { event: month.events[0] } }));
+
+    choose();
+    await el.updateComplete;
+    let scope = shadow<any>(el, 'ui-confirm');
+    expect(scope.confirmText).toBe('Delete this occurrence');
+    scope.dispatchEvent(new CustomEvent('secondary'));
+    await el.updateComplete;
+    expect(shadow<any>(el, 'ui-confirm').heading).toBe('Delete entire series');
+    expect(remove).not.toHaveBeenCalled();
+    shadow(el, 'ui-confirm').dispatchEvent(new CustomEvent('cancel'));
+    await el.updateComplete;
+
+    choose();
+    await el.updateComplete;
+    scope = shadow<any>(el, 'ui-confirm');
+    scope.dispatchEvent(new CustomEvent('confirm'));
+    expect(remove).toHaveBeenCalledWith(master.path, expect.objectContaining({
+      recurrenceId: moved.recurrenceId, etag: editable.etag,
+    }));
+  });
 });
