@@ -623,7 +623,7 @@ class CalendarService {
     }
 
     /** Answers, from the calendar, an invitation it holds; the server mails the organizer unless the calendar server does. */
-    async respondToEvent(event: Pick<EventData, 'path' | 'etag' | 'task'>, status: string, lang?: string, recurrenceId?: string): Promise<SavedInvitation> {
+    async respondToEvent(event: Pick<EventData, 'path' | 'etag'> & { task?: Pick<TaskData, 'path'> }, status: string, lang?: string, recurrenceId?: string): Promise<SavedInvitation> {
         const kind = event.task ? 'tasks' : 'events';
         const response = await fetchWithTimeout(`/calendar/${kind}/${encodePathParam(event.path)}/respond`, {
             method: 'POST',

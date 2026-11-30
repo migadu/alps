@@ -654,7 +654,7 @@ test("creating an invitation reports SMTP acceptance", async ({ page }) => {
   await waitForSent(message => message.recipients.includes(guest) && calendarPart(message.data)?.method === "REQUEST");
 });
 
-test("an emailed invitation offers Accept, and answering it files the event and replies", async ({ page }) => {
+test("the invitation inbox opens the latest email, and answering files the event once", async ({ page }) => {
   // In the future, or alps reads it as over and offers no answers at all.
   const now = new Date();
   const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 15, 14));
@@ -671,6 +671,7 @@ test("an emailed invitation offers Accept, and answering it files the event and 
     "METHOD:REQUEST",
     "BEGIN:VEVENT",
     `UID:${uid}`,
+    "SEQUENCE:2",
     "DTSTAMP:20260101T000000Z",
     `DTSTART:${ymd}T140000Z`,
     `DTEND:${ymd}T150000Z`,
@@ -704,10 +705,20 @@ test("an emailed invitation offers Accept, and answering it files the event and 
     `--${boundary}--`,
     "",
   ].join("\r\n");
+  const superseded = `Superseded ${summary}`;
+  await deliver({ subject: superseded, raw: raw.replaceAll(summary, superseded)
+    .replace(`Message-ID: <${uid}@far.example>`, `Message-ID: <old-${uid}@far.example>`)
+    .replace("SEQUENCE:2", "SEQUENCE:1") });
   await deliver({ subject: summary, raw });
 
   await login(page);
-  await page.locator("alps-message-list").getByText(summary).first().click();
+  await page.goto(`/#/calendar/month/${month}`);
+  await page.getByRole("link", { name: "Invitation inbox" }).click();
+  const inbox = page.locator("calendar-invitations-page");
+  const latest = inbox.getByRole("link", { name: summary, exact: true });
+  await expect(latest).toBeVisible({ timeout: 15_000 });
+  await expect(inbox.getByText(superseded)).toHaveCount(0);
+  await latest.click();
 
   // The banner is the mail↔calendar seam. It never writes the calendar
   // itself: it names the message, and the server reads the invitation from
@@ -731,6 +742,9 @@ test("an emailed invitation offers Accept, and answering it files the event and 
   expect(part.method).toBe("REPLY");
   expect(part.ics).toContain("METHOD:REPLY");
   expect(part.ics).toMatch(new RegExp(`ATTENDEE[^\\r\\n]*PARTSTAT=ACCEPTED[^\\r\\n]*:mailto:${USER.address}`, "i"));
+
+  await page.goBack();
+  await expect(inbox.getByRole("status")).toHaveText("No pending invitations.");
 
   // And the event it filed, read back from the calendar server.
   await page.goto(`/#/calendar/month/${month}`);

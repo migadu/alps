@@ -383,6 +383,13 @@ export default {
     mailSubmissionAccepted: "Posta sunucusu takvim e-postasının gönderimini kabul etti.",
     mailSubmissionUnconfirmed: "Takvim değişti. E-posta gönderimi doğrulanamadı.",
     mailSubmissionPartial: "Takvim değişti. Posta sunucusu bazı gönderimleri kabul etti. Kalanlar doğrulanamadı.",
+    inboxTitle: "Davet gelen kutusu",
+    inboxEmpty: "Bekleyen davet yok.",
+    inboxFailed: "Davet gelen kutusu yüklenemedi.",
+    inboxPartial: "Bazı davetler yüklenemedi.",
+    inboxMailLimited: "E-posta sonuçları, gelen kutusundaki en fazla 100 güncel iletiyi kapsar.",
+    inboxServerItem: "Takvim sunucusundan",
+    inboxChanged: "Bu davet değişti. Yanıtlamadan önce yeniden inceleyin.",
     kinds: {
       invitation: 'Davet',
       updated: 'Güncellenmiş davet',

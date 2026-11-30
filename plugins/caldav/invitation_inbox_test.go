@@ -1,0 +1,165 @@
+package alpscaldav
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/emersion/go-ical"
+	"github.com/migadu/alps/internal/itip"
+)
+
+// The inbox is a projection of pending mail and the authenticated user's
+// scheduling inbox. Opening the list must not act on either source.
+func TestInvitationInboxListsOnlyCurrentPendingMail(t *testing.T) {
+	mails, smtpURL := startMailRecorder(t)
+	h := startHarness(t, harnessOptions{smtp: smtpURL})
+	h.deliver("grace@example.org", "review-old", request)
+	latest := strings.NewReplacer("SEQUENCE:0", "SEQUENCE:2", "Compiler review", "Latest review").Replace(request)
+	latestUID := h.deliver("grace@example.org", "review-latest", latest)
+	stale := strings.NewReplacer("SEQUENCE:0", "SEQUENCE:1", "DTSTAMP:20260914T101500Z", "DTSTAMP:20260915T101500Z").Replace(request)
+	h.deliver("grace@example.org", "review-stale", stale)
+	unrelated := strings.ReplaceAll(request, "review@example.org", "other@example.org")
+	h.deliver("grace@example.org", "cancelled-request", unrelated)
+	h.deliver("grace@example.org", "cancelled-update", withMethod(strings.Replace(unrelated, "SEQUENCE:0", "SEQUENCE:1", 1), "CANCEL"))
+
+	page := readInvitationInbox(t, h)
+	if len(page.Items) != 1 || page.Items[0].MessageUID != latestUID || page.Items[0].Summary != "Latest review" || page.Items[0].Method != "request" {
+		t.Fatalf("expected only the latest request for review: %+v", page.Items)
+	}
+	if len(h.copies()) != 0 || len(mails.messages()) != 0 {
+		t.Fatal("opening the invitation list acted on an item")
+	}
+
+	h.expect(h.do("POST", "/calendar/invitation/respond", invitationRequest{Mailbox: "INBOX", UID: latestUID, Status: "accepted"}), http.StatusOK)
+	if page = readInvitationInbox(t, h); len(page.Items) != 0 || len(mails.messages()) != 1 {
+		t.Fatalf("answering leaves no pending item and sends one reply: %+v, %d replies", page.Items, len(mails.messages()))
+	}
+}
+
+func TestInvitationInboxKeepsPendingRepliesForDifferentGuests(t *testing.T) {
+	h := newHarness(t)
+	const ownedUID = "organized-here@example.org"
+	owned, err := ical.NewDecoder(strings.NewReader(request)).Decode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := itip.Master(owned)
+	item.Props.SetText(ical.PropUID, ownedUID)
+	item.Props.Get(ical.PropOrganizer).Value = "mailto:" + testUser
+	item.Props.Del(ical.PropAttendee)
+	for _, email := range []string{"grace@example.org", "alan@example.org"} {
+		party := ical.NewProp(ical.PropAttendee)
+		party.Value = "mailto:" + email
+		item.Props.Add(party)
+	}
+	h.dav.save(testCalendar+"organized.ics", itip.Stored(owned))
+	for _, email := range []string{"grace@example.org", "alan@example.org"} {
+		reply := strings.NewReplacer(
+			"METHOD:REQUEST", "METHOD:REPLY",
+			"UID:review@example.org", "UID:"+ownedUID,
+			"ORGANIZER;CN=Grace Hopper:mailto:grace@example.org", "ORGANIZER:mailto:"+testUser,
+			"ATTENDEE;CN=Grace Hopper;PARTSTAT=ACCEPTED;RSVP=TRUE:mailto:grace@example.org\n", "",
+			"ATTENDEE;CN=Ada;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ada@example.com", "ATTENDEE;PARTSTAT=ACCEPTED:mailto:"+email,
+		).Replace(request)
+		h.deliver(email, "reply-"+email, reply)
+	}
+	cancelled, err := ical.NewDecoder(strings.NewReader(request)).Decode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.dav.save(testCalendar+"cancelled.ics", itip.Stored(cancelled))
+	h.deliver("grace@example.org", "pending-cancel", withMethod(strings.Replace(request, "SEQUENCE:0", "SEQUENCE:1", 1), "CANCEL"))
+
+	var replies, cancels int
+	for _, row := range readInvitationInbox(t, h).Items {
+		switch row.Method {
+		case "reply":
+			replies++
+		case "cancel":
+			cancels++
+		}
+	}
+	if replies != 2 || cancels != 1 || len(h.dav.ifMatch) != 0 {
+		t.Fatalf("listed %d replies and %d cancellations after %d calendar writes", replies, cancels, len(h.dav.ifMatch))
+	}
+}
+
+func TestInvitationInboxCombinesDAVAndMailWithoutDuplicateActions(t *testing.T) {
+	const inboxPath = "/ada/scheduling/inbox/"
+	const storedPath = testCalendar + "review.ics"
+	server := &davFront{autoSchedule: true, addresses: []string{testUser}}
+	mails, smtpURL := startMailRecorder(t)
+	h := startHarness(t, harnessOptions{smtp: smtpURL, wrap: func(next http.Handler) http.Handler {
+		next = server.wrap(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == "PROPFIND" && r.URL.Path == "/ada/" {
+				data, _ := io.ReadAll(r.Body)
+				if strings.Contains(string(data), "schedule-inbox-URL") {
+					w.Header().Set("Content-Type", "application/xml")
+					w.WriteHeader(http.StatusMultiStatus)
+					fmt.Fprintf(w, `<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:response><D:href>/ada/</D:href><D:propstat><D:prop><C:schedule-inbox-URL><D:href>%s</D:href></C:schedule-inbox-URL></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`, inboxPath)
+					return
+				}
+				r.Body = io.NopCloser(strings.NewReader(string(data)))
+			}
+			if r.Method == "REPORT" && r.URL.Path == inboxPath {
+				w.Header().Set("Content-Type", "application/xml")
+				w.WriteHeader(http.StatusMultiStatus)
+				fmt.Fprintf(w, `<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:response><D:href>%sreview-request.ics</D:href><D:propstat><D:prop><C:calendar-data>%s</C:calendar-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`, inboxPath, xmlEscape(request))
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}})
+	review, err := ical.NewDecoder(strings.NewReader(request)).Decode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	storedVersion := h.dav.save(storedPath, itip.Stored(review))
+	h.deliver("grace@example.org", "review-email-copy", request)
+	otherUID := h.deliver("grace@example.org", "mail-only", strings.ReplaceAll(request, "review@example.org", "other@example.org"))
+
+	page := readInvitationInbox(t, h)
+	if len(page.Items) != 2 {
+		t.Fatalf("wanted one DAV copy and one email item, got %+v", page.Items)
+	}
+	var davItem, mailItem invitationInboxTestItem
+	for _, item := range page.Items {
+		if item.Source == "server" {
+			davItem = item
+		} else {
+			mailItem = item
+		}
+	}
+	if davItem.Copy == nil || davItem.Copy.Path != storedPath || davItem.MessageUID != "" || mailItem.MessageUID != otherUID {
+		t.Fatalf("DAV item %+v, mail item %+v", davItem, mailItem)
+	}
+	if h.dav.get(t, storedPath).ETag != storedVersion || len(mails.messages()) != 0 {
+		t.Fatal("listing wrote to an already processed server event")
+	}
+
+	h.expect(h.do("POST", "/calendar/events/"+pathParam(storedPath)+"/respond", map[string]string{"status": "accepted", "etag": davItem.Copy.ETag}), http.StatusOK)
+	page = readInvitationInbox(t, h)
+	if len(page.Items) != 1 || page.Items[0].MessageUID != otherUID || len(mails.messages()) != 0 {
+		t.Fatalf("DAV RSVP did not settle just the one row without email: %+v", page.Items)
+	}
+}
+
+type invitationInboxTestItem struct {
+	Summary    string
+	Method     string
+	Source     string
+	MessageUID string
+	Copy       *CopyRef
+}
+
+func readInvitationInbox(t *testing.T, h *harness) (page struct{ Items []invitationInboxTestItem }) {
+	t.Helper()
+	r := h.do("GET", "/calendar/invitation-inbox", nil)
+	h.expect(r, http.StatusOK)
+	h.decode(r, &page)
+	return page
+}

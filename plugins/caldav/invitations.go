@@ -101,51 +101,52 @@ func (p *plugin) readInvitation(ctx *alps.Context, mailbox, uid string) (*invita
 		if err != nil {
 			return alps.NewHTTPError(http.StatusBadRequest, err)
 		}
-		meta, err := mp.GetMessageMetadata(mailbox, id)
-		if err != nil {
-			return err
-		}
-		if meta == nil || meta.BodyStructure == nil {
-			return errNoInvitation
-		}
-		for _, partPath := range calendarParts(meta.BodyStructure) {
-			_, entity, err := mp.GetMessagePart(mailbox, id, partPath)
-			if err != nil && len(partPath) == 1 && partPath[0] == 1 && !strings.HasPrefix(meta.BodyStructure.MediaType(), "multipart/") {
-				// The body of a message that is not multipart: IMAP numbers it
-				// part 1, and a provider that reads the file itself takes it as
-				// the message.
-				_, entity, err = mp.GetMessagePart(mailbox, id, nil)
-			}
-			if err != nil || entity == nil {
-				continue
-			}
-			data, err := io.ReadAll(io.LimitReader(entity.Body, maxInvitationBytes+1))
-			if err != nil || len(data) > maxInvitationBytes {
-				continue
-			}
-			cal, err := ical.NewDecoder(bytes.NewReader(data)).Decode()
-			if err != nil || itip.Master(cal) == nil || itip.UID(itip.Master(cal)) == "" {
-				continue
-			}
-			found = &invitationMessage{cal: cal, authFailed: meta.BimiFailed}
-			if env := meta.Envelope; env != nil {
-				if len(env.From) > 0 {
-					found.sender = addressOf(env.From[0])
-				}
-				for _, a := range append(append([]provider.Address(nil), env.To...), env.Cc...) {
-					if addr := addressOf(a); addr != "" {
-						found.recipients = append(found.recipients, addr)
-					}
-				}
-			}
-			return nil
-		}
-		return errNoInvitation
+		found, err = readInvitationMail(mp, mailbox, id)
+		return err
 	})
+	return found, err
+}
+
+func readInvitationMail(mp provider.MailProvider, mailbox string, id provider.MessageID) (*invitationMessage, error) {
+	meta, err := mp.GetMessageMetadata(mailbox, id)
 	if err != nil {
 		return nil, err
 	}
-	return found, nil
+	if meta == nil || meta.BodyStructure == nil {
+		return nil, errNoInvitation
+	}
+	for _, partPath := range calendarParts(meta.BodyStructure) {
+		_, entity, err := mp.GetMessagePart(mailbox, id, partPath)
+		if err != nil && len(partPath) == 1 && partPath[0] == 1 && !strings.HasPrefix(meta.BodyStructure.MediaType(), "multipart/") {
+			// IMAP numbers a single-part message as part 1; a provider that
+			// reads the file itself can take it as the whole message.
+			_, entity, err = mp.GetMessagePart(mailbox, id, nil)
+		}
+		if err != nil || entity == nil {
+			continue
+		}
+		data, err := io.ReadAll(io.LimitReader(entity.Body, maxInvitationBytes+1))
+		if err != nil || len(data) > maxInvitationBytes {
+			continue
+		}
+		cal, err := ical.NewDecoder(bytes.NewReader(data)).Decode()
+		if err != nil || itip.Master(cal) == nil || itip.UID(itip.Master(cal)) == "" {
+			continue
+		}
+		found := &invitationMessage{cal: cal, authFailed: meta.BimiFailed}
+		if env := meta.Envelope; env != nil {
+			if len(env.From) > 0 {
+				found.sender = addressOf(env.From[0])
+			}
+			for _, a := range append(append([]provider.Address(nil), env.To...), env.Cc...) {
+				if addr := addressOf(a); addr != "" {
+					found.recipients = append(found.recipients, addr)
+				}
+			}
+		}
+		return found, nil
+	}
+	return nil, errNoInvitation
 }
 
 // The states an invitation can be in, as the API names them.
@@ -217,18 +218,23 @@ func (p *plugin) inspectInvitation(ctx *alps.Context, mailbox, uid string) (*inv
 		return nil, err
 	}
 	inv.acct = p.scheduling(ctx, inv.c)
-	if inv.copy, err = p.findCopy(ctx, inv.c, inv.calendars, inv.item.Name, itip.UID(inv.item)); err != nil {
+	if inv.copy, err = p.findCopy(ctx, inv.c, inv.calendars, inv.item.Name, itip.UID(inv.item), false); err != nil {
 		return nil, err
 	}
+	inv.inspectCopy(ctx.Request.Context())
+	return inv, nil
+}
+
+func (inv *invitation) inspectCopy(ctx context.Context) {
 	if inv.copy != nil {
 		inv.copyItem = itip.Master(inv.copy.Data)
 	}
 	if inv.method == itip.MethodRequest && inv.item.Name == ical.CompEvent {
 		id := inv.item.Props.Get(ical.PropRecurrenceID)
 		if id != nil && ((inv.copy == nil && id.Params.Get(ical.ParamRange) != "") ||
-			(inv.copy != nil && !inv.matchOccurrenceRequest(ctx.Request.Context()))) {
+			(inv.copy != nil && !inv.matchOccurrenceRequest(ctx))) {
 			inv.state = invUnsupported
-			return inv, nil
+			return
 		}
 	}
 	// A reply need not carry when the event is, or its rule: the copy says.
@@ -244,8 +250,7 @@ func (p *plugin) inspectInvitation(ctx *alps.Context, mailbox, uid string) (*inv
 			inv.ended = rangeEditEnded(inv.copy.Data, oldEnd, newEnd, clock())
 		}
 	}
-	inv.decide(ctx.Request.Context())
-	return inv, nil
+	inv.decide(ctx)
 }
 
 // vouches reports whether the message's sender may speak for a party.
@@ -407,14 +412,19 @@ func calendarObjectsByUID(ctx context.Context, c *caldav.Client, calendarPath, k
 }
 
 // findCopy returns the object in the user's calendars holding the item with
-// this UID, or nil.
-func (p *plugin) findCopy(ctx *alps.Context, c *caldav.Client, calendars []caldav.Calendar, kind, uid string) (*caldav.CalendarObject, error) {
+// this UID, or nil. The inbox only infers that a copy is missing when all
+// relevant collections answered.
+func (p *plugin) findCopy(ctx *alps.Context, c *caldav.Client, calendars []caldav.Calendar, kind, uid string, requireComplete bool) (*caldav.CalendarObject, error) {
+	var lookupErr error
 	for _, calendar := range calendars {
 		if !holdsComponent(calendar, kind) {
 			continue
 		}
 		objects, err := calendarObjectsByUID(ctx.Request.Context(), c, calendar.Path, kind, uid)
 		if err != nil {
+			if requireComplete {
+				lookupErr = err
+			}
 			continue
 		}
 		for i := range objects {
@@ -424,7 +434,7 @@ func (p *plugin) findCopy(ctx *alps.Context, c *caldav.Client, calendars []calda
 			}
 		}
 	}
-	return nil, nil
+	return nil, lookupErr
 }
 
 // itemTimes returns when an item starts and ends, and whether it is all-day.
@@ -757,6 +767,7 @@ func (p *plugin) sendReply(ctx *alps.Context, acct *schedulingAccount, cal *ical
 }
 
 func registerInvitationRoutes(p *plugin) {
+	p.addRoute(http.MethodGet, "/calendar/invitation-inbox", p.invitationInbox)
 	p.addRoute(http.MethodGet, "/calendar/invitation", func(ctx *alps.Context) error {
 		inv, err := p.inspectInvitation(ctx, ctx.QueryParam("mailbox"), ctx.QueryParam("uid"))
 		if err != nil {
