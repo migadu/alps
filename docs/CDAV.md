@@ -160,7 +160,7 @@ CalDAV:
 | --- | --- | --- |
 | `GET`, `POST` | `/calendar/calendars` | List calendars; create one. |
 | `PATCH`, `DELETE` | `/calendar/calendars/{path}` | Update a calendar's name, description or colour, or delete it. |
-| `GET`, `POST` | `/calendar/events` | List events (`start`, `end`, `query`); create one. |
+| `GET`, `POST` | `/calendar/events` | List events (`start`, `end`, `query`, optional `search_start` and `search_end`); create one. |
 | `POST` | `/calendar/events/{path}/edit` | Save an event. |
 | `DELETE` | `/calendar/events/{path}` | Delete an event. |
 | `POST` | `/calendar/events/{path}/respond`, `/calendar/tasks/{path}/respond` | Answer an invitation already in the calendar. |
@@ -266,7 +266,7 @@ In Month, Week and Day, an event or task on the grid can be focused with Tab and
 To add an all-day event, focus a date in Month or the All Day row in Week or Day, then press Enter or Space. To add a timed event, focus the hour grid and use the arrow keys to choose a day and time before pressing Enter or Space.
 
 ### Calendar Search
-Calendar search looks at events from 3 months before to 3 months after today. It includes recurring occurrences throughout that window, independent of the range on screen. It matches titles, descriptions and locations, ignoring case. Without a search, events are read for the requested range, or the current month when none is given.
+Calendar search matches event titles, descriptions and locations, ignoring case. It starts with the dates from three months before to three months after today. Select **Search dates** to search an earlier or later period of up to 366 days, including both chosen dates. Recurring events are included throughout the search range. The address keeps an explicit choice so it can be reopened. Without a search, events are read for the view's range, or the current month when none is given.
 
 ALPS expands recurring events in their original time zones, including time zones defined by calendar objects. The grid and search results include additional dates and moved occurrences and leave out excluded dates and canceled occurrences. In a personal series, **Edit this occurrence** saves that occurrence independently and **Delete this occurrence** removes only it. Those actions require a strong calendar version and a date, UTC time, or time zone ALPS can resolve. A series with guests or with an exception that modifies later occurrences keeps the whole-series actions. **Edit entire series** opens at the original series start. For a personal series with individual exceptions, the entire-series editor can change details such as the title, while changes to the repeat rule, series times, and guests are refused. **Delete entire series** asks before removing every occurrence.
 

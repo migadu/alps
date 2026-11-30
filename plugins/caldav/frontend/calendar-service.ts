@@ -289,13 +289,17 @@ class CalendarService {
         return response.json();
     }
 
-    async fetchEvents(start: Date, end: Date, query?: string): Promise<{ events: EventData[]; series?: Record<string, EventData>; failedCalendars?: number }> {
+    async fetchEvents(start: Date, end: Date, query?: string, searchWindow?: { start: Date; end: Date }): Promise<{ events: EventData[]; series?: Record<string, EventData>; failedCalendars?: number }> {
         const params = new URLSearchParams();
         params.append('start', start.toISOString());
         params.append('end', end.toISOString());
         params.append('instances', '1');
         if (query) {
             params.append('query', query);
+            if (searchWindow) {
+                params.append('search_start', searchWindow.start.toISOString());
+                params.append('search_end', searchWindow.end.toISOString());
+            }
         }
         const response = await fetchWithTimeout(`/calendar/events?${params.toString()}`);
         if (!response.ok) {
