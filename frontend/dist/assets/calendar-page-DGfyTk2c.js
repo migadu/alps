@@ -1,4 +1,4 @@
-import{Mt as e,Nt as t,Pt as n,_ as r,_t as i,at as a,bt as o,c as s,ct as c,dt as l,ft as u,gt as d,ht as ee,i as f,it as te,jt as p,l as m,lt as h,mt as ne,ot as g,pt as re,r as ie,rt as _,s as ae,st as v,u as oe,ut as se,v as ce,vt as y,wt as le,y as ue,yt as b}from"./index-DBRDsknm.js";import{S as x,_ as S,a as de,b as C,c as fe,d as w,f as T,p as E,u as D,v as O}from"./lit-C1JpwTAY.js";import{a as k,n as A,t as j,x as M}from"./alps-button-yHHS7-VR.js";import{a as pe,b as me,g as N,i as he,l as P,t as ge}from"./settings-store-Q7TxUk3w.js";import{c as F,o as I}from"./fetch-utils-B6Gr8Qdn.js";import"./task-modal-BlhuefjB.js";import{t as _e}from"./ui-confirm-DCWdx1zb.js";import"./alps-input-CblGRWlS.js";import"./alps-address-input-CXfqpTDp.js";import{t as ve}from"./alps-popup-TOk0wTaQ.js";import"./alps-icon-btn-DEfSAZNn.js";var ye=0,L=class extends S{constructor(...e){super(...e),this.options=[],this.value=``,this.label=``,this.name=`alps-toggle-${++ye}`}static{this.styles=[A,x`
+import{Mt as e,Nt as t,Pt as n,_ as r,_t as i,at as a,bt as o,c as s,ct as c,dt as l,ft as u,gt as d,ht as ee,i as f,it as te,jt as p,l as m,lt as h,mt as ne,ot as g,pt as re,r as ie,rt as _,s as ae,st as v,u as oe,ut as se,v as ce,vt as y,wt as le,y as ue,yt as b}from"./index-WY_2uqEF.js";import{S as x,_ as S,a as de,b as C,c as fe,d as w,f as T,p as E,u as D,v as O}from"./lit-C1JpwTAY.js";import{a as k,n as A,t as j,x as M}from"./alps-button-yHHS7-VR.js";import{a as pe,b as me,g as N,i as he,l as P,t as ge}from"./settings-store-Q7TxUk3w.js";import{c as F,o as I}from"./fetch-utils-B6Gr8Qdn.js";import"./task-modal-Cfe778z6.js";import{t as _e}from"./ui-confirm-DCWdx1zb.js";import"./alps-input-CblGRWlS.js";import"./alps-address-input-CXfqpTDp.js";import{t as ve}from"./alps-popup-TOk0wTaQ.js";import"./alps-icon-btn-DEfSAZNn.js";var ye=0,L=class extends S{constructor(...e){super(...e),this.options=[],this.value=``,this.label=``,this.name=`alps-toggle-${++ye}`}static{this.styles=[A,x`
     :host {
       display: inline-flex;
     }
@@ -877,6 +877,18 @@ import{Mt as e,Nt as t,Pt as n,_ as r,_t as i,at as a,bt as o,c as s,ct as c,dt 
         alps-popup.time-event-popup::part(trigger) {
             block-size: 100%;
         }
+        .time-event, .event-chip {
+            border: 0;
+            font-family: inherit;
+            text-align: start;
+        }
+        .event-chip {
+            display: block;
+        }
+        .time-event:focus-visible, .event-chip:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -2px;
+        }
         .time-event {
             position: relative;
             display: flex;
@@ -899,6 +911,7 @@ import{Mt as e,Nt as t,Pt as n,_ as r,_t as i,at as a,bt as o,c as s,ct as c,dt 
         }
         .time-event-title {
             flex: 1;
+            display: block;
             font-weight: 500;
             margin-bottom: 2px;
         }
@@ -913,6 +926,7 @@ import{Mt as e,Nt as t,Pt as n,_ as r,_t as i,at as a,bt as o,c as s,ct as c,dt 
         }
 
         .event-chip {
+            inline-size: 100%;
             background-color: #f59e0b;
             color: #ffffff;
             font-size: 11px;
@@ -1003,12 +1017,12 @@ import{Mt as e,Nt as t,Pt as n,_ as r,_t as i,at as a,bt as o,c as s,ct as c,dt 
                                         <div class="all-day-cell" @click=${()=>this.handleAllDayCellClick(e)} style="cursor: pointer;">
                                             ${t.map(e=>C`
                                                 <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${e=>e.stopPropagation()}>
-                                                    <div slot="trigger"
+                                                    <button type="button" slot="trigger"
                                                         class="event-chip ${e.task?`task`:``} ${e.status===`declined`?`declined`:``}" 
                                                         style=${e.task?`border-color: ${e.color}`:e.color?`background-color: ${e.color}; color: ${i(e.color)}`:``}
                                                         title="${e.summary||this.i18nStore?.t(`calendar.noTitle`)}">
                                                         ${e.task?M(`checkCircle`):``}<bdi>${e.summary||this.i18nStore?.t(`calendar.noTitle`)}</bdi>
-                                                    </div>
+                                                    </button>
                                                     <calendar-event-preview .event=${e}></calendar-event-preview>
                                                 </alps-popup>
                                             `)}
@@ -1036,13 +1050,13 @@ import{Mt as e,Nt as t,Pt as n,_ as r,_t as i,at as a,bt as o,c as s,ct as c,dt 
                                                     align="start" position="bottom" 
                                                     style="top: ${a}px; height: ${o}px; --event-start: ${s*100/c}%; --event-width: ${100/c}%;"
                                                     @click=${e=>e.stopPropagation()}>
-                                                    <div slot="trigger"
+                                                    <button type="button" slot="trigger"
                                                         class="time-event ${e.status===`declined`?`declined`:``}" 
                                                         style="${e.color?`background-color: ${e.color}; border-color: ${e.color}; color: ${i(e.color)};`:``}" 
                                                         title="${e.summary||this.i18nStore?.t(`calendar.noTitle`)}">
-                                                        <div class="time-event-title"><bdi>${e.summary||this.i18nStore?.t(`calendar.noTitle`)}</bdi></div>
+                                                        <span class="time-event-title"><bdi>${e.summary||this.i18nStore?.t(`calendar.noTitle`)}</bdi></span>
                                                         <bdi class="time-event-hours">${r>=n?t.formatRange(n,r):t.format(n)}</bdi>
-                                                    </div>
+                                                    </button>
                                                     <calendar-event-preview .event=${e}></calendar-event-preview>
                                                 </alps-popup>
                                             `)}
@@ -1188,6 +1202,11 @@ import{Mt as e,Nt as t,Pt as n,_ as r,_t as i,at as a,bt as o,c as s,ct as c,dt 
         }
 
         .event-chip {
+            display: block;
+            inline-size: 100%;
+            border: 0;
+            font-family: inherit;
+            text-align: start;
             background-color: var(--accent-fill, #2563eb);
             color: #ffffff;
             font-size: 11px;
@@ -1209,6 +1228,10 @@ import{Mt as e,Nt as t,Pt as n,_ as r,_t as i,at as a,bt as o,c as s,ct as c,dt 
 
         .event-chip:hover {
             opacity: 1;
+        }
+        .event-chip:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -2px;
         }
         /* A task's chip: outlined in its calendar's colour, marked with a check,
            so it does not read as an all-day event. Doubled to outrank the
@@ -1254,12 +1277,12 @@ import{Mt as e,Nt as t,Pt as n,_ as r,_t as i,at as a,bt as o,c as s,ct as c,dt 
                                 </div>
                                 ${o.slice(0,4).map(e=>C`
                                     <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${e=>e.stopPropagation()}>
-                                        <div slot="trigger"
+                                        <button type="button" slot="trigger"
                                             class="event-chip ${h(e)?`all-day`:``} ${e.task?`task`:``} ${e.status===`declined`?`declined`:``}" 
                                             style=${e.task?`border-color: ${e.color}`:e.color?`background-color: ${e.color}; color: ${i(e.color)}`:``}
                                             title="${e.summary||this.i18nStore?.t(`calendar.noTitle`)}">
                                             ${e.task?M(`checkCircle`):``}<bdi>${e.summary||this.i18nStore?.t(`calendar.noTitle`)}</bdi>
-                                        </div>
+                                        </button>
                                         <calendar-event-preview .event=${e}></calendar-event-preview>
                                     </alps-popup>
                                 `)}
