@@ -63,7 +63,9 @@ func TestAllDayEvents(t *testing.T) {
 
 	t.Run("written as dates and read back as all-day", func(t *testing.T) {
 		event := ical.NewEvent()
-		setEventTimes(event, day, next, true)
+		if err := setEventTimes(nil, event, day, next, true); err != nil {
+			t.Fatal(err)
+		}
 
 		start := event.Props.Get(ical.PropDateTimeStart)
 		if start.Value != "20240908" || start.ValueType() != ical.ValueDate {
@@ -84,8 +86,12 @@ func TestAllDayEvents(t *testing.T) {
 
 	t.Run("switching back to timed drops the DATE type", func(t *testing.T) {
 		event := ical.NewEvent()
-		setEventTimes(event, day, next, true)
-		setEventTimes(event, day.Add(10*time.Hour), day.Add(11*time.Hour), false)
+		if err := setEventTimes(nil, event, day, next, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := setEventTimes(nil, event, day.Add(10*time.Hour), day.Add(11*time.Hour), false); err != nil {
+			t.Fatal(err)
+		}
 
 		if start := event.Props.Get(ical.PropDateTimeStart); start.Value != "20240908T100000Z" || start.ValueType() == ical.ValueDate {
 			t.Fatalf("DTSTART = %q (%s), want a UTC DATE-TIME", start.Value, start.ValueType())
@@ -134,7 +140,9 @@ func TestAllDayEvents(t *testing.T) {
 	t.Run("one saved with no length is written as its one day", func(t *testing.T) {
 		for _, end := range []time.Time{day, day.Add(12 * time.Hour)} {
 			event := ical.NewEvent()
-			setEventTimes(event, day, end, true)
+			if err := setEventTimes(nil, event, day, end, true); err != nil {
+				t.Fatal(err)
+			}
 			if got := event.Props.Get(ical.PropDateTimeEnd).Value; got != "20240909" {
 				t.Fatalf("ending at %s: DTEND = %q, want the exclusive DATE 20240909", end, got)
 			}
@@ -251,6 +259,42 @@ END:VCALENDAR
 			if got := read(); got.Start != opened.Start || got.End != opened.End {
 				t.Fatalf("edited time read as %s..%s, want %s..%s", got.Start, got.End, opened.Start, opened.End)
 			}
+
+			// iCalendar's local 02:30 identifies the first fold. A save
+			// at the second cannot use the same value without moving it.
+			opened = read()
+			opened.Start = "2026-10-25T00:30:00Z"
+			opened.End = "2026-10-25T02:30:00Z"
+			h.expect(h.saveEvent(opened, "Weekly standup"), http.StatusOK)
+			check("20261025T023000", "20261025T033000")
+			opened = read()
+			if opened.Start != "2026-10-25T00:30:00Z" {
+				t.Fatalf("repeated wall time read as %s, want the first occurrence", opened.Start)
+			}
+			opened.Start = "2026-10-25T01:30:00Z"
+			h.expect(h.saveEvent(opened, "Edited standup"), http.StatusBadRequest)
+			check("20261025T023000", "20261025T033000")
+			if got := read(); got.Summary != "Weekly standup" || got.ETag != opened.ETag {
+				t.Fatalf("refused edit changed the stored event: %+v", got)
+			}
 		})
 	}
+	t.Run("duration specifies the unchanged end", func(t *testing.T) {
+		h := newHarness(t)
+		objectPath := testCalendar + "standup.ics"
+		source := strings.ReplaceAll(input, "__TZID__", "W. Europe Standard Time")
+		source = strings.Replace(source, "DTEND;TZID=W. Europe Standard Time:20260914T100000", "DURATION:PT1H", 1)
+		h.dav.save(objectPath, parseICS(t, source))
+		stored := h.dav.get(t, objectPath)
+		opened, err := extractEventData(&stored)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.expect(h.saveEvent(opened, "Weekly standup"), http.StatusOK)
+		stored = h.dav.get(t, objectPath)
+		event := stored.Data.Events()[0]
+		if duration, dtend := valueIn(event.Component, ical.PropDuration), valueIn(event.Component, ical.PropDateTimeEnd); duration != "PT1H" || dtend != "" {
+			t.Fatalf("unchanged end stored as DURATION %q, DTEND %q", duration, dtend)
+		}
+	})
 }
