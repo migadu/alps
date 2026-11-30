@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -281,11 +282,42 @@ type eventRequest struct {
 	TimeZone string `json:"timeZone,omitempty"`
 	// A changed repeat rule from the event editor, converted in the stored zone.
 	RepeatDraft *repeatRule `json:"repeatDraft,omitempty"`
+	// ResolveFields names the fields picked from a draft after a conflict.
+	// An ordinary save omits it.
+	ResolveFields []string `json:"resolveFields,omitempty"`
 	// Notify says whether to tell the guests about the change. Unsaid is
 	// yes; a server that schedules tells them regardless.
 	Notify *bool `json:"notify"`
 	// Lang is the language to write the messages' readable text in.
 	Lang string `json:"lang"`
+}
+
+func (req eventRequest) edits(field string) bool {
+	return req.ResolveFields == nil || slices.Contains(req.ResolveFields, field)
+}
+
+func (req eventRequest) validateResolution(objectPath string) error {
+	if req.ResolveFields == nil {
+		return nil
+	}
+	if objectPath == "" || len(req.ResolveFields) == 0 {
+		return alps.NewHTTPError(http.StatusBadRequest, "a conflict resolution requires an existing event and selected fields")
+	}
+	if !davsave.Strong(req.ETag) {
+		return alps.NewHTTPError(http.StatusPreconditionRequired, "a conflict resolution requires a strong event version")
+	}
+	for _, field := range req.ResolveFields {
+		switch field {
+		case "summary", "location", "description", "time", "conferenceLink", "classification", "reminders":
+		case "rrule", "attendees":
+			if req.RecurrenceID != "" {
+				return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change the guests or repeat rule")
+			}
+		default:
+			return alps.NewHTTPError(http.StatusBadRequest, "unknown event field %q", field)
+		}
+	}
+	return nil
 }
 
 // eventSaved is what a save or delete of an event answers.
@@ -508,6 +540,9 @@ func setEventTime(cal *ical.Calendar, props ical.Props, name string, instant tim
 }
 
 func eventEditorTimes(req eventRequest) (time.Time, time.Time, error) {
+	if !req.edits("time") {
+		return time.Time{}, time.Time{}, nil
+	}
 	if req.TimeZone != "" {
 		return newRepeatTimes(req)
 	}
@@ -527,23 +562,31 @@ func eventEditorTimes(req eventRequest) (time.Time, time.Time, error) {
 
 func applyEventEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time, req eventRequest) error {
 	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
-	event.Props.SetText(ical.PropSummary, req.Summary)
-	if req.TimeZone != "" {
-		event.Props.SetDateTime(ical.PropDateTimeStart, start)
-		event.Props.SetDateTime(ical.PropDateTimeEnd, end)
-	} else if !sameRecurringTimes(cal, event, start, end, req) {
-		if err := setEventTimes(cal, event, start, end, req.AllDay); err != nil {
-			return err
+	if req.edits("summary") {
+		event.Props.SetText(ical.PropSummary, req.Summary)
+	}
+	if req.edits("time") {
+		if req.TimeZone != "" {
+			event.Props.SetDateTime(ical.PropDateTimeStart, start)
+			event.Props.SetDateTime(ical.PropDateTimeEnd, end)
+		} else if !sameRecurringTimes(cal, event, start, end, req) {
+			if err := setEventTimes(cal, event, start, end, req.AllDay); err != nil {
+				return err
+			}
 		}
 	}
-	if req.Reminders != nil {
+	if req.edits("reminders") && req.Reminders != nil {
 		if err := replaceReminders(event.Component, req.Reminders); err != nil {
 			return alps.NewHTTPError(http.StatusBadRequest, err)
 		}
 	}
-	setTextProp(event.Component, ical.PropDescription, strings.ReplaceAll(req.Description, "\r", ""))
-	setTextProp(event.Component, ical.PropLocation, req.Location)
-	if req.Classification != nil {
+	if req.edits("description") {
+		setTextProp(event.Component, ical.PropDescription, strings.ReplaceAll(req.Description, "\r", ""))
+	}
+	if req.edits("location") {
+		setTextProp(event.Component, ical.PropLocation, req.Location)
+	}
+	if req.edits("classification") && req.Classification != nil {
 		switch class := *req.Classification; {
 		case class == "":
 			event.Props.Del(ical.PropClass)
@@ -1009,6 +1052,62 @@ func registerRoutes(p *plugin) {
 		})
 	})
 
+	// A conflict review reads the specific object, even if the latest edit
+	// moved it outside the calendar's current listing range.
+	p.addRoute(http.MethodGet, "/calendar/events/{path}", func(ctx *alps.Context) error {
+		objectPath, err := parseObjectPath(ctx.Param("path"))
+		if err != nil {
+			return err
+		}
+		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+		if err != nil {
+			return err
+		}
+		objectPath, err = requireReadableCalendarObjectPath(objectPath, calendars)
+		if err != nil {
+			return err
+		}
+		co, err := c.GetCalendarObject(ctx.Request.Context(), objectPath)
+		if err != nil {
+			if notFound(err) {
+				return errGone
+			}
+			return fmt.Errorf("failed to get CalDAV event: %w", err)
+		}
+		item := itip.Master(co.Data)
+		if item == nil || item.Name != ical.CompEvent {
+			return errGone
+		}
+		co.Path = objectPath
+		calendarPath := calendarHolding(objectPath, calendars)
+		calendar := caldav.Calendar{Path: calendarPath}
+		for _, candidate := range calendars {
+			if candidate.Path == calendarPath {
+				calendar = candidate
+				break
+			}
+		}
+		acct := p.scheduling(ctx, c)
+		isEnded := ended(co.Data, clock())
+		if key := ctx.Request.URL.Query().Get("recurrenceId"); key != "" {
+			_, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, co.ETag, key)
+			if err != nil {
+				return err
+			}
+			event := listedEvent(co, occurrence.item, calendar, acct, isEnded)
+			event.RecurrenceID = occurrence.key
+			event.Start = occurrence.start.UTC().Format(time.RFC3339)
+			event.End = occurrence.end.UTC().Format(time.RFC3339)
+			event.RRule = ""
+			return ctx.JSON(http.StatusOK, event)
+		}
+		if len(co.Data.Events()) != 1 && personalSeries(co.Data) == nil {
+			return alps.NewHTTPError(http.StatusConflict, "the calendar object contains multiple events")
+		}
+		event := listedEvent(co, item, calendar, acct, isEnded)
+		return ctx.JSON(http.StatusOK, event)
+	})
+
 	updateEvent := func(ctx *alps.Context) error {
 		var req eventRequest
 		if err := ctx.BindJSON(&req); err != nil {
@@ -1029,6 +1128,9 @@ func registerRoutes(p *plugin) {
 		}
 		if req.TimeZone != "" && (calendarObjectPath != "" || req.AllDay || (req.RepeatDraft == nil && req.RRule == "")) {
 			return alps.NewHTTPError(http.StatusBadRequest, "a time zone is chosen only when creating a timed repeat")
+		}
+		if err := req.validateResolution(calendarObjectPath); err != nil {
+			return err
 		}
 
 		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
@@ -1097,34 +1199,40 @@ func registerRoutes(p *plugin) {
 			if rule := event.Props.Get(ical.PropRecurrenceRule); rule != nil {
 				oldRule = rule.Value
 			}
-			if !start.Equal(oldStart) || !end.Equal(oldEnd) || req.AllDay != eventIsAllDay(event) || req.RRule != oldRule ||
-				req.RepeatDraft != nil || len(req.Attendees) != 0 {
+			changedTime := req.edits("time") && (!start.Equal(oldStart) || !end.Equal(oldEnd) || req.AllDay != eventIsAllDay(event))
+			changedRule := req.edits("rrule") && (req.RRule != oldRule || req.RepeatDraft != nil)
+			newGuests := req.edits("attendees") && len(req.Attendees) != 0
+			if changedTime || changedRule || newGuests {
 				return alps.NewHTTPError(http.StatusConflict, "the series has individual occurrences whose times or guests would change")
 			}
 		}
 		if err := applyEventEdit(before, event, start, end, req); err != nil {
 			return err
 		}
-
-		if req.RepeatDraft != nil {
-			if req.RRule != "" {
-				return alps.NewHTTPError(http.StatusBadRequest, "send one repeat rule")
+		if req.edits("rrule") {
+			if req.RepeatDraft != nil {
+				if req.RRule != "" {
+					return alps.NewHTTPError(http.StatusBadRequest, "send one repeat rule")
+				}
+				var previous *ical.Component
+				if before != nil {
+					previous = itip.Master(before)
+				}
+				req.RRule, err = req.RepeatDraft.encode(before, event.Props.Get(ical.PropDateTimeStart), previous)
+				if err != nil {
+					return alps.NewHTTPError(http.StatusBadRequest, err)
+				}
 			}
-			var previous *ical.Component
-			if before != nil {
-				previous = itip.Master(before)
-			}
-			req.RRule, err = req.RepeatDraft.encode(before, event.Props.Get(ical.PropDateTimeStart), previous)
-			if err != nil {
-				return alps.NewHTTPError(http.StatusBadRequest, err)
+			if req.RRule == "" {
+				event.Props.Del(ical.PropRecurrenceRule)
+			} else if rule := event.Props.Get(ical.PropRecurrenceRule); rule == nil || rule.Value != req.RRule {
+				prop := ical.NewProp(ical.PropRecurrenceRule)
+				prop.Value = req.RRule
+				event.Props.Set(prop)
 			}
 		}
-		if req.RRule == "" {
-			event.Props.Del(ical.PropRecurrenceRule)
-		} else if rule := event.Props.Get(ical.PropRecurrenceRule); rule == nil || rule.Value != req.RRule {
-			prop := ical.NewProp(ical.PropRecurrenceRule)
-			prop.Value = req.RRule
-			event.Props.Set(prop)
+		if !req.edits("attendees") {
+			req.Attendees = nil
 		}
 
 		newID := uuid.New()
@@ -1153,7 +1261,7 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 		acct := p.scheduling(ctx, c)
-		if req.ConferenceLink != nil {
+		if req.edits("conferenceLink") && req.ConferenceLink != nil {
 			meeting := meetingOf(event.Component, acct)
 			if meeting.organizer == nil || meeting.role == "organizer" {
 				if err := setConferenceLink(event.Props, *req.ConferenceLink); err != nil {

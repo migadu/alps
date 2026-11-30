@@ -163,7 +163,7 @@ CalDAV:
 | `GET` | `/calendar/calendars/{path}/export` | Download an event calendar as iCalendar. |
 | `GET`, `POST` | `/calendar/events` | List events (`start`, `end`, `query`, optional `search_start` and `search_end`); create one. |
 | `POST` | `/calendar/events/{path}/edit` | Save an event. |
-| `DELETE` | `/calendar/events/{path}` | Delete an event. |
+| `GET`, `DELETE` | `/calendar/events/{path}` | Read the latest saved event or delete it. Accepts `recurrenceId` for one supported occurrence. |
 | `POST` | `/calendar/events/{path}/respond`, `/calendar/tasks/{path}/respond` | Answer an invitation already in the calendar. |
 | `GET`, `POST` | `/calendar/tasks` | List tasks; create one. |
 | `POST` | `/calendar/tasks/{path}/edit`, `/calendar/tasks/{path}/complete` | Save a task; tick it off or back on. |
@@ -190,6 +190,7 @@ The account's connection (see [Connections in Settings](#connections-in-settings
 ### Writes and Conflicts
 - An edit is a `PUT` with `If-Match` carrying the ETag that was read, when the ETag is strong. A weak ETag is not sent.
 - ALPS also checks the ETag the editor was opened at, so a change saved elsewhere meanwhile is refused with HTTP 412 `changed elsewhere since it was opened`.
+- If an event changes elsewhere, the editor keeps the draft. **Review latest version** shows the draft and latest values for each differing editable field. Choose which value to use for each difference. ALPS writes the fields picked from the draft using the reviewed version's strong ETag and leaves the other fields as saved on the server. A second conflict keeps the draft and prompts another review. With a weak or missing ETag, the review supports keeping the latest values.
 - A timed event keeps its existing time zone when edited. ALPS writes a changed time in that zone and preserves the calendar object's time zone definition. It refuses a time change with HTTP 400 if the zone cannot be resolved or the instant is the second time in a repeated clock hour, which an iCalendar local time cannot express.
 - A contact created in the contact editor is written with `If-None-Match: *`. New events and tasks are unconditional `PUT`s.
 - Deletes of entire events, tasks, calendars and contacts are unconditional. An event, task or contact that is already gone counts as deleted; a calendar must still be in the user's list, or the delete is refused with HTTP 403. Editing or deleting one occurrence requires the series version from the listing and uses a conditional `PUT` with a strong `If-Match`.

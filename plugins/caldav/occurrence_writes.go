@@ -155,12 +155,19 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 		event.Props.Del(ical.PropRecurrenceDates)
 		event.Props.Del(ical.PropExceptionDates)
 		event.Props.Set(id)
+		if !req.edits("time") {
+			// The first override takes the selected occurrence's times. Its
+			// copy of the master still starts at the series' first slot.
+			if err := setEventTimes(co.Data, &event, selected.start, selected.end, eventIsAllDay(&event)); err != nil {
+				return err
+			}
+		}
 		co.Data.Children = append(co.Data.Children, event.Component)
 	}
 	if err := applyEventEdit(co.Data, &event, start, end, req); err != nil {
 		return err
 	}
-	if req.ConferenceLink != nil {
+	if req.edits("conferenceLink") && req.ConferenceLink != nil {
 		if err := setConferenceLink(event.Props, *req.ConferenceLink); err != nil {
 			return alps.NewHTTPError(http.StatusBadRequest, err)
 		}
