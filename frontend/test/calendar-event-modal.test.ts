@@ -316,4 +316,34 @@ describe('the event editor', () => {
             }));
         }
     });
+
+    it('accepts shorthand times and replaces a stale end draft when start moves past it', async () => {
+        const el = await mount<El>('calendar-event-modal', {
+            i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
+            calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
+            initialDate: new Date(2026, 8, 14, 10, 0),
+            open: true,
+        });
+        await el.updateComplete;
+        const endField = shadow<El>(el, '#event-end-time');
+        await endField.updateComplete;
+        const endInput = shadow<HTMLInputElement>(endField, 'input');
+        endInput.value = 'not-a-time';
+        endInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        endInput.dispatchEvent(new Event('change', { bubbles: true }));
+        await el.updateComplete;
+
+        const startField = shadow<El>(el, '#event-start-time');
+        await startField.updateComplete;
+        const startInput = shadow<HTMLInputElement>(startField, 'input');
+        startInput.value = '130p';
+        startInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        startInput.dispatchEvent(new Event('change', { bubbles: true }));
+        await el.updateComplete;
+        await endField.updateComplete;
+
+        expect(el.startTime).toBe('13:30');
+        expect(el.endTime).toBe('13:30');
+        expect(endInput.value).toMatch(/^13:30|1:30\s*PM$/i);
+    });
 });
