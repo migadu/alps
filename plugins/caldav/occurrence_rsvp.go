@@ -66,7 +66,7 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 	if err != nil {
 		return false, err
 	}
-	_, selected, id, err := findOccurrence(ctx, stored, master, occurrenceKey(start, date))
+	_, selected, id, err := findOccurrence(ctx, stored, master, occurrenceKey(start, date, floatingTime(rid)))
 	if err != nil {
 		return false, err
 	}
