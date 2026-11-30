@@ -6,7 +6,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { CALENDAR_VIEW_CHOICES, calendarDefaultView, settingsContext, SettingsStore, type CalendarView } from '../../../frontend/src/store/settings-store';
-import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, holdsEvents, isDefaultCalendarPath, taskChips, weekStart } from './calendar-service';
+import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import type { CalendarData, EventData } from './calendar-service';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
@@ -67,6 +67,22 @@ function newestHiddenCalendars(paths: string[]): string[] {
     return kept.reverse();
 }
 
+function localDay(year: number, month: number, day: number): Date {
+    // Date's multi-argument constructor treats years 0–99 as 1900–1999.
+    const date = new Date(0);
+    date.setFullYear(year, month - 1, day);
+    date.setHours(0, 0, 0, 0);
+    return date;
+}
+
+function dateFromPicker(value: string): Date | undefined {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+    const [year, month, day] = value.split('-').map(Number);
+    if (!year) return;
+    const date = localDay(year, month, day);
+    if (localDateKey(date) === value) return date;
+}
+
 /** Whether tasks are drawn on the calendar: on unless switched off here. */
 function readShowTasks(): boolean {
     try {
@@ -118,6 +134,7 @@ export class CalendarPage extends LitElement {
     @state() private isMobile = window.innerWidth <= 768;
     @state() private mobileSidebarOpen = false;
     @state() private promptOpen = false;
+    @state() private jumpDateFields?: PromptField[];
     @state() private promptFields: PromptField[] = [];
     @state() private promptBusy = false;
     @state() private promptErrors: Record<string, string> = {};
@@ -569,7 +586,7 @@ export class CalendarPage extends LitElement {
                 if (y && m && d) {
                     // As above: set field by field from the 31st, February 15
                     // became March 15.
-                    newDate = new Date(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10));
+                    newDate = localDay(parseInt(y, 10), parseInt(m, 10), parseInt(d, 10));
                 }
             }
             
@@ -614,18 +631,9 @@ export class CalendarPage extends LitElement {
     /** The address of a view: its mode, the date as that mode spells it, and
      * the search. */
     private hashFor(mode: ViewMode, date: Date, query: string = ''): string {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-
-        let hash = `#/calendar/${mode}`;
-        if (mode === 'year') {
-            hash += `/${year}`;
-        } else if (mode === 'month') {
-            hash += `/${year}-${month}`;
-        } else {
-            hash += `/${year}-${month}-${day}`;
-        }
+        const day = localDateKey(date);
+        const period = mode === 'year' ? day.slice(0, -6) : mode === 'month' ? day.slice(0, -3) : day;
+        let hash = `#/calendar/${mode}/${period}`;
 
         if (query) {
             hash += `?q=${encodeURIComponent(query)}`;
@@ -885,6 +893,24 @@ export class CalendarPage extends LitElement {
      */
     private goToToday() {
         this.navigate('day', new Date());
+    }
+
+    private openJumpDate() {
+        this.jumpDateFields = [{
+            id: 'jump-date',
+            label: this.i18nStore?.t('calendar.date'),
+            value: localDateKey(this.currentDate),
+            type: 'date',
+            autofocus: true,
+            validate: value => dateFromPicker(value) ? undefined : this.i18nStore?.t('calendar.invalidDate'),
+        }];
+    }
+
+    private submitJumpDate(event: CustomEvent<Record<string, string>>) {
+        const date = dateFromPicker(event.detail['jump-date']);
+        if (!date) return;
+        this.jumpDateFields = undefined;
+        this.handleDateSelected(date);
     }
 
     private setViewMode(mode: ViewMode) {
@@ -1347,6 +1373,7 @@ export class CalendarPage extends LitElement {
                         </div>
                         ` : ''}
                         <div class="toolbar-right" style="display: flex; align-items: center; gap: 8px;">
+                            <alps-icon-btn icon="calendarBlank" title=${this.i18nStore?.t('calendar.jumpToDate')} @click=${this.openJumpDate}></alps-icon-btn>
                             <alps-icon-btn 
                                 icon="arrowsClockwise" 
                                 title="${this.i18nStore?.t('mailboxPage.refresh')}" 
@@ -1469,6 +1496,16 @@ export class CalendarPage extends LitElement {
                     @secondary=${() => this.chooseScope(false)}
                     @cancel=${() => this.scopeChoice = undefined}
                 ></ui-confirm>
+            ` : ''}
+
+            ${this.jumpDateFields ? html`
+                <ui-prompt
+                    .heading=${this.i18nStore?.t('calendar.jumpToDate')}
+                    .confirmText=${this.i18nStore?.t('calendar.jumpToDate')}
+                    .fields=${this.jumpDateFields}
+                    @submit=${this.submitJumpDate}
+                    @cancel=${() => this.jumpDateFields = undefined}
+                ></ui-prompt>
             ` : ''}
 
             ${this.promptOpen ? html`

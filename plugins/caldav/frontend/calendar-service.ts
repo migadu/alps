@@ -351,8 +351,12 @@ class CalendarService {
     }
 }
 
-const ymd = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+export function localDateKey(date: Date): string {
+    const year = String(date.getFullYear()).padStart(4, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
 
 /**
  * The open tasks that have a due date, as chips for the calendar.
@@ -372,8 +376,8 @@ export function taskChips(tasks: TaskData[]): EventData[] {
             uid: task.uid,
             summary: task.title,
             // The views read an all-day start's date part as a date here.
-            start: `${ymd(due)}T00:00:00Z`,
-            end: `${ymd(next)}T00:00:00Z`,
+            start: `${localDateKey(due)}T00:00:00Z`,
+            end: `${localDateKey(next)}T00:00:00Z`,
             allDay: true,
             path: task.path,
             calendarPath: task.calendarPath,

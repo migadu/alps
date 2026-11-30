@@ -253,6 +253,8 @@ As the user types an address in the composer, it suggests contacts whose name (`
 
 In Day and Week views, timed events that overlap appear side by side within their day. A timed event with no overlap uses the full day column.
 
+The **Go to date** button in the Calendar toolbar opens any selected date in Day view. Browser Back returns to the previous view.
+
 ### Calendar Search
 Calendar search looks at events from 3 months before to 3 months after today. It includes recurring occurrences throughout that window, independent of the range on screen. It matches titles, descriptions and locations, ignoring case. Without a search, events are read for the requested range, or the current month when none is given.
 
