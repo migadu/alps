@@ -34,7 +34,7 @@ for (const hourFormat of ['12', '24']) {
     const list = await make('calendar-list-view', { events: [event] });
     const preview = await make('calendar-event-preview', { event });
     const taskPreview = await make('calendar-event-preview', { event: { ...event, task } });
-    const grid = await make('calendar-time-grid', { days: [date] });
+    const grid = await make('calendar-time-grid', { days: [date], events: [event] });
     const tasks = await make('tasks-list', { tasks: [task], now: date });
     const invite = await make('calendar-invitation-banner', {});
     const check = async () => {
@@ -46,6 +46,8 @@ for (const hourFormat of ['12', '24']) {
       expect(shadow(tasks, '.due').textContent?.trim()).toBe(date.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hour12: current === '12' }));
       const hour = new Date(date); hour.setHours(14, 0, 0, 0);
       expect(shadowAll(grid, '.time-label')[14].textContent).toBe(hour.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: current === '12' }));
+      const format = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: current === '12' });
+      expect(shadow(grid, '.time-event-hours').textContent?.trim()).toBe(format.formatRange(date, new Date(event.end)));
       expect(invite.when({ ...event, kind: 'event' })).toContain(current === '12' ? '2:30' : '14:30');
       expect(invite.when({ kind: 'task', end: date.toISOString() })).toContain(current === '12' ? '2:30' : '14:30');
     };
