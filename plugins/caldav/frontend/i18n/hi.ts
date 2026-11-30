@@ -121,6 +121,7 @@ export default {
     weekNumber: 'सप्ताह {number}',
     agenda: 'कार्यसूची',
     emptyAgenda: 'इस अवधि में कोई इवेंट नहीं है।',
+    showEventsForDay: "{date} के इवेंट दिखाएँ",
     month: 'महीना',
     year: 'वर्ष',
     view: 'दृश्य',

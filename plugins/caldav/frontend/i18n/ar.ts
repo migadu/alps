@@ -121,6 +121,7 @@ export default {
     weekNumber: 'الأسبوع {number}',
     agenda: 'جدول المواعيد',
     emptyAgenda: 'لا توجد أحداث في هذه الفترة.',
+    showEventsForDay: "عرض أحداث يوم {date}",
     month: 'شهر',
     year: 'سنة',
     view: 'العرض',

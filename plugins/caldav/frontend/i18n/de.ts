@@ -71,6 +71,7 @@ export default {
         weekNumber: 'Woche {number}',
         agenda: 'Agenda',
         emptyAgenda: 'Keine Termine in diesem Zeitraum.',
+        showEventsForDay: "Termine für {date} anzeigen",
         month: 'Monat',
         year: 'Jahr',
         view: 'Ansicht',

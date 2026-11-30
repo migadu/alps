@@ -48,7 +48,7 @@ const VIEW_MODES = [...CALENDAR_VIEW_CHOICES, 'agenda'] as const;
 type ViewMode = typeof VIEW_MODES[number];
 const AGENDA_DAYS = 7;
 
-function agendaRange(date: Date) {
+function sevenDayRange(date: Date) {
     const year = date.getFullYear(), month = date.getMonth(), day = date.getDate();
     return {
         start: new Date(year, month, day),
@@ -56,7 +56,7 @@ function agendaRange(date: Date) {
     };
 }
 
-function inAgenda(event: EventData, { start, end }: ReturnType<typeof agendaRange>): boolean {
+function overlapsRange(event: EventData, { start, end }: ReturnType<typeof sevenDayRange>): boolean {
     const allDay = isAllDayEvent(event);
     const begins = eventDisplayDate(event.start, allDay);
     const finishes = eventDisplayDate(event.end, allDay);
@@ -844,7 +844,7 @@ export class CalendarPage extends LitElement {
                 end = new Date(start);
                 end.setDate(start.getDate() + 7);
             } else if (this.viewMode === 'agenda') {
-                ({ start, end } = agendaRange(this.currentDate));
+                ({ start, end } = sevenDayRange(this.currentDate));
             } else {
                 start = new Date(this.currentDate);
                 start.setHours(0, 0, 0, 0);
@@ -1064,7 +1064,7 @@ export class CalendarPage extends LitElement {
             return date >= start && date < end;
         }
         if (this.viewMode === 'agenda') {
-            const { start, end } = agendaRange(anchor);
+            const { start, end } = sevenDayRange(anchor);
             return date >= start && date < end;
         }
         return date.toDateString() === anchor.toDateString();
@@ -1522,14 +1522,19 @@ export class CalendarPage extends LitElement {
         const promptHeading = this.promptMode === 'add' ? 'calendar.addCalendar'
             : this.promptMode === 'rename' ? 'calendar.renameCalendar' : `calendar.${this.promptMode}`;
         const year = this.currentDate.getFullYear();
-        const agenda = this.viewMode === 'agenda' && !this.searchQuery ? agendaRange(this.currentDate) : undefined;
+        const firstDay = this.getFirstDayOfWeek();
+        let listRange: ReturnType<typeof sevenDayRange> | undefined;
+        if (!this.searchQuery) {
+            if (this.viewMode === 'agenda') listRange = sevenDayRange(this.currentDate);
+            if (this.viewMode === 'week' && this.isMobile) listRange = sevenDayRange(weekStart(this.currentDate, firstDay));
+        }
         const viewOptions = VIEW_MODES.map(value => ({ value, label: this.i18nStore?.t(`calendar.${value}`) }));
         let title = '';
         if (this.searchQuery) {
             title = this.i18nStore?.t('calendar.searchResults');
-        } else if (agenda) {
+        } else if (listRange) {
             const format = new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), { month: 'short', day: 'numeric', year: 'numeric' });
-            title = format.formatRange(agenda.start, new Date(+agenda.end - 1));
+            title = format.formatRange(listRange.start, new Date(+listRange.end - 1));
         } else if (this.viewMode === 'year') {
             title = year.toString();
         } else if (this.viewMode === 'day') {
@@ -1538,7 +1543,7 @@ export class CalendarPage extends LitElement {
             title = monthName;
         }
 
-        const visibleEvents = this.events.filter(e => this.isShown(e) && (!agenda || inAgenda(e, agenda)));
+        const visibleEvents = this.events.filter(e => this.isShown(e) && (!listRange || overlapsRange(e, listRange)));
         const dateWindow = this.searchQuery ? searchWindow(this.searchDates ?? defaultSearchDates()) : undefined;
         const defaultEventCalendar = this.settingsStore?.getState()?.defaultEventCalendar ?? '';
         const defaultCalendarLabel = this.i18nStore?.t('calendar.defaultForNewEvents');
@@ -1752,7 +1757,7 @@ export class CalendarPage extends LitElement {
                     ${this.notConfigured ? html`<alps-banner role="status">${this.i18nStore?.t('calendar.notConfigured')}</alps-banner>` : ''}
                     <div class="toolbar">
                         <div class="toolbar-left">
-                            <h2>${title} <span class="sub-title">${this.viewMode !== 'year' && !agenda ? year : ''}</span></h2>
+                            <h2>${title} <span class="sub-title">${this.viewMode !== 'year' && !listRange ? year : ''}</span></h2>
                         </div>
                         ${!this.isMobile ? html`
                         <div class="toolbar-center">
@@ -1791,10 +1796,10 @@ export class CalendarPage extends LitElement {
                     <div class="calendar-body" @complete-task=${(e: CustomEvent) => void this.completeTask(e.detail.task)}
                         @respond-event=${(e: CustomEvent) => this.askRespondToEvent(e.detail.event, e.detail.status)}
                         @move-event=${(e: CustomEvent) => this.openMoveModal(e.detail.event)}>
-                        ${this.searchQuery || agenda ? html`
+                        ${this.searchQuery || listRange ? html`
                             <calendar-list-view
                                 .events=${visibleEvents}
-                                .emptyLabel=${agenda ? this.i18nStore?.t('calendar.emptyAgenda') : undefined}
+                                .emptyLabel=${listRange ? this.i18nStore?.t('calendar.emptyAgenda') : undefined}
                                 @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
                                 @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
                             ></calendar-list-view>
@@ -1812,6 +1817,7 @@ export class CalendarPage extends LitElement {
                                 .date=${this.currentDate} 
                                 .events=${visibleEvents}
                                 .weekStart=${this.getFirstDayOfWeek()}
+                                .compact=${this.isMobile}
                                 @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
                                 @show-day-events=${(e: CustomEvent<{ date: Date }>) => this.navigate('agenda', e.detail.date)}
                                 @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}

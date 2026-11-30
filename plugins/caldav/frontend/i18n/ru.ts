@@ -121,6 +121,7 @@ export default {
     weekNumber: 'Неделя {number}',
     agenda: 'Расписание',
     emptyAgenda: 'В этот период нет событий.',
+    showEventsForDay: "Показать события на {date}",
     month: 'Месяц',
     year: 'Год',
     view: 'Вид',

@@ -71,6 +71,7 @@ export default {
         weekNumber: 'Uge {number}',
         agenda: 'Program',
         emptyAgenda: 'Ingen begivenheder i denne periode.',
+        showEventsForDay: "Vis begivenheder for {date}",
         month: 'Måned',
         year: 'År',
         view: 'Visning',

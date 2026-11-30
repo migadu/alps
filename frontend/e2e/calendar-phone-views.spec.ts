@@ -47,6 +47,7 @@ test('a phone shows compact day counts in Month and opens the selected day’s e
   const month = page.locator('calendar-month-view');
   const day = month.getByRole('button', { name: /show events for wednesday, september 16/i });
   await expect(day).toHaveText('1');
+  await expect(day).toHaveAccessibleDescription('1');
   await expect(month.locator('.event-chip')).toHaveCount(0);
   await day.tap();
   await expect(page).toHaveURL(/#\/calendar\/agenda\/2026-09-16$/);

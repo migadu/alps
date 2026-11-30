@@ -71,6 +71,7 @@ export default {
         weekNumber: 'Недеља {number}',
         agenda: 'Распоред',
         emptyAgenda: 'Нема догађаја у овом периоду.',
+        showEventsForDay: "Прикажи догађаје за {date}",
         month: 'Месец',
         year: 'Година',
         view: 'Приказ',

@@ -121,6 +121,7 @@ export default {
     weekNumber: '{number}. hafta',
     agenda: 'Ajanda',
     emptyAgenda: 'Bu dönemde etkinlik yok.',
+    showEventsForDay: "{date} tarihindeki etkinlikleri göster",
     month: 'Ay',
     year: 'Yıl',
     view: 'Görünüm',

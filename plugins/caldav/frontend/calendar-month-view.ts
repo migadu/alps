@@ -19,6 +19,7 @@ export class CalendarMonthView extends LitElement {
     @property({ type: Object }) date!: Date;
     @property({ type: Array }) events: EventData[] = [];
     @property({ type: Number }) weekStart = 1;
+    @property({ type: Boolean, reflect: true }) compact = false;
 
     private getFirstDayOfWeek(): number {
         return this.weekStart ?? 1;
@@ -114,6 +115,44 @@ export class CalendarMonthView extends LitElement {
 
         .more-events:is(:hover, :focus-visible) {
             text-decoration: underline;
+        }
+
+        :host([compact]) .month-header-cell {
+            padding-block: 8px;
+            padding-inline: 2px;
+            text-align: center;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        :host([compact]) .month-cell {
+            align-items: center;
+            padding-inline: 2px;
+        }
+
+        :host([compact]) .date-number {
+            margin-inline-start: 0;
+            margin-block-end: 0;
+        }
+
+        .day-count {
+            flex: 1;
+            inline-size: 100%;
+            min-block-size: 28px;
+            padding: 0;
+            border: 0;
+            border-radius: 4px;
+            background: var(--bg-secondary, #f9fafb);
+            color: var(--text-primary);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .day-count:is(:hover, :focus-visible) {
+            outline: 2px solid var(--accent-color, #2563eb);
+            outline-offset: -2px;
         }
 
         .date-number {
@@ -277,7 +316,9 @@ export class CalendarMonthView extends LitElement {
 
     render() {
         const grid = this.getMonthGrid();
-        const fullDate = new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), { dateStyle: 'full' });
+        const locale = this.i18nStore?.getIntlLanguage?.();
+        const dayLabel = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
+        const countLabel = new Intl.NumberFormat(locale);
         const firstDayOfWeek = this.getFirstDayOfWeek();
         const dayNames = Array.from({length: 7}, (_, i) => {
             const dayIndex = (firstDayOfWeek + i) % 7;
@@ -297,24 +338,32 @@ export class CalendarMonthView extends LitElement {
                         const isOtherMonth = d.getMonth() !== this.date.getMonth();
                         const isToday = d.getTime() === today.getTime();
                         const dayEvents = this.getEventsForDate(d, true).concat(this.getEventsForDate(d, false));
+                        const countId = `day-count-${d.getTime()}`;
                         return html`
                             ${index % 7 === 0 ? html`
                                 <calendar-week-number .value=${weekNumber(d)} .i18nStore=${this.i18nStore}></calendar-week-number>
                             ` : nothing}
                             <div class="month-cell ${isOtherMonth ? 'other-month' : ''}" @click=${() => this.handleCellClick(d)} style="cursor: pointer;">
                                 <div class="month-cell-header">
-                                    ${dayEvents.length > 4 ? html`
+                                    ${!this.compact && dayEvents.length > 4 ? html`
                                         <button type="button" class="more-events" @click=${(event: MouseEvent) => this.showDayEvents(event, d)}>
                                             ${this.i18nStore?.t('calendar.moreEvents', { count: dayEvents.length - 4 })}
                                         </button>
                                     ` : ''}
                                     <button type="button" class="date-number ${isToday ? 'today' : ''}"
-                                        aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: fullDate.format(d) })}
+                                        aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: dayLabel.format(d) })}
                                         @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleCellClick(d); }}>
                                         ${d.getDate()}
                                     </button>
                                 </div>
-                                ${dayEvents.slice(0, 4).map(e => html`
+                                ${this.compact && dayEvents.length > 0 ? html`
+                                    <button type="button" class="day-count"
+                                        aria-label=${this.i18nStore?.t('calendar.showEventsForDay', { date: dayLabel.format(d) })}
+                                        aria-describedby=${countId}
+                                        @click=${(event: MouseEvent) => this.showDayEvents(event, d)}
+                                    ><span id=${countId}>${countLabel.format(dayEvents.length)}</span></button>
+                                ` : ''}
+                                ${this.compact ? '' : dayEvents.slice(0, 4).map(e => html`
                                     <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
                                         <button type="button" slot="trigger"
                                             class="event-chip ${isAllDayEvent(e) ? 'all-day' : ''} ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"

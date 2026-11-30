@@ -121,6 +121,7 @@ export default {
     weekNumber: '第 {number} 週',
     agenda: '行程',
     emptyAgenda: '這段期間沒有行程。',
+    showEventsForDay: "顯示 {date} 的活動",
     month: '月',
     year: '年',
     view: '檢視',

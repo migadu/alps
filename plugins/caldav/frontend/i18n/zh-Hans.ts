@@ -71,6 +71,7 @@ export default {
         weekNumber: '第 {number} 周',
         agenda: '日程',
         emptyAgenda: '这段时间内没有活动。',
+        showEventsForDay: "显示 {date} 的活动",
         month: '月',
         year: '年',
         view: '视图',
