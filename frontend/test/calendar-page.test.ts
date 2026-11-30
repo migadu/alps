@@ -721,6 +721,7 @@ describe('calendar sidebar ordering', () => {
       role: 'organizer',
       canEditOccurrence: true,
       canCancelOccurrence: true,
+      canCancelFollowing: true,
       canEditFollowing: false,
       seriesMaster: { uid: 'meeting-edit', path: '/dav/work/meeting-edit.ics', summary: 'Weekly meeting', start: '2026-10-18T07:00:00Z', end: '2026-10-18T08:00:00Z', ended: false },
     });
@@ -737,5 +738,41 @@ describe('calendar sidebar ordering', () => {
     expect(deleteMeeting).not.toBeNull();
     await deleteMeeting.updateComplete;
     expect(deleteMeeting.heading).toBe('Delete this and following occurrences');
+  });
+
+  it('skips occurrence delete scope on an organizer meeting range anchor when range cancel is unavailable', async () => {
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [{ path: '/dav/work/', name: 'Work', description: '', color: '#2563eb' }],
+      scheduling: 'email',
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    history.replaceState(null, '', '#/calendar/month/2026-10');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
+    await waitFor(() => el.calendars.length === 1, 'calendars to load');
+
+    call(el, 'askDeleteEvent', {
+      uid: 'meeting-range',
+      path: '/dav/work/meeting-range.ics',
+      etag: '"v1"',
+      recurrenceId: '2026-10-25T07:00:00Z',
+      summary: 'Revised weekly meeting',
+      start: '2026-10-25T09:00:00Z',
+      end: '2026-10-25T10:00:00Z',
+      role: 'organizer',
+      attendees: [{ email: 'grace@example.org' }],
+      canEditOccurrence: false,
+      canEditFollowing: true,
+      canCancelOccurrence: false,
+      canCancelFollowing: false,
+      seriesMaster: { uid: 'meeting-range', path: '/dav/work/meeting-range.ics', summary: 'Weekly meeting', start: '2026-10-18T07:00:00Z', end: '2026-10-18T08:00:00Z', role: 'organizer', attendees: [{ email: 'grace@example.org' }] },
+    });
+    await el.updateComplete;
+
+    const confirm = shadow<any>(el, 'ui-confirm.delete-meeting');
+    expect(confirm).not.toBeNull();
+    await confirm.updateComplete;
+    expect(confirm.heading).toBe('Delete entire series');
   });
 });
