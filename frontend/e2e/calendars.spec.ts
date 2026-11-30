@@ -293,3 +293,38 @@ test("the account's default duration applies to a new timed event", async ({ pag
     expect(restored.ok()).toBe(true);
   }
 });
+
+test("editing a display reminder preserves an absolute alarm", async ({ page }) => {
+  const uid = `e2e-reminder-${run}`;
+  const summary = `E2E Reminder ${run}`;
+  await seedCalendarObject(uid, [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//alps//e2e//EN", "BEGIN:VEVENT",
+    `UID:${uid}`, `SUMMARY:${summary}`, "DTSTAMP:20260101T000000Z",
+    "DTSTART:20260616T090000Z", "DTEND:20260616T100000Z",
+    "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT15M", "DESCRIPTION:Bring notes", "END:VALARM",
+    "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER;VALUE=DATE-TIME:20260616T073000Z", "DESCRIPTION:Check in", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR", "",
+  ].join("\r\n"));
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+
+  const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
+  await chip.click();
+  await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).click();
+  const modal = page.locator("calendar-page calendar-event-modal");
+  const editor = modal.locator("calendar-reminder-editor");
+  await expect(editor.getByText("Other reminders are kept on this event.")).toBeVisible();
+  const row = editor.locator(".reminder-row").first();
+  const amount = row.getByLabel("Amount", { exact: true });
+  await expect(amount).toHaveValue("15");
+  await amount.fill("5");
+  await row.getByLabel("When", { exact: true }).selectOption("before-end");
+  await editor.getByLabel("Add reminder", { exact: true }).selectOption("30-minute");
+  await modal.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(modal.locator("dialog")).toHaveCount(0);
+
+  const stored = await readCalendarObject(uid);
+  expect(stored).toContain("TRIGGER;RELATED=END:-PT5M");
+  expect(stored).toContain("TRIGGER:-PT30M");
+  expect(stored).toContain("TRIGGER;VALUE=DATE-TIME:20260616T073000Z");
+});
