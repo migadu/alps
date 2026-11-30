@@ -1,5 +1,6 @@
 export default {
     calendar: {
+    includeInFreeBusy: '纳入忙闲信息',
       someCalendarsFailed: "无法读取部分日历，这些日历的活动未显示。",
       readOnly: '只读',
       notConfigured: "此账户尚未配置日历和任务。",

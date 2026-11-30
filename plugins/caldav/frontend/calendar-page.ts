@@ -129,6 +129,7 @@ export class CalendarPage extends LitElement {
 
     @state() calendars: CalendarData[] = [];
     @state() private savingCalendarOrder = false;
+    @state() private savingCalendarFreeBusy = false;
     @state() private calendarOrderAnnouncement = '';
     @state() events: EventData[] = [];
     @state() currentDate: Date = new Date();
@@ -1268,6 +1269,21 @@ export class CalendarPage extends LitElement {
         }
     }
 
+    private async toggleCalendarFreeBusy(event: MouseEvent, calendar: CalendarData) {
+        if (calendar.includeInFreeBusy === undefined || calendar.readOnly || this.savingCalendarFreeBusy) return;
+        (event.currentTarget as HTMLButtonElement).closest<AlpsPopup>('alps-popup')?.close();
+        this.savingCalendarFreeBusy = true;
+        try {
+            const { includeInFreeBusy } = await calendarService.setCalendarFreeBusy(calendar.path, !calendar.includeInFreeBusy);
+            this.calendars = this.calendars.map(c => c.path === calendar.path ? { ...c, includeInFreeBusy } : c);
+            void this.fetchData();
+        } catch {
+            this.reportFailure('calendar.saveCalendarFailed');
+        } finally {
+            this.savingCalendarFreeBusy = false;
+        }
+    }
+
     get username() {
         return this.settingsStore?.getState().loginUsername || '';
     }
@@ -1438,6 +1454,14 @@ export class CalendarPage extends LitElement {
                                                         <button class="dropdown-item" ?disabled=${this.savingCalendarOrder || index === orderedCalendars.length - 1}
                                                             @click=${(event: MouseEvent) => this.moveCalendar(event, c, 1)}>
                                                             ${renderIcon('caretDown')} <span class="item-text">${this.i18nStore?.t('folderList.moveDown')}</span>
+                                                        </button>
+                                                    ` : ''}
+                                                    ${c.includeInFreeBusy !== undefined ? html`
+                                                        <button class="dropdown-item" aria-pressed=${c.includeInFreeBusy}
+                                                            ?disabled=${this.savingCalendarFreeBusy || !!c.readOnly}
+                                                            @click=${(event: MouseEvent) => this.toggleCalendarFreeBusy(event, c)}>
+                                                            ${renderIcon(c.includeInFreeBusy ? 'check' : 'minus')}
+                                                            <span class="item-text">${this.i18nStore?.t('calendar.includeInFreeBusy')}</span>
                                                         </button>
                                                     ` : ''}
                                                 </alps-popup>

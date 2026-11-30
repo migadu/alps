@@ -13,6 +13,7 @@ export interface CalendarData {
     color?: string;
     /** The components the calendar takes, as its server states them; none stated means all. */
     components?: string[];
+    includeInFreeBusy?: boolean;
     readOnly?: boolean;
 }
 
@@ -306,6 +307,18 @@ class CalendarService {
         });
         if (!response.ok) {
             throw new HttpStatusError(response.status, 'Failed to reorder calendars');
+        }
+        return response.json();
+    }
+
+    async setCalendarFreeBusy(path: string, includeInFreeBusy: boolean): Promise<{ includeInFreeBusy: boolean }> {
+        const response = await fetchWithTimeout(`/calendar/calendars/${encodePathParam(path)}/free-busy`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ includeInFreeBusy })
+        });
+        if (!response.ok) {
+            throw new HttpStatusError(response.status, 'Failed to save calendar free/busy');
         }
         return response.json();
     }

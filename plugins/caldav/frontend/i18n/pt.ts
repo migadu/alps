@@ -1,5 +1,6 @@
 export default {
     calendar: {
+    includeInFreeBusy: 'Incluir nas informações de disponibilidade',
       someCalendarsFailed: "Não foi possível ler alguns calendários. Os respetivos eventos não são apresentados.",
       readOnly: 'Só de leitura',
       notConfigured: "Os calendários e as tarefas não estão configurados para esta conta.",
