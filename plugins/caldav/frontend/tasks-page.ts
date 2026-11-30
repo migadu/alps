@@ -12,13 +12,15 @@ import { sectionHeadingStyles } from '../../../frontend/src/components/alps-side
 import '../../../frontend/src/components/alps-toolbar';
 import '../../../frontend/src/components/alps-create-button';
 import '../../../frontend/src/components/alps-icon-btn';
+import { popupStyles, type AlpsPopup } from '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/ui-prompt';
 import '../../../frontend/src/components/ui-confirm';
+import { isolatedSentence } from '../../../frontend/src/utils/bidi';
 import { renderIcon } from '../../../frontend/src/utils/ui';
 import { isGone, isSessionExpiry } from '../../../frontend/src/utils/fetch-utils';
 import { isSettingsHash } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
-import { taskTellsSomeone, calendarService, calendarColors } from './calendar-service';
+import { taskTellsSomeone, calendarService, calendarColors, holdsEvents, isDefaultCalendarPath } from './calendar-service';
 import { formatDue, inSmartList, isClosed, scopeOf, tasksService } from './tasks-service';
 import type { SmartList, TaskData, TaskList, TaskScope } from './tasks-service';
 import './tasks-list';
@@ -71,6 +73,10 @@ export class TasksPage extends LitElement {
     @state() scheduling: 'server' | 'email' = 'email';
     @state() private isSpinning = false;
     @state() private listPromptOpen = false;
+    @state() private listPromptBusy = false;
+    @state() private listPromptErrors: Record<string, string> = {};
+    @state() private listToRename: TaskList | null = null;
+    @state() private listToDelete: TaskList | null = null;
     @state() private sidebarWidth = SIDEBAR_WIDTH_DEFAULT;
     @state() private sidebarCollapsed = false;
     @state() private isSidebarDragging = false;
@@ -89,6 +95,7 @@ export class TasksPage extends LitElement {
         motionStyles,
         sidebarLayoutStyles,
         sectionHeadingStyles,
+        popupStyles,
         css`
             :host {
                 display: flex;
@@ -166,6 +173,24 @@ export class TasksPage extends LitElement {
             .nav-item .count {
                 font-size: 12px;
                 color: var(--text-muted, #6b7280);
+            }
+            .task-list-row {
+                display: flex;
+                align-items: center;
+                border-radius: 6px;
+                margin-block-end: 2px;
+            }
+            .task-list-row:has(.active) {
+                background: var(--bg-tertiary, #f3f4f6);
+            }
+            .task-list-row .task-list {
+                flex: 1;
+                min-inline-size: 0;
+                margin-block-end: 0;
+            }
+            .task-list-row .delete-list,
+            .task-list-row .delete-list svg {
+                color: var(--error, #ef4444);
             }
             /* A list's colour, the one its tasks' dots wear. Drawn by its
                background alone, which forced colors repaint as the page:
@@ -458,16 +483,66 @@ export class TasksPage extends LitElement {
         }
     }
 
+    private openListPrompt(list: TaskList | null = null) {
+        this.listToRename = list;
+        this.listPromptErrors = {};
+        this.listPromptOpen = true;
+    }
+
     private async handleListPromptSubmit(e: CustomEvent) {
-        this.listPromptOpen = false;
         const name = String(e.detail?.name ?? '').trim();
-        if (!name) return;
+        const list = this.listToRename;
+        if (!name || name === list?.name) {
+            this.listPromptOpen = false;
+            return;
+        }
+        this.listPromptBusy = true;
         try {
-            await calendarService.createCalendar(name, ['VTODO']);
+            if (list) {
+                await calendarService.renameCalendar(list.path, name);
+                this.mutationEpoch++;
+                this.lists = this.lists.map(current => current.path === list.path ? { ...current, name } : current);
+            } else {
+                await calendarService.createCalendar(name, ['VTODO']);
+            }
+            this.listPromptOpen = false;
             await this.fetchTasks();
         } catch (err) {
-            console.error('Failed to create list', err);
-            this.failed('tasks.createListFailed', err);
+            if (!isSessionExpiry(err)) {
+                const key = list ? 'tasks.renameListFailed' : 'tasks.createListFailed';
+                this.listPromptErrors = { name: this.i18nStore?.t(key) ?? key };
+            }
+        } finally {
+            this.listPromptBusy = false;
+        }
+    }
+
+    private closeListMenu(e: Event) {
+        (e.currentTarget as HTMLElement).closest<AlpsPopup>('alps-popup')?.close();
+    }
+
+    private async confirmDeleteList() {
+        const list = this.listToDelete;
+        if (!list) return;
+        this.listToDelete = null;
+        const username = this.username;
+        try {
+            await calendarService.deleteCalendar(list.path);
+            if (this.username !== username) return;
+            this.mutationEpoch++;
+            this.lists = this.lists.filter(current => current.path !== list.path);
+            this.tasks = this.tasks.filter(task => task.calendarPath !== list.path);
+            if (!this.isConnected) return;
+            if (this.selectedCalendar === list.path && pageHash()?.startsWith('#/tasks')) {
+                // The selected list went away. Keep the current view and
+                // search, and replace the deleted selection in the address.
+                const hash = this.hashFor(this.selectedList, '', this.searchQuery);
+                if (!updateSettingsBackground(hash)) history.replaceState(history.state, '', hash);
+                this.parseHash(hash);
+            }
+            await this.fetchTasks();
+        } catch (err) {
+            this.failed('tasks.deleteListFailed', err);
         }
     }
 
@@ -609,15 +684,37 @@ export class TasksPage extends LitElement {
                                         <div class="calendar-lists">
                                             <alps-sidebar-heading heading=${t('tasks.lists')}></alps-sidebar-heading>
                                             ${this.lists.map(list => html`
-                                                <button
-                                                    class="nav-item task-list ${list.path === this.selectedCalendar ? 'active' : ''}"
-                                                    data-path=${list.path}
-                                                    aria-current=${list.path === this.selectedCalendar ? 'true' : nothing}
-                                                    @click=${() => this.selectCalendar(list.path)}
-                                                >
-                                                    <span class="list-dot" style="background: ${list.color}"></span>
-                                                    <span class="label"><bdi>${list.name}</bdi></span>
-                                                </button>
+                                                <div class="task-list-row">
+                                                    <button
+                                                        type="button"
+                                                        class="nav-item task-list ${list.path === this.selectedCalendar ? 'active' : ''}"
+                                                        data-path=${list.path}
+                                                        aria-current=${list.path === this.selectedCalendar ? 'true' : nothing}
+                                                        @click=${() => this.selectCalendar(list.path)}
+                                                    >
+                                                        <span class="list-dot" style="background: ${list.color}"></span>
+                                                        <span class="label"><bdi>${list.name}</bdi></span>
+                                                    </button>
+                                                    ${list.readOnly ? nothing : html`
+                                                        <alps-popup align="end" position="bottom">
+                                                            <alps-icon-btn slot="trigger" icon="dotsThreeCircleVertical" title=${t('general.moreOptions')}></alps-icon-btn>
+                                                            <button type="button" class="dropdown-item" @click=${(e: Event) => {
+                                                                this.closeListMenu(e);
+                                                                this.openListPrompt(list);
+                                                            }}>
+                                                                ${renderIcon('pen')} <span>${t('calendar.rename')}</span>
+                                                            </button>
+                                                            ${isDefaultCalendarPath(list.path) ? nothing : html`
+                                                                <button type="button" class="dropdown-item delete-list" @click=${(e: Event) => {
+                                                                    this.closeListMenu(e);
+                                                                    this.listToDelete = list;
+                                                                }}>
+                                                                    ${renderIcon('trash')} <span>${t('tasks.delete')}</span>
+                                                                </button>
+                                                            `}
+                                                        </alps-popup>
+                                                    `}
+                                                </div>
                                             `)}
                                         </div>
                                     ` : ''}
@@ -628,7 +725,7 @@ export class TasksPage extends LitElement {
                             slot="footer-actions"
                             icon="folderPlus"
                             title=${t('tasks.newList')}
-                            @click=${() => { this.listPromptOpen = true; }}
+                            @click=${() => this.openListPrompt()}
                         ></alps-icon-btn>
                     </alps-sidebar>
 
@@ -677,11 +774,25 @@ export class TasksPage extends LitElement {
 
             ${this.listPromptOpen ? html`
                 <ui-prompt
-                    heading=${t('tasks.newList')}
-                    .fields=${[{ id: 'name', label: t('tasks.listName'), autofocus: true }]}
+                    heading=${t(this.listToRename ? 'tasks.renameList' : 'tasks.newList')}
+                    .fields=${[{ id: 'name', label: t('tasks.listName'), value: this.listToRename?.name, autofocus: true }]}
+                    .busy=${this.listPromptBusy}
+                    .errors=${this.listPromptErrors}
                     @submit=${this.handleListPromptSubmit}
                     @cancel=${() => { this.listPromptOpen = false; }}
                 ></ui-prompt>
+            ` : ''}
+
+            ${this.listToDelete ? html`
+                <ui-confirm
+                    heading=${t('tasks.deleteList')}
+                    confirmText=${t('tasks.delete')}
+                    isDanger
+                    @confirm=${() => void this.confirmDeleteList()}
+                    @cancel=${() => { this.listToDelete = null; }}
+                >${isolatedSentence(this.i18nStore, holdsEvents(this.listToDelete) ? 'tasks.deleteMixedListConfirm' : 'tasks.deleteListConfirm', {
+                    name: html`<bdi>${this.listToDelete.name}</bdi>`,
+                })}</ui-confirm>
             ` : ''}
 
             ${this.taskToDelete && taskTellsSomeone(this.taskToDelete, this.scheduling) ? html`

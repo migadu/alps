@@ -314,7 +314,7 @@ describe('the tasks sidebar', () => {
       tasks: [],
       calendars: [
         { name: 'Groceries', description: '', path: '/cal/groceries/' },
-        { name: 'Family', description: '', path: '/cal/family/' },
+        { name: 'Family', description: '', path: '/cal/family/', readOnly: true },
       ],
       failedCalendars: 0,
     } as any);
@@ -337,6 +337,14 @@ describe('the tasks sidebar', () => {
   it('marks no view while search results are shown, as none is highlighted', async () => {
     const el = await tasksPage('#/tasks/all?q=milk');
     expect(current(el)).toEqual([]);
+  });
+
+  it('offers list management only on writable lists', async () => {
+    const el = await tasksPage('#/tasks/all');
+    expect(shadow(el, '.task-list-row:has([data-path="/cal/groceries/"]) alps-icon-btn').getAttribute('title')).toBe('general.moreOptions');
+    const family = shadow(el, '.task-list-row:has([data-path="/cal/family/"])');
+    expect(family.querySelector('.task-list')).not.toBeNull();
+    expect(family.querySelector('alps-popup')).toBeNull();
   });
 });
 

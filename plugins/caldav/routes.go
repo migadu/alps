@@ -144,6 +144,8 @@ type CalendarData struct {
 	// The components the calendar accepts, as the server states them; none
 	// stated means all. Lets the calendar page leave out a task-only list.
 	Components []string `json:"components,omitempty"`
+	// ReadOnly reports collections for which the server gives read access only.
+	ReadOnly bool `json:"readOnly,omitempty"`
 }
 
 // calendarColor is the colour a server holds for a calendar, as #rrggbb, or
@@ -181,6 +183,7 @@ func listedCalendar(calendar caldav.Calendar) CalendarData {
 		Path:        calendar.Path,
 		Color:       calendarColor(calendar.Color),
 		Components:  calendar.SupportedComponentSet,
+		ReadOnly:    calendar.ReadOnly,
 	}
 }
 

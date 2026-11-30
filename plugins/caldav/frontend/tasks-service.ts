@@ -9,6 +9,7 @@ import { resolveHourFormat } from '../../../frontend/src/utils/ui';
  */
 import { encodePathParam, fetchWithTimeout, HttpStatusError } from '../../../frontend/src/utils/fetch-utils';
 import type { InvitationPerson } from './invitation-service';
+import type { CalendarData } from './calendar-service';
 
 /** The four statuses RFC 5545 defines for a task. */
 export type TaskStatus = 'needs-action' | 'in-process' | 'completed' | 'cancelled';
@@ -65,12 +66,7 @@ export interface TaskInput {
 }
 
 /** A calendar that takes tasks. */
-export interface TaskList {
-    name: string;
-    description: string;
-    path: string;
-    color?: string;
-}
+export type TaskList = CalendarData;
 
 export interface TaskListing {
     tasks: TaskData[];
