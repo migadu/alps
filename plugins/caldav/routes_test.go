@@ -1,7 +1,9 @@
 package alpscaldav
 
 import (
+	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -170,4 +172,85 @@ func TestAllDayEvents(t *testing.T) {
 			t.Fatal("a TZID midnight-to-midnight event was reported as all-day")
 		}
 	})
+}
+
+func TestEventEditPreservesTimeZone(t *testing.T) {
+	const input = `BEGIN:VCALENDAR
+PRODID:-//phone//EN
+VERSION:2.0
+BEGIN:VTIMEZONE
+TZID:__TZID__
+BEGIN:STANDARD
+DTSTART:20251026T030000
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:20260329T020000
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3
+END:DAYLIGHT
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:standup
+SUMMARY:Standup
+DTSTAMP:20260901T000000Z
+DTSTART;TZID=__TZID__:20260914T090000
+DTEND;TZID=__TZID__:20260914T100000
+RRULE:FREQ=WEEKLY
+END:VEVENT
+END:VCALENDAR
+`
+	for _, tzid := range []string{"Europe/Berlin", "W. Europe Standard Time"} {
+		t.Run(tzid, func(t *testing.T) {
+			h := newHarness(t)
+			objectPath := testCalendar + "standup.ics"
+			h.dav.save(objectPath, parseICS(t, strings.ReplaceAll(input, "__TZID__", tzid)))
+
+			// Read the object the same way the listing does. The test DAV
+			// server's REPORT filter cannot read the calendar-defined zone.
+			read := func() EventData {
+				t.Helper()
+				stored := h.dav.get(t, objectPath)
+				data, err := extractEventData(&stored)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return data
+			}
+			check := func(start, end string) {
+				t.Helper()
+				stored := h.dav.get(t, objectPath)
+				var keptZone bool
+				for _, comp := range stored.Data.Children {
+					if comp.Name == ical.CompTimezone && valueIn(comp, ical.PropTimezoneID) == tzid {
+						keptZone = true
+					}
+				}
+				event := stored.Data.Events()[0]
+				dtstart := event.Props.Get(ical.PropDateTimeStart)
+				dtend := event.Props.Get(ical.PropDateTimeEnd)
+				if !keptZone || dtstart.Value != start || dtend.Value != end ||
+					dtstart.Params.Get(ical.ParamTimezoneID) != tzid || dtend.Params.Get(ical.ParamTimezoneID) != tzid {
+					t.Fatalf("stored DTSTART %+v, DTEND %+v, VTIMEZONE kept: %v", dtstart, dtend, keptZone)
+				}
+			}
+
+			opened := read()
+			h.expect(h.saveEvent(opened, "Weekly standup"), http.StatusOK)
+			check("20260914T090000", "20260914T100000")
+
+			// Move across the fall transition, editing both wall times as well.
+			opened = read()
+			opened.Start = "2026-11-02T07:30:00Z"
+			opened.End = "2026-11-02T09:30:00Z"
+			h.expect(h.saveEvent(opened, "Weekly standup"), http.StatusOK)
+			check("20261102T083000", "20261102T103000")
+			if got := read(); got.Start != opened.Start || got.End != opened.End {
+				t.Fatalf("edited time read as %s..%s, want %s..%s", got.Start, got.End, opened.Start, opened.End)
+			}
+		})
+	}
 }
