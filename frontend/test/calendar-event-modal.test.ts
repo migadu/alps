@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-event-modal';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
-import { cleanup, mount, record, shadow, shadowAll } from './helpers/dom';
+import { cleanup, mount, record, shadow, shadowAll, waitFor } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -14,6 +14,30 @@ afterEach(() => {
 });
 
 describe('the event editor', () => {
+    it.each([
+        ['/cal/personal/', '/cal/personal/'],
+        ['/cal/shared/', '/cal/work/'],
+        ['/cal/tasks/', '/cal/work/'],
+        ['/cal/deleted/', '/cal/work/'],
+    ])('selects the default event calendar or an eligible fallback for %s', async (preferred, expected) => {
+        const el = await mount<El>('calendar-event-modal', {
+            i18nStore: { t: (key: string) => key },
+            calendars: [
+                { name: 'Shared', description: '', path: '/cal/shared/', readOnly: true },
+                { name: 'Tasks', description: '', path: '/cal/tasks/', components: ['VTODO'] },
+                { name: 'Work', description: '', path: '/cal/work/' },
+                { name: 'Personal', description: '', path: '/cal/personal/' },
+            ],
+            defaultEventCalendar: preferred,
+            open: true,
+        });
+        const picker = shadow<El>(el, '#event-calendar');
+        await picker.updateComplete;
+        const select = picker.shadowRoot!.querySelector('select')!;
+        expect(select.value).toBe(expected);
+        expect([...select.options].map(option => option.value)).toEqual(['/cal/work/', '/cal/personal/']);
+    });
+
     it('creates an event in the calendar picked for it', async () => {
         const create = vi.spyOn(calendarService, 'createEvent').mockResolvedValue({ ok: 'true', path: '/cal/home/dentist.ics' });
         const el = await mount<El>('calendar-event-modal', {
@@ -30,6 +54,19 @@ describe('the event editor', () => {
         const select = picker.shadowRoot!.querySelector('select')!;
 
         expect(select.disabled).toBe(false);
+        // Settings can arrive while the editor is open.
+        el.defaultEventCalendar = '/cal/home/';
+        await waitFor(() => select.value === '/cal/home/', 'the loaded default event calendar');
+
+        select.value = '/cal/work/';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        // A calendar refresh must respect the person's manual choice.
+        el.calendars = [...el.calendars];
+        await el.updateComplete;
+        await el.updateComplete;
+        await picker.updateComplete;
+        expect(select.value).toBe('/cal/work/');
+
         select.value = '/cal/home/';
         select.dispatchEvent(new Event('change', { bubbles: true }));
         el.summary = 'Dentist';
@@ -48,6 +85,7 @@ describe('the event editor', () => {
                 { name: 'Work', description: '', path: '/cal/work/' },
                 { name: 'Home', description: '', path: '/cal/home/' },
             ],
+            defaultEventCalendar: '/cal/work/',
             event: {
                 uid: 'review', summary: 'Review', start: '2026-09-16T08:00:00Z', end: '2026-09-16T09:00:00Z',
                 path: '/cal/home/review.ics', calendarPath: '/cal/home/', etag: 'v1',

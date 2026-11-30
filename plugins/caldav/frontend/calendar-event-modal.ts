@@ -3,7 +3,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
-import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, isAllDayEvent, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
+import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import type { EventData, CalendarData, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
@@ -55,6 +55,7 @@ export class CalendarEventModal extends LitElement {
      * cell or the all-day strip says true, a time slot says false. */
     @property({ type: Boolean }) initialAllDay?: boolean;
     @property({ type: Array }) calendars: CalendarData[] = [];
+    @property({ type: String }) defaultEventCalendar = '';
     @property({ type: Boolean }) open = false;
     /** Who tells the guests about a change: the calendar server, or alps by email. */
     @property({ type: String }) scheduling: 'server' | 'email' = 'email';
@@ -88,6 +89,7 @@ export class CalendarEventModal extends LitElement {
     @state() attendees: string[] = [];
     /** Asking whether to email the guests the changes. */
     @state() askNotify = false;
+    private calendarChosen = false;
 
     static styles = [
         motionStyles,
@@ -188,6 +190,7 @@ export class CalendarEventModal extends LitElement {
     updated(changedProperties: Map<string, any>) {
         if (changedProperties.has('open') && this.open) {
             const pad = (n: number) => n.toString().padStart(2, '0');
+            this.calendarChosen = false;
             
             this.askNotify = false;
             this.conversion = undefined;
@@ -231,7 +234,7 @@ export class CalendarEventModal extends LitElement {
                 this.summary = '';
                 this.location = '';
                 this.description = '';
-                this.calendarPath = writableCalendars(this.calendars)[0]?.path ?? '';
+                this.calendarPath = this.initialCalendarPath();
                 const start = this.initialDate ? new Date(this.initialDate) : new Date();
                 
                 // Stated by the view that was clicked. A midnight start is only the
@@ -262,8 +265,11 @@ export class CalendarEventModal extends LitElement {
                     this.endTime = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
                 }
             }
-        } else if (this.open && !this.event && changedProperties.has('calendars') && !this.canSaveToCalendar) {
-            this.calendarPath = writableCalendars(this.calendars)[0]?.path ?? '';
+        } else if (this.open && !this.event && (changedProperties.has('calendars') || changedProperties.has('defaultEventCalendar'))) {
+            if (!this.calendarChosen || !this.canSaveToCalendar) {
+                this.calendarChosen = false;
+                this.calendarPath = this.initialCalendarPath();
+            }
         }
     }
 
@@ -322,9 +328,18 @@ export class CalendarEventModal extends LitElement {
         return event?.role === 'attendee' || (!!event?.organizer && event.role !== 'organizer');
     }
 
+    private writableEventCalendars(): CalendarData[] {
+        return writableCalendars(this.calendars.filter(holdsEvents));
+    }
+
+    private initialCalendarPath(): string {
+        const calendars = this.writableEventCalendars();
+        return calendars.find(calendar => calendar.path === this.defaultEventCalendar)?.path ?? calendars[0]?.path ?? '';
+    }
+
     private get canSaveToCalendar(): boolean {
         const calendar = this.calendars.find(c => c.path === this.calendarPath);
-        return this.event ? !this.event.readOnly && !calendar?.readOnly : !!calendar && !calendar.readOnly;
+        return this.event ? !this.event.readOnly && !calendar?.readOnly : !!calendar && !calendar.readOnly && holdsEvents(calendar);
     }
 
     private resetRepeat() {
@@ -679,7 +694,7 @@ export class CalendarEventModal extends LitElement {
         if (this.conversion) return this.renderConversion(this.conversion);
         const heading = this.editingOccurrence ? 'calendar.editOccurrence'
             : this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
-        const choices = this.event ? this.calendars : writableCalendars(this.calendars);
+        const choices = this.event ? this.calendars : this.writableEventCalendars();
 
         const guestNotes = new Map(this.event?.attendees?.map(guest => [
             guest.email.toLowerCase(),
@@ -721,7 +736,10 @@ export class CalendarEventModal extends LitElement {
                             label=${this.i18nStore?.t('calendar.calendar')}
                             .value=${this.calendarPath}
                             .options=${choices.map(c => ({ value: c.path, label: c.name }))}
-                            @change=${(e: Event) => { this.calendarPath = (e.target as HTMLSelectElement).value; }}
+                            @change=${(event: Event) => {
+                                this.calendarChosen = true;
+                                this.calendarPath = (event.target as HTMLSelectElement).value;
+                            }}
                             ?disabled=${!!this.event}
                         ></alps-select>
                     </div>

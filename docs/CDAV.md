@@ -217,6 +217,8 @@ CalDAV shows every calendar in the home set, and an empty home is valid. Users c
 - delete them. A calendar whose path ends in `/default` cannot be deleted from ALPS.
 - export their events. Open a calendar's menu and choose **Export calendar** to download an iCalendar file. The file includes recurring series, exceptions, reminders and the events' time-zone definitions across all dates. Exporting leaves the server's events and scheduling state alone.
 
+Open a writable calendar’s options menu in the Calendar sidebar and choose **Set as default for new events** to select it for the account. **Clear default for new events** restores automatic selection. When a preferred calendar is unavailable, read-only, or limited to tasks, the editor selects the first writable calendar that accepts events. A new event can use any eligible calendar. An existing event stays in its current calendar.
+
 Calendar and Tasks mark collections that the server reports as read-only. You can browse them and open their events and tasks. Read-only collections are excluded from creation choices, and their saved items cannot be edited, removed, marked complete, or updated in response to an invitation. When the server omits privilege information, ALPS leaves the usual actions available and the server decides whether to accept a write.
 
 Clear a calendar's checkbox in the Calendar sidebar to hide its events and tasks from that view. ALPS keeps the choice with the account, so hidden calendars stay hidden when the page reloads or when you sign in from another browser. New calendars are visible by default. The account keeps the most recently hidden calendars that fit in its settings record, up to 200 paths or 8 KiB of path text.
