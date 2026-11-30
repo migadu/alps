@@ -456,44 +456,53 @@ test("the preferred event calendar survives reload and can be overridden", async
   await expect(preferredRow.getByRole("img", { name: "Default for new events" })).toHaveCount(0);
 });
 
-test("a conflicting event edit keeps the draft and saves only the reviewed choices", async ({ page }) => {
-  allowConsoleErrors(page, /^Failed to load resource: the server responded with a status of 412\b/);
-  const uid = `e2e-calendar-conflict-${run}`;
-  const summary = `E2E Conflict ${run}`;
-  const draft = `${summary} from the editor`;
-  await seedEvent({ uid, summary, dtstart: "20260616T090000Z", dtend: "20260616T100000Z" });
-  await login(page);
-  await page.goto("/#/calendar/month/2026-06");
-  await page.locator("calendar-month-view .event-chip", { hasText: summary }).click();
-  await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
-  const modal = page.locator("calendar-page calendar-event-modal");
-  await modal.getByLabel("Summary", { exact: true }).fill(draft);
+for (const height of [700, 420]) {
+  test(`a conflicting event edit keeps the draft and saves only the reviewed choices at ${height}px`, async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height });
+    allowConsoleErrors(page, /^Failed to load resource: the server responded with a status of 412\b/);
+    const uid = `e2e-calendar-conflict-${run}-${height}`;
+    const summary = `E2E Conflict ${run}-${height}`;
+    const draft = `${summary} from the editor`;
+    await seedEvent({ uid, summary, dtstart: "20260616T090000Z", dtend: "20260616T100000Z" });
+    await login(page);
+    await page.goto("/#/calendar/month/2026-06");
+    await page.locator("calendar-month-view .event-chip", { hasText: summary }).click();
+    await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
+    const modal = page.locator("calendar-page calendar-event-modal");
+    await modal.getByLabel("Summary", { exact: true }).fill(draft);
 
-  const original = await readCalendarObject(uid);
-  expect(original).not.toBeNull();
-  const changeRoom = async (room: string) => {
-    await seedCalendarObject(uid, original!.replace("END:VEVENT", `LOCATION:${room}\r\nEND:VEVENT`));
-  };
-  await changeRoom("Room B");
-  await modal.getByRole("button", { name: "Save", exact: true }).click();
+    const original = await readCalendarObject(uid);
+    expect(original).not.toBeNull();
+    const changeRoom = async (room: string) => {
+      await seedCalendarObject(uid, original!.replace("END:VEVENT", `LOCATION:${room}\r\nEND:VEVENT`));
+    };
+    await changeRoom("Room B");
+    await modal.getByRole("button", { name: "Save", exact: true }).click();
 
-  const review = modal.locator(".conflict-review");
-  const save = modal.getByRole("button", { name: "Save selected changes" });
-  const compare = async (room: string) => {
-    await review.getByRole("button", { name: "Review latest version" }).click();
-    await expect(review.getByText(draft, { exact: true })).toBeVisible();
-    await expect(review.getByText(room, { exact: true })).toBeVisible();
-    await expect(save).toBeDisabled();
-    await review.getByLabel("Summary", { exact: true }).selectOption({ label: "Use my draft" });
-    await review.getByLabel("Location", { exact: true }).selectOption({ label: "Use latest" });
-  };
-  await compare("Room B");
-  await changeRoom("Room C");
-  await save.click();
-  await compare("Room C");
-  await save.click();
-  await expect(modal.locator("dialog")).toHaveCount(0);
-  const stored = await readCalendarObject(uid);
-  expect(stored).toContain(`SUMMARY:${draft}`);
-  expect(stored).toContain("LOCATION:Room C");
-});
+    const review = modal.locator(".conflict-review");
+    const save = modal.getByRole("button", { name: "Save selected changes" });
+    const compare = async (room: string) => {
+      const load = review.getByRole("button", { name: "Review latest version" });
+      await expect(load).toBeInViewport();
+      await expect(modal.locator("#event-summary")).toBeHidden();
+      const conflictHeading = review.getByRole("heading", { name: "Event changed elsewhere" });
+      await expect(conflictHeading).toBeFocused();
+      await load.click();
+      await expect(review.getByText(draft, { exact: true })).toBeVisible();
+      await expect(review.getByText(room, { exact: true })).toBeVisible();
+      await expect(conflictHeading).toBeFocused();
+      await expect(save).toBeDisabled();
+      await review.getByLabel("Summary", { exact: true }).selectOption({ label: "Use my draft" });
+      await review.getByLabel("Location", { exact: true }).selectOption({ label: "Use latest" });
+    };
+    await compare("Room B");
+    await changeRoom("Room C");
+    await save.click();
+    await compare("Room C");
+    await save.click();
+    await expect(modal.locator("dialog")).toHaveCount(0);
+    const stored = await readCalendarObject(uid);
+    expect(stored).toContain(`SUMMARY:${draft}`);
+    expect(stored).toContain("LOCATION:Room C");
+  });
+}

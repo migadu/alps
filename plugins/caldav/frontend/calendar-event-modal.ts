@@ -225,6 +225,15 @@ export class CalendarEventModal extends LitElement {
                 border-color: var(--accent-color, #2563eb);
                 box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
             }
+            .event-editor::part(dialog) { block-size: 100dvh; }
+            .event-editor::part(card) {
+                box-sizing: border-box;
+                max-inline-size: calc(100% - 32px);
+                max-block-size: calc(100vh - 32px);
+                max-block-size: calc(100dvh - 32px);
+                overflow: auto;
+                overscroll-behavior: contain;
+            }
             .conflict-review { margin-block-end: 12px; }
             .conflict-review h3 { font-size: 15px; margin-block: 0 8px; }
             .conflict-review .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -338,6 +347,12 @@ export class CalendarEventModal extends LitElement {
             if (!this.calendarChosen || !this.canSaveToCalendar) {
                 this.calendarChosen = false;
                 this.calendarPath = this.initialCalendarPath();
+            }
+        }
+        if (this.open && changedProperties.has('conflict')) {
+            const previous = changedProperties.get('conflict') as ConflictReview | undefined;
+            if (this.conflict && (!previous || Boolean(previous.latest) !== Boolean(this.conflict.latest))) {
+                this.renderRoot.querySelector<HTMLElement>('#event-conflict-heading')?.focus();
             }
         }
     }
@@ -908,7 +923,7 @@ export class CalendarEventModal extends LitElement {
         const fields = this.differences(conflict);
         const canWrite = !conflict.latest?.readOnly && strongVersion(conflict.latest?.etag);
         return html`<section class="conflict-review" aria-labelledby="event-conflict-heading">
-            <h3 id="event-conflict-heading">${t('calendar.conflict.title')}</h3>
+            <h3 id="event-conflict-heading" tabindex="-1">${t('calendar.conflict.title')}</h3>
             ${conflict.latest ? html`
                 ${fields.map(field => html`<div class="conflict-field">
                     <label for=${`event-resolution-${field.key}`}>${t(field.label)}</label>
@@ -967,14 +982,14 @@ export class CalendarEventModal extends LitElement {
         }
 
         return html`
-            <ui-modal 
+            <ui-modal class="event-editor"
                 heading="${this.i18nStore?.t(heading)}"
                 width="450px"
                 ?dismissible=${!this.isSaving}
                 @cancel=${this.handleCancel}
             >
                 ${this.conflict ? this.renderConflict(this.conflict) : ''}
-                <div ?inert=${!!this.conflict} ?hidden=${!!this.conflict?.latest}>
+                <div ?hidden=${!!this.conflict}>
                 <div class="form-group">
                     <!-- Each label names its field: a bare one was tied to nothing. -->
                     <label for="event-summary">${this.i18nStore?.t('calendar.summary')}</label>
@@ -1129,7 +1144,6 @@ export class CalendarEventModal extends LitElement {
                         placeholder=${this.i18nStore?.t('calendar.addDescription')}
                     ></textarea>
                 </div>
-                </div>
 
                 <div class="form-group">
                     <label for="event-classification">${this.i18nStore?.t('calendar.classification')}</label>
@@ -1151,6 +1165,7 @@ export class CalendarEventModal extends LitElement {
                         this.remindersChanged = true;
                     }}
                 ></calendar-reminder-editor>
+                </div>
 
                 <div slot="actions">
                     <alps-button variant="text" @click=${this.handleCancel} ?disabled=${this.isSaving}>
