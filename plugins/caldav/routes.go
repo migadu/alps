@@ -252,6 +252,7 @@ type EventData struct {
 	CanEditFollowing  bool `json:"canEditFollowing,omitempty"`
 	// CanCancelOccurrence identifies a cancellation that uses meeting scheduling.
 	CanCancelOccurrence bool `json:"canCancelOccurrence,omitempty"`
+	CanCancelFollowing  bool `json:"canCancelFollowing,omitempty"`
 	// A response can change one occurrence of an invitation the attendee holds.
 	CanRespondOccurrence bool `json:"canRespondOccurrence,omitempty"`
 	ReadOnly             bool `json:"readOnly,omitempty"`
@@ -1079,6 +1080,8 @@ func registerRoutes(p *plugin) {
 				writable := !calendar.ReadOnly && !co.ReadOnly && davsave.Strong(co.ETag)
 				canEditOccurrence := writable && personalSeries(co.Data) != nil
 				canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
+				canCancelFollowing := canCancelOccurrence && !hasNativeRange(co.Data)
+				serverRange := canCancelOccurrence && acct.server && serverRangeAvailable(ctx.Request.Context(), co.Data, master, instances)
 				canRespondOccurrence := writable && event.Role == "attendee" && occurrenceSeries(co.Data) != nil
 				for _, instance := range instances {
 					visible := event
@@ -1089,15 +1092,14 @@ func registerRoutes(p *plugin) {
 						continue
 					}
 					visible.RecurrenceID = instance.key
-					if canEditOccurrence {
-						detached := overrideAt(co.Data, instance.item, instance.key)
-						rangeAnchor := detached != nil && detached.Params.Get(ical.ParamRange) != ""
-						visible.CanEditOccurrence = !rangeAnchor
-						visible.CanEditFollowing = detached == nil || rangeAnchor
-					}
-					visible.CanCancelOccurrence = canCancelOccurrence
+					override := overrideAt(co.Data, instance.item, instance.key)
+					rangeAnchor := override != nil && override.Params.Get(ical.ParamRange) != ""
+					visible.CanEditOccurrence = (canEditOccurrence || canCancelOccurrence) && !rangeAnchor
+					visible.CanEditFollowing = (canEditOccurrence || (canCancelOccurrence && !acct.server)) && (override == nil || rangeAnchor) ||
+						serverRange && (instance.item == master || explicitRange(instance.item) != "")
+					visible.CanCancelOccurrence = canCancelOccurrence && !rangeAnchor
+					visible.CanCancelFollowing = canCancelFollowing
 					if canCancelOccurrence {
-						visible.CanEditOccurrence = true
 						visible.Ended = !instance.end.After(listedAt)
 					}
 					visible.CanRespondOccurrence = canRespondOccurrence && visible.Role == "attendee"
@@ -1163,7 +1165,7 @@ func registerRoutes(p *plugin) {
 		acct := p.scheduling(ctx, c)
 		isEnded := ended(co.Data, clock())
 		if key := ctx.Request.URL.Query().Get("recurrenceId"); key != "" {
-			_, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, seriesForOccurrences(co.Data, true), co.ETag, key)
+			_, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, occurrenceSeries(co.Data), co.ETag, key)
 			if err != nil {
 				return err
 			}

@@ -580,7 +580,8 @@ export class CalendarEventModal extends LitElement {
         // asked for.
         // An event that is over, and stays over, tells nobody: moved to a time
         // still to come, it is news again.
-        const staysOver = !!this.event?.ended && new Date(this.formTimes().end) <= new Date();
+        const ended = this.editingFollowing ? this.event?.seriesMaster?.ended : this.event?.ended;
+        const staysOver = !!ended && new Date(this.formTimes().end) <= new Date();
         if (this.event?.path && !this.othersMeeting && tellsSomeone({ ...this.event, ended: staysOver }, this.scheduling)) {
             this.askNotify = true;
             return;

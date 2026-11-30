@@ -176,7 +176,7 @@ func occurrenceRangeLetters(cal *ical.Calendar, master *ical.Component, cutoff t
 		rangeID := *id
 		rangeID.Params = maps.Clone(id.Params)
 		rangeID.Params.Set(ical.ParamRange, "THISANDFUTURE")
-		item, err := detachedOccurrenceAt(cal, master, atCutoff, &rangeID)
+		item, err := detachedOccurrenceAt(cal, atCutoff, &rangeID)
 		if err != nil {
 			return nil, err
 		}
@@ -201,7 +201,7 @@ func occurrenceRangeLetters(cal *ical.Calendar, master *ical.Component, cutoff t
 		if err != nil {
 			return nil, err
 		}
-		item, err := detachedOccurrenceAt(cal, master, slot, original)
+		item, err := detachedOccurrenceAt(cal, slot, original)
 		if err != nil {
 			return nil, err
 		}

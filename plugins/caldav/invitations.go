@@ -222,8 +222,11 @@ func (p *plugin) inspectInvitation(ctx *alps.Context, mailbox, uid string) (*inv
 	}
 	if inv.copy != nil {
 		inv.copyItem = itip.Master(inv.copy.Data)
-		if inv.method == itip.MethodRequest && inv.item.Name == ical.CompEvent && inv.item.Props.Get(ical.PropRecurrenceID) != nil &&
-			!inv.matchOccurrenceRequest(ctx.Request.Context()) {
+	}
+	if inv.method == itip.MethodRequest && inv.item.Name == ical.CompEvent {
+		id := inv.item.Props.Get(ical.PropRecurrenceID)
+		if id != nil && ((inv.copy == nil && id.Params.Get(ical.ParamRange) != "") ||
+			(inv.copy != nil && !inv.matchOccurrenceRequest(ctx.Request.Context()))) {
 			inv.state = invUnsupported
 			return inv, nil
 		}
@@ -234,6 +237,13 @@ func (p *plugin) inspectInvitation(ctx *alps.Context, mailbox, uid string) (*inv
 		source = inv.copy.Data
 	}
 	inv.ended = ended(source, clock())
+	if inv.ended && inv.occurrence != nil && inv.occurrence.id.Params.Get(ical.ParamRange) == thisAndFuture {
+		_, oldEnd, _, oldOK := itemTimes(inv.copy.Data, inv.copyItem)
+		_, newEnd, _, newOK := itemTimes(inv.msg.cal, inv.item)
+		if oldOK && newOK {
+			inv.ended = rangeEditEnded(inv.copy.Data, oldEnd, newEnd, clock())
+		}
+	}
 	inv.decide(ctx.Request.Context())
 	return inv, nil
 }

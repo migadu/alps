@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/emersion/go-ical"
@@ -21,7 +22,8 @@ type receivedOccurrence struct {
 // against the selected occurrence, including one synthesized from the master.
 func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 	incoming := inv.item.Props.Get(ical.PropRecurrenceID)
-	if incoming.Params.Get(ical.ParamRange) != "" || len(itip.Items(inv.msg.cal)) != 1 ||
+	scope := strings.ToUpper(incoming.Params.Get(ical.ParamRange))
+	if (scope != "" && scope != thisAndFuture) || len(itip.Items(inv.msg.cal)) != 1 ||
 		inv.item.Props.Get(ical.PropRecurrenceRule) != nil ||
 		len(inv.item.Props[ical.PropRecurrenceDates]) != 0 || len(inv.item.Props[ical.PropExceptionDates]) != 0 {
 		return false
@@ -40,7 +42,8 @@ func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 	// update path if both messages name the same single slot.
 	if existing := inv.copyItem.Props.Get(ical.PropRecurrenceID); existing != nil {
 		at, allDay, err := itip.Time(cal, existing)
-		return len(itip.Items(cal)) == 1 && err == nil && date == allDay && floatingTime(incoming) == floatingTime(existing) && at.Equal(slot)
+		return scope == "" && existing.Params.Get(ical.ParamRange) == "" && len(itip.Items(cal)) == 1 &&
+			err == nil && date == allDay && floatingTime(incoming) == floatingTime(existing) && at.Equal(slot)
 	}
 
 	master := occurrenceSeries(cal)
@@ -56,7 +59,19 @@ func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 	if err != nil {
 		return false
 	}
-	current, err := detachedOccurrenceAt(cal, master, selected, id)
+	var previous *ical.Component
+	if override := overrideAt(cal, selected.item, selected.key); override != nil {
+		// The earlier range must survive a message about just its first
+		// occurrence. A single component cannot store both at the same ID.
+		if scope == "" && override.Params.Get(ical.ParamRange) != "" {
+			return false
+		}
+		previous = selected.item
+	}
+	if scope != "" {
+		id.Params.Set(ical.ParamRange, thisAndFuture)
+	}
+	current, err := detachedOccurrenceAt(cal, selected, id)
 	if err != nil {
 		return false
 	}
@@ -65,7 +80,7 @@ func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 		return false
 	}
 	inv.copyItem = current
-	inv.occurrence = &receivedOccurrence{selected: selected.item, id: id}
+	inv.occurrence = &receivedOccurrence{selected: previous, id: id}
 	return true
 }
 
@@ -86,8 +101,11 @@ func (inv *invitation) updatedOccurrenceCopy() (*ical.Calendar, *ical.Calendar, 
 	} else {
 		item = itip.CloneComponent(inv.copyItem)
 	}
-	selected := whole.Children[slices.Index(inv.copy.Data.Children, scope.selected)]
-	storeDetachedOccurrence(whole, selected, itip.Master(whole), item)
+	var previous *ical.Component
+	if scope.selected != nil {
+		previous = whole.Children[slices.Index(inv.copy.Data.Children, scope.selected)]
+	}
+	storeDetachedOccurrence(whole, previous, item)
 	return whole, calendarWithOccurrence(whole, item), nil
 }
 

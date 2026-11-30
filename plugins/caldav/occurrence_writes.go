@@ -18,11 +18,17 @@ import (
 
 var errOccurrenceUnsupported = alps.NewHTTPError(http.StatusConflict, "this series does not support editing individual occurrences")
 
-// seriesForOccurrences returns a master that can identify individual writable
-// occurrences. When allowRangeEdits is false (used for meetings),
-// non-cancelled THISANDFUTURE ranges are excluded so writes only detach or
-// edit a single slot.
-func seriesForOccurrences(cal *ical.Calendar, allowRangeEdits bool) *ical.Component {
+const thisAndFuture = "THISANDFUTURE"
+
+func hasNativeRange(cal *ical.Calendar) bool {
+	return slices.ContainsFunc(cal.Events(), func(event ical.Event) bool {
+		id := event.Props.Get(ical.PropRecurrenceID)
+		return id != nil && id.Params.Get(ical.ParamRange) != ""
+	})
+}
+
+// occurrenceSeries returns a master ALPS can address by original slot.
+func occurrenceSeries(cal *ical.Calendar) *ical.Component {
 	master := itip.Master(cal)
 	if master == nil || master.Name != ical.CompEvent ||
 		master.Props.Get(ical.PropRecurrenceID) != nil || !isRecurringEvent(cal, master) {
@@ -30,17 +36,8 @@ func seriesForOccurrences(cal *ical.Calendar, allowRangeEdits bool) *ical.Compon
 	}
 	for _, item := range cal.Events() {
 		id := item.Props.Get(ical.PropRecurrenceID)
-		if id != nil && id.Params.Get(ical.ParamRange) != "" {
-			if !strings.EqualFold(id.Params.Get(ical.ParamRange), "THISANDFUTURE") {
-				return nil
-			}
-			if !allowRangeEdits {
-				status, _ := item.Props.Text(ical.PropStatus)
-				// A cancellation leaves earlier occurrences independently writable.
-				if !strings.EqualFold(status, "CANCELLED") {
-					return nil
-				}
-			}
+		if id != nil && id.Params.Get(ical.ParamRange) != "" && !strings.EqualFold(id.Params.Get(ical.ParamRange), thisAndFuture) {
+			return nil
 		}
 		start := item.Props.Get(ical.PropDateTimeStart)
 		if start == nil {
@@ -60,12 +57,6 @@ func seriesForOccurrences(cal *ical.Calendar, allowRangeEdits bool) *ical.Compon
 	return master
 }
 
-// occurrenceSeries returns a master that can identify individual writable
-// occurrences for meeting responses and cancellations.
-func occurrenceSeries(cal *ical.Calendar) *ical.Component {
-	return seriesForOccurrences(cal, false)
-}
-
 // personalSeries returns a master ALPS can write occurrences of without
 // instance-specific scheduling.
 func personalSeries(cal *ical.Calendar) *ical.Component {
@@ -77,7 +68,7 @@ func personalSeries(cal *ical.Calendar) *ical.Component {
 			return nil
 		}
 	}
-	return seriesForOccurrences(cal, true)
+	return occurrenceSeries(cal)
 }
 
 // overrideAt distinguishes a detached occurrence from a later recurrence
@@ -148,9 +139,10 @@ func eventOccurrenceAt(ctx context.Context, cal *ical.Calendar, master *ical.Com
 	}
 	var selected eventOccurrence
 	var priorRange *eventOverride
-	for _, override := range overrides {
+	for i := range overrides {
+		override := &overrides[i]
 		if override.slot.Before(slot) && override.thisAndFuture {
-			priorRange = &override
+			priorRange = override
 		}
 		if override.key == key {
 			if override.cancelled || selected.item != nil {
@@ -213,17 +205,126 @@ func recurrenceProperty(cal *ical.Calendar, start *ical.Prop, slot time.Time) (*
 	return id, nil
 }
 
-func storeDetachedOccurrence(cal *ical.Calendar, selected, master, item *ical.Component) {
-	if selected == master {
+func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, co *caldav.CalendarObject, req eventRequest) error {
+	if len(req.Attendees) != 0 || req.RRule != "" || req.RepeatDraft != nil {
+		return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change the guests or repeat rule")
+	}
+	master := personalSeries(co.Data)
+	var acct *schedulingAccount
+	var before *ical.Component
+	if master == nil {
+		acct = p.scheduling(ctx, client)
+		master = ownedMeetingSeries(co.Data, acct)
+	}
+	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, master, req.ETag, req.RecurrenceID)
+	if err != nil {
+		return err
+	}
+	req.Floating = !req.AllDay && floatingTime(selected.item.Props.Get(ical.PropDateTimeStart))
+	start, end, err := eventEditorTimes(req)
+	if err != nil {
+		return err
+	}
+	override := overrideAt(co.Data, selected.item, selected.key)
+	rangeAnchor := override != nil && override.Params.Get(ical.ParamRange) != ""
+	event := ical.Event{Component: selected.item}
+	if acct != nil && req.edits("time") && req.AllDay != eventIsAllDay(&event) {
+		return alps.NewHTTPError(http.StatusBadRequest, "a meeting occurrence must keep its original date or time type")
+	}
+	if req.Following {
+		if acct != nil && acct.server {
+			return p.editServerMeetingRange(ctx, client, co, acct, master, selected, id, start, end, req)
+		}
+		if (override != nil && !rangeAnchor) || (acct == nil && req.edits("time") && req.AllDay != eventIsAllDay(&ical.Event{Component: master})) {
+			return errOccurrenceUnsupported
+		}
+		id.Params.Set(ical.ParamRange, thisAndFuture)
+	} else if rangeAnchor {
+		return errOccurrenceUnsupported
+	}
+	var previous *ical.Component
+	if override != nil {
+		previous = selected.item
+	}
+	if acct != nil {
+		before, err = detachedOccurrenceAt(co.Data, selected, id)
+		if err != nil {
+			return err
+		}
+		event.Component = itip.CloneComponent(before)
+	} else if previous == nil {
+		event.Component = detachedOccurrence(selected.item, id)
+		if !req.edits("time") {
+			// The first override takes the selected occurrence's times. Its
+			// copy of the master or prior range still starts at an earlier slot.
+			if err := setEventTimes(co.Data, &event, selected.start, selected.end, eventIsAllDay(&event)); err != nil {
+				return err
+			}
+		}
+	}
+	if err := applyOccurrenceEdit(co.Data, &event, start, end, req); err != nil {
+		return err
+	}
+	if !req.Following {
+		event.Props.Del(explicitRangeProperty)
+	}
+
+	var letters []letter
+	var from string
+	if before != nil {
+		prior := calendarWithOccurrence(co.Data, before)
+		after := calendarWithOccurrence(co.Data, event.Component)
+		now := clock()
+		// The anchor may be in the past while other occurrences within the
+		// range are live. Keep those guests informed even when the edited
+		// anchor itself stays over.
+		suppressPast := !req.Following || rangeEditEnded(co.Data, selected.end, end, now)
+		letters, from = organizeChange(acct, prior, after, nil, false, now, suppressPast)
+		if acct.server || req.Notify != nil && !*req.Notify {
+			letters = nil
+		} else if len(letters) != 0 {
+			letter := &letters[0]
+			item := itip.Master(letter.cal)
+			filterOccurrenceGuests(item, acct)
+			letter.to = itip.Attendees(item)
+			if len(letter.to) == 0 {
+				letters = nil
+			} else if err := includeOccurrenceTimezones(letter.cal, item); err != nil {
+				return err
+			}
+		}
+	}
+	storeDetachedOccurrence(co.Data, previous, event.Component)
+	return p.saveOccurrence(ctx, client, co, acct, letters, from, req.Lang)
+}
+
+func rangeEditEnded(series *ical.Calendar, previousEnd, updatedEnd, now time.Time) bool {
+	return ended(series, now.Add(-max(updatedEnd.Sub(previousEnd), 0)))
+}
+
+func applyOccurrenceEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time, req eventRequest) error {
+	if err := applyEventEdit(cal, event, start, end, req); err != nil {
+		return err
+	}
+	if req.edits("conferenceLink") && req.ConferenceLink != nil {
+		if err := setConferenceLink(event.Props, *req.ConferenceLink); err != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, err)
+		}
+	}
+	return nil
+}
+
+func storeDetachedOccurrence(cal *ical.Calendar, previous, item *ical.Component) {
+	if previous == nil {
 		cal.Children = append(cal.Children, item)
-	} else if selected != item {
-		cal.Children[slices.Index(cal.Children, selected)] = item
+	} else if previous != item {
+		cal.Children[slices.Index(cal.Children, previous)] = item
 	}
 }
 
-func detachedOccurrenceAt(cal *ical.Calendar, master *ical.Component, selected eventOccurrence, id *ical.Prop) (*ical.Component, error) {
+func detachedOccurrenceAt(cal *ical.Calendar, selected eventOccurrence, id *ical.Prop) (*ical.Component, error) {
 	item := detachedOccurrence(selected.item, id)
-	if selected.item == master {
+	if overrideAt(cal, selected.item, selected.key) == nil {
 		event := ical.Event{Component: item}
 		if err := setEventTimes(cal, &event, selected.start, selected.end, id.ValueType() == ical.ValueDate); err != nil {
 			return nil, err
@@ -242,94 +343,6 @@ func detachedOccurrence(master *ical.Component, id *ical.Prop) *ical.Component {
 	item.Props.Set(id)
 	return item
 }
-
-func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, co *caldav.CalendarObject, req eventRequest) error {
-	if len(req.Attendees) != 0 || req.RRule != "" || req.RepeatDraft != nil {
-		return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change the guests or repeat rule")
-	}
-	master := personalSeries(co.Data)
-	var acct *schedulingAccount
-	var before *ical.Component
-	if master == nil && !req.Following {
-		acct = p.scheduling(ctx, client)
-		master = ownedMeetingSeries(co.Data, acct)
-	}
-	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, master, req.ETag, req.RecurrenceID)
-	if err != nil {
-		return err
-	}
-	req.Floating = !req.AllDay && floatingTime(selected.item.Props.Get(ical.PropDateTimeStart))
-	start, end, err := eventEditorTimes(req)
-	if err != nil {
-		return err
-	}
-	detached := overrideAt(co.Data, selected.item, req.RecurrenceID)
-	rangeAnchor := detached != nil && detached.Params.Get(ical.ParamRange) != ""
-	if req.Following {
-		if (detached != nil && !rangeAnchor) || (req.edits("time") && req.AllDay != eventIsAllDay(&ical.Event{Component: master})) {
-			return errOccurrenceUnsupported
-		}
-		id.Params.Set(ical.ParamRange, "THISANDFUTURE")
-	} else if rangeAnchor {
-		return errOccurrenceUnsupported
-	}
-	event := ical.Event{Component: selected.item}
-	if acct != nil {
-		if req.edits("time") && req.AllDay != eventIsAllDay(&event) {
-			return alps.NewHTTPError(http.StatusBadRequest, "a meeting occurrence must keep its original date or time type")
-		}
-		before, err = detachedOccurrenceAt(co.Data, master, selected, id)
-		if err != nil {
-			return err
-		}
-		event.Component = itip.CloneComponent(before)
-	} else if detached == nil {
-		event.Component = detachedOccurrence(selected.item, id)
-		if !req.edits("time") {
-			// The first override takes the selected occurrence's times. Its
-			// copy of the master or prior range still starts at an earlier slot.
-			if err := setEventTimes(co.Data, &event, selected.start, selected.end, eventIsAllDay(&event)); err != nil {
-				return err
-			}
-		}
-	}
-	if err := applyEventEdit(co.Data, &event, start, end, req); err != nil {
-		return err
-	}
-	if req.edits("conferenceLink") && req.ConferenceLink != nil {
-		if err := setConferenceLink(event.Props, *req.ConferenceLink); err != nil {
-			return alps.NewHTTPError(http.StatusBadRequest, err)
-		}
-	}
-
-	var letters []letter
-	var from string
-	if before != nil {
-		prior := calendarWithOccurrence(co.Data, before)
-		after := calendarWithOccurrence(co.Data, event.Component)
-		letters, from = organize(acct, prior, after, nil, false, clock())
-		if acct.server || req.Notify != nil && !*req.Notify {
-			letters = nil
-		} else if len(letters) != 0 {
-			letter := &letters[0]
-			item := itip.Master(letter.cal)
-			filterOccurrenceGuests(item, acct)
-			letter.to = itip.Attendees(item)
-			if len(letter.to) == 0 {
-				letters = nil
-			} else if err := includeOccurrenceTimezones(letter.cal, item); err != nil {
-				return err
-			}
-		}
-	}
-	if detached == nil {
-		co.Data.Children = append(co.Data.Children, event.Component)
-	} else if selected.item != event.Component {
-		co.Data.Children[slices.Index(co.Data.Children, selected.item)] = event.Component
-	}
-	return p.saveOccurrence(ctx, client, co, acct, letters, from, req.Lang)
-}
-
 func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client, objectPath, version, key string, following, notify bool, lang string) error {
 	co, err := client.GetCalendarObject(ctx.Request.Context(), objectPath)
 	if err != nil {
@@ -360,6 +373,10 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 		}
 		return p.saveOccurrence(ctx, client, co, nil, nil, "", "")
 	}
+	override := overrideAt(co.Data, selected.item, selected.key)
+	if override != nil && override.Params.Get(ical.ParamRange) != "" {
+		return errOccurrenceUnsupported
+	}
 	var letters []letter
 	var from string
 	if acct != nil && !acct.server && notify {
@@ -368,10 +385,7 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 			return err
 		}
 	}
-	if detached := overrideAt(co.Data, selected.item, key); detached != nil {
-		if detached.Params.Get(ical.ParamRange) != "" {
-			return errOccurrenceUnsupported
-		}
+	if override != nil {
 		co.Data.Children = slices.DeleteFunc(co.Data.Children, func(item *ical.Component) bool { return item == selected.item })
 	}
 	exclusion := *id

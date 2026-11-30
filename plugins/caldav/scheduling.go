@@ -465,6 +465,10 @@ func partiesNamed(parties []itip.Party, addresses []string) []itip.Party {
 // else's keeps its guest list whatever the editor sent, and a change to it
 // is the user's own, told to nobody.
 func organize(acct *schedulingAccount, before, after *ical.Calendar, attendees []itip.Party, given bool, now time.Time) ([]letter, string) {
+	return organizeChange(acct, before, after, attendees, given, now, true)
+}
+
+func organizeChange(acct *schedulingAccount, before, after *ical.Calendar, attendees []itip.Party, given bool, now time.Time, suppressPast bool) ([]letter, string) {
 	item := itip.Master(after)
 	var old *ical.Component
 	if before != nil {
@@ -497,7 +501,7 @@ func organize(acct *schedulingAccount, before, after *ical.Calendar, attendees [
 	}
 	// Over, and left in the past: a record kept, told to nobody. Moved to a
 	// time still to come, it is news again.
-	if now := clock(); ended(after, now) && (before == nil || ended(before, now)) {
+	if now := clock(); suppressPast && ended(after, now) && (before == nil || ended(before, now)) {
 		return nil, ""
 	}
 

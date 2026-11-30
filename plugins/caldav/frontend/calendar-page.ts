@@ -1331,7 +1331,8 @@ export class CalendarPage extends LitElement {
 
     private askDeleteEvent(event: EventData) {
         if (event.readOnly) return;
-        if ((event.canEditOccurrence || event.canEditFollowing || event.canCancelOccurrence) && event.recurrenceId && event.etag) {
+        const canDeleteFollowing = event.role === 'organizer' ? !!event.canCancelFollowing : !!(event.canEditOccurrence || event.canEditFollowing);
+        if ((event.canEditOccurrence || event.canCancelOccurrence || canDeleteFollowing) && event.recurrenceId && event.etag) {
             this.scopeChoice = { event, action: 'delete' };
         } else {
             this.eventToDelete = event;
@@ -1357,7 +1358,7 @@ export class CalendarPage extends LitElement {
             void this.respondToEvent(choice.event, choice.status, occurrence ? choice.event.recurrenceId : undefined);
         } else if (!occurrence) {
             this.eventToDelete = choice.event;
-        } else if (choice.event.canCancelOccurrence) {
+        } else if (choice.event.canCancelOccurrence || (following && choice.event.canCancelFollowing)) {
             this.eventToDelete = { ...choice.event, deleteOccurrenceId: choice.event.recurrenceId, deleteFollowing: following };
         } else {
             void this.deleteSelectedEvent(choice.event, false, choice.event.recurrenceId, following);
@@ -1618,11 +1619,12 @@ export class CalendarPage extends LitElement {
         const canTargetSingle = choice?.action === 'delete'
             ? !!(choice.event.canEditOccurrence || choice.event.canCancelOccurrence)
             : !!choice?.event.canEditOccurrence;
+        const canTargetFollowing = choice?.action === 'delete'
+            ? (choice.event.role === 'organizer' ? !!choice.event.canCancelFollowing : !!(choice.event.canEditOccurrence || choice.event.canEditFollowing))
+            : !!choice?.event.canEditFollowing;
         const followingOnly = choice != null && choice.action !== 'respond' && !canTargetSingle;
         const showFollowingExtra = choice != null && choice.action !== 'respond'
-            && !followingOnly && (deletingOccurrence
-                ? !!(choice.event.canEditOccurrence || choice.event.canCancelOccurrence)
-                : !!choice.event.canEditFollowing);
+            && !followingOnly && canTargetFollowing;
         const deleteOne = this.eventToDelete?.deleteOccurrenceId;
         const deleteFollowing = this.eventToDelete?.deleteFollowing;
         const deletingSeries = !deleteOne && this.eventToDelete?.seriesMaster;
