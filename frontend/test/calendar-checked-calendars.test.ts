@@ -214,7 +214,6 @@ describe('the calendars checked in the sidebar', () => {
     listed.splice(1, 1);
     await refresh();
     expect(boxes(el)).toEqual({ Work: false });
-    expect([...el.activeCalendars]).toEqual([]);
     listed.push(trips);
     await refresh();
     expect(boxes(el)).toEqual({ Work: false, Trips: true });

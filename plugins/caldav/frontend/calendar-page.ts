@@ -47,6 +47,23 @@ const SIDEBAR_COLLAPSE_THRESHOLD = 120;
 
 const SHOW_TASKS_KEY = 'alps.calendar.showTasks';
 
+// Match the limits on calendar paths in the account's settings record.
+const MAX_HIDDEN_CALENDARS = 200;
+const MAX_HIDDEN_CALENDAR_BYTES = 8 * 1024;
+const pathEncoder = new TextEncoder();
+
+function newestHiddenCalendars(paths: string[]): string[] {
+    const kept: string[] = [];
+    let bytes = 0;
+    for (let i = paths.length - 1; i >= 0 && kept.length < MAX_HIDDEN_CALENDARS; i--) {
+        const length = pathEncoder.encode(paths[i]).length;
+        if (bytes + length > MAX_HIDDEN_CALENDAR_BYTES) continue;
+        bytes += length;
+        kept.push(paths[i]);
+    }
+    return kept.reverse();
+}
+
 /** Whether tasks are drawn on the calendar: on unless switched off here. */
 function readShowTasks(): boolean {
     try {
@@ -85,9 +102,9 @@ export class CalendarPage extends LitElement {
     @state() private scopeChoice?: { event: EventData; action: 'edit' | 'delete' };
     @state() initialDate?: Date;
     @state() initialAllDay?: boolean;
-    @state() private activeCalendars: Set<string> = new Set();
-    /** The paths of the calendars the last read listed: see fetchData. */
-    private knownCalendarPaths = new Set<string>();
+    @state() private hiddenCalendarPaths = new Set<string>();
+    /** The paths of the event calendars the last read listed. */
+    private listedCalendarPaths = new Set<string>();
     @state() private showTasks = readShowTasks();
     @state() private taskModalOpen = false;
     @state() private editingTask?: TaskData;
@@ -411,6 +428,7 @@ export class CalendarPage extends LitElement {
         if (this.settingsStore) {
             const state = this.settingsStore.getState();
             this.sidebarCollapsed = state.sidebarCollapsed;
+            this.hiddenCalendarPaths = new Set(state.hiddenCalendars);
 
             const weekStart = this.getFirstDayOfWeek();
             const weekStartChanged = weekStart !== this._lastWeekStart;
@@ -681,26 +699,22 @@ export class CalendarPage extends LitElement {
                 color: colorOf(c.path)
             }));
 
-            // A calendar is checked on the first read that lists it: every one
-            // on the page's first read, then each one added since, by the user
-            // here, in another client, or shared by another account. Only the
-            // page's first ones used to be, so the events of a calendar that
-            // appeared later stayed hidden until the user found its box. A
-            // calendar listed before keeps the box the user left it with, even
-            // with every box unchecked. One no longer listed is forgotten, and
-            // comes back checked.
-            const listed = new Set(this.calendars.map(c => c.path));
-            this.activeCalendars = new Set([
-                ...[...this.activeCalendars].filter(path => listed.has(path)),
-                ...[...listed].filter(path => !this.knownCalendarPaths.has(path)),
-            ]);
-            this.knownCalendarPaths = listed;
+            this.listedCalendarPaths = new Set(this.calendars.map(c => c.path));
+            // A newly listed calendar starts visible. Forget one that is no
+            // longer listed so it also comes back visible if it is recreated.
+            // Wait for the account's settings so a stale local copy cannot
+            // overwrite them while the first read is still in flight.
+            if (!this.settingsStore || this.settingsStore.recordRead) {
+                const kept = [...this.hiddenCalendarPaths].filter(path => this.listedCalendarPaths.has(path));
+                if (kept.length < this.hiddenCalendarPaths.size) this.saveHiddenCalendars(kept);
+            }
         } catch (e) {
             if (isCalDAVNotConfigured(e)) {
                 if (seq === this.fetchSeq) {
                     this.notConfigured = true;
                     this.events = [];
                     this.calendars = [];
+                    this.listedCalendarPaths = new Set();
                 }
                 return;
             }
@@ -876,17 +890,16 @@ export class CalendarPage extends LitElement {
     private async _executeDeleteCalendar() {
         if (!this.calendarToDelete) return;
         const calendar = this.calendarToDelete;
+        const username = this.username;
         this.calendarToDelete = null;
 
         try {
             await calendarService.deleteCalendar(calendar.path);
             this.calendars = this.calendars.filter(c => c.path !== calendar.path);
-            if (this.activeCalendars.has(calendar.path)) {
-                // A new Set: this is @state, and Lit compares by identity, so a
-                // delete in place is invisible to anything bound to it.
-                const next = new Set(this.activeCalendars);
-                next.delete(calendar.path);
-                this.activeCalendars = next;
+            this.listedCalendarPaths.delete(calendar.path);
+            if (this.username === username && this.hiddenCalendarPaths.has(calendar.path)
+                && (!this.settingsStore || this.settingsStore.recordRead)) {
+                this.saveHiddenCalendars([...this.hiddenCalendarPaths].filter(path => path !== calendar.path));
             }
             // Read again whether or not its box was checked. A read already in
             // flight, a periodic refresh say, can still list the calendar, and
@@ -962,8 +975,10 @@ export class CalendarPage extends LitElement {
      * the Tasks switch alone.
      */
     private isShown(event: EventData): boolean {
-        if (!event.task) return this.activeCalendars.has(event.calendarPath);
-        return this.showTasks && (!this.calendars.some(c => c.path === event.calendarPath) || this.activeCalendars.has(event.calendarPath));
+        const listed = this.listedCalendarPaths.has(event.calendarPath);
+        const shown = !this.hiddenCalendarPaths.has(event.calendarPath);
+        if (!event.task) return listed && shown;
+        return this.showTasks && (!listed || shown);
     }
 
     private toggleTasks() {
@@ -1024,14 +1039,16 @@ export class CalendarPage extends LitElement {
         toggle();
     }
 
+    private saveHiddenCalendars(paths: string[]) {
+        this.hiddenCalendarPaths = new Set(paths);
+        void this.settingsStore?.updateSettings({ hiddenCalendars: paths });
+    }
+
     private toggleCalendar(path: string) {
-        const newSet = new Set(this.activeCalendars);
-        if (newSet.has(path)) {
-            newSet.delete(path);
-        } else {
-            newSet.add(path);
-        }
-        this.activeCalendars = newSet;
+        const paths = [...this.hiddenCalendarPaths];
+        this.saveHiddenCalendars(this.hiddenCalendarPaths.has(path)
+            ? paths.filter(hidden => hidden !== path)
+            : newestHiddenCalendars([...paths, path]));
     }
 
     private async handlePromptSubmit(e: CustomEvent) {
@@ -1148,11 +1165,11 @@ export class CalendarPage extends LitElement {
                                             <div class="calendar-control"
                                                 role="checkbox"
                                                 tabindex="0"
-                                                aria-checked=${this.activeCalendars.has(c.path) ? 'true' : 'false'}
+                                                aria-checked=${this.hiddenCalendarPaths.has(c.path) ? 'false' : 'true'}
                                                 @keydown=${(e: KeyboardEvent) => this.handleCheckboxKeyDown(e, () => this.toggleCalendar(c.path))}
                                             >
-                                                <div class="calendar-checkbox ${this.activeCalendars.has(c.path) ? 'checked' : ''}" style="--cal-color: ${c.color}; --cal-text: ${textOnCalendarColor(c.color)}">
-                                                    ${this.activeCalendars.has(c.path) ? renderIcon('check') : ''}
+                                                <div class="calendar-checkbox ${this.hiddenCalendarPaths.has(c.path) ? '' : 'checked'}" style="--cal-color: ${c.color}; --cal-text: ${textOnCalendarColor(c.color)}">
+                                                    ${this.hiddenCalendarPaths.has(c.path) ? '' : renderIcon('check')}
                                                 </div>
                                                 <span><bdi>${c.name}</bdi></span>
                                                 ${c.readOnly ? html`

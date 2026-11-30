@@ -150,7 +150,6 @@ describe('a calendar the user creates', () => {
     expect(toasts).toEqual(['calendar.saveCalendarFailed']);
     expect(reads()).toBe(asked);
     expect(boxes(el)).toEqual({ Work: true, Trips: false });
-    expect([...el.activeCalendars]).toEqual(['/cal/work/']);
   });
 });
 

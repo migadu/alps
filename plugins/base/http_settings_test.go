@@ -430,17 +430,23 @@ func TestHTTP_SettingsKeepHiddenCalendars(t *testing.T) {
 	}
 
 	paths := []string{"/calendar/work/", "/calendar/journeys/"}
-	save := func(paths []string) {
+	save := func(paths []string) response {
 		t.Helper()
-		s.expect(s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"hiddenCalendars": paths}}), http.StatusOK)
+		return s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"hiddenCalendars": paths}})
 	}
-	save(paths)
+	s.expect(save(paths), http.StatusOK)
 	s.expect(s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"themeMode": "dark"}}), http.StatusOK)
 	if got := saved(); !slices.Equal(got, paths) {
 		t.Fatalf("hidden calendars = %v, want %v", got, paths)
 	}
 
-	save([]string{})
+	s.expect(save([]string{strings.Repeat("あ", maxHiddenCalendarBytes/3+1)}), http.StatusBadRequest)
+	s.expect(save([]string{paths[0], paths[0]}), http.StatusBadRequest)
+	if got := saved(); !slices.Equal(got, paths) {
+		t.Fatalf("after refused saves: hidden calendars = %v, want %v", got, paths)
+	}
+
+	s.expect(save([]string{}), http.StatusOK)
 	if got := saved(); len(got) != 0 {
 		t.Fatalf("an empty list kept %v", got)
 	}
