@@ -95,6 +95,13 @@ export default {
     joinMeeting: 'الانضمام إلى الاجتماع',
     eventLink: 'رابط الحدث',
     invalidMeetingLink: 'أدخل رابط اجتماع يبدأ بـ {http} أو {https}.',
+    classification: 'تصنيف الحدث',
+    classificationOptions: {
+        default: 'افتراضي',
+        public: 'عام',
+        private: 'خاص',
+        confidential: 'سري',
+    },
     notes: 'ملاحظات',
     editEvent: 'تعديل الحدث',
     deleteEvent: 'حذف الحدث',

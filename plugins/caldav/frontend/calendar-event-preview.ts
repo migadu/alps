@@ -5,7 +5,7 @@ import type { EventData } from './calendar-service';
 import '../../../frontend/src/components/alps-icon-btn';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { isAllDayEvent, meetingWebHref } from './calendar-service';
+import { EVENT_CLASSIFICATIONS, isAllDayEvent, meetingWebHref } from './calendar-service';
 import { dueOf, type TaskData } from './tasks-service';
 import { statusKey } from './invitation-service';
 import '../../../frontend/src/components/alps-button';
@@ -349,6 +349,7 @@ export class CalendarEventPreview extends LitElement {
         const wholeSeriesOnly = e.seriesMaster && !e.canEditOccurrence;
         const conferenceLink = meetingWebHref(e.conferenceLink);
         const eventLink = meetingWebHref(e.eventUrl);
+        const classificationKey = EVENT_CLASSIFICATIONS.get(e.classification ?? '');
         return html`
             <div class="header">
                 <div class="title-container">
@@ -386,6 +387,13 @@ export class CalendarEventPreview extends LitElement {
                 <div class="card-label">${this.i18nStore?.t('calendar.notes')}</div>
                 <div class="description-text" dir="auto">${e.description}</div>
             </div>` : ''}
+
+            ${e.classification ? html`
+                <div class="card classification">
+                    <div class="card-label">${this.i18nStore?.t('calendar.classification')}</div>
+                    <div class="description-text"><bdi>${classificationKey ? this.i18nStore?.t(classificationKey) : e.classification}</bdi></div>
+                </div>
+            ` : ''}
         `;
     }
 }

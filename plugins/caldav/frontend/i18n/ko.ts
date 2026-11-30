@@ -95,6 +95,13 @@ export default {
     joinMeeting: '회의 참가',
     eventLink: '일정 링크',
     invalidMeetingLink: '{http} 또는 {https}로 시작하는 회의 링크를 입력하세요.',
+    classification: '일정 분류',
+    classificationOptions: {
+        default: '기본값',
+        public: '공개',
+        private: '비공개',
+        confidential: '기밀',
+    },
     notes: '메모',
     editEvent: '일정 편집',
     deleteEvent: '일정 삭제',

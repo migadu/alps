@@ -95,6 +95,13 @@ export default {
     joinMeeting: 'Toplantıya katıl',
     eventLink: 'Etkinlik bağlantısı',
     invalidMeetingLink: '{http} veya {https} ile başlayan bir toplantı bağlantısı girin.',
+    classification: 'Etkinlik sınıflandırması',
+    classificationOptions: {
+        default: 'Varsayılan',
+        public: 'Herkese açık',
+        private: 'Özel',
+        confidential: 'Gizli',
+    },
     notes: 'Notlar',
     editEvent: 'Etkinliği Düzenle',
     deleteEvent: 'Etkinliği Sil',
