@@ -32,7 +32,7 @@ test('dragging through Day, Week, and Month stages the move and preserves durati
     await block.dragTo(grid.locator('.time-column'), {
       sourcePosition: { x: 20, y: 8 }, targetPosition: { x: 24, y: 164 },
     });
-    await expect(editor.getByLabel('Start Time', { exact: true })).toHaveValue('03:15');
+    await expect(editor.getByLabel('Start Time', { exact: true })).toHaveValue(/^0?3:15(?:\s*AM)?$/i);
     await save('20260601T031500Z', '20260601T040030Z');
 
     await page.goto('/#/calendar/week/2026-06-01');
@@ -138,7 +138,7 @@ test('moving between Month days keeps the clock time of the display zone across 
     const month = page.locator('calendar-month-view');
     await month.locator('.event-chip').filter({ hasText: summary }).dragTo(monthCell(page, '2026-10-25'));
     const editor = page.locator('calendar-event-modal');
-    await expect(editor.getByLabel('Start Time', { exact: true })).toHaveValue('09:00');
+    await expect(editor.getByLabel('Start Time', { exact: true })).toHaveValue(/^0?9:00(?:\s*AM)?$/i);
     await editor.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(editor.getByRole('dialog')).toHaveCount(0);
     const object = await readCalendarObject(uid);

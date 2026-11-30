@@ -1,3 +1,4 @@
+import { calendarDragStyles, canDragEvent, dropEvent, enterEventDrop, leaveEventDrop, startEventDrag, stopEventDrag } from './calendar-drag';
 import { browserCalendarZone, calendarZoneContext, nextCalendarDay } from '../../../frontend/src/utils/calendar-zone';
 import { renderIcon } from '../../../frontend/src/utils/ui';
 import { LitElement, html, css, nothing } from 'lit';
@@ -30,7 +31,7 @@ export class CalendarMonthView extends LitElement {
         return this.weekStart ?? 1;
     }
 
-    static styles = css`
+    static styles = [calendarDragStyles, css`
         :host {
             display: flex;
             flex-direction: column;
@@ -242,7 +243,7 @@ export class CalendarMonthView extends LitElement {
         .event-chip.all-day {
             background-color: #f59e0b;
         }
-    `;
+    `];
 
     private getMonthGrid() {
         const year = this.date.getFullYear();
@@ -326,6 +327,9 @@ export class CalendarMonthView extends LitElement {
                             ` : nothing}
                             <div class="month-cell ${isOtherMonth ? 'other-month' : ''}"
                                 @click=${this.createAllowed ? () => this.handleCellClick(d) : nothing}
+                                @dragover=${(event: DragEvent) => enterEventDrop(event, 'day')}
+                                @dragleave=${leaveEventDrop}
+                                @drop=${(event: DragEvent) => dropEvent(event, d, 'day')}
                                 style=${this.createAllowed ? 'cursor: pointer;' : nothing}>
                                 <div class="month-cell-header">
                                     ${!this.compact && dayEvents.length > 4 ? html`
@@ -352,6 +356,8 @@ export class CalendarMonthView extends LitElement {
                                     <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
                                         <button type="button" slot="trigger"
                                             class="event-chip ${isAllDayEvent(e) ? 'all-day' : ''} ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"
+                                            draggable=${canDragEvent(e) ? 'true' : 'false'}
+                                            @dragstart=${(event: DragEvent) => startEventDrag(event, e)} @dragend=${stopEventDrag}
                                             style=${e.task ? `border-color: ${e.color}` : e.color ? `background-color: ${e.color}; color: ${textOnCalendarColor(e.color)}` : ''}
                                             title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                             ${e.task ? renderIcon('checkCircle') : html`
