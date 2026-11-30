@@ -277,6 +277,25 @@ describe('time grid', () => {
     column.dispatchEvent(new MouseEvent('click', { clientY: 100, bubbles: true }));
     expect(created.map((e) => [e.detail.allDay, e.detail.date.getHours()])).toEqual([[false, 0], [false, 2]]);
   });
+
+  it('keeps scroll position on same-day updates and resets when moving to a date without today', async () => {
+    inZone('UTC');
+    vi.useFakeTimers({ now: new Date('2024-09-10T15:30:00Z') });
+    const el = await grid([new Date(2024, 8, 10)], []) as HTMLElement & { days: Date[]; events: EventData[]; updateComplete: Promise<boolean> };
+    const scroll = shadow<HTMLElement>(el, '.time-grid-scroll');
+    scroll.scrollTop = 120;
+
+    // Refreshing the same date keeps the user's scroll position.
+    el.days = [new Date(2024, 8, 10)];
+    el.events = [event({ start: '2024-09-10T09:00:00Z', end: '2024-09-10T10:00:00Z' })];
+    await el.updateComplete;
+    expect(scroll.scrollTop).toBe(120);
+
+    // Moving to a date range that does not include today resets to the top.
+    el.days = [new Date(2024, 8, 3)];
+    await el.updateComplete;
+    expect(scroll.scrollTop).toBe(0);
+  });
 });
 
 describe('week view', () => {
