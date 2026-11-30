@@ -3,6 +3,7 @@ import { LitElement, html, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
 import '../../../frontend/src/components/alps-icon-btn';
+import type { AlpsPopup } from '../../../frontend/src/components/alps-popup';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { EVENT_CLASSIFICATIONS, isAllDayEvent, meetingWebHref } from './calendar-service';
@@ -232,6 +233,17 @@ export class CalendarEventPreview extends LitElement {
         }, 10);
     }
 
+    private handleMove(ev: Event) {
+        ev.stopPropagation();
+        const popup = this.closest('alps-popup') as AlpsPopup | null;
+        popup?.close();
+        this.dispatchEvent(new CustomEvent('move-event', {
+            detail: { event: this.event },
+            bubbles: true,
+            composed: true,
+        }));
+    }
+
     /** Ticks off the task a chip stands for; the calendar page does the writing. */
     private handleComplete(ev: Event) {
         ev.stopPropagation();
@@ -355,6 +367,7 @@ export class CalendarEventPreview extends LitElement {
                 </div>
                 ${e.readOnly ? '' : html`<div style="display: flex; gap: 4px;">
                     <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(wholeSeriesOnly ? 'calendar.editSeries' : 'calendar.editEvent')} @click=${this.handleEdit}></alps-icon-btn>
+                    ${e.canMove ? html`<alps-icon-btn icon="folder" title=${this.i18nStore?.t(e.seriesMaster ? 'calendar.moveSeries' : 'calendar.moveEvent')} @click=${this.handleMove}></alps-icon-btn>` : ''}
                     <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(wholeSeriesOnly ? 'calendar.deleteSeries' : 'calendar.deleteEvent')} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
                 </div>`}
             </div>

@@ -164,6 +164,7 @@ CalDAV:
 | `GET`, `POST` | `/calendar/events` | List events (`start`, `end`, `query`, optional `search_start` and `search_end`); create one. |
 | `POST` | `/calendar/events/{path}/edit` | Save an event. |
 | `GET`, `DELETE` | `/calendar/events/{path}` | Read the latest saved event or delete it. Accepts `recurrenceId` for one supported occurrence. |
+| `POST` | `/calendar/events/{path}/move` | Move an event or its whole series to another event calendar. |
 | `POST` | `/calendar/events/{path}/respond`, `/calendar/tasks/{path}/respond` | Answer an invitation already in the calendar. |
 | `GET`, `POST` | `/calendar/tasks` | List tasks; create one. |
 | `POST` | `/calendar/tasks/{path}/edit`, `/calendar/tasks/{path}/complete` | Save a task; tick it off or back on. |
@@ -196,6 +197,7 @@ The account's connection (see [Connections in Settings](#connections-in-settings
 - A contact created in the contact editor is written with `If-None-Match: *`. New events and tasks are unconditional `PUT`s.
 - Deletes of entire events, tasks, calendars and contacts are unconditional. An event, task or contact that is already gone counts as deleted; a calendar must still be in the user's list, or the delete is refused with HTTP 403. Editing or deleting one occurrence requires the series version from the listing and uses a conditional `PUT` with a strong `If-Match`.
 - A cancellation applied from a message (see [Invitations in Mail](#invitations-in-mail)) deletes the calendar's copy with `If-Match`, at the version that was read.
+- **Move event** in the preview transfers a saved event between writable event calendars. **Move entire series** transfers the whole series, including overrides. ALPS uses a single CalDAV `MOVE` with `If-Match` and `Overwrite: F`. A change to the source or an occupied destination causes a refusal. The event retains its UID and recurrence data, and calendar-to-calendar moves preserve scheduling state.
 
 ### Home Set Caching
 Finding a user's collections takes three `PROPFIND` requests:

@@ -1328,6 +1328,7 @@ func registerRoutes(p *plugin) {
 	p.addRoute(http.MethodPost, "/calendar/events", updateEvent)
 	p.addRoute(http.MethodPost, "/calendar/events/{path}/edit", updateEvent)
 	p.addRoute(http.MethodPost, "/calendar/events/{path}/convert-time-zone", p.convertSeriesZone)
+	p.addRoute(http.MethodPost, "/calendar/events/{path}/move", p.moveEvent)
 
 	deleteObject := func(ctx *alps.Context) error {
 		path, err := parseObjectPath(ctx.Param("path"))

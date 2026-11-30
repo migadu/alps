@@ -7,7 +7,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { CALENDAR_VIEW_CHOICES, calendarDefaultView, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
-import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, eventDisplayDate, holdsEvents, isAllDayEvent, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
+import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, eventDisplayDate, eventMoveTargets, holdsEvents, isAllDayEvent, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import type { CalendarData, CalendarQuota, EventData } from './calendar-service';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
@@ -20,6 +20,7 @@ import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-toolbar';
 import '../../../frontend/src/components/alps-create-button';
 import './calendar-event-modal';
+import '../../../frontend/src/components/alps-select';
 import './task-modal';
 
 // Import our modular view components
@@ -34,7 +35,7 @@ import '../../../frontend/src/components/alps-nav-buttons';
 import '../../../frontend/src/components/ui-prompt';
 import type { PromptField } from '../../../frontend/src/components/ui-prompt';
 import '../../../frontend/src/components/ui-confirm';
-import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
+import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import { AlpsPopup, popupStyles } from '../../../frontend/src/components/alps-popup';
 import { formatSize, renderIcon } from '../../../frontend/src/utils/ui';
 import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
@@ -174,6 +175,10 @@ export class CalendarPage extends LitElement {
 
     @state() modalOpen = false;
     @state() selectedEvent?: EventData;
+    @state() private eventToMove?: EventData;
+    @state() private moveCalendarPath = '';
+    @state() private moveError = '';
+    @state() private moving = false;
     @state() private editingOccurrence = false;
     @state() private scopeChoice?: OccurrenceScope;
     @state() initialDate?: Date;
@@ -857,11 +862,18 @@ export class CalendarPage extends LitElement {
             // Every calendar listed, the task lists among them: a task's chip
             // is drawn in its list's colour.
             const colorOf = calendarColors(calRes.calendars);
-            this.events = [...(evRes.events ?? []), ...taskChips(tasks)].map(ev => ({
-                ...ev,
-                seriesMaster: evRes.series?.[ev.path],
-                color: ev.color || colorOf(ev.calendarPath || ev.path)
-            }));
+            this.events = [...(evRes.events ?? []), ...taskChips(tasks)].map(event => {
+                const seriesMaster = evRes.series?.[event.path];
+                const source = seriesMaster ?? event;
+                const version = source.etag?.replace(/^"|"$/g, '');
+                return {
+                    ...event,
+                    seriesMaster,
+                    color: event.color || colorOf(event.calendarPath || event.path),
+                    canMove: !source.task && !source.readOnly && !!version && !version.startsWith('W/')
+                        && eventMoveTargets(source, calRes.calendars).length > 0,
+                };
+            });
 
             this.calendars = calRes.calendars.filter(holdsEvents).map((c: any) => ({
                 ...c,
@@ -980,6 +992,39 @@ export class CalendarPage extends LitElement {
             return;
         }
         this.showEventEditor(event, false);
+    }
+
+    private openMoveModal(event: EventData) {
+        if (!event.canMove) return;
+        this.eventToMove = event;
+        this.moveCalendarPath = '';
+        this.moveError = '';
+    }
+
+    private async moveEvent() {
+        const event = this.eventToMove?.seriesMaster ?? this.eventToMove;
+        if (!event?.etag || this.moving || !eventMoveTargets(event, this.calendars).some(c => c.path === this.moveCalendarPath)) return;
+        this.moveError = '';
+        this.moving = true;
+        try {
+            await calendarService.moveEvent(event.path, this.moveCalendarPath, event.etag);
+            this.eventToMove = undefined;
+            void this.fetchData();
+        } catch (error) {
+            if (isVersionConflict(error)) {
+                this.moveError = 'calendar.moveConflict';
+                void this.fetchData();
+            } else if (isGone(error)) {
+                this.moveError = 'calendar.deletedElsewhere';
+                void this.fetchData();
+            } else if (error instanceof HttpStatusError && error.status === 501) {
+                this.moveError = 'calendar.moveUnsupported';
+            } else {
+                this.moveError = 'calendar.moveFailed';
+            }
+        } finally {
+            this.moving = false;
+        }
     }
 
     private showEventEditor(event: EventData, occurrence: boolean) {
@@ -1743,7 +1788,9 @@ export class CalendarPage extends LitElement {
                             <bdi>${new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), { dateStyle: 'medium' }).formatRange(dateWindow.start, dateWindow.last)}</bdi>
                         </div>
                     ` : ''}
-                    <div class="calendar-body" @complete-task=${(e: CustomEvent) => void this.completeTask(e.detail.task)} @respond-event=${(e: CustomEvent) => this.askRespondToEvent(e.detail.event, e.detail.status)}>
+                    <div class="calendar-body" @complete-task=${(e: CustomEvent) => void this.completeTask(e.detail.task)}
+                        @respond-event=${(e: CustomEvent) => this.askRespondToEvent(e.detail.event, e.detail.status)}
+                        @move-event=${(e: CustomEvent) => this.openMoveModal(e.detail.event)}>
                         ${this.searchQuery || agenda ? html`
                             <calendar-list-view
                                 .events=${visibleEvents}
@@ -1836,6 +1883,8 @@ export class CalendarPage extends LitElement {
                 @conflict=${this.fetchData}
             ></calendar-event-modal>
 
+            ${this.eventToMove ? this.renderMoveDialog(this.eventToMove) : ''}
+
             ${labels ? html`
                 <ui-confirm
                     .heading=${this.i18nStore?.t(labels.heading) ?? ''}
@@ -1916,5 +1965,29 @@ export class CalendarPage extends LitElement {
                 ></ui-confirm>
             ` : ''}
         `;
+    }
+
+    private renderMoveDialog(event: EventData) {
+        const t = (key: string) => this.i18nStore?.t(key) ?? '';
+        const targets = eventMoveTargets(event.seriesMaster ?? event, this.calendars);
+        const calendarLabel = t('calendar.calendar');
+        return html`<ui-modal class="move-event-modal" heading=${t(event.seriesMaster ? 'calendar.moveSeries' : 'calendar.moveEvent')}
+            ?dismissible=${!this.moving} @cancel=${() => { this.eventToMove = undefined; }}>
+            <label for="event-move-calendar">${calendarLabel}</label>
+            <alps-select id="event-move-calendar" label=${calendarLabel} .value=${this.moveCalendarPath}
+                .options=${[
+                    { value: '', label: t('calendar.chooseMoveCalendar'), disabled: true },
+                    ...targets.map(c => ({ value: c.path, label: c.name })),
+                ]}
+                @change=${(e: Event) => { this.moveCalendarPath = (e.target as HTMLSelectElement).value; }}
+                ?disabled=${this.moving}
+            ></alps-select>
+            ${this.moveError ? html`<p role="alert">${t(this.moveError)}</p>` : ''}
+            <div slot="actions">
+                <alps-button variant="text" ?disabled=${this.moving} @click=${() => { this.eventToMove = undefined; }}>${t('general.cancel')}</alps-button>
+                <alps-button variant="primary" ?disabled=${this.moving || !targets.some(c => c.path === this.moveCalendarPath)}
+                    ?spinning=${this.moving} @click=${this.moveEvent}>${t('calendar.move')}</alps-button>
+            </div>
+        </ui-modal>`;
     }
 }
