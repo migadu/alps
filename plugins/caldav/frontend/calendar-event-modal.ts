@@ -3,10 +3,10 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
-import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, isAllDayEvent, meetingWebHref, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
+import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, isAllDayEvent, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
-import type { EventData, CalendarData, Reminder, RepeatRule } from './calendar-service';
+import type { EventData, CalendarData, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
 import './calendar-reminder-editor';
 import type { CalendarReminderEditor } from './calendar-reminder-editor';
 import '../../../frontend/src/components/ui-modal';
@@ -20,6 +20,15 @@ import '../../../frontend/src/components/ui-confirm';
 import { modalButtonStyles } from '../../../frontend/src/components/ui-modal';
 import { isolatedCaption, isolatedSentence } from '../../../frontend/src/utils/bidi';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+
+interface SeriesZoneDraft {
+    timeZone: string;
+    wallTime: string;
+    preview?: SeriesZonePreview;
+    error?: string;
+}
+
+const namedTimeZones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 
 const repeatFrequencies = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const;
 const weekdays = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
@@ -71,6 +80,7 @@ export class CalendarEventModal extends LitElement {
     @state() private repeatUntil = '';
     @state() private repeatCreationZone = 'UTC';
     private browserZone = 'UTC';
+    @state() private conversion?: SeriesZoneDraft;
     private openedRepeat?: RepeatRule;
     @state() reminders: Reminder[] = [];
     private remindersChanged = false;
@@ -112,7 +122,8 @@ export class CalendarEventModal extends LitElement {
                 margin-block-end: 6px;
             }
             .repeat-options input[type="number"],
-            .repeat-options input[type="date"] {
+            .repeat-options input[type="date"],
+            .zone-conversion input {
                 font: inherit;
                 font-size: max(1rem, 1em);
                 min-block-size: 2.25rem;
@@ -179,6 +190,7 @@ export class CalendarEventModal extends LitElement {
             const pad = (n: number) => n.toString().padStart(2, '0');
             
             this.askNotify = false;
+            this.conversion = undefined;
             this.resetRepeat();
             this.attendees = (this.event?.attendees ?? []).map(addressOfPerson);
             this.conferenceLink = this.event?.conferenceLink ?? '';
@@ -481,6 +493,117 @@ export class CalendarEventModal extends LitElement {
         }
     }
 
+    private openConversion() {
+        this.conversion = {
+            timeZone: this.browserZone === 'UTC' ? '' : this.browserZone,
+            wallTime: this.browserZone === 'UTC' ? '' : this.localClock(this.event!.start, this.browserZone),
+        };
+    }
+
+    private localClock(instant: string, timeZone: string): string {
+        const clock = new Intl.DateTimeFormat('en-GB', {
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZone,
+        });
+        return clock.format(new Date(instant));
+    }
+
+    private async convertSeries(apply: boolean) {
+        const event = this.event;
+        const draft = this.conversion;
+        if (!event?.etag || !draft?.timeZone || (apply && !draft.preview) || this.isSaving) return;
+        this.isSaving = true;
+        const input = {
+            etag: event.etag, timeZone: draft.timeZone, wallTime: draft.wallTime,
+            lang: this.i18nStore?.getLanguage?.(),
+        };
+        try {
+            if (apply) {
+                const saved = await calendarService.convertSeriesZone(event.path, input, true);
+                if (saved.sendFailed) {
+                    window.dispatchEvent(new CustomEvent('show-toast', {
+                        detail: { message: this.i18nStore?.t('invitations.notTold'), type: 'error', duration: 8000 }
+                    }));
+                }
+                this.open = false;
+                this.dispatchEvent(new CustomEvent('saved'));
+            } else {
+                const preview = await calendarService.convertSeriesZone(event.path, input, false);
+                this.conversion = { timeZone: preview.timeZone, wallTime: preview.wallTime, preview };
+            }
+        } catch (error) {
+            const gone = isGone(error);
+            const conflict = gone || isVersionConflict(error);
+            if (conflict) this.dispatchEvent(new CustomEvent('conflict'));
+            const key = gone ? 'calendar.deletedElsewhere'
+                : conflict ? 'calendar.saveConflict'
+                : error instanceof SeriesZoneUnsupported ? 'calendar.seriesZoneUnsupported'
+                : error instanceof EventWallTimeError ? 'calendar.repeatWallTimeInvalid' : 'calendar.saveEventFailed';
+            this.conversion = { ...draft, preview: undefined, error: this.i18nStore?.t(key) };
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
+    private renderConversion(draft: SeriesZoneDraft) {
+        const t = (key: string) => this.i18nStore?.t(key);
+        const close = () => { if (!this.isSaving) this.conversion = undefined; };
+        const sample = (items: SeriesZoneOccurrence[], zone: string) => {
+            let dateTime: Intl.DateTimeFormat | undefined;
+            try {
+                dateTime = new Intl.DateTimeFormat(this.i18nStore?.getLanguage?.(), {
+                    dateStyle: 'medium', timeStyle: 'short', timeZone: zone,
+                });
+            } catch {
+                // A server may have a zone name the browser does not recognize.
+                // Each wire value still carries its UTC designator.
+            }
+            return html`<ul>${items.map(item => html`
+                <li><bdi>${dateTime?.formatRange(new Date(item.start), new Date(item.end)) ?? `${item.start} – ${item.end}`}</bdi></li>
+            `)}</ul>`;
+        };
+        return html`
+            <ui-modal .heading=${t('calendar.convertSeriesZone') ?? ''} .dismissible=${!this.isSaving} @cancel=${close}>
+                <div class="zone-conversion">
+                    <div class="form-group">
+                        <label for="series-target-zone">${t('calendar.repeatTimeZone')}</label>
+                        <input id="series-target-zone" list="series-time-zones" dir="ltr" .value=${draft.timeZone}
+                            ?disabled=${this.isSaving} @input=${(event: Event) => {
+                                this.conversion = { timeZone: (event.target as HTMLInputElement).value, wallTime: '' };
+                            }}>
+                        <datalist id="series-time-zones">
+                            ${namedTimeZones.map(zone => html`<option value=${zone}></option>`)}
+                        </datalist>
+                    </div>
+                    <div class="form-group">
+                        <label for="series-wall-time">${t('calendar.startTime')}</label>
+                        <input id="series-wall-time" type="time" step="1" .value=${draft.wallTime}
+                            ?disabled=${this.isSaving} @input=${(event: Event) => {
+                                this.conversion = { timeZone: draft.timeZone, wallTime: (event.target as HTMLInputElement).value };
+                            }}>
+                    </div>
+                    ${draft.error ? html`<p role="alert">${draft.error}</p>` : ''}
+                    ${draft.preview ? html`
+                        <h3>${t('calendar.seriesZoneBefore')}</h3>
+                        ${sample(draft.preview.before, draft.preview.timeZone)}
+                        <h3>${t('calendar.seriesZoneAfter')}</h3>
+                        ${sample(draft.preview.after, draft.preview.timeZone)}
+                        ${this.event?.attendees?.length && !this.event.ended ? html`<p>${t('calendar.seriesZoneNotify')}</p>` : ''}
+                    ` : ''}
+                </div>
+                <alps-button slot="actions" variant="text" @click=${close} ?disabled=${this.isSaving}>
+                    ${t('general.cancel')}
+                </alps-button>
+                ${draft.preview ? html`
+                    <alps-button slot="actions" variant="primary" @click=${() => this.convertSeries(true)}
+                        ?disabled=${this.isSaving} ?spinning=${this.isSaving}>${t('calendar.confirmSeriesZone')}</alps-button>
+                ` : html`
+                    <alps-button slot="actions" variant="primary" @click=${() => this.convertSeries(false)}
+                        ?disabled=${this.isSaving || !draft.timeZone} ?spinning=${this.isSaving}>${t('calendar.previewSeriesZone')}</alps-button>
+                `}
+            </ui-modal>
+        `;
+    }
+
     private renderRepeatOptions() {
         if (!this.rruleFreq || this.rruleFreq === 'CUSTOM') return '';
         return html`
@@ -553,6 +676,7 @@ export class CalendarEventModal extends LitElement {
 
     render() {
         if (!this.open) return html``;
+        if (this.conversion) return this.renderConversion(this.conversion);
         const heading = this.editingOccurrence ? 'calendar.editOccurrence'
             : this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
         const choices = this.event ? this.calendars : writableCalendars(this.calendars);
@@ -696,7 +820,12 @@ export class CalendarEventModal extends LitElement {
                         @change=${(e: any) => this.rruleFreq = e.target.value}
                     ></alps-select>
                 </div>
-                ${this.renderRepeatOptions()}` : ''}
+                ${this.renderRepeatOptions()}
+                ${this.event?.utcRepeat && this.event.etag && this.canSaveToCalendar && !this.othersMeeting ? html`
+                    <alps-button variant="text" @click=${this.openConversion} ?disabled=${this.isSaving}>
+                        ${this.i18nStore?.t('calendar.convertSeriesZone')}
+                    </alps-button>
+                ` : ''}` : ''}
 
                 <div class="form-group">
                     <label for="event-location">${this.i18nStore?.t('calendar.location')}</label>
