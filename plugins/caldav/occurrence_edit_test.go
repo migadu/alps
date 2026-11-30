@@ -44,6 +44,11 @@ func TestOrganizerEditsOnlyTheSelectedOccurrence(t *testing.T) {
 			h := startHarness(t, harnessOptions{smtp: smtpURL, wrap: (&davFront{autoSchedule: mode == "caldav"}).wrap})
 			path := testCalendar + "meeting-edit.ics"
 			cal := parseICS(t, meetingToEdit)
+			if mode == "email" {
+				guest := itip.Attendee(itip.Master(cal), "grace@example.org")
+				guest.Params.Set("SCHEDULE-AGENT", "CLIENT")
+				guest.Params.Set("SCHEDULE-STATUS", "2.0")
+			}
 			version := h.dav.save(path, cal)
 			notify := true
 			req := eventRequest{EventData: EventData{
@@ -89,12 +94,28 @@ func TestOrganizerEditsOnlyTheSelectedOccurrence(t *testing.T) {
 				t.Fatalf("the message covers other slots: %s %+v", method, message.Events())
 			}
 			assertMovedMeetingOccurrence(t, message.Events()[0].Component)
+			mailedGuest := itip.Attendee(message.Events()[0].Component, "grace@example.org")
+			if guest.Params.Get("SCHEDULE-AGENT") != "CLIENT" || mailedGuest == nil ||
+				mailedGuest.Params.Get("SCHEDULE-AGENT") != "" || mailedGuest.Params.Get("SCHEDULE-STATUS") != "" {
+				t.Fatal("the scheduling parameters did not stay on the stored calendar only")
+			}
+
+			notify = false
+			req.Summary = "Renamed without email"
+			req.ETag = saved.ETag
+			h.expect(h.do("POST", endpoint, req), http.StatusOK)
+			events := h.dav.get(t, path).Data.Events()
+			if len(events) != 3 || len(mails.messages()) != 1 || valueIn(events[2].Component, ical.PropSummary) != req.Summary ||
+				valueIn(events[2].Component, ical.PropRecurrenceID) != "20261025T070000Z" || itip.Sequence(events[2].Component) != 7 {
+				t.Fatal("the second edit should revise the same occurrence without email")
+			}
 		})
 	}
 }
 
 func TestApplyingAnOccurrenceRequestRetainsTheAttendeesSeries(t *testing.T) {
-	h := newHarness(t)
+	mails, smtpURL := startMailRecorder(t)
+	h := startHarness(t, harnessOptions{smtp: smtpURL})
 	path := testCalendar + "meeting-edit.ics"
 	serialized := strings.NewReplacer("mailto:ada@example.com", "mailto:boss@example.org", "mailto:grace@example.org", "mailto:ada@example.com").Replace(meetingToEdit)
 	h.dav.save(path, parseICS(t, serialized))
@@ -121,6 +142,24 @@ END:VCALENDAR
 	}
 	h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
 	assertRecurringMeetingEdit(t, h.dav.get(t, path).Data)
+
+	r := h.do("POST", "/calendar/invitation/respond", invitationRequest{Mailbox: "INBOX", UID: uid, Status: "tentative"})
+	h.expect(r, http.StatusOK)
+	stored := h.dav.get(t, path).Data
+	assertRecurringMeetingEdit(t, stored)
+	if statusOf(t, stored, "ada@example.com") != itip.Accepted ||
+		itip.PartyOf(itip.Attendee(stored.Events()[2].Component, "ada@example.com")).Status != itip.Tentative {
+		t.Fatal("the answer changed the series instead of the occurrence")
+	}
+	sent := mails.messages()
+	if len(sent) != 1 || recipients(sent[0]) != "boss@example.org" {
+		t.Fatalf("wrong reply audience: %d messages", len(sent))
+	}
+	method, message, _ := calendarPart(t, sent[0])
+	if method != "REPLY" || len(message.Events()) != 1 {
+		t.Fatalf("the reply covers other slots: %s %+v", method, message.Events())
+	}
+	assertMovedMeetingOccurrence(t, message.Events()[0].Component)
 }
 
 func assertRecurringMeetingEdit(t *testing.T, cal *ical.Calendar) {
@@ -170,12 +209,12 @@ END:VCALENDAR
 `))
 	version := h.dav.get(t, path).ETag
 	req := map[string]any{
-		"path":         path,
-		"etag":         version,
-		"recurrenceId": "2026-10-25",
-		"summary":      "Revised offsite",
-		"fields":       []string{"summary"},
-		"notify":       false,
+		"path":          path,
+		"etag":          version,
+		"recurrenceId":  "2026-10-25",
+		"summary":       "Revised offsite",
+		"resolveFields": []string{"summary"},
+		"notify":        false,
 	}
 	r := h.do(http.MethodPost, "/calendar/events/"+pathParam(path)+"/edit", req)
 	h.expect(r, http.StatusOK)

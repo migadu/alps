@@ -247,10 +247,10 @@ type EventData struct {
 	// RecurrenceID is the occurrence's original date, floating time, or instant in the
 	// resource named by Path, even when it has since been moved.
 	RecurrenceID string `json:"recurrenceId,omitempty"`
-	// Only a versioned, standalone series can be edited one occurrence at a time.
+	// Occurrence edits require a strong version and a personal or organized series.
 	CanEditOccurrence bool `json:"canEditOccurrence,omitempty"`
 	CanEditFollowing  bool `json:"canEditFollowing,omitempty"`
-	// Organizers can cancel a scoped meeting even when only series edits are supported.
+	// CanCancelOccurrence identifies a cancellation that uses meeting scheduling.
 	CanCancelOccurrence bool `json:"canCancelOccurrence,omitempty"`
 	// A response can change one occurrence of an invitation the attendee holds.
 	CanRespondOccurrence bool `json:"canRespondOccurrence,omitempty"`
@@ -1078,7 +1078,7 @@ func registerRoutes(p *plugin) {
 				}
 				writable := !calendar.ReadOnly && !co.ReadOnly && davsave.Strong(co.ETag)
 				canEditOccurrence := writable && personalSeries(co.Data) != nil
-				canCancelOccurrence := writable && !canEditOccurrence && cancellableMeetingSeries(co.Data, acct) != nil
+				canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
 				canRespondOccurrence := writable && event.Role == "attendee" && occurrenceSeries(co.Data) != nil
 				for _, instance := range instances {
 					visible := event
@@ -1097,6 +1097,7 @@ func registerRoutes(p *plugin) {
 					}
 					visible.CanCancelOccurrence = canCancelOccurrence
 					if canCancelOccurrence {
+						visible.CanEditOccurrence = true
 						visible.Ended = !instance.end.After(listedAt)
 					}
 					visible.CanRespondOccurrence = canRespondOccurrence && visible.Role == "attendee"

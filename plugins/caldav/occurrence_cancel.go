@@ -10,10 +10,10 @@ import (
 
 const scheduleAgent = "SCHEDULE-AGENT"
 
-// cancellableMeetingSeries requires every component to belong to the same
+// ownedMeetingSeries requires every component to belong to the same
 // organizer and event. In server mode the server must be able to handle all
 // scheduling for the event through the calendar object write.
-func cancellableMeetingSeries(cal *ical.Calendar, acct *schedulingAccount) *ical.Component {
+func ownedMeetingSeries(cal *ical.Calendar, acct *schedulingAccount) *ical.Component {
 	master := occurrenceSeries(cal)
 	if master == nil || itip.UID(master) == "" {
 		return nil
@@ -42,52 +42,82 @@ func occurrenceCancellation(cal *ical.Calendar, master *ical.Component, selected
 	if !selected.end.After(now) {
 		return nil, "", nil
 	}
-	item := detachedOccurrence(selected.item, id)
-	guests := item.Props[ical.PropAttendee]
-	item.Props[ical.PropAttendee] = guests[:0]
-	for _, guest := range guests {
-		addr := itip.Address(guest.Value)
-		if addr != "" && !acct.owns(addr) && !strings.EqualFold(guest.Params.Get(scheduleAgent), "NONE") {
-			item.Props.Add(&guest)
-		}
+	item, err := detachedOccurrenceAt(cal, master, selected, id)
+	if err != nil {
+		return nil, "", err
 	}
-	if len(item.Props[ical.PropAttendee]) == 0 {
+	filterOccurrenceGuests(item, acct)
+	guests := itip.Attendees(item)
+	if len(guests) == 0 {
 		return nil, "", nil
-	}
-	if selected.item == master {
-		event := ical.Event{Component: item}
-		if err := setEventTimes(cal, &event, selected.start, selected.end, id.ValueType() == ical.ValueDate); err != nil {
-			return nil, "", err
-		}
 	}
 	itip.SetSequence(item, max(itip.Sequence(master), itip.Sequence(item)))
 
 	scoped := calendarWithOccurrence(cal, item)
-	zones := make(map[string]bool)
-	for _, child := range scoped.Children {
-		if child.Name == ical.CompTimezone {
-			name, _ := child.Props.Text(ical.PropTimezoneID)
-			zones[name] = true
+	if err := includeOccurrenceTimezones(scoped, item); err != nil {
+		return nil, "", err
+	}
+	cancel := itip.Cancel(scoped, nil, now)
+	return []letter{{to: guests, cal: cancel}}, itip.Organizer(item).Address, nil
+}
+
+func filterOccurrenceGuests(item *ical.Component, acct *schedulingAccount) {
+	guests := item.Props[ical.PropAttendee]
+	item.Props[ical.PropAttendee] = guests[:0]
+	for _, guest := range guests {
+		addr := itip.Address(guest.Value)
+		if addr == "" || acct.owns(addr) {
+			continue
+		}
+		switch strings.ToUpper(guest.Params.Get(scheduleAgent)) {
+		case "", "SERVER", "CLIENT":
+			stripSchedulingParameters(&guest)
+			item.Props.Add(&guest)
 		}
 	}
-	// An imported event can use an IANA TZID without supplying its
-	// definition. The standalone cancellation sends its own definition.
-	for _, name := range []string{ical.PropDateTimeStart, ical.PropDateTimeEnd, ical.PropRecurrenceID} {
+	stripSchedulingParameters(item.Props.Get(ical.PropOrganizer))
+}
+
+// RFC 6638 §7 reserves these parameters for scheduling objects.
+func stripSchedulingParameters(prop *ical.Prop) {
+	if prop == nil {
+		return
+	}
+	prop.Params.Del(scheduleAgent)
+	prop.Params.Del("SCHEDULE-FORCE-SEND")
+	prop.Params.Del("SCHEDULE-STATUS")
+}
+
+var occurrenceTimeProperties = []string{ical.PropDateTimeStart, ical.PropDateTimeEnd, ical.PropRecurrenceID}
+
+func includeOccurrenceTimezones(scoped *ical.Calendar, item *ical.Component) error {
+	// A standalone scheduling message needs a definition for each TZID,
+	// including an IANA zone an imported event can refer to by name alone.
+	for _, name := range occurrenceTimeProperties {
 		prop := item.Props.Get(name)
 		if prop == nil {
 			continue
 		}
 		tzid := prop.Params.Get(ical.ParamTimezoneID)
-		if tzid == "" || zones[tzid] {
+		if tzid == "" || occurrenceTimezone(scoped, tzid) != nil {
 			continue
 		}
 		loc, err := time.LoadLocation(tzid)
 		if err != nil {
-			return nil, "", errOccurrenceUnsupported
+			return errOccurrenceUnsupported
 		}
 		scoped.Children = append(scoped.Children, eventTimezone(loc))
-		zones[tzid] = true
 	}
-	cancel := itip.Cancel(scoped, nil, now)
-	return []letter{{to: itip.Attendees(item), cal: cancel}}, itip.Organizer(item).Address, nil
+	return nil
+}
+
+func occurrenceTimezone(cal *ical.Calendar, tzid string) *ical.Component {
+	for _, child := range cal.Children {
+		if child.Name == ical.CompTimezone {
+			if name, _ := child.Props.Text(ical.PropTimezoneID); name == tzid {
+				return child
+			}
+		}
+	}
+	return nil
 }

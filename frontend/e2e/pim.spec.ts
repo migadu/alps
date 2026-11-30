@@ -159,7 +159,7 @@ test("an organizer deletes and notifies for one meeting occurrence", async ({ pa
   await expect(chips).toHaveCount(3);
   await chips.nth(1).click();
   const edit = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true });
-  await expect(edit).toHaveAttribute("title", "Edit entire series");
+  await expect(edit).toHaveAttribute("title", "Edit Event");
   const remove = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.delete-btn").filter({ visible: true });
   await remove.click();
 
