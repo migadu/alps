@@ -349,7 +349,10 @@ describe('list view', () => {
 describe('declined invitations', () => {
   const declined = (over: Partial<EventData>) => event({ summary: 'Declined', role: 'attendee', status: 'declined', ...over });
   const accepted = (over: Partial<EventData>) => event({ summary: 'Accepted', role: 'attendee', status: 'accepted', ...over });
-  const marked = (els: Element[]) => Object.fromEntries(els.map((e) => [e.textContent?.trim(), e.classList.contains('declined')]));
+  const marked = (els: Element[], titleSelector?: string) => Object.fromEntries(els.map((e) => [
+    (titleSelector ? e.querySelector(titleSelector) : e)?.textContent?.trim(),
+    e.classList.contains('declined'),
+  ]));
 
   it('stay in view in every calendar view, but read as not happening', async () => {
     inZone('Europe/Belgrade');
@@ -366,7 +369,7 @@ describe('declined invitations', () => {
     expect(marked(shadowAll(month, '.event-chip'))).toEqual({ 'Declined': true, 'Accepted': false, 'Declined day': true, 'Accepted day': false });
 
     const grid = await mount('calendar-time-grid', { days: [new Date(2024, 8, 10)], events: [...timed, ...allDay], i18nStore: i18n });
-    expect(marked(shadowAll(grid, '.time-event'))).toEqual({ 'Declined': true, 'Accepted': false });
+    expect(marked(shadowAll(grid, '.time-event'), '.time-event-title')).toEqual({ 'Declined': true, 'Accepted': false });
     expect(marked(shadowAll(grid, '.event-chip'))).toEqual({ 'Declined day': true, 'Accepted day': false });
 
     const list = await mount('calendar-list-view', { events: timed, i18nStore: i18n });

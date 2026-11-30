@@ -92,7 +92,9 @@ describe('what is written on a calendar\'s colour', () => {
 
   it('is black on a pale colour and white on a dark one, in the day, timed and all-day', async () => {
     const el = await mount('calendar-time-grid', { days: [day], events: [timed('pale', pale), timed('dark', dark), allDay('pale all day', pale)], i18nStore });
-    const drawn = Object.fromEntries(shadowAll(el, '.time-event, .event-chip').map(box => [box.textContent!.trim(), written(box)]));
+    const drawn = Object.fromEntries(shadowAll(el, '.time-event, .event-chip').map(box => [
+      (box.querySelector('.time-event-title') ?? box).textContent!.trim(), written(box),
+    ]));
     expect(drawn).toEqual({ pale: '#000', dark: '#fff', 'pale all day': '#000' });
   });
 

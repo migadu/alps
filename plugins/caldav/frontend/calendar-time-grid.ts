@@ -28,7 +28,7 @@ function timedEventBounds(event: EventData, dayStart: Date, dayEnd: Date) {
     const height = bottom <= top && renderEnd > renderStart
         ? (renderEnd.getTime() - renderStart.getTime()) / 3_600_000 * 48
         : bottom - top;
-    return { event, top, height: Math.min(Math.max(height, 20), endOfGrid - top) };
+    return { event, start, end, top, height: Math.min(Math.max(height, 20), endOfGrid - top) };
 }
 
 function layoutTimedEvents(events: EventData[], dayStart: Date, dayEnd: Date) {
@@ -269,6 +269,9 @@ export class CalendarTimeGrid extends LitElement {
         }
         .time-event {
             position: relative;
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
             width: 100%;
             height: 100%;
             background-color: rgba(37, 99, 235, 0.9);
@@ -285,8 +288,18 @@ export class CalendarTimeGrid extends LitElement {
             background-color: var(--accent-fill, #2563eb);
         }
         .time-event-title {
+            flex: 1;
             font-weight: 500;
             margin-bottom: 2px;
+        }
+        .time-event-hours {
+            max-inline-size: 65%;
+        }
+        .time-event-title, .time-event-hours {
+            min-inline-size: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .event-chip {
@@ -424,6 +437,7 @@ export class CalendarTimeGrid extends LitElement {
 
     render() {
         const hours = Array.from({length: 24}, (_, i) => i);
+        const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 });
         const today = new Date(this.now);
         today.setHours(0,0,0,0);
 
@@ -474,7 +488,7 @@ export class CalendarTimeGrid extends LitElement {
                     <div class="time-grid-body">
                         <div class="time-axis">
                             ${hours.map(h => html`
-                                <div class="time-label" style="top: ${h * 48}px">${new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 })}</div>
+                                <div class="time-label" style="top: ${h * 48}px">${clock.format(new Date(2000, 0, 1, h))}</div>
                             `)}
                         </div>
                         <div class="time-grid-columns">
@@ -491,7 +505,7 @@ export class CalendarTimeGrid extends LitElement {
                                         ${isToday ? html`
                                             <div class="now-line" style="top: ${(this.now.getHours() + this.now.getMinutes() / 60) * 48}px"></div>
                                         ` : ''}
-                                        ${layoutTimedEvents(timedEvents, dayStart, dayEnd).map(({ event: e, top, height, column, columns }) => html`
+                                        ${layoutTimedEvents(timedEvents, dayStart, dayEnd).map(({ event: e, start, end, top, height, column, columns }) => html`
                                                 <alps-popup 
                                                     class="time-event-popup"
                                                     align="start" position="bottom" 
@@ -502,6 +516,7 @@ export class CalendarTimeGrid extends LitElement {
                                                         style="${e.color ? `background-color: ${e.color}; border-color: ${e.color}; color: ${textOnCalendarColor(e.color)};` : ''}" 
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                                         <div class="time-event-title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></div>
+                                                        <bdi class="time-event-hours">${end >= start ? clock.formatRange(start, end) : clock.format(start)}</bdi>
                                                     </div>
                                                     <calendar-event-preview .event=${e}></calendar-event-preview>
                                                 </alps-popup>
