@@ -1,16 +1,15 @@
 package managesieve
 
 import (
-	"crypto/tls"
+	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 
-	"github.com/emersion/go-sasl"
 	"github.com/migadu/alps"
-	"github.com/migadu/alps/internal/debuglog"
+	"github.com/migadu/go-managesieve/managesieve"
+	"github.com/migadu/go-managesieve/managesieveclient"
 )
 
 // defaultScriptName is the name alps uses when creating a script for an
@@ -22,7 +21,6 @@ type ScriptPayload struct {
 	Content string `json:"content"`
 }
 
-// activeScript returns the name of the currently active script, or "" if none.
 // sieveError logs what actually happened and answers with a stable slug.
 //
 // Every 500 in this file returned err.Error() in the body. For connectClient
@@ -41,14 +39,17 @@ func sieveError(ctx *alps.Context, op string, err error) error {
 
 // Script refusals are diagnostics for the editor; transport errors remain opaque.
 func scriptValidationError(ctx *alps.Context, op string, err error) error {
-	var refused *serverRefusal
-	if errors.As(err, &refused) && refused.code != "TRYLATER" {
-		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid Sieve script: " + refused.message})
+	if refused := sieveRefusal(err); refused != nil && refused.Code != "TRYLATER" {
+		message := refused.Message
+		if message == "" {
+			message = "The server refused the script"
+		}
+		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid Sieve script: " + message})
 	}
 	return sieveError(ctx, op, err)
 }
 
-func activeScript(scripts []Script) string {
+func activeScript(scripts []managesieve.ScriptInfo) string {
 	for _, s := range scripts {
 		if s.Active {
 			return s.Name
@@ -57,91 +58,12 @@ func activeScript(scripts []Script) string {
 	return ""
 }
 
-// connectClient signs in to the account's ManageSieve server. A session the
-// server closes as soon as it has accepted the login is not an answer: sora
-// does that to every login in flight on a node when it ends any account's
-// sessions, as its credential-change poll does after a password change or an
-// account removal elsewhere (#982). A NOOP finds that out before any command
-// that changes something is sent, and the sign-in is made once more.
-func (p *plugin) connectClient(ctx *alps.Context) (*MSClient, error) {
-	c, err := p.signIn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := c.Noop(); err != nil {
-		if droppedConnection(err) {
-			c.conn.Close()
-			return p.signIn(ctx)
-		}
-		// A fully parsed NO supports older servers without NOOP. Other
-		// errors end this connection before any script command is sent.
-		var refusal *serverRefusal
-		if !errors.As(err, &refusal) {
-			c.conn.Close()
-			return nil, err
-		}
-	}
-	return c, nil
-}
-
-func (p *plugin) signIn(ctx *alps.Context) (*MSClient, error) {
-	username := ctx.Session.Username()
-
-	ep := p.endpointFor(ctx.Session.Username())
-	if ep.url == nil {
-		return nil, fmt.Errorf("ManageSieve server is not configured")
-	}
-
-	addr := ep.url.Host
-	if ep.url.Port() == "" {
-		addr = fmt.Sprintf("%s:4190", addr)
-	}
-
-	c, err := Dial(addr)
-	if err != nil {
-		return nil, fmt.Errorf("failed to connect to ManageSieve server: %w", err)
-	}
-
-	if ctx.Server.Options.Debug {
-		c.SetDebug(debuglog.NewWriter(ctx.Server.Logger().Slog(), "managesieve"))
-	}
-
-	// Upgrade to TLS before authenticating. Credentials are sent as SASL PLAIN,
-	// so a plaintext connection would disclose the account password. Require
-	// STARTTLS unless the operator explicitly opted into insecure mode; do not
-	// silently fall back to cleartext just because the (unauthenticated,
-	// spoofable) capability list omits STARTTLS — that is a downgrade attack.
-	// The insecure mode only permits cleartext: a connection that is upgraded
-	// is verified on every scheme, as IMAP and SMTP verify theirs.
-	if _, ok := c.capabilities["STARTTLS"]; ok {
-		serverName := ep.url.Hostname()
-		if err := c.StartTLS(&tls.Config{ServerName: serverName}); err != nil {
-			c.Close()
-			return nil, fmt.Errorf("STARTTLS failed: %w", err)
-		}
-	} else if !ep.insecure {
-		c.Close()
-		return nil, fmt.Errorf("ManageSieve server does not offer STARTTLS; refusing to send credentials over an unencrypted connection (use the managesieve+insecure:// scheme to override)")
-	} else {
-		ctx.Server.Logger().Printf("WARNING: ManageSieve connecting without TLS (insecure scheme); credentials are sent in cleartext")
-	}
-
-	// Authenticate
-	auth := sasl.NewPlainClient("", username, ctx.Session.Password())
-	if err := c.Authenticate(auth); err != nil {
-		c.Close()
-		return nil, fmt.Errorf("authentication failed: %w", err)
-	}
-
-	return c, nil
-}
-
 // sieveExtensions is the server's SIEVE capability as a list: the extensions a
 // script may require. The page reads it to offer only what the server runs —
 // an auto-reply needs "vacation", and its dates "date" and "relational" — and
 // it is never nil, so a server that advertises nothing answers [] and not null.
-func sieveExtensions(c *MSClient) []string {
-	return append([]string{}, strings.Fields(c.capabilities["SIEVE"])...)
+func sieveExtensions(c *managesieveclient.Client) []string {
+	return append([]string{}, strings.Fields(c.Capabilities()["SIEVE"])...)
 }
 
 func (p *plugin) handleGetScript(ctx *alps.Context) error {
@@ -151,11 +73,10 @@ func (p *plugin) handleGetScript(ctx *alps.Context) error {
 	}
 	defer c.Close()
 
-	// Taken before the first command: every response read through
-	// readResponse starts the capability map afresh.
 	extensions := sieveExtensions(c)
+	requestCtx := ctx.Request.Context()
 
-	scripts, err := c.ListScripts()
+	scripts, err := listScripts(requestCtx, c)
 	if err != nil {
 		return sieveError(ctx, "list scripts", err)
 	}
@@ -168,11 +89,8 @@ func (p *plugin) handleGetScript(ctx *alps.Context) error {
 		return ctx.JSON(http.StatusOK, map[string]any{"content": "", "extensions": extensions})
 	}
 
-	content, err := c.GetScript(name)
+	content, err := getScript(requestCtx, c, name)
 	if err != nil {
-		if strings.Contains(err.Error(), "script not found") {
-			return ctx.JSON(http.StatusOK, map[string]any{"content": "", "extensions": extensions})
-		}
 		return sieveError(ctx, "get script", err)
 	}
 
@@ -199,15 +117,18 @@ func (p *plugin) handlePutScript(ctx *alps.Context) error {
 		return sieveError(ctx, "connect to the sieve server", err)
 	}
 	defer c.Close()
+	requestCtx := ctx.Request.Context()
 
 	if strings.TrimSpace(payload.Content) == "" {
-		scripts, err := c.ListScripts()
+		scripts, err := listScripts(requestCtx, c)
 		if err != nil {
 			return sieveError(ctx, "list scripts", err)
 		}
 		active := activeScript(scripts)
 		// Deactivate script if empty
-		if err := c.SetActive(""); err != nil {
+		if err := sieveCommand(requestCtx, func(opCtx context.Context) error {
+			return c.SetActive(opCtx, "")
+		}); err != nil {
 			return sieveError(ctx, "deactivate script", err)
 		}
 		// And empty it: the rules were removed, and rules left in a script that
@@ -216,7 +137,9 @@ func (p *plugin) handlePutScript(ctx *alps.Context) error {
 		// server that refuses the empty script only costs the next save a new
 		// name.
 		if active != "" {
-			if err := c.PutScript(active, ""); err != nil {
+			if err := sieveCommand(requestCtx, func(opCtx context.Context) error {
+				return c.PutScript(opCtx, active, "")
+			}); err != nil {
 				ctx.Server.Logger().Printf("managesieve: failed to empty the deactivated script %q: %v", active, err)
 			}
 		}
@@ -224,7 +147,7 @@ func (p *plugin) handlePutScript(ctx *alps.Context) error {
 		return ctx.JSON(http.StatusOK, map[string]string{"message": "Script deactivated successfully"})
 	}
 
-	if err := validateForServer(payload.Content, strings.Fields(c.capabilities["SIEVE"])); err != nil {
+	if err := validateForServer(payload.Content, sieveExtensions(c)); err != nil {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid Sieve script: " + err.Error()})
 	}
 
@@ -232,24 +155,28 @@ func (p *plugin) handlePutScript(ctx *alps.Context) error {
 	// Edit the currently active script in place rather than creating a
 	// separate one. Only fall back to a name of alps's own when the account
 	// has no active script.
-	scripts, err := c.ListScripts()
+	scripts, err := listScripts(requestCtx, c)
 	if err != nil {
 		return sieveError(ctx, "list scripts", err)
 	}
 	name := activeScript(scripts)
 	if name == "" {
-		if name, err = scriptNameToCreate(c, scripts); err != nil {
+		if name, err = scriptNameToCreate(requestCtx, c, scripts); err != nil {
 			return sieveError(ctx, "get script", err)
 		}
 	}
 
 	// Upload the script
-	if err := c.PutScript(name, payload.Content); err != nil {
+	if err := sieveCommand(requestCtx, func(opCtx context.Context) error {
+		return c.PutScript(opCtx, name, payload.Content)
+	}); err != nil {
 		return scriptValidationError(ctx, "upload script", err)
 	}
 
 	// Activate it
-	if err := c.SetActive(name); err != nil {
+	if err := sieveCommand(requestCtx, func(opCtx context.Context) error {
+		return c.SetActive(opCtx, name)
+	}); err != nil {
 		return sieveError(ctx, "activate script", err)
 	}
 
@@ -266,7 +193,7 @@ func (p *plugin) handlePutScript(ctx *alps.Context) error {
 // an administrator, were lost unseen. Those are left as they are, switched
 // off, and the rules saved go beside them. alps empties a script it switches
 // off itself, so that one is used again.
-func scriptNameToCreate(c *MSClient, scripts []Script) (string, error) {
+func scriptNameToCreate(ctx context.Context, c *managesieveclient.Client, scripts []managesieve.ScriptInfo) (string, error) {
 	stored := make(map[string]bool, len(scripts))
 	for _, s := range scripts {
 		stored[s.Name] = true
@@ -279,8 +206,8 @@ func scriptNameToCreate(c *MSClient, scripts []Script) (string, error) {
 		if !stored[name] {
 			return name, nil
 		}
-		content, err := c.GetScript(name)
-		if err != nil && !strings.Contains(err.Error(), "script not found") {
+		content, err := getScript(ctx, c, name)
+		if err != nil {
 			return "", err
 		}
 		if strings.TrimSpace(content) == "" {
@@ -303,12 +230,15 @@ func (p *plugin) handleValidate(ctx *alps.Context) error {
 	}
 	defer c.Close()
 
-	allowed := strings.Fields(c.capabilities["SIEVE"])
-	if _, modern := c.capabilities["VERSION"]; modern {
+	caps := c.Capabilities()
+	allowed := strings.Fields(caps["SIEVE"])
+	if _, modern := caps["VERSION"]; modern {
 		if err := validateForServer(payload.Content, allowed); err != nil {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid Sieve script: " + err.Error()})
 		}
-		if err := c.CheckScript(payload.Content); err != nil {
+		if err := sieveCommand(ctx.Request.Context(), func(opCtx context.Context) error {
+			return c.CheckScript(opCtx, payload.Content)
+		}); err != nil {
 			return scriptValidationError(ctx, "validate script", err)
 		}
 	} else if err := ValidateScript(payload.Content, allowed); err != nil {

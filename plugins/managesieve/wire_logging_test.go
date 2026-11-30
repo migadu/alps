@@ -2,6 +2,7 @@ package managesieve
 
 import (
 	"encoding/base64"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,12 +44,13 @@ func TestManageSieveWireLogsFollowConfiguredLoggerAndRotation(t *testing.T) {
 	p := &plugin{srv: server, url: endpoint.url, insecure: endpoint.insecure}
 	exchange := func() {
 		t.Helper()
-		client, err := p.connectClient(&alps.Context{Server: server, Session: session})
+		req := httptest.NewRequestWithContext(t.Context(), "GET", "/managesieve/script", nil)
+		client, err := p.connectClient(&alps.Context{Server: server, Session: session, Request: req})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer client.Close()
-		if _, err := client.ListScripts(); err != nil {
+		if _, err := listScripts(req.Context(), client); err != nil {
 			t.Fatal(err)
 		}
 	}

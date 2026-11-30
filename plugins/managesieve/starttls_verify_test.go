@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,7 +105,7 @@ func TestStartTLSVerifiesTheCertificateOnEveryScheme(t *testing.T) {
 
 	// A CA no host trusts, as a self-signed certificate would be.
 	untrusted := testcert.NewCA(t, "untrusted test CA").Server(t)
-	for _, scheme := range []string{"managesieve", "sieve", "managesieve+insecure", "sieve+insecure"} {
+	for _, scheme := range []string{"managesieves", "managesieve", "sieve", "managesieve+insecure", "sieve+insecure"} {
 		t.Run(scheme, func(t *testing.T) {
 			addr, authenticated := startTLSSieve(t, untrusted)
 			endpoint, err := parseSieveURL(scheme + "://" + addr)
@@ -112,7 +113,8 @@ func TestStartTLSVerifiesTheCertificateOnEveryScheme(t *testing.T) {
 				t.Fatal(err)
 			}
 			p := &plugin{srv: server, url: endpoint.url, insecure: endpoint.insecure}
-			c, err := p.signIn(&alps.Context{Server: server, Session: session})
+			req := httptest.NewRequestWithContext(t.Context(), "GET", "/managesieve/script", nil)
+			c, err := p.signIn(&alps.Context{Server: server, Session: session, Request: req})
 			if err == nil {
 				c.Close()
 				t.Fatal("signed in over a TLS connection whose certificate is not trusted")

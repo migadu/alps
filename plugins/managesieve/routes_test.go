@@ -187,6 +187,49 @@ func TestGetScriptNamesTheServersExtensions(t *testing.T) {
 	}
 }
 
+func TestMissingScriptAfterListing(t *testing.T) {
+	for _, tc := range []struct{ name, response string }{
+		{"NONEXISTENT", "NO (NONEXISTENT) \"no such script\"\r\n"},
+		{"legacy refusal", "NO \"script not found\"\r\n"},
+		{"OK without content", "OK\r\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Run("get", func(t *testing.T) {
+				account := &sieveAccount{
+					names:           []string{defaultScriptName},
+					active:          defaultScriptName,
+					missingResponse: tc.response,
+				}
+				client, url := signedIn(t, account.listen(t))
+				res, err := client.Get(url + "/managesieve/script")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer res.Body.Close()
+				var body struct{ Content *string }
+				if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+					t.Fatal(err)
+				}
+				if res.StatusCode != http.StatusOK || body.Content == nil || *body.Content != "" {
+					t.Fatalf("status %d, content %v; want 200 with an empty script", res.StatusCode, body.Content)
+				}
+			})
+			t.Run("save", func(t *testing.T) {
+				account := &sieveAccount{
+					names:           []string{defaultScriptName},
+					missingResponse: tc.response,
+				}
+				client, url := signedIn(t, account.listen(t))
+				saveFilters(t, client, url, "keep;")
+				scripts, active := account.held()
+				if active != defaultScriptName || scripts[active] != "keep;" {
+					t.Fatalf("active %q, scripts %v; want missing script name reused", active, scripts)
+				}
+			})
+		})
+	}
+}
+
 // sieveAccount is a scripted ManageSieve server that holds several scripts, at
 // most one of them active, as RFC 5804 has it. It knows LISTSCRIPTS,
 // GETSCRIPT, PUTSCRIPT and SETACTIVE, and a test reads afterwards what it
@@ -198,10 +241,12 @@ type sieveAccount struct {
 	active            string
 	validationErr     string
 	checked           int
+	checkedScript     string
 	uploaded          int
 	legacy            bool
 	validationLiteral bool
 	validationCode    string
+	missingResponse   string
 }
 
 // store keeps a script as another client would upload it, switched off.
@@ -289,6 +334,8 @@ func (a *sieveAccount) serve(conn net.Conn) {
 		case "GETSCRIPT":
 			if content, ok := a.scripts[name]; ok {
 				fmt.Fprintf(w, "{%d}\r\n%s\r\nOK\r\n", len(content), content)
+			} else if a.missingResponse != "" {
+				fmt.Fprint(w, a.missingResponse)
 			} else {
 				fmt.Fprint(w, "NO (NONEXISTENT) \"no such script\"\r\n")
 			}
@@ -300,6 +347,7 @@ func (a *sieveAccount) serve(conn net.Conn) {
 			r.ReadString('\n') // the line break that ends the command
 			if command == "CHECKSCRIPT" {
 				a.checked++
+				a.checkedScript = string(content)
 			} else {
 				a.uploaded++
 			}

@@ -1,4 +1,4 @@
-package managesieve
+package connerr
 
 import (
 	"context"
@@ -30,7 +30,6 @@ func TestDroppedConnectionWindowsErrors(t *testing.T) {
 		{"protocol NO", errors.New(`NO "NOOP not supported"`), false},
 		{"protocol BYE", errors.New(`BYE "session ended"`), false},
 		{"protocol parsing", errors.New("unclosed ManageSieve response code"), false},
-		{"parsed protocol NO", &serverRefusal{code: "TRYLATER", message: "server busy"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, form := range []struct {
@@ -45,8 +44,8 @@ func TestDroppedConnectionWindowsErrors(t *testing.T) {
 				}},
 			} {
 				t.Run(form.name, func(t *testing.T) {
-					if got := droppedConnection(form.err); got != tc.want {
-						t.Errorf("droppedConnection = %v, want %v", got, tc.want)
+					if got := IsDropped(form.err); got != tc.want {
+						t.Errorf("IsDropped = %v, want %v", got, tc.want)
 					}
 				})
 			}
