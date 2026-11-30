@@ -110,6 +110,29 @@ describe('the composer warmed while the app is idle', () => {
 });
 
 describe('the update offer', () => {
+  it('clears pending toast callbacks when the shell is disconnected', async () => {
+    const root = await mount<El>('app-root');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    try {
+      window.dispatchEvent(new CustomEvent(appUpdate.UPDATE_AVAILABLE_EVENT));
+      await vi.advanceTimersByTimeAsync(20);
+      const offer = root.shadowRoot!.querySelector('alps-toast') as El;
+      expect(offer.show).toBe(true);
+      offer.dispatchEvent(new Event('dismiss'));
+      window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: 'Also pending', duration: 0 } }));
+      await root.updateComplete;
+      root.remove();
+      const render = vi.spyOn(root, 'render');
+
+      await vi.advanceTimersByTimeAsync(300);
+      await root.updateComplete;
+
+      expect(render).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('writes what was just typed to disk before its Reload', async () => {
     // The store writes half a second after the last change, and Reload,
     // pressed within it, took that much of what was typed with it.
