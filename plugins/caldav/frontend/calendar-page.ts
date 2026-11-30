@@ -155,6 +155,8 @@ function writeShowTasks(show: boolean) {
     }
 }
 
+type DeletableEvent = Pick<EventData, 'path' | 'readOnly' | 'etag' | 'task' | 'seriesMaster' | 'role' | 'attendees' | 'status' | 'ended'>;
+
 @customElement('calendar-page')
 export class CalendarPage extends LitElement {
     @consume({ context: i18nContext })
@@ -228,7 +230,7 @@ export class CalendarPage extends LitElement {
     @state() private promptMode: 'add' | 'rename' | EditableCalendarProperty | null = null;
     @state() private promptTarget: CalendarData | null = null;
     @state() private calendarToDelete: any = null;
-    @state() private eventToDelete: any = null;
+    @state() private eventToDelete?: DeletableEvent & { deleteOccurrenceId?: string };
     /** Who tells guests about changes, as the calendar listing says: the server, or alps by email. */
     @state() private scheduling: 'server' | 'email' = 'email';
     @state() private activeKebabMenu: string | null = null;
@@ -1321,15 +1323,15 @@ export class CalendarPage extends LitElement {
     }
 
     private async _executeDeleteEvent(notify = true) {
-        if (!this.eventToDelete || this.eventToDelete.readOnly) return;
-        const event = this.eventToDelete;
-        this.eventToDelete = null;
-        await this.deleteSelectedEvent(event, notify);
+        const pending = this.eventToDelete;
+        this.eventToDelete = undefined;
+        if (!pending || pending.readOnly) return;
+        await this.deleteSelectedEvent(pending, notify, pending.deleteOccurrenceId);
     }
 
     private askDeleteEvent(event: EventData) {
         if (event.readOnly) return;
-        if ((event.canEditOccurrence || event.canEditFollowing) && event.recurrenceId && event.etag) {
+        if ((event.canEditOccurrence || event.canEditFollowing || event.canCancelOccurrence) && event.recurrenceId && event.etag) {
             this.scopeChoice = { event, action: 'delete' };
         } else {
             this.eventToDelete = event;
@@ -1353,14 +1355,16 @@ export class CalendarPage extends LitElement {
             this.showEventEditor(choice.event, occurrence, following, choice.move);
         } else if (choice.action === 'respond') {
             void this.respondToEvent(choice.event, choice.status, occurrence ? choice.event.recurrenceId : undefined);
-        } else if (occurrence) {
-            void this.deleteSelectedEvent(choice.event, false, choice.event.recurrenceId, following);
-        } else {
+        } else if (!occurrence) {
             this.eventToDelete = choice.event;
+        } else if (choice.event.canCancelOccurrence && !following) {
+            this.eventToDelete = { ...choice.event, deleteOccurrenceId: choice.event.recurrenceId };
+        } else {
+            void this.deleteSelectedEvent(choice.event, false, choice.event.recurrenceId, following);
         }
     }
 
-    private async deleteSelectedEvent(event: EventData, notify: boolean, recurrenceId?: string, following = false) {
+    private async deleteSelectedEvent(event: DeletableEvent, notify: boolean, recurrenceId?: string, following = false) {
         try {
             if (event.task) {
                 const removed = await tasksService.deleteTask(event.task.path, { notify, lang: this.i18nStore?.getLanguage?.() });
@@ -1611,12 +1615,18 @@ export class CalendarPage extends LitElement {
         const labels = choice && scopeLabels[choice.action];
         const deletingOccurrence = choice?.action === 'delete';
         const respondOnlySeries = choice?.action === 'respond' && !choice.event.canRespondOccurrence;
-        const followingOnly = choice != null && choice.action !== 'respond' && !choice.event.canEditOccurrence;
+        const canTargetSingle = choice?.action === 'delete'
+            ? !!(choice.event.canEditOccurrence || choice.event.canCancelOccurrence)
+            : !!choice?.event.canEditOccurrence;
+        const followingOnly = choice != null && choice.action !== 'respond' && !canTargetSingle;
         const showFollowingExtra = choice != null && choice.action !== 'respond'
-            && !followingOnly && (deletingOccurrence || !!choice.event.canEditFollowing);
-        const deletingSeries = this.eventToDelete?.seriesMaster;
-        const deleteTarget = deletingSeries ?? this.eventToDelete;
-        const deleteHeading = deleteTarget?.task ? 'tasks.deleteTask' : deletingSeries ? 'calendar.deleteSeries' : 'calendar.deleteEvent';
+            && !followingOnly && (deletingOccurrence ? !!choice.event.canEditOccurrence : !!choice.event.canEditFollowing);
+        const deleteOne = this.eventToDelete?.deleteOccurrenceId;
+        const deletingSeries = !deleteOne && this.eventToDelete?.seriesMaster;
+        const deleteTarget = deletingSeries || this.eventToDelete;
+        const deleteHeading = deleteTarget?.task ? 'tasks.deleteTask'
+            : deleteOne ? 'calendar.deleteOccurrence'
+            : deletingSeries ? 'calendar.deleteSeries' : 'calendar.deleteEvent';
         const monthName = this.i18nStore?.t(`calendar.months.${this.currentDate.getMonth()}`);
         const promptHeading = this.promptMode === 'add' ? 'calendar.addCalendar'
             : this.promptMode === 'rename' ? 'calendar.renameCalendar' : `calendar.${this.promptMode}`;
@@ -1985,7 +1995,8 @@ export class CalendarPage extends LitElement {
                 @conflict=${this.fetchData}
                 @delete=${(e: CustomEvent) => {
                     this.closeTaskModal();
-                    this.eventToDelete = { ...e.detail.task, task: e.detail.task };
+                    const task = e.detail.task as TaskData;
+                    this.eventToDelete = { path: task.path, readOnly: task.readOnly, task };
                 }}
             ></task-modal>
 
@@ -2090,7 +2101,7 @@ export class CalendarPage extends LitElement {
                     isDanger
                     @confirm=${() => this._executeDeleteEvent(true)}
                     @secondary=${() => this._executeDeleteEvent(false)}
-                    @cancel=${() => this.eventToDelete = null}
+                    @cancel=${() => this.eventToDelete = undefined}
                 ></ui-confirm>
             ` : deleteTarget ? html`
                 <ui-confirm
@@ -2099,7 +2110,7 @@ export class CalendarPage extends LitElement {
                     confirmText="${this.i18nStore?.t('calendar.delete')}"
                     isDanger
                     @confirm=${() => this._executeDeleteEvent()}
-                    @cancel=${() => this.eventToDelete = null}
+                    @cancel=${() => this.eventToDelete = undefined}
                 ></ui-confirm>
             ` : ''}
         `;

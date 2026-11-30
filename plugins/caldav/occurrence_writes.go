@@ -19,8 +19,8 @@ import (
 var errOccurrenceUnsupported = alps.NewHTTPError(http.StatusConflict, "this series does not support editing individual occurrences")
 
 // seriesForOccurrences returns a master that can identify individual writable
-// occurrences. When allowRangeEdits is false (used for meeting RSVPs),
-// non-cancelled THISANDFUTURE ranges are excluded so replies only detach or
+// occurrences. When allowRangeEdits is false (used for meetings),
+// non-cancelled THISANDFUTURE ranges are excluded so writes only detach or
 // edit a single slot.
 func seriesForOccurrences(cal *ical.Calendar, allowRangeEdits bool) *ical.Component {
 	master := itip.Master(cal)
@@ -61,13 +61,13 @@ func seriesForOccurrences(cal *ical.Calendar, allowRangeEdits bool) *ical.Compon
 }
 
 // occurrenceSeries returns a master that can identify individual writable
-// occurrences for meeting responses.
+// occurrences for meeting responses and cancellations.
 func occurrenceSeries(cal *ical.Calendar) *ical.Component {
 	return seriesForOccurrences(cal, false)
 }
 
-// personalSeries returns a master ALPS can write occurrences of. Meetings
-// need instance-specific scheduling messages.
+// personalSeries returns a master ALPS can write occurrences of without
+// instance-specific scheduling.
 func personalSeries(cal *ical.Calendar) *ical.Component {
 	if cal == nil {
 		return nil
@@ -101,7 +101,7 @@ func selectOccurrence(ctx context.Context, co *caldav.CalendarObject, master *ic
 	if !davsave.Same(version, co.ETag) {
 		return nil, none, nil, errChangedElsewhere
 	}
-	if !davsave.Strong(co.ETag) {
+	if master == nil || !davsave.Strong(co.ETag) {
 		return nil, none, nil, errOccurrenceUnsupported
 	}
 	return findOccurrence(ctx, co.Data, master, key)
@@ -270,7 +270,7 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 	return p.saveOccurrence(ctx, client, co)
 }
 
-func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client, objectPath, version, key string, following bool) error {
+func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client, objectPath, version, key string, following, notify bool, lang string) error {
 	co, err := client.GetCalendarObject(ctx.Request.Context(), objectPath)
 	if err != nil {
 		if notFound(err) {
@@ -281,15 +281,29 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 	if co.ReadOnly {
 		return errCalendarReadOnly
 	}
-	master, selected, exclusion, err := selectOccurrence(ctx.Request.Context(), co, personalSeries(co.Data), version, key)
+	master := personalSeries(co.Data)
+	var acct *schedulingAccount
+	if master == nil && !following {
+		acct = p.scheduling(ctx, client)
+		master = cancellableMeetingSeries(co.Data, acct)
+	}
+	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, master, version, key)
 	if err != nil {
 		return err
 	}
 	if following {
-		if err := cancelFollowing(co.Data, master, exclusion); err != nil {
+		if err := cancelFollowing(co.Data, master, id); err != nil {
 			return err
 		}
 		return p.saveOccurrence(ctx, client, co)
+	}
+	var letters []letter
+	var from string
+	if acct != nil && !acct.server && notify {
+		letters, from, err = occurrenceCancellation(co.Data, master, selected, id, acct, clock())
+		if err != nil {
+			return err
+		}
 	}
 	if detached := overrideAt(co.Data, selected.item, key); detached != nil {
 		if detached.Params.Get(ical.ParamRange) != "" {
@@ -297,9 +311,18 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 		}
 		co.Data.Children = slices.DeleteFunc(co.Data.Children, func(item *ical.Component) bool { return item == selected.item })
 	}
+	exclusion := *id
 	exclusion.Name = ical.PropExceptionDates
-	master.Props[exclusion.Name] = append(master.Props[exclusion.Name], *exclusion)
-	return p.saveOccurrence(ctx, client, co)
+	master.Props[exclusion.Name] = append(master.Props[exclusion.Name], exclusion)
+	version, err = p.putCalendar(ctx, client, co.Path, co.Data, co.ETag)
+	if err != nil {
+		return err
+	}
+	saved := eventSaved{OK: "true", Saved: Saved{Path: co.Path, ETag: version}}
+	if len(letters) != 0 {
+		saved.Sent, saved.SendFailed = p.tell(ctx, acct, from, lang, letters)
+	}
+	return ctx.JSON(http.StatusOK, saved)
 }
 
 // cancelFollowing writes an open-ended cancellation and removes exceptions

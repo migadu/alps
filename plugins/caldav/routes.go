@@ -250,6 +250,8 @@ type EventData struct {
 	// Only a versioned, standalone series can be edited one occurrence at a time.
 	CanEditOccurrence bool `json:"canEditOccurrence,omitempty"`
 	CanEditFollowing  bool `json:"canEditFollowing,omitempty"`
+	// Organizers can cancel a scoped meeting even when only series edits are supported.
+	CanCancelOccurrence bool `json:"canCancelOccurrence,omitempty"`
 	// A response can change one occurrence of an invitation the attendee holds.
 	CanRespondOccurrence bool `json:"canRespondOccurrence,omitempty"`
 	ReadOnly             bool `json:"readOnly,omitempty"`
@@ -274,8 +276,8 @@ type EventData struct {
 	Attendees []Person `json:"attendees,omitempty"`
 	Role      string   `json:"role,omitempty"`
 	Status    string   `json:"status,omitempty"`
-	// Ended reports that the event is over, the whole series for one that
-	// repeats: nobody is told of a change to it, or asked to answer it.
+	// Ended reports whether this event, series or independently cancellable
+	// occurrence is over. ALPS suppresses notifications for past events.
 	Ended bool `json:"ended,omitempty"`
 }
 
@@ -1076,6 +1078,7 @@ func registerRoutes(p *plugin) {
 				}
 				writable := !calendar.ReadOnly && !co.ReadOnly && davsave.Strong(co.ETag)
 				canEditOccurrence := writable && personalSeries(co.Data) != nil
+				canCancelOccurrence := writable && !canEditOccurrence && cancellableMeetingSeries(co.Data, acct) != nil
 				canRespondOccurrence := writable && event.Role == "attendee" && occurrenceSeries(co.Data) != nil
 				for _, instance := range instances {
 					visible := event
@@ -1091,6 +1094,10 @@ func registerRoutes(p *plugin) {
 						rangeAnchor := detached != nil && detached.Params.Get(ical.ParamRange) != ""
 						visible.CanEditOccurrence = !rangeAnchor
 						visible.CanEditFollowing = detached == nil || rangeAnchor
+					}
+					visible.CanCancelOccurrence = canCancelOccurrence
+					if canCancelOccurrence {
+						visible.Ended = !instance.end.After(listedAt)
 					}
 					visible.CanRespondOccurrence = canRespondOccurrence && visible.Role == "attendee"
 					visible.Start = eventTimeString(instance.start, visible.Floating)
@@ -1423,7 +1430,7 @@ func registerRoutes(p *plugin) {
 			if len(ids) != 1 || ids[0] == "" {
 				return alps.NewHTTPError(http.StatusBadRequest, "the original occurrence date or time is required")
 			}
-			return p.deleteEventOccurrence(ctx, c, path, options.Get("etag"), ids[0], hasFollowing)
+			return p.deleteEventOccurrence(ctx, c, path, options.Get("etag"), ids[0], hasFollowing, options.Get("notify") != "0", options.Get("lang"))
 		}
 
 		// Read first, for who removing it tells: see departure.
