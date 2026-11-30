@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/migadu/alps/provider/providertest"
+	"io"
 	"sync"
 	"testing"
 	"time"
@@ -589,6 +590,63 @@ func TestDoMailWithContext_ARequestGivenUpOnWhileItWaitsForTheBackgroundConnecti
 	}
 	if _, opened, open, mostOpen := c.counts(); opened != 2 || open != 1 || mostOpen != 2 {
 		t.Errorf("opened %d, open %d, at most %d at once; want 2, 1 and 2", opened, open, mostOpen)
+	}
+}
+
+func TestFinishMail_ClaimsBusyBackgroundConnectionAfterCancellation(t *testing.T) {
+	for _, retry := range []bool{false, true} {
+		name := "initial connection"
+		if retry {
+			name = "reconnect"
+		}
+		t.Run(name, func(t *testing.T) {
+			var c mailConnections
+			s := newBackgroundSession(t, &c)
+			s.manager.abandonedWait = abandonedOperationWait
+			own := ownConnection(t, s)
+			background := backgroundConnectionOf(t, s)
+			backgroundFinish := make(chan struct{})
+			releaseBackground := sync.OnceFunc(func() { close(backgroundFinish) })
+			defer releaseBackground()
+			backgroundDone := busyBackgroundWork(t, s, backgroundFinish)
+			if !retry {
+				s.providerLocker.Lock()
+				s.provider.Close()
+				s.provider = nil
+				s.providerLocker.Unlock()
+			}
+			refuseForTheLimit(&c)
+
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			var used provider.MailProvider
+			done := make(chan error, 1)
+			go func() {
+				done <- s.FinishMail(ctx, func(p provider.MailProvider) error {
+					if p == own {
+						return io.EOF
+					}
+					used = p
+					return nil
+				})
+			}()
+			eventually(t, "the server to refuse a connection", func() bool {
+				dials, _, _, _ := c.counts()
+				return dials == 3
+			})
+			select {
+			case err := <-done:
+				t.Fatalf("finishing mail returned %v while the background connection was busy", err)
+			case <-time.After(20 * time.Millisecond):
+			}
+			releaseBackground()
+			if err := <-backgroundDone; err != nil {
+				t.Fatal(err)
+			}
+			if err := <-done; err != nil || used != background {
+				t.Fatalf("finishing mail returned %v on %T, want the reclaimed connection", err, used)
+			}
+		})
 	}
 }
 

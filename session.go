@@ -513,7 +513,7 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 			// instead, once the operation running on it has returned: see
 			// reclaimBackground.
 			var waitErr error
-			if s.provider, waitErr = s.reclaimBackground(ctx); waitErr != nil {
+			if s.provider, waitErr = s.reclaimBackground(ctx, !mayGiveUp); waitErr != nil {
 				s.forgetStoreEntries()
 				return fmt.Errorf("context cancelled: %w", waitErr)
 			}
@@ -560,7 +560,7 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 			// the password, nor one that could not be reached: the session
 			// ends then, as it did before it had one.
 			var waitErr error
-			if s.provider, waitErr = s.reclaimBackground(ctx); waitErr != nil {
+			if s.provider, waitErr = s.reclaimBackground(ctx, !mayGiveUp); waitErr != nil {
 				s.forgetStoreEntries()
 				return fmt.Errorf("context cancelled: %w", waitErr)
 			}
