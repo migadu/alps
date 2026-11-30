@@ -257,7 +257,7 @@ export class CalendarEventPreview extends LitElement {
      * series and belongs with one still to come.
      */
     private answerable(e: EventData): boolean {
-        return !e.ended && new Date(e.end) > new Date();
+        return !e.readOnly && !e.ended && new Date(e.end) > new Date();
     }
 
     /** Who a meeting involves, and the user's own answer when they are invited. */
@@ -310,11 +310,11 @@ export class CalendarEventPreview extends LitElement {
                     <div class="color-dot" style="background-color: ${e.color || 'var(--accent-color, #2563eb)'}"></div>
                     <h3 class="title"><bdi>${task.title || (this.i18nStore?.t('tasks.untitled'))}</bdi></h3>
                 </div>
-                <div style="display: flex; gap: 4px;">
+                ${task.readOnly ? '' : html`<div style="display: flex; gap: 4px;">
                     <alps-icon-btn class="complete-btn" icon="checkCircle" title=${this.i18nStore?.t('tasks.markDone')} @click=${this.handleComplete}></alps-icon-btn>
                     <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t('tasks.editTask')} @click=${this.handleEdit}></alps-icon-btn>
                     <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t('tasks.deleteTask')} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
-                </div>
+                </div>`}
             </div>
 
             <div class="card">
@@ -343,10 +343,10 @@ export class CalendarEventPreview extends LitElement {
                     <div class="color-dot" style="background-color: ${e.color || 'var(--accent-color, #2563eb)'}"></div>
                     <h3 class="title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></h3>
                 </div>
-                <div style="display: flex; gap: 4px;">
+                ${e.readOnly ? '' : html`<div style="display: flex; gap: 4px;">
                     <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(wholeSeriesOnly ? 'calendar.editSeries' : 'calendar.editEvent')} @click=${this.handleEdit}></alps-icon-btn>
                     <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(wholeSeriesOnly ? 'calendar.deleteSeries' : 'calendar.deleteEvent')} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
-                </div>
+                </div>`}
             </div>
 
             <div class="card">

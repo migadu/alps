@@ -9,6 +9,7 @@ import { isolatedCaption, isolatedEmail, isolatedSentence } from '../../../front
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-select';
 import { invitationService, type InvitationView } from './invitation-service';
+import { writableCalendars } from './calendar-service';
 
 type Answer = 'accepted' | 'tentative' | 'declined';
 
@@ -168,6 +169,13 @@ export class CalendarInvitationBanner extends LitElement {
         return this.i18nStore?.t(key, params) ?? key;
     }
 
+    private canWrite(v: InvitationView): boolean {
+        const copy = v.copy;
+        return copy
+            ? !copy.readOnly && !v.calendars.some(calendar => calendar.path === copy.calendarPath && calendar.readOnly)
+            : v.calendars.some(calendar => !calendar.readOnly);
+    }
+
     async load() {
         const seq = ++this.loadSeq;
         const { mailbox, uid } = this;
@@ -183,11 +191,12 @@ export class CalendarInvitationBanner extends LitElement {
         if (seq !== this.loadSeq) return;
         this.view = view;
         if (!view) return;
-        if (!view.calendars.some(c => c.path === this.calendarPath)) {
-            this.calendarPath = view.copy?.calendarPath || view.calendars[0]?.path || '';
+        const choices = writableCalendars(view.calendars);
+        if (view.copy || !choices.some(c => c.path === this.calendarPath)) {
+            this.calendarPath = view.copy?.calendarPath || choices[0]?.path || '';
         }
         const key = JSON.stringify([mailbox, uid]);
-        if (view.autoApply && !this.autoApplied.has(key)) {
+        if (view.autoApply && this.canWrite(view) && !this.autoApplied.has(key)) {
             this.autoApplied.add(key);
             await this.apply();
         }
@@ -195,7 +204,7 @@ export class CalendarInvitationBanner extends LitElement {
 
     private async respond(status: Answer) {
         const view = this.view;
-        if (!view || this.busy) return;
+        if (!view || this.busy || !this.canWrite(view)) return;
         const visit = this.visit;
         this.busy = true;
         this.notice = null;
@@ -225,7 +234,7 @@ export class CalendarInvitationBanner extends LitElement {
 
     private async apply() {
         const view = this.view;
-        if (!view || this.busy) return;
+        if (!view || this.busy || !this.canWrite(view)) return;
         const visit = this.visit;
         this.busy = true;
         this.notice = null;
@@ -327,11 +336,12 @@ export class CalendarInvitationBanner extends LitElement {
     }
 
     private renderPicker(v: InvitationView) {
-        if (v.copy || v.calendars.length < 2) return nothing;
+        const choices = writableCalendars(v.calendars);
+        if (v.copy || choices.length < 2) return nothing;
         return html`
             <alps-select
                 .value=${this.calendarPath}
-                .options=${v.calendars.map(c => ({ value: c.path, label: c.name }))}
+                .options=${choices.map(c => ({ value: c.path, label: c.name }))}
                 title=${this.t('invitations.calendar')}
                 label=${this.t('invitations.calendar')}
                 ?disabled=${this.busy}
@@ -343,7 +353,7 @@ export class CalendarInvitationBanner extends LitElement {
     private renderActions(v: InvitationView) {
         // Over: an answer would tell the organizer about the past, and an
         // update or cancellation would only rewrite its record.
-        if (v.ended) return nothing;
+        if (v.ended || !this.canWrite(v)) return nothing;
         if (v.method === 'request' && ['answer', 'update', 'outdated'].includes(v.state) && v.me) {
             const answer = (status: Answer, label: string) => html`
                 <alps-button
@@ -394,6 +404,7 @@ export class CalendarInvitationBanner extends LitElement {
                         : v.organizer ? html`<div class="muted organizer">${isolatedSentence(this.i18nStore, 'invitations.organizerIs', { name: isolatedCaption(v.organizer.name, v.organizer.email) })}</div>` : nothing}
                     ${this.renderClashes(v)}
                     ${this.renderStateLine(v)}
+                    ${v.copy && !this.canWrite(v) ? html`<div class="muted">${this.t('calendar.readOnly')}</div>` : nothing}
                     ${this.renderSender(v)}
                     ${this.notice ? html`<div class="notice ${this.notice.tone}" role="status">${this.t(this.notice.key)}</div>` : nothing}
                     <div class="actions">${this.renderActions(v)}</div>

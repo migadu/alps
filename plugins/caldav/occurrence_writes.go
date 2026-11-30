@@ -171,6 +171,9 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 		}
 		return fmt.Errorf("failed to get CalDAV event: %w", err)
 	}
+	if co.ReadOnly {
+		return errCalendarReadOnly
+	}
 	master, selected, exclusion, err := selectOccurrence(ctx.Request.Context(), co, version, key)
 	if err != nil {
 		return err

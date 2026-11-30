@@ -416,7 +416,7 @@ export class TasksPage extends LitElement {
     }
 
     async handleToggleComplete(task: TaskData, done: boolean) {
-        if (this.pendingPaths.has(task.path)) return;
+        if (task.readOnly || this.pendingPaths.has(task.path)) return;
         this.pendingPaths = new Set(this.pendingPaths).add(task.path);
         this.settling = new Set(this.settling).add(task.path);
         this.replaceTask(task.path, { ...task, status: done ? 'completed' : 'needs-action' });
@@ -470,7 +470,7 @@ export class TasksPage extends LitElement {
 
     async confirmDelete(notify = true) {
         const task = this.taskToDelete;
-        if (!task) return;
+        if (!task || task.readOnly) return;
         this.taskToDelete = null;
         try {
             const removed = await tasksService.deleteTask(task.path, { notify, lang: this.i18nStore?.getLanguage?.() });
@@ -546,7 +546,12 @@ export class TasksPage extends LitElement {
         }
     }
 
+    private get canCreateTask(): boolean {
+        return this.lists.some(list => !list.readOnly);
+    }
+
     private openCreate() {
+        if (!this.canCreateTask) return;
         this.editingTask = undefined;
         this.modalOpen = true;
         this.mobileSidebarOpen = false;
@@ -648,7 +653,7 @@ export class TasksPage extends LitElement {
                             <alps-toolbar class="sidebar-header">
                                 <alps-create-button
                                     icon="plusBold"
-                                    ?disabled=${this.lists.length === 0}
+                                    ?disabled=${!this.canCreateTask}
                                     @click=${() => this.openCreate()}
                                 >${t('tasks.addTask')}</alps-create-button>
                             </alps-toolbar>
@@ -694,6 +699,9 @@ export class TasksPage extends LitElement {
                                                     >
                                                         <span class="list-dot" style="background: ${list.color}"></span>
                                                         <span class="label"><bdi>${list.name}</bdi></span>
+                                                        ${list.readOnly ? html`
+                                                            <span role="img" aria-label=${t('calendar.readOnly')} title=${t('calendar.readOnly')}>${renderIcon('lock')}</span>
+                                                        ` : nothing}
                                                     </button>
                                                     ${list.readOnly ? nothing : html`
                                                         <alps-popup align="end" position="bottom">

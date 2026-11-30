@@ -1,6 +1,7 @@
 export default {
   calendar: {
       someCalendarsFailed: "一部のカレンダーを読み取れませんでした。それらの予定は表示されていません。",
+      readOnly: '読み取り専用',
       notConfigured: "このアカウントではカレンダーとタスクが設定されていません。",
     deleteCalendarFailed: 'カレンダーを削除できませんでした。',
     deleteEventFailed: '予定を削除できませんでした。',

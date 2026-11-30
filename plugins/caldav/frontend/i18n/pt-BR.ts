@@ -1,6 +1,7 @@
 export default {
   calendar: {
       someCalendarsFailed: "Não foi possível ler alguns calendários. Os eventos deles não são exibidos.",
+      readOnly: 'Somente leitura',
       notConfigured: "Os calendários e as tarefas não estão configurados para esta conta.",
     deleteCalendarFailed: 'Não foi possível excluir o calendário.',
     deleteEventFailed: 'Não foi possível excluir o evento.',

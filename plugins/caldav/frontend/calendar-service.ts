@@ -32,6 +32,11 @@ export function isDefaultCalendarPath(path: string): boolean {
     return /(?:^|\/)default\/?$/.test(path);
 }
 
+/** Missing privilege information leaves the server to decide on a write. */
+export function writableCalendars<T extends { readOnly?: boolean }>(calendars: readonly T[]): T[] {
+    return calendars.filter(calendar => !calendar.readOnly);
+}
+
 export interface EventData {
     uid: string;
     summary: string;
@@ -40,6 +45,7 @@ export interface EventData {
     end: string;
     path: string;
     calendarPath: string;
+    readOnly?: boolean;
     color?: string;
     location?: string;
     rrule?: string;
@@ -346,6 +352,7 @@ export function taskChips(tasks: TaskData[]): EventData[] {
             allDay: true,
             path: task.path,
             calendarPath: task.calendarPath,
+            readOnly: task.readOnly,
             task,
         });
     }

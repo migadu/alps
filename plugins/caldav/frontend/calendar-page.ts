@@ -206,6 +206,18 @@ export class CalendarPage extends LitElement {
             white-space: nowrap;
         }
 
+        .calendar-item .calendar-lock {
+            flex: none;
+            margin-inline-start: 8px;
+            color: var(--text-secondary, #4b5563);
+        }
+
+        .calendar-lock svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+        }
+
         /* Drawn in the calendar's colour, the legend for its events.
            Forced colors would paint the box and its fill in system colours
            and lose the colour: kept. The check says whether it is on. */
@@ -726,7 +738,12 @@ export class CalendarPage extends LitElement {
         this.navigate(mode, d);
     }
 
+    private get canCreateEvent(): boolean {
+        return this.calendars.some(calendar => !calendar.readOnly);
+    }
+
     private openCreateModal(date?: Date, allDay?: boolean) {
+        if (!this.canCreateEvent) return;
         this.selectedEvent = undefined;
         this.editingOccurrence = false;
         this.initialDate = date;
@@ -741,6 +758,7 @@ export class CalendarPage extends LitElement {
     }
 
     private openEditModal(event: EventData) {
+        if (event.readOnly) return;
         if (event.task) {
             this.editingTask = event.task;
             this.taskModalOpen = true;
@@ -883,13 +901,14 @@ export class CalendarPage extends LitElement {
     }
 
     private async _executeDeleteEvent(notify = true) {
-        if (!this.eventToDelete) return;
+        if (!this.eventToDelete || this.eventToDelete.readOnly) return;
         const event = this.eventToDelete;
         this.eventToDelete = null;
         await this.deleteSelectedEvent(event, notify);
     }
 
     private askDeleteEvent(event: EventData) {
+        if (event.readOnly) return;
         if (event.canEditOccurrence && event.recurrenceId && event.etag) {
             this.scopeChoice = { event, action: 'delete' };
         } else {
@@ -955,6 +974,7 @@ export class CalendarPage extends LitElement {
 
     /** Answers an invitation from its event in the calendar. */
     private async respondToEvent(event: EventData, status: string) {
+        if (event.readOnly) return;
         try {
             const saved = await calendarService.respondToEvent(event, status, this.i18nStore?.getLanguage?.());
             if (saved.sendFailed) this.reportFailure('invitations.sendFailed');
@@ -973,6 +993,7 @@ export class CalendarPage extends LitElement {
     }
 
     private async completeTask(task: TaskData) {
+        if (task.readOnly) return;
         try {
             const saved = await tasksService.completeTask(task.path, true, this.i18nStore?.getLanguage?.());
             if (saved?.sendFailed) this.reportFailure('invitations.notTold');
@@ -1111,6 +1132,7 @@ export class CalendarPage extends LitElement {
                         <alps-toolbar class="sidebar-header">
                             <alps-create-button 
                                 icon="calendarPlus" 
+                                ?disabled=${!this.canCreateEvent}
                                 @click=${() => this.openCreateModal()}
                             >${this.i18nStore?.t('calendar.addEvent')}</alps-create-button>
                         </alps-toolbar>
@@ -1133,9 +1155,14 @@ export class CalendarPage extends LitElement {
                                                     ${this.activeCalendars.has(c.path) ? renderIcon('check') : ''}
                                                 </div>
                                                 <span><bdi>${c.name}</bdi></span>
+                                                ${c.readOnly ? html`
+                                                    <span class="calendar-lock" role="img" aria-label=${this.i18nStore?.t('calendar.readOnly')} title=${this.i18nStore?.t('calendar.readOnly')}>
+                                                        ${renderIcon('lock')}
+                                                    </span>
+                                                ` : ''}
                                             </div>
 
-                                            <div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
+                                            ${c.readOnly ? '' : html`<div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
                                                 <alps-popup 
                                                     align="end" 
                                                     position="bottom"
@@ -1160,7 +1187,7 @@ export class CalendarPage extends LitElement {
                                                         </button>
                                                     ` : ''}
                                                 </alps-popup>
-                                            </div>
+                                            </div>`}
                                         </div>
                                     `)}
                                     <div class="calendar-item tasks-toggle" @click=${this.toggleTasks}>

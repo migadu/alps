@@ -1,6 +1,7 @@
 export default {
     calendar: {
       someCalendarsFailed: "Nogle kalendere kunne ikke læses. Deres begivenheder mangler.",
+      readOnly: 'Skrivebeskyttet',
       notConfigured: "Kalendere og opgaver er ikke konfigureret for denne konto.",
       deleteCalendarFailed: 'Kalenderen kunne ikke slettes.',
       deleteEventFailed: 'Begivenheden kunne ikke slettes.',

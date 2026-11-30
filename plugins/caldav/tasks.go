@@ -56,6 +56,7 @@ type TaskData struct {
 	Answer       string   `json:"answer,omitempty"`
 	Path         string   `json:"path"`
 	CalendarPath string   `json:"calendarPath"`
+	ReadOnly     bool     `json:"readOnly,omitempty"`
 	// The version this was read at; see EventData.ETag.
 	ETag string `json:"etag,omitempty"`
 	// Sent and SendFailed answer a write that may have emailed someone; see
@@ -598,6 +599,9 @@ func (p *plugin) openTask(ctx *alps.Context) (*caldav.Client, []caldav.Calendar,
 		}
 		return nil, nil, nil, nil, fmt.Errorf("failed to get CalDAV task: %v", err)
 	}
+	if co.ReadOnly {
+		return nil, nil, nil, nil, errCalendarReadOnly
+	}
 	todo := masterTask(co.Data)
 	if todo == nil {
 		return nil, nil, nil, nil, alps.NewHTTPError(http.StatusBadRequest, "not a task")
@@ -650,6 +654,7 @@ func registerTaskRoutes(p *plugin) {
 					continue
 				}
 				task.CalendarPath = calendar.Path
+				task.ReadOnly = calendar.ReadOnly || objects[i].ReadOnly
 				task.withPeople(masterTask(objects[i].Data), acct)
 				tasks = append(tasks, task)
 			}
@@ -679,7 +684,13 @@ func registerTaskRoutes(p *plugin) {
 		}
 		var target *caldav.Calendar
 		for i := range calendars {
-			if holdsComponent(calendars[i], ical.CompToDo) && (in.CalendarPath == "" || calendars[i].Path == in.CalendarPath) {
+			if holdsComponent(calendars[i], ical.CompToDo) && (in.CalendarPath == "" || normalizeDAVPath(calendars[i].Path) == normalizeDAVPath(in.CalendarPath)) {
+				if calendars[i].ReadOnly {
+					if in.CalendarPath != "" {
+						return errCalendarReadOnly
+					}
+					continue
+				}
 				target = &calendars[i]
 				break
 			}

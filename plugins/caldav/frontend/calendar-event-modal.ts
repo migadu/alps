@@ -2,7 +2,7 @@ import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { addressOfPerson, calendarService, isAllDayEvent, personFromAddress, tellsSomeone } from './calendar-service';
+import { addressOfPerson, calendarService, isAllDayEvent, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import type { EventData, CalendarData } from './calendar-service';
 import '../../../frontend/src/components/ui-modal';
@@ -151,7 +151,7 @@ export class CalendarEventModal extends LitElement {
                 this.description = '';
                 this.originalRRule = '';
                 this.rruleFreq = '';
-                this.calendarPath = this.calendars.length > 0 ? this.calendars[0].path : '';
+                this.calendarPath = writableCalendars(this.calendars)[0]?.path ?? '';
                 const start = this.initialDate ? new Date(this.initialDate) : new Date();
                 
                 // Stated by the view that was clicked. A midnight start is only the
@@ -181,6 +181,8 @@ export class CalendarEventModal extends LitElement {
                     this.endTime = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
                 }
             }
+        } else if (this.open && !this.event && changedProperties.has('calendars') && !this.canSaveToCalendar) {
+            this.calendarPath = writableCalendars(this.calendars)[0]?.path ?? '';
         }
     }
 
@@ -235,6 +237,11 @@ export class CalendarEventModal extends LitElement {
         return event?.role === 'attendee' || (!!event?.organizer && event.role !== 'organizer');
     }
 
+    private get canSaveToCalendar(): boolean {
+        const calendar = this.calendars.find(c => c.path === this.calendarPath);
+        return this.event ? !this.event.readOnly && !calendar?.readOnly : !!calendar && !calendar.readOnly;
+    }
+
     private async handleSave() {
         // A guest typed and not yet a pill is one the user means to invite,
         // whether or not the press on Save took the focus from the field.
@@ -249,6 +256,7 @@ export class CalendarEventModal extends LitElement {
             }));
             return;
         }
+        if (!this.canSaveToCalendar) return;
         // A change to a meeting that already has guests is theirs to hear about
         // or not; a new meeting's guests are invited, which is what adding them
         // asked for.
@@ -264,6 +272,7 @@ export class CalendarEventModal extends LitElement {
 
     private async save(notify?: boolean) {
         this.askNotify = false;
+        if (!this.canSaveToCalendar) return;
         this.isSaving = true;
 
         try {
@@ -330,6 +339,7 @@ export class CalendarEventModal extends LitElement {
         if (!this.open) return html``;
         const heading = this.editingOccurrence ? 'calendar.editOccurrence'
             : this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
+        const choices = this.event ? this.calendars : writableCalendars(this.calendars);
 
         return html`
             <ui-modal 
@@ -350,14 +360,14 @@ export class CalendarEventModal extends LitElement {
                     ></alps-input>
                 </div>
 
-                ${this.calendars.length > 1 ? html`
+                ${choices.length > 1 ? html`
                     <div class="form-group">
                         <label for="event-calendar">${this.i18nStore?.t('calendar.calendar')}</label>
                         <alps-select
                             id="event-calendar"
                             label=${this.i18nStore?.t('calendar.calendar')}
                             .value=${this.calendarPath}
-                            .options=${this.calendars.map(c => ({ value: c.path, label: c.name }))}
+                            .options=${choices.map(c => ({ value: c.path, label: c.name }))}
                             @change=${(e: Event) => { this.calendarPath = (e.target as HTMLSelectElement).value; }}
                             ?disabled=${!!this.event}
                         ></alps-select>
@@ -482,7 +492,7 @@ export class CalendarEventModal extends LitElement {
                     <alps-button variant="text" @click=${this.handleCancel} ?disabled=${this.isSaving}>
                         ${this.i18nStore?.t('general.cancel')}
                     </alps-button>
-                    <alps-button variant="primary" @click=${this.handleSave} ?disabled=${this.isSaving || !this.summary} ?spinning=${this.isSaving}>
+                    <alps-button variant="primary" @click=${this.handleSave} ?disabled=${this.isSaving || !this.summary || !this.canSaveToCalendar} ?spinning=${this.isSaving}>
                         ${this.i18nStore?.t('general.save')}
                     </alps-button>
                 </div>

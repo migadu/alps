@@ -360,7 +360,7 @@ func (inv *invitation) decide() {
 // the organizer or attendee who may make it sent, to an event not yet over.
 // Anything else waits for the user to ask.
 func (inv *invitation) autoApply() bool {
-	if !inv.verified || inv.ended || inv.method == itip.MethodPublish {
+	if !inv.verified || inv.ended || inv.method == itip.MethodPublish || (inv.copy != nil && inv.copy.ReadOnly) {
 		return false
 	}
 	return inv.state == invUpdate || inv.state == invCancel || inv.state == invReply
@@ -395,6 +395,7 @@ func (p *plugin) findCopy(ctx *alps.Context, c *caldav.Client, calendars []calda
 		}
 		for i := range objects {
 			if item := itip.Master(objects[i].Data); item != nil && item.Name == kind && itip.UID(item) == uid {
+				objects[i].ReadOnly = objects[i].ReadOnly || calendar.ReadOnly
 				return &objects[i], nil
 			}
 		}
@@ -531,6 +532,7 @@ type CopyRef struct {
 	Path         string `json:"path"`
 	CalendarPath string `json:"calendarPath"`
 	ETag         string `json:"etag,omitempty"`
+	ReadOnly     bool   `json:"readOnly,omitempty"`
 }
 
 // InvitationView is what the reader shows of an invitation.
@@ -628,7 +630,7 @@ func (p *plugin) invitationView(ctx *alps.Context, inv *invitation) InvitationVi
 
 	statusSource := inv.item
 	if inv.copy != nil {
-		view.Copy = &CopyRef{Path: inv.copy.Path, CalendarPath: calendarHolding(inv.copy.Path, inv.calendars), ETag: inv.copy.ETag}
+		view.Copy = &CopyRef{Path: inv.copy.Path, CalendarPath: calendarHolding(inv.copy.Path, inv.calendars), ETag: inv.copy.ETag, ReadOnly: inv.copy.ReadOnly}
 		statusSource = inv.copyItem
 	}
 	if inv.me != "" {
@@ -639,7 +641,7 @@ func (p *plugin) invitationView(ctx *alps.Context, inv *invitation) InvitationVi
 
 	for _, calendar := range inv.calendars {
 		if holdsComponent(calendar, inv.item.Name) {
-			view.Calendars = append(view.Calendars, CalendarData{Name: calendar.Name, Description: calendar.Description, Path: calendar.Path, Color: calendarColor(calendar.Color)})
+			view.Calendars = append(view.Calendars, listedCalendar(calendar))
 		}
 	}
 	if inv.method == itip.MethodRequest && !inv.ended && (inv.state == invAnswer || inv.state == invUpdate) {
@@ -678,6 +680,12 @@ type Saved struct {
 func targetCalendar(calendars []caldav.Calendar, kind, requested string) (*caldav.Calendar, error) {
 	for i := range calendars {
 		if holdsComponent(calendars[i], kind) && (requested == "" || normalizeDAVPath(calendars[i].Path) == normalizeDAVPath(requested)) {
+			if calendars[i].ReadOnly {
+				if requested != "" {
+					return nil, errCalendarReadOnly
+				}
+				continue
+			}
 			return &calendars[i], nil
 		}
 	}
@@ -754,6 +762,9 @@ func registerInvitationRoutes(p *plugin) {
 		if inv.ended {
 			return errEventOver
 		}
+		if inv.copy != nil && inv.copy.ReadOnly {
+			return errCalendarReadOnly
+		}
 
 		now := time.Now()
 		var cal *ical.Calendar
@@ -798,6 +809,9 @@ func registerInvitationRoutes(p *plugin) {
 		inv, err := p.inspectInvitation(ctx, req.Mailbox, req.UID)
 		if err != nil {
 			return err
+		}
+		if inv.copy != nil && inv.copy.ReadOnly {
+			return errCalendarReadOnly
 		}
 
 		now := time.Now()
