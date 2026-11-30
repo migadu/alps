@@ -1,0 +1,221 @@
+package alpscaldav
+
+import (
+	"bytes"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/emersion/go-ical"
+	"github.com/migadu/go-webdav/caldav"
+)
+
+const testImportCalendar = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//ALPS tests//EN
+METHOD:REQUEST
+BEGIN:VTIMEZONE
+TZID:North/Test
+BEGIN:STANDARD
+DTSTART:19700101T000000
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0200
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:series
+DTSTAMP:20260901T080000Z
+DTSTART;TZID=North/Test:20260914T090000
+DTEND;TZID=North/Test:20260914T100000
+RRULE:FREQ=DAILY;COUNT=3
+SUMMARY:Whole series
+ORGANIZER;SCHEDULE-FORCE-SEND=REPLY:mailto:ada@example.com
+ATTENDEE;SCHEDULE-FORCE-SEND=REQUEST:mailto:guest@example.com
+END:VEVENT
+BEGIN:VEVENT
+UID:series
+DTSTAMP:20260901T080000Z
+RECURRENCE-ID;TZID=North/Test:20260915T090000
+DTSTART;TZID=North/Test:20260915T103000
+SUMMARY:Moved instance
+END:VEVENT
+BEGIN:VEVENT
+UID:present
+DTSTAMP:20260901T080000Z
+DTSTART:20260914T090000Z
+SUMMARY:Do not replace
+END:VEVENT
+BEGIN:VEVENT
+UID:refused
+DTSTAMP:20260901T080000Z
+DTSTART:20260914T090000Z
+SUMMARY:Refused by server
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20260901T080000Z
+DTSTART:20260914T090000Z
+SUMMARY:Missing UID
+END:VEVENT
+BEGIN:VEVENT
+UID:bad-date
+DTSTAMP:20260901T080000Z
+DTSTART:invalid
+SUMMARY:Invalid start
+END:VEVENT
+BEGIN:VEVENT
+UID:ordinary
+DTSTAMP:20260901T080000Z
+DTSTART:20260916T090000Z
+SUMMARY:Ordinary event
+END:VEVENT
+END:VCALENDAR
+`
+
+func TestCalendarImportKeepsSeriesAndReportsDuplicatesAndFailedItems(t *testing.T) {
+	wrap := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPut {
+				next.ServeHTTP(w, r)
+				return
+			}
+			if r.Header.Get("If-None-Match") != "*" {
+				t.Error("an import was not a create-only write")
+			}
+			data, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Error(err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if bytes.Contains(data, []byte("UID:refused")) {
+				w.WriteHeader(http.StatusInsufficientStorage)
+				return
+			}
+			r.Body = io.NopCloser(bytes.NewReader(data))
+			next.ServeHTTP(w, r)
+		})
+	}
+	h := startHarness(t, harnessOptions{wrap: wrap})
+	existing := testCalendar + "external-name.ics"
+	original := h.dav.save(existing, eventCalendar("present", "Original event"))
+
+	r := h.importCalendar(testCalendar, testImportCalendar)
+	h.expect(r, http.StatusOK)
+	var result struct {
+		Imported int
+		Issues   []struct{ Title, Reason string }
+	}
+	h.decode(r, &result)
+	if result.Imported != 2 || len(result.Issues) != 4 {
+		t.Fatalf("import outcome: %s", r.body)
+	}
+	reasons := make(map[string]string)
+	for _, issue := range result.Issues {
+		reasons[issue.Title] = issue.Reason
+	}
+	if reasons["Do not replace"] != "duplicate" || reasons["Missing UID"] != "invalid" ||
+		reasons["Invalid start"] != "invalid" || reasons["Refused by server"] != "saveFailed" {
+		t.Fatalf("import issues: %+v", reasons)
+	}
+	if got := h.dav.get(t, existing); got.ETag != original || summaryOf(t, got) != "Original event" {
+		t.Fatal("the existing resource was modified")
+	}
+
+	h.dav.mu.Lock()
+	var series *ical.Calendar
+	for _, object := range h.dav.objects {
+		for _, event := range object.Data.Events() {
+			if uid, _ := event.Props.Text(ical.PropUID); uid == "series" {
+				series = object.Data
+			}
+		}
+	}
+	n := len(h.dav.objects)
+	h.dav.mu.Unlock()
+	if n != 3 || series == nil || len(series.Events()) != 2 {
+		t.Fatalf("stored %d resources, series not kept together: %+v", n, series)
+	}
+	events := series.Events()
+	if len(series.Children) != 3 || series.Children[0].Name != ical.CompTimezone ||
+		events[0].Props.Get(ical.PropRecurrenceRule) == nil || events[1].Props.Get(ical.PropRecurrenceID) == nil {
+		t.Fatal("the time zone, repeat rule, or detached instance was lost")
+	}
+	for _, prop := range []string{ical.PropOrganizer, ical.PropAttendee} {
+		person := events[0].Props.Get(prop)
+		if person == nil || person.Params.Get("SCHEDULE-AGENT") != "NONE" || person.Params.Get("SCHEDULE-FORCE-SEND") != "" {
+			t.Errorf("%s can schedule from the imported copy: %+v", prop, person)
+		}
+	}
+	if series.Props.Get(ical.PropMethod) != nil {
+		t.Error("a CalDAV resource kept the file's scheduling METHOD")
+	}
+
+	r = h.importCalendar(testCalendar, testImportCalendar)
+	h.expect(r, http.StatusOK)
+	h.decode(r, &result)
+	if result.Imported != 0 || len(result.Issues) != 6 {
+		t.Fatalf("retry wrote previously imported events or lost errors: %s", r.body)
+	}
+}
+
+func TestCalendarImportRejectsATruncatedFileBeforeAnyWrites(t *testing.T) {
+	h := newHarness(t)
+	h.expect(h.importCalendar(testCalendar, testImportCalendar+"BEGIN:VCALENDAR\nBEGIN:VEVENT\n"), http.StatusBadRequest)
+	h.dav.mu.Lock()
+	defer h.dav.mu.Unlock()
+	if len(h.dav.objects) != 0 {
+		t.Fatalf("a truncated file wrote %d events", len(h.dav.objects))
+	}
+}
+
+func TestCalendarImportRequiresAWritableEventCollection(t *testing.T) {
+	const readOnly = testHome + "read-only/"
+	const tasks = testHome + "tasks/"
+	h := newHarness(t)
+	h.dav.calendars = []caldav.Calendar{
+		{Path: readOnly, ReadOnly: true, SupportedComponentSet: []string{"VEVENT"}},
+		{Path: tasks, SupportedComponentSet: []string{"VTODO"}},
+	}
+	h.expect(h.importCalendar(readOnly, testImportCalendar), http.StatusForbidden)
+	h.expect(h.importCalendar(tasks, testImportCalendar), http.StatusBadRequest)
+	h.expect(h.importCalendar(testHome+"missing/", testImportCalendar), http.StatusForbidden)
+}
+
+func TestCalendarImportRefreshesAPolledCollectionWithAnUnchangedTag(t *testing.T) {
+	h := newHarness(t)
+	h.dav.calendars = []caldav.Calendar{{Path: testCalendar, CTag: "constant"}}
+	h.assertPollEvents(eventPoll)
+	h.expect(h.importCalendar(testCalendar, `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//ALPS tests//EN
+BEGIN:VEVENT
+UID:imported-into-a-warm-calendar
+DTSTAMP:20260901T080000Z
+DTSTART:20260914T090000Z
+SUMMARY:Imported into a warm calendar
+END:VEVENT
+END:VCALENDAR
+`), http.StatusOK)
+	h.assertPollEvents(eventPoll, "Imported into a warm calendar")
+}
+
+func (h *harness) importCalendar(path, data string) response {
+	h.t.Helper()
+	req, err := http.NewRequest(http.MethodPost, h.url+"/calendar/calendars/"+pathParam(path)+"/import", strings.NewReader(data))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", ical.MIMEType)
+	req.Header.Set("Origin", h.url)
+	got, err := h.client.Do(req)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer got.Body.Close()
+	body, err := io.ReadAll(got.Body)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return response{status: got.StatusCode, body: body}
+}

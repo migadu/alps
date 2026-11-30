@@ -20,6 +20,7 @@ import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-toolbar';
 import '../../../frontend/src/components/alps-create-button';
 import './calendar-event-modal';
+import './calendar-import-modal';
 import '../../../frontend/src/components/alps-select';
 import './task-modal';
 
@@ -167,6 +168,7 @@ export class CalendarPage extends LitElement {
     @state() private savingCalendarOrder = false;
     @state() private savingCalendarFreeBusy = false;
     @state() private calendarOrderAnnouncement = '';
+    @state() private importTarget?: CalendarData;
     @state() events: EventData[] = [];
     @state() currentDate: Date = new Date();
     @state() viewMode: ViewMode = 'month';
@@ -1696,6 +1698,12 @@ export class CalendarPage extends LitElement {
                                                         }}>
                                                             ${renderIcon('palette')} <span class="item-text">${this.i18nStore?.t('calendar.color')}</span>
                                                         </button>
+                                                        <button type="button" class="dropdown-item" @click=${(e: Event) => {
+                                                            (e.currentTarget as HTMLElement).closest<AlpsPopup>('alps-popup')?.close();
+                                                            this.importTarget = c;
+                                                        }}>
+                                                            ${renderIcon('file')} <span class="item-text">${this.i18nStore?.t('calendar.import.title')}</span>
+                                                        </button>
                                                         ${this.calendars.length > 1 && !isDefaultCalendarPath(c.path) ? html`
                                                             <button class="dropdown-item text-danger" @click=${(e: Event) => {
                                                                 const popup = (e.target as HTMLElement).closest('alps-popup') as any;
@@ -1939,6 +1947,13 @@ export class CalendarPage extends LitElement {
                     @submit=${this.applySearchDates}
                     @cancel=${() => this.searchDateFields = undefined}
                 ></ui-prompt>
+            ` : ''}
+
+            ${this.importTarget ? html`
+                <calendar-import-modal .calendar=${this.importTarget}
+                    @close-import=${() => { this.importTarget = undefined; }}
+                    @events-imported=${() => { void this.fetchData(); }}
+                ></calendar-import-modal>
             ` : ''}
 
             ${this.promptOpen ? html`

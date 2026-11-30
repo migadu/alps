@@ -10,6 +10,11 @@ export interface CalendarQuota {
     availableBytes?: number;
 }
 
+export interface CalendarImportResult {
+    imported: number;
+    issues: Array<{ title: string; reason: 'invalid' | 'unsupported' | 'duplicate' | 'saveFailed' }>;
+}
+
 export interface CalendarData {
     name: string;
     description: string;
@@ -308,6 +313,18 @@ class CalendarService {
         const response = await fetchWithTimeout(`/calendar/calendars/${encodeURIComponent(path)}/export`);
         if (!response.ok) throw await davReadError(response, 'calendar_export_failed');
         return response.blob();
+    }
+
+    async importCalendar(path: string, file: File): Promise<CalendarImportResult> {
+        const response = await fetchWithTimeout(`/calendar/calendars/${encodePathParam(path)}/import`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/calendar' },
+            body: file,
+        }, 135_000);
+        if (!response.ok) {
+            throw new HttpStatusError(response.status, 'Calendar import failed');
+        }
+        return response.json();
     }
 
     async fetchEvents(start: Date, end: Date, query?: string, searchWindow?: { start: Date; end: Date }): Promise<{ events: EventData[]; series?: Record<string, EventData>; failedCalendars?: number }> {

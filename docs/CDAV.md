@@ -212,6 +212,8 @@ A cached home set is used for 10 minutes from the discovery that found it, howev
 ### Address Books and Calendars
 CardDAV uses only the first address book the server lists in the user's home set. Other address books are never shown or written to. If there are none, the contact list is empty, every other contacts request (reading, creating, saving, changing categories, deleting) answers 409 `{"error":"no_address_book"}`, and the recipients of sent mail are not saved. ALPS never creates an address book, so the server must provision one per account.
 
+Use **Import events** in a writable calendar's menu to add events from an iCalendar file of up to 8 MiB. ALPS reads the whole file before writing. It keeps a series, its exceptions, and referenced time zones together. Each event or series is created only if its UID is new to that calendar. The dialog reports invalid and unsupported items, duplicates, and writes the server refused. If an import is interrupted, the same file can be tried again. Participant details are preserved and the imported copies are stored with server scheduling turned off. [CalDAV calendar resources](https://datatracker.ietf.org/doc/html/rfc4791#section-4.1), [CalDAV schedule agent](https://datatracker.ietf.org/doc/html/rfc6638#section-7.1)
+
 CalDAV shows every calendar in the home set, and an empty home is valid. Users can:
 
 - create calendars (`MKCALENDAR`, or `POST` when the server answers 405 or 501). The Tasks tab creates lists restricted to VTODO, and if the server refuses the restriction with 403 the list is created without it;
