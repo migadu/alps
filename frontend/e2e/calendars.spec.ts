@@ -187,7 +187,7 @@ test("a calendar description can be edited and cleared without renaming it", asy
 
   await fromMenu(row, "Description");
   const prompt = page.locator("calendar-page ui-prompt");
-  const description = prompt.getByLabel("Description", { exact: true });
+  const description = prompt.getByRole("textbox", { name: "Description", exact: true });
   await description.fill("Trips & visits");
   await description.press("Enter");
   await expect(description).toHaveValue("Trips & visits\n");

@@ -54,9 +54,10 @@ type davObject struct {
 
 // davCalendar is a calendar collection.
 type davCalendar struct {
-	path       string
-	name       string
-	components []string
+	path        string
+	name        string
+	description string
+	components  []string
 	// made orders a listing. Calendars are listed in the order they were
 	// made, so the account's own comes first, and alps offers it first.
 	made uint64
@@ -66,6 +67,7 @@ func (c davCalendar) caldav() caldav.Calendar {
 	return caldav.Calendar{
 		Path:                  c.path,
 		Name:                  c.name,
+		Description:           c.description,
 		SupportedComponentSet: c.components,
 		MaxResourceSize:       1 << 20,
 	}
@@ -182,14 +184,19 @@ func (s *davStore) ensureCalendar(c davCalendar) {
 	_ = s.makeCalendar(c)
 }
 
-func (s *davStore) renameCalendar(p, name string) error {
+func (s *davStore) updateCalendar(p string, name, description *string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, ok := s.calendars[p]
 	if !ok {
 		return webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("no calendar at %s", p))
 	}
-	c.name = name
+	if name != nil {
+		c.name = *name
+	}
+	if description != nil {
+		c.description = *description
+	}
 	s.calendars[p] = c
 	return nil
 }
@@ -450,34 +457,38 @@ type propertyUpdate struct {
 	Remove  []davPropList `xml:"DAV: remove"`
 }
 
-type davPropList struct {
-	Prop struct {
-		Values []struct {
-			XMLName xml.Name
-			Text    string `xml:",chardata"`
-		} `xml:",any"`
-	} `xml:"DAV: prop"`
+type davPropValue struct {
+	XMLName xml.Name
+	Text    string `xml:",chardata"`
 }
 
-var displayNameName = xml.Name{Space: "DAV:", Local: "displayname"}
+type davProperties struct {
+	Values []davPropValue `xml:",any"`
+}
 
-// proppatchDone is the answer to a PROPPATCH that set a calendar's name.
+type davPropList struct {
+	Prop davProperties `xml:"DAV: prop"`
+}
+
+var (
+	displayNameName         = xml.Name{Space: "DAV:", Local: "displayname"}
+	calendarDescriptionName = xml.Name{Space: "urn:ietf:params:xml:ns:caldav", Local: "calendar-description"}
+)
+
+// proppatchDone is the answer to a successful calendar update.
 type proppatchDone struct {
 	XMLName  xml.Name `xml:"DAV: multistatus"`
 	Response struct {
 		Href     string `xml:"DAV: href"`
 		Propstat struct {
-			Prop struct {
-				DisplayName struct{} `xml:"DAV: displayname"`
-			} `xml:"DAV: prop"`
-			Status string `xml:"DAV: status"`
+			Prop   davProperties `xml:"DAV: prop"`
+			Status string        `xml:"DAV: status"`
 		} `xml:"DAV: propstat"`
 	} `xml:"DAV: response"`
 }
 
-// serveProppatch renames a calendar, which is what alps asks for when the
-// user renames one. Its name is the one property a calendar here has that can
-// be changed, so a request to change any other is refused whole.
+// serveProppatch updates calendar metadata, as a user's Calendar menu does.
+// Refuse the whole request when it includes an unsupported property.
 func (b *calendarBackend) serveProppatch(w http.ResponseWriter, r *http.Request) {
 	var req propertyUpdate
 	if err := decodeDAVBody(r, &req); err != nil {
@@ -489,27 +500,47 @@ func (b *calendarBackend) serveProppatch(w http.ResponseWriter, r *http.Request)
 		serveDAVError(w, err)
 		return
 	}
-	var name *string
+	var name, description *string
 	for _, set := range req.Set {
 		for _, v := range set.Prop.Values {
-			if v.XMLName != displayNameName {
-				http.Error(w, "only a calendar's name can be changed", http.StatusForbidden)
+			switch v.XMLName {
+			case displayNameName:
+				name = &v.Text
+			case calendarDescriptionName:
+				description = &v.Text
+			default:
+				http.Error(w, "unsupported calendar property", http.StatusForbidden)
 				return
 			}
-			name = &v.Text
 		}
 	}
-	if name == nil || len(req.Remove) > 0 {
-		http.Error(w, "only a calendar's name can be changed", http.StatusForbidden)
+	for _, remove := range req.Remove {
+		for _, v := range remove.Prop.Values {
+			if v.XMLName != calendarDescriptionName {
+				http.Error(w, "only the calendar description can be removed", http.StatusForbidden)
+				return
+			}
+			empty := ""
+			description = &empty
+		}
+	}
+	if name == nil && description == nil {
+		http.Error(w, "no calendar properties to change", http.StatusForbidden)
 		return
 	}
-	if err := b.store.renameCalendar(cal.Path, *name); err != nil {
+	if err := b.store.updateCalendar(cal.Path, name, description); err != nil {
 		serveDAVError(w, err)
 		return
 	}
 
 	var done proppatchDone
 	done.Response.Href = (&url.URL{Path: cal.Path}).EscapedPath()
+	if name != nil {
+		done.Response.Propstat.Prop.Values = append(done.Response.Propstat.Prop.Values, davPropValue{XMLName: displayNameName})
+	}
+	if description != nil {
+		done.Response.Propstat.Prop.Values = append(done.Response.Propstat.Prop.Values, davPropValue{XMLName: calendarDescriptionName})
+	}
 	done.Response.Propstat.Status = "HTTP/1.1 200 OK"
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.WriteHeader(http.StatusMultiStatus)

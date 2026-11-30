@@ -151,7 +151,7 @@ With `[server] debug = true`, both DAV plugins log every CalDAV/CardDAV request 
 
 The backend does not proxy DAV. The frontend calls the plugins' JSON routes, and the backend turns each call into `PROPFIND`, `REPORT`, `GET`, `PUT`, `DELETE`, `MKCALENDAR`, `PROPPATCH` or `OPTIONS` requests to the user's DAV server (and `POST` where a server refuses `MKCALENDAR` or `PROPPATCH`, see [below](#address-books-and-calendars)).
 
-The go-webdav library (`github.com/migadu/go-webdav` v1.0.0, Migadu's fork of `github.com/emersion/go-webdav`) handles discovery, the principal and home-set `PROPFIND`s, collection listing, `REPORT` queries and reading single objects (`GET`). Writes of events, tasks and contacts, and every delete, go through ALPS's own `internal/davsave`. Calendar create (`MKCALENDAR`), rename (`PROPPATCH`) and the scheduling requests (`OPTIONS` on the calendar home, a `PROPFIND` for the principal's addresses) are built in `plugins/caldav`.
+The go-webdav library (`github.com/migadu/go-webdav` v1.0.0, Migadu's fork of `github.com/emersion/go-webdav`) handles discovery, the principal and home-set `PROPFIND`s, collection listing, `REPORT` queries and reading single objects (`GET`). Writes of events, tasks and contacts, and every delete, go through ALPS's own `internal/davsave`. Calendar create (`MKCALENDAR`), name and description updates (`PROPPATCH`), and the scheduling requests (`OPTIONS` on the calendar home, a `PROPFIND` for the principal's addresses) are built in `plugins/caldav`.
 
 ### Routes
 CalDAV:
@@ -159,7 +159,7 @@ CalDAV:
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET`, `POST` | `/calendar/calendars` | List calendars; create one. |
-| `PATCH`, `DELETE` | `/calendar/calendars/{path}` | Rename a calendar; delete it. |
+| `PATCH`, `DELETE` | `/calendar/calendars/{path}` | Update a calendar's name or description, or delete it. |
 | `GET`, `POST` | `/calendar/events` | List events (`start`, `end`, `query`); create one. |
 | `POST` | `/calendar/events/{path}/edit` | Save an event. |
 | `DELETE` | `/calendar/events/{path}` | Delete an event. |
@@ -210,12 +210,14 @@ CardDAV uses only the first address book the server lists in the user's home set
 CalDAV shows every calendar in the home set, and an empty home is valid. Users can:
 
 - create calendars (`MKCALENDAR`, or `POST` when the server answers 405 or 501). The Tasks tab creates lists restricted to VTODO, and if the server refuses the restriction with 403 the list is created without it;
-- rename them (`PROPPATCH`, or `POST` when the server answers 405 or 501);
+- rename them and edit their descriptions (`PROPPATCH`, or `POST` when the server answers 405 or 501);
 - delete them. A calendar whose path ends in `/default` cannot be deleted from ALPS.
 
 Calendar and Tasks mark collections that the server reports as read-only. You can browse them and open their events and tasks. Read-only collections are excluded from creation choices, and their saved items cannot be edited, removed, marked complete, or updated in response to an invitation. When the server omits privilege information, ALPS leaves the usual actions available and the server decides whether to accept a write.
 
 Clear a calendar's checkbox in the Calendar sidebar to hide its events and tasks from that view. ALPS keeps the choice with the account, so hidden calendars stay hidden when the page reloads or when you sign in from another browser. New calendars are visible by default. The account keeps the most recently hidden calendars that fit in its settings record, up to 200 paths or 8 KiB of path text.
+
+The Calendar sidebar shows descriptions beneath calendar names. Open **Description** in a calendar's menu to see the full text, edit it, or clear it. Descriptions are saved on the CalDAV server.
 
 ---
 
