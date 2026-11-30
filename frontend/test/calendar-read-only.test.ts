@@ -68,6 +68,27 @@ describe('read-only calendar actions', () => {
         await el.updateComplete;
         expect(shadowAll(el, 'ui-confirm')).toHaveLength(0);
     });
+
+    it('omits grid creation controls on read-only calendars while keeping compact month agenda links', async () => {
+        const events = [{
+            uid: 'ro-1', summary: 'Read-only event', start: '2026-09-16T09:00:00Z', end: '2026-09-16T10:00:00Z',
+            calendarPath: shared.path, path: '/cal/shared/ro-1.ics', readOnly: true,
+        }];
+        const month = await mount<El>('calendar-month-view', {
+            i18nStore, date: new Date(2026, 8, 16), events, createAllowed: false, compact: true,
+        });
+        await month.updateComplete;
+        expect(shadowAll(month, 'button.date-number')).toHaveLength(0);
+        expect(shadowAll(month, 'span.date-number').length).toBeGreaterThan(0);
+        expect(shadowAll(month, 'button.day-count')).toHaveLength(1);
+
+        const grid = await mount<El>('calendar-time-grid', {
+            i18nStore, days: [new Date(2026, 8, 16)], events, createAllowed: false,
+        });
+        await grid.updateComplete;
+        expect(shadowAll(grid, '.all-day-create')).toHaveLength(0);
+        expect(shadowAll(grid, '.time-slot-grid')).toHaveLength(0);
+    });
 });
 
 describe('read-only task actions', () => {

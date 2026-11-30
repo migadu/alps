@@ -36,8 +36,12 @@ test("Calendar and Tasks still open read-only items without offering writes", as
   const row = calendar.locator(".calendar-item").filter({ hasText: "Calendar" });
   await expect(row.getByRole("checkbox")).toBeChecked({ timeout: 15_000 });
   await expect(row.getByRole("img", { name: "Read-only" })).toBeVisible();
-  await expect(row.getByRole("button", { name: "More options" })).toHaveCount(0);
-  await expect(calendar.getByRole("button", { name: "Add Event" })).toBeDisabled();
+  await row.hover();
+  await row.getByRole("button", { name: "More options" }).click();
+  await expect(row.locator("button.dropdown-item")).toHaveText(["Export calendar"]);
+  await page.keyboard.press("Escape");
+  await expect(calendar.getByRole("button", { name: "Add Event", exact: true })).toBeDisabled();
+  await expect(calendar.getByRole("button", { name: /^Add event (?:on|at) /i })).toHaveCount(0);
   const month = calendar.locator("calendar-month-view");
   const preview = month.locator("calendar-event-preview").filter({ visible: true });
   await month.locator(".event-chip", { hasText: meeting }).click();
@@ -47,6 +51,14 @@ test("Calendar and Tasks still open read-only items without offering writes", as
   await month.locator(".event-chip", { hasText: task }).click();
   await expect(preview.locator(".title")).toHaveText(task);
   await expect(preview.locator(".complete-btn, .edit-btn, .delete-btn")).toHaveCount(0);
+
+  for (const view of ["day", "week"]) {
+    await page.goto(`/#/calendar/${view}/2099-06-16`);
+    await expect(calendar.locator(`calendar-${view}-view`)).toBeVisible();
+    await expect(calendar.locator(".calendar-item").filter({ hasText: "Calendar" })
+      .getByRole("img", { name: "Read-only" })).toBeVisible();
+    await expect(calendar.getByRole("button", { name: /^Add event (?:on|at) /i })).toHaveCount(0);
+  }
 
   await page.goto("/#/tasks/all");
   const tasks = page.locator("tasks-page");
