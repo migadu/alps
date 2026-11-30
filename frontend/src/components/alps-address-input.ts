@@ -13,6 +13,7 @@ import { isComposingKey } from '../utils/active-element';
 export interface AddressSuggestion {
   name: string;
   address: string;
+  description?: string;
 }
 
 export interface ContactGroupSuggestion {
@@ -273,16 +274,20 @@ export class AlpsAddressInput extends LitElement {
   }
 
   private _addAddress(addr: string, restoreFocus = true) {
-    if (!this.addresses.includes(addr)) {
+    const added = !this.addresses.includes(addr);
+    if (added) {
       this.addresses = [...this.addresses, addr];
       this._notifyChange();
     }
     this._finishAddressEntry(restoreFocus);
+    return added;
   }
 
   private _chooseSuggestion(suggestion: AddressSuggestion | ContactGroupSuggestion) {
     if ('address' in suggestion) {
-      this._addAddress(writtenAddress(suggestion.name, suggestion.address));
+      if (this._addAddress(writtenAddress(suggestion.name, suggestion.address))) {
+        this.dispatchEvent(new CustomEvent('suggestion-selected', { detail: suggestion }));
+      }
       return;
     }
 
@@ -499,7 +504,7 @@ export class AlpsAddressInput extends LitElement {
                   }}>
                   <span class="item-text"><b><bdi>${s.name}</bdi></b>
                     ${'address' in s
-                      ? html` &lt;${addressText(s.address)}&gt;${addressWarning(s.address, this.i18nStore)}`
+                      ? html` &lt;${addressText(s.address)}&gt;${addressWarning(s.address, this.i18nStore)}${s.description ? html` · ${s.description}` : nothing}`
                       : html` · ${this.i18nStore?.t('contacts.contactGroup')}`}
                   </span>
                 </button>

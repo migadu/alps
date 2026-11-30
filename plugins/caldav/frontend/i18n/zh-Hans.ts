@@ -119,6 +119,8 @@ export default {
         noTitle: '(无标题)',
         location: '地点',
         meetingLink: '会议链接',
+        attendeeRoom: "会议室",
+        attendeeResource: "资源",
         joinMeeting: '加入会议',
         eventLink: '日程链接',
         invalidMeetingLink: '请输入以 {http} 或 {https} 开头的会议链接。',

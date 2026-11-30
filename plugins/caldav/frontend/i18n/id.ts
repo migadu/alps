@@ -169,6 +169,8 @@ export default {
     noTitle: '(Tanpa judul)',
     location: 'Lokasi',
     meetingLink: 'Tautan rapat',
+    attendeeRoom: "Ruangan",
+    attendeeResource: "Sumber daya",
     joinMeeting: 'Gabung ke rapat',
     eventLink: 'Tautan acara',
     invalidMeetingLink: 'Masukkan tautan rapat yang diawali dengan {http} atau {https}.',

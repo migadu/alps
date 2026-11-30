@@ -153,6 +153,8 @@ func stamp(comp *ical.Component) (time.Time, error) {
 type Party struct {
 	Address string
 	Name    string
+	// UserType is ROOM or RESOURCE for a bookable attendee.
+	UserType string
 	// SentBy is who acts for them (RFC 5545 §3.2.18), when someone does.
 	SentBy string
 	// Status is an attendee's participation status, upper-cased.
@@ -165,6 +167,15 @@ type Party struct {
 	RSVP bool
 }
 
+// ResourceUserType recognizes the resource types selectable in the editor.
+func ResourceUserType(value string) string {
+	kind := strings.ToUpper(strings.TrimSpace(value))
+	if kind == "ROOM" || kind == "RESOURCE" {
+		return kind
+	}
+	return ""
+}
+
 // PartyOf reads an ORGANIZER or ATTENDEE property.
 func PartyOf(prop *ical.Prop) Party {
 	return partyOf(prop)
@@ -172,12 +183,13 @@ func PartyOf(prop *ical.Prop) Party {
 
 func partyOf(prop *ical.Prop) Party {
 	p := Party{
-		Address: Address(prop.Value),
-		Name:    prop.Params.Get(ical.ParamCommonName),
-		SentBy:  Address(prop.Params.Get(ical.ParamSentBy)),
-		Status:  strings.ToUpper(prop.Params.Get(ical.ParamParticipationStatus)),
-		Role:    strings.ToUpper(prop.Params.Get(ical.ParamRole)),
-		RSVP:    !strings.EqualFold(prop.Params.Get(ical.ParamRSVP), "FALSE"),
+		Address:  Address(prop.Value),
+		Name:     prop.Params.Get(ical.ParamCommonName),
+		UserType: ResourceUserType(prop.Params.Get(ical.ParamCalendarUserType)),
+		SentBy:   Address(prop.Params.Get(ical.ParamSentBy)),
+		Status:   strings.ToUpper(prop.Params.Get(ical.ParamParticipationStatus)),
+		Role:     strings.ToUpper(prop.Params.Get(ical.ParamRole)),
+		RSVP:     !strings.EqualFold(prop.Params.Get(ical.ParamRSVP), "FALSE"),
 	}
 	if prop.Name == ical.PropAttendee {
 		if p.Status == "" {
@@ -261,7 +273,11 @@ func Invite(comp *ical.Component, organizer Party, attendees []Party) (added, re
 		} else {
 			prop = *ical.NewProp(ical.PropAttendee)
 			prop.Value = "mailto:" + addr
-			prop.Params.Set(ical.ParamCalendarUserType, "INDIVIDUAL")
+			kind := ResourceUserType(a.UserType)
+			if kind == "" {
+				kind = "INDIVIDUAL"
+			}
+			prop.Params.Set(ical.ParamCalendarUserType, kind)
 			prop.Params.Set(ical.ParamRole, "REQ-PARTICIPANT")
 			prop.Params.Set(ical.ParamParticipationStatus, NeedsAction)
 			prop.Params.Set(ical.ParamRSVP, "TRUE")

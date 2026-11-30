@@ -120,6 +120,8 @@ export default {
         noTitle: '(Kein Titel)',
         location: 'Ort',
         meetingLink: 'Besprechungslink',
+        attendeeRoom: "Raum",
+        attendeeResource: "Ressource",
         joinMeeting: 'An Besprechung teilnehmen',
         eventLink: 'Terminlink',
         invalidMeetingLink: 'Geben Sie einen Besprechungslink ein, der mit {http} oder {https} beginnt.',

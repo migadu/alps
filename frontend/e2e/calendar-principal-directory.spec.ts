@@ -6,7 +6,7 @@ test('Calendar offers a directory guest while a slower directory leaves contacts
   await seedContact({ uid: 'directory-contact', name: 'Directory Contact', email: 'contact-directory@example.test' });
   let finishDirectory!: () => void;
   const pendingDirectory = new Promise<void>(resolve => { finishDirectory = resolve; });
-  await page.route('**/calendar/directory?query=Directory', async route => {
+  await page.route(url => url.pathname === '/calendar/directory' && url.searchParams.get('query') === 'Directory', async route => {
     await pendingDirectory;
     await route.fulfill({ json: { people: [
       { name: 'Directory Contact', address: 'CONTACT-DIRECTORY@example.test' },

@@ -17,8 +17,9 @@ import (
 const directoryCollectionsQuery = `<D:propfind xmlns:D="DAV:"><D:prop><D:principal-collection-set/></D:prop></D:propfind>`
 
 type directoryPerson struct {
-	Name    string `json:"name"`
-	Address string `json:"address"`
+	Name     string `json:"name"`
+	Address  string `json:"address"`
+	UserType string `json:"userType,omitempty"`
 }
 
 type directoryHrefs struct {
@@ -117,11 +118,13 @@ func principalCollections(endpoint *url.URL, discovery []directoryResponse) []*u
 	return collections
 }
 
-func directoryPeople(matches []directoryResponse, seen map[string]bool) []directoryPerson {
+func directoryPeople(matches []directoryResponse, seen map[string]bool, includeResources bool) []directoryPerson {
 	var people []directoryPerson
 	for _, match := range matches {
 		props := match.properties()
-		if props.UserType != "" && !strings.EqualFold(props.UserType, "INDIVIDUAL") {
+		resource := itip.ResourceUserType(props.UserType)
+		if props.UserType != "" && !strings.EqualFold(props.UserType, "INDIVIDUAL") &&
+			(!includeResources || resource == "") {
 			continue
 		}
 		for _, value := range props.Addresses.Hrefs {
@@ -135,7 +138,7 @@ func directoryPeople(matches []directoryResponse, seen map[string]bool) []direct
 			if name == "" {
 				name = address
 			}
-			people = append(people, directoryPerson{Name: name, Address: address})
+			people = append(people, directoryPerson{Name: name, Address: address, UserType: resource})
 		}
 	}
 	return people
@@ -144,6 +147,7 @@ func directoryPeople(matches []directoryResponse, seen map[string]bool) []direct
 func (p *plugin) searchGuestDirectory(ctx *alps.Context) error {
 	people := []directoryPerson{}
 	query := strings.TrimSpace(ctx.QueryParam("query"))
+	includeResources := ctx.QueryParam("resources") == "1"
 	if query == "" {
 		return ctx.JSON(http.StatusOK, map[string]any{"people": people})
 	}
@@ -169,7 +173,7 @@ func (p *plugin) searchGuestDirectory(ctx *alps.Context) error {
 		// within a principal-property-search report require all to match.
 		for _, property := range []string{"D:displayname", "C:calendar-user-address-set"} {
 			report := directoryDAV(requestCtx, &client, "REPORT", collection, peopleSearch(property, query))
-			people = append(people, directoryPeople(report, seenAddresses)...)
+			people = append(people, directoryPeople(report, seenAddresses, includeResources)...)
 		}
 	}
 	sort.SliceStable(people, func(i, j int) bool { return people[i].Name < people[j].Name })

@@ -17,9 +17,12 @@ test('Calendar identifies a room suggestion and saves it with its room user type
   const guests = field.getByRole('textbox', { name: 'Guests', exact: true });
   await guests.fill('colleague@example.test');
   await guests.press('Enter');
-  const search = page.waitForRequest(request => new URL(request.url()).pathname === '/calendar/directory');
+  const search = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.pathname === '/calendar/directory' && url.searchParams.get('query') === 'Atlas';
+  });
   await guests.fill('Atlas');
-  const room = field.getByRole('button', { name: /Atlas Hall.*Room/i });
+  const room = field.getByRole('button', { name: /Atlas Hall.*>\s*·\s*Room$/i });
   await expect(room).toBeVisible();
   expect(new URL((await search).url()).searchParams.get('resources')).toBe('1');
   await room.click();

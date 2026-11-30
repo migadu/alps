@@ -120,6 +120,8 @@ export default {
         noTitle: '(Ingen titel)',
         location: 'Sted',
         meetingLink: 'Mødelink',
+        attendeeRoom: "Lokale",
+        attendeeResource: "Ressource",
         joinMeeting: 'Deltag i mødet',
         eventLink: 'Begivenhedslink',
         invalidMeetingLink: 'Indtast et mødelink, der starter med {http} eller {https}.',

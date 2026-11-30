@@ -172,6 +172,8 @@ export default {
     noTitle: '(Без названия)',
     location: 'Место',
     meetingLink: 'Ссылка на встречу',
+    attendeeRoom: "Комната",
+    attendeeResource: "Ресурс",
     joinMeeting: 'Присоединиться к встрече',
     eventLink: 'Ссылка на событие',
     invalidMeetingLink: 'Введите ссылку на встречу, начинающуюся с {http} или {https}.',

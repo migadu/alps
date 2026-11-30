@@ -169,6 +169,8 @@ export default {
     noTitle: '（無標題）',
     location: '地點',
     meetingLink: '會議連結',
+    attendeeRoom: "會議室",
+    attendeeResource: "資源",
     joinMeeting: '加入會議',
     eventLink: '活動連結',
     invalidMeetingLink: '請輸入以 {http} 或 {https} 開頭的會議連結。',

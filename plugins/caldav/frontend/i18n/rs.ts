@@ -121,6 +121,8 @@ export default {
         noTitle: '(Без наслова)',
         location: 'Локација',
         meetingLink: 'Линк за састанак',
+        attendeeRoom: "Сала",
+        attendeeResource: "Ресурс",
         joinMeeting: 'Придружи се састанку',
         eventLink: 'Линк догађаја',
         invalidMeetingLink: 'Унесите линк за састанак који почиње са {http} или {https}.',

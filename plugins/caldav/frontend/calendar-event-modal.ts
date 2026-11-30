@@ -6,9 +6,9 @@ import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { calendarDisplayZone, calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
 import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, localDateKey, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
-import { statusKey } from './invitation-service';
+import { statusKey, type CalendarResourceType } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
-import type { AvailabilityInput, AvailabilityResult, EventData, CalendarData, EventEditField, EventInput, EventResolution, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
+import type { AvailabilityInput, AvailabilityResult, EventData, CalendarData, DirectorySuggestion, EventEditField, EventInput, EventResolution, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
 import { eventDifferences, guardedResolution } from './event-conflict';
 import './calendar-reminder-editor';
 import type { CalendarReminderEditor } from './calendar-reminder-editor';
@@ -120,6 +120,7 @@ export class CalendarEventModal extends LitElement {
     private remindersChanged = false;
     /** The guest list, as the address field spells it. */
     @state() attendees: string[] = [];
+    @state() private resourceTypes = new Map<string, CalendarResourceType>();
     /** Asking whether to email the guests the changes. */
     @state() askNotify = false;
     private calendarChosen = false;
@@ -275,6 +276,11 @@ export class CalendarEventModal extends LitElement {
                 .map(zone => ({ value: zone, label: zone }));
             this.resetRepeat();
             this.attendees = (this.event?.attendees ?? []).map(addressOfPerson);
+            const types = new Map<string, CalendarResourceType>();
+            for (const attendee of this.event?.attendees ?? []) {
+                if (attendee.userType) types.set(attendee.email.toLowerCase(), attendee.userType);
+            }
+            this.resourceTypes = types;
             this.conferenceLink = this.event?.conferenceLink ?? '';
             this.classification = this.event?.classification ?? '';
             this.reminders = this.event?.reminders ?? [];
@@ -661,6 +667,34 @@ export class CalendarEventModal extends LitElement {
         return true;
     }
 
+    private resourceLabel(type: CalendarResourceType) {
+        return this.i18nStore?.t(type === 'ROOM' ? 'calendar.attendeeRoom' : 'calendar.attendeeResource') ?? '';
+    }
+
+    private suggestGuests = async (query: string) =>
+        (await calendarService.directorySuggestions(query)).map(suggestion => ({
+            ...suggestion,
+            description: suggestion.userType ? this.resourceLabel(suggestion.userType) : undefined,
+        }));
+
+    private setGuestAddresses(addresses: string[]) {
+        this.attendees = addresses;
+        const emails = new Set(addresses.map(address => personFromAddress(address)?.email.toLowerCase()));
+        this.resourceTypes = new Map([...this.resourceTypes].filter(([email]) => emails.has(email)));
+    }
+
+    private selectGuest = (e: CustomEvent<DirectorySuggestion>) => {
+        const { address, userType } = e.detail;
+        if (userType) this.resourceTypes = new Map(this.resourceTypes).set(address.toLowerCase(), userType);
+    };
+
+    private guestPayload() {
+        return this.attendees.flatMap(address => {
+            const guest = personFromAddress(address);
+            return guest ? [{ ...guest, userType: this.resourceTypes.get(guest.email.toLowerCase()) }] : [];
+        });
+    }
+
     private async handleSave() {
         if (this.conflict || this.isSaving) return;
         // A guest typed and not yet a pill is one the user means to invite,
@@ -748,7 +782,7 @@ export class CalendarEventModal extends LitElement {
             etag: this.event?.etag,
             // The organizer's copy supplies their meeting's guest list.
             attendees: this.canChangeGuests && !detailsOnly
-                ? this.attendees.map(personFromAddress).filter((p): p is NonNullable<typeof p> => p !== null)
+                ? this.guestPayload()
                 : undefined,
             notify,
             lang: this.i18nStore?.getLanguage?.(),
@@ -1069,6 +1103,11 @@ export class CalendarEventModal extends LitElement {
             guest.email.toLowerCase(),
             this.i18nStore?.t(`invitations.statuses.${statusKey(guest.status)}`) ?? '',
         ]));
+        for (const [email, type] of this.resourceTypes) {
+            const label = this.resourceLabel(type);
+            const status = guestNotes.get(email);
+            guestNotes.set(email, status ? `${label} · ${status}` : label);
+        }
 
         const classifications = Array.from(EVENT_CLASSIFICATIONS, ([value, key]) => ({
             value, label: this.i18nStore?.t(key) ?? key,
@@ -1129,12 +1168,13 @@ export class CalendarEventModal extends LitElement {
                             id="event-guests"
                             class="guests"
                             contact-groups
-                            .extraSuggestions=${(query: string) => calendarService.directorySuggestions(query)}
+                            .extraSuggestions=${this.suggestGuests}
                             label=${this.i18nStore?.t('invitations.guests')}
                             .addresses=${this.attendees}
                             .addressNotes=${guestNotes}
                             ?disabled=${detailsOnly}
-                            @addresses-changed=${(e: CustomEvent) => { this.attendees = e.detail.addresses; }}
+                            @addresses-changed=${(e: CustomEvent) => this.setGuestAddresses(e.detail.addresses)}
+                            @suggestion-selected=${this.selectGuest}
                         ></alps-address-input>
                         ${detailsOnly ? '' : this.renderAvailability()}
                     </div>

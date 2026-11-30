@@ -174,6 +174,8 @@ export default {
     noTitle: '(بلا عنوان)',
     location: 'الموقع',
     meetingLink: 'رابط الاجتماع',
+    attendeeRoom: "غرفة",
+    attendeeResource: "مورد",
     joinMeeting: 'الانضمام إلى الاجتماع',
     eventLink: 'رابط الحدث',
     invalidMeetingLink: 'أدخل رابط اجتماع يبدأ بـ {http} أو {https}.',

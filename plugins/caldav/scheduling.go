@@ -269,6 +269,8 @@ func (p *plugin) calendarUserAddresses(ctx *alps.Context, hc *http.Client, princ
 type Person struct {
 	Email string `json:"email"`
 	Name  string `json:"name,omitempty"`
+	// UserType is the iCalendar type of a room or a resource.
+	UserType string `json:"userType,omitempty"`
 	// Status is an attendee's answer, lower-cased RFC 5545: needs-action,
 	// accepted, tentative, declined, delegated, and for tasks in-process and
 	// completed.
@@ -279,7 +281,7 @@ type Person struct {
 }
 
 func personOf(p itip.Party) Person {
-	return Person{Email: p.Address, Name: p.Name, Status: strings.ToLower(p.Status), Role: strings.ToLower(p.Role)}
+	return Person{Email: p.Address, Name: p.Name, UserType: p.UserType, Status: strings.ToLower(p.Status), Role: strings.ToLower(p.Role)}
 }
 
 // The answers the API takes, and the statuses they are.
@@ -433,7 +435,7 @@ func partiesOf(people []Person) ([]itip.Party, error) {
 		if strings.ContainsAny(name, "\r\n") {
 			return nil, alps.NewHTTPError(http.StatusBadRequest, "a guest's name cannot span lines")
 		}
-		parties = append(parties, itip.Party{Address: strings.ToLower(addr.Address), Name: name})
+		parties = append(parties, itip.Party{Address: strings.ToLower(addr.Address), Name: name, UserType: itip.ResourceUserType(person.UserType)})
 	}
 	return parties, nil
 }
