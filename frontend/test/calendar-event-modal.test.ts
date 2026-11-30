@@ -349,4 +349,58 @@ describe('the event editor', () => {
         expect(el.endTime).toBe('13:30');
         expect(endInput.value).toMatch(/^13:30|1:30\s*PM$/i);
     });
+
+    it('enables guest editing for a single organizer occurrence but not for range or details-only edits', async () => {
+        const meeting = {
+            uid: 'm1',
+            path: '/cal/work/m1.ics',
+            calendarPath: '/cal/work/',
+            etag: '"v1"',
+            recurrenceId: '2026-10-25T07:00:00Z',
+            summary: 'Weekly meeting',
+            start: '2026-10-25T07:00:00Z',
+            end: '2026-10-25T08:00:00Z',
+            role: 'organizer' as const,
+            organizer: { email: 'ada@example.com' },
+            attendees: [{ email: 'grace@example.org', status: 'accepted' }],
+        };
+        const single = await mount<El>('calendar-event-modal', {
+            i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
+            calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
+            event: meeting,
+            editingOccurrence: true,
+            editingFollowing: false,
+            open: true,
+        });
+        await single.updateComplete;
+        const singleGuests = single.shadowRoot?.querySelector('#event-guests') as El | null;
+        expect(singleGuests).not.toBeNull();
+        expect(singleGuests?.disabled).toBeFalsy();
+        cleanup();
+
+        const range = await mount<El>('calendar-event-modal', {
+            i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
+            calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
+            event: meeting,
+            editingOccurrence: true,
+            editingFollowing: true,
+            open: true,
+        });
+        await range.updateComplete;
+        expect(range.shadowRoot?.querySelector('#event-guests')).toBeNull();
+        cleanup();
+
+        const series = await mount<El>('calendar-event-modal', {
+            i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
+            calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
+            event: { ...meeting, recurrenceId: undefined, seriesDetailsOnly: true },
+            editingSeries: true,
+            editingOccurrence: false,
+            open: true,
+        });
+        await series.updateComplete;
+        const seriesGuests = series.shadowRoot?.querySelector('#event-guests') as El | null;
+        expect(seriesGuests).not.toBeNull();
+        expect(seriesGuests?.disabled).toBe(true);
+    });
 });
