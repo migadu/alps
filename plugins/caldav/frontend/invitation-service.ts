@@ -1,4 +1,5 @@
 import { fetchWithTimeout, HttpStatusError } from '../../../frontend/src/utils/fetch-utils';
+import { activeUsername } from '../../../frontend/src/store/settings-store';
 import { davReadError } from './dav-state';
 
 export type CalendarResourceType = 'ROOM' | 'RESOURCE';
@@ -125,6 +126,10 @@ export interface InvitationInboxView {
     calendarError?: boolean;
 }
 
+export function pendingInvitationCount(items: InvitationInboxItem[]): number {
+    return items.filter(item => item.canRespond).length;
+}
+
 export interface InvitationRequest {
     mailbox: string;
     uid: string;
@@ -152,7 +157,30 @@ export function hasCalendarPart(structure: any): boolean {
 }
 
 class InvitationService {
-    async fetchInbox(): Promise<InvitationInboxView> {
+    private inbox?: { account: string; validUntil: number; result: Promise<InvitationInboxView> };
+
+    fetchInbox({ useRecent = false } = {}): Promise<InvitationInboxView> {
+        const account = activeUsername();
+        if (!account) return this.readInbox();
+        const cached = this.inbox;
+        if (cached?.account === account && (!cached.validUntil || (useRecent && cached.validUntil > Date.now()))) {
+            return cached.result;
+        }
+
+        const entry = { account, validUntil: 0, result: this.readInbox() };
+        this.inbox = entry;
+        void entry.result.then(
+            () => { entry.validUntil = Date.now() + 60_000; },
+            () => { if (this.inbox === entry) this.invalidateInbox(); },
+        );
+        return entry.result;
+    }
+
+    invalidateInbox(): void {
+        this.inbox = undefined;
+    }
+
+    private async readInbox(): Promise<InvitationInboxView> {
         const response = await fetchWithTimeout('/calendar/invitation-inbox');
         if (!response.ok) throw await davReadError(response, 'Failed to read the invitation inbox');
         return response.json();
@@ -184,6 +212,7 @@ class InvitationService {
             body: JSON.stringify(body),
         });
         if (!response.ok) throw new HttpStatusError(response.status, failure);
+        this.invalidateInbox();
         return response.json();
     }
 }

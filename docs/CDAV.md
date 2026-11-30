@@ -369,7 +369,7 @@ The calendar grids and list mark cancelled events, tentative meetings and invita
 
 ### Invitation inbox
 
-Open **Invitation inbox** from the Calendar toolbar to see recent requests, updates, replies and cancellations. ALPS looks for calendar attachments in up to 100 recent Inbox messages. On an auto-scheduling server, it also reads the scheduling inbox advertised by the signed-in user's principal. When both sources carry the same revision, the server item takes precedence. A newer revision supersedes an older one for the same meeting or occurrence. Replies from different guests keep separate entries.
+The bell in the Calendar toolbar counts requests you can answer. Open **Invitation inbox** to see recent requests, updates, replies and cancellations. ALPS looks for calendar attachments in up to 100 recent Inbox messages. On an auto-scheduling server, it also reads the scheduling inbox advertised by the signed-in user's principal. When both sources carry the same revision, the server item takes precedence. A newer revision supersedes an older one for the same meeting or occurrence. Replies from different guests keep separate entries.
 
 The inbox shows how many listed requests can be answered. For an email invitation, open **Review invitation** to see time conflicts and answer from the inbox. If you have more than one writable destination for a new invitation, choose where to file it before answering. An existing copy stays in its calendar. The invitation title opens the original message in Mail. Calendar changes from the inbox require an explicit action.
 
