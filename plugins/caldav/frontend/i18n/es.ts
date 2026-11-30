@@ -25,6 +25,7 @@ export default {
         previousMonth: 'Mes anterior',
         nextMonth: 'Mes siguiente',
         renameCalendar: 'Renombrar calendario',
+        color: 'Color',
         deleteCalendar: 'Eliminar calendario',
         deleteCalendarConfirm: '¿Seguro que quieres eliminar el calendario "{name}"?',
         calendarName: 'Nombre del calendario',

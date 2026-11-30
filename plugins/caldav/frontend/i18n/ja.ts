@@ -75,6 +75,7 @@ export default {
     previousMonth: '前月',
     nextMonth: '翌月',
     renameCalendar: 'カレンダー名を変更',
+    color: '色',
     deleteCalendar: 'カレンダーを削除',
     deleteCalendarConfirm: 'カレンダー「{name}」を削除しますか？',
     calendarName: 'カレンダー名',

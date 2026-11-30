@@ -71,11 +71,12 @@ func xmlEscape(s string) string {
 var (
 	calendarDisplayNameProperty = xml.Name{Space: "DAV:", Local: "displayname"}
 	calendarDescriptionProperty = xml.Name{Space: "urn:ietf:params:xml:ns:caldav", Local: "calendar-description"}
+	calendarColorProperty       = xml.Name{Space: "http://apple.com/ns/ical/", Local: "calendar-color"}
 )
 
 // calendarUpdateBody omits unchanged properties and removes an explicitly
-// cleared description. Both changes, when present, go in one PROPPATCH.
-func calendarUpdateBody(name, description *string) (string, []xml.Name) {
+// cleared description. All changes go in one PROPPATCH.
+func calendarUpdateBody(name, description, color *string) (string, []xml.Name) {
 	var set strings.Builder
 	var properties []xml.Name
 	if name != nil {
@@ -88,8 +89,12 @@ func calendarUpdateBody(name, description *string) (string, []xml.Name) {
 			fmt.Fprintf(&set, "<C:calendar-description>%s</C:calendar-description>", xmlEscape(*description))
 		}
 	}
+	if color != nil {
+		fmt.Fprintf(&set, "<A:calendar-color>%s</A:calendar-color>", xmlEscape(*color))
+		properties = append(properties, calendarColorProperty)
+	}
 	var body strings.Builder
-	body.WriteString(xml.Header + `<D:propertyupdate xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">`)
+	body.WriteString(xml.Header + `<D:propertyupdate xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:A="http://apple.com/ns/ical/">`)
 	if set.Len() > 0 {
 		fmt.Fprintf(&body, "<D:set><D:prop>%s</D:prop></D:set>", set.String())
 	}
@@ -635,6 +640,7 @@ func registerRoutes(p *plugin) {
 		var req struct {
 			Name        *string `json:"name"`
 			Description *string `json:"description"`
+			Color       *string `json:"color"`
 		}
 		if err := ctx.BindJSON(&req); err != nil {
 			return ctx.RespondBindError(err)
@@ -642,8 +648,15 @@ func registerRoutes(p *plugin) {
 		if req.Name != nil && *req.Name == "" {
 			return alps.NewHTTPError(http.StatusBadRequest, "Calendar name is required")
 		}
-		if req.Name == nil && req.Description == nil {
-			return alps.NewHTTPError(http.StatusBadRequest, "Calendar name or description is required")
+		if req.Name == nil && req.Description == nil && req.Color == nil {
+			return alps.NewHTTPError(http.StatusBadRequest, "Calendar name, description or color is required")
+		}
+		if req.Color != nil {
+			color := calendarColor(*req.Color)
+			if color == "" {
+				return alps.NewHTTPError(http.StatusBadRequest, "Invalid calendar color")
+			}
+			req.Color = &color
 		}
 
 		calPath, err := parseObjectPath(ctx.Param("path"))
@@ -668,7 +681,7 @@ func registerRoutes(p *plugin) {
 			targetURL.Path += "/"
 		}
 
-		xmlPayload, properties := calendarUpdateBody(req.Name, req.Description)
+		xmlPayload, properties := calendarUpdateBody(req.Name, req.Description, req.Color)
 
 		hc := p.httpClient(ctx)
 

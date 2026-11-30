@@ -25,6 +25,7 @@ export default {
         previousMonth: 'Forrige måned',
         nextMonth: 'Næste måned',
         renameCalendar: 'Omdøb kalender',
+        color: 'Farve',
         deleteCalendar: 'Slet kalender',
         deleteCalendarConfirm: 'Er du sikker på, at du vil slette kalenderen "{name}"?',
         calendarName: 'Kalendernavn',

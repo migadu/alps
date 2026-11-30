@@ -57,6 +57,7 @@ type davCalendar struct {
 	path        string
 	name        string
 	description string
+	color       string
 	components  []string
 	// made orders a listing. Calendars are listed in the order they were
 	// made, so the account's own comes first, and alps offers it first.
@@ -68,6 +69,7 @@ func (c davCalendar) caldav() caldav.Calendar {
 		Path:                  c.path,
 		Name:                  c.name,
 		Description:           c.description,
+		Color:                 c.color,
 		SupportedComponentSet: c.components,
 		MaxResourceSize:       1 << 20,
 	}
@@ -184,7 +186,7 @@ func (s *davStore) ensureCalendar(c davCalendar) {
 	_ = s.makeCalendar(c)
 }
 
-func (s *davStore) updateCalendar(p string, name, description *string) error {
+func (s *davStore) updateCalendar(p string, name, description, color *string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, ok := s.calendars[p]
@@ -196,6 +198,9 @@ func (s *davStore) updateCalendar(p string, name, description *string) error {
 	}
 	if description != nil {
 		c.description = *description
+	}
+	if color != nil {
+		c.color = *color
 	}
 	s.calendars[p] = c
 	return nil
@@ -473,6 +478,7 @@ type davPropList struct {
 var (
 	displayNameName         = xml.Name{Space: "DAV:", Local: "displayname"}
 	calendarDescriptionName = xml.Name{Space: "urn:ietf:params:xml:ns:caldav", Local: "calendar-description"}
+	calendarColorName       = xml.Name{Space: "http://apple.com/ns/ical/", Local: "calendar-color"}
 )
 
 // proppatchDone is the answer to a successful calendar update.
@@ -500,7 +506,7 @@ func (b *calendarBackend) serveProppatch(w http.ResponseWriter, r *http.Request)
 		serveDAVError(w, err)
 		return
 	}
-	var name, description *string
+	var name, description, color *string
 	for _, set := range req.Set {
 		for _, v := range set.Prop.Values {
 			switch v.XMLName {
@@ -508,6 +514,8 @@ func (b *calendarBackend) serveProppatch(w http.ResponseWriter, r *http.Request)
 				name = &v.Text
 			case calendarDescriptionName:
 				description = &v.Text
+			case calendarColorName:
+				color = &v.Text
 			default:
 				http.Error(w, "unsupported calendar property", http.StatusForbidden)
 				return
@@ -524,11 +532,11 @@ func (b *calendarBackend) serveProppatch(w http.ResponseWriter, r *http.Request)
 			description = &empty
 		}
 	}
-	if name == nil && description == nil {
+	if name == nil && description == nil && color == nil {
 		http.Error(w, "no calendar properties to change", http.StatusForbidden)
 		return
 	}
-	if err := b.store.updateCalendar(cal.Path, name, description); err != nil {
+	if err := b.store.updateCalendar(cal.Path, name, description, color); err != nil {
 		serveDAVError(w, err)
 		return
 	}
@@ -540,6 +548,9 @@ func (b *calendarBackend) serveProppatch(w http.ResponseWriter, r *http.Request)
 	}
 	if description != nil {
 		done.Response.Propstat.Prop.Values = append(done.Response.Propstat.Prop.Values, davPropValue{XMLName: calendarDescriptionName})
+	}
+	if color != nil {
+		done.Response.Propstat.Prop.Values = append(done.Response.Propstat.Prop.Values, davPropValue{XMLName: calendarColorName})
 	}
 	done.Response.Propstat.Status = "HTTP/1.1 200 OK"
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")

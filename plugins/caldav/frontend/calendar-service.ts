@@ -253,14 +253,10 @@ class CalendarService {
     }
 
     async renameCalendar(path: string, name: string): Promise<{ ok: string }> {
-        return this.patchCalendar(path, { name });
+        return this.updateCalendar(path, { name });
     }
 
-    async updateCalendarDescription(path: string, description: string): Promise<{ ok: string }> {
-        return this.patchCalendar(path, { description });
-    }
-
-    private async patchCalendar(path: string, changes: Partial<Pick<CalendarData, 'name' | 'description'>>): Promise<{ ok: string }> {
+    async updateCalendar(path: string, changes: Partial<Pick<CalendarData, 'name' | 'description' | 'color'>>): Promise<{ ok: string }> {
         const encodedPath = encodePathParam(path);
         const response = await fetchWithTimeout(`/calendar/calendars/${encodedPath}`, {
             method: 'PATCH',

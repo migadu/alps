@@ -25,6 +25,7 @@ export default {
         previousMonth: 'Претходни месец',
         nextMonth: 'Следећи месец',
         renameCalendar: 'Преименуј календар',
+        color: 'Боја',
         deleteCalendar: 'Обриши календар',
         deleteCalendarConfirm: 'Да ли сте сигурни да желите да обришете календар "{name}"?',
         calendarName: 'Име календара',

@@ -1,7 +1,10 @@
 package alpscaldav
 
 import (
+	"encoding/xml"
+	"fmt"
 	"net/http"
+	"sync"
 	"testing"
 
 	"github.com/migadu/go-webdav/caldav"
@@ -44,4 +47,55 @@ func TestACalendarIsListedWithTheColourItsServerHolds(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestCalendarColorUpdateSendsOnlyTheColorProperty(t *testing.T) {
+	const ns = "http://apple.com/ns/ical/"
+	type property struct {
+		XMLName xml.Name
+		Value   string `xml:",chardata"`
+	}
+	var mu sync.Mutex
+	var patches [][]property
+	h := startHarness(t, harnessOptions{wrap: func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != "PROPPATCH" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			var req struct {
+				Set struct {
+					Prop struct {
+						Values []property `xml:",any"`
+					} `xml:"DAV: prop"`
+				} `xml:"DAV: set"`
+			}
+			if err := xml.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Errorf("decode calendar update: %v", err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			mu.Lock()
+			patches = append(patches, req.Set.Prop.Values)
+			mu.Unlock()
+			w.WriteHeader(http.StatusMultiStatus)
+			fmt.Fprintf(w, `<D:multistatus xmlns:D="DAV:" xmlns:A="%s"><D:response><D:href>%s</D:href><D:propstat><D:prop><A:calendar-color/></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`, ns, r.URL.Path)
+		})
+	}})
+	path := "/calendar/calendars/" + pathParam(testCalendar)
+	h.expect(h.do(http.MethodPatch, path, map[string]string{"color": "#123ABC"}), http.StatusOK)
+	h.expect(h.do(http.MethodPatch, path, map[string]string{"color": "navy"}), http.StatusBadRequest)
+	mu.Lock()
+	defer mu.Unlock()
+	want := property{XMLName: xml.Name{Space: ns, Local: "calendar-color"}, Value: "#123abc"}
+	if len(patches) != 1 || len(patches[0]) != 1 || patches[0][0] != want {
+		t.Fatalf("patches = %+v, want a single color property of %+v", patches, want)
+	}
+}
+
+func TestReadOnlyCalendarColorCannotBeChanged(t *testing.T) {
+	h := newHarness(t)
+	h.dav.calendars = []caldav.Calendar{{Path: testCalendar, Name: "Work", ReadOnly: true}}
+	path := "/calendar/calendars/" + pathParam(testCalendar)
+	h.expect(h.do(http.MethodPatch, path, map[string]string{"color": "#123ABC"}), http.StatusForbidden)
 }

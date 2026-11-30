@@ -75,6 +75,7 @@ export default {
     previousMonth: 'पिछला महीना',
     nextMonth: 'अगला महीना',
     renameCalendar: 'कैलेंडर का नाम बदलें',
+    color: 'रंग',
     deleteCalendar: 'कैलेंडर हटाएँ',
     deleteCalendarConfirm: 'क्या आप “{name}” कैलेंडर हटाना चाहते हैं?',
     calendarName: 'कैलेंडर का नाम',

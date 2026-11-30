@@ -75,6 +75,7 @@ export default {
     previousMonth: 'Предыдущий месяц',
     nextMonth: 'Следующий месяц',
     renameCalendar: 'Переименовать календарь',
+    color: 'Цвет',
     deleteCalendar: 'Удалить календарь',
     deleteCalendarConfirm: 'Удалить календарь «{name}»?',
     calendarName: 'Имя календаря',

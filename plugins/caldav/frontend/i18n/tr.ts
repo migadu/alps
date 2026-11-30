@@ -75,6 +75,7 @@ export default {
     previousMonth: 'Önceki ay',
     nextMonth: 'Sonraki ay',
     renameCalendar: 'Takvimi Yeniden Adlandır',
+    color: 'Renk',
     deleteCalendar: 'Takvimi Sil',
     deleteCalendarConfirm: '"{name}" takvimini silmek istediğinize emin misiniz?',
     calendarName: 'Takvim Adı',
