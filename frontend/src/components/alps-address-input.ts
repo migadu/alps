@@ -20,6 +20,8 @@ export interface ContactGroupSuggestion {
   members: AddressSuggestion[];
 }
 
+type Suggestion = AddressSuggestion | ContactGroupSuggestion;
+
 @customElement('alps-address-input')
 export class AlpsAddressInput extends LitElement {
   /** For the warning beside a lookalike address, the field's one string. */
@@ -31,6 +33,7 @@ export class AlpsAddressInput extends LitElement {
   @property({ attribute: false }) addressNotes?: ReadonlyMap<string, string>;
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean, attribute: 'contact-groups' }) contactGroups = false;
+  @property({ attribute: false }) extraSuggestions?: (query: string) => Promise<AddressSuggestion[]>;
   /**
    * The field's accessible name, given to its input as its aria-label: a
    * caption beside this element cannot name the input in this shadow root.
@@ -38,7 +41,7 @@ export class AlpsAddressInput extends LitElement {
   @property({ type: String }) label = '';
   
   @state() private inputText = '';
-  @state() private suggestions: (AddressSuggestion | ContactGroupSuggestion)[] = [];
+  @state() private suggestions: Suggestion[] = [];
   @state() private focusedSuggestionIndex = -1;
   private _suggestionTimeout: number | null = null;
   private _suggestionSeq = 0;
@@ -166,25 +169,55 @@ export class AlpsAddressInput extends LitElement {
       // keystroke, so a lookup still waiting out its debounce is superseded too.
       const seq = this._suggestionSeq;
       const query = this.inputText.trim();
+      const extra = this.extraSuggestions;
+      if (extra) {
+        this.suggestions = [];
+        this.focusedSuggestionIndex = -1;
+      }
       this._suggestionTimeout = window.setTimeout(async () => {
         this._suggestionTimeout = null;
+        // Either source can answer first. The ordinary contacts remain
+        // usable while the optional directory request is in flight.
+        if (extra) void extra(query).then(results => this._appendSuggestions(seq, results), () => {});
         try {
           const results = await registry.invokeHookAsync('composer:suggest',
             this.contactGroups ? { query, contactGroups: true } : { query });
           if (seq !== this._suggestionSeq) return;
-          this.suggestions = results.flat();
-          this.focusedSuggestionIndex = -1;
+          if (extra) {
+            this._appendSuggestions(seq, results.flat());
+          } else {
+            this.suggestions = results.flat();
+            this.focusedSuggestionIndex = -1;
+          }
         } catch (err) {
           if (seq !== this._suggestionSeq) return;
           console.error('Failed to get suggestions', err);
-          this.suggestions = [];
-          this.focusedSuggestionIndex = -1;
+          if (!extra) {
+            this.suggestions = [];
+            this.focusedSuggestionIndex = -1;
+          }
         }
       }, 300);
     } else {
       this.suggestions = [];
       this.focusedSuggestionIndex = -1;
     }
+  }
+
+  private _appendSuggestions(seq: number, results: Suggestion[]) {
+    if (seq !== this._suggestionSeq) return;
+    const seen = new Set(this.suggestions.flatMap(suggestion =>
+      'address' in suggestion ? [suggestion.address.toLowerCase()] : []));
+    const additions: Suggestion[] = [];
+    for (const suggestion of results) {
+      if ('address' in suggestion) {
+        const address = suggestion.address.toLowerCase();
+        if (seen.has(address)) continue;
+        seen.add(address);
+      }
+      additions.push(suggestion);
+    }
+    this.suggestions = [...this.suggestions, ...additions];
   }
 
   private _handleKeyDown(e: KeyboardEvent) {

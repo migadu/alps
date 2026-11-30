@@ -363,6 +363,13 @@ class CalendarService {
         return response.json();
     }
 
+    async directorySuggestions(query: string): Promise<{ name: string; address: string }[]> {
+        const response = await fetchWithTimeout(`/calendar/directory?query=${encodeURIComponent(query)}`, {}, 25000, { background: true });
+        if (!response.ok) return [];
+        const { people } = await response.json();
+        return Array.isArray(people) ? people : [];
+    }
+
     async fetchCalendars(): Promise<CalendarListing> {
         const response = await fetchWithTimeout('/calendar/calendars');
         if (!response.ok) {

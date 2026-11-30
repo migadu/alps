@@ -1129,6 +1129,7 @@ export class CalendarEventModal extends LitElement {
                             id="event-guests"
                             class="guests"
                             contact-groups
+                            .extraSuggestions=${(query: string) => calendarService.directorySuggestions(query)}
                             label=${this.i18nStore?.t('invitations.guests')}
                             .addresses=${this.attendees}
                             .addressNotes=${guestNotes}

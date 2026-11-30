@@ -276,6 +276,8 @@ As the user types an address in the composer, it suggests contacts whose name (`
 
 The Calendar guest field also suggests vCard groups in the account's address book. Selecting a group adds its members as individual guests, including nested groups and direct email members. Members that resolve to the same address appear once. Missing members and groups with no deliverable addresses are skipped. You can review and remove individual guests before saving.
 
+The Calendar guest field also searches the connected CalDAV server's principal directory when the server advertises principal collections. It searches names and calendar-user addresses and suggests people with mail addresses. Contacts and typed guest addresses remain available while the directory loads and when the server does not support the search. [WebDAV principal search](https://www.rfc-editor.org/rfc/rfc3744.html#section-9.4)
+
 ### Calendar Views
 
 In Day and Week views, timed events that overlap appear side by side within their day. A timed event with no overlap uses the full day column.

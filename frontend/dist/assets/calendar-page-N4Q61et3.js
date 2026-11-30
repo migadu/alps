@@ -1,4 +1,4 @@
-import{S as e,_ as t,a as n,b as r,c as i,d as a,f as o,m as s,p as c,s as l,u,v as d}from"./lit-C1JpwTAY.js";import{Bt as f,Ct as p,Ft as m,Ht as h,It as g,Lt as _,Ot as ee,Rt as v,St as te,Vt as ne,_ as re,_t as ie,at as y,bt as ae,c as oe,ct as se,dt as b,ft as x,gt as S,ht as C,i as w,it as ce,l as T,lt as E,mt as le,ot as D,pt as O,r as ue,rt as de,s as fe,st as pe,u as me,ut as he,v as ge,vt as _e,wt as ve,xt as ye,y as be,yt as xe,zt as Se}from"./index-BSdw-Q5D.js";import{a as k,h as Ce,n as A,t as j,x as M}from"./alps-button-BrzSun4i.js";import{_ as we,a as Te,i as Ee,o as De,t as Oe,u as ke,x as Ae}from"./settings-store-DpM-LLKx.js";import{c as N,l as je,n as P,o as F}from"./fetch-utils-B8IPkOmI.js";import"./task-modal-BANBeNz3.js";import{t as Me}from"./ui-confirm-B4EE-Wuw.js";import"./alps-input-BiW3JmlU.js";import"./alps-address-input-Cv82EX_h.js";import"./alps-icon-btn-BERGu0zA.js";import{t as Ne}from"./alps-popup-DlU5yYvy.js";var Pe=`application/x-alps-calendar-event`,I,L,Fe=e`
+import{S as e,_ as t,a as n,b as r,c as i,d as a,f as o,m as s,p as c,s as l,u,v as d}from"./lit-C1JpwTAY.js";import{Bt as f,Ct as p,Ft as m,Ht as h,It as g,Lt as _,Ot as ee,Rt as v,St as te,Vt as ne,_ as re,_t as ie,at as y,bt as ae,c as oe,ct as se,dt as b,ft as x,gt as S,ht as C,i as w,it as ce,l as T,lt as E,mt as le,ot as D,pt as O,r as ue,rt as de,s as fe,st as pe,u as me,ut as he,v as ge,vt as _e,wt as ve,xt as ye,y as be,yt as xe,zt as Se}from"./index-B6ra9fEN.js";import{a as k,h as Ce,n as A,t as j,x as M}from"./alps-button-BrzSun4i.js";import{_ as we,a as Te,i as Ee,o as De,t as Oe,u as ke,x as Ae}from"./settings-store-DpM-LLKx.js";import{c as N,l as je,n as P,o as F}from"./fetch-utils-B8IPkOmI.js";import"./task-modal-D3aWuqfc.js";import{t as Me}from"./ui-confirm-B4EE-Wuw.js";import"./alps-input-BiW3JmlU.js";import"./alps-address-input-BbkTPEGy.js";import"./alps-icon-btn-BERGu0zA.js";import{t as Ne}from"./alps-popup-DlU5yYvy.js";var Pe=`application/x-alps-calendar-event`,I,L,Fe=e`
     button[draggable="true"] {
         cursor: grab;
         -webkit-user-select: none;
@@ -403,6 +403,7 @@ import{S as e,_ as t,a as n,b as r,c as i,d as a,f as o,m as s,p as c,s as l,u,v
                             id="event-guests"
                             class="guests"
                             contact-groups
+                            .extraSuggestions=${e=>E.directorySuggestions(e)}
                             label=${this.i18nStore?.t(`invitations.guests`)}
                             .addresses=${this.attendees}
                             .addressNotes=${o}
