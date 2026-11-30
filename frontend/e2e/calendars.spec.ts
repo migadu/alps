@@ -204,3 +204,39 @@ test("a calendar description can be edited and cleared without renaming it", asy
   await expect(row.locator(".calendar-description")).toHaveCount(0);
   await expect(row.getByRole("checkbox", { name: "Calendar", exact: true })).toBeChecked();
 });
+
+test("a calendar color changes its event chips and survives reload with its other properties", async ({ page }) => {
+  const summary = `E2E Color ${run}`;
+  const note = "Existing calendar description";
+  const rgb = "rgb(18, 52, 86)";
+  await seedEvent({ uid: `e2e-color-${run}`, summary, dtstart: "20260616T090000Z", dtend: "20260616T100000Z" });
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+  const row = calendarRow(page, "Calendar");
+  await expect(row).toBeVisible({ timeout: 15_000 });
+
+  const prompt = page.locator("calendar-page ui-prompt");
+  await fromMenu(row, "Description");
+  await prompt.getByRole("textbox", { name: "Description" }).fill(note);
+  await prompt.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(row.locator(".calendar-description")).toHaveText(note);
+
+  const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
+  await expect(chip).toBeVisible();
+  await expect(chip).not.toHaveCSS("background-color", rgb);
+
+  await fromMenu(row, "Color");
+  const picker = prompt.locator('input[type="color"]');
+  await picker.fill("#123456");
+  const saved = page.waitForResponse(res => res.request().method() === "PATCH" && new URL(res.url()).pathname.startsWith("/calendar/calendars/"));
+  await prompt.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(chip).toHaveCSS("background-color", rgb);
+  await expect(row.locator(".calendar-checkbox")).toHaveCSS("background-color", rgb);
+
+  await page.reload();
+  await expect(row.getByRole("checkbox", { name: "Calendar", exact: true })).toBeChecked({ timeout: 15_000 });
+  await expect(row.locator(".calendar-description")).toHaveText(note);
+  await expect(chip).toHaveCSS("background-color", rgb);
+  await expect(row.locator(".calendar-checkbox")).toHaveCSS("background-color", rgb);
+});
