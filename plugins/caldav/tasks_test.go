@@ -337,6 +337,31 @@ func TestCalendarsStateTheirComponents(t *testing.T) {
 	}
 }
 
+func TestTaskListsStateTheirComponentsAndReadOnlyAccess(t *testing.T) {
+	h := newHarness(t)
+	h.dav.calendars = threeCalendars()
+	h.dav.calendars[0].ReadOnly = true
+	r := h.do(http.MethodGet, "/calendar/tasks", nil)
+	h.expect(r, http.StatusOK)
+	var listing struct {
+		Calendars []struct {
+			Path       string   `json:"path"`
+			Components []string `json:"components"`
+			ReadOnly   bool     `json:"readOnly"`
+		}
+	}
+	h.decode(r, &listing)
+	if len(listing.Calendars) != 2 {
+		t.Fatalf("task lists = %+v", listing.Calendars)
+	}
+	if list := listing.Calendars[0]; list.Path != testCalendar || !list.ReadOnly || strings.Join(list.Components, ",") != "VEVENT,VTODO" {
+		t.Fatalf("read-only event/task list = %+v", list)
+	}
+	if list := listing.Calendars[1]; list.Path != testReminders || list.ReadOnly || strings.Join(list.Components, ",") != "VTODO" {
+		t.Fatalf("writable task-only list = %+v", list)
+	}
+}
+
 // mkcalendarProps reads what a MKCALENDAR body asks to set: the display name,
 // and the components its supported-calendar-component-set names, nil when it
 // has none.
