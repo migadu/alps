@@ -263,6 +263,33 @@ test("an attendee answers one occurrence from the calendar", async ({ page }) =>
   expect(events.find(event => event.includes("RECURRENCE-ID:"))).toContain("PARTSTAT=TENTATIVE");
 });
 
+test("a personal series can delete this and following occurrences", async ({ page }) => {
+  const summary = `E2E Range Delete ${run}`;
+  const uid = `e2e-range-delete-${run}`;
+  await seedEvent({ uid, summary, dtstart: "20260601", dtend: "20260602", rrule: "FREQ=WEEKLY;COUNT=4" });
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+
+  const chips = page.locator("calendar-month-view .event-chip", { hasText: summary });
+  await expect(chips).toHaveCount(4);
+  await chips.nth(2).click();
+  await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.delete-btn").filter({ visible: true }).click();
+  const dialog = page.locator("calendar-page ui-confirm");
+  const saved = page.waitForResponse(response => {
+    const request = new URL(response.url());
+    return response.request().method() === "DELETE" && request.pathname.startsWith("/calendar/events/");
+  });
+  await dialog.getByRole("button", { name: "Delete this and following occurrences", exact: true }).click();
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  expect(new URL(response.url()).searchParams.get("recurrenceId")).toBe("2026-06-15");
+  expect(new URL(response.url()).searchParams.get("following")).toBe("1");
+  await expect(chips).toHaveCount(2);
+  const object = await readCalendarObject(uid);
+  expect(object).toMatch(/RECURRENCE-ID;[^:\r\n]*RANGE=THISANDFUTURE[^:\r\n]*:20260615/);
+  expect(object).toContain("STATUS:CANCELLED");
+});
+
 test("a seeded contact is listed", async ({ page }) => {
   const name = `Ada E2E ${run}`;
   await seedContact({ uid: `e2e-ada-${run}`, name, email: `ada.${run}@example.test` });
