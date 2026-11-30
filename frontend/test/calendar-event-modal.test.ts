@@ -178,4 +178,75 @@ describe('the event editor', () => {
 
         expect([el.startDate, el.startTime, el.endDate, el.endTime]).toEqual(['2026-09-14', '23:45', '2026-09-15', '00:30']);
     });
+
+    it('authors a weekly interval and selected weekdays with a count', async () => {
+        const create = vi.spyOn(calendarService, 'createEvent').mockResolvedValue({ ok: 'true', path: '/cal/work/plan.ics' });
+        const el = await mount<El>('calendar-event-modal', {
+            i18nStore: { t: (key: string) => key },
+            calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
+            initialDate: new Date(2026, 8, 14, 9),
+            open: true,
+        });
+        el.summary = 'Planning';
+        const select = shadow<El>(el, '#event-repeat');
+        select.value = 'WEEKLY';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        await el.updateComplete;
+        const entered = async (selector: string, value: string) => {
+            const field = shadow<HTMLInputElement>(el, selector);
+            field.value = value;
+            field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+            await el.updateComplete;
+        };
+        await entered('#event-repeat-interval', '2');
+        shadow<HTMLInputElement>(el, '#event-repeat-MO').click();
+        shadow<HTMLInputElement>(el, '#event-repeat-WE').click();
+        shadow<HTMLInputElement>(el, '#event-repeat-end-count').click();
+        await el.updateComplete;
+        await entered('#event-repeat-count', '0');
+        await el.handleSave();
+        expect(create).not.toHaveBeenCalled();
+        await entered('#event-repeat-count', '5');
+        await el.handleSave();
+        expect(create).toHaveBeenCalledWith(expect.objectContaining({
+            repeatDraft: { frequency: 'WEEKLY', interval: 2, weekdays: ['MO', 'WE'], count: 5 },
+        }));
+    });
+
+    it('opens a supported imported end date and can change just that date', async () => {
+        const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path: '/cal/work/study.ics' });
+        const event = {
+            uid: 'study', summary: 'Study', start: '2026-09-14T09:00:00Z', end: '2026-09-14T10:00:00Z',
+            path: '/cal/work/study.ics', calendarPath: '/cal/work/', etag: 'v2',
+            rrule: 'FREQ=DAILY;INTERVAL=2;UNTIL=20260923T080000Z',
+            repeat: { frequency: 'DAILY', interval: 2, untilDate: '2026-09-23' },
+            repeatZone: 'Europe/Berlin',
+        };
+        const el = await mount<El>('calendar-event-modal', {
+            i18nStore: { t: (key: string) => key }, event, open: true,
+        });
+        const field = shadow<HTMLInputElement>(el, '#event-repeat-until');
+        expect(field.value).toBe('2026-09-23');
+        field.value = '2026-09-24';
+        field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        await el.handleSave();
+        expect(update).toHaveBeenCalledWith(event.path, expect.objectContaining({
+            repeatDraft: { frequency: 'DAILY', interval: 2, untilDate: '2026-09-24' }, etag: event.etag,
+        }));
+    });
+
+    it('retains the exact text of an unsupported rule when changing the title', async () => {
+        const event = {
+            uid: 'custom', summary: 'Custom', start: '2026-09-14T09:00:00Z', end: '2026-09-14T10:00:00Z',
+            path: '/cal/work/custom.ics', calendarPath: '/cal/work/',
+            rrule: 'BYDAY=-1MO;FREQ=MONTHLY;BYSETPOS=1',
+        };
+        const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path: event.path });
+        const el = await mount<El>('calendar-event-modal', { i18nStore: { t: (key: string) => key }, event, open: true });
+        expect(shadow<El>(el, '#event-repeat').value).toBe('CUSTOM');
+        expect(el.shadowRoot!.querySelector('#event-repeat-interval')).toBeNull();
+        el.summary = 'New title';
+        await el.handleSave();
+        expect(update).toHaveBeenCalledWith(event.path, expect.objectContaining({ rrule: event.rrule }));
+    });
 });

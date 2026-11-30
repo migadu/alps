@@ -136,6 +136,27 @@ test("a personal series can edit and delete one occurrence", async ({ page }) =>
   expect(afterDelete).toContain("RRULE:FREQ=WEEKLY;COUNT=4");
 });
 
+test("the event editor authors a bounded weekly repeat", async ({ page }) => {
+  const summary = `E2E Repeat Builder ${run}`;
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+  await page.locator("calendar-page").getByRole("button", { name: "Add Event", exact: true }).click();
+  const editor = page.locator("calendar-event-modal");
+  await editor.getByLabel("Summary", { exact: true }).fill(summary);
+  await editor.getByLabel("All Day").check();
+  await editor.getByLabel("Start Date", { exact: true }).fill("2026-06-01");
+  await editor.getByLabel("End Date", { exact: true }).fill("2026-06-01");
+  await editor.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("WEEKLY");
+  await editor.getByLabel("Repeat interval", { exact: true }).fill("2");
+  await editor.locator("#event-repeat-MO").check();
+  await editor.locator("#event-repeat-WE").check();
+  await editor.getByLabel("After a number of occurrences", { exact: true }).check();
+  await editor.getByLabel("Number of occurrences", { exact: true }).fill("3");
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor.locator("dialog")).toHaveCount(0);
+  await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toHaveCount(3);
+});
+
 test("a seeded contact is listed", async ({ page }) => {
   const name = `Ada E2E ${run}`;
   await seedContact({ uid: `e2e-ada-${run}`, name, email: `ada.${run}@example.test` });
