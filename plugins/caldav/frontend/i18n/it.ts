@@ -143,6 +143,7 @@ export default {
         deleteOccurrence: 'Elimina questa occorrenza',
         answerOccurrence: 'Rispondi a questa occorrenza',
         answerSeries: 'Rispondi a tutta la serie',
+        editFollowing: 'Modifica questa e le occorrenze successive',
         deleteFollowing: 'Elimina questa occorrenza e le successive',
         chooseOccurrenceScope: 'Scegli a quali occorrenze applicare questa azione.',
         newEvent: 'Nuovo evento',

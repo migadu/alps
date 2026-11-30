@@ -143,6 +143,7 @@ export default {
         deleteOccurrence: 'Delete this occurrence',
         answerOccurrence: 'Answer this occurrence',
         answerSeries: 'Answer entire series',
+        editFollowing: 'Edit this and following occurrences',
         deleteFollowing: 'Delete this and following occurrences',
         chooseOccurrenceScope: 'Choose which occurrences this action applies to.',
         newEvent: 'New Event',

@@ -193,6 +193,7 @@ export default {
     deleteOccurrence: 'Удалить это повторение',
     answerOccurrence: 'Ответить на это событие',
     answerSeries: 'Ответить на всю серию',
+    editFollowing: 'Изменить это и следующие повторения',
     deleteFollowing: 'Удалить это и последующие события',
     chooseOccurrenceScope: 'Выберите, к каким повторениям применить действие.',
     newEvent: 'Новое событие',

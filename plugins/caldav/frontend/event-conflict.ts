@@ -100,7 +100,14 @@ export function eventDifferences(draft: EventInput, latest: EventData, locale?: 
 }
 
 export function guardedResolution(draft: EventInput, etag: string, fields: EventEditField[]): EventResolution {
-    const resolution: EventResolution = { etag, resolveFields: fields, recurrenceId: draft.recurrenceId, notify: draft.notify, lang: draft.lang };
+    const resolution: EventResolution = {
+        etag,
+        resolveFields: fields,
+        recurrenceId: draft.recurrenceId,
+        following: draft.following,
+        notify: draft.notify,
+        lang: draft.lang,
+    };
     for (const field of fields) {
         switch (field) {
             case 'time':
