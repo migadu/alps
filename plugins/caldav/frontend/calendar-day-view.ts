@@ -7,6 +7,7 @@ import './calendar-time-grid';
 export class CalendarDayView extends LitElement {
     @property({ type: Object }) date!: Date;
     @property({ type: Array }) events: EventData[] = [];
+    @property({ attribute: false }) createAllowed = true;
 
     static styles = css`
         :host {
@@ -21,6 +22,7 @@ export class CalendarDayView extends LitElement {
             <calendar-time-grid 
                 .days=${[this.date]} 
                 .events=${this.events}
+                .createAllowed=${this.createAllowed}
             ></calendar-time-grid>
         `;
     }

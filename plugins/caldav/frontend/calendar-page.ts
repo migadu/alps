@@ -977,7 +977,7 @@ export class CalendarPage extends LitElement {
             this.setViewMode(view);
         } else if (e.key === 't') {
             this.goToToday();
-        } else if (e.key === 'c') {
+        } else if (e.key === 'c' && this.canCreateEvent) {
             this.openCreateModal();
         } else if (e.key === '/') {
             this.renderRoot.querySelector<AppHeader>('app-header')?.focusSearch();
@@ -1882,6 +1882,7 @@ export class CalendarPage extends LitElement {
                             <calendar-month-view 
                                 .date=${this.currentDate} 
                                 .events=${visibleEvents}
+                                .createAllowed=${this.canCreateEvent}
                                 .weekStart=${this.getFirstDayOfWeek()}
                                 .compact=${this.isMobile}
                                 @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
@@ -1894,6 +1895,7 @@ export class CalendarPage extends LitElement {
                             <calendar-week-view 
                                 .date=${this.currentDate} 
                                 .events=${visibleEvents}
+                                .createAllowed=${this.canCreateEvent}
                                 .weekStart=${this.getFirstDayOfWeek()}
                                 @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
                                 @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
@@ -1904,6 +1906,7 @@ export class CalendarPage extends LitElement {
                                 <calendar-day-view 
                                     .date=${this.currentDate} 
                                     .events=${visibleEvents}
+                                    .createAllowed=${this.canCreateEvent}
                                     @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
                                     @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
                                     @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
