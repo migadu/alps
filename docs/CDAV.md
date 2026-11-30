@@ -264,3 +264,5 @@ A message with a calendar part (`text/calendar`, `application/ics` or an `.ics` 
 
 ### Tasks
 Tasks are the VTODOs in the same calendars, served at `GET`/`POST /calendar/tasks`, `POST /calendar/tasks/{path}/edit`, `/complete` and `/respond`, and `DELETE /calendar/tasks/{path}`. Without the caldav plugin there are no tasks.
+
+Use a list's menu on the Tasks page to rename it or delete it. Deleting a list removes all its tasks. If its collection also holds events, the confirmation says that its calendar events will be deleted too. The default list can be renamed when writable. Read-only lists have no management menu.

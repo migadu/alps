@@ -20,6 +20,7 @@ async function openListMenu(page: Page, name: string): Promise<Locator> {
 test("a task list is renamed and deleted from Tasks", async ({ page }) => {
   const name = `E2E Errands ${run}`;
   const renamed = `E2E Groceries ${run}`;
+  const taskTitle = `E2E Buy milk ${run}`;
   await login(page);
   await page.goto("/#/tasks/all");
   await expect(listButton(page, "Calendar")).toBeVisible({ timeout: 15_000 });
@@ -30,6 +31,13 @@ test("a task list is renamed and deleted from Tasks", async ({ page }) => {
   await prompt.getByRole("button", { name: "Save", exact: true }).click();
   await listButton(page, name).click();
   await expect(page).toHaveURL(/#\/tasks\/all\?list=/);
+
+  await page.locator("tasks-page alps-create-button").click();
+  const taskEditor = page.locator("tasks-page task-modal");
+  await taskEditor.locator("alps-input.title-input input").fill(taskTitle);
+  await taskEditor.getByRole("button", { name: "Save", exact: true }).click();
+  const taskRow = page.locator("tasks-page tasks-list .row", { hasText: taskTitle });
+  await expect(taskRow).toBeVisible();
 
   await (await openListMenu(page, name)).getByRole("button", { name: "Rename", exact: true }).click();
   const nameField = prompt.getByRole("textbox", { name: "List Name" });
@@ -47,6 +55,7 @@ test("a task list is renamed and deleted from Tasks", async ({ page }) => {
   await confirm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(listButton(page, renamed)).toHaveCount(0);
   await expect(page).toHaveURL(/#\/tasks\/all$/);
+  await expect(taskRow).toHaveCount(0);
 
   const defaultList = await openListMenu(page, "Calendar");
   await expect(defaultList.getByRole("button", { name: "Rename", exact: true })).toBeVisible();

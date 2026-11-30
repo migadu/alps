@@ -13,6 +13,7 @@ export interface CalendarData {
     color?: string;
     /** The components the calendar takes, as its server states them; none stated means all. */
     components?: string[];
+    readOnly?: boolean;
 }
 
 /**
@@ -24,6 +25,11 @@ export interface CalendarData {
  */
 export function holdsEvents(calendar: Pick<CalendarData, 'components'>): boolean {
     return !calendar.components?.length || calendar.components.some(component => component.toUpperCase() === 'VEVENT');
+}
+
+/** The collection protected by the delete route. */
+export function isDefaultCalendarPath(path: string): boolean {
+    return /(?:^|\/)default\/?$/.test(path);
 }
 
 export interface EventData {

@@ -5,7 +5,7 @@ import { customElement, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
-import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, holdsEvents, taskChips, weekStart } from './calendar-service';
+import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, holdsEvents, isDefaultCalendarPath, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import type { CalendarData, EventData } from './calendar-service';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
@@ -1150,7 +1150,7 @@ export class CalendarPage extends LitElement {
                                                     }}>
                                                         ${renderIcon('pen')} <span class="item-text">${this.i18nStore?.t('calendar.rename')}</span>
                                                     </button>
-                                                    ${this.calendars.length > 1 && !(c.path === 'default' || c.path.endsWith('/default') || c.path.endsWith('/default/')) ? html`
+                                                    ${this.calendars.length > 1 && !isDefaultCalendarPath(c.path) ? html`
                                                         <button class="dropdown-item text-danger" @click=${(e: Event) => {
                                                             const popup = (e.target as HTMLElement).closest('alps-popup') as any;
                                                             if (popup) popup.close();
