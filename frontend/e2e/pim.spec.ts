@@ -198,6 +198,35 @@ test.describe("creating a timed repeat in Berlin", () => {
   });
 });
 
+test("the editor previews and converts a legacy UTC series", async ({ page }) => {
+  const summary = `E2E Convert UTC ${run}`;
+  const uid = `e2e-convert-utc-${run}`;
+  await seedEvent({
+    uid, summary, dtstart: "20261018T070000Z", dtend: "20261018T080000Z", rrule: "FREQ=WEEKLY;COUNT=3",
+  });
+  await login(page);
+  await page.goto("/#/calendar/month/2026-10");
+  const chips = page.locator("calendar-month-view .event-chip", { hasText: summary });
+  await expect(chips.first()).toBeVisible();
+  await chips.first().click();
+  await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).click();
+  await page.locator("calendar-page ui-confirm").getByRole("button", { name: "Edit entire series", exact: true }).click();
+
+  const editor = page.locator("calendar-event-modal");
+  await editor.getByRole("button", { name: "Convert to local time", exact: true }).click();
+  await editor.getByLabel("Time zone for this series", { exact: true }).fill("Europe/Berlin");
+  await editor.getByLabel("Start Time", { exact: true }).fill("09:00");
+  await editor.getByRole("button", { name: "Preview conversion", exact: true }).click();
+  await expect(editor.getByRole("heading", { name: "Converted schedule" })).toBeVisible();
+  expect(await readCalendarObject(uid)).toContain("DTSTART:20261018T070000Z");
+  const saved = page.waitForResponse(response =>
+    response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/convert-time-zone"));
+  await editor.getByRole("button", { name: "Convert series", exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(editor.locator("dialog")).toHaveCount(0);
+  expect(await readCalendarObject(uid)).toContain("DTSTART;TZID=Europe/Berlin:20261018T090000");
+});
+
 test("a seeded contact is listed", async ({ page }) => {
   const name = `Ada E2E ${run}`;
   await seedContact({ uid: `e2e-ada-${run}`, name, email: `ada.${run}@example.test` });
