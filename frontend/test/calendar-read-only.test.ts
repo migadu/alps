@@ -53,7 +53,8 @@ describe('read-only calendar actions', () => {
         const el = await mount<El>('calendar-page', { i18nStore });
         await waitFor(() => !el.loading, 'the calendar listing');
         expect(shadow(el, '.calendar-item .calendar-control').getAttribute('aria-checked')).toBe('true');
-        expect(shadowAll(el, '.calendar-item alps-popup')).toHaveLength(0);
+        const actions = shadowAll<HTMLButtonElement>(el, '.calendar-item:not(.tasks-toggle) alps-popup .dropdown-item');
+        expect(actions.map(button => button.textContent?.trim())).toEqual(['calendar.exportCalendar']);
         expect(shadow<El>(el, 'alps-create-button').disabled).toBe(true);
 
         shadow(el, 'calendar-month-view').dispatchEvent(new CustomEvent('delete-event', {
