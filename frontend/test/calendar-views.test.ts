@@ -474,3 +474,26 @@ describe('keyboard grid event creation', () => {
     expect(gridCreated[1].date.getHours()).toBe(9);
   });
 });
+
+it('shows a labelled cue for tentative, unanswered and cancelled events in the grids and list', async () => {
+  inZone('Europe/Belgrade');
+  const day = new Date(2024, 8, 10);
+  const base = { start: '2024-09-10T10:00:00', end: '2024-09-10T11:00:00' };
+  const events = [
+    event({ ...base, summary: 'Pending', role: 'attendee', status: 'needs-action' }),
+    event({ ...base, summary: 'Maybe', role: 'attendee', status: 'tentative' }),
+    event({ ...base, summary: 'Cancelled', eventState: 'cancelled' } as Partial<EventData>),
+    event({ ...base, summary: 'Personal' }),
+  ];
+  const month = await mount('calendar-month-view', { date: day, events, i18nStore: i18n });
+  const grid = await mount('calendar-time-grid', { days: [day], events, i18nStore: i18n });
+  const list = await mount('calendar-list-view', { events, i18nStore: i18n });
+  const expected = ['Not answered', 'Maybe', 'Cancelled'];
+  for (const view of [month, grid, list]) {
+    const labels = shadowAll<HTMLElement>(view, 'calendar-event-state').flatMap(marker => {
+      const label = marker.shadowRoot?.querySelector('[aria-label]')?.getAttribute('aria-label');
+      return label ? [label] : [];
+    });
+    expect(labels).toEqual(expected);
+  }
+});
