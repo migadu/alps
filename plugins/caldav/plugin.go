@@ -54,6 +54,7 @@ type plugin struct {
 	// schedulingAccount.
 	accounts   map[string]*schedulingAccount
 	cacheMutex sync.RWMutex
+	reports    calendarReportCache
 	debug      bool
 }
 

@@ -232,6 +232,8 @@ The browser allows five minutes to receive response headers and a further five m
 ### Background Polling
 CalDAV and CardDAV have no push connection like IMAP IDLE, so the pages poll. There is no separate sync interval. While the Calendar, Tasks or Contacts page is open, it reloads its data every **Check mail interval** minutes, the mail setting in Settings > General (1, 5, 15 or 30 minutes; default 5).
 
+Calendar and Tasks re-list their collections on every refresh. ALPS can reuse a successful full CalDAV report in memory on that node for up to 20 minutes while the collection's DAV sync token or legacy collection tag and the report's component and time range match. ALPS requests a fresh report when the indicator is unavailable or changes, an entry expires, or the account writes to the collection from ALPS. Calendars absent from the latest listing drop out of that refresh and the cache. [WebDAV sync tokens](https://datatracker.ietf.org/doc/html/rfc6578#section-4), [CalendarServer collection tags](https://github.com/apple/ccs-calendarserver/blob/master/doc/Extensions/caldav-ctag.txt)
+
 Leaving the page stops its timer, so nothing refreshes calendars, tasks or contacts while the user is in Mail. Coming back to Calendar or Tasks loads fresh data. Contacts reuses its last successful listing when it is newer than the **Check mail interval** (five minutes when no interval is set); an older or failed listing is refreshed on return. Refreshing the same contact list keeps its existing rows usable while the new data loads. The refresh button always requests new data.
 
 ### Address Suggestions and Saved Recipients

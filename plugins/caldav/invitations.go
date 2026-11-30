@@ -12,7 +12,6 @@ import (
 	"github.com/emersion/go-ical"
 	"github.com/google/uuid"
 	"github.com/migadu/alps"
-	"github.com/migadu/alps/internal/davsave"
 	"github.com/migadu/alps/internal/imip"
 	"github.com/migadu/alps/internal/itip"
 	"github.com/migadu/alps/provider"
@@ -837,7 +836,7 @@ func registerInvitationRoutes(p *plugin) {
 				// otherwise answers an attendee's delete with a decline, to
 				// an organizer who has just cancelled.
 				header := http.Header{"Schedule-Reply": {"F"}}
-				err := davsave.Delete(ctx.Request.Context(), p.httpClient(ctx), davsave.URL(p.requestConnection(ctx).url, inv.copy.Path), inv.copy.ETag, header)
+				err := p.deleteCalendarResource(ctx, inv.copy.Path, inv.copy.ETag, header)
 				if err != nil {
 					return deleteFailed("calendar object", err)
 				}
