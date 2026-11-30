@@ -60,6 +60,9 @@ type memCalendars struct {
 	calendars []caldav.Calendar
 	// queried records every collection a REPORT asked about.
 	queried []string
+	// returnWholeObjects lets a fixture supply the calendar-query results
+	// when go-webdav's in-memory filter cannot read its VTIMEZONE.
+	returnWholeObjects bool
 }
 
 func (b *memCalendars) CurrentUserPrincipal(context.Context) (string, error) { return "/ada/", nil }
@@ -114,8 +117,8 @@ func (b *memCalendars) QueryCalendarObjects(ctx context.Context, p string, query
 	b.queried = append(b.queried, p)
 	b.mu.Unlock()
 	all, err := b.ListCalendarObjects(ctx, p, nil)
-	if err != nil {
-		return nil, err
+	if err != nil || b.returnWholeObjects {
+		return all, err
 	}
 	return caldav.Filter(query, all)
 }

@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-page';
-import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
+import { calendarService, type EventData } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
 import { I18nStore } from '../src/store/i18n-store';
 import { cleanup, mount, shadow, waitFor } from './helpers/dom';
@@ -243,5 +243,38 @@ describe('the delete confirmations', () => {
     el.eventToDelete = { ...task, task };
     await el.updateComplete;
     expect(await shown(el)).toEqual({ heading: 'Aufgabe löschen', message: 'Möchten Sie diese Aufgabe wirklich löschen?' });
+  });
+});
+
+describe('rendering a recurring event', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+  });
+
+  it('shows the moved occurrence and edits from the original series anchor', async () => {
+    const calendar = { name: 'Work', description: '', path: '/cal/work/' };
+    const master: EventData = {
+      uid: 'review', summary: 'Review', path: '/cal/work/review.ics', calendarPath: calendar.path,
+      start: '2026-09-14T09:00:00Z', end: '2026-09-14T10:00:00Z', rrule: 'FREQ=WEEKLY', etag: 'v2',
+    };
+    const moved = {
+      ...master, summary: 'Moved review', start: '2026-09-23T14:00:00Z', end: '2026-09-23T15:00:00Z',
+      rrule: undefined, recurrenceId: '2026-09-21T09:00:00Z',
+    };
+    const listing = { events: [moved], series: { [master.path]: master } };
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars: [calendar] });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue(listing);
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    window.location.hash = '#/calendar/month/2026-09';
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
+    await waitFor(() => el.events.length === 1, 'the occurrence to load');
+    await el.updateComplete;
+    const month = shadow<HTMLElement & { events: EventData[] }>(el, 'calendar-month-view');
+    expect(month.events[0]).toMatchObject(moved);
+
+    month.dispatchEvent(new CustomEvent('edit-event', { detail: { event: month.events[0] } }));
+    await el.updateComplete;
+    expect(shadow<HTMLElement & { event: EventData }>(el, 'calendar-event-modal').event).toEqual(master);
   });
 });
