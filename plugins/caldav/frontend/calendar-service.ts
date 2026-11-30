@@ -166,6 +166,22 @@ export interface SavedEvent {
     sendFailed?: boolean;
 }
 
+export interface AvailabilityInput {
+    start: string;
+    end: string;
+    timeZone?: string;
+    attendees: { email: string }[];
+}
+
+export interface AvailabilityResult {
+    status: 'ok' | 'unsupported' | 'restricted' | 'unavailable';
+    guests?: {
+        email: string;
+        status: 'free' | 'busy' | 'restricted' | 'unavailable';
+        busy?: { start: string; end: string }[];
+    }[];
+}
+
 /** What the event editor sends. */
 export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'canEditFollowing' | 'canMoveFollowing' | 'canCancelOccurrence' | 'canCancelFollowing' | 'canRespondOccurrence' | 'seriesDetailsOnly' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone' | 'canMove'> & {
     following?: boolean;
@@ -334,6 +350,17 @@ class CalendarService {
         if (!response.ok) throw new HttpStatusError(response.status, 'Failed to open the event link');
         const { event, seriesMaster }: { event: EventData; seriesMaster?: EventData } = await response.json();
         return { ...event, seriesMaster };
+    }
+
+    async checkAvailability(input: AvailabilityInput, signal: AbortSignal): Promise<AvailabilityResult> {
+        const response = await fetchWithTimeout('/calendar/availability', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(input),
+            signal,
+        });
+        if (!response.ok) throw new HttpStatusError(response.status, 'Failed to check guest availability');
+        return response.json();
     }
 
     async fetchCalendars(): Promise<CalendarListing> {

@@ -8,7 +8,7 @@ import { calendarDisplayZone, calendarEventDuration, settingsContext, type Setti
 import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, localDateKey, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
-import type { EventData, CalendarData, EventEditField, EventInput, EventResolution, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
+import type { AvailabilityInput, AvailabilityResult, EventData, CalendarData, EventEditField, EventInput, EventResolution, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
 import { eventDifferences, guardedResolution } from './event-conflict';
 import './calendar-reminder-editor';
 import type { CalendarReminderEditor } from './calendar-reminder-editor';
@@ -125,6 +125,8 @@ export class CalendarEventModal extends LitElement {
     private calendarChosen = false;
     @state() private conflict?: ConflictReview;
     private clock = new TimeFormatController(this);
+    @state() private availability?: { key: string; result?: AvailabilityResult };
+    private availabilityRead?: AbortController;
 
     static styles = [
         motionStyles,
@@ -249,6 +251,10 @@ export class CalendarEventModal extends LitElement {
                 white-space: pre-wrap;
                 overflow-wrap: anywhere;
             }
+            .check-availability { margin-block-start: 8px; }
+            .availability-result { margin-block-start: 8px; }
+            .availability-guests { padding-inline-start: 20px; }
+            .availability-guests li { margin-block: 4px; }
         `
     ];
 
@@ -362,6 +368,16 @@ export class CalendarEventModal extends LitElement {
                 this.renderRoot.querySelector<HTMLElement>('#event-conflict-heading')?.focus();
             }
         }
+        if (this.availability && (!this.open || this.availability.key !== JSON.stringify(this.availabilityInput()))) {
+            this.availabilityRead?.abort();
+            this.availability = undefined;
+        }
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this.availabilityRead?.abort();
+        this.availability = undefined;
     }
 
     private handleCancel() {
@@ -371,6 +387,76 @@ export class CalendarEventModal extends LitElement {
 
     private timeFields(): string {
         return [this.isAllDay, this.startDate, this.startTime, this.endDate, this.endTime].join('|');
+    }
+
+    private availabilityInput(): AvailabilityInput | undefined {
+        const emails = this.attendees.map(address => personFromAddress(address)?.email.toLowerCase())
+            .filter((email): email is string => !!email);
+        if (emails.length === 0 || !this.startDate || !this.endDate) return undefined;
+        const attendees = [...new Set(emails)].map(email => ({ email }));
+        if (this.creatingTimedEvent) {
+            const { start, end } = this.wallTimes();
+            if (!(start < end)) return undefined;
+            return { start, end, timeZone: this.creationZone, attendees };
+        }
+        let start: Date;
+        let end: Date;
+        if (this.isAllDay) {
+            start = this.displayZone.startOfDay(new Date(`${this.startDate}T00:00:00`));
+            end = this.displayZone.startOfDay(nextCalendarDay(new Date(`${this.endDate}T00:00:00`)));
+        } else {
+            const times = this.formTimes();
+            start = this.displayZone.parseEventTime(times.start, this.event?.floating);
+            end = this.displayZone.parseEventTime(times.end, this.event?.floating);
+        }
+        if (!(start < end)) return undefined;
+        return { start: start.toISOString(), end: end.toISOString(), attendees };
+    }
+
+    private async checkAvailability() {
+        this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.guests')?.commitPending();
+        if (!this.isAllDay && (!this.commitTime('start') || !this.commitTime('end'))) return;
+        const input = this.availabilityInput();
+        if (!input) return;
+        this.availabilityRead?.abort();
+        const request = new AbortController();
+        this.availabilityRead = request;
+        const key = JSON.stringify(input);
+        this.availability = { key };
+        try {
+            const result = await calendarService.checkAvailability(input, request.signal);
+            if (!request.signal.aborted) this.availability = { key, result };
+        } catch {
+            if (!request.signal.aborted) this.availability = { key, result: { status: 'unavailable' } };
+        }
+    }
+
+    private renderAvailability() {
+        const t = (key: string) => this.i18nStore?.t(`calendar.availability.${key}`) ?? '';
+        const input = this.availabilityInput();
+        const current = this.availability?.key === JSON.stringify(input) ? this.availability : undefined;
+        const result = current?.result;
+        const loading = !!current && !result;
+        const timeZone = this.creatingTimedEvent ? this.creationZone : this.displayZone.name;
+        const format = new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), {
+            dateStyle: 'medium', timeStyle: 'short', ...(timeZone ? { timeZone } : {}),
+        });
+        return html`
+            <alps-button class="check-availability" ?disabled=${!input || loading}
+                ?spinning=${loading} @click=${this.checkAvailability}>${t('check')}</alps-button>
+            <div class="availability-result" aria-live="polite">
+                ${loading ? t('loading') : ''}
+                ${result?.status === 'ok' ? html`
+                    <ul class="availability-guests">
+                        ${result.guests?.map(guest => html`<li>
+                            <bdi>${guest.email}</bdi> · ${t(guest.status)}
+                            ${guest.busy?.length ? html`<ul class="availability-guests">
+                                ${guest.busy.map(period => html`<li>${format.format(new Date(period.start))} – ${format.format(new Date(period.end))}</li>`)}
+                            </ul>` : ''}
+                        </li>`)}
+                    </ul>`
+                    : result ? t(result.status) : ''}
+            </div>`;
     }
 
     /** The form's start and end, as the server takes them. */
@@ -1049,6 +1135,7 @@ export class CalendarEventModal extends LitElement {
                             ?disabled=${detailsOnly}
                             @addresses-changed=${(e: CustomEvent) => { this.attendees = e.detail.addresses; }}
                         ></alps-address-input>
+                        ${detailsOnly ? '' : this.renderAvailability()}
                     </div>
                 ` : ''}
 

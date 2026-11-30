@@ -162,6 +162,7 @@ CalDAV:
 | `PATCH`, `DELETE` | `/calendar/calendars/{path}` | Update a calendar's name, description or colour, or delete it. |
 | `GET` | `/calendar/calendars/{path}/export` | Download an event calendar as iCalendar. |
 | `GET`, `POST` | `/calendar/events` | List events (`start`, `end`, `query`, optional `search_start` and `search_end`); create one. |
+| `POST` | `/calendar/availability` | Check the requested guests' availability over an event's time range. |
 | `GET` | `/calendar/linked-event` | Open an event by its `path` and `uid`, with an optional original `occurrence` ID. |
 | `POST` | `/calendar/events/{path}/edit` | Save an event. |
 | `GET`, `DELETE` | `/calendar/events/{path}` | Read the latest saved event or delete it. Accepts `recurrenceId` for one supported occurrence. |
@@ -335,6 +336,8 @@ The event editor offers presets and custom display reminders before or after the
 ---
 
 ## 5. Scheduling, Invitations and Tasks
+
+**Check guest availability** in the event editor uses the signed-in calendar principal’s scheduling outbox. ALPS sends a free/busy request for the current guest list and time range. The result shows free or busy intervals and distinguishes unavailable data, permission restrictions, and servers without a compatible outbox. The editor can save the event independently of the lookup. See [RFC 6638 §5](https://www.rfc-editor.org/rfc/rfc6638.html#section-5).
 
 ### Who Sends Invitations
 Who sends invitations and replies depends only on the CalDAV server:

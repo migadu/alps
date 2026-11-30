@@ -43,6 +43,15 @@ export default {
     deleteEventFailed: '일정을 삭제하지 못했습니다.',
     saveCalendarFailed: '캘린더를 저장하지 못했습니다.',
     saveEventFailed: '일정을 저장하지 못했습니다.',
+    availability: {
+      check: '참석자 일정 확인',
+      loading: '참석자 일정을 확인하는 중…',
+      unsupported: '이 캘린더 서버는 참석자 일정 확인을 지원하지 않습니다.',
+      unavailable: '참석자 일정 정보를 확인할 수 없습니다.',
+      restricted: '권한으로 인해 참석자 일정 정보에 대한 접근이 제한됩니다.',
+      busy: '바쁨',
+      free: '가능',
+    },
     endBeforeStart: '일정의 종료 시간은 시작 시간보다 빠를 수 없습니다.',
     saveConflict: '이 일정이 다른 곳에서 변경되었습니다. 초안은 그대로 남아 있습니다.',
     conflict: {

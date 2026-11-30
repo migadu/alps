@@ -44,6 +44,15 @@ export default {
       deleteEventFailed: 'The event could not be deleted.',
       saveCalendarFailed: 'The calendar could not be saved.',
       saveEventFailed: 'The event could not be saved.',
+      availability: {
+        check: 'Check guest availability',
+        loading: 'Checking guest availability…',
+        unsupported: 'This calendar server does not support guest availability.',
+        unavailable: 'Availability unavailable.',
+        restricted: 'Availability restricted by permissions.',
+        busy: 'Busy',
+        free: 'Free',
+      },
       endBeforeStart: 'The event cannot end before it starts.',
       saveConflict: 'This event changed elsewhere. Your draft is still here.',
       conflict: {

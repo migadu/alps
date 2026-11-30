@@ -45,6 +45,15 @@ export default {
       deleteEventFailed: 'Događaj nije mogao biti obrisan.',
       saveCalendarFailed: 'Kalendar nije mogao biti sačuvan.',
       saveEventFailed: 'Događaj nije mogao biti sačuvan.',
+      availability: {
+        check: 'Proveri dostupnost gostiju',
+        loading: 'Provera dostupnosti gostiju…',
+        unsupported: 'Ovaj server kalendara ne podržava proveru dostupnosti gostiju.',
+        unavailable: 'Podaci o dostupnosti nisu dostupni.',
+        restricted: 'Dozvole ograničavaju pristup podacima o dostupnosti.',
+        busy: 'Zauzeto',
+        free: 'Slobodno',
+      },
       endBeforeStart: 'Događaj ne može da se završi pre nego što počne.',
       saveConflict: 'Ovaj događaj je izmenjen na drugom mestu. Nacrt je i dalje ovde.',
       conflict: {

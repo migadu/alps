@@ -48,6 +48,15 @@ export default {
     deleteEventFailed: 'تعذر حذف الحدث.',
     saveCalendarFailed: 'تعذر حفظ التقويم.',
     saveEventFailed: 'تعذر حفظ الحدث.',
+    availability: {
+      check: 'التحقق من توفر الضيوف',
+      loading: 'جارٍ التحقق من توفر الضيوف…',
+      unsupported: 'لا يدعم خادم التقويم هذا التحقق من توفر الضيوف.',
+      unavailable: 'معلومات التوفر غير متاحة.',
+      restricted: 'عرض معلومات التوفر مقيد بالأذونات.',
+      busy: 'مشغول',
+      free: 'متاح',
+    },
     endBeforeStart: 'لا يمكن أن ينتهي الحدث قبل أن يبدأ.',
     saveConflict: 'تغيّر هذا الحدث في مكان آخر. لا تزال مسودتك هنا.',
     conflict: {
