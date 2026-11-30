@@ -48,6 +48,7 @@ import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/
 import { motionStyles } from '../../../frontend/src/utils/motion';
 import { browserCalendarZone, calendarZoneContext, loadCalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
+import { isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
 
 type EditableCalendarProperty = 'description' | 'color';
 const VIEW_MODES = [...CALENDAR_VIEW_CHOICES, 'agenda'] as const;
@@ -211,6 +212,7 @@ export class CalendarPage extends LitElement {
     @state() private editingOccurrence = false;
     @state() private editingFollowing = false;
     @state() private scopeChoice?: OccurrenceScope;
+    @state() private resendChoice?: { event: EventData; recipient: string };
     @state() initialDate?: Date;
     @state() private initialHour?: number;
     @state() initialAllDay?: boolean;
@@ -1491,6 +1493,29 @@ export class CalendarPage extends LitElement {
         }
     }
 
+    private askToResend(detail: { event: EventData; recipient: string }) {
+        if (detail.event.readOnly || !detail.event.etag) return;
+        this.resendChoice = detail;
+    }
+
+    private async resendInvitation() {
+        const choice = this.resendChoice;
+        this.resendChoice = undefined;
+        if (!choice?.event.etag) return;
+        try {
+            await calendarService.resendInvitation(choice.event.path, choice.event.etag, choice.recipient);
+            if (!this.isConnected) return;
+            window.dispatchEvent(new CustomEvent('show-toast', {
+                detail: { message: this.i18nStore?.t('invitations.resendRequested'), type: 'success', duration: 5000 },
+            }));
+            await this.fetchData();
+        } catch (error) {
+            if (!this.isConnected) return;
+            this.reportFailure(isVersionConflict(error) ? 'invitations.changedElsewhere' : 'invitations.resendFailed');
+            await this.fetchData();
+        }
+    }
+
     private async completeTask(task: TaskData) {
         if (task.readOnly) return;
         try {
@@ -2095,6 +2120,7 @@ export class CalendarPage extends LitElement {
                         @reschedule-event=${(event: CustomEvent<RescheduleEvent>) => this.openEditModal(event.detail.event, event.detail.move)}
                         @complete-task=${(e: CustomEvent) => void this.completeTask(e.detail.task)}
                         @respond-event=${(e: CustomEvent) => this.askRespondToEvent(e.detail.event, e.detail.status)}
+                        @resend-invitation=${(e: CustomEvent) => this.askToResend(e.detail)}
                         @move-event=${(e: CustomEvent) => this.openMoveModal(e.detail.event)}>
                         ${this.searchQuery || listRange ? html`
                             <calendar-list-view
@@ -2199,6 +2225,17 @@ export class CalendarPage extends LitElement {
             ${this.eventToMove ? this.renderMoveDialog(this.eventToMove) : ''}
 
             ${this.eventLink && !linkedEditor ? this.renderEventLink() : ''}
+
+            ${this.resendChoice ? html`
+                <ui-confirm
+                    .heading=${this.i18nStore?.t('invitations.resend') ?? ''}
+                    .confirmText=${this.i18nStore?.t('invitations.resend') ?? ''}
+                    @confirm=${() => void this.resendInvitation()}
+                    @cancel=${() => this.resendChoice = undefined}
+                >${isolatedSentence(this.i18nStore,
+                    this.resendChoice.event.seriesMaster || this.resendChoice.event.rrule ? 'invitations.resendSeriesConfirm' : 'invitations.resendConfirm',
+                    { recipient: isolatedEmail(this.resendChoice.recipient) })}</ui-confirm>
+            ` : ''}
 
             ${labels ? html`
                 <ui-confirm

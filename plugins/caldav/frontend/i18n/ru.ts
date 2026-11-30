@@ -370,6 +370,12 @@ export default {
     }
   },
   invitations: {
+        resend: 'Отправить приглашение повторно',
+        resendTo: 'Отправить приглашение повторно на {recipient}',
+        resendConfirm: 'Отправить приглашение повторно на {recipient}?',
+        resendSeriesConfirm: 'Отправить приглашение на всю серию повторно на {recipient}?',
+        resendRequested: 'Серверу календаря отправлен запрос на повторную отправку приглашения.',
+        resendFailed: 'Не удалось запросить повторную отправку приглашения.',
     schedulingStatus: "Статус планирования в календаре",
     schedulePending: "В ожидании",
     scheduleSent: "Отправлено",

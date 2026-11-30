@@ -368,6 +368,12 @@ export default {
     }
   },
   invitations: {
+        resend: 'निमंत्रण फिर भेजें',
+        resendTo: '{recipient} को निमंत्रण फिर भेजें',
+        resendConfirm: 'क्या {recipient} को निमंत्रण फिर भेजना है?',
+        resendSeriesConfirm: 'क्या {recipient} को पूरी शृंखला का निमंत्रण फिर भेजना है?',
+        resendRequested: 'कैलेंडर सर्वर से निमंत्रण फिर भेजने के लिए कहा गया।',
+        resendFailed: 'निमंत्रण फिर भेजने का अनुरोध नहीं किया जा सका।',
     schedulingStatus: "कैलेंडर शेड्यूलिंग की स्थिति",
     schedulePending: "लंबित",
     scheduleSent: "भेजा गया",

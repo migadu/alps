@@ -367,6 +367,12 @@ export default {
     }
   },
   invitations: {
+        resend: '招待を再送',
+        resendTo: '{recipient} に招待を再送',
+        resendConfirm: '{recipient} に招待を再送しますか？',
+        resendSeriesConfirm: '{recipient} にシリーズ全体の招待を再送しますか？',
+        resendRequested: 'カレンダーサーバーに招待の再送を依頼しました。',
+        resendFailed: '招待の再送を依頼できませんでした。',
     schedulingStatus: "カレンダーのスケジュール処理状況",
     schedulePending: "保留中",
     scheduleSent: "送信済み",

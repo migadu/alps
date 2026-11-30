@@ -372,6 +372,12 @@ export default {
     }
   },
   invitations: {
+        resend: 'إعادة إرسال الدعوة',
+        resendTo: 'إعادة إرسال الدعوة إلى {recipient}',
+        resendConfirm: 'هل تريد إعادة إرسال الدعوة إلى {recipient}؟',
+        resendSeriesConfirm: 'هل تريد إعادة إرسال دعوة السلسلة بأكملها إلى {recipient}؟',
+        resendRequested: 'تم إرسال طلب إعادة الإرسال إلى خادم التقويم.',
+        resendFailed: 'تعذّر طلب إعادة إرسال الدعوة.',
     schedulingStatus: "حالة جدولة التقويم",
     schedulePending: "قيد الانتظار",
     scheduleSent: "أُرسل",

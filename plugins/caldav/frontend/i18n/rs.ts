@@ -319,6 +319,12 @@ export default {
         },
     },
     invitations: {
+        resend: 'Пошаљи позив поново',
+        resendTo: 'Пошаљи позив поново на {recipient}',
+        resendConfirm: 'Послати позив поново на {recipient}?',
+        resendSeriesConfirm: 'Послати позив за целу серију поново на {recipient}?',
+        resendRequested: 'Од сервера календара је затражено да пошаље позив поново.',
+        resendFailed: 'Није могуће затражити поновно слање позива.',
         schedulingStatus: "Статус заказивања у календару",
         schedulePending: "На чекању",
         scheduleSent: "Послато",

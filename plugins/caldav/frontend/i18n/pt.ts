@@ -319,6 +319,12 @@ export default {
         },
     },
     invitations: {
+        resend: 'Reenviar convite',
+        resendTo: 'Reenviar convite para {recipient}',
+        resendConfirm: 'Reenviar o convite para {recipient}?',
+        resendSeriesConfirm: 'Reenviar o convite de toda a série para {recipient}?',
+        resendRequested: 'Foi pedido ao servidor de calendário que reenviasse o convite.',
+        resendFailed: 'Não foi possível pedir o reenvio do convite.',
         schedulingStatus: "Estado do agendamento no calendário",
         schedulePending: "Pendente",
         scheduleSent: "Enviado",

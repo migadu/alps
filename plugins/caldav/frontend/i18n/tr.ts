@@ -368,6 +368,12 @@ export default {
     }
   },
   invitations: {
+        resend: 'Daveti yeniden gönder',
+        resendTo: 'Daveti {recipient} adresine yeniden gönder',
+        resendConfirm: 'Davet {recipient} adresine yeniden gönderilsin mi?',
+        resendSeriesConfirm: 'Tüm serinin daveti {recipient} adresine yeniden gönderilsin mi?',
+        resendRequested: 'Takvim sunucusundan daveti yeniden göndermesi istendi.',
+        resendFailed: 'Davetin yeniden gönderilmesi istenemedi.',
     schedulingStatus: "Takvim planlama durumu",
     schedulePending: "Beklemede",
     scheduleSent: "Gönderildi",

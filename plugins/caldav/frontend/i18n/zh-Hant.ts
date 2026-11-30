@@ -367,6 +367,12 @@ export default {
     }
   },
   invitations: {
+        resend: '重新寄送邀請',
+        resendTo: '向 {recipient} 重新寄送邀請',
+        resendConfirm: '要向 {recipient} 重新寄送邀請嗎？',
+        resendSeriesConfirm: '要向 {recipient} 重新寄送整個系列的邀請嗎？',
+        resendRequested: '已要求行事曆伺服器重新寄送邀請。',
+        resendFailed: '無法要求重新寄送邀請。',
     schedulingStatus: "行事曆排程狀態",
     schedulePending: "等待中",
     scheduleSent: "已寄出",

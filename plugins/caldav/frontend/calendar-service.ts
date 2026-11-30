@@ -636,6 +636,15 @@ class CalendarService {
         return response.json();
     }
 
+    async resendInvitation(path: string, etag: string, recipient: string): Promise<void> {
+        const response = await fetchWithTimeout(`/calendar/events/${encodePathParam(path)}/resend`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ recipient, etag }),
+        });
+        if (!response.ok) throw new HttpStatusError(response.status, 'Failed to request an invitation resend');
+    }
+
     async deleteEvent(path: string, options: { notify?: boolean; lang?: string; recurrenceId?: string; etag?: string; following?: boolean } = {}): Promise<{ ok: string; sent?: boolean; sendFailed?: boolean }> {
         const encodedPath = encodePathParam(path);
         const params = new URLSearchParams();

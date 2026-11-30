@@ -367,6 +367,12 @@ export default {
     }
   },
   invitations: {
+        resend: 'Kirim ulang undangan',
+        resendTo: 'Kirim ulang undangan ke {recipient}',
+        resendConfirm: 'Kirim ulang undangan ke {recipient}?',
+        resendSeriesConfirm: 'Kirim ulang undangan untuk seluruh rangkaian ke {recipient}?',
+        resendRequested: 'Server kalender telah diminta mengirim ulang undangan.',
+        resendFailed: 'Permintaan pengiriman ulang undangan gagal.',
     schedulingStatus: "Status penjadwalan kalender",
     schedulePending: "Menunggu",
     scheduleSent: "Terkirim",

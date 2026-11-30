@@ -318,6 +318,12 @@ export default {
         },
     },
     invitations: {
+        resend: 'Send invitationen igen',
+        resendTo: 'Send invitationen til {recipient} igen',
+        resendConfirm: 'Vil du sende invitationen til {recipient} igen?',
+        resendSeriesConfirm: 'Vil du sende invitationen til hele serien til {recipient} igen?',
+        resendRequested: 'Kalenderserveren blev bedt om at sende invitationen igen.',
+        resendFailed: 'Kunne ikke bede kalenderserveren om at sende invitationen igen.',
         schedulingStatus: "Kalenderens planlægningsstatus",
         schedulePending: "Afventer",
         scheduleSent: "Sendt",
