@@ -58,6 +58,9 @@ export interface EventData {
     canEditOccurrence?: boolean;
     /** The master read with this occurrence. The editor opens the series. */
     seriesMaster?: EventData;
+    /** Editable display alarms and whether the event also holds another kind. */
+    reminders?: Reminder[];
+    otherReminders?: boolean;
     /** Stated by the server from the event's own DTSTART; see isAllDayEvent. */
     allDay?: boolean;
     /** The version the event was read at. Sent back with an edit, which the
@@ -81,6 +84,17 @@ export function eventDisplayDate(value: string, allDay: boolean): Date {
     return new Date(allDay ? `${value.slice(0, 10)}T00:00:00` : value);
 }
 
+export type ReminderUnit = 'minute' | 'hour' | 'day' | 'week';
+export type ReminderWhen = 'before-start' | 'after-start' | 'before-end' | 'after-end';
+
+export interface Reminder {
+    /** Position in the calendar object at the version this editor opened. */
+    index?: number;
+    amount: number;
+    unit: ReminderUnit;
+    when: ReminderWhen;
+}
+
 /** What a save answers: where the event is, and the version now stored. */
 export interface SavedEvent {
     ok: string;
@@ -93,7 +107,7 @@ export interface SavedEvent {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'seriesMaster' | 'eventUrl'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'seriesMaster' | 'eventUrl' | 'otherReminders'> & {
     /** Whether to tell the guests about the change; unsaid is yes. */
     notify?: boolean;
     /** The language to write those messages in. */

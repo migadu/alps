@@ -1,0 +1,125 @@
+import { LitElement, css, html } from 'lit';
+import { customElement, property } from 'lit/decorators.js';
+import type { AlpsSelect } from '../../../frontend/src/components/alps-select';
+import type { I18nStore } from '../../../frontend/src/store/i18n-store';
+import type { Reminder, ReminderUnit, ReminderWhen } from './calendar-service';
+import '../../../frontend/src/components/alps-select';
+import '../../../frontend/src/components/alps-icon-btn';
+
+const PRESETS: readonly Reminder[] = [
+    { amount: 0, unit: 'minute', when: 'before-start' },
+    { amount: 5, unit: 'minute', when: 'before-start' },
+    { amount: 15, unit: 'minute', when: 'before-start' },
+    { amount: 30, unit: 'minute', when: 'before-start' },
+    { amount: 1, unit: 'hour', when: 'before-start' },
+    { amount: 1, unit: 'day', when: 'before-start' },
+];
+const CUSTOM: Reminder = { amount: 10, unit: 'minute', when: 'before-start' };
+const RELATIONSHIPS: readonly ReminderWhen[] = ['before-start', 'after-start', 'before-end', 'after-end'];
+const UNIT_SECONDS: Record<ReminderUnit, number> = { minute: 60, hour: 3600, day: 86400, week: 604800 };
+// Like the server, keep offsets within the range of signed nanoseconds.
+const MAX_SECONDS = 9_223_372_036;
+
+@customElement('calendar-reminder-editor')
+export class CalendarReminderEditor extends LitElement {
+    @property({ attribute: false }) reminders: Reminder[] = [];
+    @property({ attribute: false }) i18nStore?: I18nStore;
+    @property({ type: Boolean }) otherReminders = false;
+
+    static styles = css`
+        fieldset { border: 0; padding: 0; margin: 0 0 16px; min-inline-size: 0; }
+        legend, label { color: var(--text-primary); font-weight: 500; }
+        legend { padding: 0; margin-block-end: 6px; font-size: 14px; }
+        label { display: block; margin-block-end: 4px; font-size: 13px; }
+        .reminder-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-block-end: 8px; }
+        .quantity, .unit { flex: 1 1 80px; min-inline-size: 0; }
+        .when { flex: 2 1 110px; min-inline-size: 0; }
+        .quantity input {
+            box-sizing: border-box;
+            inline-size: 100%;
+            block-size: 36px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--input-radius, 6px);
+            padding-inline: 8px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font: inherit;
+        }
+        .other-reminders { margin-block: 6px; color: var(--text-secondary); font-size: 13px; }
+    `;
+
+    private t(key: string, params?: Record<string, unknown>) {
+        return this.i18nStore?.t(`calendar.reminders.${key}`, params) ?? `calendar.reminders.${key}`;
+    }
+
+    reportValidity(): boolean {
+        return [...(this.shadowRoot?.querySelectorAll<HTMLInputElement>('input') ?? [])]
+            .every(input => input.reportValidity());
+    }
+
+    private change(reminders: Reminder[]) {
+        this.dispatchEvent(new CustomEvent('reminders-changed', { detail: reminders }));
+    }
+
+    private edit(index: number, changes: Partial<Reminder>) {
+        this.change(this.reminders.map((reminder, i) => i === index ? { ...reminder, ...changes } : reminder));
+    }
+
+    private add(event: Event) {
+        const select = event.currentTarget as AlpsSelect;
+        const choice = select.value === 'custom' ? CUSTOM : PRESETS.find(({ amount, unit }) => `${amount}-${unit}` === select.value);
+        if (choice) this.change([...this.reminders, { ...choice }]);
+        select.value = '';
+    }
+
+    render() {
+        const locale = this.i18nStore?.getIntlLanguage?.();
+        const units = Object.keys(UNIT_SECONDS).map(value => ({ value, label: this.t(`units.${value}`) }));
+        const relationships = RELATIONSHIPS.map(value => ({ value, label: this.t(`when.${value}`) }));
+        const presets = PRESETS.map(({ amount, unit }) => ({
+            value: `${amount}-${unit}`,
+            label: amount === 0 ? this.t('atStart') : this.t('presetBeforeStart', {
+                duration: new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(amount),
+            }),
+        }));
+        return html`
+            <fieldset>
+                <legend>${this.t('title')}</legend>
+                ${this.reminders.map((reminder, index) => html`
+                    <div class="reminder-row">
+                        <div class="quantity">
+                            <label for="reminder-amount-${index}">${this.t('amount')}</label>
+                            <input id="reminder-amount-${index}" type="number" dir="ltr" min="0" step="1" required
+                                max=${Math.floor(MAX_SECONDS / UNIT_SECONDS[reminder.unit])}
+                                .value=${Number.isNaN(reminder.amount) ? '' : String(reminder.amount)}
+                                @input=${(event: Event) => this.edit(index, { amount: (event.target as HTMLInputElement).valueAsNumber })}
+                            />
+                        </div>
+                        <div class="unit">
+                            <label for="reminder-unit-${index}">${this.t('unit')}</label>
+                            <alps-select id="reminder-unit-${index}" class="reminder-unit" label=${this.t('unit')}
+                                .options=${units} .value=${reminder.unit}
+                                @change=${(event: Event) => this.edit(index, { unit: (event.currentTarget as AlpsSelect).value as ReminderUnit })}
+                            ></alps-select>
+                        </div>
+                        <div class="when">
+                            <label for="reminder-when-${index}">${this.t('relationship')}</label>
+                            <alps-select id="reminder-when-${index}" class="reminder-when" label=${this.t('relationship')}
+                                .options=${relationships} .value=${reminder.when}
+                                @change=${(event: Event) => this.edit(index, { when: (event.currentTarget as AlpsSelect).value as ReminderWhen })}
+                            ></alps-select>
+                        </div>
+                        <alps-icon-btn icon="trash" title=${this.t('remove')}
+                            @click=${() => this.change(this.reminders.filter((_, i) => i !== index))}
+                        ></alps-icon-btn>
+                    </div>
+                `)}
+                ${this.otherReminders ? html`<p class="other-reminders">${this.t('otherKept')}</p>` : ''}
+                <alps-select class="add-reminder" label=${this.t('add')}
+                    .options=${[{ value: '', label: this.t('add'), disabled: true }, ...presets, { value: 'custom', label: this.t('custom') }]}
+                    @change=${this.add}
+                ></alps-select>
+            </fieldset>
+        `;
+    }
+}

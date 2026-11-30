@@ -246,6 +246,9 @@ type EventData struct {
 	// Classification is the event's explicit iCalendar CLASS, when present.
 	// In an edit, an empty string clears it and omission leaves it alone.
 	Classification *string `json:"classification,omitempty"`
+	// Reminders lists editable alarms. A save that omits it keeps every alarm.
+	Reminders      []Reminder `json:"reminders,omitempty"`
+	OtherReminders bool       `json:"otherReminders,omitempty"`
 	// The version this was read at. An edit sends it back, and is refused
 	// with 412 if the event has been saved elsewhere since.
 	ETag string `json:"etag,omitempty"`
@@ -304,6 +307,7 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 	// zone the Windows way, which DateTimeStart cannot read, and it came out
 	// as the year 1.
 	start, end, _, _ := itemTimes(co.Data, event.Component)
+	reminders, otherReminders := remindersOf(item)
 
 	data := EventData{
 		UID:            uid,
@@ -319,6 +323,8 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 		Path:           co.Path,
 		CalendarPath:   "", // populated later
 		ETag:           co.ETag,
+		Reminders:      reminders,
+		OtherReminders: otherReminders,
 	}
 	if classification := eventClassification(event.Props); classification != "" {
 		data.Classification = &classification
@@ -495,6 +501,11 @@ func applyEventEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time,
 	event.Props.SetText(ical.PropSummary, req.Summary)
 	if err := setEventTimes(cal, event, start, end, req.AllDay); err != nil {
 		return err
+	}
+	if req.Reminders != nil {
+		if err := replaceReminders(event.Component, req.Reminders); err != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, err)
+		}
 	}
 	setTextProp(event.Component, ical.PropDescription, strings.ReplaceAll(req.Description, "\r", ""))
 	setTextProp(event.Component, ical.PropLocation, req.Location)

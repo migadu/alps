@@ -274,6 +274,10 @@ The editor can mark an event **Public**, **Private** or **Confidential**. **Defa
 
 **Settings > Calendar > Default event duration** sets the initial length of new timed events for this account. The default is one hour. The setting applies when opening the editor from **Add Event** or from a time slot. All-day events start with a single day, and existing events open with their saved times.
 
+### Event Reminders
+
+The event editor offers presets and custom display reminders before or after the event's start or end. It stores those reminders in the calendar as iCalendar `VALARM` components. ALPS keeps additional alarm types from other clients, and the calendar clients that read the event determine how to deliver its reminders. [RFC 5545 §3.6.6](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.6.6)
+
 ---
 
 ## 5. Scheduling, Invitations and Tasks

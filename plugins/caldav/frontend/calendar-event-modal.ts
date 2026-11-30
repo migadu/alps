@@ -6,7 +6,9 @@ import { calendarEventDuration, settingsContext, type SettingsStore } from '../.
 import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, isAllDayEvent, meetingWebHref, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
-import type { EventData, CalendarData } from './calendar-service';
+import type { EventData, CalendarData, Reminder } from './calendar-service';
+import './calendar-reminder-editor';
+import type { CalendarReminderEditor } from './calendar-reminder-editor';
 import '../../../frontend/src/components/ui-modal';
 import '../../../frontend/src/components/alps-input';
 import type { AlpsInput } from '../../../frontend/src/components/alps-input';
@@ -52,6 +54,8 @@ export class CalendarEventModal extends LitElement {
     @state() isSaving = false;
     @state() rruleFreq = '';
     @state() originalRRule = '';
+    @state() reminders: Reminder[] = [];
+    private remindersChanged = false;
     /** The guest list, as the address field spells it. */
     @state() attendees: string[] = [];
     /** Asking whether to email the guests the changes. */
@@ -113,6 +117,8 @@ export class CalendarEventModal extends LitElement {
             this.attendees = (this.event?.attendees ?? []).map(addressOfPerson);
             this.conferenceLink = this.event?.conferenceLink ?? '';
             this.classification = this.event?.classification ?? '';
+            this.reminders = this.event?.reminders ?? [];
+            this.remindersChanged = false;
             if (this.event) {
                 this.summary = this.event.summary || '';
                 this.location = this.event.location || '';
@@ -265,6 +271,8 @@ export class CalendarEventModal extends LitElement {
                 : '');
             if (!linkInput.reportValidity()) return;
         }
+        const reminderEditor = this.shadowRoot?.querySelector<CalendarReminderEditor>('calendar-reminder-editor');
+        if (reminderEditor && !reminderEditor.reportValidity()) return;
         // Said here, in the user's words: the server refuses an event that
         // ends before it starts with a failure that does not say why, or
         // quietly makes an all-day one a single day.
@@ -318,6 +326,7 @@ export class CalendarEventModal extends LitElement {
                 calendarPath: this.calendarPath,
                 rrule: this.editingOccurrence ? undefined : rruleStr,
                 recurrenceId: this.editingOccurrence ? this.event?.recurrenceId : undefined,
+                reminders: this.remindersChanged ? this.reminders : undefined,
                 // The version this editor opened; see EventData.etag.
                 etag: this.event?.etag,
                 // Left out for someone else's meeting, whose list stays as it is.
@@ -552,6 +561,16 @@ export class CalendarEventModal extends LitElement {
                         @change=${(e: Event) => this.classification = (e.target as HTMLSelectElement).value}
                     ></alps-select>
                 </div>
+
+                <calendar-reminder-editor
+                    .i18nStore=${this.i18nStore}
+                    .reminders=${this.reminders}
+                    .otherReminders=${this.event?.otherReminders ?? false}
+                    @reminders-changed=${(event: CustomEvent<Reminder[]>) => {
+                        this.reminders = event.detail;
+                        this.remindersChanged = true;
+                    }}
+                ></calendar-reminder-editor>
 
                 <div slot="actions">
                     <alps-button variant="text" @click=${this.handleCancel} ?disabled=${this.isSaving}>
