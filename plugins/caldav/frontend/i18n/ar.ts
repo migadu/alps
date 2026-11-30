@@ -179,7 +179,17 @@ export default {
     repeatWeekly: 'أسبوعيًا',
     repeatMonthly: 'شهريًا',
     repeatYearly: 'سنويًا',
-    repeatCustom: 'مخصص'
+    repeatCustom: 'مخصص',
+    repeatInterval: 'الفاصل بين مرات التكرار',
+    repeatOn: 'أيام التكرار',
+    repeatEnds: 'ينتهي',
+    repeatForever: 'أبدًا',
+    repeatAfter: 'بعد عدد من مرات التكرار',
+    repeatUntil: 'في تاريخ محدد',
+    repeatCount: 'عدد مرات التكرار',
+    repeatLastDate: 'آخر تاريخ للتكرار',
+    repeatZone: 'تستند تواريخ التكرار وأيامه إلى المنطقة الزمنية {zone}.',
+    repeatInvalid: 'تحقق من الفاصل بين مرات التكرار والأيام وشرط الانتهاء.',
   },
   tasks: {
     title: 'المهام',

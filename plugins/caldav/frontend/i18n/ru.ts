@@ -179,7 +179,17 @@ export default {
     repeatWeekly: 'Еженедельно',
     repeatMonthly: 'Ежемесячно',
     repeatYearly: 'Ежегодно',
-    repeatCustom: 'Другое'
+    repeatCustom: 'Другое',
+    repeatInterval: 'Интервал повторения',
+    repeatOn: 'Повторять по дням',
+    repeatEnds: 'Окончание',
+    repeatForever: 'Никогда',
+    repeatAfter: 'После заданного числа повторений',
+    repeatUntil: 'В указанную дату',
+    repeatCount: 'Число повторений',
+    repeatLastDate: 'Дата последнего повторения',
+    repeatZone: 'Даты и дни повторений указаны в часовом поясе {zone}.',
+    repeatInvalid: 'Проверьте интервал, дни недели и условие окончания повторения.',
   },
   tasks: {
     title: 'Задачи',

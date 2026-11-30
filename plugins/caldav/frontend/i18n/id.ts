@@ -179,7 +179,17 @@ export default {
     repeatWeekly: 'Mingguan',
     repeatMonthly: 'Bulanan',
     repeatYearly: 'Tahunan',
-    repeatCustom: 'Khusus'
+    repeatCustom: 'Khusus',
+    repeatInterval: 'Jarak pengulangan',
+    repeatOn: 'Ulangi pada hari',
+    repeatEnds: 'Berakhir',
+    repeatForever: 'Tidak pernah',
+    repeatAfter: 'Setelah sejumlah pengulangan',
+    repeatUntil: 'Pada tanggal tertentu',
+    repeatCount: 'Jumlah pengulangan',
+    repeatLastDate: 'Tanggal pengulangan terakhir',
+    repeatZone: 'Tanggal dan hari pengulangan menggunakan zona waktu {zone}.',
+    repeatInvalid: 'Periksa jarak pengulangan, hari, dan ketentuan berakhirnya.',
   },
   tasks: {
     title: 'Tugas',

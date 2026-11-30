@@ -636,7 +636,7 @@ export class CalendarTimeGrid extends LitElement {
                                                     @click=${(ev: Event) => ev.stopPropagation()}>
                                                     <button type="button" slot="trigger"
                                                         class="time-event ${e.status === 'declined' ? 'declined' : ''}" 
-                                                        style="${e.color ? `background-color: ${e.color}; border-color: ${e.color}; color: ${textOnCalendarColor(e.color)};` : ''}" 
+                                                        style="${e.color ? `background-color: ${e.color}; border-color: ${e.color}; color: ${textOnCalendarColor(e.color)};` : ''}"
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                                         <span class="time-event-title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></span>
                                                         <bdi class="time-event-hours">${end >= start ? clock.formatRange(start, end) : clock.format(start)}</bdi>

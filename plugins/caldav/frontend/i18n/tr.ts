@@ -179,7 +179,17 @@ export default {
     repeatWeekly: 'Her hafta',
     repeatMonthly: 'Her ay',
     repeatYearly: 'Her yıl',
-    repeatCustom: 'Özel'
+    repeatCustom: 'Özel',
+    repeatInterval: 'Tekrarlama aralığı',
+    repeatOn: 'Tekrarlanacak günler',
+    repeatEnds: 'Bitiş',
+    repeatForever: 'Hiçbir zaman',
+    repeatAfter: 'Belirli bir tekrar sayısından sonra',
+    repeatUntil: 'Belirli bir tarihte',
+    repeatCount: 'Tekrar sayısı',
+    repeatLastDate: 'Son tekrar tarihi',
+    repeatZone: 'Tekrar tarihleri ve günleri {zone} saat dilimini kullanır.',
+    repeatInvalid: 'Tekrarlama aralığını, günlerini ve bitiş koşulunu kontrol edin.',
   },
   tasks: {
     title: 'Görevler',

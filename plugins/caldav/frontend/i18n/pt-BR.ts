@@ -179,7 +179,17 @@ export default {
     repeatWeekly: 'Semanalmente',
     repeatMonthly: 'Mensalmente',
     repeatYearly: 'Anualmente',
-    repeatCustom: 'Personalizado'
+    repeatCustom: 'Personalizado',
+    repeatInterval: 'Intervalo de repetição',
+    repeatOn: 'Repetir nos dias',
+    repeatEnds: 'Termina',
+    repeatForever: 'Nunca',
+    repeatAfter: 'Após um número de ocorrências',
+    repeatUntil: 'Em uma data',
+    repeatCount: 'Número de ocorrências',
+    repeatLastDate: 'Última data de repetição',
+    repeatZone: 'As datas e os dias de repetição usam o fuso horário {zone}.',
+    repeatInvalid: 'Confira o intervalo, os dias e o fim da repetição.',
   },
   tasks: {
     title: 'Tarefas',
