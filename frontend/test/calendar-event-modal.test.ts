@@ -166,4 +166,16 @@ describe('the event editor', () => {
         });
         expect([el.startDate, el.endDate]).toEqual(['2026-09-14', '2026-09-14']);
     });
+
+    it('uses the saved duration for new timed events through midnight', async () => {
+        const el = await mount<El>('calendar-event-modal', {
+            i18nStore: { t: (key: string) => key },
+            settingsStore: { getState: () => ({ calendarEventDuration: 45 }) },
+            initialDate: new Date(2026, 8, 14, 23, 45),
+            initialAllDay: false,
+            open: true,
+        });
+
+        expect([el.startDate, el.startTime, el.endDate, el.endTime]).toEqual(['2026-09-14', '23:45', '2026-09-15', '00:30']);
+    });
 });

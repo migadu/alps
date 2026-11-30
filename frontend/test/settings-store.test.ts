@@ -237,6 +237,17 @@ describe('signing in', () => {
     expect(put).toEqual({ week_start: 1 });
   });
 
+  it('loads the default calendar event duration from the account', async () => {
+    signedIn();
+    serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, { Settings: { language: 'en', calendar_event_duration: 45 } }),
+    });
+    const store = new SettingsStore();
+    await vi.waitFor(() => expect(store.recordRead).toBe(true));
+    expect(store.getState()).toMatchObject({ calendarEventDuration: 45 });
+  });
+
   it('saves Monday, not NaN, when weekStart is not a number', async () => {
     signedIn();
     const calls = serve({

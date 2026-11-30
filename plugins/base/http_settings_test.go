@@ -288,6 +288,34 @@ func TestHTTP_SettingsWeekStart(t *testing.T) {
 	}
 }
 
+func TestHTTP_SettingsPersistCalendarEventDuration(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+
+	saved := func() int {
+		t.Helper()
+		var got struct {
+			Settings struct {
+				Duration int `json:"calendar_event_duration"`
+			}
+		}
+		r := s.do(http.MethodGet, "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		return got.Settings.Duration
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"calendar_event_duration": 45}), http.StatusOK)
+	if got := saved(); got != 45 {
+		t.Fatalf("saved calendar event duration %d, want 45", got)
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"signature": "Ada"}), http.StatusOK)
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"calendar_event_duration": 0}), http.StatusBadRequest)
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"calendar_event_duration": 1441}), http.StatusBadRequest)
+	if got := saved(); got != 45 {
+		t.Fatalf("calendar event duration after other settings writes %d, want 45", got)
+	}
+}
+
 func TestHTTP_SettingsWeekStartFromCaldavOptions(t *testing.T) {
 	s := newTestServer(t)
 	s.server.Options.Plugins = map[string]alps.PluginConfig{
