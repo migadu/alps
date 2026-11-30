@@ -235,6 +235,8 @@ test("an imported meeting link can be opened and edited", async ({ page }) => {
   await chip.click();
   const preview = page.locator("calendar-month-view calendar-event-preview").filter({ visible: true });
   await expect(preview.getByRole("link", { name: "Join meeting" })).toHaveAttribute("href", original);
+  await expect(preview.getByRole("link", { name: "Open event link", exact: true })).toHaveAttribute("href", /[?&]eventPath=/);
+  await expect(preview.getByRole("link", { name: "Event link" })).toHaveCount(1);
   await expect(preview.getByRole("link", { name: "Event link" })).toHaveAttribute("href", details);
   await preview.locator("alps-icon-btn.edit-btn").click();
 
@@ -439,6 +441,7 @@ test("the preferred event calendar survives reload and can be overridden", async
   await modal.getByRole("button", { name: "Save", exact: true }).click();
   const chip = page.locator("calendar-month-view .event-chip", { hasText: title });
   await expect(chip).toBeVisible();
+  await expect(defaultRow.getByRole("checkbox")).toHaveCount(1);
   await defaultRow.getByRole("checkbox").click();
   await expect(chip).toHaveCount(0);
 
