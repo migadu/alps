@@ -227,6 +227,42 @@ test("the editor previews and converts a legacy UTC series", async ({ page }) =>
   expect(await readCalendarObject(uid)).toContain("DTSTART;TZID=Europe/Berlin:20261018T090000");
 });
 
+test("an attendee answers one occurrence from the calendar", async ({ page }) => {
+  const summary = `E2E recurring invitation ${run}`;
+  const uid = `e2e-recurring-invitation-${run}`;
+  const today = new Date();
+  const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 7, 12));
+  const second = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 14, 12));
+  const icsTime = (date: Date) => date.toISOString().replace(/[-:]|\.000/g, "");
+  await seedEvent({
+    uid, summary, rrule: "FREQ=WEEKLY;COUNT=2", dtstart: icsTime(first), dtend: icsTime(new Date(first.getTime() + 3_600_000)),
+    organizer: "grace@example.org", attendees: [USER.address],
+  });
+  await login(page);
+  await page.goto(`/#/calendar/month/${first.toISOString().slice(0, 7)}`);
+  const occurrences = page.locator("calendar-month-view .event-chip", { hasText: summary });
+  await expect(occurrences).toHaveCount(2);
+  await occurrences.nth(1).click();
+  const preview = page.locator("calendar-event-preview").filter({ visible: true });
+  await preview.getByRole("button", { name: "Maybe", exact: true }).click();
+
+  const chooseScope = page.locator("calendar-page ui-confirm");
+  await expect(chooseScope.getByRole("dialog", { name: "Your answer" })).toBeVisible();
+  await expect(chooseScope.getByRole("button", { name: "Answer entire series", exact: true })).toBeVisible();
+  const submitted = page.waitForResponse(response =>
+    response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/respond"));
+  await chooseScope.getByRole("button", { name: "Answer this occurrence", exact: true }).click();
+  const response = await submitted;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({ status: "tentative", recurrenceId: second.toISOString().replace(".000", "") });
+
+  const object = await readCalendarObject(uid);
+  expect(object).toContain(`RECURRENCE-ID:${icsTime(second)}`);
+  const events = object!.split("BEGIN:VEVENT").slice(1);
+  expect(events.find(event => event.includes("RRULE:"))).toContain("PARTSTAT=NEEDS-ACTION");
+  expect(events.find(event => event.includes("RECURRENCE-ID:"))).toContain("PARTSTAT=TENTATIVE");
+});
+
 test("a seeded contact is listed", async ({ page }) => {
   const name = `Ada E2E ${run}`;
   await seedContact({ uid: `e2e-ada-${run}`, name, email: `ada.${run}@example.test` });
