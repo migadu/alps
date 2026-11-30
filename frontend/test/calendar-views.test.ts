@@ -236,6 +236,32 @@ describe('time grid', () => {
     expect(placement(shadowAll(el, '.time-event-popup')[0]).height).toBe(20);
   });
 
+  it('places overlapping timed events side by side while giving solo events the full width', async () => {
+    inZone('Europe/Belgrade');
+    const el = await grid([new Date(2024, 8, 10)], [
+      event({ uid: 'a', summary: 'Long', start: '2024-09-10T09:00:00', end: '2024-09-10T11:00:00' }),
+      event({ uid: 'b', summary: 'Mid', start: '2024-09-10T09:30:00', end: '2024-09-10T10:00:00' }),
+      event({ uid: 'c', summary: 'Late', start: '2024-09-10T10:00:00', end: '2024-09-10T11:30:00' }),
+      event({ uid: 'solo', summary: 'Solo', start: '2024-09-10T14:00:00', end: '2024-09-10T15:00:00' }),
+      event({ uid: 's1', summary: 'Short 1', start: '2024-09-10T16:00:00', end: '2024-09-10T16:05:00' }),
+      event({ uid: 's2', summary: 'Short 2', start: '2024-09-10T16:10:00', end: '2024-09-10T16:15:00' }),
+    ]);
+    const columns = Object.fromEntries(shadowAll(el, '.time-event-popup').map((popup) => {
+      const style = popup.getAttribute('style') || '';
+      const start = /--event-start:\s*([\d.]+)%/.exec(style)?.[1];
+      const width = /--event-width:\s*([\d.]+)%/.exec(style)?.[1];
+      return [popup.querySelector('.time-event-title')?.textContent?.trim(), [start, width]];
+    }));
+    expect(columns).toEqual({
+      'Long': ['0', '50'],
+      'Mid': ['50', '50'],
+      'Late': ['50', '50'],
+      'Solo': ['0', '100'],
+      'Short 1': ['0', '50'],
+      'Short 2': ['50', '50'],
+    });
+  });
+
   it('keeps all-day events out of the hour columns', async () => {
     inZone('Europe/Belgrade');
     const el = await grid([new Date(2024, 8, 10)], [event({ allDay: true, start: '2024-09-10T00:00:00Z', end: '2024-09-11T00:00:00Z' })]);
