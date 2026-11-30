@@ -366,9 +366,9 @@ func (inv *invitation) autoApply() bool {
 	return inv.state == invUpdate || inv.state == invCancel || inv.state == invReply
 }
 
-// findCopy returns the object in the user's calendars holding the item with
-// this UID, or nil.
-func (p *plugin) findCopy(ctx *alps.Context, c *caldav.Client, calendars []caldav.Calendar, kind, uid string) (*caldav.CalendarObject, error) {
+// calendarObjectsByUID asks for candidates. Callers compare UIDs exactly
+// because CalDAV's text match can also return substring matches.
+func calendarObjectsByUID(ctx context.Context, c *caldav.Client, calendarPath, kind, uid string) ([]caldav.CalendarObject, error) {
 	request := caldav.CalendarCompRequest{Name: "VCALENDAR", AllProps: true, AllComps: true}
 	byUID := caldav.CalendarQuery{
 		CompRequest: request,
@@ -377,21 +377,28 @@ func (p *plugin) findCopy(ctx *alps.Context, c *caldav.Client, calendars []calda
 			Props: []caldav.PropFilter{{Name: ical.PropUID, TextMatch: &caldav.TextMatch{Text: uid}}},
 		}}},
 	}
+	objects, err := c.QueryCalendar(ctx, calendarPath, &byUID)
+	if err == nil {
+		return objects, nil
+	}
+	// A server that cannot match text is asked for everything of the kind.
 	all := caldav.CalendarQuery{
 		CompRequest: request,
 		CompFilter:  caldav.CompFilter{Name: "VCALENDAR", Comps: []caldav.CompFilter{{Name: kind}}},
 	}
+	return c.QueryCalendar(ctx, calendarPath, &all)
+}
+
+// findCopy returns the object in the user's calendars holding the item with
+// this UID, or nil.
+func (p *plugin) findCopy(ctx *alps.Context, c *caldav.Client, calendars []caldav.Calendar, kind, uid string) (*caldav.CalendarObject, error) {
 	for _, calendar := range calendars {
 		if !holdsComponent(calendar, kind) {
 			continue
 		}
-		objects, err := c.QueryCalendar(ctx.Request.Context(), calendar.Path, &byUID)
+		objects, err := calendarObjectsByUID(ctx.Request.Context(), c, calendar.Path, kind, uid)
 		if err != nil {
-			// A server that cannot match text is asked for everything of the
-			// kind; the UID is compared here either way.
-			if objects, err = c.QueryCalendar(ctx.Request.Context(), calendar.Path, &all); err != nil {
-				continue
-			}
+			continue
 		}
 		for i := range objects {
 			if item := itip.Master(objects[i].Data); item != nil && item.Name == kind && itip.UID(item) == uid {

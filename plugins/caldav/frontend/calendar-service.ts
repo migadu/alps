@@ -4,6 +4,7 @@ import { parseWrittenAddress } from '../../../frontend/src/utils/address-display
 import { getTagTextColor } from '../../../frontend/src/utils/flags';
 import { dueOf, isClosed, type TaskData } from './tasks-service';
 import type { InvitationPerson, SavedInvitation } from './invitation-service';
+import type { EventLink } from './event-links';
 
 export interface CalendarQuota {
     usedBytes?: number;
@@ -301,6 +302,15 @@ export function isAllDayEvent(event: Pick<EventData, 'allDay'>): boolean {
 }
 
 class CalendarService {
+    async fetchLinkedEvent(link: EventLink, signal: AbortSignal): Promise<EventData> {
+        const params = new URLSearchParams({ path: link.path, uid: link.uid });
+        if (link.occurrence) params.set('occurrence', link.occurrence);
+        const response = await fetchWithTimeout(`/calendar/linked-event?${params}`, { signal, cache: 'no-store' });
+        if (!response.ok) throw new HttpStatusError(response.status, 'Failed to open the event link');
+        const { event, seriesMaster }: { event: EventData; seriesMaster?: EventData } = await response.json();
+        return { ...event, seriesMaster };
+    }
+
     async fetchCalendars(): Promise<CalendarListing> {
         const response = await fetchWithTimeout('/calendar/calendars');
         if (!response.ok) {

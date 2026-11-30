@@ -1,0 +1,126 @@
+package alpscaldav
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/emersion/go-ical"
+	"github.com/migadu/alps"
+	"github.com/migadu/alps/internal/davsave"
+	"github.com/migadu/alps/internal/itip"
+	"github.com/migadu/go-webdav/caldav"
+)
+
+func linkCalendar(path string, calendars []caldav.Calendar) *caldav.Calendar {
+	for i := range calendars {
+		calendar := &calendars[i]
+		if strings.HasPrefix(path, normalizeDAVPath(calendar.Path)+"/") {
+			return calendar
+		}
+	}
+	return nil
+}
+
+func linkedMaster(co *caldav.CalendarObject, uid string) *ical.Component {
+	if master := itip.Master(co.Data); master != nil && master.Name == ical.CompEvent && itip.UID(master) == uid {
+		return master
+	}
+	return nil
+}
+
+// A UID can occur in different calendars. The given path identifies the
+// intended object. Once that path is gone then a single accessible match
+// identifies a move, while several matches are ambiguous.
+func readLinkedEvent(ctx context.Context, c *caldav.Client, calendars []caldav.Calendar, path, uid string) (*caldav.CalendarObject, *caldav.Calendar, error) {
+	if calendar := linkCalendar(path, calendars); calendar != nil {
+		co, err := c.GetCalendarObject(ctx, path)
+		if err == nil && linkedMaster(co, uid) != nil {
+			co.Path = path
+			return co, calendar, nil
+		}
+		if err != nil && !notFound(err) {
+			return nil, nil, err
+		}
+	}
+	var match *caldav.CalendarObject
+	var holding *caldav.Calendar
+	for i := range calendars {
+		calendar := &calendars[i]
+		if !holdsComponent(*calendar, ical.CompEvent) {
+			continue
+		}
+		objects, err := calendarObjectsByUID(ctx, c, calendar.Path, ical.CompEvent, uid)
+		if err != nil {
+			return nil, nil, err
+		}
+		for j := range objects {
+			candidate := &objects[j]
+			if !strings.HasPrefix(normalizeDAVPath(candidate.Path), normalizeDAVPath(calendar.Path)+"/") || linkedMaster(candidate, uid) == nil {
+				continue
+			}
+			if match != nil {
+				return nil, nil, errGone
+			}
+			match, holding = candidate, calendar
+		}
+	}
+	if match == nil {
+		return nil, nil, errGone
+	}
+	return match, holding, nil
+}
+
+func (p *plugin) linkedEvent(ctx *alps.Context) error {
+	path, uid := ctx.QueryParam("path"), ctx.QueryParam("uid")
+	if path == "" || uid == "" {
+		return alps.NewHTTPError(http.StatusBadRequest, "an event link needs the event path and UID")
+	}
+	request := ctx.Request.Context()
+	c, calendars, err := p.clientWithCalendars(request, ctx.Session)
+	if err != nil {
+		return err
+	}
+	co, calendar, err := readLinkedEvent(request, c, calendars, normalizeDAVPath(path), uid)
+	if err != nil {
+		return fmt.Errorf("failed to resolve linked event: %w", err)
+	}
+	master := linkedMaster(co, uid)
+	acct := p.scheduling(ctx, c)
+	isEnded := ended(co.Data, clock())
+	event := listedEvent(co, master, *calendar, acct, isEnded)
+	result := struct {
+		Event        EventData  `json:"event"`
+		SeriesMaster *EventData `json:"seriesMaster,omitempty"`
+	}{Event: event}
+	if key := ctx.QueryParam("occurrence"); key != "" {
+		if !isRecurringEvent(co.Data, master) && master.Props.Get(ical.PropRecurrenceID) == nil {
+			return errGone
+		}
+		occurrence, _, err := eventOccurrenceAt(request, co.Data, master, key)
+		if err != nil {
+			return err
+		}
+		result.Event = listedEvent(co, occurrence.item, *calendar, acct, isEnded)
+		result.Event.RecurrenceID = occurrence.key
+		result.Event.Start = occurrence.start.UTC().Format(time.RFC3339)
+		result.Event.End = occurrence.end.UTC().Format(time.RFC3339)
+		result.Event.RRule = ""
+		writable := !result.Event.ReadOnly && davsave.Strong(co.ETag)
+		if writable && personalSeries(co.Data) != nil {
+			detached := overrideAt(co.Data, occurrence.item, occurrence.key)
+			rangeAnchor := detached != nil && detached.Params.Get(ical.ParamRange) != ""
+			result.Event.CanEditOccurrence = !rangeAnchor
+			result.Event.CanEditFollowing = detached == nil || rangeAnchor
+		}
+		if writable && event.Role == "attendee" && occurrenceSeries(co.Data) != nil {
+			result.Event.CanRespondOccurrence = result.Event.Role == "attendee"
+		}
+		if master.Props.Get(ical.PropRecurrenceID) == nil {
+			result.SeriesMaster = &event
+		}
+	}
+	return ctx.JSON(http.StatusOK, result)
+}

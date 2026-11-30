@@ -10,6 +10,7 @@ import { CALENDAR_VIEW_CHOICES, calendarDefaultView, settingsContext, SettingsSt
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, eventDisplayDate, eventMoveTargets, holdsEvents, isAllDayEvent, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import type { CalendarData, CalendarQuota, EventData } from './calendar-service';
+import { eventLinkFrom, eventLinkHash, linkToEvent, type EventLink } from './event-links';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar-strip';
@@ -20,6 +21,7 @@ import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-toolbar';
 import '../../../frontend/src/components/alps-create-button';
 import './calendar-event-modal';
+import './calendar-event-preview';
 import './calendar-import-modal';
 import '../../../frontend/src/components/alps-select';
 import './task-modal';
@@ -181,6 +183,10 @@ export class CalendarPage extends LitElement {
     @state() private moveCalendarPath = '';
     @state() private moveError = '';
     @state() private moving = false;
+    @state() private eventLink?: EventLink;
+    @state() private linkedEvent?: EventData;
+    @state() private eventLinkFailed = false;
+    private linkedRead?: AbortController;
     @state() private editingOccurrence = false;
     @state() private editingFollowing = false;
     @state() private scopeChoice?: OccurrenceScope;
@@ -645,6 +651,8 @@ export class CalendarPage extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this.linkedRead?.abort();
+        this.eventLink = undefined;
         window.removeEventListener('resize', this.handleResize);
         window.removeEventListener('hashchange', this.handleHashChange);
         document.removeEventListener('keydown', this.handleShortcut);
@@ -730,6 +738,8 @@ export class CalendarPage extends LitElement {
         const query = params.get('q') ?? '';
         const picked = { from: params.get('from') ?? '', to: params.get('to') ?? '' };
         const dates = query && searchWindow(picked) ? picked : undefined;
+        const eventLink = eventLinkFrom(params);
+        this.syncEventLink(eventLink);
         if (this.searchQuery !== query) {
             this.searchQuery = query;
             changed = true;
@@ -747,7 +757,8 @@ export class CalendarPage extends LitElement {
         // leave the calendar. `replaceState` fires no `hashchange`, so the
         // caller fetches on `changed` as the event would have.
         if (!isSettingsHash(window.location.hash) && (pathStr === '/calendar' || pathStr === '/calendar/')) {
-            history.replaceState(history.state, '', this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchDates));
+            const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchDates);
+            history.replaceState(history.state, '', eventLink ? eventLinkHash(base, eventLink) : base);
         }
 
         return changed;
@@ -758,6 +769,33 @@ export class CalendarPage extends LitElement {
             this.fetchData();
         }
     };
+
+    private syncEventLink(link?: EventLink) {
+        if (JSON.stringify(link) === JSON.stringify(this.eventLink)) return;
+        this.linkedRead?.abort();
+        this.eventLink = link;
+        this.linkedEvent = undefined;
+        this.eventLinkFailed = false;
+        if (link) void this.readEventLink(link);
+    }
+
+    private async readEventLink(link: EventLink) {
+        const request = new AbortController();
+        this.linkedRead = request;
+        try {
+            const event = await calendarService.fetchLinkedEvent(link, request.signal);
+            if (!request.signal.aborted) this.linkedEvent = event;
+        } catch {
+            if (!request.signal.aborted) this.eventLinkFailed = true;
+        }
+    }
+
+    private closeEventLink(editOnly = false) {
+        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchDates);
+        const hash = editOnly && this.linkedEvent ? eventLinkHash(base, linkToEvent(this.linkedEvent)) : base;
+        if (!updateSettingsBackground(hash)) history.replaceState(history.state, '', hash);
+        this.parseHash(hash);
+    }
 
     /** The address of a view: its mode, the date as that mode spells it, and
      * the search. */
@@ -1041,6 +1079,7 @@ export class CalendarPage extends LitElement {
     }
 
     private handleModalClose() {
+        if (this.eventLink?.edit) this.closeEventLink(true);
         this.modalOpen = false;
         this.selectedEvent = undefined;
         this.editingOccurrence = false;
@@ -1050,6 +1089,7 @@ export class CalendarPage extends LitElement {
     }
 
     private async handleModalSaved() {
+        if (this.eventLink?.edit) this.closeEventLink(true);
         this.modalOpen = false;
         this.selectedEvent = undefined;
         this.editingOccurrence = false;
@@ -1559,6 +1599,10 @@ export class CalendarPage extends LitElement {
         const dateWindow = this.searchQuery ? searchWindow(this.searchDates ?? defaultSearchDates()) : undefined;
         const defaultEventCalendar = this.settingsStore?.getState()?.defaultEventCalendar ?? '';
         const defaultCalendarLabel = this.i18nStore?.t('calendar.defaultForNewEvents');
+        const linkedEditor = this.eventLink?.edit && this.linkedEvent && !this.linkedEvent.readOnly ? this.linkedEvent : undefined;
+        const openFollowing = linkedEditor ? (!linkedEditor.canEditOccurrence && !!linkedEditor.canEditFollowing) : this.editingFollowing;
+        const openOccurrence = linkedEditor ? (!!linkedEditor.canEditOccurrence || openFollowing) : this.editingOccurrence;
+        const editing = linkedEditor ?? this.selectedEvent;
 
         return html`
             <app-header 
@@ -1893,11 +1937,11 @@ export class CalendarPage extends LitElement {
             ></task-modal>
 
             <calendar-event-modal
-                .open=${this.modalOpen}
-                .event=${this.editingOccurrence ? this.selectedEvent : this.selectedEvent?.seriesMaster ?? this.selectedEvent}
-                .editingSeries=${!this.editingOccurrence && !!this.selectedEvent?.seriesMaster}
-                .editingOccurrence=${this.editingOccurrence}
-                .editingFollowing=${this.editingFollowing}
+                .open=${!!linkedEditor || this.modalOpen}
+                .event=${openOccurrence ? editing : editing?.seriesMaster ?? editing}
+                .editingSeries=${!openOccurrence && !!editing?.seriesMaster}
+                .editingOccurrence=${openOccurrence}
+                .editingFollowing=${openFollowing}
                 .initialDate=${this.initialDate}
                 .initialAllDay=${this.initialAllDay}
                 .calendars=${this.calendars}
@@ -1909,6 +1953,8 @@ export class CalendarPage extends LitElement {
             ></calendar-event-modal>
 
             ${this.eventToMove ? this.renderMoveDialog(this.eventToMove) : ''}
+
+            ${this.eventLink && !linkedEditor ? this.renderEventLink() : ''}
 
             ${labels ? html`
                 <ui-confirm
@@ -2025,6 +2071,28 @@ export class CalendarPage extends LitElement {
                 <alps-button variant="text" ?disabled=${this.moving} @click=${() => { this.eventToMove = undefined; }}>${t('general.cancel')}</alps-button>
                 <alps-button variant="primary" ?disabled=${this.moving || !targets.some(c => c.path === this.moveCalendarPath)}
                     ?spinning=${this.moving} @click=${this.moveEvent}>${t('calendar.move')}</alps-button>
+            </div>
+        </ui-modal>`;
+    }
+
+    private renderEventLink() {
+        const event = this.linkedEvent;
+        const t = (key: string) => this.i18nStore?.t(key) ?? '';
+        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchDates);
+        return html`<ui-modal class="event-link-modal" heading=${t('calendar.eventDetails')} @cancel=${() => this.closeEventLink()}>
+            ${event ? html`
+                <calendar-event-preview .event=${event} .showActions=${false}></calendar-event-preview>
+                ${event.readOnly ? html`<p>${t('calendar.readOnly')}</p>` : ''}
+            ` : this.eventLinkFailed
+                ? html`<p role="alert">${t('calendar.eventLinkUnavailable')}</p>`
+                : html`<p role="status">${t('calendar.loadingEventLink')}</p>`}
+            <div slot="actions">
+                <alps-button variant="text" @click=${() => this.closeEventLink()}>${t('calendar.backToCalendar')}</alps-button>
+                ${event && !event.readOnly ? html`
+                    <alps-button variant="primary" @click=${() => {
+                        window.location.hash = eventLinkHash(base, linkToEvent(event, true));
+                    }}>${t('calendar.editEvent')}</alps-button>
+                ` : ''}
             </div>
         </ui-modal>`;
     }
