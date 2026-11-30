@@ -193,6 +193,7 @@ export default {
     deleteOccurrence: 'Hapus pengulangan ini',
     answerOccurrence: 'Tanggapi kejadian ini',
     answerSeries: 'Tanggapi seluruh rangkaian',
+    deleteFollowing: 'Hapus kejadian ini dan yang berikutnya',
     chooseOccurrenceScope: 'Pilih pengulangan yang akan dikenai tindakan ini.',
     newEvent: 'Acara Baru',
     summary: 'Ringkasan',

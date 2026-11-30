@@ -193,6 +193,7 @@ export default {
     deleteOccurrence: 'Bu tekrarı sil',
     answerOccurrence: 'Bu tekrarı yanıtla',
     answerSeries: 'Tüm diziyi yanıtla',
+    deleteFollowing: 'Bu ve sonraki tekrarları sil',
     chooseOccurrenceScope: 'İşlemin hangi tekrarlara uygulanacağını seçin.',
     newEvent: 'Yeni Etkinlik',
     summary: 'Özet',

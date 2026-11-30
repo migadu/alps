@@ -193,6 +193,7 @@ export default {
     deleteOccurrence: 'حذف هذا التكرار',
     answerOccurrence: 'الرد على هذا الموعد فقط',
     answerSeries: 'الرد على السلسلة بأكملها',
+    deleteFollowing: 'حذف هذا الموعد والمواعيد التالية',
     chooseOccurrenceScope: 'اختر مرات التكرار التي تريد تطبيق هذا الإجراء عليها.',
     newEvent: 'حدث جديد',
     summary: 'الملخص',

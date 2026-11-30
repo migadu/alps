@@ -3,6 +3,7 @@ package alpscaldav
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -18,8 +19,8 @@ import (
 var errOccurrenceUnsupported = alps.NewHTTPError(http.StatusConflict, "this series does not support editing individual occurrences")
 
 // occurrenceSeries returns a master that can identify individual writable
-// occurrences. Range overrides can apply to multiple instances, and a floating
-// time has no instant in the listing's zone.
+// occurrences. A range that changes dates can affect later slots, and floating
+// times have no listing-zone instant.
 func occurrenceSeries(cal *ical.Calendar) *ical.Component {
 	master := itip.Master(cal)
 	if master == nil || master.Name != ical.CompEvent ||
@@ -29,7 +30,11 @@ func occurrenceSeries(cal *ical.Calendar) *ical.Component {
 	for _, item := range cal.Events() {
 		id := item.Props.Get(ical.PropRecurrenceID)
 		if id != nil && id.Params.Get(ical.ParamRange) != "" {
-			return nil
+			status, _ := item.Props.Text(ical.PropStatus)
+			// A cancellation leaves earlier occurrences independently writable.
+			if !strings.EqualFold(id.Params.Get(ical.ParamRange), "THISANDFUTURE") || !strings.EqualFold(status, "CANCELLED") {
+				return nil
+			}
 		}
 		start := item.Props.Get(ical.PropDateTimeStart)
 		if start == nil {
@@ -199,7 +204,7 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 	return p.saveOccurrence(ctx, client, co)
 }
 
-func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client, objectPath, version, key string) error {
+func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client, objectPath, version, key string, following bool) error {
 	co, err := client.GetCalendarObject(ctx.Request.Context(), objectPath)
 	if err != nil {
 		if notFound(err) {
@@ -214,12 +219,55 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 	if err != nil {
 		return err
 	}
+	if following {
+		if err := cancelFollowing(co.Data, master, exclusion); err != nil {
+			return err
+		}
+		return p.saveOccurrence(ctx, client, co)
+	}
 	if selected.item != master {
 		co.Data.Children = slices.DeleteFunc(co.Data.Children, func(item *ical.Component) bool { return item == selected.item })
 	}
 	exclusion.Name = ical.PropExceptionDates
 	master.Props[exclusion.Name] = append(master.Props[exclusion.Name], *exclusion)
 	return p.saveOccurrence(ctx, client, co)
+}
+
+// cancelFollowing writes an open-ended cancellation and removes exceptions
+// whose original slots are in it. RFC 5545 applies a range by RECURRENCE-ID,
+// and separately stored overrides would otherwise survive that range.
+func cancelFollowing(cal *ical.Calendar, master *ical.Component, id *ical.Prop) error {
+	cutoff, isDate, err := itip.Time(cal, id)
+	if err != nil {
+		return errOccurrenceUnsupported
+	}
+	removed := make(map[*ical.Component]bool)
+	for _, item := range cal.Events() {
+		original := item.Props.Get(ical.PropRecurrenceID)
+		if original == nil {
+			continue
+		}
+		slot, date, err := itip.Time(cal, original)
+		if err != nil || date != isDate {
+			return errOccurrenceUnsupported
+		}
+		if !slot.Before(cutoff) {
+			removed[item.Component] = true
+		}
+	}
+	marker := ical.NewComponent(ical.CompEvent)
+	marker.Props.SetText(ical.PropUID, itip.UID(master))
+	marker.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
+	marker.Props.SetText(ical.PropStatus, "CANCELLED")
+	start := *id
+	start.Name = ical.PropDateTimeStart
+	start.Params = maps.Clone(id.Params)
+	marker.Props.Set(&start)
+	id.Params.Set(ical.ParamRange, "THISANDFUTURE")
+	marker.Props.Set(id)
+	cal.Children = slices.DeleteFunc(cal.Children, func(item *ical.Component) bool { return removed[item] })
+	cal.Children = append(cal.Children, marker)
+	return nil
 }
 
 func (p *plugin) saveOccurrence(ctx *alps.Context, client *caldav.Client, co *caldav.CalendarObject) error {

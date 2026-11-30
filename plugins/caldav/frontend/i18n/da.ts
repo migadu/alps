@@ -143,6 +143,7 @@ export default {
         deleteOccurrence: 'Slet denne forekomst',
         answerOccurrence: 'Svar på denne forekomst',
         answerSeries: 'Svar på hele serien',
+        deleteFollowing: 'Slet denne og de følgende forekomster',
         chooseOccurrenceScope: 'Vælg, hvilke forekomster handlingen skal gælde for.',
         newEvent: 'Ny begivenhed',
         summary: 'Resumé',
