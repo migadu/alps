@@ -53,6 +53,7 @@ export default {
             confidential: '机密',
         },
         defaultEventDuration: '默认日程时长',
+        defaultView: '默认日历视图',
         notes: '备注',
         editEvent: '编辑活动',
         deleteEvent: '删除活动',

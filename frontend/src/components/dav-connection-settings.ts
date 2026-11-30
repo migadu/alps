@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
-import { activeUsername, calendarEventDuration, settingsContext, SettingsStore } from '../store/settings-store';
+import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarEventDuration, settingsContext, SettingsStore } from '../store/settings-store';
 import type { UnsavedChanges } from './settings-window';
 import type { AlpsInput } from './alps-input';
 import type { AlpsSelect } from './alps-select';
@@ -478,20 +478,21 @@ export class DavConnectionSettings extends LitElement implements UnsavedChanges 
 export class CalDAVSettings extends DavConnectionSettings {
   protected service: Service = 'caldav';
 
-  private updateDurationPicker = () => this.requestUpdate();
+  private updatePreferencePickers = () => this.requestUpdate();
 
   connectedCallback() {
     super.connectedCallback();
-    this.settingsStore?.addEventListener('change', this.updateDurationPicker);
+    this.settingsStore?.addEventListener('change', this.updatePreferencePickers);
   }
 
   disconnectedCallback() {
-    this.settingsStore?.removeEventListener('change', this.updateDurationPicker);
+    this.settingsStore?.removeEventListener('change', this.updatePreferencePickers);
     super.disconnectedCallback();
   }
 
   render() {
     const label = this.i18nStore?.t('calendar.defaultEventDuration');
+    const viewLabel = this.i18nStore?.t('calendar.defaultView');
     const minutes = calendarEventDuration(this.settingsStore?.getState().calendarEventDuration);
     const choices = [...new Set([15, 30, 45, 60, 90, 120, minutes])].sort((a, b) => a - b);
     const format = new Intl.NumberFormat(this.i18nStore?.getIntlLanguage?.(), {
@@ -499,6 +500,14 @@ export class CalDAVSettings extends DavConnectionSettings {
     });
     return html`
       ${super.render()}
+      <alps-setting-group label=${viewLabel}>
+        <alps-select label=${viewLabel} .value=${calendarDefaultView(this.settingsStore?.getState().calendarDefaultView)}
+          .options=${CALENDAR_VIEW_CHOICES.map(value => ({ value, label: this.i18nStore?.t(`calendar.${value}`) }))}
+          @change=${(event: Event) => void this.settingsStore?.updateSettings({
+            calendarDefaultView: calendarDefaultView((event.currentTarget as AlpsSelect).value),
+          })}
+        ></alps-select>
+      </alps-setting-group>
       <alps-setting-group label=${label}>
         <alps-select label=${label} .value=${String(minutes)}
           .options=${choices.map(value => ({ value: String(value), label: format.format(value) }))}

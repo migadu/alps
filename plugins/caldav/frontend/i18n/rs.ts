@@ -53,6 +53,7 @@ export default {
             confidential: 'Поверљиво',
         },
         defaultEventDuration: 'Подразумевано трајање догађаја',
+        defaultView: 'Подразумевани приказ календара',
         notes: 'Белешке',
         editEvent: 'Измени догађај',
         deleteEvent: 'Обриши догађај',

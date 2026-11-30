@@ -53,6 +53,7 @@ export default {
             confidential: 'Confidencial',
         },
         defaultEventDuration: 'Duração predefinida dos eventos',
+        defaultView: 'Vista predefinida do calendário',
         notes: 'Notas',
         editEvent: 'Editar evento',
         deleteEvent: 'Eliminar evento',

@@ -28,6 +28,13 @@ export function calendarEventDuration(value: unknown): number {
     : DEFAULT_CALENDAR_EVENT_DURATION;
 }
 
+export const CALENDAR_VIEW_CHOICES = ['day', 'week', 'month', 'year'] as const;
+export type CalendarView = typeof CALENDAR_VIEW_CHOICES[number];
+
+export function calendarDefaultView(value: unknown): CalendarView {
+  return CALENDAR_VIEW_CHOICES.find(view => view === value) ?? 'month';
+}
+
 export interface SettingsState {
   themeMode: ThemeMode;
   colorFamily: string;
@@ -62,6 +69,7 @@ export interface SettingsState {
   dateFormat: string;
   weekStart: number;
   calendarEventDuration: number;
+  calendarDefaultView: CalendarView;
   sortOrder: 'asc' | 'desc';
   messageSortCriteria: 'uid' | 'date';
   loginUsername?: string;
@@ -130,6 +138,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   dateFormat: 'auto',
   weekStart: 1,
   calendarEventDuration: DEFAULT_CALENDAR_EVENT_DURATION,
+  calendarDefaultView: 'month',
   sortOrder: 'desc',
   messageSortCriteria: 'date',
   maxAttachmentMiB: 32,
@@ -185,6 +194,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   // that ?? would let through, saves as the Monday default.
   weekStart: { name: 'week_start', value: s => (Number(s.weekStart) === 0 ? 0 : 1) },
   calendarEventDuration: { name: 'calendar_event_duration', value: s => calendarEventDuration(s.calendarEventDuration) },
+  calendarDefaultView: { name: 'calendar_default_view', value: s => calendarDefaultView(s.calendarDefaultView) },
   sortOrder: { name: 'sort_order', value: s => s.sortOrder },
   messageSortCriteria: { name: 'message_sort_criteria', value: s => s.messageSortCriteria },
 };
@@ -560,6 +570,7 @@ export class SettingsStore extends EventTarget {
       Object.assign(mergedState, userSettings);
     }
     mergedState.calendarEventDuration = calendarEventDuration(mergedState.calendarEventDuration);
+    mergedState.calendarDefaultView = calendarDefaultView(mergedState.calendarDefaultView);
 
     return mergedState;
   }
@@ -758,6 +769,7 @@ export class SettingsStore extends EventTarget {
           if (s.date_format !== undefined && s.date_format !== "") updates.dateFormat = s.date_format;
           if (s.week_start !== undefined) updates.weekStart = Number(s.week_start) === 0 ? 0 : 1;
           updates.calendarEventDuration = calendarEventDuration(s.calendar_event_duration);
+          updates.calendarDefaultView = calendarDefaultView(s.calendar_default_view);
           if (s.sort_order !== undefined && s.sort_order !== "") updates.sortOrder = s.sort_order;
           if (s.message_sort_criteria !== undefined && s.message_sort_criteria !== "") updates.messageSortCriteria = s.message_sort_criteria;
           

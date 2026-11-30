@@ -92,7 +92,7 @@ describe('DAV settings using the shared settings controls', () => {
     Object.assign(store, { updateSettings: save, state: { ...store.state, calendarEventDuration: 45 } });
 
     const el = await open('caldav', store);
-    const picker = shadow<El>(el, 'alps-select');
+    const picker = shadow<El>(el, 'alps-select[label="calendar.defaultEventDuration"]');
     await picker.updateComplete;
     const select = shadow<HTMLSelectElement>(picker, 'select');
     expect(select.getAttribute('aria-label')).toBe('calendar.defaultEventDuration');

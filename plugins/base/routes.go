@@ -4600,7 +4600,8 @@ type Settings struct {
 	WeekStart  *int   `json:"week_start,omitempty"`
 
 	// Calendar preferences, with duration in whole minutes.
-	CalendarEventDuration int `json:"calendar_event_duration,omitempty"`
+	CalendarEventDuration int    `json:"calendar_event_duration,omitempty"`
+	CalendarDefaultView   string `json:"calendar_default_view,omitempty"`
 }
 
 // Identity is another address the user sends from: an alias, or an address
@@ -4903,7 +4904,8 @@ func handleSettings(ctx *alps.Context) error {
 				SortOrder           *string `json:"sort_order"`
 				MessageSortCriteria *string `json:"message_sort_criteria"`
 
-				CalendarEventDuration *int `json:"calendar_event_duration"`
+				CalendarEventDuration *int    `json:"calendar_event_duration"`
+				CalendarDefaultView   *string `json:"calendar_default_view"`
 			}
 			if err := ctx.BindJSON(&req); err != nil {
 				return ctx.RespondBindError(err)
@@ -5030,6 +5032,14 @@ func handleSettings(ctx *alps.Context) error {
 					return alps.NewHTTPError(http.StatusBadRequest, "calendar event duration must be between 1 and 1440 minutes")
 				}
 				settings.CalendarEventDuration = duration
+			}
+			if req.CalendarDefaultView != nil {
+				switch *req.CalendarDefaultView {
+				case "day", "week", "month", "year":
+					settings.CalendarDefaultView = *req.CalendarDefaultView
+				default:
+					return alps.NewHTTPError(http.StatusBadRequest, "invalid default calendar view")
+				}
 			}
 		} else {
 			settings.MessagesPerPage, err = strconv.Atoi(ctx.FormValue("messages_per_page"))

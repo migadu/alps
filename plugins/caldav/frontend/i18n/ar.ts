@@ -103,6 +103,7 @@ export default {
         confidential: 'سري',
     },
     defaultEventDuration: 'المدة الافتراضية للحدث',
+    defaultView: 'عرض التقويم الافتراضي',
     notes: 'ملاحظات',
     editEvent: 'تعديل الحدث',
     deleteEvent: 'حذف الحدث',

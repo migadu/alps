@@ -103,6 +103,7 @@ export default {
         confidential: 'गोपनीय',
     },
     defaultEventDuration: 'इवेंट की डिफ़ॉल्ट अवधि',
+    defaultView: 'कैलेंडर का डिफ़ॉल्ट दृश्य',
     notes: 'नोट',
     editEvent: 'इवेंट बदलें',
     deleteEvent: 'इवेंट हटाएँ',

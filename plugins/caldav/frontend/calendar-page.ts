@@ -5,7 +5,7 @@ import { customElement, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
+import { CALENDAR_VIEW_CHOICES, calendarDefaultView, settingsContext, SettingsStore, type CalendarView } from '../../../frontend/src/store/settings-store';
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, holdsEvents, isDefaultCalendarPath, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import type { CalendarData, EventData } from './calendar-service';
@@ -40,7 +40,7 @@ import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/
 import { popupStyles } from '../../../frontend/src/components/alps-popup';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
-type ViewMode = 'day' | 'week' | 'month' | 'year';
+type ViewMode = CalendarView;
 type EditableCalendarProperty = 'description' | 'color';
 
 const SIDEBAR_WIDTH_DEFAULT = 250;
@@ -130,6 +130,8 @@ export class CalendarPage extends LitElement {
      * failure, which says nothing about that view, is not reported. Leaving
      * the page counts too (disconnectedCallback). */
     private fetchSeq = 0;
+    /** Set when a bare `#/calendar` opened before the account settings finished loading. */
+    private awaitingDefaultView = false;
     @state() private promptMode: 'add' | 'rename' | EditableCalendarProperty | null = null;
     @state() private promptTarget: CalendarData | null = null;
     @state() private calendarToDelete: any = null;
@@ -453,7 +455,19 @@ export class CalendarPage extends LitElement {
                     this.fetchData();
                 }, ms);
             }
-            if (weekStartChanged && this.viewMode === 'week') {
+            let defaultViewApplied = false;
+            if (this.awaitingDefaultView && this.settingsStore.recordRead) {
+                this.awaitingDefaultView = false;
+                const preferred = calendarDefaultView(state.calendarDefaultView);
+                if (this.viewMode !== preferred) {
+                    this.viewMode = preferred;
+                    if (!isSettingsHash(window.location.hash)) {
+                        history.replaceState(history.state, '', this.hashFor(this.viewMode, this.currentDate, this.searchQuery));
+                    }
+                    defaultViewApplied = true;
+                }
+            }
+            if (defaultViewApplied || (weekStartChanged && this.viewMode === 'week')) {
                 void this.fetchData();
             }
             this.requestUpdate();
@@ -466,6 +480,14 @@ export class CalendarPage extends LitElement {
 
     async connectedCallback() {
         super.connectedCallback();
+        const hash = pageHash() ?? '';
+        const bareRoute = /^#\/calendar\/?(?:\?|$)/.test(hash);
+        if (bareRoute) {
+            this.viewMode = calendarDefaultView(this.settingsStore?.getState().calendarDefaultView);
+            this.awaitingDefaultView = Boolean(this.settingsStore && !this.settingsStore.recordRead);
+        } else {
+            this.awaitingDefaultView = false;
+        }
         window.addEventListener('resize', this.handleResize);
         window.addEventListener('hashchange', this.handleHashChange);
         if (this.settingsStore) {
@@ -473,7 +495,7 @@ export class CalendarPage extends LitElement {
             this.settingsStore.addEventListener('change', this._handleSettingsChange);
             this._handleSettingsChange();
         }
-        this.parseHash(pageHash() ?? '');
+        this.parseHash(hash);
         await this.fetchData();
     }
 
@@ -493,6 +515,7 @@ export class CalendarPage extends LitElement {
         // failed, put its toast over Mail or Settings. The page is kept, and
         // coming back starts a read of its own (connectedCallback), which ends
         // the loading this one leaves set.
+        this.awaitingDefaultView = false;
         this.fetchSeq++;
     }
 
@@ -516,7 +539,8 @@ export class CalendarPage extends LitElement {
 
         if (parts.length >= 3) {
             const mode = parts[2] as ViewMode;
-            if (['day', 'week', 'month', 'year'].includes(mode)) {
+            if (CALENDAR_VIEW_CHOICES.includes(mode)) {
+                this.awaitingDefaultView = false;
                 if (this.viewMode !== mode) {
                     this.viewMode = mode;
                     changed = true;
@@ -616,6 +640,7 @@ export class CalendarPage extends LitElement {
      * Not while the Settings window is open over the page: the URL is the
      * window's, and assigning it would close the window. */
     private navigate(mode: ViewMode, date: Date, query: string = '') {
+        this.awaitingDefaultView = false;
         const hash = this.hashFor(mode, date, query);
         if (updateSettingsBackground(hash)) {
             if (this.parseHash(hash)) this.fetchData();
