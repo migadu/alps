@@ -32,6 +32,20 @@ async function fromMenu(row: Locator, entry: string): Promise<void> {
   await row.locator("button.dropdown-item").filter({ hasText: entry }).click();
 }
 
+async function withCalendarSettingsCleanup(page: Page, row: Locator, check: () => Promise<void>): Promise<void> {
+  const calendarURL = page.url();
+  try {
+    await check();
+  } finally {
+    await resetSettings();
+  }
+  await page.context().clearCookies();
+  await login(page);
+  await page.goto(calendarURL);
+  await page.reload();
+  await expect(row.getByRole("checkbox")).toBeChecked();
+}
+
 test("free/busy follows the server across reload without hiding the calendar's events", async ({ page }) => {
   const summary = `E2E Busy ${run}`;
   await seedEvent({ uid: `e2e-busy-${run}`, summary, dtstart: "20260616T090000Z", dtend: "20260616T100000Z" });
@@ -57,11 +71,13 @@ test("free/busy follows the server across reload without hiding the calendar's e
   await menu.click();
   await expect(freeBusy).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Escape");
-  await row.getByRole("checkbox").click();
-  await expect(chip).toHaveCount(0);
-  await row.hover();
-  await menu.click();
-  await expect(freeBusy).toHaveAttribute("aria-pressed", "false");
+  await withCalendarSettingsCleanup(page, row, async () => {
+    await row.getByRole("checkbox").click();
+    await expect(chip).toHaveCount(0);
+    await row.hover();
+    await menu.click();
+    await expect(freeBusy).toHaveAttribute("aria-pressed", "false");
+  });
 });
 
 test("the order on a server without calendar-order survives reload and can be changed with the keyboard", async ({ page }) => {
@@ -444,16 +460,18 @@ test("the preferred event calendar survives reload and can be overridden", async
   const chip = page.locator("calendar-month-view .event-chip", { hasText: title });
   await expect(chip).toBeVisible();
   await expect(defaultRow.getByRole("checkbox")).toHaveCount(1);
-  await defaultRow.getByRole("checkbox").click();
-  await expect(chip).toHaveCount(0);
+  await withCalendarSettingsCleanup(page, defaultRow, async () => {
+    await defaultRow.getByRole("checkbox").click();
+    await expect(chip).toHaveCount(0);
 
-  const settingCleared = page.waitForResponse(res =>
-    res.request().method() === "PUT" && new URL(res.url()).pathname === "/settings"
-    && res.request().postDataJSON().default_event_calendar === "",
-  );
-  await fromMenu(preferredRow, "Clear default for new events");
-  expect((await settingCleared).ok()).toBe(true);
-  await expect(preferredRow.getByRole("img", { name: "Default for new events" })).toHaveCount(0);
+    const settingCleared = page.waitForResponse(res =>
+      res.request().method() === "PUT" && new URL(res.url()).pathname === "/settings"
+      && res.request().postDataJSON().default_event_calendar === "",
+    );
+    await fromMenu(preferredRow, "Clear default for new events");
+    expect((await settingCleared).ok()).toBe(true);
+    await expect(preferredRow.getByRole("img", { name: "Default for new events" })).toHaveCount(0);
+  });
 });
 
 for (const height of [700, 420]) {
