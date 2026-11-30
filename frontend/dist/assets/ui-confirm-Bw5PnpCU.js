@@ -1,4 +1,4 @@
-import{_ as e,d as t,f as n,g as r,l as i,u as a,x as o,y as s}from"./lit-Drqu7DG3.js";import{a as c,n as l,t as u}from"./alps-button-CpHD7EtV.js";var d=[],f=`alps-modal-layers-changed`;function p(e){d.includes(e)||(d.push(e),window.dispatchEvent(new Event(f)))}function m(e){let t=e?d.indexOf(e):-1;t!==-1&&(d.splice(t,1),window.dispatchEvent(new Event(f)))}function h(){return d.findLast(e=>e.isConnected&&(!(e instanceof HTMLDialogElement)||e.open))}var g=o`
+import{S as e,_ as t,b as n,d as r,f as i,p as a,u as o,v as s}from"./lit-C1JpwTAY.js";import{a as c,n as l,t as u}from"./alps-button-Cmn_CG8k.js";var d=[],f=`alps-modal-layers-changed`;function p(e){d.includes(e)||(d.push(e),window.dispatchEvent(new Event(f)))}function m(e){let t=e?d.indexOf(e):-1;t!==-1&&(d.splice(t,1),window.dispatchEvent(new Event(f)))}function h(){return d.findLast(e=>e.isConnected&&(!(e instanceof HTMLDialogElement)||e.open))}var g=e`
   .btn-cancel {
     background: transparent;
     border: none;
@@ -35,7 +35,7 @@ import{_ as e,d as t,f as n,g as r,l as i,u as a,x as o,y as s}from"./lit-Drqu7D
     background-color: var(--error, #ef4444);
     color: #ffffff;
   }
-`,_=class extends r{constructor(...e){super(...e),this.heading=``,this.isDanger=!1,this.dismissible=!1,this.width=`400px`,this.bodyDescribes=!1,this.ownHeader=!1,this._handleEscape=e=>{this.dismissible||e.preventDefault()},this._handleDialogClose=()=>{let e=this.shadowRoot?.querySelector(`dialog`);!this.dismissible&&this.isConnected&&e&&!e.open?e.showModal():(m(e),this.dispatchEvent(new CustomEvent(`cancel`,{bubbles:!0,composed:!0})))}}static{this.styles=[l,o`
+`,_=class extends t{constructor(...e){super(...e),this.heading=``,this.isDanger=!1,this.dismissible=!1,this.width=`400px`,this.bodyDescribes=!1,this.ownHeader=!1,this._handleEscape=e=>{this.dismissible||e.preventDefault()},this._handleDialogClose=()=>{let e=this.shadowRoot?.querySelector(`dialog`);!this.dismissible&&this.isConnected&&e&&!e.open?e.showModal():(m(e),this.dispatchEvent(new CustomEvent(`cancel`,{bubbles:!0,composed:!0})))}}static{this.styles=[l,e`
     .modal-dialog {
       position: fixed;
       inset: 0;
@@ -97,15 +97,15 @@ import{_ as e,d as t,f as n,g as r,l as i,u as a,x as o,y as s}from"./lit-Drqu7D
       gap: 8px;
       align-items: center;
     }
-  `]}firstUpdated(){let e=this.shadowRoot?.querySelector(`.modal-dialog`);e&&!e.open&&(e.showModal(),p(e))}close(){this.shadowRoot?.querySelector(`dialog`)?.close()}disconnectedCallback(){super.disconnectedCallback(),m(this.shadowRoot?.querySelector(`dialog`))}_handleOverlayClick(e){this.dismissible?e.target===e.currentTarget&&(e.preventDefault(),e.stopPropagation(),this.dispatchEvent(new CustomEvent(`cancel`,{bubbles:!0,composed:!0}))):e.stopPropagation()}_handleHeaderChange(e){this.ownHeader=e.target.assignedElements().length>0}render(){return s`
+  `]}firstUpdated(){let e=this.shadowRoot?.querySelector(`.modal-dialog`);e&&!e.open&&(e.showModal(),p(e))}close(){this.shadowRoot?.querySelector(`dialog`)?.close()}disconnectedCallback(){super.disconnectedCallback(),m(this.shadowRoot?.querySelector(`dialog`))}_handleOverlayClick(e){this.dismissible?e.target===e.currentTarget&&(e.preventDefault(),e.stopPropagation(),this.dispatchEvent(new CustomEvent(`cancel`,{bubbles:!0,composed:!0}))):e.stopPropagation()}_handleHeaderChange(e){this.ownHeader=e.target.assignedElements().length>0}render(){return n`
       <dialog class="modal-dialog" part="dialog"
-        aria-labelledby=${this.heading&&!this.ownHeader?`modal-title`:e}
-        aria-label=${this.heading&&this.ownHeader?this.heading:e}
-        aria-describedby=${this.bodyDescribes?`modal-body`:e}
+        aria-labelledby=${this.heading&&!this.ownHeader?`modal-title`:s}
+        aria-label=${this.heading&&this.ownHeader?this.heading:s}
+        aria-describedby=${this.bodyDescribes?`modal-body`:s}
         @pointerdown=${this._handleOverlayClick} @cancel=${this._handleEscape} @close=${this._handleDialogClose}>
         <div class="modal-card" part="card" style="width: ${this.width};" @pointerdown=${e=>e.stopPropagation()}>
           <slot name="header" @slotchange=${this._handleHeaderChange}>
-            ${this.heading?s`<h3 id="modal-title" class="modal-title ${this.isDanger?`danger`:``}">${this.heading}</h3>`:``}
+            ${this.heading?n`<h3 id="modal-title" class="modal-title ${this.isDanger?`danger`:``}">${this.heading}</h3>`:``}
           </slot>
           <div class="modal-body" id="modal-body">
             <slot></slot>
@@ -115,7 +115,7 @@ import{_ as e,d as t,f as n,g as r,l as i,u as a,x as o,y as s}from"./lit-Drqu7D
           </div>
         </div>
       </dialog>
-    `}};u([a({type:String})],_.prototype,`heading`,void 0),u([a({type:Boolean})],_.prototype,`isDanger`,void 0),u([a({type:Boolean})],_.prototype,`dismissible`,void 0),u([a({type:String})],_.prototype,`width`,void 0),u([a({type:Boolean})],_.prototype,`bodyDescribes`,void 0),u([i()],_.prototype,`ownHeader`,void 0),_=u([t(`ui-modal`)],_);var v=class extends r{constructor(...e){super(...e),this.heading=`Confirm`,this.message=`Are you sure?`,this.confirmText=`Confirm`,this.cancelText=``,this.isDanger=!1,this.dismissible=!1}static{this.styles=[l,g]}_handleCancel(e){e.stopPropagation(),this.dispatchEvent(new CustomEvent(`cancel`,{bubbles:!0,composed:!0}))}_handleSecondary(e){e.stopPropagation(),this.dispatchEvent(new CustomEvent(`secondary`,{bubbles:!0,composed:!0}))}_handleConfirm(e){e.stopPropagation(),this.dispatchEvent(new CustomEvent(`confirm`,{bubbles:!0,composed:!0}))}render(){return s`
+    `}};u([r({type:String})],_.prototype,`heading`,void 0),u([r({type:Boolean})],_.prototype,`isDanger`,void 0),u([r({type:Boolean})],_.prototype,`dismissible`,void 0),u([r({type:String})],_.prototype,`width`,void 0),u([r({type:Boolean})],_.prototype,`bodyDescribes`,void 0),u([o()],_.prototype,`ownHeader`,void 0),_=u([i(`ui-modal`)],_);var v=class extends t{constructor(...e){super(...e),this.heading=`Confirm`,this.message=`Are you sure?`,this.confirmText=`Confirm`,this.cancelText=``,this.isDanger=!1,this.dismissible=!1}static{this.styles=[l,g]}_handleCancel(e){e.stopPropagation(),this.dispatchEvent(new CustomEvent(`cancel`,{bubbles:!0,composed:!0}))}_handleSecondary(e){e.stopPropagation(),this.dispatchEvent(new CustomEvent(`secondary`,{bubbles:!0,composed:!0}))}_handleConfirm(e){e.stopPropagation(),this.dispatchEvent(new CustomEvent(`confirm`,{bubbles:!0,composed:!0}))}render(){return n`
       <ui-modal 
         .heading=${this.heading}
         .isDanger=${this.isDanger}
@@ -125,9 +125,9 @@ import{_ as e,d as t,f as n,g as r,l as i,u as a,x as o,y as s}from"./lit-Drqu7D
       >
         <slot>${this.message}</slot>
         <alps-button slot="actions" variant="text" @click=${this._handleCancel}>${this.cancelText||this.i18nStore?.t(`general.cancel`)||`Cancel`}</alps-button>
-        ${this.secondaryText?s`<alps-button slot="actions" variant="text" @click=${this._handleSecondary}>${this.secondaryText}</alps-button>`:``}
+        ${this.secondaryText?n`<alps-button slot="actions" variant="text" @click=${this._handleSecondary}>${this.secondaryText}</alps-button>`:``}
         <alps-button slot="actions" variant=${this.isDanger?`danger`:`normal`} @click=${this._handleConfirm}>
           ${this.confirmText}
         </alps-button>
       </ui-modal>
-    `}};u([n({context:c})],v.prototype,`i18nStore`,void 0),u([a({type:String})],v.prototype,`heading`,void 0),u([a({type:String})],v.prototype,`message`,void 0),u([a({type:String})],v.prototype,`confirmText`,void 0),u([a({type:String})],v.prototype,`cancelText`,void 0),u([a({type:String})],v.prototype,`secondaryText`,void 0),u([a({type:Boolean})],v.prototype,`isDanger`,void 0),u([a({type:Boolean})],v.prototype,`dismissible`,void 0),v=u([t(`ui-confirm`)],v);export{h as a,p as i,f as n,m as r,g as t};
+    `}};u([a({context:c})],v.prototype,`i18nStore`,void 0),u([r({type:String})],v.prototype,`heading`,void 0),u([r({type:String})],v.prototype,`message`,void 0),u([r({type:String})],v.prototype,`confirmText`,void 0),u([r({type:String})],v.prototype,`cancelText`,void 0),u([r({type:String})],v.prototype,`secondaryText`,void 0),u([r({type:Boolean})],v.prototype,`isDanger`,void 0),u([r({type:Boolean})],v.prototype,`dismissible`,void 0),v=u([i(`ui-confirm`)],v);export{h as a,p as i,f as n,m as r,g as t};
