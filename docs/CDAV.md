@@ -255,7 +255,7 @@ In Day and Week views, timed events that overlap appear side by side within thei
 
 The **Go to date** button in the Calendar toolbar opens any selected date in Day view. Browser Back returns to the previous view.
 
-**Agenda** lists events and shown tasks for seven days starting at the selected date. Previous and Next move by seven days. Each entry opens the same event or task preview as the grids.
+**Agenda** lists events and shown tasks for seven days starting at the selected date. Previous and Next move by seven days. Each entry opens the same event or task preview as the grids. In Month, select **+N more** to open Agenda at that day and see the events that did not fit.
 
 ### Calendar Search
 Calendar search looks at events from 3 months before to 3 months after today. It includes recurring occurrences throughout that window, independent of the range on screen. It matches titles, descriptions and locations, ignoring case. Without a search, events are read for the requested range, or the current month when none is given.
