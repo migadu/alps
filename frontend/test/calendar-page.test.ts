@@ -68,9 +68,11 @@ describe('CalDAV storage', () => {
     ]);
   });
 
-  it('keeps the storage disclosure out of Calendar when no quota is reported', async () => {
+  it('offers item sizes without showing missing quota figures', async () => {
     const listing = { calendars: reports.calendars.map(({ quota, ...calendar }) => calendar), quota: undefined };
-    expect(await load(listing)).toBeNull();
+    const storage = await load(listing);
+    expect(storage?.querySelector('summary')?.textContent?.trim()).toBe('Calendar storage');
+    expect(storage?.querySelector('dl')).toBeNull();
   });
 });
 
