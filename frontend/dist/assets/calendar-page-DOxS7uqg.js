@@ -1,4 +1,4 @@
-import{S as e,_ as t,a as n,b as r,c as i,d as a,f as o,m as s,p as c,s as l,u,v as d}from"./lit-C1JpwTAY.js";import{Bt as f,Ct as p,Ft as m,Ht as h,It as g,Lt as _,Ot as ee,Rt as v,St as te,Vt as ne,_ as re,_t as ie,at as y,bt as ae,c as oe,ct as se,dt as b,ft as x,gt as S,ht as C,i as w,it as ce,l as T,lt as E,mt as le,ot as D,pt as O,r as ue,rt as de,s as fe,st as pe,u as me,ut as he,v as ge,vt as _e,wt as ve,xt as ye,y as be,yt as xe,zt as Se}from"./index-N5wd9Hme.js";import{a as k,h as Ce,n as A,t as j,x as M}from"./alps-button-H5COMUOI.js";import{_ as we,a as Te,i as Ee,o as De,t as Oe,u as ke,x as Ae}from"./settings-store-CciMZ8-e.js";import{c as N,n as je,o as P}from"./fetch-utils-CaDblP9o.js";import"./task-modal-CI6lRZ_k.js";import{t as Me}from"./ui-confirm-LkXd7w5b.js";import"./alps-input-C633juMT.js";import"./alps-address-input-DvuJuUwp.js";import"./alps-icon-btn-BwmEpHDF.js";import{t as Ne}from"./alps-popup-DYyegJbh.js";var Pe=`application/x-alps-calendar-event`,F,I,Fe=e`
+import{S as e,_ as t,a as n,b as r,c as i,d as a,f as o,m as s,p as c,s as l,u,v as d}from"./lit-C1JpwTAY.js";import{Bt as f,Ct as p,Ft as m,Ht as h,It as g,Lt as _,Ot as ee,Rt as v,St as te,Vt as ne,_ as re,_t as ie,at as y,bt as ae,c as oe,ct as se,dt as b,ft as x,gt as S,ht as C,i as w,it as ce,l as T,lt as E,mt as le,ot as D,pt as O,r as ue,rt as de,s as fe,st as pe,u as me,ut as he,v as ge,vt as _e,wt as ve,xt as ye,y as be,yt as xe,zt as Se}from"./index-DJLtrnKq.js";import{a as k,h as Ce,n as A,t as j,x as M}from"./alps-button-H5COMUOI.js";import{_ as we,a as Te,i as Ee,o as De,t as Oe,u as ke,x as Ae}from"./settings-store-CciMZ8-e.js";import{c as N,n as je,o as P}from"./fetch-utils-CaDblP9o.js";import"./task-modal-DdbyPWg3.js";import{t as Me}from"./ui-confirm-LkXd7w5b.js";import"./alps-input-C633juMT.js";import"./alps-address-input-DvuJuUwp.js";import"./alps-icon-btn-BwmEpHDF.js";import{t as Ne}from"./alps-popup-DYyegJbh.js";var Pe=`application/x-alps-calendar-event`,F,I,Fe=e`
     button[draggable="true"] {
         cursor: grab;
         -webkit-user-select: none;
@@ -2600,14 +2600,14 @@ import{S as e,_ as t,a as n,b as r,c as i,d as a,f as o,m as s,p as c,s as l,u,v
                                                             ${M(`caretDown`)} <span class="item-text">${this.i18nStore?.t(`folderList.moveDown`)}</span>
                                                         </button>
                                                     `:``}
-                                                    ${t.includeInFreeBusy===void 0?``:r`
+                                                    ${!t.readOnly&&t.includeInFreeBusy!==void 0?r`
                                                         <button class="dropdown-item" aria-pressed=${t.includeInFreeBusy}
-                                                            ?disabled=${this.savingCalendarFreeBusy||!!t.readOnly}
+                                                            ?disabled=${this.savingCalendarFreeBusy}
                                                             @click=${e=>this.toggleCalendarFreeBusy(e,t)}>
                                                             ${M(t.includeInFreeBusy?`check`:`minus`)}
                                                             <span class="item-text">${this.i18nStore?.t(`calendar.includeInFreeBusy`)}</span>
                                                         </button>
-                                                    `}
+                                                    `:``}
                                                 </alps-popup>
                                             </div>
                                         </div>
