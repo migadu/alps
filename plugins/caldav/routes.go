@@ -178,6 +178,8 @@ type CalendarData struct {
 	// The components the calendar accepts, as the server states them; none
 	// stated means all. Lets the calendar page leave out a task-only list.
 	Components []string `json:"components,omitempty"`
+	// An omitted value means the server did not confirm support for free/busy.
+	IncludeInFreeBusy *bool `json:"includeInFreeBusy,omitempty"`
 	// ReadOnly reports collections for which the server gives read access only.
 	ReadOnly bool `json:"readOnly,omitempty"`
 }
@@ -608,19 +610,24 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 
-		if len(calendars) > 1 {
+		var properties calendarProperties
+		if len(calendars) > 0 {
 			conn := p.requestConnection(ctx)
 			lock := p.calendarOrderLock(conn)
 			lock.Lock()
-			ranks, _ := readCalendarRanks(ctx.Request.Context(), conn, home)
+			properties, _ = readCalendarProperties(ctx.Request.Context(), conn, home)
 			lock.Unlock()
-			orderListedCalendars(calendars, ranks)
+			orderListedCalendars(calendars, properties.ranks)
 		}
 
 		// An empty home is listed as [], not null, which the page cannot filter.
 		calDatas := []CalendarData{}
 		for _, calendar := range calendars {
-			calDatas = append(calDatas, listedCalendar(calendar))
+			data := listedCalendar(calendar)
+			if value, known := properties.freeBusy[normalizeDAVPath(calendar.Path)]; known {
+				data.IncludeInFreeBusy = &value
+			}
+			calDatas = append(calDatas, data)
 		}
 
 		return ctx.JSON(http.StatusOK, map[string]interface{}{
@@ -631,6 +638,7 @@ func registerRoutes(p *plugin) {
 	})
 
 	p.addRoute(http.MethodPut, "/calendar/calendars/order", p.calendarOrder)
+	p.addRoute(http.MethodPut, "/calendar/calendars/{path}/free-busy", p.updateCalendarFreeBusy)
 
 	p.addRoute(http.MethodPost, "/calendar/calendars", func(ctx *alps.Context) error {
 		var req struct {

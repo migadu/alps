@@ -1,5 +1,6 @@
 export default {
   calendar: {
+    includeInFreeBusy: 'खाली/व्यस्त समय में शामिल करें',
       someCalendarsFailed: "कुछ कैलेंडर पढ़े नहीं जा सके। उनके इवेंट दिखाई नहीं दे रहे हैं।",
       readOnly: 'केवल पढ़ने के लिए',
       notConfigured: "इस खाते के लिए कैलेंडर और कार्य कॉन्फ़िगर नहीं किए गए हैं।",

@@ -1,5 +1,6 @@
 export default {
   calendar: {
+    includeInFreeBusy: 'Uygunluk bilgilerine dahil et',
       someCalendarsFailed: "Bazı takvimler okunamadı. Bu takvimlerin etkinlikleri eksik.",
       readOnly: 'Salt okunur',
       notConfigured: "Bu hesap için takvimler ve görevler yapılandırılmamış.",

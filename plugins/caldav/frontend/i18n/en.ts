@@ -1,5 +1,6 @@
 export default {
     calendar: {
+    includeInFreeBusy: 'Include in free/busy',
       someCalendarsFailed: "Some calendars could not be read. Events from those calendars are missing.",
       readOnly: 'Read-only',
       notConfigured: "Calendars and tasks are not configured for this account.",

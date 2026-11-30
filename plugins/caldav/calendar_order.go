@@ -4,10 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/xml"
-	"errors"
-	"io"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,65 +18,9 @@ import (
 
 var calendarOrderName = xml.Name{Space: "http://apple.com/ns/ical/", Local: "calendar-order"}
 
-const calendarOrderQuery = `<D:propfind xmlns:D="DAV:" xmlns:A="http://apple.com/ns/ical/"><D:prop><A:calendar-order/></D:prop></D:propfind>`
-
-type calendarOrderResponse struct {
-	Href      string `xml:"DAV: href"`
-	Propstats []struct {
-		Status string `xml:"DAV: status"`
-		Prop   struct {
-			Order *string `xml:"http://apple.com/ns/ical/ calendar-order"`
-		} `xml:"DAV: prop"`
-	} `xml:"DAV: propstat"`
-}
-
 func (p *plugin) calendarOrderLock(conn *requestConnection) *sync.Mutex {
 	hash := sha256.Sum256([]byte(conn.cacheKey))
 	return &p.calendarOrderLocks[int(hash[0])%len(p.calendarOrderLocks)]
-}
-
-// go-webdav's calendar listing doesn't request Apple's optional order
-// property. One depth-one query reads it for the whole home.
-func readCalendarRanks(ctx context.Context, conn *requestConnection, home string) (map[string]string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	target := *conn.url
-	target.Path = resolveDAVPath(conn.url, home)
-	req, err := http.NewRequestWithContext(ctx, "PROPFIND", target.String(), strings.NewReader(calendarOrderQuery))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Depth", "1")
-	req.Header.Set("Content-Type", "application/xml; charset=utf-8")
-	resp, err := conn.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusMultiStatus {
-		return nil, errors.New("CalDAV server didn't list calendar order: " + resp.Status)
-	}
-	var listing struct {
-		XMLName   xml.Name                `xml:"DAV: multistatus"`
-		Responses []calendarOrderResponse `xml:"DAV: response"`
-	}
-	if err := xml.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&listing); err != nil {
-		return nil, err
-	}
-	ranks := make(map[string]string)
-	for _, resource := range listing.Responses {
-		href, err := url.Parse(resource.Href)
-		if err != nil || href.Path == "" {
-			continue
-		}
-		for _, propstat := range resource.Propstats {
-			if propstat.Prop.Order != nil && statusLineCode(propstat.Status)/100 == 2 {
-				path := resp.Request.URL.ResolveReference(href).Path
-				ranks[normalizeDAVPath(path)] = *propstat.Prop.Order
-			}
-		}
-	}
-	return ranks, nil
 }
 
 func orderListedCalendars(calendars []caldav.Calendar, ranks map[string]string) {
@@ -151,10 +92,11 @@ func (p *plugin) writeCalendarOrder(ctx context.Context, conn *requestConnection
 	lock.Lock()
 	defer lock.Unlock()
 
-	oldRanks, err := readCalendarRanks(ctx, conn, home)
+	oldProperties, err := readCalendarProperties(ctx, conn, home)
 	if err != nil {
 		return false
 	}
+	oldRanks := oldProperties.ranks
 	client, err := webdav.NewClient(conn.client, conn.url.String())
 	if err != nil {
 		return false
@@ -181,7 +123,8 @@ func (p *plugin) writeCalendarOrder(ctx context.Context, conn *requestConnection
 			break
 		}
 	}
-	finalRanks, err := readCalendarRanks(ctx, conn, home)
+	finalProperties, err := readCalendarProperties(ctx, conn, home)
+	finalRanks := finalProperties.ranks
 	if err == nil {
 		persisted := true
 		for i, calendar := range ordered {

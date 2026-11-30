@@ -1,5 +1,6 @@
 export default {
     calendar: {
+    includeInFreeBusy: 'In Frei/Gebucht einbeziehen',
       someCalendarsFailed: "Einige Kalender konnten nicht gelesen werden. Deren Termine fehlen.",
       readOnly: 'Schreibgeschützt',
       notConfigured: "Kalender und Aufgaben sind für dieses Konto nicht konfiguriert.",

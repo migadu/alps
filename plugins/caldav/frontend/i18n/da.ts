@@ -1,5 +1,6 @@
 export default {
     calendar: {
+    includeInFreeBusy: 'Medtag i ledig/optaget',
       someCalendarsFailed: "Nogle kalendere kunne ikke læses. Deres begivenheder mangler.",
       readOnly: 'Skrivebeskyttet',
       notConfigured: "Kalendere og opgaver er ikke konfigureret for denne konto.",

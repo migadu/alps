@@ -1,5 +1,6 @@
 export default {
   calendar: {
+    includeInFreeBusy: 'التضمين في أوقات التفرّغ والانشغال',
       someCalendarsFailed: "تعذرت قراءة بعض التقويمات. أحداث هذه التقويمات غير معروضة.",
       readOnly: 'للقراءة فقط',
       notConfigured: "لم يتم إعداد التقويمات والمهام لهذا الحساب.",

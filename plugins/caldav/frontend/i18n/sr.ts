@@ -1,5 +1,6 @@
 export default {
     calendar: {
+    includeInFreeBusy: 'Uključi u podatke o dostupnosti',
       someCalendarsFailed: "Neke kalendare nije moguće pročitati. Njihovi događaji nisu prikazani.",
       readOnly: 'Samo za čitanje',
       notConfigured: "Kalendari i zadaci nisu podešeni za ovaj nalog.",

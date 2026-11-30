@@ -1,5 +1,6 @@
 export default {
   calendar: {
+    includeInFreeBusy: '빈 시간/바쁜 시간 정보에 포함',
       someCalendarsFailed: "일부 캘린더를 읽지 못했습니다. 해당 일정이 표시되지 않습니다.",
       readOnly: '읽기 전용',
       notConfigured: "이 계정에는 캘린더와 작업이 설정되어 있지 않습니다.",

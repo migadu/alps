@@ -1,5 +1,6 @@
 export default {
   calendar: {
+    includeInFreeBusy: 'Sertakan dalam informasi bebas/sibuk',
       someCalendarsFailed: "Beberapa kalender tidak dapat dibaca. Acaranya tidak ditampilkan.",
       readOnly: 'Hanya baca',
       notConfigured: "Kalender dan tugas belum dikonfigurasi untuk akun ini.",
