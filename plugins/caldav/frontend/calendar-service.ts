@@ -99,6 +99,7 @@ export interface EventData {
     otherReminders?: boolean;
     /** Stated by the server from the event's own DTSTART; see isAllDayEvent. */
     allDay?: boolean;
+    floating?: boolean;
     /** The version the event was read at. Sent back with an edit, which the
      * server refuses (412) if the event was saved elsewhere since. */
     etag?: string;
@@ -348,6 +349,11 @@ class CalendarService {
                 params.append('search_start', searchWindow.start.toISOString());
                 params.append('search_end', searchWindow.end.toISOString());
             }
+        }
+        const wallRange = query ? searchWindow : { start, end };
+        if (wallRange) {
+            params.append('wall_start', `${localDateKey(wallRange.start)}T00:00:00`);
+            params.append('wall_end', `${localDateKey(wallRange.end)}T00:00:00`);
         }
         const response = await fetchWithTimeout(`/calendar/events?${params.toString()}`);
         if (!response.ok) {

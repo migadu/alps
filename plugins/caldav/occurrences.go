@@ -16,6 +16,7 @@ import (
 
 const (
 	eventWallTime = "20060102T150405"
+	wireWallTime  = "2006-01-02T15:04:05"
 	maxRuleSteps  = 250_000
 )
 
@@ -33,12 +34,24 @@ type eventOverride struct {
 }
 
 // occurrenceKey is the original slot within a calendar object. It stays the
-// same if this occurrence is moved. DATE values identify a day on its own.
-func occurrenceKey(start time.Time, allDay bool) string {
+// same if this occurrence is moved. DATE and floating values have no offset.
+func occurrenceKey(start time.Time, allDay, floating bool) string {
 	if allDay {
 		return start.Format(time.DateOnly)
 	}
-	return start.UTC().Format(time.RFC3339)
+	return eventTimeString(start, floating)
+}
+
+func floatingTime(property *ical.Prop) bool {
+	return property != nil && property.Params.Get(ical.ParamTimezoneID) == "" &&
+		len(strings.TrimSpace(property.Value)) == len(eventWallTime)
+}
+
+func eventTimeString(value time.Time, floating bool) string {
+	if floating {
+		return value.Format(wireWallTime)
+	}
+	return value.UTC().Format(time.RFC3339)
 }
 
 func isRecurringEvent(cal *ical.Calendar, master *ical.Component) bool {
@@ -55,6 +68,7 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 	}
 	event := ical.Event{Component: master}
 	allDay := eventIsAllDay(&event)
+	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
 	length := baseEnd.Sub(baseStart)
 	overrides, err := eventOverrides(cal, allDay)
 	if err != nil {
@@ -80,7 +94,7 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 	slots := make(map[string]eventOccurrence)
 	if master.Props.Get(ical.PropRecurrenceID) == nil {
 		add := func(start, end time.Time) {
-			occ := eventOccurrence{item: master, key: occurrenceKey(start, allDay), start: start, end: end}
+			occ := eventOccurrence{item: master, key: occurrenceKey(start, allDay, floating), start: start, end: end}
 			// Each range takes effect at its original slot, through the
 			// next range's slot. A detached instance is applied below.
 			if n, _ := slices.BinarySearchFunc(ranges, start, func(o eventOverride, t time.Time) int {
@@ -122,7 +136,7 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 				if err != nil {
 					return nil, fmt.Errorf("EXDATE: %w", err)
 				}
-				delete(slots, occurrenceKey(when, allDay))
+				delete(slots, occurrenceKey(when, allDay, floating))
 			}
 		}
 	}
@@ -154,7 +168,7 @@ func eventOverrides(cal *ical.Calendar, allDay bool) ([]eventOverride, error) {
 		if err != nil {
 			return nil, fmt.Errorf("RECURRENCE-ID: %w", err)
 		}
-		key := occurrenceKey(original, isDate || allDay)
+		key := occurrenceKey(original, isDate || allDay, floatingTime(id))
 		status, _ := item.Props.Text(ical.PropStatus)
 		start, end, _, ok := itemTimes(cal, item.Component)
 		cancelled := strings.EqualFold(status, "CANCELLED")

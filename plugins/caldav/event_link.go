@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/emersion/go-ical"
 	"github.com/migadu/alps"
@@ -105,8 +104,8 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 		}
 		result.Event = listedEvent(co, occurrence.item, *calendar, acct, isEnded)
 		result.Event.RecurrenceID = occurrence.key
-		result.Event.Start = occurrence.start.UTC().Format(time.RFC3339)
-		result.Event.End = occurrence.end.UTC().Format(time.RFC3339)
+		result.Event.Start = eventTimeString(occurrence.start, result.Event.Floating)
+		result.Event.End = eventTimeString(occurrence.end, result.Event.Floating)
 		result.Event.RRule = ""
 		writable := !result.Event.ReadOnly && davsave.Strong(co.ETag)
 		if writable && personalSeries(co.Data) != nil {

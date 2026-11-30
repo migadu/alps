@@ -236,6 +236,7 @@ type EventData struct {
 	Location     string `json:"location,omitempty"`
 	RRule        string `json:"rrule,omitempty"`
 	AllDay       bool   `json:"allDay"`
+	Floating     bool   `json:"floating,omitempty"`
 	// The editor gets a model only when it can express the whole RRULE.
 	Repeat     *repeatRule `json:"repeat,omitempty"`
 	RepeatZone string      `json:"repeatZone,omitempty"`
@@ -243,7 +244,7 @@ type EventData struct {
 	UTCRepeat bool `json:"utcRepeat,omitempty"`
 	// EventState is VEVENT STATUS. Status below is the attendee's PARTSTAT.
 	EventState string `json:"eventState,omitempty"`
-	// RecurrenceID is the occurrence's original date or instant in the
+	// RecurrenceID is the occurrence's original date, floating time, or instant in the
 	// resource named by Path, even when it has since been moved.
 	RecurrenceID string `json:"recurrenceId,omitempty"`
 	// Only a versioned, standalone series can be edited one occurrence at a time.
@@ -364,6 +365,7 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 	// zone the Windows way, which DateTimeStart cannot read, and it came out
 	// as the year 1.
 	start, end, _, _ := itemTimes(co.Data, event.Component)
+	floating := floatingTime(event.Props.Get(ical.PropDateTimeStart))
 	reminders, otherReminders := remindersOf(item)
 	repeat, _ := readRepeatRule(co.Data, item)
 
@@ -378,9 +380,10 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 		Repeat:         repeat,
 		RepeatZone:     repeatRuleZone(item.Props.Get(ical.PropDateTimeStart)),
 		AllDay:         eventIsAllDay(&event),
+		Floating:       floating,
 		EventState:     eventState,
-		Start:          start.UTC().Format(time.RFC3339),
-		End:            end.UTC().Format(time.RFC3339),
+		Start:          eventTimeString(start, floating),
+		End:            eventTimeString(end, floating),
 		Path:           co.Path,
 		CalendarPath:   "", // populated later
 		ETag:           co.ETag,
@@ -517,6 +520,15 @@ func setEventTime(cal *ical.Calendar, props ical.Props, name string, instant tim
 	if zoneSource != nil {
 		tzid = zoneSource.Params.Get(ical.ParamTimezoneID)
 	}
+	if floatingTime(zoneSource) {
+		prop := ical.NewProp(name)
+		if stored != nil {
+			*prop = *stored
+		}
+		prop.Value = instant.Format(eventWallTime)
+		props.Set(prop)
+		return nil
+	}
 	if tzid == "" {
 		props.SetDateTime(name, instant.UTC())
 		return nil
@@ -550,11 +562,15 @@ func eventEditorTimes(req eventRequest) (time.Time, time.Time, error) {
 	if req.TimeZone != "" {
 		return newRepeatTimes(req)
 	}
-	start, err := time.Parse(time.RFC3339, req.Start)
+	layout := time.RFC3339
+	if req.Floating {
+		layout = wireWallTime
+	}
+	start, err := time.Parse(layout, req.Start)
 	if err != nil {
 		return time.Time{}, time.Time{}, alps.NewHTTPError(http.StatusBadRequest, "invalid start date format")
 	}
-	end, err := time.Parse(time.RFC3339, req.End)
+	end, err := time.Parse(layout, req.End)
 	if err != nil {
 		return time.Time{}, time.Time{}, alps.NewHTTPError(http.StatusBadRequest, "invalid end date format")
 	}
@@ -978,13 +994,36 @@ func registerRoutes(p *plugin) {
 			}
 		}
 
+		wallStart, wallEnd := start, end
+		reportStart, reportEnd := start, end
+		wallFirst, wallLast := ctx.QueryParam("wall_start"), ctx.QueryParam("wall_end")
+		hasWallBounds := wallFirst != "" || wallLast != ""
+		if hasWallBounds {
+			var firstErr, lastErr error
+			wallStart, firstErr = time.Parse(wireWallTime, wallFirst)
+			wallEnd, lastErr = time.Parse(wireWallTime, wallLast)
+			if firstErr != nil || lastErr != nil || !wallEnd.After(wallStart) ||
+				wallStart.Sub(start).Abs() > 24*time.Hour || wallEnd.Sub(end).Abs() > 24*time.Hour {
+				return alps.NewHTTPError(http.StatusBadRequest, "invalid calendar wall-clock bounds")
+			}
+			// A server may use its collection's zone to match floating times.
+			// Fetch that overlap, then clip objects to the requested local window.
+			reportStart = wallStart.Add(-14 * time.Hour)
+			reportEnd = wallEnd.Add(12 * time.Hour)
+			if start.Before(reportStart) {
+				reportStart = start
+			}
+			if end.After(reportEnd) {
+				reportEnd = end
+			}
+		}
 		poll := p.reports.begin(p.requestConnection(ctx).cacheKey)
 		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
 		p.reports.observe(poll, calendars)
-		filter := calendarReportFilter{component: ical.CompEvent, start: start, end: end}
+		filter := calendarReportFilter{component: ical.CompEvent, start: reportStart, end: reportEnd}
 
 		var events []EventData
 		series := make(map[string]EventData)
@@ -1011,14 +1050,25 @@ func registerRoutes(p *plugin) {
 				}
 				isEnded := ended(co.Data, listedAt)
 				event := listedEvent(&co, master, calendar, acct, isEnded)
-				if !wantInstances || !isRecurringEvent(co.Data, master) {
+				from, until := start, end
+				if event.Floating || event.AllDay {
+					from, until = wallStart, wallEnd
+				}
+				recurring := isRecurringEvent(co.Data, master)
+				if !wantInstances || !recurring {
+					if hasWallBounds && !recurring {
+						first, last, _, ok := itemTimes(co.Data, master)
+						if !ok || !eventOverlaps(first, last, from, until) {
+							continue
+						}
+					}
 					if eventMatches(event, qLower) {
 						events = append(events, event)
 					}
 					continue
 				}
 
-				instances, err := occurrences(ctx.Request.Context(), co.Data, master, start, end)
+				instances, err := occurrences(ctx.Request.Context(), co.Data, master, from, until)
 				if err != nil {
 					incomplete = true
 					ctx.Logger().Printf("caldav: failed to expand recurring event %q: %v", co.Path, err)
@@ -1043,8 +1093,8 @@ func registerRoutes(p *plugin) {
 						visible.CanEditFollowing = detached == nil || rangeAnchor
 					}
 					visible.CanRespondOccurrence = canRespondOccurrence && visible.Role == "attendee"
-					visible.Start = instance.start.UTC().Format(time.RFC3339)
-					visible.End = instance.end.UTC().Format(time.RFC3339)
+					visible.Start = eventTimeString(instance.start, visible.Floating)
+					visible.End = eventTimeString(instance.end, visible.Floating)
 					visible.RRule = ""
 					visible.Repeat = nil
 					visible.RepeatZone = ""
@@ -1111,8 +1161,8 @@ func registerRoutes(p *plugin) {
 			}
 			event := listedEvent(co, occurrence.item, calendar, acct, isEnded)
 			event.RecurrenceID = occurrence.key
-			event.Start = occurrence.start.UTC().Format(time.RFC3339)
-			event.End = occurrence.end.UTC().Format(time.RFC3339)
+			event.Start = eventTimeString(occurrence.start, event.Floating)
+			event.End = eventTimeString(occurrence.end, event.Floating)
 			event.RRule = ""
 			return ctx.JSON(http.StatusOK, event)
 		}
@@ -1207,6 +1257,7 @@ func registerRoutes(p *plugin) {
 			event = ical.NewEvent()
 		}
 
+		req.Floating = !req.AllDay && floatingTime(event.Props.Get(ical.PropDateTimeStart))
 		start, end, err := eventEditorTimes(req)
 		if err != nil {
 			return err

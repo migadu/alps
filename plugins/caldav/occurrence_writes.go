@@ -19,10 +19,9 @@ import (
 var errOccurrenceUnsupported = alps.NewHTTPError(http.StatusConflict, "this series does not support editing individual occurrences")
 
 // seriesForOccurrences returns a master that can identify individual writable
-// occurrences. Floating times have no listing-zone instant. When
-// allowRangeEdits is false (used for meeting RSVPs), non-cancelled
-// THISANDFUTURE ranges are excluded so replies only detach or edit a single
-// slot.
+// occurrences. When allowRangeEdits is false (used for meeting RSVPs),
+// non-cancelled THISANDFUTURE ranges are excluded so replies only detach or
+// edit a single slot.
 func seriesForOccurrences(cal *ical.Calendar, allowRangeEdits bool) *ical.Component {
 	master := itip.Master(cal)
 	if master == nil || master.Name != ical.CompEvent ||
@@ -51,7 +50,7 @@ func seriesForOccurrences(cal *ical.Calendar, allowRangeEdits bool) *ical.Compon
 		if err != nil {
 			return nil
 		}
-		if !date && !strings.HasSuffix(start.Value, "Z") {
+		if !date && !strings.HasSuffix(start.Value, "Z") && !floatingTime(start) {
 			tzid := start.Params.Get(ical.ParamTimezoneID)
 			if _, ok := itip.ZonedTime(cal, at, tzid); !ok || tzid == "" {
 				return nil
@@ -87,7 +86,7 @@ func overrideAt(cal *ical.Calendar, item *ical.Component, key string) *ical.Prop
 	id := item.Props.Get(ical.PropRecurrenceID)
 	if id != nil {
 		when, isDate, err := itip.Time(cal, id)
-		if err == nil && occurrenceKey(when, isDate) == key {
+		if err == nil && occurrenceKey(when, isDate, floatingTime(id)) == key {
 			return id
 		}
 	}
@@ -128,12 +127,16 @@ func eventOccurrenceAt(ctx context.Context, cal *ical.Calendar, master *ical.Com
 	var noTime time.Time
 	event := ical.Event{Component: master}
 	allDay := eventIsAllDay(&event)
+	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
 	layout := time.RFC3339
-	if allDay {
+	switch {
+	case allDay:
 		layout = time.DateOnly
+	case floating:
+		layout = wireWallTime
 	}
 	slot, err := time.Parse(layout, key)
-	if err != nil || occurrenceKey(slot, allDay) != key {
+	if err != nil || occurrenceKey(slot, allDay, floating) != key {
 		return none, noTime, alps.NewHTTPError(http.StatusBadRequest, "invalid original occurrence date or time")
 	}
 
@@ -192,6 +195,8 @@ func recurrenceProperty(cal *ical.Calendar, start *ical.Prop, slot time.Time) (*
 	id := ical.NewProp(ical.PropRecurrenceID)
 	if date {
 		id.SetDate(slot)
+	} else if floatingTime(start) {
+		id.Value = slot.Format(eventWallTime)
 	} else if tzid := start.Params.Get(ical.ParamTimezoneID); tzid != "" {
 		local, ok := itip.ZonedTime(cal, slot, tzid)
 		if !ok {
@@ -223,11 +228,12 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 	if len(req.Attendees) != 0 || req.RRule != "" || req.RepeatDraft != nil {
 		return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change the guests or repeat rule")
 	}
-	start, end, err := eventEditorTimes(req)
+	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, personalSeries(co.Data), req.ETag, req.RecurrenceID)
 	if err != nil {
 		return err
 	}
-	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, personalSeries(co.Data), req.ETag, req.RecurrenceID)
+	req.Floating = !req.AllDay && floatingTime(selected.item.Props.Get(ical.PropDateTimeStart))
+	start, end, err := eventEditorTimes(req)
 	if err != nil {
 		return err
 	}

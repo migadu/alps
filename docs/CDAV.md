@@ -287,6 +287,8 @@ ALPS expands recurring events in their original time zones, including time zones
 
 **Edit this and following occurrences** changes details or shifts the selected and later occurrences of a personal series, preserving separate exceptions, later range changes, and the original repeat rule. It is available on ordinary occurrences and on the first occurrence in an existing range. That first occurrence is edited or deleted with its range.
 
+Imported appointments stored as floating times keep their local hour in Calendar. Editing or deleting an occurrence uses its original floating date and time, and a save keeps that format in CalDAV. Use a time zone on an appointment that needs to represent the same instant for everyone. [RFC 5545 date-time](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.3.5)
+
 The event editor can set a daily, weekly, monthly, or yearly repeat interval, select days for weekly repeats, and end a series after a count or an inclusive date. Select the series start day when choosing specific weekdays. Intervals and counts range from 1 to 9,999. For timed events, the controls use the stored recurrence time zone. A rule outside these controls opens as **Custom** and retains its original iCalendar rule on unrelated edits.
 
 New timed series default to the browser's named time zone and offer UTC as a choice. The start and end fields are interpreted in that zone. ALPS stores the matching iCalendar time zone definition with a local-time series, so a 09:00 event stays at 09:00 in its zone through clock changes. On creation, ALPS asks the user to choose another time when the start or end falls in an hour that is skipped or repeated. All-day series use dates, and changes to an existing event keep its stored time representation.

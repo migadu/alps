@@ -272,6 +272,11 @@ export class CalendarEventModal extends LitElement {
                     // otherwise open ending the day before it starts.
                     if (this.endDate < this.startDate) this.endDate = this.startDate;
                     this.endTime = '00:00';
+                } else if (this.event.floating) {
+                    this.startDate = this.event.start.slice(0, 10);
+                    this.startTime = this.event.start.slice(11, 16);
+                    this.endDate = this.event.end.slice(0, 10);
+                    this.endTime = this.event.end.slice(11, 16);
                 } else {
                     const start = new Date(this.event.start);
                     this.startDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
@@ -335,6 +340,13 @@ export class CalendarEventModal extends LitElement {
             const endD = new Date(`${this.endDate}T00:00:00.000Z`);
             endD.setUTCDate(endD.getUTCDate() + 1);
             return { start: `${this.startDate}T00:00:00.000Z`, end: endD.toISOString() };
+        }
+        if (this.event?.floating) {
+            const { start, end } = this.wallTimes();
+            return {
+                start: this.event.start.slice(0, 16) === start ? this.event.start : `${start}:00`,
+                end: this.event.end.slice(0, 16) === end ? this.event.end : `${end}:00`,
+            };
         }
         return {
             start: new Date(`${this.startDate}T${this.startTime || '00:00'}`).toISOString(),
@@ -417,7 +429,7 @@ export class CalendarEventModal extends LitElement {
     /** Whether the form ends before it starts, which no event can. */
     private endsBeforeStart(): boolean {
         if (this.isAllDay) return this.endDate < this.startDate;
-        if (this.newTimedRepeat) {
+        if (this.newTimedRepeat || this.event?.floating) {
             const { start, end } = this.wallTimes();
             return end < start;
         }
