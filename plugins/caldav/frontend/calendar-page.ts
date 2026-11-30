@@ -41,6 +41,7 @@ import { popupStyles } from '../../../frontend/src/components/alps-popup';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
 type ViewMode = 'day' | 'week' | 'month' | 'year';
+type EditableCalendarProperty = 'description' | 'color';
 
 const SIDEBAR_WIDTH_DEFAULT = 250;
 const SIDEBAR_WIDTH_MAX = 500;
@@ -129,7 +130,7 @@ export class CalendarPage extends LitElement {
      * failure, which says nothing about that view, is not reported. Leaving
      * the page counts too (disconnectedCallback). */
     private fetchSeq = 0;
-    @state() private promptMode: 'add' | 'rename' | 'description' | null = null;
+    @state() private promptMode: 'add' | 'rename' | EditableCalendarProperty | null = null;
     @state() private promptTarget: CalendarData | null = null;
     @state() private calendarToDelete: any = null;
     @state() private eventToDelete: any = null;
@@ -890,32 +891,32 @@ export class CalendarPage extends LitElement {
         this.promptOpen = true;
     }
 
-    private handleEditCalendarDescription(calendar: CalendarData) {
+    private handleEditCalendarProperty(calendar: CalendarData, property: EditableCalendarProperty) {
         this.promptFields = [{
-            id: 'description',
-            label: this.i18nStore?.t('calendar.description'),
-            value: calendar.description,
+            id: property,
+            label: this.i18nStore?.t(`calendar.${property}`),
+            value: calendar[property],
             autofocus: true,
-            multiline: true,
+            ...(property === 'color' ? { type: 'color' } : { multiline: true }),
         }];
-        this.promptMode = 'description';
+        this.promptMode = property;
         this.promptTarget = calendar;
         this.promptErrors = {};
         this.promptOpen = true;
     }
 
-    private async saveCalendarDescription(calendar: CalendarData, description: string) {
-        if (description === calendar.description) {
+    private async saveCalendarProperty(calendar: CalendarData, property: EditableCalendarProperty, value: string) {
+        if (property === 'description' && value === calendar.description) {
             this.promptOpen = false;
             return;
         }
         this.promptBusy = true;
         try {
-            await calendarService.updateCalendarDescription(calendar.path, description);
+            await calendarService.updateCalendar(calendar.path, { [property]: value });
             this.promptOpen = false;
             await this.fetchData();
         } catch {
-            this.promptErrors = { description: this.i18nStore?.t('calendar.saveCalendarFailed') ?? '' };
+            this.promptErrors = { [property]: this.i18nStore?.t('calendar.saveCalendarFailed') ?? '' };
         } finally {
             this.promptBusy = false;
         }
@@ -1090,8 +1091,8 @@ export class CalendarPage extends LitElement {
     }
 
     private async handlePromptSubmit(e: CustomEvent) {
-        if (this.promptMode === 'description' && this.promptTarget) {
-            await this.saveCalendarDescription(this.promptTarget, e.detail.description);
+        if ((this.promptMode === 'description' || this.promptMode === 'color') && this.promptTarget) {
+            await this.saveCalendarProperty(this.promptTarget, this.promptMode, e.detail[this.promptMode]);
             return;
         }
         this.promptOpen = false;
@@ -1126,7 +1127,7 @@ export class CalendarPage extends LitElement {
         const deleteHeading = deleteTarget?.task ? 'tasks.deleteTask' : deletingSeries ? 'calendar.deleteSeries' : 'calendar.deleteEvent';
         const monthName = this.i18nStore?.t(`calendar.months.${this.currentDate.getMonth()}`);
         const promptHeading = this.promptMode === 'add' ? 'calendar.addCalendar'
-            : this.promptMode === 'rename' ? 'calendar.renameCalendar' : 'calendar.description';
+            : this.promptMode === 'rename' ? 'calendar.renameCalendar' : `calendar.${this.promptMode}`;
         const year = this.currentDate.getFullYear();
         let title = '';
         if (this.searchQuery) {
@@ -1248,9 +1249,16 @@ export class CalendarPage extends LitElement {
                                                     <button class="dropdown-item" @click=${(e: Event) => {
                                                         const popup = (e.currentTarget as HTMLElement).closest('alps-popup') as any;
                                                         popup?.close();
-                                                        this.handleEditCalendarDescription(c);
+                                                        this.handleEditCalendarProperty(c, 'description');
                                                     }}>
                                                         ${renderIcon('fileText')} <span class="item-text">${this.i18nStore?.t('calendar.description')}</span>
+                                                    </button>
+                                                    <button type="button" class="dropdown-item" @click=${(e: Event) => {
+                                                        const popup = (e.currentTarget as HTMLElement).closest('alps-popup') as any;
+                                                        popup?.close();
+                                                        this.handleEditCalendarProperty(c, 'color');
+                                                    }}>
+                                                        ${renderIcon('palette')} <span class="item-text">${this.i18nStore?.t('calendar.color')}</span>
                                                     </button>
                                                     ${this.calendars.length > 1 && !isDefaultCalendarPath(c.path) ? html`
                                                         <button class="dropdown-item text-danger" @click=${(e: Event) => {

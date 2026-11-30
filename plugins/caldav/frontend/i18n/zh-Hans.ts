@@ -25,6 +25,7 @@ export default {
         previousMonth: '上个月',
         nextMonth: '下个月',
         renameCalendar: '重命名日历',
+        color: '颜色',
         deleteCalendar: '删除日历',
         deleteCalendarConfirm: '确定要删除日历 “{name}” 吗？',
         calendarName: '日历名称',

@@ -75,6 +75,7 @@ export default {
     previousMonth: 'Bulan sebelumnya',
     nextMonth: 'Bulan berikutnya',
     renameCalendar: 'Ubah Nama Kalender',
+    color: 'Warna',
     deleteCalendar: 'Hapus Kalender',
     deleteCalendarConfirm: 'Yakin ingin menghapus kalender "{name}"?',
     calendarName: 'Nama Kalender',

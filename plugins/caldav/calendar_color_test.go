@@ -92,3 +92,10 @@ func TestCalendarColorUpdateSendsOnlyTheColorProperty(t *testing.T) {
 		t.Fatalf("patches = %+v, want a single color property of %+v", patches, want)
 	}
 }
+
+func TestReadOnlyCalendarColorCannotBeChanged(t *testing.T) {
+	h := newHarness(t)
+	h.dav.calendars = []caldav.Calendar{{Path: testCalendar, Name: "Work", ReadOnly: true}}
+	path := "/calendar/calendars/" + pathParam(testCalendar)
+	h.expect(h.do(http.MethodPatch, path, map[string]string{"color": "#123ABC"}), http.StatusForbidden)
+}

@@ -258,8 +258,9 @@ export class UIPrompt extends LitElement {
                   autocomplete=${f.autocomplete || ''}
                   .value=${this.values[f.id] || ''}
                   ?autofocus=${f.autofocus}
+                  ?disabled=${this.busy && f.type === 'color'}
                   @input=${(e: Event) => this._handleInput(e, f.id)}
-                  @keydown=${this._handleKeyDown}
+                  @keydown=${f.type === 'color' ? undefined : this._handleKeyDown}
                 ></alps-input>
               `}
               ${this.fieldErrors[f.id] ? html`<div id=${`${f.id}-error`} class="field-error" role="alert">${this.fieldErrors[f.id]}</div>` : ''}

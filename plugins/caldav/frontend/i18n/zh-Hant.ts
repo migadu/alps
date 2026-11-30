@@ -75,6 +75,7 @@ export default {
     previousMonth: '上個月',
     nextMonth: '下個月',
     renameCalendar: '重新命名行事曆',
+    color: '顏色',
     deleteCalendar: '刪除行事曆',
     deleteCalendarConfirm: '確定要刪除行事曆「{name}」嗎？',
     calendarName: '行事曆名稱',

@@ -75,6 +75,7 @@ export default {
     previousMonth: 'الشهر السابق',
     nextMonth: 'الشهر التالي',
     renameCalendar: 'إعادة تسمية التقويم',
+    color: 'اللون',
     deleteCalendar: 'حذف التقويم',
     deleteCalendarConfirm: 'هل أنت متأكد من حذف التقويم «{name}»؟',
     calendarName: 'اسم التقويم',
