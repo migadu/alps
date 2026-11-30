@@ -20,7 +20,8 @@ test.afterEach(async () => {
 
 /** The sidebar's row for the calendar named `name`. */
 function calendarRow(page: Page, name: string): Locator {
-  return page.locator("calendar-page .calendars-list .calendar-item:not(.tasks-toggle)", { hasText: name });
+  return page.locator("calendar-page .calendars-list .calendar-item:not(.tasks-toggle)")
+    .filter({ has: page.getByRole("checkbox", { name, exact: true }) });
 }
 
 /** Opens a calendar's menu in the sidebar and picks `entry` from it. */
@@ -236,8 +237,9 @@ test("an imported meeting link can be opened and edited", async ({ page }) => {
   const preview = page.locator("calendar-month-view calendar-event-preview").filter({ visible: true });
   await expect(preview.getByRole("link", { name: "Join meeting" })).toHaveAttribute("href", original);
   await expect(preview.getByRole("link", { name: "Open event link", exact: true })).toHaveAttribute("href", /[?&]eventPath=/);
-  await expect(preview.getByRole("link", { name: "Event link" })).toHaveCount(1);
-  await expect(preview.getByRole("link", { name: "Event link" })).toHaveAttribute("href", details);
+  const eventLink = preview.getByRole("link", { name: "Event link", exact: true });
+  await expect(eventLink).toHaveCount(1);
+  await expect(eventLink).toHaveAttribute("href", details);
   await preview.locator("alps-icon-btn.edit-btn").click();
 
   const modal = page.locator("calendar-page calendar-event-modal");
