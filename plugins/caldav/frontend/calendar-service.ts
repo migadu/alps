@@ -175,6 +175,9 @@ export interface SeriesZonePreview {
     after: SeriesZoneOccurrence[];
 }
 
+export type EventEditField = 'summary' | 'description' | 'location' | 'conferenceLink' | 'classification' | 'reminders' | 'time' | 'rrule' | 'attendees';
+
+export type EventResolution = Partial<EventInput> & { etag: string; resolveFields: EventEditField[] };
 
 export interface CalendarListing {
     calendars: CalendarData[];
@@ -409,7 +412,14 @@ class CalendarService {
         return response.json();
     }
 
-    async updateEvent(path: string, event: EventInput): Promise<SavedEvent> {
+    async fetchEvent(path: string, recurrenceId?: string): Promise<EventData> {
+        const params = recurrenceId ? `?${new URLSearchParams({ recurrenceId })}` : '';
+        const response = await fetchWithTimeout(`/calendar/events/${encodePathParam(path)}${params}`, { cache: 'no-store' });
+        if (!response.ok) throw new HttpStatusError(response.status, 'Failed to read the event');
+        return response.json();
+    }
+
+    async updateEvent(path: string, event: EventInput | EventResolution): Promise<SavedEvent> {
         const encodedPath = encodePathParam(path);
         const response = await fetchWithTimeout(`/calendar/events/${encodedPath}/edit`, {
             method: 'POST',

@@ -2,6 +2,7 @@ package alpscaldav
 
 import (
 	"net/http"
+	"net/url"
 	"sync"
 	"testing"
 
@@ -167,4 +168,49 @@ func TestEventConflictRecoveryReadsReadOnlyEvent(t *testing.T) {
 		t.Fatalf("read-only GET event returned %+v, want ReadOnly=true", latest)
 	}
 	h.expect(h.do(http.MethodGet, "/calendar/events/"+pathParam("/other/cal/x.ics"), nil), http.StatusForbidden)
+}
+
+func TestOccurrenceConflictRecoveryUsesTheOriginalSlot(t *testing.T) {
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "class.ics"
+	h.dav.save(path, parseICS(t, `BEGIN:VCALENDAR
+PRODID:-//phone//EN
+VERSION:2.0
+BEGIN:VEVENT
+UID:class
+SUMMARY:Class
+LOCATION:Room B
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20260914
+DTEND;VALUE=DATE:20260916
+RRULE:FREQ=WEEKLY
+END:VEVENT
+END:VCALENDAR
+`))
+	apiPath := "/calendar/events/" + pathParam(path)
+	key := "2026-09-21"
+	r := h.do(http.MethodGet, apiPath+"?recurrenceId="+url.QueryEscape(key), nil)
+	h.expect(r, http.StatusOK)
+	var reviewed EventData
+	h.decode(r, &reviewed)
+	if reviewed.RecurrenceID != key || reviewed.Start != "2026-09-21T00:00:00Z" || reviewed.End != "2026-09-23T00:00:00Z" {
+		t.Fatalf("reviewed the wrong occurrence: %+v", reviewed)
+	}
+
+	draft := map[string]any{"summary": "Revised class", "etag": reviewed.ETag, "recurrenceId": key, "resolveFields": []string{"summary"}}
+	h.expect(h.do(http.MethodPost, apiPath+"/edit", draft), http.StatusOK)
+	stored := h.dav.get(t, path)
+	items := stored.Data.Events()
+	if len(items) != 2 || valueIn(items[0].Component, ical.PropSummary) != "Class" {
+		t.Fatalf("a reviewed occurrence edit changed its series: %+v", items)
+	}
+	override := items[1].Component
+	if valueIn(override, ical.PropRecurrenceID) != "20260921" ||
+		valueIn(override, ical.PropDateTimeStart) != "20260921" ||
+		valueIn(override, ical.PropDateTimeEnd) != "20260923" ||
+		valueIn(override, ical.PropSummary) != "Revised class" ||
+		valueIn(override, ical.PropLocation) != "Room B" {
+		t.Fatalf("review changed the occurrence's identity, times or location: %+v", override.Props)
+	}
 }

@@ -58,18 +58,12 @@ func requireCalendarPath(raw string, calendars []caldav.Calendar) (string, error
 	return "", alps.NewHTTPError(http.StatusForbidden, "path is not one of your calendars")
 }
 
-// requireCalendarObjectPath checks that a write names an object inside one of
-// the user's writable calendars.
-//
-// Same reasoning as carddav's requireObjectPath: the "delete one event" route
-// also reached a DELETE, so an unconstrained path turned it into "delete the
-// whole calendar". The collection itself is rejected — deleting a calendar is
-// what the route above is for, and it has its own rules.
-func requireCalendarObjectPath(raw string, calendars []caldav.Calendar) (string, error) {
+// requireReadableCalendarObjectPath checks that a read names an object inside
+// one of the user's calendars (including read-only ones).
+func requireReadableCalendarObjectPath(raw string, calendars []caldav.Calendar) (string, error) {
 	if raw == "" {
 		return "", alps.NewHTTPError(http.StatusBadRequest, "missing object path")
 	}
-	// As in requireCalendarPath: with no calendar, every path is outside them.
 	if len(calendars) == 0 {
 		return "", alps.NewHTTPError(http.StatusForbidden, "path is outside your calendars")
 	}
@@ -78,6 +72,27 @@ func requireCalendarObjectPath(raw string, calendars []caldav.Calendar) (string,
 	for _, cal := range calendars {
 		base := normalizeDAVPath(cal.Path) + "/"
 		// `cleaned+"/" == base` is the collection itself; strictly inside only.
+		if strings.HasPrefix(cleaned+"/", base) && cleaned+"/" != base {
+			return cleaned, nil
+		}
+	}
+	return "", alps.NewHTTPError(http.StatusForbidden, "path is outside your calendars")
+}
+
+// requireCalendarObjectPath checks that a write names an object inside one of
+// the user's writable calendars.
+//
+// Same reasoning as carddav's requireObjectPath: the "delete one event" route
+// also reached a DELETE, so an unconstrained path turned it into "delete the
+// whole calendar". The collection itself is rejected — deleting a calendar is
+// what the route above is for, and it has its own rules.
+func requireCalendarObjectPath(raw string, calendars []caldav.Calendar) (string, error) {
+	cleaned, err := requireReadableCalendarObjectPath(raw, calendars)
+	if err != nil {
+		return "", err
+	}
+	for _, cal := range calendars {
+		base := normalizeDAVPath(cal.Path) + "/"
 		if strings.HasPrefix(cleaned+"/", base) && cleaned+"/" != base {
 			if cal.ReadOnly {
 				return "", errCalendarReadOnly

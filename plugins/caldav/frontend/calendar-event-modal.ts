@@ -6,7 +6,8 @@ import { calendarEventDuration, settingsContext, type SettingsStore } from '../.
 import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
-import type { EventData, CalendarData, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
+import type { EventData, CalendarData, EventEditField, EventInput, EventResolution, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
+import { eventDifferences, guardedResolution } from './event-conflict';
 import './calendar-reminder-editor';
 import type { CalendarReminderEditor } from './calendar-reminder-editor';
 import '../../../frontend/src/components/ui-modal';
@@ -38,6 +39,21 @@ function sameRepeat(next: RepeatRule, original?: RepeatRule): boolean {
     return next.frequency === original?.frequency && next.interval === original.interval
         && next.count === original.count && next.untilDate === original.untilDate
         && (next.weekdays ?? []).join(',') === (original.weekdays ?? []).join(',');
+}
+
+type ConflictChoice = 'draft' | 'latest';
+
+interface ConflictReview {
+    draft: EventInput;
+    latest?: EventData;
+    choices: Partial<Record<EventEditField, ConflictChoice>>;
+    loading?: boolean;
+    error?: string;
+}
+
+function strongVersion(etag?: string): etag is string {
+    const version = etag?.replace(/^"|"$/g, '');
+    return !!version && !version.startsWith('W/');
 }
 
 @customElement('calendar-event-modal')
@@ -90,6 +106,7 @@ export class CalendarEventModal extends LitElement {
     /** Asking whether to email the guests the changes. */
     @state() askNotify = false;
     private calendarChosen = false;
+    @state() private conflict?: ConflictReview;
 
     static styles = [
         motionStyles,
@@ -184,6 +201,19 @@ export class CalendarEventModal extends LitElement {
                 border-color: var(--accent-color, #2563eb);
                 box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
             }
+            .conflict-review { margin-block-end: 12px; }
+            .conflict-review h3 { font-size: 15px; margin-block: 0 8px; }
+            .conflict-review .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+            .conflict-field { margin-block: 12px; }
+            .conflict-field label { font-weight: 600; }
+            .conflict-field dl { margin-block: 4px 8px; }
+            .conflict-field dt { color: var(--text-secondary); font-size: 13px; }
+            .conflict-field dd {
+                margin-inline-start: 0;
+                margin-block-end: 4px;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+            }
         `
     ];
 
@@ -194,6 +224,7 @@ export class CalendarEventModal extends LitElement {
             
             this.askNotify = false;
             this.conversion = undefined;
+            this.conflict = undefined;
             this.resetRepeat();
             this.attendees = (this.event?.attendees ?? []).map(addressOfPerson);
             this.conferenceLink = this.event?.conferenceLink ?? '';
@@ -391,6 +422,7 @@ export class CalendarEventModal extends LitElement {
     }
 
     private async handleSave() {
+        if (this.conflict || this.isSaving) return;
         // A guest typed and not yet a pill is one the user means to invite,
         // whether or not the press on Save took the focus from the field.
         this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.guests')?.commitPending();
@@ -429,75 +461,85 @@ export class CalendarEventModal extends LitElement {
         await this.save();
     }
 
-    private async save(notify?: boolean) {
-        this.askNotify = false;
-        if (!this.canSaveToCalendar) return;
-        this.isSaving = true;
+    private draftInput(notify?: boolean): EventInput {
         const draft = this.repeatDraft();
         const timeZone = this.newTimedRepeat ? this.repeatCreationZone : undefined;
         const sameDateType = !draft?.untilDate || this.isAllDay === (this.event ? isAllDayEvent(this.event) : false);
         const preserveRule = !this.editingOccurrence && (this.rruleFreq === 'CUSTOM'
             || (draft && sameDateType && sameRepeat(draft, this.openedRepeat)));
         const repeatDraft = preserveRule ? undefined : draft;
+        // The server interprets the native input's local fields and can
+        // reject a skipped or repeated time without a browser guess.
+        const { start, end } = timeZone ? this.wallTimes() : this.formTimes();
+        const link = this.conferenceLink.trim();
+        return {
+            summary: this.summary,
+            location: this.location,
+            conferenceLink: this.othersMeeting || link === (this.event?.conferenceLink ?? '')
+                ? undefined
+                : link ? meetingWebHref(link) : '',
+            classification: this.classification === (this.event?.classification ?? '') ? undefined : this.classification,
+            description: this.description,
+            start,
+            end,
+            timeZone,
+            allDay: this.isAllDay,
+            calendarPath: this.calendarPath,
+            rrule: preserveRule ? this.event?.rrule : undefined,
+            repeatDraft,
+            recurrenceId: this.editingOccurrence ? this.event?.recurrenceId : undefined,
+            reminders: this.remindersChanged ? this.reminders : undefined,
+            // The version this editor opened; see EventData.etag.
+            etag: this.event?.etag,
+            // The organizer's copy supplies their meeting's guest list.
+            attendees: this.othersMeeting || this.editingOccurrence
+                ? undefined
+                : this.attendees.map(personFromAddress).filter((p): p is NonNullable<typeof p> => p !== null),
+            notify,
+            lang: this.i18nStore?.getLanguage?.(),
+        };
+    }
+
+    private finishSave() {
+        this.open = false;
+        this.dispatchEvent(new CustomEvent('saved'));
+    }
+
+    private async save(notify?: boolean, resolution?: EventResolution) {
+        this.askNotify = false;
+        if (!this.canSaveToCalendar) return;
+        this.isSaving = true;
+        let draft = this.conflict?.draft;
 
         try {
-            // The server interprets the native input's local fields and can
-            // reject a skipped or repeated time without a browser guess.
-            const { start, end } = timeZone ? this.wallTimes() : this.formTimes();
-            const link = this.conferenceLink.trim();
-
-            const payload = {
-                summary: this.summary,
-                location: this.location,
-                conferenceLink: this.othersMeeting || link === (this.event?.conferenceLink ?? '')
-                    ? undefined
-                    : link ? meetingWebHref(link) : '',
-                classification: this.classification === (this.event?.classification ?? '') ? undefined : this.classification,
-                description: this.description,
-                start,
-                end,
-                timeZone,
-                allDay: this.isAllDay,
-                calendarPath: this.calendarPath,
-                rrule: preserveRule ? this.event?.rrule : undefined,
-                repeatDraft,
-                recurrenceId: this.editingOccurrence ? this.event?.recurrenceId : undefined,
-                reminders: this.remindersChanged ? this.reminders : undefined,
-                // The version this editor opened; see EventData.etag.
-                etag: this.event?.etag,
-                // Left out for someone else's meeting, whose list stays as it is.
-                attendees: this.othersMeeting || this.editingOccurrence
-                    ? undefined
-                    : this.attendees.map(personFromAddress).filter((p): p is NonNullable<typeof p> => p !== null),
-                notify,
-                lang: this.i18nStore?.getLanguage?.()
-            };
+            draft ??= this.draftInput(notify);
+            const payload = resolution ?? draft;
 
             const saved = this.event && this.event.path
                 ? await calendarService.updateEvent(this.event.path, payload)
-                : await calendarService.createEvent(payload);
+                : await calendarService.createEvent(draft);
 
             if (saved?.sendFailed) {
                 window.dispatchEvent(new CustomEvent('show-toast', {
                     detail: { message: this.i18nStore?.t('invitations.notTold'), type: 'error', duration: 8000 }
                 }));
             }
-            this.open = false;
-            this.dispatchEvent(new CustomEvent('saved'));
+            this.finishSave();
         } catch (e) {
-            // Refused rather than failed: the event was saved elsewhere while
-            // this editor was open, or deleted there. "Could not be saved"
-            // invites pressing Save again; the page re-reads instead, so
-            // reopening shows what the other device wrote, and the typed edit
-            // stays here until closed.
+            if (this.event?.path && draft && isVersionConflict(e)) {
+                this.conflict = { draft, choices: {} };
+                this.dispatchEvent(new CustomEvent('conflict'));
+                return;
+            }
             const gone = isGone(e);
-            const conflict = gone || isVersionConflict(e);
             const badWallTime = e instanceof EventWallTimeError;
-            const invalidRepeat = repeatDraft && e instanceof HttpStatusError && e.status === 400;
+            const invalidRepeat = Boolean((resolution ?? draft)?.repeatDraft) && e instanceof HttpStatusError && e.status === 400;
             if (!gone && !badWallTime && !invalidRepeat) console.error('Failed to save event', e);
-            if (conflict) this.dispatchEvent(new CustomEvent('conflict'));
+            if (gone) {
+                this.conflict = undefined;
+                this.dispatchEvent(new CustomEvent('conflict'));
+            }
             const key = gone ? 'calendar.deletedElsewhere'
-                : conflict ? 'calendar.saveConflict'
                 : badWallTime ? 'calendar.repeatWallTimeInvalid'
                 : invalidRepeat ? 'calendar.repeatInvalid' : 'calendar.saveEventFailed';
             window.dispatchEvent(new CustomEvent('show-toast', {
@@ -689,6 +731,80 @@ export class CalendarEventModal extends LitElement {
         `;
     }
 
+    private async reviewLatest() {
+        const event = this.event;
+        const conflict = this.conflict;
+        if (!event?.path || !conflict || conflict.loading) return;
+        const pending = { ...conflict, loading: true, error: undefined };
+        this.conflict = pending;
+        try {
+            const latest = await calendarService.fetchEvent(event.path, conflict.draft.recurrenceId);
+            if (!this.open || this.conflict !== pending) return;
+            this.conflict = latest.uid === event.uid && latest.recurrenceId === conflict.draft.recurrenceId
+                ? { draft: conflict.draft, latest, choices: {} }
+                : { draft: conflict.draft, choices: {}, error: 'calendar.deletedElsewhere' };
+        } catch (error) {
+            if (!this.open || this.conflict !== pending) return;
+            this.conflict = { ...conflict, loading: false, error: isGone(error) ? 'calendar.deletedElsewhere' : 'calendar.conflict.reviewFailed' };
+        }
+    }
+
+    private differences(conflict: ConflictReview) {
+        return conflict.latest ? eventDifferences(conflict.draft, conflict.latest,
+            this.i18nStore?.getIntlLanguage?.(), this.i18nStore?.t('calendar.allDay')) : [];
+    }
+
+    private async saveResolution() {
+        const conflict = this.conflict;
+        const latest = conflict?.latest;
+        if (!conflict || !latest || this.isSaving) return;
+        const fields = this.differences(conflict);
+        if (fields.some(({ key }) => !conflict.choices[key])) return;
+        const fromDraft = fields.filter(({ key }) => conflict.choices[key] === 'draft').map(({ key }) => key);
+        if (fromDraft.length === 0) this.finishSave();
+        else if (!latest.readOnly && strongVersion(latest.etag)) {
+            await this.save(undefined, guardedResolution(conflict.draft, latest.etag, fromDraft));
+        }
+    }
+
+    private renderConflict(conflict: ConflictReview) {
+        const t = (key: string) => this.i18nStore?.t(key) ?? key;
+        const fields = this.differences(conflict);
+        const canWrite = !conflict.latest?.readOnly && strongVersion(conflict.latest?.etag);
+        return html`<section class="conflict-review" aria-labelledby="event-conflict-heading">
+            <h3 id="event-conflict-heading">${t('calendar.conflict.title')}</h3>
+            ${conflict.latest ? html`
+                ${fields.map(field => html`<div class="conflict-field">
+                    <label for=${`event-resolution-${field.key}`}>${t(field.label)}</label>
+                    <dl>
+                        <dt>${t('calendar.conflict.draft')}</dt><dd dir="auto">${field.draft || t('calendar.conflict.empty')}</dd>
+                        <dt>${t('calendar.conflict.latest')}</dt><dd dir="auto">${field.latest || t('calendar.conflict.empty')}</dd>
+                    </dl>
+                    <alps-select id=${`event-resolution-${field.key}`} data-conflict-field=${field.key}
+                        label=${t(field.label)} .value=${conflict.choices[field.key] ?? ''} ?disabled=${this.isSaving}
+                        .options=${[
+                            { value: '', label: t('calendar.conflict.choose'), disabled: true },
+                            { value: 'draft', label: t('calendar.conflict.keepDraft'), disabled: !canWrite },
+                            { value: 'latest', label: t('calendar.conflict.keepLatest') },
+                        ]}
+                        @change=${(event: Event) => {
+                            const value = (event.target as HTMLSelectElement).value as ConflictChoice;
+                            this.conflict = { ...conflict, choices: { ...conflict.choices, [field.key]: value } };
+                        }}
+                    ></alps-select>
+                </div>`)}
+                ${fields.length ? '' : html`<p>${t('calendar.conflict.same')}</p>`}
+                ${canWrite ? '' : html`<p>${t(conflict.latest.readOnly ? 'calendar.readOnly' : 'calendar.conflict.needsVersion')}</p>`}
+            ` : html`
+                <p role="alert">${t(conflict.error ?? 'calendar.saveConflict')}</p>
+                <div class="buttons">
+                    <alps-button class="review-latest" @click=${this.reviewLatest} ?disabled=${conflict.loading ?? false}
+                        ?spinning=${conflict.loading ?? false}>${t('calendar.conflict.reviewLatest')}</alps-button>
+                </div>
+            `}
+        </section>`;
+    }
+
     render() {
         if (!this.open) return html``;
         if (this.conversion) return this.renderConversion(this.conversion);
@@ -716,6 +832,8 @@ export class CalendarEventModal extends LitElement {
                 ?dismissible=${!this.isSaving}
                 @cancel=${this.handleCancel}
             >
+                ${this.conflict ? this.renderConflict(this.conflict) : ''}
+                <div ?inert=${!!this.conflict} ?hidden=${!!this.conflict?.latest}>
                 <div class="form-group">
                     <!-- Each label names its field: a bare one was tied to nothing. -->
                     <label for="event-summary">${this.i18nStore?.t('calendar.summary')}</label>
@@ -882,6 +1000,7 @@ export class CalendarEventModal extends LitElement {
                         placeholder=${this.i18nStore?.t('calendar.addDescription')}
                     ></textarea>
                 </div>
+                </div>
 
                 <div class="form-group">
                     <label for="event-classification">${this.i18nStore?.t('calendar.classification')}</label>
@@ -908,9 +1027,16 @@ export class CalendarEventModal extends LitElement {
                     <alps-button variant="text" @click=${this.handleCancel} ?disabled=${this.isSaving}>
                         ${this.i18nStore?.t('general.cancel')}
                     </alps-button>
-                    <alps-button variant="primary" @click=${this.handleSave} ?disabled=${this.isSaving || !this.summary || !this.canSaveToCalendar} ?spinning=${this.isSaving}>
+                    ${this.conflict ? html`
+                        <alps-button variant="text" @click=${() => { this.conflict = undefined; }} ?disabled=${this.isSaving}>
+                            ${this.i18nStore?.t('calendar.conflict.back')}
+                        </alps-button>
+                        ${this.conflict.latest ? html`<alps-button class="conflict-save" variant="primary" @click=${this.saveResolution}
+                            ?disabled=${this.isSaving || this.differences(this.conflict).some(({ key }) => !this.conflict?.choices[key])}
+                            ?spinning=${this.isSaving}>${this.i18nStore?.t('calendar.conflict.save')}</alps-button>` : ''}
+                    ` : html`<alps-button variant="primary" @click=${this.handleSave} ?disabled=${this.isSaving || !this.summary || !this.canSaveToCalendar} ?spinning=${this.isSaving}>
                         ${this.i18nStore?.t('general.save')}
-                    </alps-button>
+                    </alps-button>`}
                 </div>
             </ui-modal>
 

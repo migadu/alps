@@ -212,13 +212,13 @@ describe('the event editor', () => {
   it('says a refused save was changed elsewhere, stays open, and has the page re-read', async () => {
     vi.spyOn(calendarService, 'updateEvent').mockRejectedValue(refused());
     const el = await editor();
-    const toasts = record<CustomEvent>(window, 'show-toast');
     const conflicts = record(el, 'conflict');
     const saves = record(el, 'saved');
 
     await el.handleSave();
+    await el.updateComplete;
 
-    expect(toasts.map(t => t.detail.message)).toEqual(['calendar.saveConflict']);
+    expect(el.shadowRoot?.querySelector('[role="alert"]')?.textContent).toBe('calendar.saveConflict');
     expect(conflicts).toHaveLength(1);
     expect(saves).toHaveLength(0);
     expect(el.open).toBe(true);
