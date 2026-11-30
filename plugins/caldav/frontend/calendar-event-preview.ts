@@ -12,7 +12,7 @@ import { dueOf, type TaskData } from './tasks-service';
 import { statusKey } from './invitation-service';
 import './calendar-event-state';
 import '../../../frontend/src/components/alps-button';
-import { isolatedCaption } from '../../../frontend/src/utils/bidi';
+import { isolatedCaption, stripBidiControls } from '../../../frontend/src/utils/bidi';
 import { pageHash } from '../../../frontend/src/utils/settings-history';
 import { eventLinkHash, linkToEvent } from './event-links';
 
@@ -199,6 +199,19 @@ export class CalendarEventPreview extends LitElement {
             white-space: nowrap;
         }
 
+        .guest-resend {
+            display: block;
+            border: 0;
+            border-radius: 2px;
+            padding: 2px 0;
+            background: transparent;
+            color: var(--accent-color, #005a9e);
+            font: inherit;
+            text-align: start;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
         .answers {
             display: flex;
             gap: 6px;
@@ -307,6 +320,16 @@ export class CalendarEventPreview extends LitElement {
         }, 10);
     }
 
+    private handleResend(ev: Event, recipient: string) {
+        ev.stopPropagation();
+        this.dispatchEvent(new CustomEvent('resend-invitation', {
+            detail: { event: this.event, recipient },
+            bubbles: true,
+            composed: true,
+        }));
+        this.closest<HTMLElement & { close(): void }>('alps-popup')?.close();
+    }
+
     /** An invitation can be answered from an occurrence still to come. */
     private answerable(e: EventData): boolean {
         return this.showActions && !e.readOnly && !e.ended && new Date(e.end) > new Date();
@@ -346,6 +369,13 @@ export class CalendarEventPreview extends LitElement {
                                         return key ? html`<span>${t(key)} <bdi>(${code})</bdi></span>` : html`<bdi>${code}</bdi>`;
                                     })}
                                 </div>` : ''}
+                                ${a.canResend && e.role === 'organizer' && this.answerable(e) ? html`
+                                    <button type="button" class="guest-resend"
+                                        aria-label=${this.i18nStore?.t('invitations.resendTo', { recipient: stripBidiControls(a.email) })}
+                                        @click=${(event: Event) => this.handleResend(event, a.email)}>
+                                        ${t('invitations.resend')}
+                                    </button>
+                                ` : ''}
                             </div>
                             <span class="status">${t(`invitations.statuses.${statusKey(a.status)}`)}</span>
                         </li>`)}

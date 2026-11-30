@@ -280,6 +280,7 @@ type Person struct {
 	// SchedulingStatuses is the calendar server's most recent scheduling
 	// or reply result for this guest, per RFC 6638 sections 4.2 and 7.3.
 	SchedulingStatuses []string `json:"schedulingStatuses,omitempty"`
+	CanResend          bool     `json:"canResend,omitempty"`
 	// Role is an attendee's role, lower-cased: req-participant,
 	// opt-participant, chair or non-participant.
 	Role string `json:"role,omitempty"`

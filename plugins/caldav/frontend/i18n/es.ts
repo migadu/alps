@@ -319,6 +319,12 @@ export default {
         },
     },
     invitations: {
+        resend: 'Reenviar invitación',
+        resendTo: 'Reenviar invitación a {recipient}',
+        resendConfirm: '¿Reenviar la invitación a {recipient}?',
+        resendSeriesConfirm: '¿Reenviar la invitación de toda la serie a {recipient}?',
+        resendRequested: 'Se solicitó al servidor de calendario que reenviara la invitación.',
+        resendFailed: 'No se pudo solicitar el reenvío de la invitación.',
         schedulingStatus: "Estado de programación del calendario",
         schedulePending: "Pendiente",
         scheduleSent: "Enviado",

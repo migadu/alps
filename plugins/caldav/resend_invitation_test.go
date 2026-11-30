@@ -25,6 +25,10 @@ func TestCalendarResendUsesOneGuestAndPreservesTheEvent(t *testing.T) {
 					if req.Method == http.MethodGet && req.URL.Path == resendObject && req.Header.Get("Accept-Encoding") != "identity" {
 						t.Error("the event version was requested for a compressed representation")
 					}
+					if req.Method == "PROPFIND" && req.URL.Path == resendObject {
+						writeResendObjectPrivileges(w, "")
+						return
+					}
 					next.ServeHTTP(w, req)
 				}))
 			}})
@@ -113,11 +117,7 @@ func TestCalendarResendChecksTheObjectsOwnWriteContentPrivilege(t *testing.T) {
 				if !strings.Contains(string(body), "current-user-privilege-set") {
 					t.Errorf("requested unexpected object properties: %s", body)
 				}
-				w.Header().Set("Content-Type", "application/xml")
-				w.WriteHeader(http.StatusMultiStatus)
-				fmt.Fprint(w, `<D:multistatus xmlns:D="DAV:"><D:response><D:href>`+resendObject+`</D:href><D:propstat><D:prop>`+
-					`<D:current-user-privilege-set><D:privilege><D:read/></D:privilege><D:privilege><D:write-properties/></D:privilege></D:current-user-privilege-set>`+
-					`</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`)
+				writeResendObjectPrivileges(w, `<D:privilege><D:read/></D:privilege><D:privilege><D:write-properties/></D:privilege>`)
 				return
 			}
 			next.ServeHTTP(w, r)
@@ -128,6 +128,14 @@ func TestCalendarResendChecksTheObjectsOwnWriteContentPrivilege(t *testing.T) {
 	if len(h.dav.ifMatch) != 0 {
 		t.Fatalf("the read-only event received a DAV write: %q", h.dav.ifMatch)
 	}
+}
+
+func writeResendObjectPrivileges(w http.ResponseWriter, privileges string) {
+	w.Header().Set("Content-Type", "application/xml")
+	w.WriteHeader(http.StatusMultiStatus)
+	fmt.Fprint(w, `<D:multistatus xmlns:D="DAV:"><D:response><D:href>`+resendObject+`</D:href><D:propstat><D:prop>`+
+		`<D:current-user-privilege-set>`+privileges+`</D:current-user-privilege-set>`+
+		`</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`)
 }
 
 func resendInvitation(h *harness, recipient, etag string) response {

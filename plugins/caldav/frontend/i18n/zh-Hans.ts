@@ -317,6 +317,12 @@ export default {
         },
     },
     invitations: {
+        resend: '重新发送邀请',
+        resendTo: '向 {recipient} 重新发送邀请',
+        resendConfirm: '要向 {recipient} 重新发送邀请吗？',
+        resendSeriesConfirm: '要向 {recipient} 重新发送整个系列的邀请吗？',
+        resendRequested: '已请求日历服务器重新发送邀请。',
+        resendFailed: '无法请求重新发送邀请。',
         schedulingStatus: "日历日程处理状态",
         schedulePending: "等待中",
         scheduleSent: "已发送",

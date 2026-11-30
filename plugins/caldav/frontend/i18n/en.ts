@@ -318,6 +318,12 @@ export default {
         },
     },
     invitations: {
+        resend: 'Resend invitation',
+        resendTo: 'Resend invitation to {recipient}',
+        resendConfirm: 'Resend the invitation to {recipient}?',
+        resendSeriesConfirm: 'Resend the invitation for the entire series to {recipient}?',
+        resendRequested: 'The calendar server was asked to resend the invitation.',
+        resendFailed: 'The invitation resend could not be requested.',
         schedulingStatus: "Calendar scheduling status",
         schedulePending: "Pending",
         scheduleSent: "Sent",

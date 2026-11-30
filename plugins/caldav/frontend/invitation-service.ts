@@ -10,6 +10,8 @@ export interface InvitationPerson {
     status?: string;
     /** The calendar server's scheduling or iTIP reply status. */
     schedulingStatuses?: string[];
+    /** The organizer may ask the calendar server to resend to this guest. */
+    canResend?: boolean;
     role?: string;
     userType?: CalendarResourceType;
 }

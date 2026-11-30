@@ -319,6 +319,12 @@ export default {
         },
     },
     invitations: {
+        resend: 'Invia di nuovo l’invito',
+        resendTo: 'Invia di nuovo l’invito a {recipient}',
+        resendConfirm: 'Inviare di nuovo l’invito a {recipient}?',
+        resendSeriesConfirm: 'Inviare di nuovo l’invito per tutta la serie a {recipient}?',
+        resendRequested: 'Al server del calendario è stato chiesto di inviare di nuovo l’invito.',
+        resendFailed: 'Impossibile richiedere un nuovo invio dell’invito.',
         schedulingStatus: "Stato della pianificazione del calendario",
         schedulePending: "In attesa",
         scheduleSent: "Inviato",

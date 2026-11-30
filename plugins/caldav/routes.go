@@ -434,6 +434,12 @@ func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar calda
 	event.Organizer, event.Attendees, event.Role, event.Status = meetingOf(item, acct).people()
 	if event.Role == "organizer" && acct.server {
 		addGuestSchedulingStatuses(item, acct, event.Attendees)
+		if !event.ReadOnly && !isEnded && davsave.Strong(co.ETag) && resendMaster(co.Data) == item {
+			guests := resendGuests(item, acct)
+			for i := range event.Attendees {
+				event.Attendees[i].CanResend = guests[event.Attendees[i].Email] != nil
+			}
+		}
 	}
 	event.Ended = isEnded
 	event.UTCRepeat = utcRepeat(item)
@@ -1538,6 +1544,7 @@ func registerRoutes(p *plugin) {
 	// Answering an invitation already in the calendar, as the reader answers
 	// one in a message.
 	p.addRoute(http.MethodPost, "/calendar/events/{path}/respond", p.respondToCopy)
+	p.addRoute(http.MethodPost, "/calendar/events/{path}/resend", p.resendInvitation)
 	p.addRoute(http.MethodPost, "/calendar/tasks/{path}/respond", p.respondToCopy)
 
 	registerTaskRoutes(p)

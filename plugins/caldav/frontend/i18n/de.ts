@@ -318,6 +318,12 @@ export default {
         },
     },
     invitations: {
+        resend: 'Einladung erneut senden',
+        resendTo: 'Einladung erneut an {recipient} senden',
+        resendConfirm: 'Einladung erneut an {recipient} senden?',
+        resendSeriesConfirm: 'Einladung für die gesamte Serie erneut an {recipient} senden?',
+        resendRequested: 'Der Kalenderserver wurde gebeten, die Einladung erneut zu senden.',
+        resendFailed: 'Die Einladung konnte nicht erneut angefordert werden.',
         schedulingStatus: "Planungsstatus des Kalenders",
         schedulePending: "Ausstehend",
         scheduleSent: "Gesendet",

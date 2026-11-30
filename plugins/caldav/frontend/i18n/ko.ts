@@ -367,6 +367,12 @@ export default {
     }
   },
   invitations: {
+        resend: '초대 다시 보내기',
+        resendTo: '{recipient}에 초대 다시 보내기',
+        resendConfirm: '{recipient}에 초대를 다시 보낼까요?',
+        resendSeriesConfirm: '{recipient}에 전체 반복 일정의 초대를 다시 보낼까요?',
+        resendRequested: '캘린더 서버에 초대를 다시 보내도록 요청했습니다.',
+        resendFailed: '초대 재전송을 요청할 수 없습니다.',
     schedulingStatus: "캘린더 일정 처리 상태",
     schedulePending: "대기 중",
     scheduleSent: "전송됨",
