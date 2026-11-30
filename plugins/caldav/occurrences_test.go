@@ -171,6 +171,35 @@ END:VCALENDAR
 	}
 }
 
+func TestCalendarListingIncludesEventStatus(t *testing.T) {
+	h := newHarness(t)
+	h.dav.save(testCalendar+"cancelled.ics", parseICS(t, `BEGIN:VCALENDAR
+PRODID:-//ALPS//EN
+VERSION:2.0
+BEGIN:VEVENT
+UID:cancelled
+SUMMARY:Cancelled workshop
+DTSTAMP:20261001T000000Z
+DTSTART:20261020T170000Z
+DTEND:20261020T180000Z
+STATUS:CANCELLED
+END:VEVENT
+END:VCALENDAR
+`))
+	r := h.do("GET", "/calendar/events?start=2026-10-01T00:00:00Z&end=2026-11-01T00:00:00Z&instances=1", nil)
+	h.expect(r, http.StatusOK)
+	var result struct {
+		Events []struct {
+			EventState string `json:"eventState"`
+			Status     string `json:"status"`
+		}
+	}
+	h.decode(r, &result)
+	if len(result.Events) != 1 || result.Events[0].EventState != "cancelled" || result.Events[0].Status != "" {
+		t.Fatalf("event cancellation and attendee answer are distinct, got %+v", result.Events)
+	}
+}
+
 func TestCalendarListsDateBasedRecurringOccurrences(t *testing.T) {
 	h := newHarness(t)
 	h.dav.returnWholeObjects = true

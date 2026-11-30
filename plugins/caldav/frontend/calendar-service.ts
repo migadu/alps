@@ -71,6 +71,8 @@ export interface EventData {
     /** The stored time zone for the repeat rule. An omitted zone uses UTC for timed saves. */
     repeatZone?: string;
     utcRepeat?: boolean;
+    /** VEVENT status, distinct from the attendee's answer. */
+    eventState?: 'confirmed' | 'tentative' | 'cancelled';
     /** The original date or instant of an occurrence, even when moved. */
     recurrenceId?: string;
     /** Whether the server can change this occurrence independently. */

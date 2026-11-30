@@ -6,6 +6,7 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import type { EventData } from './calendar-service';
 import { eventDisplayDate, isAllDayEvent } from './calendar-service';
 import './calendar-event-preview';
+import './calendar-event-state';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
 @customElement('calendar-list-view')
@@ -169,6 +170,7 @@ export class CalendarListView extends LitElement {
                                 <span class="event-details">
                                     <span class="event-title">
                                         <span class="color-dot" style="background-color: ${event.color || '#2563eb'}"></span>
+                                        <calendar-event-state .event=${event} .i18nStore=${this.i18nStore}></calendar-event-state>
                                         <bdi>${event.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
                                     </span>
                                     ${event.location ? html`
