@@ -23,6 +23,7 @@ const (
 type eventOccurrence struct {
 	item       *ical.Component
 	key        string
+	original   time.Time
 	start, end time.Time
 }
 
@@ -94,7 +95,7 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 	slots := make(map[string]eventOccurrence)
 	if master.Props.Get(ical.PropRecurrenceID) == nil {
 		add := func(start, end time.Time) {
-			occ := eventOccurrence{item: master, key: occurrenceKey(start, allDay, floating), start: start, end: end}
+			occ := eventOccurrence{item: master, key: occurrenceKey(start, allDay, floating), original: start, start: start, end: end}
 			// Each range takes effect at its original slot, through the
 			// next range's slot. A detached instance is applied below.
 			if n, _ := slices.BinarySearchFunc(ranges, start, func(o eventOverride, t time.Time) int {
@@ -112,32 +113,11 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 				slots[occ.key] = occ
 			}
 		}
-		add(baseStart, baseEnd)
-		if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
-			if err := expandRule(ctx, cal, master, rule.Value, earliest, latest, func(start time.Time) {
-				add(start, start.Add(length))
-			}); err != nil {
-				return nil, err
-			}
+		if err := recurrenceSlots(ctx, cal, master, baseStart, baseEnd, earliest, latest, add); err != nil {
+			return nil, err
 		}
-		for _, property := range master.Props[ical.PropRecurrenceDates] {
-			for _, value := range strings.Split(property.Value, ",") {
-				start, end, err := dateOccurrence(cal, &property, strings.TrimSpace(value), length)
-				if err != nil {
-					return nil, fmt.Errorf("RDATE: %w", err)
-				}
-				add(start, end)
-			}
-		}
-		for _, p := range master.Props[ical.PropExceptionDates] {
-			for _, value := range strings.Split(p.Value, ",") {
-				p.Value = strings.TrimSpace(value)
-				when, _, err := itip.Time(cal, &p)
-				if err != nil {
-					return nil, fmt.Errorf("EXDATE: %w", err)
-				}
-				delete(slots, occurrenceKey(when, allDay, floating))
-			}
+		if err := eachExclusion(cal, master, func(when time.Time) { delete(slots, occurrenceKey(when, allDay, floating)) }); err != nil {
+			return nil, err
 		}
 	}
 
@@ -174,7 +154,7 @@ func eventOverrides(cal *ical.Calendar, allDay bool) ([]eventOverride, error) {
 		cancelled := strings.EqualFold(status, "CANCELLED")
 		if ok || cancelled {
 			overrides = append(overrides, eventOverride{
-				eventOccurrence: eventOccurrence{item: item.Component, key: key, start: start, end: end},
+				eventOccurrence: eventOccurrence{item: item.Component, key: key, original: original, start: start, end: end},
 				slot:            original,
 				cancelled:       cancelled,
 				thisAndFuture:   strings.EqualFold(id.Params.Get(ical.ParamRange), "THISANDFUTURE"),
@@ -183,6 +163,41 @@ func eventOverrides(cal *ical.Calendar, allDay bool) ([]eventOverride, error) {
 	}
 	slices.SortStableFunc(overrides, func(a, b eventOverride) int { return a.slot.Compare(b.slot) })
 	return overrides, nil
+}
+
+func recurrenceSlots(ctx context.Context, cal *ical.Calendar, master *ical.Component, baseStart, baseEnd, from, until time.Time, add func(time.Time, time.Time)) error {
+	length := baseEnd.Sub(baseStart)
+	add(baseStart, baseEnd)
+	if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
+		if err := expandRule(ctx, cal, master, rule.Value, from, until, func(start time.Time) { add(start, start.Add(length)) }); err != nil {
+			return err
+		}
+	}
+	for _, property := range master.Props[ical.PropRecurrenceDates] {
+		for _, value := range strings.Split(property.Value, ",") {
+			start, end, err := dateOccurrence(cal, &property, strings.TrimSpace(value), length)
+			if err != nil {
+				return fmt.Errorf("RDATE: %w", err)
+			}
+			add(start, end)
+		}
+	}
+	return nil
+}
+
+func eachExclusion(cal *ical.Calendar, master *ical.Component, visit func(time.Time)) error {
+	for _, property := range master.Props[ical.PropExceptionDates] {
+		for _, value := range strings.Split(property.Value, ",") {
+			point := property
+			point.Value = strings.TrimSpace(value)
+			when, _, err := itip.Time(cal, &point)
+			if err != nil {
+				return fmt.Errorf("EXDATE: %w", err)
+			}
+			visit(when)
+		}
+	}
+	return nil
 }
 
 // An instant event belongs to the view whose half-open range contains it.

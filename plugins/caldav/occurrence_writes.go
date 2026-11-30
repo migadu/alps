@@ -343,7 +343,7 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 	}
 	master := personalSeries(co.Data)
 	var acct *schedulingAccount
-	if master == nil && !following {
+	if master == nil {
 		acct = p.scheduling(ctx, client)
 		master = ownedMeetingSeries(co.Data, acct)
 	}
@@ -352,6 +352,9 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 		return err
 	}
 	if following {
+		if acct != nil {
+			return p.cancelMeetingFollowing(ctx, client, co, master, id, acct, notify, lang)
+		}
 		if err := cancelFollowing(co.Data, master, id); err != nil {
 			return err
 		}

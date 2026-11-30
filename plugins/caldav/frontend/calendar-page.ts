@@ -230,7 +230,7 @@ export class CalendarPage extends LitElement {
     @state() private promptMode: 'add' | 'rename' | EditableCalendarProperty | null = null;
     @state() private promptTarget: CalendarData | null = null;
     @state() private calendarToDelete: any = null;
-    @state() private eventToDelete?: DeletableEvent & { deleteOccurrenceId?: string };
+    @state() private eventToDelete?: DeletableEvent & { deleteOccurrenceId?: string; deleteFollowing?: boolean };
     /** Who tells guests about changes, as the calendar listing says: the server, or alps by email. */
     @state() private scheduling: 'server' | 'email' = 'email';
     @state() private activeKebabMenu: string | null = null;
@@ -1326,7 +1326,7 @@ export class CalendarPage extends LitElement {
         const pending = this.eventToDelete;
         this.eventToDelete = undefined;
         if (!pending || pending.readOnly) return;
-        await this.deleteSelectedEvent(pending, notify, pending.deleteOccurrenceId);
+        await this.deleteSelectedEvent(pending, notify, pending.deleteOccurrenceId, pending.deleteFollowing);
     }
 
     private askDeleteEvent(event: EventData) {
@@ -1357,8 +1357,8 @@ export class CalendarPage extends LitElement {
             void this.respondToEvent(choice.event, choice.status, occurrence ? choice.event.recurrenceId : undefined);
         } else if (!occurrence) {
             this.eventToDelete = choice.event;
-        } else if (choice.event.canCancelOccurrence && !following) {
-            this.eventToDelete = { ...choice.event, deleteOccurrenceId: choice.event.recurrenceId };
+        } else if (choice.event.canCancelOccurrence) {
+            this.eventToDelete = { ...choice.event, deleteOccurrenceId: choice.event.recurrenceId, deleteFollowing: following };
         } else {
             void this.deleteSelectedEvent(choice.event, false, choice.event.recurrenceId, following);
         }
@@ -1621,14 +1621,18 @@ export class CalendarPage extends LitElement {
         const followingOnly = choice != null && choice.action !== 'respond' && !canTargetSingle;
         const showFollowingExtra = choice != null && choice.action !== 'respond'
             && !followingOnly && (deletingOccurrence
-                ? !!choice.event.canEditOccurrence && !choice.event.canCancelOccurrence
+                ? !!(choice.event.canEditOccurrence || choice.event.canCancelOccurrence)
                 : !!choice.event.canEditFollowing);
         const deleteOne = this.eventToDelete?.deleteOccurrenceId;
+        const deleteFollowing = this.eventToDelete?.deleteFollowing;
         const deletingSeries = !deleteOne && this.eventToDelete?.seriesMaster;
         const deleteTarget = deletingSeries || this.eventToDelete;
         const deleteHeading = deleteTarget?.task ? 'tasks.deleteTask'
+            : deleteFollowing ? 'calendar.deleteFollowing'
             : deleteOne ? 'calendar.deleteOccurrence'
             : deletingSeries ? 'calendar.deleteSeries' : 'calendar.deleteEvent';
+        const rangeEnded = deleteTarget?.seriesMaster?.ended ?? deleteTarget?.ended;
+        const tellsDeleteGuests = deleteFollowing && this.scheduling !== 'server' && !rangeEnded;
         const monthName = this.i18nStore?.t(`calendar.months.${this.currentDate.getMonth()}`);
         const promptHeading = this.promptMode === 'add' ? 'calendar.addCalendar'
             : this.promptMode === 'rename' ? 'calendar.renameCalendar' : `calendar.${this.promptMode}`;
@@ -2091,7 +2095,7 @@ export class CalendarPage extends LitElement {
                 ></ui-confirm>
             ` : ''}
 
-            ${deleteTarget && (deleteTarget.task ? taskTellsSomeone(deleteTarget.task, this.scheduling) : tellsSomeone(deleteTarget, this.scheduling)) ? html`
+            ${deleteTarget && (deleteTarget.task ? taskTellsSomeone(deleteTarget.task, this.scheduling) : tellsDeleteGuests || tellsSomeone(deleteTarget, this.scheduling)) ? html`
                 <ui-confirm
                     class="delete-meeting"
                     heading="${this.i18nStore?.t(deleteHeading)}"

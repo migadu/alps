@@ -533,6 +533,7 @@ class CalendarService {
         if (options.notify === false) params.set('notify', '0');
         if (options.lang) params.set('lang', options.lang);
         if (options.recurrenceId !== undefined) params.set('recurrenceId', options.recurrenceId);
+        if (options.following) params.set('following', '1');
         if (options.etag) params.set('etag', options.etag);
         const query = params.toString() ? `?${params.toString()}` : '';
         const response = await fetchWithTimeout(`/calendar/events/${encodedPath}${query}`, {

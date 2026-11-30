@@ -538,12 +538,23 @@ func hasAlarm(comp *ical.Component) bool {
 // ApplyCancel removes from a stored copy what a CANCEL cancels, and reports
 // whether nothing is left of it, in which case the object is to be deleted.
 // A cancelled occurrence is excluded from its series, and its override, if
-// the copy has one, goes.
+// the copy has one, goes. A range cancellation keeps its own revision.
 func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
+	master := Master(stored)
+	if master == nil {
+		return true
+	}
 	for _, item := range Items(cancel) {
+		if item.Name != master.Name || UID(item) != UID(master) {
+			continue
+		}
 		rid := item.Props.Get(ical.PropRecurrenceID)
 		if rid == nil {
 			return true
+		}
+		if item.Name == ical.CompEvent && strings.EqualFold(rid.Params.Get(ical.ParamRange), "THISANDFUTURE") {
+			applyRangeCancel(stored, cancel, item, rid)
+			continue
 		}
 		key := recurrenceKey(cancel, item)
 		var children []*ical.Component
@@ -561,6 +572,55 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 		}
 	}
 	return len(Items(stored)) == 0
+}
+
+func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *ical.Prop) {
+	cutoff, isDate, err := Time(cancel, rid)
+	if err != nil {
+		return
+	}
+	master := Master(stored)
+	if master == nil || master.Name != item.Name {
+		return
+	}
+	var keepCutoff bool
+	children := stored.Children[:0]
+	for _, child := range stored.Children {
+		if child.Name == item.Name {
+			if original := child.Props.Get(ical.PropRecurrenceID); original != nil {
+				when, date, err := Time(stored, original)
+				if err == nil && date == isDate && !when.Before(cutoff) {
+					if !Newer(child, item) {
+						continue
+					}
+					keepCutoff = keepCutoff || when.Equal(cutoff)
+				}
+			}
+		}
+		children = append(children, child)
+	}
+	stored.Children = children
+	if master.Props.Get(ical.PropRecurrenceID) != nil || keepCutoff {
+		return
+	}
+	marker := CloneComponent(item)
+	marker.Props.Del(ical.PropRecurrenceRule)
+	marker.Props.Del(ical.PropRecurrenceDates)
+	marker.Props.Del(ical.PropExceptionDates)
+	marker.Props.Del(ical.PropDateTimeEnd)
+	marker.Props.Del(ical.PropDuration)
+	marker.Props.SetText(ical.PropStatus, "CANCELLED")
+	start := *marker.Props.Get(ical.PropRecurrenceID)
+	start.Name = ical.PropDateTimeStart
+	start.Params = cloneParams(start.Params)
+	start.Params.Del(ical.ParamRange)
+	marker.Props.Set(&start)
+	if tzid := rid.Params.Get(ical.ParamTimezoneID); tzid != "" && calendarZone(stored, tzid) == nil {
+		if zone := calendarZone(cancel, tzid); zone != nil {
+			stored.Children = append(stored.Children, CloneComponent(zone))
+		}
+	}
+	stored.Children = append(stored.Children, marker)
 }
 
 // ApplyReply records in the organizer's stored copy the status an attendee's
