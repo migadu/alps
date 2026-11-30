@@ -1344,6 +1344,7 @@ export class CalendarPage extends LitElement {
                 .initialDate=${this.initialDate}
                 .initialAllDay=${this.initialAllDay}
                 .calendars=${this.calendars}
+                .scheduling=${this.scheduling}
                 @close=${this.handleModalClose}
                 @saved=${this.handleModalSaved}
                 @conflict=${this.fetchData}

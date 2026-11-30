@@ -1,4 +1,4 @@
-import{Et as e,Tt as t,_t as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g as l,h as u,it as ee,lt as d,m as f,nt as p,o as m,ot as h,pt as g,rt as _,s as te,st as v,tt as ne,ut as y,wt as b}from"./index-7okytc_k.js";import{_ as x,a as S,d as C,f as w,g as T,l as E,u as D,x as O,y as k}from"./lit-Drqu7DG3.js";import{a as A,n as j,t as M,x as N}from"./alps-button-DdfhRKHt.js";import{_ as P,o as F,p as I}from"./settings-store-CJQNnKcy.js";import{c as L,o as R}from"./fetch-utils-Cd3coHFw.js";import{t as re}from"./ui-confirm-GmhNhME9.js";import"./alps-input-ua7Z33Y5.js";import"./alps-address-input-DUTCDInl.js";import"./task-modal-DG8HFlXS.js";import{t as ie}from"./alps-popup-Ciy-xugM.js";import"./alps-icon-btn-CXnQ77I9.js";var ae=0,z=class extends T{constructor(...e){super(...e),this.options=[],this.value=``,this.label=``,this.name=`alps-toggle-${++ae}`}static{this.styles=[j,O`
+import{Et as e,Tt as t,_t as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g as l,h as u,it as ee,lt as d,m as f,nt as p,o as m,ot as h,pt as g,rt as _,s as te,st as v,tt as ne,ut as y,wt as b}from"./index-DLo7vmbd.js";import{_ as x,a as S,d as C,f as w,g as T,l as E,u as D,x as O,y as k}from"./lit-Drqu7DG3.js";import{a as A,n as j,t as M,x as N}from"./alps-button-DdfhRKHt.js";import{_ as P,o as F,p as I}from"./settings-store-CJQNnKcy.js";import{c as L,o as R}from"./fetch-utils-Cd3coHFw.js";import{t as re}from"./ui-confirm-GmhNhME9.js";import"./alps-input-ua7Z33Y5.js";import"./alps-address-input-DUTCDInl.js";import"./task-modal-DLPQp-4J.js";import{t as ie}from"./alps-popup-Ciy-xugM.js";import"./alps-icon-btn-CXnQ77I9.js";var ae=0,z=class extends T{constructor(...e){super(...e),this.options=[],this.value=``,this.label=``,this.name=`alps-toggle-${++ae}`}static{this.styles=[j,O`
     :host {
       display: inline-flex;
     }
@@ -1932,6 +1932,7 @@ import{Et as e,Tt as t,_t as n,a as r,at as i,ct as a,dt as o,et as s,ft as c,g 
                 .initialDate=${this.initialDate}
                 .initialAllDay=${this.initialAllDay}
                 .calendars=${this.calendars}
+                .scheduling=${this.scheduling}
                 @close=${this.handleModalClose}
                 @saved=${this.handleModalSaved}
                 @conflict=${this.fetchData}
