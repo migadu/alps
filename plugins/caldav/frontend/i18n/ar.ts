@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: 'التضمين في أوقات التفرّغ والانشغال',
     import: {
+      progressTitle: 'استيراد التقويم',
+      preparing: 'جارٍ تجهيز الاستيراد…',
+      processing: 'العناصر المعالجة',
+      skippedLabel: 'تم التخطي',
+      failedLabel: 'فشل',
       title: 'استيراد الأحداث',
       destination: 'استيراد إلى {calendar}',
       file: 'ملف iCalendar',

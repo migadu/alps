@@ -10,7 +10,7 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
-import type { CalendarData, CalendarQuota, EventData } from './calendar-service';
+import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, EventData } from './calendar-service';
 import { eventLinkFrom, eventLinkHash, linkToEvent, type EventLink } from './event-links';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar';
@@ -23,7 +23,7 @@ import '../../../frontend/src/components/alps-toolbar';
 import '../../../frontend/src/components/alps-create-button';
 import './calendar-event-modal';
 import './calendar-event-preview';
-import './calendar-import-modal';
+import { renderImportCounts, renderImportProgress } from './calendar-import-modal';
 import '../../../frontend/src/components/alps-select';
 import './task-modal';
 
@@ -39,7 +39,7 @@ import '../../../frontend/src/components/alps-nav-buttons';
 import '../../../frontend/src/components/ui-prompt';
 import type { PromptField } from '../../../frontend/src/components/ui-prompt';
 import '../../../frontend/src/components/ui-confirm';
-import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
+import { HttpStatusError, isGone, isVersionConflict, outcomeUnknown } from '../../../frontend/src/utils/fetch-utils';
 import { AlpsPopup, popupStyles } from '../../../frontend/src/components/alps-popup';
 import { formatSize, renderIcon } from '../../../frontend/src/utils/ui';
 import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
@@ -85,6 +85,13 @@ function searchWindow({ from, to }: SearchDates) {
     end.setHours(0, 0, 0, 0);
     if (end.getUTCFullYear() > 9999) return;
     return { start, last, end };
+}
+
+interface CalendarImportJob {
+    calendar: CalendarData;
+    progress?: CalendarImportProgress;
+    result?: CalendarImportResult;
+    errorKey?: string;
 }
 
 type OccurrenceScope = { event: EventData } & (
@@ -171,6 +178,8 @@ export class CalendarPage extends LitElement {
     @state() private savingCalendarFreeBusy = false;
     @state() private calendarOrderAnnouncement = '';
     @state() private importTarget?: CalendarData;
+    @state() private importJob?: CalendarImportJob;
+    @state() private showImportJob = false;
     @state() events: EventData[] = [];
     @provide({ context: calendarZoneContext })
     @state() private displayZone = browserCalendarZone;
@@ -1562,6 +1571,54 @@ export class CalendarPage extends LitElement {
         }
     }
 
+    private get importPending() {
+        return !!this.importJob && !this.importJob.result && !this.importJob.errorKey;
+    }
+
+    // The Calendar page is retained by the app while another tab is shown.
+    // Its request and report belong here, independently of the dialog.
+    private async startImport(event: CustomEvent<File>) {
+        const calendar = this.importTarget;
+        if (!calendar || this.importPending) return;
+        this.importJob = { calendar };
+        this.showImportJob = true;
+        try {
+            const result = await calendarService.importCalendar(calendar.path, event.detail, progress => {
+                this.importJob = { calendar, progress };
+            });
+            this.importJob = { calendar, result };
+            if (result.imported && this.isConnected) void this.fetchData();
+        } catch (error) {
+            const status = error instanceof HttpStatusError ? error.status : 0;
+            const errorKey = status === 400 ? 'calendar.import.invalidFile'
+                : status === 413 ? 'calendar.import.tooLarge' : 'calendar.import.failed';
+            this.importJob = { calendar, progress: this.importJob?.progress, errorKey };
+            if (this.isConnected && outcomeUnknown(error)) void this.fetchData();
+        }
+    }
+
+    private renderImportStatus() {
+        const job = this.importJob;
+        if (!job) return '';
+        const t = (key: string) => this.i18nStore?.t(key);
+        const { result, progress, errorKey } = job;
+        const status = errorKey ? t(errorKey) : result ? renderImportCounts(this.i18nStore, result)
+            : renderImportProgress(this.i18nStore, progress);
+        return html`
+            <alps-banner variant=${errorKey ? 'error' : 'info'}>
+                <span role="status">${status}</span>
+                <alps-button slot="action" variant="text" @click=${() => {
+                    this.importTarget = job.calendar;
+                    this.showImportJob = true;
+                }}>${t('calendar.import.progressTitle')}</alps-button>
+                ${this.importPending ? '' : html`
+                    <alps-icon-btn slot="action" icon="x" title=${t('toast.dismiss')}
+                        @click=${() => { this.importJob = undefined; }}></alps-icon-btn>
+                `}
+            </alps-banner>
+        `;
+    }
+
     private renderStorageScope(name: string, quota: CalendarQuota) {
         return html`
             <li>
@@ -1818,9 +1875,10 @@ export class CalendarPage extends LitElement {
                                                         }}>
                                                             ${renderIcon('palette')} <span class="item-text">${this.i18nStore?.t('calendar.color')}</span>
                                                         </button>
-                                                        <button type="button" class="dropdown-item" @click=${(e: Event) => {
+                                                        <button type="button" class="dropdown-item" ?disabled=${this.importPending} @click=${(e: Event) => {
                                                             (e.currentTarget as HTMLElement).closest<AlpsPopup>('alps-popup')?.close();
                                                             this.importTarget = c;
+                                                            this.showImportJob = false;
                                                         }}>
                                                             ${renderIcon('file')} <span class="item-text">${this.i18nStore?.t('calendar.import.title')}</span>
                                                         </button>
@@ -1893,6 +1951,7 @@ export class CalendarPage extends LitElement {
 
                 <div class="main-content">
                     ${this.notConfigured ? html`<alps-banner role="status">${this.i18nStore?.t('calendar.notConfigured')}</alps-banner>` : ''}
+                    ${this.renderImportStatus()}
                     <div class="toolbar">
                         <div class="toolbar-left">
                             <h2>${title} <span class="sub-title">${this.viewMode !== 'year' && !listRange ? year : ''}</span></h2>
@@ -2080,8 +2139,12 @@ export class CalendarPage extends LitElement {
 
             ${this.importTarget ? html`
                 <calendar-import-modal .calendar=${this.importTarget}
+                    .importing=${this.showImportJob && this.importPending}
+                    .progress=${this.showImportJob ? this.importJob?.progress : undefined}
+                    .result=${this.showImportJob ? this.importJob?.result : undefined}
+                    .errorKey=${this.showImportJob ? this.importJob?.errorKey ?? '' : ''}
                     @close-import=${() => { this.importTarget = undefined; }}
-                    @events-imported=${() => { void this.fetchData(); }}
+                    @start-import=${this.startImport}
                 ></calendar-import-modal>
             ` : ''}
 

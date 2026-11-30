@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: 'Uygunluk bilgilerine dahil et',
     import: {
+      progressTitle: 'Takvim içe aktarma',
+      preparing: 'İçe aktarma hazırlanıyor…',
+      processing: 'İşlenen öğeler',
+      skippedLabel: 'Atlandı',
+      failedLabel: 'Başarısız',
       title: 'Etkinlikleri içe aktar',
       destination: '{calendar} takvimine aktar',
       file: 'iCalendar dosyası',

@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: 'खाली/व्यस्त समय में शामिल करें',
     import: {
+      progressTitle: 'कैलेंडर इंपोर्ट',
+      preparing: 'इंपोर्ट की तैयारी हो रही है…',
+      processing: 'प्रोसेस किए गए आइटम',
+      skippedLabel: 'छोड़े गए',
+      failedLabel: 'विफल',
       title: 'इवेंट आयात करें',
       destination: '{calendar} में आयात करें',
       file: 'iCalendar फ़ाइल',

@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: 'Medtag i ledig/optaget',
     import: {
+      progressTitle: 'Kalenderimport',
+      preparing: 'Forbereder import…',
+      processing: 'Behandlede elementer',
+      skippedLabel: 'Sprunget over',
+      failedLabel: 'Mislykkedes',
       title: 'Importér begivenheder',
       destination: 'Importér til {calendar}',
       file: 'iCalendar-fil',

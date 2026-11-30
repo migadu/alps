@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: '空き時間情報に含める',
     import: {
+      progressTitle: 'カレンダーのインポート',
+      preparing: 'インポートを準備中…',
+      processing: '処理済み',
+      skippedLabel: 'スキップ',
+      failedLabel: '失敗',
       title: '予定をインポート',
       destination: '{calendar} にインポート',
       file: 'iCalendar ファイル',

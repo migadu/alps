@@ -12,8 +12,18 @@ export interface CalendarQuota {
     availableBytes?: number;
 }
 
-export interface CalendarImportResult {
+export interface CalendarImportCounts {
     imported: number;
+    skipped: number;
+    failed: number;
+}
+
+export interface CalendarImportProgress extends CalendarImportCounts {
+    processed: number;
+    total: number;
+}
+
+export interface CalendarImportResult extends CalendarImportCounts {
     issues: Array<{ title: string; reason: 'invalid' | 'unsupported' | 'duplicate' | 'saveFailed' }>;
 }
 
@@ -335,16 +345,46 @@ class CalendarService {
         return response.blob();
     }
 
-    async importCalendar(path: string, file: File): Promise<CalendarImportResult> {
+    async importCalendar(
+        path: string,
+        file: File,
+        onProgress: (progress: CalendarImportProgress) => void,
+    ): Promise<CalendarImportResult> {
+        const streamType = 'application/x-ndjson';
         const response = await fetchWithTimeout(`/calendar/calendars/${encodePathParam(path)}/import`, {
             method: 'POST',
-            headers: { 'Content-Type': 'text/calendar' },
+            headers: { 'Content-Type': 'text/calendar', Accept: streamType },
             body: file,
-        }, 135_000);
-        if (!response.ok) {
-            throw new HttpStatusError(response.status, 'Calendar import failed');
+        }, 135_000, { background: true });
+        if (!response.ok) throw new HttpStatusError(response.status, 'Calendar import failed');
+
+        // A rolling deployment can still answer with the original JSON result.
+        if (!response.headers.get('Content-Type')?.startsWith(streamType)) {
+            const result: CalendarImportResult = await response.json();
+            const skipped = result.issues.filter(issue => issue.reason === 'duplicate' || issue.reason === 'unsupported').length;
+            return { ...result, skipped: result.skipped ?? skipped, failed: result.failed ?? result.issues.length - skipped };
         }
-        return response.json();
+        if (!response.body) throw new Error('Missing calendar import response');
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffered = '';
+        try {
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffered += value;
+                const lines = buffered.split('\n');
+                buffered = lines.pop() ?? '';
+                for (const line of lines) {
+                    const frame: CalendarImportProgress & { result?: CalendarImportResult } = JSON.parse(line);
+                    if (frame.result) return frame.result;
+                    onProgress(frame);
+                }
+            }
+        } finally {
+            await reader.cancel().catch(() => {});
+            reader.releaseLock();
+        }
+        throw new Error('Calendar import ended without a result');
     }
 
     async fetchEvents(

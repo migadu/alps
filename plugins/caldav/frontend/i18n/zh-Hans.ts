@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: '纳入忙闲信息',
     import: {
+      progressTitle: '导入日历',
+      preparing: '正在准备导入…',
+      processing: '已处理',
+      skippedLabel: '已跳过',
+      failedLabel: '失败',
       title: '导入日程',
       destination: '导入到 {calendar}',
       file: 'iCalendar 文件',
