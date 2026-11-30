@@ -431,7 +431,7 @@ export class CalendarEventModal extends LitElement {
         return this.i18nStore?.t(field === 'start' ? 'calendar.startTime' : 'calendar.endTime');
     }
 
-    private renderTimeField(field: TimeField, time: string, entry: ReturnType<typeof calendarTimeEntry>) {
+    private renderTimeField(field: TimeField, time: string, entry: ReturnType<typeof calendarTimeEntry>, disabled = false) {
         const id = `event-${field}-time`;
         const example = entry.format('13:15');
         return html`
@@ -443,6 +443,7 @@ export class CalendarEventModal extends LitElement {
                     input-dir="ltr"
                     input-mode=${this.clock.hour12 ? 'text' : 'decimal'}
                     placeholder=${example}
+                    ?disabled=${disabled}
                     .errorMessage=${this.invalidTimes[field] ? this.i18nStore?.t('calendar.invalidTime', { example }) : ''}
                     .value=${this.timeDrafts[field] ?? entry.format(time)}
                     required
@@ -590,15 +591,17 @@ export class CalendarEventModal extends LitElement {
     }
 
     private draftInput(notify?: boolean): EventInput {
-        const draft = this.repeatDraft();
+        const detailsOnly = !this.editingOccurrence && this.event?.seriesDetailsOnly;
+        const storedTimes = detailsOnly ? this.event : undefined;
+        const draft = detailsOnly ? undefined : this.repeatDraft();
         const timeZone = this.newTimedRepeat ? this.repeatCreationZone : undefined;
         const sameDateType = !draft?.untilDate || this.isAllDay === (this.event ? isAllDayEvent(this.event) : false);
-        const preserveRule = !this.editingOccurrence && (this.rruleFreq === 'CUSTOM'
-            || (draft && sameDateType && sameRepeat(draft, this.openedRepeat)));
+        const preserveRule = detailsOnly || (!this.editingOccurrence && (this.rruleFreq === 'CUSTOM'
+            || (draft && sameDateType && sameRepeat(draft, this.openedRepeat))));
         const repeatDraft = preserveRule ? undefined : draft;
         // The server interprets the native input's local fields and can
         // reject a skipped or repeated time without a browser guess.
-        const { start, end } = timeZone ? this.wallTimes() : this.formTimes();
+        const { start, end } = storedTimes ?? (timeZone ? this.wallTimes() : this.formTimes());
         const link = this.conferenceLink.trim();
         return {
             summary: this.summary,
@@ -611,7 +614,7 @@ export class CalendarEventModal extends LitElement {
             start,
             end,
             timeZone,
-            allDay: this.isAllDay,
+            allDay: storedTimes ? isAllDayEvent(storedTimes) : this.isAllDay,
             calendarPath: this.calendarPath,
             rrule: preserveRule ? this.event?.rrule : undefined,
             repeatDraft,
@@ -621,7 +624,7 @@ export class CalendarEventModal extends LitElement {
             // The version this editor opened; see EventData.etag.
             etag: this.event?.etag,
             // The organizer's copy supplies their meeting's guest list.
-            attendees: this.othersMeeting || this.editingOccurrence
+            attendees: this.othersMeeting || this.editingOccurrence || detailsOnly
                 ? undefined
                 : this.attendees.map(personFromAddress).filter((p): p is NonNullable<typeof p> => p !== null),
             notify,
@@ -937,6 +940,7 @@ export class CalendarEventModal extends LitElement {
     render() {
         if (!this.open) return html``;
         if (this.conversion) return this.renderConversion(this.conversion);
+        const detailsOnly = !this.editingOccurrence && !!this.event?.seriesDetailsOnly;
         const heading = this.editingFollowing ? 'calendar.editFollowing' : this.editingOccurrence ? 'calendar.editOccurrence'
             : this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
         const choices = this.event ? this.calendars : this.writableEventCalendars();
@@ -1011,6 +1015,7 @@ export class CalendarEventModal extends LitElement {
                             label=${this.i18nStore?.t('invitations.guests')}
                             .addresses=${this.attendees}
                             .addressNotes=${guestNotes}
+                            ?disabled=${detailsOnly}
                             @addresses-changed=${(e: CustomEvent) => { this.attendees = e.detail.addresses; }}
                         ></alps-address-input>
                     </div>
@@ -1023,11 +1028,12 @@ export class CalendarEventModal extends LitElement {
                             id="event-start-date"
                             label=${this.i18nStore?.t('calendar.startDate')}
                             type="date"
+                            ?disabled=${detailsOnly}
                             .value=${this.startDate} 
                             @input=${(e: any) => this.setStart({ startDate: e.target.value })}
                         ></alps-input>
                     </div>
-                    ${this.isAllDay ? '' : this.renderTimeField('start', this.startTime, timeEntry)}
+                    ${this.isAllDay ? '' : this.renderTimeField('start', this.startTime, timeEntry, detailsOnly)}
                 </div>
 
                 <div class="form-row">
@@ -1037,11 +1043,12 @@ export class CalendarEventModal extends LitElement {
                             id="event-end-date"
                             label=${this.i18nStore?.t('calendar.endDate')}
                             type="date"
+                            ?disabled=${detailsOnly}
                             .value=${this.endDate} 
                             @input=${(e: any) => this.endDate = e.target.value}
                         ></alps-input>
                     </div>
-                    ${this.isAllDay ? '' : this.renderTimeField('end', this.endTime, timeEntry)}
+                    ${this.isAllDay ? '' : this.renderTimeField('end', this.endTime, timeEntry, detailsOnly)}
                 </div>
                 <div role="status" class="time-announcement">
                     ${!this.isAllDay && this.announcedTimeError && timeAnnouncement
@@ -1050,7 +1057,8 @@ export class CalendarEventModal extends LitElement {
                 </div>
 
                 <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
-                    <input type="checkbox" id="allday-checkbox" .checked=${this.isAllDay} ?disabled=${this.editingFollowing || (this.editingOccurrence && this.event?.role === 'organizer')}
+                    <input type="checkbox" id="allday-checkbox" .checked=${this.isAllDay}
+                        ?disabled=${detailsOnly || this.editingFollowing || (this.editingOccurrence && this.event?.role === 'organizer')}
                         @change=${(e: any) => this.setStart({ isAllDay: e.target.checked })}>
                     <label for="allday-checkbox" style="margin-bottom: 0; cursor: pointer;">${this.i18nStore?.t('calendar.allDay')}</label>
                 </div>
@@ -1060,6 +1068,7 @@ export class CalendarEventModal extends LitElement {
                     <alps-select
                         id="event-repeat"
                         label=${this.i18nStore?.t('calendar.repeat')}
+                        ?disabled=${detailsOnly}
                         .value=${this.rruleFreq}
                         .options=${[
                             { value: '', label: this.i18nStore?.t('calendar.repeatNone') },
@@ -1072,8 +1081,8 @@ export class CalendarEventModal extends LitElement {
                         @change=${(e: any) => this.rruleFreq = e.target.value}
                     ></alps-select>
                 </div>
-                ${this.renderRepeatOptions()}
-                ${this.event?.utcRepeat && this.event.etag && this.canSaveToCalendar && !this.othersMeeting ? html`
+                ${detailsOnly ? '' : this.renderRepeatOptions()}
+                ${!detailsOnly && this.event?.utcRepeat && this.event.etag && this.canSaveToCalendar && !this.othersMeeting ? html`
                     <alps-button variant="text" @click=${this.openConversion} ?disabled=${this.isSaving}>
                         ${this.i18nStore?.t('calendar.convertSeriesZone')}
                     </alps-button>

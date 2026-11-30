@@ -255,6 +255,7 @@ type EventData struct {
 	CanCancelFollowing  bool `json:"canCancelFollowing,omitempty"`
 	// A response can change one occurrence of an invitation the attendee holds.
 	CanRespondOccurrence bool `json:"canRespondOccurrence,omitempty"`
+	SeriesDetailsOnly    bool `json:"seriesDetailsOnly,omitempty"`
 	ReadOnly             bool `json:"readOnly,omitempty"`
 	// ConferenceLink is the first attendee-facing web CONFERENCE. In an edit,
 	// an empty string removes that entry and an omitted field leaves it alone.
@@ -423,6 +424,8 @@ func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar calda
 	event.Organizer, event.Attendees, event.Role, event.Status = meetingOf(item, acct).people()
 	event.Ended = isEnded
 	event.UTCRepeat = utcRepeat(item)
+	event.SeriesDetailsOnly = !event.ReadOnly && event.Role == "organizer" && item.Props.Get(ical.PropRecurrenceID) == nil &&
+		davsave.Strong(co.ETag) && len(co.Data.Events()) > 1 && !hasNativeRange(co.Data) && item == ownedMeetingSeries(co.Data, acct)
 	return event
 }
 
@@ -584,10 +587,6 @@ func eventEditorTimes(req eventRequest) (time.Time, time.Time, error) {
 }
 
 func applyEventEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time, req eventRequest) error {
-	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
-	if req.edits("summary") {
-		event.Props.SetText(ical.PropSummary, req.Summary)
-	}
 	if req.edits("time") {
 		if req.TimeZone != "" {
 			event.Props.SetDateTime(ical.PropDateTimeStart, start)
@@ -597,6 +596,14 @@ func applyEventEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time,
 				return err
 			}
 		}
+	}
+	return applyEventDetails(event, req)
+}
+
+func applyEventDetails(event *ical.Event, req eventRequest) error {
+	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
+	if req.edits("summary") {
+		event.Props.SetText(ical.PropSummary, req.Summary)
 	}
 	if req.edits("reminders") && req.Reminders != nil {
 		if err := replaceReminders(event.Component, req.Reminders); err != nil {
@@ -1176,7 +1183,8 @@ func registerRoutes(p *plugin) {
 			event.RRule = ""
 			return ctx.JSON(http.StatusOK, event)
 		}
-		if len(co.Data.Events()) != 1 && personalSeries(co.Data) == nil {
+		if len(co.Data.Events()) != 1 && personalSeries(co.Data) == nil &&
+			(hasNativeRange(co.Data) || ownedMeetingSeries(co.Data, acct) == nil) {
 			return alps.NewHTTPError(http.StatusConflict, "the calendar object contains multiple events")
 		}
 		event := listedEvent(co, item, calendar, acct, isEnded)
@@ -1255,6 +1263,10 @@ func registerRoutes(p *plugin) {
 			if len(events) != 1 {
 				master := personalSeries(co.Data)
 				if master == nil {
+					acct := p.scheduling(ctx, c)
+					if meeting := ownedMeetingSeries(co.Data, acct); meeting != nil {
+						return p.editOrganizerSeriesDetails(ctx, c, co, meeting, req, acct)
+					}
 					return fmt.Errorf("expected exactly one event, got %d", len(events))
 				}
 				event = &ical.Event{Component: master}
