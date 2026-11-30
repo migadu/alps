@@ -10,12 +10,11 @@ package alpsbase
 import (
 	"github.com/migadu/alps/provider/providertest"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -125,36 +124,38 @@ func TestHTTP_ARefreshDropsTheAssembledConversation(t *testing.T) {
 	}
 }
 
+// unreadableSent refuses the look in Sent while it is armed, with the NO a
+// server answers when it will not search the folder. The refusal comes from
+// the provider, so it holds whoever runs the test and whatever is on disk.
+type unreadableSent struct {
+	provider.MailProvider
+	armed *atomic.Bool
+}
+
+func (p unreadableSent) FindByReferences(mailbox string, ids []string) ([]provider.Message, error) {
+	if p.armed.Load() && mailbox == "Sent" {
+		return nil, &imap.Error{Type: imap.StatusResponseTypeNo, Text: "Sent cannot be read"}
+	}
+	return p.MailProvider.(provider.ReferenceFinder).FindByReferences(mailbox, ids)
+}
+
 // A conversation whose look in Sent failed is answered without the user's
 // replies, and was kept that way: opened again once Sent could be read, it
 // still had none of them until it was dropped.
 func TestHTTP_AConversationWhoseLookInSentFailedIsNotKept(t *testing.T) {
-	s := newTestServer(t)
+	unreadable := &atomic.Bool{}
+	s := newTestServerWrapping(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(p provider.MailProvider) provider.MailProvider {
+		return unreadableSent{p, unreadable}
+	})
 	s.login()
 	uid := uidOfSubject(t, s, "Engines")
 	fileSentReply(t, s, "engines@remote.test")
 
-	// A file in place of Sent's cur fails every read of the folder, and the
-	// folder is still there. A mode of 0 on the directory would not do: root,
-	// as tests run in many containers, reads a directory whatever its mode.
-	sent := filepath.Join(s.dir, ".Sent", "cur")
-	aside := filepath.Join(t.TempDir(), "cur")
-	if err := os.Rename(sent, aside); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(sent, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
+	unreadable.Store(true)
 	if got := len(threadOf(t, s, "INBOX", uid).Messages); got != 1 {
 		t.Fatalf("with Sent unreadable, the conversation holds %d messages, want the message alone", got)
 	}
-	if err := os.Remove(sent); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(aside, sent); err != nil {
-		t.Fatal(err)
-	}
+	unreadable.Store(false)
 
 	if got := len(threadOf(t, s, "INBOX", uid).Messages); got != 2 {
 		t.Errorf("with Sent readable again, the conversation holds %d messages, want the reply too", got)
