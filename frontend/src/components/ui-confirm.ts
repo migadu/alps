@@ -52,6 +52,7 @@ export class UIConfirm extends LitElement {
         <slot>${this.message}</slot>
         <alps-button slot="actions" variant="text" @click=${this._handleCancel}>${this.cancelText || this.i18nStore?.t('general.cancel') || 'Cancel'}</alps-button>
         ${this.secondaryText ? html`<alps-button slot="actions" variant="text" @click=${this._handleSecondary}>${this.secondaryText}</alps-button>` : ''}
+        <slot name="extra-action" slot="actions"></slot>
         <alps-button slot="actions" variant=${this.isDanger ? 'danger' : 'normal'} @click=${this._handleConfirm}>
           ${this.confirmText}
         </alps-button>

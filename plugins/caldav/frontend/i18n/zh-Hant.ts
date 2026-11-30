@@ -193,6 +193,7 @@ export default {
     deleteOccurrence: '刪除這次行程',
     answerOccurrence: '回覆此次活動',
     answerSeries: '回覆整個系列',
+    deleteFollowing: '刪除此行程及後續行程',
     chooseOccurrenceScope: '請選擇這項操作適用的重複行程。',
     newEvent: '新行程',
     summary: '摘要',

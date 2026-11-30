@@ -193,6 +193,7 @@ export default {
     deleteOccurrence: 'इवेंट की यह आवृत्ति हटाएँ',
     answerOccurrence: 'इस घटना का जवाब दें',
     answerSeries: 'पूरी शृंखला का जवाब दें',
+    deleteFollowing: 'इस घटना और इसके बाद की घटनाएँ मिटाएँ',
     chooseOccurrenceScope: 'चुनें कि यह कार्रवाई इवेंट की किन आवृत्तियों पर लागू होगी।',
     newEvent: 'नया इवेंट',
     summary: 'सारांश',

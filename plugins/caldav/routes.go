@@ -1351,11 +1351,15 @@ func registerRoutes(p *plugin) {
 		if err != nil {
 			return alps.NewHTTPError(http.StatusBadRequest, "invalid delete options")
 		}
+		following, hasFollowing := options["following"]
+		if hasFollowing && (len(following) != 1 || following[0] != "1" || !options.Has("recurrenceId")) {
+			return alps.NewHTTPError(http.StatusBadRequest, "range deletion needs the original occurrence date or time")
+		}
 		if ids, scoped := options["recurrenceId"]; scoped {
 			if len(ids) != 1 || ids[0] == "" {
 				return alps.NewHTTPError(http.StatusBadRequest, "the original occurrence date or time is required")
 			}
-			return p.deleteEventOccurrence(ctx, c, path, options.Get("etag"), ids[0])
+			return p.deleteEventOccurrence(ctx, c, path, options.Get("etag"), ids[0], hasFollowing)
 		}
 
 		// Read first, for who removing it tells: see departure.

@@ -193,6 +193,7 @@ export default {
     deleteOccurrence: 'この回を削除',
     answerOccurrence: 'この回に回答',
     answerSeries: 'シリーズ全体に回答',
+    deleteFollowing: 'この回と以降の予定を削除',
     chooseOccurrenceScope: '操作を適用する範囲を選択してください。',
     newEvent: '新しい予定',
     summary: '概要',

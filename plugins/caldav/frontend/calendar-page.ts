@@ -1249,7 +1249,7 @@ export class CalendarPage extends LitElement {
         }
     }
 
-    private chooseScope(occurrence: boolean) {
+    private chooseScope(occurrence: boolean, following = false) {
         const choice = this.scopeChoice;
         this.scopeChoice = undefined;
         if (!choice || (occurrence && !choice.event.recurrenceId)) return;
@@ -1258,13 +1258,13 @@ export class CalendarPage extends LitElement {
         } else if (choice.action === 'respond') {
             void this.respondToEvent(choice.event, choice.status, occurrence ? choice.event.recurrenceId : undefined);
         } else if (occurrence) {
-            void this.deleteSelectedEvent(choice.event, false, choice.event.recurrenceId);
+            void this.deleteSelectedEvent(choice.event, false, choice.event.recurrenceId, following);
         } else {
             this.eventToDelete = choice.event;
         }
     }
 
-    private async deleteSelectedEvent(event: EventData, notify: boolean, recurrenceId?: string) {
+    private async deleteSelectedEvent(event: EventData, notify: boolean, recurrenceId?: string, following = false) {
         try {
             if (event.task) {
                 const removed = await tasksService.deleteTask(event.task.path, { notify, lang: this.i18nStore?.getLanguage?.() });
@@ -1273,7 +1273,7 @@ export class CalendarPage extends LitElement {
                 const removed = await calendarService.deleteEvent(event.path, {
                     notify,
                     lang: this.i18nStore?.getLanguage?.(),
-                    ...(recurrenceId ? { recurrenceId, etag: event.etag } : {}),
+                    ...(recurrenceId ? { recurrenceId, etag: event.etag, following } : {}),
                 });
                 if (removed?.sendFailed) this.reportFailure('invitations.notTold');
             }
@@ -1901,7 +1901,13 @@ export class CalendarPage extends LitElement {
                     @confirm=${() => this.chooseScope(chooseOccurrence)}
                     @secondary=${() => this.chooseScope(false)}
                     @cancel=${() => this.scopeChoice = undefined}
-                ></ui-confirm>
+                >
+                    ${deletingOccurrence ? html`
+                        <alps-button slot="extra-action" variant="text" @click=${() => this.chooseScope(true, true)}>
+                            ${this.i18nStore?.t('calendar.deleteFollowing')}
+                        </alps-button>
+                    ` : ''}
+                </ui-confirm>
             ` : ''}
 
             ${this.jumpDateFields ? html`

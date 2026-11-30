@@ -482,9 +482,10 @@ class CalendarService {
         return response.json();
     }
 
-    async deleteEvent(path: string, options: { notify?: boolean; lang?: string; recurrenceId?: string; etag?: string } = {}): Promise<{ ok: string; sent?: boolean; sendFailed?: boolean }> {
+    async deleteEvent(path: string, options: { notify?: boolean; lang?: string; recurrenceId?: string; etag?: string; following?: boolean } = {}): Promise<{ ok: string; sent?: boolean; sendFailed?: boolean }> {
         const encodedPath = encodePathParam(path);
         const params = new URLSearchParams();
+        if (options.following) params.set('following', '1');
         if (options.notify === false) params.set('notify', '0');
         if (options.lang) params.set('lang', options.lang);
         if (options.recurrenceId !== undefined) params.set('recurrenceId', options.recurrenceId);

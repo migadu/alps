@@ -193,6 +193,7 @@ export default {
     deleteOccurrence: 'Excluir esta ocorrência',
     answerOccurrence: 'Responder a esta ocorrência',
     answerSeries: 'Responder à série inteira',
+    deleteFollowing: 'Excluir esta ocorrência e as seguintes',
     chooseOccurrenceScope: 'Escolha a quais ocorrências esta ação se aplica.',
     newEvent: 'Novo evento',
     summary: 'Resumo',

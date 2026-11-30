@@ -143,6 +143,7 @@ export default {
         deleteOccurrence: 'Eliminar esta ocurrencia',
         answerOccurrence: 'Responder a esta ocurrencia',
         answerSeries: 'Responder a toda la serie',
+        deleteFollowing: 'Eliminar esta ocurrencia y las siguientes',
         chooseOccurrenceScope: 'Elige a qué ocurrencias se aplica esta acción.',
         newEvent: 'Nuevo evento',
         summary: 'Resumen',
