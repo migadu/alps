@@ -200,6 +200,47 @@ test("an organizer deletes and notifies for one meeting occurrence", async ({ pa
   expect(cancellationCount).toBe(1);
 });
 
+test('an organizer can cancel this and following meeting occurrences', async ({ page }) => {
+  const now = new Date();
+  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 7);
+  const compactMonth = month.replace('-', '');
+  const uid = `cancel-following-${Date.now()}`;
+  const summary = `Recurring workshop ${uid}`;
+  const guest = 'future-workshop@far.example';
+  await seedEvent({
+    uid, summary, organizer: USER.address, attendees: [guest],
+    dtstart: `${compactMonth}07T120000Z`, dtend: `${compactMonth}07T130000Z`, rrule: 'FREQ=WEEKLY;COUNT=3',
+  });
+  await login(page);
+  await page.goto(`/#/calendar/month/${month}`);
+
+  const calendar = page.locator('calendar-page');
+  const monthView = calendar.locator('calendar-month-view');
+  const chips = monthView.locator('.event-chip', { hasText: summary });
+  await expect(chips).toHaveCount(3);
+  await chips.nth(1).click();
+  const preview = monthView.locator('calendar-event-preview').filter({ visible: true });
+  await preview.getByRole('button', { name: 'Delete Event', exact: true }).click();
+  const confirm = calendar.locator('ui-confirm');
+  const following = 'Delete this and following occurrences';
+  await confirm.getByRole('button', { name: following, exact: true }).click();
+  await expect(confirm.getByRole('dialog', { name: following, exact: true })).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete and tell them', exact: true }).click();
+
+  await expect(chips).toHaveCount(1);
+  const saved = await readCalendarObject(uid);
+  expect(saved).toContain(`EXDATE:${compactMonth}14T120000Z`);
+  expect(saved).toContain(`EXDATE:${compactMonth}21T120000Z`);
+  const sent = await waitForSent(message => {
+    const part = calendarPart(message.data);
+    return part?.method === 'CANCEL' && part.ics.includes(`UID:${uid}`);
+  });
+  expect(sent.recipients).toEqual([guest]);
+  const body = calendarPart(sent.data)?.ics;
+  expect(body).toContain(`RECURRENCE-ID:${compactMonth}14T120000Z`);
+  expect(body).toContain(`RECURRENCE-ID:${compactMonth}21T120000Z`);
+});
+
 test("an organizer edits and notifies for one meeting occurrence", async ({ page }) => {
   const today = new Date();
   const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1)).toISOString().slice(0, 7);
