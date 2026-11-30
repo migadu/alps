@@ -958,18 +958,22 @@ export class CalendarPage extends LitElement {
     };
 
     private handleShortcut = (e: KeyboardEvent) => {
-        if (!matchesTabRoute(window.location.hash, 'calendar') || !characterShortcutAllowed(e)) return;
+        const hash = window.location.hash;
+        if (!matchesTabRoute(hash, 'calendar') || !characterShortcutAllowed(e)) return;
         if (e.shiftKey && e.key !== '/') return;
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
             if (e.composedPath().some(node => node instanceof HTMLElement && node.tabIndex >= 0)) return;
             const forward = getComputedStyle(this).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
             e.preventDefault();
+            // A previous key can change the URL before its hashchange is delivered.
+            this.parseHash(hash);
             this.changeDate(e.key === forward ? 1 : -1);
             return;
         }
         if (this.settingsStore?.getState().keyboardShortcuts === false) return;
         const view = CALENDAR_VIEW_SHORTCUTS.find(([key]) => key === e.key)?.[1];
         if (view) {
+            this.parseHash(hash);
             this.setViewMode(view);
         } else if (e.key === 't') {
             this.goToToday();

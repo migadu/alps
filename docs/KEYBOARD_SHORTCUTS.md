@@ -25,6 +25,6 @@ Character shortcuts do not act while typing in a field or composing text with an
 | `/` | Focus calendar search |
 | `ArrowLeft` / `ArrowRight` | Move to the previous or next period when focus is outside calendar controls |
 
-The period arrows follow the reading direction. The Calendar shortcut list is available through `?` and the account menu while Calendar is open.
+The period arrows follow the reading direction. Each navigation shortcut uses the date selected by the preceding command. The Calendar shortcut list is available through `?` and the account menu while Calendar is open.
 
 The **Enable character shortcuts** switch controls `?` and the character keys listed for Mail and Calendar. It is on by default, and the account's choice is saved in `base.settings.ui.keyboardShortcuts` through IMAP METADATA. Like other interface preferences, the browser also remembers the choice while settings load. Arrow keys, `Enter`, `Space` and `Escape` remain available when character shortcuts are off.
