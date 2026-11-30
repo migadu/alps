@@ -415,10 +415,13 @@ func TestHTTP_IdleMakesWayForACheckForNewMail(t *testing.T) {
 	s, m := newPushTestServer(t, pushOptions{push: true})
 	events := s.openStream()
 	awaitEvent(t, events, "watching")
-	conn := m.idling()
-	if conn == 0 {
-		t.Fatal("no connection is in IDLE")
-	}
+	// The page is told once the server's continuation reaches the session,
+	// and the server marks the connection as in IDLE only after sending it.
+	var conn int
+	eventuallyTrue(t, "a connection in IDLE", func() bool {
+		conn = m.idling()
+		return conn != 0
+	})
 
 	select {
 	case status := <-s.send(s.request("GET", "/mailboxes/INBOX/status", nil)):
