@@ -29,6 +29,8 @@ export default {
         deleteCalendar: 'Elimina calendario',
         deleteCalendarConfirm: 'Vuoi davvero eliminare il calendario "{name}"?',
         calendarName: 'Nome calendario',
+        shortcutHint: "Disattiva questa opzione per disabilitare le scorciatoie a carattere singolo. Puoi sempre aprire questo elenco dal menu dell’account.",
+        focusSearch: "Vai alla ricerca nel calendario",
         searchResults: 'Risultati della ricerca',
         noResults: 'Nessun evento trovato per la tua ricerca.',
         day: 'Giorno',

@@ -29,6 +29,8 @@ export default {
         deleteCalendar: 'Delete Calendar',
         deleteCalendarConfirm: 'Are you sure you want to delete the calendar "{name}"?',
         calendarName: 'Calendar Name',
+        shortcutHint: "Turn off to disable character shortcuts. You can always open this list from the account menu.",
+        focusSearch: "Focus calendar search",
         searchResults: 'Search Results',
         noResults: 'No events found matching your search.',
         day: 'Day',

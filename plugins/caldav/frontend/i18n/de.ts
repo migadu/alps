@@ -29,6 +29,8 @@ export default {
         deleteCalendar: 'Kalender löschen',
         deleteCalendarConfirm: 'Möchten Sie den Kalender "{name}" wirklich löschen?',
         calendarName: 'Kalendername',
+        shortcutHint: "Schalte die Option aus, um Tastenkürzel mit einzelnen Zeichen zu deaktivieren. Diese Liste ist jederzeit über das Kontomenü verfügbar.",
+        focusSearch: "Kalender durchsuchen",
         searchResults: 'Suchergebnisse',
         noResults: 'Keine Ereignisse für Ihre Suche gefunden.',
         day: 'Tag',

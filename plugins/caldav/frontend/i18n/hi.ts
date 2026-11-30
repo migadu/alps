@@ -79,6 +79,8 @@ export default {
     deleteCalendar: 'कैलेंडर हटाएँ',
     deleteCalendarConfirm: 'क्या आप “{name}” कैलेंडर हटाना चाहते हैं?',
     calendarName: 'कैलेंडर का नाम',
+    shortcutHint: "एकल वर्ण वाले शॉर्टकट बंद करने के लिए यह विकल्प बंद करें। आप खाता मेनू से यह सूची कभी भी खोल सकते हैं।",
+    focusSearch: "कैलेंडर खोज पर जाएँ",
     searchResults: 'खोज परिणाम',
     noResults: 'आपकी खोज से मेल खाते इवेंट नहीं मिले।',
     day: 'दिन',

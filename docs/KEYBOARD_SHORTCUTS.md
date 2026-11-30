@@ -15,4 +15,16 @@ Press `?`, or choose **Keyboard shortcuts** from the account menu in the header,
 
 Character shortcuts do not act while typing in a field or composing text with an input method. Menus, dialogs, composers and attachment previews keep their own keys. Mail actions are available only in Messages, and ignore held keys and Ctrl, Command, Alt or Shift combinations. The Shift needed to type `?` is allowed.
 
-The **Enable character shortcuts** switch in the shortcut list controls `?`, `q` and `z`. It is on by default, and the account's choice is saved in `base.settings.ui.keyboardShortcuts` through IMAP METADATA. Like other interface preferences, the browser also remembers the choice while settings load. Arrow keys, `Enter`, `Space` and `Escape` remain available when character shortcuts are off.
+## Calendar
+
+| Key | Action |
+| --- | --- |
+| `d`, `w`, `m`, `y`, `a` | Open Day, Week, Month, Year, or Agenda |
+| `t` | Open Today in Day view |
+| `c` | Create an event |
+| `/` | Focus calendar search |
+| `ArrowLeft` / `ArrowRight` | Move to the previous or next period when focus is outside calendar controls |
+
+The period arrows follow the reading direction. The Calendar shortcut list is available through `?` and the account menu while Calendar is open.
+
+The **Enable character shortcuts** switch controls `?` and the character keys listed for Mail and Calendar. It is on by default, and the account's choice is saved in `base.settings.ui.keyboardShortcuts` through IMAP METADATA. Like other interface preferences, the browser also remembers the choice while settings load. Arrow keys, `Enter`, `Space` and `Escape` remain available when character shortcuts are off.

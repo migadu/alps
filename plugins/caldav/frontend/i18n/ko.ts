@@ -79,6 +79,8 @@ export default {
     deleteCalendar: '캘린더 삭제',
     deleteCalendarConfirm: '"{name}" 캘린더를 삭제할까요?',
     calendarName: '캘린더 이름',
+    shortcutHint: "한 글자 단축키를 사용하지 않으려면 이 옵션을 끄세요. 이 목록은 계정 메뉴에서 언제든지 열 수 있습니다.",
+    focusSearch: "캘린더 검색창으로 이동",
     searchResults: '검색 결과',
     noResults: '검색 조건에 맞는 일정이 없습니다.',
     day: '일',

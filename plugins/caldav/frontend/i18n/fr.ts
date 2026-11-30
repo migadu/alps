@@ -29,6 +29,8 @@ export default {
         deleteCalendar: 'Supprimer le calendrier',
         deleteCalendarConfirm: 'Voulez-vous vraiment supprimer le calendrier "{name}" ?',
         calendarName: 'Nom du calendrier',
+        shortcutHint: "Désactivez cette option pour désactiver les raccourcis à un seul caractère. Vous pouvez toujours ouvrir cette liste depuis le menu du compte.",
+        focusSearch: "Accéder à la recherche du calendrier",
         searchResults: 'Résultats de recherche',
         noResults: 'Aucun événement correspondant à votre recherche.',
         day: 'Jour',
