@@ -394,3 +394,55 @@ describe('rendering a recurring event', () => {
     }));
   });
 });
+
+describe('default calendar view', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+    window.location.hash = '';
+  });
+
+  it('applies the account default view once settings finish loading for a bare #/calendar route', async () => {
+    const store = Object.assign(new EventTarget(), {
+      recordRead: false,
+      state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
+      getState() { return this.state; },
+    });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars: [] });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    history.replaceState(null, '', '#/calendar');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    expect(el.viewMode).toBe('month');
+
+    store.state = { ...store.state, calendarDefaultView: 'week' };
+    store.recordRead = true;
+    store.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+
+    expect(el.viewMode).toBe('week');
+    expect(window.location.hash).toMatch(/^#\/calendar\/week\/\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('keeps an explicit view route even after settings load a different default', async () => {
+    const store = Object.assign(new EventTarget(), {
+      recordRead: false,
+      state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
+      getState() { return this.state; },
+    });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars: [] });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    history.replaceState(null, '', '#/calendar/day/2026-09-16');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    store.state = { ...store.state, calendarDefaultView: 'week' };
+    store.recordRead = true;
+    store.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+
+    expect(el.viewMode).toBe('day');
+    expect(window.location.hash).toBe('#/calendar/day/2026-09-16');
+  });
+});
