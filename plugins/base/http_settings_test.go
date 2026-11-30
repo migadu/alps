@@ -410,6 +410,42 @@ func TestHTTP_SettingsKeepTheFoldersUnsubscribedHere(t *testing.T) {
 	}
 }
 
+func TestHTTP_SettingsKeepHiddenCalendars(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+
+	saved := func() []string {
+		t.Helper()
+		var got struct {
+			Settings struct {
+				UI struct {
+					HiddenCalendars []string `json:"hiddenCalendars"`
+				} `json:"ui"`
+			}
+		}
+		r := s.do("GET", "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		return got.Settings.UI.HiddenCalendars
+	}
+
+	paths := []string{"/calendar/work/", "/calendar/journeys/"}
+	save := func(paths []string) {
+		t.Helper()
+		s.expect(s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"hiddenCalendars": paths}}), http.StatusOK)
+	}
+	save(paths)
+	s.expect(s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"themeMode": "dark"}}), http.StatusOK)
+	if got := saved(); !slices.Equal(got, paths) {
+		t.Fatalf("hidden calendars = %v, want %v", got, paths)
+	}
+
+	save([]string{})
+	if got := saved(); len(got) != 0 {
+		t.Fatalf("an empty list kept %v", got)
+	}
+}
+
 // The other addresses the user sends from are kept with the account. A list
 // that is refused leaves the one kept as it was, the account's own address
 // among it too, and an empty list clears it.

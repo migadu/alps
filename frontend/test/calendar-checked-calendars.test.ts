@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-page';
 import { calendarService, type CalendarData } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
+import { SettingsStore } from '../src/store/settings-store';
 import { cleanup, click, mount, shadow, shadowAll, waitFor } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
@@ -29,14 +30,14 @@ afterEach(() => {
 });
 
 /** The page, with the server listing whatever `listed` holds at each read. */
-async function calendarPage(listed: CalendarData[]): Promise<{ el: El; reads: () => number }> {
+async function calendarPage(listed: CalendarData[], settingsStore?: SettingsStore): Promise<{ el: El; reads: () => number }> {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const fetchCalendars = vi.spyOn(calendarService, 'fetchCalendars')
     .mockImplementation(async () => ({ calendars: [...listed] }));
   vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
   vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
   window.location.hash = '#/calendar/month/2026-09';
-  const el = await mount<El>('calendar-page', { i18nStore });
+  const el = await mount<El>('calendar-page', { i18nStore, settingsStore });
   const reads = () => fetchCalendars.mock.calls.length;
   await waitFor(() => reads() === 1 && el.loading === false, 'the first read');
   await el.updateComplete;
@@ -74,6 +75,49 @@ async function uncheckAll(el: El): Promise<void> {
 }
 
 describe('the calendars checked in the sidebar', () => {
+  it('keeps hidden calendars hidden in a fresh browser and shows a newly listed calendar', async () => {
+    let saved: string[] = [];
+    const seenWrites: string[][] = [];
+    document.cookie = 'alps_logged_in=1; path=/';
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/session') return Response.json({ Username: 'ada@example.com' });
+      if (url !== '/settings') throw new Error(`unexpected request: ${url}`);
+      if (init?.method === 'PUT') {
+        saved = JSON.parse(init.body as string).ui.hiddenCalendars;
+        seenWrites.push(saved);
+        return Response.json({});
+      }
+      return Response.json({ Settings: { language: 'en', ui: { hiddenCalendars: saved } } });
+    }));
+    try {
+      const store = new SettingsStore();
+      await vi.waitFor(() => expect(store.recordRead).toBe(true));
+      const listed = [work, trips];
+      const { el, reads } = await calendarPage(listed, store);
+      await uncheckAll(el);
+      await vi.waitFor(() => expect(seenWrites.at(-1)).toEqual([work.path, trips.path]));
+
+      el.remove();
+      localStorage.clear();
+      const freshStore = new SettingsStore();
+      await vi.waitFor(() => expect(freshStore.recordRead).toBe(true));
+      listed.push({ name: 'Home', description: '', path: '/cal/home/' });
+      const asked = reads();
+      const restored = await mount<El>('calendar-page', { i18nStore, settingsStore: freshStore });
+      await readAgain(restored, reads, asked);
+      expect(boxes(restored)).toEqual({ Work: false, Trips: false, Home: true });
+
+      await click(shadow(restored, `${calendarBoxes}[aria-checked="false"]`), restored);
+      expect(boxes(restored)).toEqual({ Work: true, Trips: false, Home: true });
+      await vi.waitFor(() => expect(seenWrites.at(-1)).toEqual([trips.path]));
+    } finally {
+      window.dispatchEvent(new CustomEvent('session-cleared'));
+      document.cookie = 'alps_logged_in=; max-age=0; path=/';
+      localStorage.clear();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('checks every calendar on the first read that lists any', async () => {
     const listed: CalendarData[] = [];
     const { el, reads } = await calendarPage(listed);
