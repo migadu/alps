@@ -603,9 +603,18 @@ func (p *plugin) deleteCalendarResource(ctx *alps.Context, href, etag string, he
 
 func registerRoutes(p *plugin) {
 	p.addRoute(http.MethodGet, "/calendar/calendars", func(ctx *alps.Context) error {
-		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+		c, home, calendars, err := p.clientWithHomeSet(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
+		}
+
+		if len(calendars) > 1 {
+			conn := p.requestConnection(ctx)
+			lock := p.calendarOrderLock(conn)
+			lock.Lock()
+			ranks, _ := readCalendarRanks(ctx.Request.Context(), conn, home)
+			lock.Unlock()
+			orderListedCalendars(calendars, ranks)
 		}
 
 		// An empty home is listed as [], not null, which the page cannot filter.
@@ -620,6 +629,8 @@ func registerRoutes(p *plugin) {
 			"scheduling": p.scheduling(ctx, c).mode(),
 		})
 	})
+
+	p.addRoute(http.MethodPut, "/calendar/calendars/order", p.calendarOrder)
 
 	p.addRoute(http.MethodPost, "/calendar/calendars", func(ctx *alps.Context) error {
 		var req struct {

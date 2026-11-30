@@ -91,6 +91,8 @@ export interface SettingsState {
   /** The server pushes news of new mail to the mail page (see services/mail-push). */
   pushNewMail?: boolean;
   customMailboxOrder?: string[];
+  /** Calendar sidebar order for a server that does not store it. */
+  calendarOrder: string[];
   /**
    * The folders unsubscribed from here, oldest first, which the sidebar puts
    * behind More while the server still lists them unsubscribed. The server
@@ -143,6 +145,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   messageSortCriteria: 'date',
   maxAttachmentMiB: 32,
   customMailboxOrder: [],
+  calendarOrder: [],
   unsubscribedFolders: [],
   hiddenCalendars: []
 };
@@ -170,6 +173,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   showSenderAvatars: { ui: true, name: 'showSenderAvatars', value: s => s.showSenderAvatars },
   keyboardShortcuts: { ui: true, name: 'keyboardShortcuts', value: s => s.keyboardShortcuts },
   customMailboxOrder: { ui: true, name: 'customMailboxOrder', value: s => s.customMailboxOrder },
+  calendarOrder: { ui: true, name: 'calendarOrder', value: s => s.calendarOrder },
   unsubscribedFolders: { ui: true, name: 'unsubscribedFolders', value: s => s.unsubscribedFolders },
   hiddenCalendars: { ui: true, name: 'hiddenCalendars', value: s => s.hiddenCalendars },
   checkMailInterval: { name: 'check_mail_interval', value: s => Number(s.checkMailInterval) || 0 },
@@ -718,6 +722,9 @@ export class SettingsStore extends EventTarget {
 
         if (data && data.Settings) {
           const s = data.Settings;
+          updates.calendarOrder = Array.isArray(s.ui?.calendarOrder)
+            ? s.ui.calendarOrder.filter((path: unknown): path is string => typeof path === 'string')
+            : [];
           
           if (s.ui) {
             const ui = s.ui;

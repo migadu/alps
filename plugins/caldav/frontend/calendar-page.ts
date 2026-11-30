@@ -3,6 +3,7 @@ import '../../../frontend/src/components/alps-banner';
 import { LitElement, html, css } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { CALENDAR_VIEW_CHOICES, calendarDefaultView, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
@@ -34,11 +35,10 @@ import '../../../frontend/src/components/ui-prompt';
 import type { PromptField } from '../../../frontend/src/components/ui-prompt';
 import '../../../frontend/src/components/ui-confirm';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
-import '../../../frontend/src/components/alps-popup';
+import { AlpsPopup, popupStyles } from '../../../frontend/src/components/alps-popup';
 import { renderIcon } from '../../../frontend/src/utils/ui';
 import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
-import { popupStyles } from '../../../frontend/src/components/alps-popup';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
 
@@ -128,6 +128,8 @@ export class CalendarPage extends LitElement {
     settingsStore!: SettingsStore;
 
     @state() calendars: CalendarData[] = [];
+    @state() private savingCalendarOrder = false;
+    @state() private calendarOrderAnnouncement = '';
     @state() events: EventData[] = [];
     @state() currentDate: Date = new Date();
     @state() viewMode: ViewMode = 'month';
@@ -243,6 +245,15 @@ export class CalendarPage extends LitElement {
 
         .calendar-item:hover {
             background-color: var(--bg-tertiary, #f3f4f6);
+        }
+
+        .calendar-order-status {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
         }
 
         /* The part of the row that is its checkbox: the box and the name. The
@@ -1220,11 +1231,49 @@ export class CalendarPage extends LitElement {
         this.promptOpen = false;
     }
 
+    private get orderedCalendars(): CalendarData[] {
+        const fallback = this.settingsStore?.getState().calendarOrder;
+        if (!fallback?.length) return this.calendars;
+        const position = new Map(fallback.map((path, index) => [path, index]));
+        return this.calendars.slice().sort((a, b) =>
+            (position.get(a.path) ?? fallback.length) - (position.get(b.path) ?? fallback.length)
+        );
+    }
+
+    private async moveCalendar(event: MouseEvent, calendar: CalendarData, direction: -1 | 1) {
+        const ordered = [...this.orderedCalendars];
+        const from = ordered.findIndex(c => c.path === calendar.path);
+        const to = from + direction;
+        if (this.savingCalendarOrder || from < 0 || to < 0 || to >= ordered.length) return;
+        const popup = (event.currentTarget as HTMLButtonElement).closest<AlpsPopup>('alps-popup');
+        const trigger = popup?.querySelector('[slot="trigger"]')?.shadowRoot?.querySelector('button');
+        const keyboard = event.detail === 0;
+        popup?.close();
+        [ordered[from], ordered[to]] = [ordered[to], ordered[from]];
+        const paths = ordered.map(c => c.path);
+        this.savingCalendarOrder = true;
+        this.calendarOrderAnnouncement = '';
+        try {
+            const { persisted } = await calendarService.reorderCalendars(paths);
+            if (persisted) this.calendars = ordered;
+            await this.settingsStore?.updateSettings({ calendarOrder: persisted ? [] : paths });
+            this.calendarOrderAnnouncement = `${calendar.name}, ${to + 1} / ${ordered.length}`;
+            if (persisted) void this.fetchData();
+        } catch {
+            this.reportFailure('calendar.saveCalendarFailed');
+        } finally {
+            this.savingCalendarOrder = false;
+            await this.updateComplete;
+            if (keyboard) trigger?.focus({ preventScroll: true });
+        }
+    }
+
     get username() {
         return this.settingsStore?.getState().loginUsername || '';
     }
 
     render() {
+        const orderedCalendars = this.orderedCalendars;
         const deletingOccurrence = this.scopeChoice?.action === 'delete';
         const deletingSeries = this.eventToDelete?.seriesMaster;
         const deleteTarget = deletingSeries ?? this.eventToDelete;
@@ -1311,7 +1360,8 @@ export class CalendarPage extends LitElement {
                             <div class="sidebar-scroll-content">
                                 <div class="calendars-list">
                                     <alps-sidebar-heading heading=${this.i18nStore?.t('calendar.myCalendars') ?? ''}></alps-sidebar-heading>
-                                    ${this.calendars.map((c, index) => html`
+                                    <span class="calendar-order-status" role="status">${this.calendarOrderAnnouncement}</span>
+                                    ${repeat(orderedCalendars, c => c.path, (c, index) => html`
                                         <div class="calendar-item" @click=${() => this.toggleCalendar(c.path)}>
                                             <!-- The calendar's checkbox: one Tab stop, named by
                                                  the calendar. Not the whole row, which also
@@ -1340,7 +1390,7 @@ export class CalendarPage extends LitElement {
                                                 ` : ''}
                                             </div>
 
-                                            ${c.readOnly ? '' : html`<div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
+                                            ${c.readOnly && orderedCalendars.length <= 1 ? '' : html`<div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
                                                 <alps-popup 
                                                     align="end" 
                                                     position="bottom"
@@ -1348,34 +1398,46 @@ export class CalendarPage extends LitElement {
                                                     @popup-close=${() => { if (this.activeKebabMenu === c.path) this.activeKebabMenu = null; }}
                                                 >
                                                     <alps-icon-btn slot="trigger" class="kebab-btn" icon="dotsThreeCircleVertical" title=${this.i18nStore?.t('general.moreOptions')}></alps-icon-btn>
-                                                    <button class="dropdown-item" @click=${(e: Event) => {
-                                                        const popup = (e.target as HTMLElement).closest('alps-popup') as any;
-                                                        if (popup) popup.close();
-                                                        this.handleRenameCalendar(c);
-                                                    }}>
-                                                        ${renderIcon('pen')} <span class="item-text">${this.i18nStore?.t('calendar.rename')}</span>
-                                                    </button>
-                                                    <button class="dropdown-item" @click=${(e: Event) => {
-                                                        const popup = (e.currentTarget as HTMLElement).closest('alps-popup') as any;
-                                                        popup?.close();
-                                                        this.handleEditCalendarProperty(c, 'description');
-                                                    }}>
-                                                        ${renderIcon('fileText')} <span class="item-text">${this.i18nStore?.t('calendar.description')}</span>
-                                                    </button>
-                                                    <button type="button" class="dropdown-item" @click=${(e: Event) => {
-                                                        const popup = (e.currentTarget as HTMLElement).closest('alps-popup') as any;
-                                                        popup?.close();
-                                                        this.handleEditCalendarProperty(c, 'color');
-                                                    }}>
-                                                        ${renderIcon('palette')} <span class="item-text">${this.i18nStore?.t('calendar.color')}</span>
-                                                    </button>
-                                                    ${this.calendars.length > 1 && !isDefaultCalendarPath(c.path) ? html`
-                                                        <button class="dropdown-item text-danger" @click=${(e: Event) => {
+                                                    ${c.readOnly ? '' : html`
+                                                        <button class="dropdown-item" @click=${(e: Event) => {
                                                             const popup = (e.target as HTMLElement).closest('alps-popup') as any;
                                                             if (popup) popup.close();
-                                                            this.handleDeleteCalendar(c);
+                                                            this.handleRenameCalendar(c);
                                                         }}>
-                                                            ${renderIcon('trash')} <span class="item-text">${this.i18nStore?.t('calendar.delete')}</span>
+                                                            ${renderIcon('pen')} <span class="item-text">${this.i18nStore?.t('calendar.rename')}</span>
+                                                        </button>
+                                                        <button class="dropdown-item" @click=${(e: Event) => {
+                                                            const popup = (e.currentTarget as HTMLElement).closest('alps-popup') as any;
+                                                            popup?.close();
+                                                            this.handleEditCalendarProperty(c, 'description');
+                                                        }}>
+                                                            ${renderIcon('fileText')} <span class="item-text">${this.i18nStore?.t('calendar.description')}</span>
+                                                        </button>
+                                                        <button type="button" class="dropdown-item" @click=${(e: Event) => {
+                                                            const popup = (e.currentTarget as HTMLElement).closest('alps-popup') as any;
+                                                            popup?.close();
+                                                            this.handleEditCalendarProperty(c, 'color');
+                                                        }}>
+                                                            ${renderIcon('palette')} <span class="item-text">${this.i18nStore?.t('calendar.color')}</span>
+                                                        </button>
+                                                        ${this.calendars.length > 1 && !isDefaultCalendarPath(c.path) ? html`
+                                                            <button class="dropdown-item text-danger" @click=${(e: Event) => {
+                                                                const popup = (e.target as HTMLElement).closest('alps-popup') as any;
+                                                                if (popup) popup.close();
+                                                                this.handleDeleteCalendar(c);
+                                                            }}>
+                                                                ${renderIcon('trash')} <span class="item-text">${this.i18nStore?.t('calendar.delete')}</span>
+                                                            </button>
+                                                        ` : ''}
+                                                    `}
+                                                    ${orderedCalendars.length > 1 ? html`
+                                                        <button class="dropdown-item" ?disabled=${this.savingCalendarOrder || index === 0}
+                                                            @click=${(event: MouseEvent) => this.moveCalendar(event, c, -1)}>
+                                                            ${renderIcon('caretUp')} <span class="item-text">${this.i18nStore?.t('folderList.moveUp')}</span>
+                                                        </button>
+                                                        <button class="dropdown-item" ?disabled=${this.savingCalendarOrder || index === orderedCalendars.length - 1}
+                                                            @click=${(event: MouseEvent) => this.moveCalendar(event, c, 1)}>
+                                                            ${renderIcon('caretDown')} <span class="item-text">${this.i18nStore?.t('folderList.moveDown')}</span>
                                                         </button>
                                                     ` : ''}
                                                 </alps-popup>

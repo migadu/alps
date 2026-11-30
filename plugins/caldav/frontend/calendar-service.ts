@@ -298,6 +298,18 @@ class CalendarService {
         return response.json();
     }
 
+    async reorderCalendars(paths: string[]): Promise<{ persisted: boolean }> {
+        const response = await fetchWithTimeout('/calendar/calendars/order', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ paths })
+        });
+        if (!response.ok) {
+            throw new HttpStatusError(response.status, 'Failed to reorder calendars');
+        }
+        return response.json();
+    }
+
     async deleteCalendar(path: string): Promise<{ ok: string }> {
         const encodedPath = encodePathParam(path);
         const response = await fetchWithTimeout(`/calendar/calendars/${encodedPath}`, {
