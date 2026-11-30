@@ -137,6 +137,26 @@ func (s *davStore) delete(p string) error {
 	return nil
 }
 
+// move transfers the original bytes under the same lock as the preconditions.
+func (s *davStore) move(source, destination string, match webdav.ConditionalMatch) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	o, found := s.objects[source]
+	if !found {
+		return webdav.NewHTTPError(http.StatusNotFound, errors.New("no source object"))
+	}
+	if _, exists := s.calendars[path.Dir(destination)+"/"]; !exists {
+		return webdav.NewHTTPError(http.StatusConflict, errors.New("no destination calendar"))
+	}
+	_, occupied := s.objects[destination]
+	if ok, err := match.MatchETag(o.etag); occupied || !ok || err != nil {
+		return webdav.NewHTTPError(http.StatusPreconditionFailed, errors.New("source changed or destination occupied"))
+	}
+	s.objects[destination] = o
+	delete(s.objects, source)
+	return nil
+}
+
 // list returns the objects directly inside collection, sorted by path so a
 // listing is stable from one request to the next.
 func (s *davStore) list(collection string) []string {
@@ -299,6 +319,8 @@ func davHandler(creds *credentials, store *davStore) http.Handler {
 				calendars.serveMkcalendar(w, r)
 			case "PROPFIND", "PROPPATCH":
 				calendars.serveCalendarProperties(w, r, cal)
+			case "MOVE":
+				calendars.serveMove(w, r)
 			default:
 				cal.ServeHTTP(w, r)
 			}
@@ -332,6 +354,29 @@ func ownPath(ctx context.Context, prefix, p string) error {
 
 type calendarBackend struct {
 	store *davStore
+}
+
+// go-webdav's calendar MOVE backend does not receive the request's If-Match
+// value. This test server handles the conditional request directly.
+func (b *calendarBackend) serveMove(w http.ResponseWriter, r *http.Request) {
+	destination, err := url.Parse(r.Header.Get("Destination"))
+	match := webdav.ConditionalMatch(r.Header.Get("If-Match"))
+	if err != nil || destination.Host != r.Host || r.Header.Get("Overwrite") != "F" ||
+		!match.IsSet() || match.IsWildcard() || destination.Path == r.URL.Path {
+		http.Error(w, "expected a conditional move within this server", http.StatusBadRequest)
+		return
+	}
+	for _, p := range []string{r.URL.Path, destination.Path} {
+		if err := ownPath(r.Context(), calDAVPrefix, p); err != nil {
+			serveDAVError(w, err)
+			return
+		}
+	}
+	if err := b.store.move(r.URL.Path, destination.Path, match); err != nil {
+		serveDAVError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusCreated)
 }
 
 func (b *calendarBackend) CurrentUserPrincipal(ctx context.Context) (string, error) {

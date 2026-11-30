@@ -22,7 +22,8 @@ test("the event preview can move a saved event to another calendar", async ({ pa
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await chip.click();
   await page.locator("calendar-event-preview").getByRole("button", { name: "Move event", exact: true }).click();
-  const move = page.getByRole("dialog", { name: "Move event" });
+  const move = page.locator("calendar-page ui-modal.move-event-modal");
+  await expect(move.getByRole("dialog", { name: "Move event" })).toBeVisible();
   await move.getByLabel("Calendar", { exact: true }).selectOption({ label: destination });
   await move.getByRole("button", { name: "Move", exact: true }).click();
   await expect(move).toHaveCount(0);
