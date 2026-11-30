@@ -521,3 +521,45 @@ describe('agenda view', () => {
     expect(window.location.hash).toBe('#/calendar/agenda/2026-09-21');
   });
 });
+
+describe('month overflow', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+    window.location.hash = '';
+  });
+
+  it('opens agenda at the overflow day when +N more is clicked', async () => {
+    const store = Object.assign(new EventTarget(), {
+      recordRead: true,
+      state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
+      getState() { return this.state; },
+    });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [{ path: '/dav/work/', name: 'Work', description: '', color: '#2563eb' }],
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({
+      events: Array.from({ length: 5 }, (_, i) => ({
+        uid: `e${i}`,
+        path: `/dav/work/e${i}.ics`,
+        calendarPath: '/dav/work/',
+        summary: `Event ${i + 1}`,
+        start: `2026-09-16T0${i + 1}:00:00Z`,
+        end: `2026-09-16T0${i + 2}:00:00Z`,
+      })),
+    });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    history.replaceState(null, '', '#/calendar/month/2026-09');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    await waitFor(() => el.events.length === 5, 'events to load');
+    await el.updateComplete;
+
+    const month = shadow<any>(el, 'calendar-month-view');
+    await month.updateComplete;
+    const more = month.shadowRoot.querySelector('button.more-events') as HTMLButtonElement | null;
+    expect(more).not.toBeNull();
+    more!.click();
+    expect(window.location.hash).toBe('#/calendar/agenda/2026-09-16');
+  });
+});
