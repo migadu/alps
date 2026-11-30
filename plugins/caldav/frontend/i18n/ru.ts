@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: 'Учитывать в сведениях о занятости',
     import: {
+      progressTitle: 'Импорт календаря',
+      preparing: 'Подготовка к импорту…',
+      processing: 'Обработано объектов',
+      skippedLabel: 'Пропущено',
+      failedLabel: 'Ошибки',
       title: 'Импортировать события',
       destination: 'Импортировать в {calendar}',
       file: 'Файл iCalendar',

@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: 'Uključi u podatke o dostupnosti',
     import: {
+      progressTitle: 'Uvoz kalendara',
+      preparing: 'Priprema uvoza…',
+      processing: 'Obrađene stavke',
+      skippedLabel: 'Preskočeno',
+      failedLabel: 'Neuspelo',
       title: 'Uvezi događaje',
       destination: 'Uvezi u {calendar}',
       file: 'Datoteka kalendara',

@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: 'Sertakan dalam informasi bebas/sibuk',
     import: {
+      progressTitle: 'Impor kalender',
+      preparing: 'Menyiapkan impor…',
+      processing: 'Item diproses',
+      skippedLabel: 'Dilewati',
+      failedLabel: 'Gagal',
       title: 'Impor acara',
       destination: 'Impor ke {calendar}',
       file: 'File iCalendar',

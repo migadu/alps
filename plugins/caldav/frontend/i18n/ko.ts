@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: '빈 시간/바쁜 시간 정보에 포함',
     import: {
+      progressTitle: '캘린더 가져오기',
+      preparing: '가져오기 준비 중…',
+      processing: '처리한 항목',
+      skippedLabel: '건너뜀',
+      failedLabel: '실패',
       title: '일정 가져오기',
       destination: '{calendar}(으)로 가져오기',
       file: 'iCalendar 파일',

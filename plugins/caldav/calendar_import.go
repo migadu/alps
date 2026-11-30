@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -26,6 +27,7 @@ import (
 const (
 	maxCalendarImportBytes = 8 << 20
 	calendarImportTimeout  = 2 * time.Minute
+	calendarImportStream   = "application/x-ndjson"
 )
 
 var errCalendarImportFile = errors.New("invalid iCalendar file")
@@ -35,9 +37,32 @@ type calendarImportIssue struct {
 	Reason string `json:"reason"`
 }
 
+type calendarImportCounts struct {
+	Imported int `json:"imported"`
+	Skipped  int `json:"skipped"`
+	Failed   int `json:"failed"`
+}
+
 type calendarImportResult struct {
-	Imported int                   `json:"imported"`
-	Issues   []calendarImportIssue `json:"issues"`
+	calendarImportCounts
+	Issues []calendarImportIssue `json:"issues"`
+}
+
+func (r *calendarImportResult) addIssue(title, reason string) {
+	r.Issues = append(r.Issues, calendarImportIssue{title, reason})
+	switch reason {
+	case "duplicate", "unsupported":
+		r.Skipped++
+	default:
+		r.Failed++
+	}
+}
+
+type calendarImportFrame struct {
+	calendarImportCounts
+	Processed int                   `json:"processed"`
+	Total     int                   `json:"total"`
+	Result    *calendarImportResult `json:"result,omitempty"`
 }
 
 type importedSeries struct {
@@ -72,7 +97,8 @@ func (p *plugin) importCalendar(ctx *alps.Context) error {
 	request, cancel := context.WithDeadline(ctx.Request.Context(), deadline)
 	defer cancel()
 	// Leave time to send counts if the upload runs out of time during writes.
-	_ = http.NewResponseController(ctx.Response).SetWriteDeadline(deadline.Add(5 * time.Second))
+	controller := http.NewResponseController(ctx.Response)
+	_ = controller.SetWriteDeadline(deadline.Add(5 * time.Second))
 	client, calendars, err := p.clientWithCalendars(request, ctx.Session)
 	if err != nil {
 		return err
@@ -89,17 +115,53 @@ func (p *plugin) importCalendar(ctx *alps.Context) error {
 	if !holdsComponent(target, ical.CompEvent) {
 		return alps.NewHTTPError(http.StatusBadRequest, "calendar_import_event_calendar_required")
 	}
-	if len(series) == 0 {
-		return ctx.JSON(http.StatusOK, result)
+	var uids map[string]bool
+	if len(series) > 0 {
+		uids, err = importedUIDs(request, client, target.Path)
+		if err != nil {
+			return fmt.Errorf("read existing CalDAV event identifiers: %w", err)
+		}
 	}
-	uids, err := importedUIDs(request, client, target.Path)
-	if err != nil {
-		return fmt.Errorf("read existing CalDAV event identifiers: %w", err)
+
+	// Keep the ordinary JSON response for callers that only want the outcome.
+	// A streaming client gets the same outcome plus small, flushed snapshots.
+	headers := ctx.Response.Header()
+	headers.Add("Vary", "Accept")
+	headers.Set("Cache-Control", "no-store")
+	stream := ctx.Request.Header.Get("Accept") == calendarImportStream
+	processed := len(result.Issues)
+	total := processed + len(series)
+	encoder := json.NewEncoder(ctx.Response)
+	send := func(done bool) error {
+		frame := calendarImportFrame{calendarImportCounts: result.calendarImportCounts, Processed: processed, Total: total}
+		if done {
+			frame.Result = &result
+		}
+		if err := encoder.Encode(frame); err != nil {
+			return err
+		}
+		return controller.Flush()
+	}
+	if stream {
+		headers.Set("Content-Type", calendarImportStream)
+		headers.Set("X-Accel-Buffering", "no")
+		if len(series) > 0 && send(false) != nil {
+			return nil
+		}
 	}
 
 	conn := p.requestConnection(ctx)
 	attemptedWrite := false
-	for _, candidate := range series {
+	invalidate := func() {
+		if attemptedWrite {
+			p.reports.invalidate(conn.cacheKey, resolveDAVPath(conn.url, target.Path))
+			attemptedWrite = false
+		}
+	}
+	defer invalidate()
+	// Send updates for every item in small files and pace very large files.
+	progressEvery := max(1, total/100)
+	for i, candidate := range series {
 		reason := ""
 		switch {
 		case uids[candidate.uid]:
@@ -130,11 +192,19 @@ func (p *plugin) importCalendar(ctx *alps.Context) error {
 			}
 		}
 		if reason != "" {
-			result.Issues = append(result.Issues, calendarImportIssue{candidate.title, reason})
+			result.addIssue(candidate.title, reason)
+		}
+		processed++
+		if stream && processed < total && (i == 0 || (i+1)%progressEvery == 0) {
+			if err := send(false); err != nil {
+				return nil
+			}
 		}
 	}
-	if attemptedWrite {
-		p.reports.invalidate(conn.cacheKey, resolveDAVPath(conn.url, target.Path))
+	invalidate()
+	if stream {
+		_ = send(true)
+		return nil
 	}
 	return ctx.JSON(http.StatusOK, result)
 }
@@ -184,12 +254,12 @@ func splitCalendarImport(data []byte) ([]*importedSeries, calendarImportResult, 
 			}
 			title, _ := child.Props.Text(ical.PropSummary)
 			if child.Name != ical.CompEvent {
-				result.Issues = append(result.Issues, calendarImportIssue{title, "unsupported"})
+				result.addIssue(title, "unsupported")
 				continue
 			}
 			uid, err := child.Props.Text(ical.PropUID)
 			if err != nil || strings.TrimSpace(uid) == "" || len(child.Props[ical.PropUID]) != 1 {
-				result.Issues = append(result.Issues, calendarImportIssue{title, "invalid"})
+				result.addIssue(title, "invalid")
 				continue
 			}
 			group := groups[uid]
@@ -207,7 +277,7 @@ func splitCalendarImport(data []byte) ([]*importedSeries, calendarImportResult, 
 	var valid []*importedSeries
 	for _, group := range inOrder {
 		if group.invalid || !group.validDates() {
-			result.Issues = append(result.Issues, calendarImportIssue{group.title, "invalid"})
+			result.addIssue(group.title, "invalid")
 		} else {
 			valid = append(valid, group)
 		}

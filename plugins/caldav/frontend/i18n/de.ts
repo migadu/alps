@@ -8,6 +8,11 @@ export default {
     },
     includeInFreeBusy: 'In Frei/Gebucht einbeziehen',
     import: {
+      progressTitle: 'Kalenderimport',
+      preparing: 'Import wird vorbereitet…',
+      processing: 'Verarbeitete Einträge',
+      skippedLabel: 'Übersprungen',
+      failedLabel: 'Fehlgeschlagen',
       title: 'Einträge importieren',
       destination: 'In {calendar} importieren',
       file: 'iCalendar-Datei',
