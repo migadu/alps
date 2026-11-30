@@ -213,6 +213,14 @@ func inboxItemFor(inv *invitation, messageUID string) (invitationInboxItem, bool
 		return row, false
 	}
 	if messageUID != "" {
+		if inv.method == itip.MethodRequest {
+			if inv.copy != nil {
+				row.CanRespond = !inv.copy.ReadOnly && davsave.Strong(inv.copy.ETag)
+			} else {
+				_, err := targetCalendar(inv.calendars, inv.item.Name, "")
+				row.CanRespond = err == nil
+			}
+		}
 		return row, true
 	}
 	row.Source = "server"

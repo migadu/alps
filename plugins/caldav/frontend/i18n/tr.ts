@@ -384,6 +384,8 @@ export default {
     mailSubmissionUnconfirmed: "Takvim değişti. E-posta gönderimi doğrulanamadı.",
     mailSubmissionPartial: "Takvim değişti. Posta sunucusu bazı gönderimleri kabul etti. Kalanlar doğrulanamadı.",
     inboxTitle: "Davet gelen kutusu",
+    inboxReview: "Daveti incele",
+    inboxPending: { one: "{count} bekleyen davet", other: "{count} bekleyen davet" },
     inboxEmpty: "Bekleyen davet yok.",
     inboxFailed: "Davet gelen kutusu yüklenemedi.",
     inboxPartial: "Bazı davetler yüklenemedi.",

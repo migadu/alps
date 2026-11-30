@@ -1,0 +1,1 @@
+function e(e){let t=e.getRootNode(),n=t=>{let n=t.target;if(!(n instanceof Element)||e.contains(n))return;let r=n.closest(`label`);if(!r)return;let i=n.closest(`button, a[href], input, select, textarea`);i&&r.contains(i)||(r.htmlFor?r.htmlFor===e.id:r.contains(e))&&e.focus()};return t.addEventListener(`click`,n,!0),()=>t.removeEventListener(`click`,n,!0)}export{e as t};

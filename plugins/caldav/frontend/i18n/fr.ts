@@ -335,6 +335,8 @@ export default {
         mailSubmissionUnconfirmed: "Le calendrier a changé. L’envoi du courriel n’a pas pu être confirmé.",
         mailSubmissionPartial: "Le calendrier a changé. Le serveur de messagerie a accepté certains envois. Les autres restent à confirmer.",
         inboxTitle: "Boîte de réception des invitations",
+        inboxReview: "Examiner l’invitation",
+        inboxPending: { one: "{count} invitation en attente", other: "{count} invitations en attente" },
         inboxEmpty: "Aucune invitation en attente.",
         inboxFailed: "Impossible de charger la boîte de réception des invitations.",
         inboxPartial: "Impossible de charger certaines invitations.",

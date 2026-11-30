@@ -388,6 +388,8 @@ export default {
     mailSubmissionUnconfirmed: "تغيّر التقويم. تعذّر تأكيد قبول إرسال البريد.",
     mailSubmissionPartial: "تغيّر التقويم. قبل خادم البريد إرسال بعض الرسائل. لم يتأكد قبول البقية.",
     inboxTitle: "صندوق الدعوات",
+    inboxReview: "مراجعة الدعوة",
+    inboxPending: { zero: "لا توجد دعوات معلقة", one: "دعوة معلقة واحدة", two: "دعوتان معلقتان", few: "{count} دعوات معلقة", many: "{count} دعوة معلقة", other: "{count} دعوة معلقة" },
     inboxEmpty: "لا توجد دعوات معلّقة.",
     inboxFailed: "تعذّر تحميل صندوق الدعوات.",
     inboxPartial: "تعذّر تحميل بعض الدعوات.",

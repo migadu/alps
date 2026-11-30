@@ -383,6 +383,8 @@ export default {
     mailSubmissionUnconfirmed: "Kalender telah berubah. Pengajuan pengiriman email belum dapat dikonfirmasi.",
     mailSubmissionPartial: "Kalender telah berubah. Server email menerima sebagian pengajuan pengiriman. Sisanya belum dapat dikonfirmasi.",
     inboxTitle: "Kotak masuk undangan",
+    inboxReview: "Tinjau undangan",
+    inboxPending: { other: "{count} undangan tertunda" },
     inboxEmpty: "Tidak ada undangan yang menunggu.",
     inboxFailed: "Kotak masuk undangan tidak dapat dimuat.",
     inboxPartial: "Sebagian undangan tidak dapat dimuat.",

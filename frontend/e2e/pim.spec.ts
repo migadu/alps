@@ -654,7 +654,7 @@ test("creating an invitation reports SMTP acceptance", async ({ page }) => {
   await waitForSent(message => message.recipients.includes(guest) && calendarPart(message.data)?.method === "REQUEST");
 });
 
-test("the invitation inbox opens the latest email, and answering files the event once", async ({ page }) => {
+test("the invitation inbox shows email conflicts and files the answer in the chosen calendar", async ({ page }) => {
   // In the future, or alps reads it as over and offers no answers at all.
   const now = new Date();
   const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 15, 14));
@@ -663,6 +663,13 @@ test("the invitation inbox opens the latest email, and answering files the event
   const uid = `e2e-invite-${run}`;
   const summary = `E2E Invitation ${run}`;
   const organizer = "boss@far.example";
+  const conflict = `E2E Appointment ${run}`;
+  const destination = `E2E Trips ${run}`;
+  let invitationWrites = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && /^\/calendar\/invitation\/(respond|apply)$/.test(new URL(request.url()).pathname)) invitationWrites++;
+  });
+  await seedEvent({ uid: `${uid}-conflict`, summary: conflict, dtstart: `${ymd}T143000Z`, dtend: `${ymd}T153000Z` });
 
   const ics = [
     "BEGIN:VCALENDAR",
@@ -713,25 +720,41 @@ test("the invitation inbox opens the latest email, and answering files the event
 
   await login(page);
   await page.goto(`/#/calendar/month/${month}`);
+  await page.locator('calendar-page alps-icon-btn[title="Add Calendar"]').click();
+  const prompt = page.locator("calendar-page ui-prompt");
+  await prompt.locator("input").fill(destination);
+  const made = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/calendar/calendars");
+  await prompt.getByRole("button", { name: "Save", exact: true }).click();
+  const calendar = await made;
+  expect(calendar.ok()).toBe(true);
+  const { path: destinationPath } = await calendar.json();
   await page.getByRole("link", { name: "Invitation inbox" }).click();
   const inbox = page.locator("calendar-invitations-page");
   const latest = inbox.getByRole("link", { name: summary, exact: true });
   await expect(latest).toBeVisible({ timeout: 15_000 });
   await expect(inbox.getByText(superseded)).toHaveCount(0);
   await latest.click();
+  const readerBanner = page.locator("calendar-invitation-banner");
+  await expect(readerBanner.getByText(`Conflicts with ${conflict}`)).toBeVisible();
+  await expect(readerBanner.getByRole("button", { name: "Accept" })).toBeVisible();
+  await page.goBack();
 
-  // The banner is the mail↔calendar seam. It never writes the calendar
-  // itself: it names the message, and the server reads the invitation from
-  // the mailbox, files it and mails the answer — so a page cannot forge
-  // either.
-  const banner = page.locator("calendar-invitation-banner");
+  const row = inbox.getByRole("listitem").filter({ has: page.getByRole("link", { name: summary, exact: true }) });
+  const review = row.getByText("Review invitation", { exact: true });
+  await expect(review).toBeVisible();
+  await expect(inbox.getByRole("status")).toContainText("1 pending invitation");
+  await review.press("Enter");
+  const banner = row.locator("calendar-invitation-banner");
+  await expect(banner.getByText(`Conflicts with ${conflict}`)).toBeVisible();
+  const picker = banner.getByRole("combobox", { name: "Calendar" });
+  await picker.selectOption({ label: destination });
+  await expect(picker).toHaveValue(destinationPath);
+  expect(invitationWrites).toBe(0);
   const accept = banner.getByRole("button", { name: "Accept" });
-  await expect(accept).toBeVisible({ timeout: 15_000 });
   await accept.click();
-  await expect(banner.getByRole("status")).toHaveText(
-    "Saved to your calendar, and your answer was sent to the organizer.",
-    { timeout: 15_000 },
-  );
+  await expect(inbox.getByRole("status")).toContainText("Saved to your calendar, and your answer was sent to the organizer.");
+  await expect(inbox.getByRole("status")).toContainText("No pending invitations.");
+  expect(invitationWrites).toBe(1);
 
   // The answer that left: an iTIP REPLY to the organizer, accepting this UID.
   const reply = await waitForSent((m) => {
@@ -743,10 +766,30 @@ test("the invitation inbox opens the latest email, and answering files the event
   expect(part.ics).toContain("METHOD:REPLY");
   expect(part.ics).toMatch(new RegExp(`ATTENDEE[^\\r\\n]*PARTSTAT=ACCEPTED[^\\r\\n]*:mailto:${USER.address}`, "i"));
 
-  await page.goBack();
-  await expect(inbox.getByRole("status")).toHaveText("No pending invitations.");
-
   // And the event it filed, read back from the calendar server.
+  const events = page.waitForResponse((r) => new URL(r.url()).pathname === "/calendar/events");
   await page.goto(`/#/calendar/month/${month}`);
   await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toBeVisible({ timeout: 15_000 });
+  const result = await (await events).json();
+  const filed = result.events.filter((event: { summary: string }) => event.summary === summary);
+  expect(filed).toEqual([
+    expect.objectContaining({ calendarPath: destinationPath }),
+  ]);
+
+  const updated = `${summary} updated`;
+  await deliver({ subject: updated, raw: raw.replaceAll(summary, updated)
+    .replace(`Message-ID: <${uid}@far.example>`, `Message-ID: <updated-${uid}@far.example>`)
+    .replace("SEQUENCE:2", "SEQUENCE:3") });
+  await page.getByRole("link", { name: "Invitation inbox" }).click();
+  const updateRow = inbox.getByRole("listitem").filter({ has: page.getByRole("link", { name: updated, exact: true }) });
+  await updateRow.getByText("Review invitation", { exact: true }).press("Enter");
+  const update = updateRow.locator("calendar-invitation-banner");
+  await expect(update.getByText(`Conflicts with ${conflict}`)).toBeVisible();
+  await expect(update.getByRole("combobox", { name: "Calendar" })).toHaveCount(0);
+  expect(invitationWrites).toBe(1);
+  const applied = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/calendar/invitation/apply");
+  await update.getByRole("button", { name: "Update calendar" }).click();
+  await expect(inbox.getByRole("status")).toContainText("Your calendar has been updated.");
+  expect(invitationWrites).toBe(2);
+  expect((await (await applied).json()).path).toBe(filed[0].path);
 });

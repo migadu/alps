@@ -335,6 +335,8 @@ export default {
         mailSubmissionUnconfirmed: "El calendario cambió. No se pudo confirmar el envío del correo.",
         mailSubmissionPartial: "El calendario cambió. El servidor de correo aceptó algunos envíos. El resto sigue sin confirmar.",
         inboxTitle: "Bandeja de invitaciones",
+        inboxReview: "Revisar invitación",
+        inboxPending: { one: "{count} invitación pendiente", other: "{count} invitaciones pendientes" },
         inboxEmpty: "No hay invitaciones pendientes.",
         inboxFailed: "No se pudo cargar la bandeja de invitaciones.",
         inboxPartial: "No se pudieron cargar algunas invitaciones.",

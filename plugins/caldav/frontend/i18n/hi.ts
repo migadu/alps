@@ -384,6 +384,8 @@ export default {
     mailSubmissionUnconfirmed: "कैलेंडर बदल गया। ईमेल भेजने की पुष्टि नहीं हो सकी।",
     mailSubmissionPartial: "कैलेंडर बदल गया। मेल सर्वर ने कुछ ईमेल भेजने के अनुरोध स्वीकार किए। बाकी की पुष्टि नहीं हुई।",
     inboxTitle: "आमंत्रण इनबॉक्स",
+    inboxReview: "आमंत्रण देखें",
+    inboxPending: { one: "{count} लंबित आमंत्रण", other: "{count} लंबित आमंत्रण" },
     inboxEmpty: "कोई आमंत्रण लंबित नहीं है।",
     inboxFailed: "आमंत्रण इनबॉक्स लोड नहीं हो सका।",
     inboxPartial: "कुछ आमंत्रण लोड नहीं हो सके।",

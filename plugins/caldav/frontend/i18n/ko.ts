@@ -383,6 +383,8 @@ export default {
     mailSubmissionUnconfirmed: "캘린더가 변경되었습니다. 이메일 발송 요청 수락 여부를 확인할 수 없습니다.",
     mailSubmissionPartial: "캘린더가 변경되었습니다. 메일 서버가 일부 발송 요청을 수락했습니다. 나머지는 확인되지 않았습니다.",
     inboxTitle: "초대 받은편지함",
+    inboxReview: "초대 검토",
+    inboxPending: { other: "대기 중인 초대 {count}개" },
     inboxEmpty: "대기 중인 초대가 없습니다.",
     inboxFailed: "초대 받은편지함을 불러올 수 없습니다.",
     inboxPartial: "일부 초대를 불러올 수 없습니다.",

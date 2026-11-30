@@ -383,6 +383,8 @@ export default {
     mailSubmissionUnconfirmed: "カレンダーが変更されました。メール送信の受付を確認できませんでした。",
     mailSubmissionPartial: "カレンダーが変更されました。メールサーバーは一部のメール送信を受け付けました。残りの受付は確認できませんでした。",
     inboxTitle: "招待の受信トレイ",
+    inboxReview: "招待を確認",
+    inboxPending: { other: "保留中の招待が{count}件" },
     inboxEmpty: "保留中の招待はありません。",
     inboxFailed: "招待の受信トレイを読み込めませんでした。",
     inboxPartial: "一部の招待を読み込めませんでした。",
