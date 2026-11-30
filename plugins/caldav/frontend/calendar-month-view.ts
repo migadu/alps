@@ -18,6 +18,7 @@ export class CalendarMonthView extends LitElement {
     i18nStore!: I18nStore;
     @property({ type: Object }) date!: Date;
     @property({ type: Array }) events: EventData[] = [];
+    @property({ attribute: false }) createAllowed = true;
     @property({ type: Number }) weekStart = 1;
     @property({ type: Boolean, reflect: true }) compact = false;
 
@@ -161,13 +162,13 @@ export class CalendarMonthView extends LitElement {
             background: transparent;
             border: 0;
             font-family: inherit;
-            cursor: pointer;
             font-size: 13px;
             font-weight: 500;
             margin-bottom: 4px;
             padding: 2px 6px;
             border-radius: 12px;
         }
+        button.date-number { cursor: pointer; }
         .date-number:focus-visible {
             outline: 2px solid currentColor;
             outline-offset: -2px;
@@ -343,18 +344,22 @@ export class CalendarMonthView extends LitElement {
                             ${index % 7 === 0 ? html`
                                 <calendar-week-number .value=${weekNumber(d)} .i18nStore=${this.i18nStore}></calendar-week-number>
                             ` : nothing}
-                            <div class="month-cell ${isOtherMonth ? 'other-month' : ''}" @click=${() => this.handleCellClick(d)} style="cursor: pointer;">
+                            <div class="month-cell ${isOtherMonth ? 'other-month' : ''}"
+                                @click=${this.createAllowed ? () => this.handleCellClick(d) : nothing}
+                                style=${this.createAllowed ? 'cursor: pointer;' : nothing}>
                                 <div class="month-cell-header">
                                     ${!this.compact && dayEvents.length > 4 ? html`
                                         <button type="button" class="more-events" @click=${(event: MouseEvent) => this.showDayEvents(event, d)}>
                                             ${this.i18nStore?.t('calendar.moreEvents', { count: dayEvents.length - 4 })}
                                         </button>
                                     ` : ''}
-                                    <button type="button" class="date-number ${isToday ? 'today' : ''}"
-                                        aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: dayLabel.format(d) })}
-                                        @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleCellClick(d); }}>
-                                        ${d.getDate()}
-                                    </button>
+                                    ${this.createAllowed ? html`
+                                        <button type="button" class="date-number ${isToday ? 'today' : ''}"
+                                            aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: dayLabel.format(d) })}
+                                            @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleCellClick(d); }}>
+                                            ${d.getDate()}
+                                        </button>
+                                    ` : html`<span class="date-number ${isToday ? 'today' : ''}">${d.getDate()}</span>`}
                                 </div>
                                 ${this.compact && dayEvents.length > 0 ? html`
                                     <button type="button" class="day-count"

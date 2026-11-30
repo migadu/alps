@@ -13,6 +13,7 @@ export class CalendarWeekView extends LitElement {
     i18nStore!: I18nStore;
     @property({ type: Object }) date!: Date;
     @property({ type: Array }) events: EventData[] = [];
+    @property({ attribute: false }) createAllowed = true;
     @property({ type: Number }) weekStart = 1;
 
     private getFirstDayOfWeek(): number {
@@ -50,6 +51,7 @@ export class CalendarWeekView extends LitElement {
                 .days=${days}
                 .weekNumber=${weekNumber(days[0])}
                 .events=${this.events}
+                .createAllowed=${this.createAllowed}
                 .i18nStore=${this.i18nStore}
             ></calendar-time-grid>
         `;

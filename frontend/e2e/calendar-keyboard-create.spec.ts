@@ -12,6 +12,7 @@ test('calendar creation targets can be reached and used without a pointer', asyn
   await expect(editor.getByLabel('Start Date')).toHaveValue('2026-09-16');
   await expect(editor.getByLabel('All Day')).toBeChecked();
   await page.keyboard.press('Escape');
+  await expect(editor.getByRole('dialog', { name: 'New Event' })).toHaveCount(0);
 
   await page.goto('/#/calendar/week/2026-09-16');
   const slots = page.getByRole('grid', { name: 'Add Event' });
@@ -27,10 +28,13 @@ test('calendar creation targets can be reached and used without a pointer', asyn
   await expect(editor.getByLabel('Start Time')).toHaveValue(/^0?1:00(?:\s*AM)?$/i);
   await expect(editor.getByLabel('All Day')).not.toBeChecked();
   await page.keyboard.press('Escape');
+  await expect(editor.getByRole('dialog', { name: 'New Event' })).toHaveCount(0);
 
   const allDay = page.locator('calendar-time-grid .all-day-row')
     .getByRole('button', { name: 'Add event on Wednesday, September 16, 2026' });
-  await allDay.press('Space');
+  await allDay.focus();
+  await expect(allDay).toBeFocused();
+  await page.keyboard.press('Space');
   await expect(editor.getByLabel('Start Date')).toHaveValue('2026-09-16');
   await expect(editor.getByLabel('All Day')).toBeChecked();
 });

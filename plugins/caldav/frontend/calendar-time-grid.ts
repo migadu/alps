@@ -69,6 +69,7 @@ export class CalendarTimeGrid extends LitElement {
     @property({ type: Array }) days: Date[] = [];
     @property({ type: Number }) weekNumber?: number;
     @property({ type: Array }) events: EventData[] = [];
+    @property({ attribute: false }) createAllowed = true;
     @state() private scrolled = false;
     @state() private keyboardSlot?: { day: number; hour: number };
     /** The clock behind the now-line. It also decides which column is today,
@@ -571,10 +572,14 @@ export class CalendarTimeGrid extends LitElement {
                                 ${this.days.map((d, day) => {
                                     const allDayEvents = this.getEventsForDate(d, true);
                                     return html`
-                                        <div class="all-day-cell" @click=${() => this.handleAllDayCellClick(d)} style="cursor: pointer;">
-                                            <button type="button" class="all-day-create"
-                                                aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: dateLabels[day] })}
-                                                @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleAllDayCellClick(d); }}></button>
+                                        <div class="all-day-cell"
+                                            @click=${this.createAllowed ? () => this.handleAllDayCellClick(d) : nothing}
+                                            style=${this.createAllowed ? 'cursor: pointer;' : nothing}>
+                                            ${this.createAllowed ? html`
+                                                <button type="button" class="all-day-create"
+                                                    aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: dateLabels[day] })}
+                                                    @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleAllDayCellClick(d); }}></button>
+                                            ` : nothing}
                                             ${allDayEvents.map(e => html`
                                                 <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
                                                     <button type="button" slot="trigger"
@@ -602,7 +607,7 @@ export class CalendarTimeGrid extends LitElement {
                             `)}
                         </div>
                         <div class="time-grid-columns">
-                            <div class="time-slot-grid" role="grid" aria-label=${this.i18nStore?.t('calendar.addEvent')}>
+                            ${this.createAllowed ? html`<div class="time-slot-grid" role="grid" aria-label=${this.i18nStore?.t('calendar.addEvent')}>
                                 ${hours.map(hour => html`
                                     <div class="time-slot-row" role="row">
                                         ${this.days.map((date, day) => html`
@@ -617,7 +622,7 @@ export class CalendarTimeGrid extends LitElement {
                                         `)}
                                     </div>
                                 `)}
-                            </div>
+                            </div>` : nothing}
                             ${this.days.map(d => {
                                 const timedEvents = this.getEventsForDate(d, false);
                                 const dayStart = new Date(d);
@@ -627,7 +632,9 @@ export class CalendarTimeGrid extends LitElement {
                                 const isToday = dayStart.getTime() === today.getTime();
 
                                 return html`
-                                    <div class="time-column" @click=${(e: MouseEvent) => this.handleColumnClick(e, d)} style="cursor: pointer;">
+                                    <div class="time-column"
+                                        @click=${this.createAllowed ? (e: MouseEvent) => this.handleColumnClick(e, d) : nothing}
+                                        style=${this.createAllowed ? 'cursor: pointer;' : nothing}>
                                         ${isToday ? html`
                                             <div class="now-line" style="top: ${(this.now.getHours() + this.now.getMinutes() / 60) * 48}px"></div>
                                         ` : ''}
