@@ -26,7 +26,7 @@ func TestInvitationInboxListsOnlyCurrentPendingMail(t *testing.T) {
 	h.deliver("grace@example.org", "cancelled-update", withMethod(strings.Replace(unrelated, "SEQUENCE:0", "SEQUENCE:1", 1), "CANCEL"))
 
 	page := readInvitationInbox(t, h)
-	if len(page.Items) != 1 || page.Items[0].MessageUID != latestUID || page.Items[0].Summary != "Latest review" || page.Items[0].Method != "request" {
+	if len(page.Items) != 1 || page.Items[0].MessageUID != latestUID || page.Items[0].Summary != "Latest review" || page.Items[0].Method != "request" || !page.Items[0].CanRespond {
 		t.Fatalf("expected only the latest request for review: %+v", page.Items)
 	}
 	if len(h.copies()) != 0 || len(mails.messages()) != 0 {
@@ -75,6 +75,9 @@ func TestInvitationInboxKeepsPendingRepliesForDifferentGuests(t *testing.T) {
 
 	var replies, cancels int
 	for _, row := range readInvitationInbox(t, h).Items {
+		if row.CanRespond {
+			t.Fatalf("a %s must not count as a pending RSVP", row.Method)
+		}
 		switch row.Method {
 		case "reply":
 			replies++
@@ -134,7 +137,7 @@ func TestInvitationInboxCombinesDAVAndMailWithoutDuplicateActions(t *testing.T) 
 			mailItem = item
 		}
 	}
-	if davItem.Copy == nil || davItem.Copy.Path != storedPath || davItem.MessageUID != "" || mailItem.MessageUID != otherUID {
+	if davItem.Copy == nil || davItem.Copy.Path != storedPath || davItem.MessageUID != "" || !davItem.CanRespond || mailItem.MessageUID != otherUID || !mailItem.CanRespond {
 		t.Fatalf("DAV item %+v, mail item %+v", davItem, mailItem)
 	}
 	if h.dav.get(t, storedPath).ETag != storedVersion || len(mails.messages()) != 0 {
@@ -154,6 +157,7 @@ type invitationInboxTestItem struct {
 	Source     string
 	MessageUID string
 	Copy       *CopyRef
+	CanRespond bool
 }
 
 func readInvitationInbox(t *testing.T, h *harness) (page struct{ Items []invitationInboxTestItem }) {
