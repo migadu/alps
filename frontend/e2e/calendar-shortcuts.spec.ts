@@ -1,5 +1,19 @@
 import { expect, login, test } from './fixtures';
 
+test('consecutive calendar shortcuts in the same turn use the newest date', async ({ page }) => {
+  await login(page);
+  await page.goto('/#/calendar/month/2026-09');
+  await expect(page.locator('calendar-month-view')).toBeVisible();
+  await page.evaluate(() => {
+    // Dispatch before the browser can deliver the queued hashchange events.
+    for (const key of ['w', 'ArrowRight', 'a']) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    }
+  });
+  await expect(page).toHaveURL(/#\/calendar\/agenda\/2026-09-08$/);
+  await expect(page.locator('calendar-list-view')).toBeVisible();
+});
+
 test('calendar shortcuts control the view and respect focused fields, dialogs and the preference', async ({ page }) => {
   await login(page);
   await page.goto('/#/calendar/month/2026-09');
