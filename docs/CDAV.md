@@ -257,6 +257,8 @@ The **Go to date** button in the Calendar toolbar opens any selected date in Day
 
 **Agenda** lists events and shown tasks for seven days starting at the selected date. Previous and Next move by seven days. Each entry opens the same event or task preview as the grids. In Month, select **+N more** to open Agenda at that day and see the events that did not fit.
 
+In Month, Week and Day, an event or task on the grid can be focused with Tab and opened with Enter or Space. Escape closes its preview and returns focus to the event or task.
+
 ### Calendar Search
 Calendar search looks at events from 3 months before to 3 months after today. It includes recurring occurrences throughout that window, independent of the range on screen. It matches titles, descriptions and locations, ignoring case. Without a search, events are read for the requested range, or the current month when none is given.
 

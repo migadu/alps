@@ -415,3 +415,25 @@ describe('declined invitations', () => {
       .toEqual([['Declined', true], ['Accepted', false]]);
   });
 });
+
+describe('keyboard event preview triggers', () => {
+  it('renders month, all-day, and timed event triggers as native buttons', async () => {
+    inZone('UTC');
+    const timed = event({ uid: 't', summary: 'Standup', start: '2024-09-10T09:00:00Z', end: '2024-09-10T10:00:00Z' });
+    const allDay = event({ uid: 'a', summary: 'Holiday', allDay: true, start: '2024-09-10T00:00:00Z', end: '2024-09-11T00:00:00Z' });
+
+    const month = await mount('calendar-month-view', { date: new Date(2024, 8, 10), events: [timed, allDay], i18nStore: i18n });
+    const monthChips = shadowAll(month, '.event-chip');
+    expect(monthChips.length).toBe(2);
+    expect(monthChips.every((el) => el.tagName === 'BUTTON' && el.getAttribute('type') === 'button')).toBe(true);
+
+    const grid = await mount('calendar-time-grid', { days: [new Date(2024, 8, 10)], events: [timed, allDay], i18nStore: i18n });
+    const allDayChip = shadowAll(grid, '.event-chip')[0];
+    const timedBlock = shadowAll(grid, '.time-event')[0];
+    expect(allDayChip.tagName).toBe('BUTTON');
+    expect(allDayChip.getAttribute('type')).toBe('button');
+    expect(timedBlock.tagName).toBe('BUTTON');
+    expect(timedBlock.getAttribute('type')).toBe('button');
+    expect(timedBlock.querySelector('div')).toBeNull();
+  });
+});
