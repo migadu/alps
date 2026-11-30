@@ -367,6 +367,15 @@ export default {
     }
   },
   invitations: {
+    schedulingStatus: "カレンダーのスケジュール処理状況",
+    schedulePending: "保留中",
+    scheduleSent: "送信済み",
+    scheduleDelivered: "配信済みの報告あり",
+    scheduleProcessed: "処理済み",
+    scheduleError: "スケジュール処理エラー",
+    mailSubmissionAccepted: "メールサーバーがカレンダーメールの送信を受け付けました。",
+    mailSubmissionUnconfirmed: "カレンダーが変更されました。メール送信の受付を確認できませんでした。",
+    mailSubmissionPartial: "カレンダーが変更されました。メールサーバーは一部のメール送信を受け付けました。残りの受付は確認できませんでした。",
     kinds: {
       invitation: '招待',
       updated: '更新された招待',

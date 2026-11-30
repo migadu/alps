@@ -367,6 +367,15 @@ export default {
     }
   },
   invitations: {
+    schedulingStatus: "Status penjadwalan kalender",
+    schedulePending: "Menunggu",
+    scheduleSent: "Terkirim",
+    scheduleDelivered: "Dilaporkan sudah diterima",
+    scheduleProcessed: "Diproses",
+    scheduleError: "Kesalahan penjadwalan",
+    mailSubmissionAccepted: "Server email menerima pengajuan pengiriman email kalender.",
+    mailSubmissionUnconfirmed: "Kalender telah berubah. Pengajuan pengiriman email belum dapat dikonfirmasi.",
+    mailSubmissionPartial: "Kalender telah berubah. Server email menerima sebagian pengajuan pengiriman. Sisanya belum dapat dikonfirmasi.",
     kinds: {
       invitation: 'Undangan',
       updated: 'Undangan diperbarui',

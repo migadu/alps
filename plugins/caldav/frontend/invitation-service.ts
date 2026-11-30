@@ -8,6 +8,8 @@ export interface InvitationPerson {
     name?: string;
     /** An attendee's answer: needs-action, accepted, tentative, declined, delegated; for tasks also in-process and completed. */
     status?: string;
+    /** The calendar server's scheduling or iTIP reply status. */
+    schedulingStatuses?: string[];
     role?: string;
     userType?: CalendarResourceType;
 }
@@ -25,6 +27,20 @@ const STATUS_KEYS: Record<string, string> = {
 /** The dictionary key of an attendee's answer. */
 export function statusKey(status?: string): string {
     return STATUS_KEYS[status ?? ''] ?? 'needsAction';
+}
+
+/** Reports what SMTP accepted during this change. */
+export function announceCalendarMailSubmission(
+    result: { sent?: boolean; sendFailed?: boolean } | undefined,
+    translate: (key: string) => string | undefined,
+): void {
+    if (!result?.sent && !result?.sendFailed) return;
+    const key = result.sendFailed
+        ? result.sent ? 'invitations.mailSubmissionPartial' : 'invitations.mailSubmissionUnconfirmed'
+        : 'invitations.mailSubmissionAccepted';
+    window.dispatchEvent(new CustomEvent('show-toast', {
+        detail: { message: translate(key), type: result.sendFailed ? 'error' : 'info', duration: 8000 },
+    }));
 }
 
 export interface InvitationClash {

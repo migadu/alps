@@ -372,6 +372,15 @@ export default {
     }
   },
   invitations: {
+    schedulingStatus: "حالة جدولة التقويم",
+    schedulePending: "قيد الانتظار",
+    scheduleSent: "أُرسل",
+    scheduleDelivered: "أُبلغ عن التسليم",
+    scheduleProcessed: "تمت المعالجة",
+    scheduleError: "خطأ في الجدولة",
+    mailSubmissionAccepted: "قبل خادم البريد إرسال رسالة التقويم.",
+    mailSubmissionUnconfirmed: "تغيّر التقويم. تعذّر تأكيد قبول إرسال البريد.",
+    mailSubmissionPartial: "تغيّر التقويم. قبل خادم البريد إرسال بعض الرسائل. لم يتأكد قبول البقية.",
     kinds: {
       invitation: 'دعوة',
       updated: 'دعوة محدّثة',

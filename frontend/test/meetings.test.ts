@@ -199,13 +199,13 @@ describe('the event editor\'s guests', () => {
         expect(update.mock.calls[0][1].attendees).toEqual([{ email: 'grace@example.org' }]);
     });
 
-    it('says when the change was saved but the guests could not be told', async () => {
+    it('reports when the change is saved and SMTP submission is unconfirmed', async () => {
         vi.spyOn(calendarService, 'createEvent').mockResolvedValue({ ok: 'true', path: '/cal/work/x.ics', sendFailed: true });
         const toasts = record<CustomEvent>(window, 'show-toast');
         const el = await editor({ initialDate: new Date(2026, 8, 16, 10, 0) });
         el.summary = 'Review';
         await el.handleSave();
-        expect(toasts.map(t => t.detail.message)).toEqual(['invitations.notTold']);
+        expect(toasts.map(t => t.detail.message)).toEqual(['invitations.mailSubmissionUnconfirmed']);
     });
 });
 
@@ -248,7 +248,7 @@ describe('deleting a meeting', () => {
         expect(shadowAll(el, 'ui-confirm')).toHaveLength(1);
     });
 
-    it('asks nothing more when the server tells the guests, and reports a message that could not go', async () => {
+    it('skips confirmation for server scheduling and reports unconfirmed SMTP submission', async () => {
         vi.spyOn(calendarService, 'deleteEvent').mockResolvedValue({ ok: 'true', sendFailed: true });
         const toasts = record<CustomEvent>(window, 'show-toast');
         const el = await page('server');
@@ -258,6 +258,6 @@ describe('deleting a meeting', () => {
         shadow(el, 'ui-confirm').dispatchEvent(new CustomEvent('confirm'));
         await waitFor(() => toasts.length > 0, 'the report');
         await flush();
-        expect(toasts.map(t => t.detail.message)).toContain('invitations.notTold');
+        expect(toasts.map(t => t.detail.message)).toContain('invitations.mailSubmissionUnconfirmed');
     });
 });

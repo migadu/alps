@@ -10,6 +10,7 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
+import { announceCalendarMailSubmission } from './invitation-service';
 import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarStorageResult, EventData } from './calendar-service';
 import { eventLinkFrom, eventLinkHash, linkToEvent, type EventLink } from './event-links';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
@@ -1436,7 +1437,7 @@ export class CalendarPage extends LitElement {
                     lang: this.i18nStore?.getLanguage?.(),
                     ...(recurrenceId ? { recurrenceId, etag: event.etag, following } : {}),
                 });
-                if (removed?.sendFailed) this.reportFailure('invitations.notTold');
+                announceCalendarMailSubmission(removed, key => this.i18nStore?.t(key));
             }
             await this.fetchData();
         } catch (err) {

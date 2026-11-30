@@ -370,6 +370,15 @@ export default {
     }
   },
   invitations: {
+    schedulingStatus: "Статус планирования в календаре",
+    schedulePending: "В ожидании",
+    scheduleSent: "Отправлено",
+    scheduleDelivered: "Есть отчёт о доставке",
+    scheduleProcessed: "Обработано",
+    scheduleError: "Ошибка планирования",
+    mailSubmissionAccepted: "Почтовый сервер принял письмо календаря к отправке.",
+    mailSubmissionUnconfirmed: "Календарь изменён. Принятие письма к отправке не подтверждено.",
+    mailSubmissionPartial: "Календарь изменён. Почтовый сервер принял к отправке часть писем. По остальным подтверждений нет.",
     kinds: {
       invitation: 'Приглашение',
       updated: 'Обновлённое приглашение',

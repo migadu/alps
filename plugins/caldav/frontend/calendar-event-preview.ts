@@ -16,6 +16,17 @@ import { isolatedCaption } from '../../../frontend/src/utils/bidi';
 import { pageHash } from '../../../frontend/src/utils/settings-history';
 import { eventLinkHash, linkToEvent } from './event-links';
 
+function schedulingStatusLabel(code: string): string | undefined {
+    switch (code) {
+        case '1.0': return 'invitations.schedulePending';
+        case '1.1': return 'invitations.scheduleSent';
+        case '1.2': return 'invitations.scheduleDelivered';
+    }
+    if (code.startsWith('2.')) return 'invitations.scheduleProcessed';
+    if (/^[345]\./.test(code)) return 'invitations.scheduleError';
+    return undefined;
+}
+
 @customElement('calendar-event-preview')
 export class CalendarEventPreview extends LitElement {
     private clock = new TimeFormatController(this);
@@ -169,6 +180,20 @@ export class CalendarEventPreview extends LitElement {
             line-height: 1.6;
         }
 
+        .person {
+            min-inline-size: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .scheduling-status {
+            display: flex;
+            flex-wrap: wrap;
+            column-gap: 4px;
+            margin-block-end: 4px;
+            color: var(--text-secondary, #4b5563);
+            font-size: 12px;
+        }
+
         .people .status {
             color: var(--text-muted, #9ca3af);
             white-space: nowrap;
@@ -311,7 +336,19 @@ export class CalendarEventPreview extends LitElement {
                 ${e.attendees?.length ? html`
                     <div class="card-label">${t('invitations.guests')}</div>
                     <ul class="people">
-                        ${e.attendees.map(a => html`<li><span>${name(a)}</span><span class="status">${t(`invitations.statuses.${statusKey(a.status)}`)}</span></li>`)}
+                        ${e.attendees.map(a => html`<li>
+                            <div class="person">
+                                <span>${name(a)}</span>
+                                ${a.schedulingStatuses?.length ? html`<div class="scheduling-status">
+                                    <span>${t('invitations.schedulingStatus')}</span>
+                                    ${a.schedulingStatuses.map(code => {
+                                        const key = schedulingStatusLabel(code);
+                                        return key ? html`<span>${t(key)} <bdi>(${code})</bdi></span>` : html`<bdi>${code}</bdi>`;
+                                    })}
+                                </div>` : ''}
+                            </div>
+                            <span class="status">${t(`invitations.statuses.${statusKey(a.status)}`)}</span>
+                        </li>`)}
                     </ul>
                 ` : ''}
                 ${e.role === 'attendee' ? html`

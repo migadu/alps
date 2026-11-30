@@ -368,6 +368,15 @@ export default {
     }
   },
   invitations: {
+    schedulingStatus: "Takvim planlama durumu",
+    schedulePending: "Beklemede",
+    scheduleSent: "Gönderildi",
+    scheduleDelivered: "Teslim edildiği bildirildi",
+    scheduleProcessed: "İşlendi",
+    scheduleError: "Planlama hatası",
+    mailSubmissionAccepted: "Posta sunucusu takvim e-postasının gönderimini kabul etti.",
+    mailSubmissionUnconfirmed: "Takvim değişti. E-posta gönderimi doğrulanamadı.",
+    mailSubmissionPartial: "Takvim değişti. Posta sunucusu bazı gönderimleri kabul etti. Kalanlar doğrulanamadı.",
     kinds: {
       invitation: 'Davet',
       updated: 'Güncellenmiş davet',
