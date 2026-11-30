@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import '../../plugins/caldav/frontend/calendar-invitation-banner';
 import '../../plugins/caldav/frontend/calendar-page';
 import '../../plugins/caldav/frontend/tasks-page';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';

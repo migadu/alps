@@ -13,7 +13,7 @@ import '../../../frontend/src/components/ui-confirm';
 import { modalButtonStyles } from '../../../frontend/src/components/ui-modal';
 import { dueOf, tasksService } from './tasks-service';
 import { addressOfPerson, personFromAddress, taskTellsSomeone, writableCalendars } from './calendar-service';
-import { statusKey } from './calendar-invitation-banner';
+import { statusKey } from './invitation-service';
 import { isolatedCaption, isolatedSentence } from '../../../frontend/src/utils/bidi';
 import type { TaskData, TaskInput, TaskList, TaskStatus } from './tasks-service';
 import { motionStyles } from '../../../frontend/src/utils/motion';
