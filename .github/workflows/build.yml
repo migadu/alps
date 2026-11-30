@@ -1,12 +1,20 @@
+# Builds the frontend and the server on Linux and Windows, checks that the tracked
+# frontend/dist matches the source, and runs the Go and frontend unit tests.
+# The browser tests need sora and PostgreSQL and are not run here (see docs/E2E.md).
 name: Build
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -18,15 +26,18 @@ jobs:
         os: [ubuntu-latest, windows-latest]
 
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: '1.26.5'
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          node-version: '24.15.0'
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -38,5 +49,68 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      # The binary embeds frontend/dist, so the tracked copy must be the build of the
+      # tracked source. Checked on Linux only: Windows runners check text files out
+      # with CRLF line endings.
+      - name: Check that frontend/dist matches the source
+        if: runner.os == 'Linux'
+        run: |
+          if [ -n "$(git status --porcelain -- frontend/dist)" ]; then
+            git status --short -- frontend/dist
+            echo "::error::frontend/dist does not match the source. Run 'npm run build' in frontend and commit the result (see AGENTS.md)."
+            exit 1
+          fi
+
       - name: Build server
         run: go build ./cmd/alps
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Check Go formatting
+        run: |
+          unformatted="$(git ls-files -z '*.go' | xargs -0 gofmt -l)"
+          if [ -n "$unformatted" ]; then
+            echo "$unformatted"
+            echo "::error::These files are not gofmt-formatted. Run 'go fmt ./...'."
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Go tests
+        run: go test ./...
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Typecheck frontend
+        working-directory: frontend
+        run: npx tsc
+
+      - name: Typecheck browser specs
+        working-directory: frontend
+        run: npm run typecheck:e2e
+
+      - name: Frontend unit tests
+        working-directory: frontend
+        run: npm test

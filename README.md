@@ -89,7 +89,7 @@ ALPS has three test tiers:
 - Frontend unit tests (Vitest): `cd frontend && npm install && npm test` (or `make test-frontend`), which typechecks the tests first.
 - Browser tests: `scripts/e2e.sh` (or `make test-e2e`), which needs PostgreSQL with the `pg_trgm` and `btree_gin` extensions, a sora checkout (default `../sora`) and Playwright's Chromium (see [Testing](docs/E2E.md)). It rebuilds `frontend/dist` first, unless `E2E_SKIP_BUILD=1` is set.
 
-`make test-all` runs all three in turn. The repository has no CI, so run these yourself before opening a pull request.
+`make test-all` runs all three in turn. The [Build workflow](.github/workflows/build.yml) builds ALPS on Linux and Windows and runs the Go tests and the frontend unit tests on every pull request, but not the browser tests, so run those yourself before opening a pull request that touches the interface.
 
 ## Documentation
 
