@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadComponent, PLUGIN_LOAD_FAILED_EVENT, registry, resetComponentLoadFailures } from '../src/plugin-registry';
+import { messageSync } from '../src/services/message-sync';
 import { Logger } from '../src/utils/logger';
 import '../src/components/app-root';
 import { cleanup, flush, waitFor } from './helpers/dom';
@@ -133,9 +134,16 @@ describe('a plugin module that fails to define its page', () => {
 
 it('shows persistent translated recovery guidance and Back to Mail preserves the open composer', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', {
-    status: 200, headers: { 'Content-Type': 'application/json' },
-  })));
+  // The shell test needs to navigate to Mail. The mailbox tests cover its
+  // data loading, so settle the listing at the service boundary here.
+  const sync = vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
+  let finishMailbox!: (response: Response) => void;
+  const mailboxReply = new Promise<Response>(resolve => { finishMailbox = resolve; });
+  const requestMailbox = vi.fn(() => mailboxReply);
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (new URL(url, window.location.href).pathname === '/mailboxes/INBOX') return requestMailbox();
+    return new Response('{}', { headers: { 'Content-Type': 'application/json' } });
+  }));
   document.cookie = 'alps_logged_in=1; path=/';
   const entry = { path: '/lazy-failed', component: 'lazy-root-failure', load: vi.fn().mockResolvedValue(undefined) };
   registry.registerRoute(entry);
@@ -163,12 +171,16 @@ it('shows persistent translated recovery guidance and Back to Mail preserves the
     const firstNotice = root.toasts[0].id;
     root._handleDismissToast(firstNotice);
     window.dispatchEvent(new HashChangeEvent('hashchange'));
-    await flush();
+    await waitFor(() => sync.mock.calls.some(([mailbox]) => mailbox === 'INBOX'), 'the Inbox listing to start');
     window.location.hash = '#/lazy-failed';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     await waitFor(() => root.toasts.some((item: any) => item.id !== firstNotice && item.show), 'recovery guidance on a failed revisit');
     expect(root.composeStore.getState().activeComposers[0].text).toBe('Still writing');
+    expect(requestMailbox, 'the shell fixture must not leave a mailbox request pending at teardown').not.toHaveBeenCalled();
   } finally {
     root.remove();
+    // If a listing ever escapes the mock, let it finish in this DOM realm.
+    finishMailbox(new Response(null, { status: 404 }));
+    await Promise.all(sync.mock.results.filter(result => result.type === 'return').map(result => result.value));
   }
 });
