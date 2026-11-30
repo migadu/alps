@@ -1,0 +1,63 @@
+import { expect, login, resetDav, seedCalendarObject, seedEvent, test, USER } from "./fixtures";
+
+test.afterEach(async () => {
+  await resetDav();
+});
+
+test("Calendar and Tasks still open read-only items without offering writes", async ({ page }) => {
+  const run = Date.now();
+  const meeting = `E2E Shared meeting ${run}`;
+  const task = `E2E Shared task ${run}`;
+  await seedEvent({
+    uid: `e2e-shared-event-${run}`, summary: meeting, dtstart: "20990616T090000Z", dtend: "20990616T100000Z",
+    organizer: "grace@example.test", attendees: [USER.address],
+  });
+  const taskUID = `e2e-shared-task-${run}`;
+  await seedCalendarObject(taskUID, [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//alps//e2e//EN", "BEGIN:VTODO", `UID:${taskUID}`,
+    "DTSTAMP:20260101T000000Z", "DUE;VALUE=DATE:20990616", `SUMMARY:${task}`,
+    "DESCRIPTION:View the task details", "END:VTODO", "END:VCALENDAR", "",
+  ].join("\r\n"));
+
+  // The Go harness covers how these flags are read from CalDAV. Here the
+  // browser receives the flags on actual listings from the test stack.
+  await page.route(/\/calendar\/(calendars|events|tasks)(\?|$)/, async route => {
+    const response = await route.fetch();
+    const listing = await response.json();
+    for (const key of ["calendars", "events", "tasks"]) {
+      for (const item of listing[key] ?? []) item.readOnly = true;
+    }
+    await route.fulfill({ response, json: listing });
+  });
+  await login(page);
+  await page.goto("/#/calendar/month/2099-06");
+
+  const calendar = page.locator("calendar-page");
+  const row = calendar.locator(".calendar-item").filter({ hasText: "Calendar" });
+  await expect(row.getByRole("checkbox")).toBeChecked({ timeout: 15_000 });
+  await expect(row.getByRole("img", { name: "Read-only" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "More options" })).toHaveCount(0);
+  await expect(calendar.getByRole("button", { name: "Add Event" })).toBeDisabled();
+  const month = calendar.locator("calendar-month-view");
+  const preview = month.locator("calendar-event-preview").filter({ visible: true });
+  await month.locator(".event-chip", { hasText: meeting }).click();
+  await expect(preview.locator(".title")).toHaveText(meeting);
+  await expect(preview.locator(".edit-btn, .delete-btn, .answers")).toHaveCount(0);
+  await preview.press("Escape");
+  await month.locator(".event-chip", { hasText: task }).click();
+  await expect(preview.locator(".title")).toHaveText(task);
+  await expect(preview.locator(".complete-btn, .edit-btn, .delete-btn")).toHaveCount(0);
+
+  await page.goto("/#/tasks/all");
+  const tasks = page.locator("tasks-page");
+  const taskRow = tasks.locator("tasks-list .row").filter({ hasText: task });
+  await expect(taskRow.getByRole("checkbox")).toBeDisabled({ timeout: 15_000 });
+  await expect(tasks.getByRole("button", { name: "Add Task" })).toBeDisabled();
+  await taskRow.locator(".title").click();
+  const dialog = tasks.getByRole("dialog", { name: "Read-only" });
+  await expect(dialog).toBeVisible();
+  await expect(tasks.locator("task-modal .title-input input")).toHaveValue(task);
+  await expect(tasks.locator("task-modal textarea")).toHaveValue("View the task details");
+  await expect(tasks.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  await expect(tasks.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+});

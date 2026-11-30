@@ -224,7 +224,7 @@ export class TasksList extends LitElement {
     }
 
     private toggle(task: TaskData) {
-        if (this.pendingPaths.has(task.path)) return;
+        if (task.readOnly || this.pendingPaths.has(task.path)) return;
         this.dispatchEvent(new CustomEvent('toggle-complete', { detail: { task, done: task.status !== 'completed' } }));
     }
 
@@ -301,7 +301,7 @@ export class TasksList extends LitElement {
                     role="checkbox"
                     aria-checked=${done ? 'true' : 'false'}
                     aria-label=${t(done ? 'tasks.markNotDone' : 'tasks.markDone')}
-                    ?disabled=${this.pendingPaths.has(task.path)}
+                    ?disabled=${task.readOnly || this.pendingPaths.has(task.path)}
                     @click=${(e: Event) => {
                         e.stopPropagation();
                         this.toggle(task);

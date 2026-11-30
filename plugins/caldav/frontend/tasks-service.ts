@@ -40,6 +40,7 @@ export interface TaskData {
     sendFailed?: boolean;
     path: string;
     calendarPath: string;
+    readOnly?: boolean;
     /** The version this was read at; an edit is refused (412) once it has moved. */
     etag?: string;
     color?: string;

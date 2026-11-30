@@ -203,6 +203,7 @@ type EventData struct {
 	RecurrenceID string `json:"recurrenceId,omitempty"`
 	// Only a versioned, standalone series can be edited one occurrence at a time.
 	CanEditOccurrence bool `json:"canEditOccurrence,omitempty"`
+	ReadOnly          bool `json:"readOnly,omitempty"`
 	// The version this was read at. An edit sends it back, and is refused
 	// with 412 if the event has been saved elsewhere since.
 	ETag string `json:"etag,omitempty"`
@@ -276,9 +277,10 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 	}
 }
 
-func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendarPath string, acct *schedulingAccount, isEnded bool) EventData {
+func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar caldav.Calendar, acct *schedulingAccount, isEnded bool) EventData {
 	event := eventDataFor(co, item)
-	event.CalendarPath = calendarPath
+	event.CalendarPath = calendar.Path
+	event.ReadOnly = calendar.ReadOnly || co.ReadOnly
 	event.Organizer, event.Attendees, event.Role, event.Status = meetingOf(item, acct).people()
 	event.Ended = isEnded
 	return event
@@ -785,7 +787,7 @@ func registerRoutes(p *plugin) {
 					continue
 				}
 				isEnded := ended(co.Data, listedAt)
-				event := listedEvent(&co, master, calendar.Path, acct, isEnded)
+				event := listedEvent(&co, master, calendar, acct, isEnded)
 				if !wantInstances || !isRecurringEvent(co.Data, master) {
 					if eventMatches(event, qLower) {
 						events = append(events, event)
@@ -799,11 +801,11 @@ func registerRoutes(p *plugin) {
 					ctx.Logger().Printf("caldav: failed to expand recurring event %q: %v", co.Path, err)
 					continue
 				}
-				canEditOccurrence := !calendar.ReadOnly && davsave.Strong(co.ETag) && personalSeries(co.Data) != nil
+				canEditOccurrence := !calendar.ReadOnly && !co.ReadOnly && davsave.Strong(co.ETag) && personalSeries(co.Data) != nil
 				for _, instance := range instances {
 					visible := event
 					if instance.item != master {
-						visible = listedEvent(&co, instance.item, calendar.Path, acct, isEnded)
+						visible = listedEvent(&co, instance.item, calendar, acct, isEnded)
 					}
 					if !eventMatches(visible, qLower) {
 						continue
@@ -876,6 +878,9 @@ func registerRoutes(p *plugin) {
 					return errGone
 				}
 				return fmt.Errorf("failed to get CalDAV event: %v", err)
+			}
+			if co.ReadOnly {
+				return errCalendarReadOnly
 			}
 			if req.RecurrenceID != "" {
 				return p.editEventOccurrence(ctx, c, co, req)
@@ -965,7 +970,10 @@ func registerRoutes(p *plugin) {
 			var targetCal *caldav.Calendar
 			if req.CalendarPath != "" {
 				for i := range calendars {
-					if calendars[i].Path == req.CalendarPath {
+					if normalizeDAVPath(calendars[i].Path) == normalizeDAVPath(req.CalendarPath) {
+						if calendars[i].ReadOnly {
+							return errCalendarReadOnly
+						}
 						targetCal = &calendars[i]
 						break
 					}
@@ -975,7 +983,7 @@ func registerRoutes(p *plugin) {
 				// The first that takes events. A task-only list (Apple keeps
 				// Reminders in such calendars) refuses them.
 				for i := range calendars {
-					if holdsComponent(calendars[i], ical.CompEvent) {
+					if !calendars[i].ReadOnly && holdsComponent(calendars[i], ical.CompEvent) {
 						targetCal = &calendars[i]
 						break
 					}
@@ -1037,9 +1045,14 @@ func registerRoutes(p *plugin) {
 		var from string
 		var header http.Header
 		var acct *schedulingAccount
-		if co, err := c.GetCalendarObject(ctx.Request.Context(), path); err == nil && itip.Master(co.Data) != nil {
-			acct = p.scheduling(ctx, c)
-			letters, from, header = departure(acct, co.Data, ctx.QueryParam("notify") != "0", time.Now())
+		if co, err := c.GetCalendarObject(ctx.Request.Context(), path); err == nil {
+			if co.ReadOnly {
+				return errCalendarReadOnly
+			}
+			if itip.Master(co.Data) != nil {
+				acct = p.scheduling(ctx, c)
+				letters, from, header = departure(acct, co.Data, ctx.QueryParam("notify") != "0", time.Now())
+			}
 		}
 
 		// header is nil unless the delete needs scheduling headers.
@@ -1101,6 +1114,9 @@ func (p *plugin) respondToCopy(ctx *alps.Context) error {
 			return errGone
 		}
 		return fmt.Errorf("failed to get calendar object: %v", err)
+	}
+	if co.ReadOnly {
+		return errCalendarReadOnly
 	}
 	if req.ETag != "" && !davsave.Same(req.ETag, co.ETag) {
 		return errChangedElsewhere

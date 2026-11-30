@@ -213,6 +213,8 @@ CalDAV shows every calendar in the home set, and an empty home is valid. Users c
 - rename them (`PROPPATCH`, or `POST` when the server answers 405 or 501);
 - delete them. A calendar whose path ends in `/default` cannot be deleted from ALPS.
 
+Calendar and Tasks mark collections that the server reports as read-only. You can browse them and open their events and tasks. Read-only collections are excluded from creation choices, and their saved items cannot be edited, removed, marked complete, or updated in response to an invitation. When the server omits privilege information, ALPS leaves the usual actions available and the server decides whether to accept a write.
+
 ---
 
 ## 4. Frontend & Synchronization

@@ -12,7 +12,7 @@ import type { AlpsAddressInput } from '../../../frontend/src/components/alps-add
 import '../../../frontend/src/components/ui-confirm';
 import { modalButtonStyles } from '../../../frontend/src/components/ui-modal';
 import { dueOf, tasksService } from './tasks-service';
-import { addressOfPerson, personFromAddress, taskTellsSomeone } from './calendar-service';
+import { addressOfPerson, personFromAddress, taskTellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './calendar-invitation-banner';
 import { isolatedCaption, isolatedSentence } from '../../../frontend/src/utils/bidi';
 import type { TaskData, TaskInput, TaskList, TaskStatus } from './tasks-service';
@@ -153,6 +153,23 @@ export class TaskModal extends LitElement {
 
     willUpdate(changed: Map<string, unknown>) {
         if (changed.has('open') && this.open) this.reset();
+        else if (this.open && !this.task && changed.has('lists') && !this.canSaveToList) {
+            this.calendarPath = this.newTaskList();
+        }
+    }
+
+    private newTaskList(): string {
+        const choices = writableCalendars(this.lists);
+        return (choices.find(list => list.path === this.defaultList) ?? choices[0])?.path ?? '';
+    }
+
+    private get readOnly(): boolean {
+        const task = this.task;
+        return !!task && (task.readOnly === true || this.lists.some(list => list.path === task.calendarPath && list.readOnly));
+    }
+
+    private get canSaveToList(): boolean {
+        return this.task ? !this.readOnly : this.lists.some(list => list.path === this.calendarPath && !list.readOnly);
     }
 
     private reset() {
@@ -162,7 +179,7 @@ export class TaskModal extends LitElement {
         this.status = task?.status ?? 'needs-action';
         this.priority = task?.priority ?? 0;
         this.percent = task?.percentComplete ?? 0;
-        this.calendarPath = task?.calendarPath || this.defaultList || this.lists[0]?.path || '';
+        this.calendarPath = task?.calendarPath || this.newTaskList();
         this.originalRRule = task?.rrule ?? '';
         this.repeat = repeatOf(this.originalRRule);
         this.dueDate = '';
@@ -225,6 +242,7 @@ export class TaskModal extends LitElement {
     }
 
     private requestDelete() {
+        if (this.readOnly) return;
         this.dispatchEvent(new CustomEvent('delete', { detail: { task: this.task } }));
     }
 
@@ -232,7 +250,7 @@ export class TaskModal extends LitElement {
         // As in the event editor: an assignee typed and not yet a pill is
         // saved with the task, wherever the focus is.
         this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.assignees')?.commitPending();
-        if (this.saving || !this.title.trim() || !this.calendarPath) return;
+        if (this.saving || !this.title.trim() || !this.calendarPath || !this.canSaveToList) return;
         // As in the event editor: a change to a task already assigned is the
         // assignees' to hear about or not; a new assignment is sent.
         if (this.task?.role === 'organizer' && taskTellsSomeone(this.task, this.scheduling)) {
@@ -244,6 +262,7 @@ export class TaskModal extends LitElement {
 
     private async save(notify?: boolean) {
         this.askNotify = false;
+        if (!this.canSaveToList) return;
         this.saving = true;
         try {
             const created = !this.task;
@@ -303,10 +322,12 @@ export class TaskModal extends LitElement {
         const t = (key: string) => this.i18nStore?.t(key) ?? key;
         const hasDue = !!this.dueDate;
         const task = this.task;
+        const readOnly = this.readOnly;
+        const choices = writableCalendars(this.lists);
 
         return html`
             <ui-modal
-                heading=${task ? t('tasks.editTask') : t('tasks.newTask')}
+                heading=${t(readOnly ? 'calendar.readOnly' : task ? 'tasks.editTask' : 'tasks.newTask')}
                 width="460px"
                 ?dismissible=${!this.saving}
                 @cancel=${this.close}
@@ -318,13 +339,14 @@ export class TaskModal extends LitElement {
                         id="task-title"
                         label=${t('tasks.titleField')}
                         class="title-input"
+                        ?disabled=${readOnly}
                         .value=${this.title}
                         placeholder=${t('tasks.titlePlaceholder')}
                         @input=${(e: Event) => { this.title = (e.target as HTMLInputElement).value; }}
                     ></alps-input>
                 </div>
 
-                ${!task && this.lists.length > 1 ? html`
+                ${!task && choices.length > 1 ? html`
                     <div class="form-group">
                         <label for="task-list">${t('tasks.list')}</label>
                         <alps-select
@@ -332,7 +354,7 @@ export class TaskModal extends LitElement {
                             class="list-select"
                             label=${t('tasks.list')}
                             .value=${this.calendarPath}
-                            .options=${this.lists.map(list => ({ value: list.path, label: list.name }))}
+                            .options=${choices.map(list => ({ value: list.path, label: list.name }))}
                             @change=${(e: Event) => { this.calendarPath = (e.target as HTMLSelectElement).value; }}
                         ></alps-select>
                     </div>
@@ -345,6 +367,7 @@ export class TaskModal extends LitElement {
                             id="task-due"
                             label=${t('tasks.due')}
                             class="due-date"
+                            ?disabled=${readOnly}
                             type="date"
                             .value=${this.dueDate}
                             @input=${(e: Event) => { this.dueDate = (e.target as HTMLInputElement).value; }}
@@ -357,6 +380,7 @@ export class TaskModal extends LitElement {
                                 id="task-time"
                                 label=${t('tasks.time')}
                                 class="due-time"
+                                ?disabled=${readOnly}
                                 type="time"
                                 .value=${this.dueTime}
                                 @input=${(e: Event) => { this.dueTime = (e.target as HTMLInputElement).value; }}
@@ -369,6 +393,7 @@ export class TaskModal extends LitElement {
                         <input
                             class="all-day"
                             type="checkbox"
+                            ?disabled=${readOnly}
                             .checked=${this.allDay}
                             @change=${(e: Event) => {
                                 this.allDay = (e.target as HTMLInputElement).checked;
@@ -386,6 +411,7 @@ export class TaskModal extends LitElement {
                             <alps-select
                                 id="task-status"
                                 class="status-select"
+                                ?disabled=${readOnly}
                                 label=${t('tasks.status')}
                                 .value=${this.status}
                                 .options=${[
@@ -403,6 +429,7 @@ export class TaskModal extends LitElement {
                         <alps-select
                             id="task-priority"
                             class="priority-select"
+                            ?disabled=${readOnly}
                             label=${t('tasks.priority')}
                             .value=${String(this.priority)}
                             .options=${this.priorityOptions()}
@@ -423,7 +450,7 @@ export class TaskModal extends LitElement {
                                 max="100"
                                 step="1"
                                 .value=${String(this.status === 'completed' ? 100 : this.percent)}
-                                ?disabled=${this.status === 'completed'}
+                                ?disabled=${readOnly || this.status === 'completed'}
                                 @change=${(e: Event) => {
                                     const raw = Number((e.target as HTMLInputElement).value);
                                     this.percent = Math.max(0, Math.min(100, Math.round(raw || 0)));
@@ -437,6 +464,7 @@ export class TaskModal extends LitElement {
                             <alps-select
                                 id="task-repeat"
                                 class="repeat-select"
+                                ?disabled=${readOnly}
                                 label=${t('tasks.repeat')}
                                 .value=${this.repeat}
                                 .options=${[
@@ -457,6 +485,7 @@ export class TaskModal extends LitElement {
                     <label for="task-notes">${t('tasks.notes')}</label>
                     <textarea dir="auto"
                         id="task-notes"
+                        ?readonly=${readOnly}
                         .value=${this.description}
                         placeholder=${t('tasks.addNotes')}
                         @input=${(e: Event) => { this.description = (e.target as HTMLTextAreaElement).value; }}
@@ -473,6 +502,7 @@ export class TaskModal extends LitElement {
                         <alps-address-input
                             id="task-assignees"
                             class="assignees"
+                            ?disabled=${readOnly}
                             label=${t('tasks.assignTo')}
                             .addresses=${this.attendees}
                             @addresses-changed=${(e: CustomEvent) => { this.attendees = e.detail.addresses; }}
@@ -486,19 +516,19 @@ export class TaskModal extends LitElement {
                 `}
 
                 <div slot="actions" class="actions">
-                    ${task ? html`
+                    ${task && !readOnly ? html`
                         <alps-button class="delete" variant="danger" ?disabled=${this.saving} @click=${this.requestDelete}>
                             ${t('tasks.delete')}
                         </alps-button>
                     ` : ''}
-                    <alps-button variant="text" ?disabled=${this.saving} @click=${this.close}>${t('general.cancel')}</alps-button>
-                    <alps-button
+                    <alps-button variant="text" ?disabled=${this.saving} @click=${this.close}>${t(readOnly ? 'general.close' : 'general.cancel')}</alps-button>
+                    ${readOnly ? '' : html`<alps-button
                         class="save"
                         variant="primary"
-                        ?disabled=${this.saving || !this.title.trim() || !this.calendarPath}
+                        ?disabled=${this.saving || !this.title.trim() || !this.calendarPath || !this.canSaveToList}
                         ?spinning=${this.saving}
                         @click=${this.handleSave}
-                    >${t('general.save')}</alps-button>
+                    >${t('general.save')}</alps-button>`}
                 </div>
             </ui-modal>
 

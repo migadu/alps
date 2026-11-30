@@ -1,6 +1,7 @@
 export default {
     calendar: {
       someCalendarsFailed: "Einige Kalender konnten nicht gelesen werden. Deren Termine fehlen.",
+      readOnly: 'Schreibgeschützt',
       notConfigured: "Kalender und Aufgaben sind für dieses Konto nicht konfiguriert.",
       deleteCalendarFailed: 'Der Kalender konnte nicht gelöscht werden.',
       deleteEventFailed: 'Der Termin konnte nicht gelöscht werden.',

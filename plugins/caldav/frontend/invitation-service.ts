@@ -44,7 +44,7 @@ export interface InvitationView {
     /** The user's answer as it stands. */
     status?: string;
     replier?: InvitationPerson;
-    copy?: { path: string; calendarPath: string; etag?: string };
+    copy?: { path: string; calendarPath: string; etag?: string; readOnly?: boolean };
     state: InvitationState;
     /** Apply on opening: an update, cancellation or reply from whoever may send it. */
     autoApply: boolean;
@@ -55,7 +55,7 @@ export interface InvitationView {
     /** Who mails replies: the calendar server, or alps. */
     scheduling: 'server' | 'email';
     clashes: InvitationClash[];
-    calendars: { name: string; path: string; description?: string }[];
+    calendars: { name: string; path: string; description?: string; readOnly?: boolean }[];
 }
 
 /** What a write that may also have mailed someone answers. */
