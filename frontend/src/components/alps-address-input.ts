@@ -17,6 +17,8 @@ export class AlpsAddressInput extends LitElement {
   i18nStore!: I18nStore;
 
   @property({ type: Array }) addresses: string[] = [];
+  /** Optional visible context for a pill, keyed by its lower-case email address. */
+  @property({ attribute: false }) addressNotes?: ReadonlyMap<string, string>;
   @property({ type: Boolean }) disabled = false;
   /**
    * The field's accessible name, given to its input as its aria-label: a
@@ -312,6 +314,13 @@ export class AlpsAddressInput extends LitElement {
       line-height: 1;
     }
 
+    .pill-note {
+      border-inline-start: 1px solid currentColor;
+      padding-inline-start: 4px;
+      font-weight: normal;
+      overflow-wrap: anywhere;
+    }
+
     .pill-remove {
       background: none;
       border: none;
@@ -382,14 +391,18 @@ export class AlpsAddressInput extends LitElement {
   render() {
     return html`
       <div class="address-container" @click=${this.focus}>
-        ${this.addresses.map(addr => html`
-          <div class="pill" title=${addr}>
-            <span class="pill-addr">${this._displayAddr(addr)}</span>
-            <button class="pill-remove" @click=${() => this._removeAddress(addr)} ?disabled=${this.disabled}>
-              ${renderIcon('x')}
-            </button>
-          </div>
-        `)}
+        ${this.addresses.map(addr => {
+          const note = this.addressNotes?.get(parseWrittenAddress(addr).email.toLowerCase());
+          return html`
+            <div class="pill" title=${addr}>
+              <span class="pill-addr">${this._displayAddr(addr)}</span>
+              ${note ? html`<span class="pill-note">${note}</span>` : nothing}
+              <button class="pill-remove" @click=${() => this._removeAddress(addr)} ?disabled=${this.disabled}>
+                ${renderIcon('x')}
+              </button>
+            </div>
+          `;
+        })}
         
         <div class="input-container ${this.inputText.length > 0 ? 'has-value' : ''}">
           <div class="input-wrapper">

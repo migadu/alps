@@ -9,6 +9,21 @@ export interface InvitationPerson {
     role?: string;
 }
 
+const STATUS_KEYS: Record<string, string> = {
+    'accepted': 'accepted',
+    'tentative': 'tentative',
+    'declined': 'declined',
+    'needs-action': 'needsAction',
+    'delegated': 'delegated',
+    'completed': 'completed',
+    'in-process': 'inProcess',
+};
+
+/** The dictionary key of an attendee's answer. */
+export function statusKey(status?: string): string {
+    return STATUS_KEYS[status ?? ''] ?? 'needsAction';
+}
+
 export interface InvitationClash {
     summary: string;
     /** Left out for a repeating event, whose first occurrence is not the one that clashes. */

@@ -3,6 +3,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { addressOfPerson, calendarService, isAllDayEvent, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
+import { statusKey } from './invitation-service';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import type { EventData, CalendarData } from './calendar-service';
 import '../../../frontend/src/components/ui-modal';
@@ -341,6 +342,11 @@ export class CalendarEventModal extends LitElement {
             : this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
         const choices = this.event ? this.calendars : writableCalendars(this.calendars);
 
+        const guestNotes = new Map(this.event?.attendees?.map(guest => [
+            guest.email.toLowerCase(),
+            this.i18nStore?.t(`invitations.statuses.${statusKey(guest.status)}`) ?? '',
+        ]));
+
         return html`
             <ui-modal 
                 heading="${this.i18nStore?.t(heading)}"
@@ -388,6 +394,7 @@ export class CalendarEventModal extends LitElement {
                             class="guests"
                             label=${this.i18nStore?.t('invitations.guests')}
                             .addresses=${this.attendees}
+                            .addressNotes=${guestNotes}
                             @addresses-changed=${(e: CustomEvent) => { this.attendees = e.detail.addresses; }}
                         ></alps-address-input>
                     </div>

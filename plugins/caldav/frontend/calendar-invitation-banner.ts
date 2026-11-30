@@ -8,25 +8,10 @@ import { isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import { isolatedCaption, isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-select';
-import { invitationService, type InvitationView } from './invitation-service';
+import { invitationService, statusKey, type InvitationView } from './invitation-service';
 import { writableCalendars } from './calendar-service';
 
 type Answer = 'accepted' | 'tentative' | 'declined';
-
-const STATUS_KEYS: Record<string, string> = {
-    'accepted': 'accepted',
-    'tentative': 'tentative',
-    'declined': 'declined',
-    'needs-action': 'needsAction',
-    'delegated': 'delegated',
-    'completed': 'completed',
-    'in-process': 'inProcess',
-};
-
-/** The dictionary key of an attendee's answer. */
-export function statusKey(status?: string): string {
-    return STATUS_KEYS[status ?? ''] ?? 'needsAction';
-}
 
 /** The line each state says; 'answer' says the user's own answer instead. */
 const STATE_KEYS: Record<string, string> = {

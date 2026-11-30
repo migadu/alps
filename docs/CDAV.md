@@ -256,6 +256,8 @@ When you edit an upcoming meeting you organize, ALPS asks whether to email the g
 
 The user's own addresses are their address (the sign-in address, or a bare sign-in name completed with the multi provider's `default_domain`) plus the principal's `calendar-user-address-set`. A user who signs in with a bare name organizes as that name completed with `default_domain`, or else as the first `calendar-user-address-set` entry.
 
+A meeting's preview shows the guests' responses. Organizers also see the response beside each saved guest when editing the meeting.
+
 A meeting can have at most 200 guests. Removing an event that has ended notifies nobody, and neither does a change to one that leaves it in the past; a change that moves it to a time still to come is sent as usual. An invitation to an event that has ended cannot be answered.
 
 ### Invitations in Mail

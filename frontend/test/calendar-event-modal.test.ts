@@ -62,6 +62,53 @@ describe('the event editor', () => {
         expect(select.disabled).toBe(true);
     });
 
+    it('shows each saved guest’s answer next to their name while editing', async () => {
+        const el = await mount<El>('calendar-event-modal', {
+            i18nStore: { t: (key: string) => key },
+            event: {
+                uid: 'review', summary: 'Review', start: '2026-09-16T08:00:00Z', end: '2026-09-16T09:00:00Z',
+                path: '/cal/work/review.ics', calendarPath: '/cal/work/', role: 'organizer',
+                attendees: [
+                    { email: 'ada@example.com', name: 'Ada', status: 'accepted' },
+                    { email: 'grace@example.com', name: 'Grace', status: 'tentative' },
+                    { email: 'katherine@example.com', name: 'Katherine', status: 'declined' },
+                    { email: 'dorothy@example.com', name: 'Dorothy', status: 'needs-action' },
+                ],
+            },
+            open: true,
+        });
+        const guests = shadow<El>(el, '#event-guests');
+        await el.updateComplete;
+        await guests.updateComplete;
+
+        const answers = () => shadowAll(guests, '.pill').map(pill => [
+            pill.querySelector('.pill-addr')?.textContent?.trim(),
+            pill.querySelector('.pill-note')?.textContent?.trim(),
+        ]);
+        expect(answers()).toEqual([
+            ['Ada', 'invitations.statuses.accepted'],
+            ['Grace', 'invitations.statuses.tentative'],
+            ['Katherine', 'invitations.statuses.declined'],
+            ['Dorothy', 'invitations.statuses.needsAction'],
+        ]);
+
+        shadow(guests, '.pill-remove').click();
+        await guests.updateComplete;
+        const input = shadow<HTMLInputElement>(guests, 'input');
+        input.value = 'helen@example.com';
+        input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+        await el.updateComplete;
+        await guests.updateComplete;
+
+        expect(answers()).toEqual([
+            ['Grace', 'invitations.statuses.tentative'],
+            ['Katherine', 'invitations.statuses.declined'],
+            ['Dorothy', 'invitations.statuses.needsAction'],
+            ['helen@example.com', undefined],
+        ]);
+    });
+
     /** Types into one of the form's date or time fields, as the user does. */
     async function type(el: El, row: 'start' | 'end', kind: 'date' | 'time', value: string) {
         const fields = shadowAll(el, '.form-row')[row === 'start' ? 0 : 1];

@@ -34,6 +34,13 @@ import{_ as e,d as t,f as n,g as r,l as i,u as a,x as o,y as s}from"./lit-Drqu7D
       line-height: 1;
     }
 
+    .pill-note {
+      border-inline-start: 1px solid currentColor;
+      padding-inline-start: 4px;
+      font-weight: normal;
+      overflow-wrap: anywhere;
+    }
+
     .pill-remove {
       background: none;
       border: none;
@@ -101,14 +108,15 @@ import{_ as e,d as t,f as n,g as r,l as i,u as a,x as o,y as s}from"./lit-Drqu7D
     }
   `]}render(){return s`
       <div class="address-container" @click=${this.focus}>
-        ${this.addresses.map(e=>s`
-          <div class="pill" title=${e}>
-            <span class="pill-addr">${this._displayAddr(e)}</span>
-            <button class="pill-remove" @click=${()=>this._removeAddress(e)} ?disabled=${this.disabled}>
-              ${d(`x`)}
-            </button>
-          </div>
-        `)}
+        ${this.addresses.map(t=>{let n=this.addressNotes?.get(_(t).email.toLowerCase());return s`
+            <div class="pill" title=${t}>
+              <span class="pill-addr">${this._displayAddr(t)}</span>
+              ${n?s`<span class="pill-note">${n}</span>`:e}
+              <button class="pill-remove" @click=${()=>this._removeAddress(t)} ?disabled=${this.disabled}>
+                ${d(`x`)}
+              </button>
+            </div>
+          `})}
         
         <div class="input-container ${this.inputText.length>0?`has-value`:``}">
           <div class="input-wrapper">
@@ -136,4 +144,4 @@ import{_ as e,d as t,f as n,g as r,l as i,u as a,x as o,y as s}from"./lit-Drqu7D
           `:``}
         </div>
       </div>
-    `}};u([n({context:c})],S.prototype,`i18nStore`,void 0),u([a({type:Array})],S.prototype,`addresses`,void 0),u([a({type:Boolean})],S.prototype,`disabled`,void 0),u([a({type:String})],S.prototype,`label`,void 0),u([i()],S.prototype,`inputText`,void 0),u([i()],S.prototype,`suggestions`,void 0),u([i()],S.prototype,`focusedSuggestionIndex`,void 0),S=u([t(`alps-address-input`)],S);
+    `}};u([n({context:c})],S.prototype,`i18nStore`,void 0),u([a({type:Array})],S.prototype,`addresses`,void 0),u([a({attribute:!1})],S.prototype,`addressNotes`,void 0),u([a({type:Boolean})],S.prototype,`disabled`,void 0),u([a({type:String})],S.prototype,`label`,void 0),u([i()],S.prototype,`inputText`,void 0),u([i()],S.prototype,`suggestions`,void 0),u([i()],S.prototype,`focusedSuggestionIndex`,void 0),S=u([t(`alps-address-input`)],S);

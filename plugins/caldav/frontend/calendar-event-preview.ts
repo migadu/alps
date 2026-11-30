@@ -7,7 +7,7 @@ import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { isAllDayEvent } from './calendar-service';
 import { dueOf, type TaskData } from './tasks-service';
-import { statusKey } from './calendar-invitation-banner';
+import { statusKey } from './invitation-service';
 import '../../../frontend/src/components/alps-button';
 import { isolatedCaption } from '../../../frontend/src/utils/bidi';
 
