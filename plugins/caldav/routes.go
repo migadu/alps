@@ -204,6 +204,11 @@ type EventData struct {
 	// Only a versioned, standalone series can be edited one occurrence at a time.
 	CanEditOccurrence bool `json:"canEditOccurrence,omitempty"`
 	ReadOnly          bool `json:"readOnly,omitempty"`
+	// ConferenceLink is the first attendee-facing web CONFERENCE. In an edit,
+	// an empty string removes that entry and an omitted field leaves it alone.
+	ConferenceLink *string `json:"conferenceLink,omitempty"`
+	// EventURL is the separate iCalendar URL for general event details.
+	EventURL string `json:"eventUrl,omitempty"`
 	// The version this was read at. An edit sends it back, and is refused
 	// with 412 if the event has been saved elsewhere since.
 	ETag string `json:"etag,omitempty"`
@@ -251,6 +256,7 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 	description, _ := event.Props.Text(ical.PropDescription)
 	uid, _ := event.Props.Text(ical.PropUID)
 	location, _ := event.Props.Text(ical.PropLocation)
+	conferenceLink, eventURL := eventLinks(event.Props)
 
 	var rrule string
 	if prop := event.Props.Get(ical.PropRecurrenceRule); prop != nil {
@@ -263,17 +269,19 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 	start, end, _, _ := itemTimes(co.Data, event.Component)
 
 	return EventData{
-		UID:          uid,
-		Summary:      summary,
-		Description:  description,
-		Location:     location,
-		RRule:        rrule,
-		AllDay:       eventIsAllDay(&event),
-		Start:        start.UTC().Format(time.RFC3339),
-		End:          end.UTC().Format(time.RFC3339),
-		Path:         co.Path,
-		CalendarPath: "", // populated later
-		ETag:         co.ETag,
+		UID:            uid,
+		Summary:        summary,
+		Description:    description,
+		Location:       location,
+		ConferenceLink: conferenceLink,
+		EventURL:       eventURL,
+		RRule:          rrule,
+		AllDay:         eventIsAllDay(&event),
+		Start:          start.UTC().Format(time.RFC3339),
+		End:            end.UTC().Format(time.RFC3339),
+		Path:           co.Path,
+		CalendarPath:   "", // populated later
+		ETag:           co.ETag,
 	}
 }
 
@@ -958,6 +966,14 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 		acct := p.scheduling(ctx, c)
+		if req.ConferenceLink != nil {
+			meeting := meetingOf(event.Component, acct)
+			if meeting.organizer == nil || meeting.role == "organizer" {
+				if err := setConferenceLink(event.Props, *req.ConferenceLink); err != nil {
+					return alps.NewHTTPError(http.StatusBadRequest, err)
+				}
+			}
+		}
 		letters, from := organize(acct, before, cal, guests, req.Attendees != nil, time.Now())
 
 		var objectPath, baseETag string

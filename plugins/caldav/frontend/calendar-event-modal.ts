@@ -2,12 +2,13 @@ import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { addressOfPerson, calendarService, isAllDayEvent, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
+import { addressOfPerson, calendarService, isAllDayEvent, meetingWebHref, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import type { EventData, CalendarData } from './calendar-service';
 import '../../../frontend/src/components/ui-modal';
 import '../../../frontend/src/components/alps-input';
+import type { AlpsInput } from '../../../frontend/src/components/alps-input';
 import '../../../frontend/src/components/alps-select';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-address-input';
@@ -36,6 +37,7 @@ export class CalendarEventModal extends LitElement {
 
     @state() summary = '';
     @state() location = '';
+    @state() conferenceLink = '';
     @state() calendarPath = '';
     @state() description = '';
     @state() startDate = '';
@@ -105,6 +107,7 @@ export class CalendarEventModal extends LitElement {
             
             this.askNotify = false;
             this.attendees = (this.event?.attendees ?? []).map(addressOfPerson);
+            this.conferenceLink = this.event?.conferenceLink ?? '';
             if (this.event) {
                 this.summary = this.event.summary || '';
                 this.location = this.event.location || '';
@@ -248,6 +251,14 @@ export class CalendarEventModal extends LitElement {
         // whether or not the press on Save took the focus from the field.
         this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.guests')?.commitPending();
         if (!this.summary.trim() || !this.startDate || !this.endDate) return;
+        const link = this.conferenceLink.trim();
+        const linkInput = this.shadowRoot?.querySelector<AlpsInput>('#event-conference-link');
+        if (linkInput) {
+            linkInput.setCustomValidity(link && !meetingWebHref(link)
+                ? this.i18nStore.t('calendar.invalidMeetingLink', { http: 'http://', https: 'https://' })
+                : '');
+            if (!linkInput.reportValidity()) return;
+        }
         // Said here, in the user's words: the server refuses an event that
         // ends before it starts with a failure that does not say why, or
         // quietly makes an all-day one a single day.
@@ -278,6 +289,7 @@ export class CalendarEventModal extends LitElement {
 
         try {
             const { startISO, endISO } = this.formTimes();
+            const link = this.conferenceLink.trim();
 
             let rruleStr: string | undefined = undefined;
             if (this.rruleFreq === 'CUSTOM') {
@@ -289,6 +301,9 @@ export class CalendarEventModal extends LitElement {
             const payload = {
                 summary: this.summary,
                 location: this.location,
+                conferenceLink: this.othersMeeting || link === (this.event?.conferenceLink ?? '')
+                    ? undefined
+                    : link ? meetingWebHref(link) : '',
                 description: this.description,
                 start: startISO,
                 end: endISO,
@@ -484,6 +499,23 @@ export class CalendarEventModal extends LitElement {
                         placeholder=${this.i18nStore?.t('calendar.addLocation')}
                     ></alps-input>
                 </div>
+
+                ${this.othersMeeting ? '' : html`
+                    <div class="form-group">
+                        <label for="event-conference-link">${this.i18nStore?.t('calendar.meetingLink')}</label>
+                        <alps-input
+                            id="event-conference-link"
+                            type="url"
+                            label=${this.i18nStore?.t('calendar.meetingLink')}
+                            .value=${this.conferenceLink}
+                            @input=${(e: Event) => {
+                                const input = e.currentTarget as AlpsInput;
+                                input.setCustomValidity('');
+                                this.conferenceLink = input.value;
+                            }}
+                        ></alps-input>
+                    </div>
+                `}
 
                 <div class="form-group">
                     <label for="event-description">${this.i18nStore?.t('calendar.description')}</label>

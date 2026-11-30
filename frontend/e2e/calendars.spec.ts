@@ -8,7 +8,7 @@
 // the server's answers and the read after each agree, or this fails.
 
 import type { Locator, Page } from "@playwright/test";
-import { expect, login, readCalendarObject, resetDav, seedEvent, test } from "./fixtures";
+import { expect, login, readCalendarObject, resetDav, seedCalendarObject, seedEvent, test } from "./fixtures";
 
 const run = Date.now();
 
@@ -138,4 +138,42 @@ test("an existing event stays in its calendar, and the editor does not offer ano
   expect(await readCalendarObject(uid)).toContain("LOCATION:Room 4");
   await calendarRow(page, other).getByRole("checkbox").click();
   await expect(chip).toBeVisible();
+});
+
+test("an imported meeting link can be opened and edited", async ({ page }) => {
+  const uid = `e2e-meeting-link-${run}`;
+  const summary = `E2E Meeting Link ${run}`;
+  const original = "https://meet.example.com/old";
+  const edited = "https://meet.example.com/new";
+  const details = "https://example.com/event-details";
+  await seedCalendarObject(uid, [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//alps//e2e//EN", "BEGIN:VEVENT",
+    `UID:${uid}`, `SUMMARY:${summary}`, "DTSTAMP:20260101T000000Z",
+    "DTSTART:20260616T090000Z", "DTEND:20260616T100000Z",
+    `CONFERENCE;VALUE=URI:${original}`, `URL:${details}`, "END:VEVENT", "END:VCALENDAR", "",
+  ].join("\r\n"));
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+
+  const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
+  await chip.click();
+  const preview = page.locator("calendar-month-view calendar-event-preview").filter({ visible: true });
+  await expect(preview.getByRole("link", { name: "Join meeting" })).toHaveAttribute("href", original);
+  await expect(preview.getByRole("link", { name: "Event link" })).toHaveAttribute("href", details);
+  await preview.locator("alps-icon-btn.edit-btn").click();
+
+  const modal = page.locator("calendar-page calendar-event-modal");
+  const link = modal.getByLabel("Meeting link", { exact: true });
+  const save = modal.getByRole("button", { name: "Save", exact: true });
+  await expect(link).toHaveValue(original);
+
+  await link.fill("tel:+15550100");
+  await save.click();
+  await expect(link).toHaveJSProperty("validationMessage", "Enter a meeting link starting with http:// or https://.");
+
+  await link.fill(edited);
+  await save.click();
+  await expect(modal.locator("dialog")).toHaveCount(0);
+  expect(await readCalendarObject(uid)).toContain(`CONFERENCE;VALUE=URI:${edited}`);
+  expect(await readCalendarObject(uid)).toContain(`URL:${details}`);
 });

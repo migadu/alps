@@ -170,7 +170,8 @@ describe('the event and task editors', () => {
     const clicked = clickEachLabel(el.shadowRoot!);
     expect(clicked.map(([text]) => text)).toEqual([
       'calendar.summary', 'calendar.calendar', 'invitations.guests', 'calendar.startDate', 'calendar.time',
-      'calendar.endDate', 'calendar.time', 'calendar.allDay', 'calendar.repeat', 'calendar.location', 'calendar.description',
+      'calendar.endDate', 'calendar.time', 'calendar.allDay', 'calendar.repeat', 'calendar.location',
+      'calendar.meetingLink', 'calendar.description',
     ]);
     expect(clicked.filter(([, ok]) => !ok)).toEqual([]);
     // Nothing was saved or closed along the way.

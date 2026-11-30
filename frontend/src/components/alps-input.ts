@@ -218,6 +218,10 @@ export class AlpsInput extends LitElement {
     return input ? input.reportValidity() : true;
   }
 
+  public setCustomValidity(message: string): void {
+    this.shadowRoot?.querySelector('input')?.setCustomValidity(message);
+  }
+
   public focus() {
     const input = this.shadowRoot?.querySelector('input');
     if (input) input.focus();
