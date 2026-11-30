@@ -402,21 +402,28 @@ class CalendarService {
         start: Date,
         end: Date,
         query?: string,
-        searchWindow?: { start: Date; end: Date },
-        wallWindow?: { start: Date; end: Date },
+        options?: {
+            searchWindow?: { start: Date; end: Date };
+            wallWindow?: { start: Date; end: Date };
+            allDatesZone?: string;
+        },
     ): Promise<{ events: EventData[]; series?: Record<string, EventData>; failedCalendars?: number }> {
+        const { searchWindow, wallWindow, allDatesZone } = options ?? {};
         const params = new URLSearchParams();
         params.append('start', start.toISOString());
         params.append('end', end.toISOString());
         params.append('instances', '1');
         if (query) {
             params.append('query', query);
-            if (searchWindow) {
+            if (allDatesZone) {
+                params.append('search_all', '1');
+                params.append('search_tz', allDatesZone);
+            } else if (searchWindow) {
                 params.append('search_start', searchWindow.start.toISOString());
                 params.append('search_end', searchWindow.end.toISOString());
             }
         }
-        const wallRange = wallWindow ?? (query ? searchWindow : { start, end });
+        const wallRange = allDatesZone ? undefined : wallWindow ?? (query ? searchWindow : { start, end });
         if (wallRange) {
             params.append('wall_start', `${localDateKey(wallRange.start)}T00:00:00`);
             params.append('wall_end', `${localDateKey(wallRange.end)}T00:00:00`);

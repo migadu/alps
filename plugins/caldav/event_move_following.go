@@ -52,10 +52,11 @@ func dividePersonalSeries(ctx context.Context, cal *ical.Calendar, master *ical.
 	past, future = itip.Clone(cal), itip.Clone(cal)
 	pastMaster, futureMaster := itip.Master(past), itip.Master(future)
 	if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
-		err := expandRule(ctx, cal, master, rule.Value, start, cut, func(at time.Time) {
+		err := expandRule(ctx, cal, master, rule.Value, start, cut, func(at time.Time) bool {
 			if at.Before(cut) {
 				earlierRuleSlots = append(earlierRuleSlots, at)
 			}
+			return true
 		})
 		if err != nil {
 			return nil, nil, nil, errMoveFollowingUnsupported

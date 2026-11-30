@@ -91,6 +91,7 @@ export default {
         focusSearch: "Vai alla ricerca nel calendario",
         searchResults: 'Risultati della ricerca',
         searchDates: 'Date di ricerca',
+        searchAllDates: 'Tutte le date',
         applySearchDates: 'Applica',
         invalidSearchDates: 'Scegli un intervallo di date valido fino a 366 giorni.',
         noResults: 'Nessun evento trovato per la tua ricerca.',

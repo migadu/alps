@@ -140,6 +140,7 @@ export default {
     focusSearch: "Takvim arama alanına git",
     searchResults: 'Arama Sonuçları',
     searchDates: 'Arama tarihleri',
+        searchAllDates: 'Tüm tarihler',
     applySearchDates: 'Uygula',
     invalidSearchDates: 'En fazla 366 günlük geçerli bir tarih aralığı seçin.',
     noResults: 'Aramanızla eşleşen etkinlik bulunamadı.',

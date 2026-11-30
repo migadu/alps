@@ -89,6 +89,7 @@ export default {
         focusSearch: "将焦点移至日历搜索框",
         searchResults: '搜索结果',
         searchDates: '搜索日期',
+        searchAllDates: '所有日期',
         applySearchDates: '应用',
         invalidSearchDates: '请选择不超过 366 天的有效日期范围。',
         noResults: '未找到符合搜索条件的活动。',

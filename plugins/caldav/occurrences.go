@@ -95,21 +95,8 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 	slots := make(map[string]eventOccurrence)
 	if master.Props.Get(ical.PropRecurrenceID) == nil {
 		add := func(start, end time.Time) {
-			occ := eventOccurrence{item: master, key: occurrenceKey(start, allDay, floating), original: start, start: start, end: end}
-			// Each range takes effect at its original slot, through the
-			// next range's slot. A detached instance is applied below.
-			if n, _ := slices.BinarySearchFunc(ranges, start, func(o eventOverride, t time.Time) int {
-				return o.slot.Compare(t)
-			}); n > 0 {
-				o := ranges[n-1]
-				if o.cancelled {
-					return
-				}
-				occ.item = o.item
-				occ.start = start.Add(o.start.Sub(o.slot))
-				occ.end = occ.start.Add(o.end.Sub(o.start))
-			}
-			if eventOverlaps(occ.start, occ.end, from, until) {
+			occ := occurrenceInRange(master, occurrenceKey(start, allDay, floating), start, end, ranges)
+			if occ.item != nil && eventOverlaps(occ.start, occ.end, from, until) {
 				slots[occ.key] = occ
 			}
 		}
@@ -135,6 +122,36 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 		return cmp.Compare(a.key, b.key)
 	})
 	return out, nil
+}
+
+// Each range takes effect after its original slot, up to the next range.
+// The anchor itself is a detached occurrence and is applied separately.
+func occurrenceInRange(master *ical.Component, key string, start, end time.Time, ranges []eventOverride) eventOccurrence {
+	n, _ := slices.BinarySearchFunc(ranges, start, func(o eventOverride, t time.Time) int {
+		return o.slot.Compare(t)
+	})
+	if n == 0 {
+		return eventOccurrence{item: master, key: key, original: start, start: start, end: end}
+	}
+	o := ranges[n-1]
+	if o.cancelled {
+		return eventOccurrence{}
+	}
+	moved := start.Add(o.start.Sub(o.slot))
+	return eventOccurrence{item: o.item, key: key, original: start, start: moved, end: moved.Add(o.end.Sub(o.start))}
+}
+
+func explicitOccurrenceDates(cal *ical.Calendar, master *ical.Component, length time.Duration, add func(time.Time, time.Time)) error {
+	for _, property := range master.Props[ical.PropRecurrenceDates] {
+		for _, value := range strings.Split(property.Value, ",") {
+			start, end, err := dateOccurrence(cal, &property, strings.TrimSpace(value), length)
+			if err != nil {
+				return fmt.Errorf("RDATE: %w", err)
+			}
+			add(start, end)
+		}
+	}
+	return nil
 }
 
 func eventOverrides(cal *ical.Calendar, allDay bool) ([]eventOverride, error) {
@@ -169,20 +186,14 @@ func recurrenceSlots(ctx context.Context, cal *ical.Calendar, master *ical.Compo
 	length := baseEnd.Sub(baseStart)
 	add(baseStart, baseEnd)
 	if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
-		if err := expandRule(ctx, cal, master, rule.Value, from, until, func(start time.Time) { add(start, start.Add(length)) }); err != nil {
+		if err := expandRule(ctx, cal, master, rule.Value, from, until, func(start time.Time) bool {
+			add(start, start.Add(length))
+			return true
+		}); err != nil {
 			return err
 		}
 	}
-	for _, property := range master.Props[ical.PropRecurrenceDates] {
-		for _, value := range strings.Split(property.Value, ",") {
-			start, end, err := dateOccurrence(cal, &property, strings.TrimSpace(value), length)
-			if err != nil {
-				return fmt.Errorf("RDATE: %w", err)
-			}
-			add(start, end)
-		}
-	}
-	return nil
+	return explicitOccurrenceDates(cal, master, length, add)
 }
 
 func eachExclusion(cal *ical.Calendar, master *ical.Component, visit func(time.Time)) error {
@@ -206,7 +217,8 @@ func eventOverlaps(start, end, from, until time.Time) bool {
 	return start.Before(until) && (end.After(from) || start.Equal(end) && !start.Before(from))
 }
 
-func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component, value string, from, until time.Time, add func(time.Time)) error {
+// visit returns false once the caller has enough occurrences.
+func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component, value string, from, until time.Time, visit func(time.Time) bool) error {
 	start := master.Props.Get(ical.PropDateTimeStart)
 	options, err := rrule.StrToROption(value)
 	if err != nil {
@@ -275,8 +287,8 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 				return nil
 			}
 		}
-		if !at.Before(from) {
-			add(at)
+		if !at.Before(from) && !visit(at) {
+			return nil
 		}
 		valid++
 		if count > 0 && valid == count {

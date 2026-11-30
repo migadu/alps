@@ -62,6 +62,7 @@ function sevenDayRange(date: Date) {
 }
 
 type SearchDates = { from: string; to: string };
+type SearchScope = SearchDates | 'all';
 
 function defaultSearchDates(): SearchDates {
     const now = new Date();
@@ -218,7 +219,7 @@ export class CalendarPage extends LitElement {
     @state() private taskModalOpen = false;
     @state() private editingTask?: TaskData;
     @state() searchQuery = '';
-    @state() private searchDates?: SearchDates;
+    @state() private searchScope?: SearchScope;
     @state() private searchDateFields?: PromptField[];
 
     @state() private sidebarWidth = 250;
@@ -604,6 +605,21 @@ export class CalendarPage extends LitElement {
             color: var(--text-secondary);
         }
 
+        .search-scope {
+            padding: 6px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .search-scope[aria-pressed="true"] {
+            border-color: currentColor;
+            color: var(--accent-color);
+        }
+
         .calendar-body {
             flex: 1;
             display: flex;
@@ -795,15 +811,17 @@ export class CalendarPage extends LitElement {
         const params = new URLSearchParams(queryStr);
         const query = params.get('q') ?? '';
         const picked = { from: params.get('from') ?? '', to: params.get('to') ?? '' };
-        const dates = query && searchWindow(picked) ? picked : undefined;
+        const scope = query && params.get('scope') === 'all' ? 'all'
+            : query && searchWindow(picked) ? picked : undefined;
         const eventLink = eventLinkFrom(params);
         this.syncEventLink(eventLink);
         if (this.searchQuery !== query) {
             this.searchQuery = query;
             changed = true;
         }
-        if (this.searchDates?.from !== dates?.from || this.searchDates?.to !== dates?.to) {
-            this.searchDates = dates;
+        if (this.searchScope !== scope && (this.searchScope === 'all' || scope === 'all' ||
+            this.searchScope?.from !== scope?.from || this.searchScope?.to !== scope?.to)) {
+            this.searchScope = scope;
             changed = true;
         }
 
@@ -815,7 +833,7 @@ export class CalendarPage extends LitElement {
         // leave the calendar. `replaceState` fires no `hashchange`, so the
         // caller fetches on `changed` as the event would have.
         if (!isSettingsHash(window.location.hash) && (pathStr === '/calendar' || pathStr === '/calendar/')) {
-            const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchDates);
+            const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope);
             history.replaceState(history.state, '', eventLink ? eventLinkHash(base, eventLink) : base);
         }
 
@@ -850,7 +868,7 @@ export class CalendarPage extends LitElement {
     }
 
     private closeEventLink(editOnly = false) {
-        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchDates);
+        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope);
         const hash = editOnly && this.linkedEvent ? eventLinkHash(base, linkToEvent(this.linkedEvent)) : base;
         if (!updateSettingsBackground(hash)) history.replaceState(history.state, '', hash);
         this.parseHash(hash);
@@ -858,14 +876,15 @@ export class CalendarPage extends LitElement {
 
     /** The address of a view: its mode, the date as that mode spells it, and
      * the search. */
-    private hashFor(mode: ViewMode, date: Date, query: string = '', dates?: SearchDates): string {
+    private hashFor(mode: ViewMode, date: Date, query: string = '', scope?: SearchScope): string {
         const day = localDateKey(date);
         const period = mode === 'year' ? day.slice(0, -6) : mode === 'month' ? day.slice(0, -3) : day;
         let hash = `#/calendar/${mode}/${period}`;
 
         if (query) {
             hash += `?q=${encodeURIComponent(query)}`;
-            if (dates) hash += `&from=${dates.from}&to=${dates.to}`;
+            if (scope === 'all') hash += '&scope=all';
+            else if (scope) hash += `&from=${scope.from}&to=${scope.to}`;
         }
         return hash;
     }
@@ -876,10 +895,10 @@ export class CalendarPage extends LitElement {
      *
      * Not while the Settings window is open over the page: the URL is the
      * window's, and assigning it would close the window. */
-    private navigate(mode: ViewMode, date: Date, query: string = '', dates?: SearchDates) {
+    private navigate(mode: ViewMode, date: Date, query: string = '', scope?: SearchScope) {
         this.initialBrowserDate = false;
         this.awaitingDefaultView = false;
-        const hash = this.hashFor(mode, date, query, dates);
+        const hash = this.hashFor(mode, date, query, scope);
         if (updateSettingsBackground(hash)) {
             if (this.parseHash(hash)) this.fetchData();
             return;
@@ -955,16 +974,16 @@ export class CalendarPage extends LitElement {
 
             const rangeStart = this.displayZone.startOfDay(start);
             const rangeEnd = this.displayZone.startOfDay(end);
-            const searchRange = this.searchQuery ? searchWindow(this.searchDates ?? defaultSearchDates()) : undefined;
-            const evRes = searchRange
-                ? await calendarService.fetchEvents(
-                    rangeStart,
-                    rangeEnd,
-                    this.searchQuery,
-                    { start: this.displayZone.startOfDay(searchRange.start), end: this.displayZone.startOfDay(searchRange.end) },
-                    { start: searchRange.start, end: searchRange.end },
-                )
-                : await calendarService.fetchEvents(rangeStart, rangeEnd, this.searchQuery, undefined, { start, end });
+            const searchRange = this.currentSearchWindow();
+            const wallWindow = searchRange ?? { start, end };
+            const searchWindow = searchRange && {
+                start: this.displayZone.startOfDay(searchRange.start),
+                end: this.displayZone.startOfDay(searchRange.end),
+            };
+            const allDatesZone = this.searchScope === 'all'
+                ? this.displayZone.name ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
+                : undefined;
+            const evRes = await calendarService.fetchEvents(rangeStart, rangeEnd, this.searchQuery, { searchWindow, wallWindow, allDatesZone });
             if (seq !== this.fetchSeq) return;
             if ((evRes.failedCalendars ?? 0) > 0) this.reportFailure('calendar.someCalendarsFailed');
             const tasks = (await tasksLoad)?.tasks ?? [];
@@ -1681,7 +1700,7 @@ export class CalendarPage extends LitElement {
     private renderStorageItems() {
         const t = (key: string) => this.i18nStore?.t(key) ?? '';
         const listing = this.storageItems;
-        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchDates);
+        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope);
         const status = this.storageItemsFailed ? 'failed' : !listing ? 'loading'
             : listing.partial ? 'partial' : listing.items.length ? undefined : 'unavailable';
         return html`
@@ -1728,7 +1747,7 @@ export class CalendarPage extends LitElement {
     }
 
     private openSearchDates() {
-        const dates = this.searchDates ?? defaultSearchDates();
+        const dates = this.searchScope === 'all' ? defaultSearchDates() : this.searchScope ?? defaultSearchDates();
         this.searchDateFields = [
             { id: 'from', label: this.i18nStore?.t('calendar.startDate'), value: dates.from, type: 'date', autofocus: true },
             {
@@ -1743,6 +1762,11 @@ export class CalendarPage extends LitElement {
         if (!searchWindow(event.detail)) return;
         this.searchDateFields = undefined;
         this.navigate(this.viewMode, this.currentDate, this.searchQuery, event.detail);
+    }
+
+    private currentSearchWindow() {
+        if (!this.searchQuery || this.searchScope === 'all') return;
+        return searchWindow(this.searchScope ?? defaultSearchDates());
     }
 
     render() {
@@ -1797,7 +1821,7 @@ export class CalendarPage extends LitElement {
 
         const withinList = listRange && calendarRangeFilter(listRange.start, listRange.end, this.displayZone);
         const visibleEvents = this.events.filter(e => this.isShown(e) && (!withinList || withinList(e)));
-        const dateWindow = this.searchQuery ? searchWindow(this.searchDates ?? defaultSearchDates()) : undefined;
+        const dateWindow = this.currentSearchWindow();
         const defaultEventCalendar = this.settingsStore?.getState()?.defaultEventCalendar ?? '';
         const defaultCalendarLabel = this.i18nStore?.t('calendar.defaultForNewEvents');
         const linkedEditor = this.eventLink?.edit && this.linkedEvent && !this.linkedEvent.readOnly ? this.linkedEvent : undefined;
@@ -1812,7 +1836,7 @@ export class CalendarPage extends LitElement {
                 .isMobile=${this.isMobile}
                 .searchQuery=${this.searchQuery}
                 @toggle-sidebar=${() => this.mobileSidebarOpen = !this.mobileSidebarOpen}
-                @search-submit=${(e: CustomEvent) => { this.navigate(this.viewMode, this.currentDate, e.detail.value, this.searchDates); }}
+                @search-submit=${(e: CustomEvent) => { this.navigate(this.viewMode, this.currentDate, e.detail.value, this.searchScope); }}
             ></app-header>
             <div class="app-container ${this.sidebarCollapsed && !this.isMobile ? 'collapsed' : ''} ${this.isSidebarDragging ? 'dragging' : ''}" style="${!this.sidebarCollapsed && !this.isMobile ? `--sidebar-width: ${this.sidebarWidth}px;` : ''}">
                 <div class="layout">
@@ -2052,10 +2076,16 @@ export class CalendarPage extends LitElement {
                         </div>
                     </div>
 
-                    ${dateWindow ? html`
+                    ${this.searchQuery ? html`
                         <div class="search-dates">
                             <alps-button @click=${this.openSearchDates}>${this.i18nStore?.t('calendar.searchDates')}</alps-button>
-                            <bdi>${new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), { dateStyle: 'medium' }).formatRange(dateWindow.start, dateWindow.last)}</bdi>
+                            <button type="button" class="search-scope" aria-pressed=${this.searchScope === 'all'}
+                                @click=${() => this.navigate(this.viewMode, this.currentDate, this.searchQuery, this.searchScope === 'all' ? undefined : 'all')}>
+                                ${this.i18nStore?.t('calendar.searchAllDates')}
+                            </button>
+                            ${dateWindow ? html`
+                                <bdi>${new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), { dateStyle: 'medium' }).formatRange(dateWindow.start, dateWindow.last)}</bdi>
+                            ` : ''}
                         </div>
                     ` : ''}
                     <div class="calendar-body"
@@ -2305,7 +2335,7 @@ export class CalendarPage extends LitElement {
     private renderEventLink() {
         const event = this.linkedEvent;
         const t = (key: string) => this.i18nStore?.t(key) ?? '';
-        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchDates);
+        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope);
         return html`<ui-modal class="event-link-modal" heading=${t('calendar.eventDetails')} @cancel=${() => this.closeEventLink()}>
             ${event ? html`
                 <calendar-event-preview .event=${event} .showActions=${false}></calendar-event-preview>

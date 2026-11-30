@@ -35,7 +35,7 @@ it('sends civil display dates as wall_start and wall_end when display zone shift
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ events: [] }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await calendarService.fetchEvents(zone.startOfDay(day), zone.startOfDay(next), '', undefined, { start: day, end: next });
+    await calendarService.fetchEvents(zone.startOfDay(day), zone.startOfDay(next), '', { wallWindow: { start: day, end: next } });
     const url = new URL(fetchMock.mock.calls[0][0], 'http://localhost');
     expect(url.searchParams.get('wall_start')).toBe('2026-06-08T00:00:00');
     expect(url.searchParams.get('wall_end')).toBe('2026-06-09T00:00:00');

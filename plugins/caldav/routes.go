@@ -439,11 +439,6 @@ func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar calda
 	return event
 }
 
-func eventMatches(event EventData, text string) bool {
-	return text == "" || strings.Contains(strings.ToLower(event.Summary), text) ||
-		strings.Contains(strings.ToLower(event.Description), text) || strings.Contains(strings.ToLower(event.Location), text)
-}
-
 // eventIsAllDay reports whether an event is date-based ("all day") rather than
 // timed.
 //
@@ -973,14 +968,26 @@ func registerRoutes(p *plugin) {
 		queryStr := ctx.QueryParam("query")
 		searchStart := ctx.QueryParam("search_start")
 		searchEnd := ctx.QueryParam("search_end")
+		searchAll := ctx.QueryParam("search_all") == "1"
 		// An older page can remain open through a server upgrade. It
 		// expects each master with its RRULE and expands it itself.
 		wantInstances := ctx.QueryParam("instances") == "1"
 
 		var start, end time.Time
 		var err error
+		searchZone := time.UTC
 
-		if queryStr != "" && (searchStart != "" || searchEnd != "") {
+		if searchAll {
+			if strings.TrimSpace(queryStr) == "" || !wantInstances || searchStart != "" || searchEnd != "" {
+				return alps.NewHTTPError(http.StatusBadRequest, "invalid all-date calendar search")
+			}
+			if zone := ctx.QueryParam("search_tz"); zone != "" {
+				searchZone, err = time.LoadLocation(zone)
+				if err != nil {
+					return alps.NewHTTPError(http.StatusBadRequest, "invalid calendar search time zone")
+				}
+			}
+		} else if queryStr != "" && (searchStart != "" || searchEnd != "") {
 			first, firstErr := time.Parse(time.RFC3339, searchStart)
 			last, lastErr := time.Parse(time.RFC3339, searchEnd)
 			// Up to 366 local dates inclusive, with room for an offset
@@ -1020,6 +1027,9 @@ func registerRoutes(p *plugin) {
 		wallFirst, wallLast := ctx.QueryParam("wall_start"), ctx.QueryParam("wall_end")
 		hasWallBounds := wallFirst != "" || wallLast != ""
 		if hasWallBounds {
+			if searchAll {
+				return alps.NewHTTPError(http.StatusBadRequest, "calendar wall bounds require a date range")
+			}
 			var firstErr, lastErr error
 			wallStart, firstErr = time.Parse(wireWallTime, wallFirst)
 			wallEnd, lastErr = time.Parse(wireWallTime, wallLast)
@@ -1051,6 +1061,10 @@ func registerRoutes(p *plugin) {
 		failedCalendars := 0
 		acct := p.scheduling(ctx, c)
 		listedAt := clock()
+		localNow := listedAt.In(searchZone)
+		localDate := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, time.UTC)
+		localClock := time.Date(localNow.Year(), localNow.Month(), localNow.Day(),
+			localNow.Hour(), localNow.Minute(), localNow.Second(), localNow.Nanosecond(), time.UTC)
 		qLower := strings.ToLower(queryStr)
 		for _, calendar := range calendars {
 			if !holdsComponent(calendar, ical.CompEvent) {
@@ -1083,13 +1097,29 @@ func registerRoutes(p *plugin) {
 							continue
 						}
 					}
-					if eventMatches(event, qLower) {
+					if componentMatches(master, qLower) {
 						events = append(events, event)
 					}
 					continue
 				}
 
-				instances, err := occurrences(ctx.Request.Context(), co.Data, master, from, until)
+				var instances []eventOccurrence
+				var err error
+				if searchAll {
+					at := listedAt
+					if event.AllDay {
+						at = localDate
+					} else if event.Floating {
+						at = localClock
+					}
+					var match eventOccurrence
+					match, err = matchingOccurrence(ctx.Request.Context(), co.Data, master, at, qLower)
+					if match.item != nil {
+						instances = []eventOccurrence{match}
+					}
+				} else {
+					instances, err = occurrences(ctx.Request.Context(), co.Data, master, from, until)
+				}
 				if err != nil {
 					incomplete = true
 					ctx.Logger().Printf("caldav: failed to expand recurring event %q: %v", co.Path, err)
@@ -1107,7 +1137,7 @@ func registerRoutes(p *plugin) {
 					if instance.item != master {
 						visible = listedEvent(&co, instance.item, calendar, acct, isEnded)
 					}
-					if !eventMatches(visible, qLower) {
+					if !componentMatches(instance.item, qLower) {
 						continue
 					}
 					visible.RecurrenceID = instance.key

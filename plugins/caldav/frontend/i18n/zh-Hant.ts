@@ -139,6 +139,7 @@ export default {
     focusSearch: "將焦點移至行事曆搜尋框",
     searchResults: '搜尋結果',
     searchDates: '搜尋日期',
+        searchAllDates: '所有日期',
     applySearchDates: '套用',
     invalidSearchDates: '請選擇不超過 366 天的有效日期範圍。',
     noResults: '沒有符合搜尋條件的行程。',

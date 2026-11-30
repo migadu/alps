@@ -139,6 +139,7 @@ export default {
     focusSearch: "カレンダー検索欄に移動",
     searchResults: '検索結果',
     searchDates: '検索期間',
+        searchAllDates: 'すべての日付',
     applySearchDates: '適用',
     invalidSearchDates: '366日以内の有効な期間を選択してください。',
     noResults: '検索条件に一致する予定がありません。',

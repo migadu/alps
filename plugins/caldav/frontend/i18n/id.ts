@@ -139,6 +139,7 @@ export default {
     focusSearch: "Buka kolom pencarian kalender",
     searchResults: 'Hasil Pencarian',
     searchDates: 'Tanggal pencarian',
+        searchAllDates: 'Semua tanggal',
     applySearchDates: 'Terapkan',
     invalidSearchDates: 'Pilih rentang tanggal yang valid hingga 366 hari.',
     noResults: 'Tidak ada acara yang cocok dengan pencarian Anda.',
