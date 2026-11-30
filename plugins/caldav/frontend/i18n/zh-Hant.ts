@@ -69,6 +69,8 @@ export default {
     title: '行事曆',
     myCalendars: '我的行事曆',
     addEvent: '新增行程',
+    addEventOn: '在 {date} 新增行程',
+    addEventAt: '在 {date} {time} 新增行程',
     rename: '重新命名',
     delete: '刪除',
     addCalendar: '新增行事曆',

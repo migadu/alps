@@ -117,11 +117,20 @@ export class CalendarMonthView extends LitElement {
 
         .date-number {
             margin-inline-start: auto;
+            color: inherit;
+            background: transparent;
+            border: 0;
+            font-family: inherit;
+            cursor: pointer;
             font-size: 13px;
             font-weight: 500;
             margin-bottom: 4px;
             padding: 2px 6px;
             border-radius: 12px;
+        }
+        .date-number:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -2px;
         }
         .date-number.today {
             background-color: var(--error, #ef4444);
@@ -267,6 +276,7 @@ export class CalendarMonthView extends LitElement {
 
     render() {
         const grid = this.getMonthGrid();
+        const fullDate = new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), { dateStyle: 'full' });
         const firstDayOfWeek = this.getFirstDayOfWeek();
         const dayNames = Array.from({length: 7}, (_, i) => {
             const dayIndex = (firstDayOfWeek + i) % 7;
@@ -297,7 +307,11 @@ export class CalendarMonthView extends LitElement {
                                             ${this.i18nStore?.t('calendar.moreEvents', { count: dayEvents.length - 4 })}
                                         </button>
                                     ` : ''}
-                                    <div class="date-number ${isToday ? 'today' : ''}">${d.getDate()}</div>
+                                    <button type="button" class="date-number ${isToday ? 'today' : ''}"
+                                        aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: fullDate.format(d) })}
+                                        @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleCellClick(d); }}>
+                                        ${d.getDate()}
+                                    </button>
                                 </div>
                                 ${dayEvents.slice(0, 4).map(e => html`
                                     <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>

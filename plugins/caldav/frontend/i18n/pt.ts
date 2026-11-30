@@ -19,6 +19,8 @@ export default {
         title: 'Calendário',
         myCalendars: 'Os meus calendários',
         addEvent: 'Adicionar evento',
+        addEventOn: 'Adicionar evento a {date}',
+        addEventAt: 'Adicionar evento a {date} às {time}',
         rename: 'Mudar o nome',
         delete: 'Eliminar',
         addCalendar: 'Adicionar calendário',

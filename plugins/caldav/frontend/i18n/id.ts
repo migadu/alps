@@ -69,6 +69,8 @@ export default {
     title: 'Kalender',
     myCalendars: 'Kalender Saya',
     addEvent: 'Tambah Acara',
+    addEventOn: 'Tambah acara pada {date}',
+    addEventAt: 'Tambah acara pada {date} pukul {time}',
     rename: 'Ubah Nama',
     delete: 'Hapus',
     addCalendar: 'Tambah Kalender',

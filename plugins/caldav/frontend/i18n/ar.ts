@@ -69,6 +69,8 @@ export default {
     title: 'التقويم',
     myCalendars: 'تقويماتي',
     addEvent: 'إضافة حدث',
+    addEventOn: 'إضافة حدث في {date}',
+    addEventAt: 'إضافة حدث في {date} الساعة {time}',
     rename: 'إعادة تسمية',
     delete: 'حذف',
     addCalendar: 'إضافة تقويم',

@@ -437,3 +437,40 @@ describe('keyboard event preview triggers', () => {
     expect(timedBlock.querySelector('div')).toBeNull();
   });
 });
+
+describe('keyboard grid event creation', () => {
+  it('offers button targets on month days, all-day cells, and roving time slots', async () => {
+    inZone('UTC');
+    const month = await mount('calendar-month-view', { date: new Date(2024, 8, 10), events: [], i18nStore: i18n });
+    const monthCreated: Array<{ date: Date; allDay: boolean }> = [];
+    month.addEventListener('create-event', (e: Event) => monthCreated.push((e as CustomEvent).detail));
+    const dateBtn = shadowAll(month, 'button.date-number').find((el) => el.textContent?.trim() === '16') as HTMLButtonElement | undefined;
+    expect(dateBtn).toBeDefined();
+    dateBtn!.click();
+    expect(monthCreated).toHaveLength(1);
+    expect(monthCreated[0].allDay).toBe(true);
+    expect(monthCreated[0].date.getDate()).toBe(16);
+
+    const grid = await mount('calendar-time-grid', {
+      days: [new Date(2024, 8, 15), new Date(2024, 8, 16)],
+      events: [],
+      i18nStore: i18n,
+    });
+    const gridCreated: Array<{ date: Date; allDay: boolean }> = [];
+    grid.addEventListener('create-event', (e: Event) => gridCreated.push((e as CustomEvent).detail));
+    const allDayButtons = shadowAll(grid, 'button.all-day-create') as HTMLButtonElement[];
+    expect(allDayButtons).toHaveLength(2);
+    allDayButtons[1].click();
+    expect(gridCreated[0].allDay).toBe(true);
+    expect(gridCreated[0].date.getDate()).toBe(16);
+
+    const tabStops = shadowAll(grid, 'button.time-slot-button[tabindex="0"]');
+    expect(tabStops).toHaveLength(1);
+    const slot = shadowAll(grid, 'button.time-slot-button[data-slot="1-9"]')[0] as HTMLButtonElement;
+    expect(slot).toBeDefined();
+    slot.click();
+    expect(gridCreated[1].allDay).toBe(false);
+    expect(gridCreated[1].date.getDate()).toBe(16);
+    expect(gridCreated[1].date.getHours()).toBe(9);
+  });
+});

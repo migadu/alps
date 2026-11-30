@@ -19,6 +19,8 @@ export default {
         title: 'Kalendar',
         myCalendars: 'Moji kalendari',
         addEvent: 'Dodaj događaj',
+        addEventOn: 'Dodaj događaj za {date}',
+        addEventAt: 'Dodaj događaj za {date} u {time}',
         rename: 'Preimenuj',
         delete: 'Obriši',
         addCalendar: 'Dodaj kalendar',

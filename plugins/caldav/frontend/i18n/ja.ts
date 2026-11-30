@@ -69,6 +69,8 @@ export default {
     title: 'カレンダー',
     myCalendars: 'マイカレンダー',
     addEvent: '予定を追加',
+    addEventOn: '{date}に予定を追加',
+    addEventAt: '{date}の{time}に予定を追加',
     rename: '名前を変更',
     delete: '削除',
     addCalendar: 'カレンダーを追加',

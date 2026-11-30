@@ -69,6 +69,8 @@ export default {
     title: 'Takvim',
     myCalendars: 'Takvimlerim',
     addEvent: 'Etkinlik Ekle',
+    addEventOn: '{date} tarihinde etkinlik ekle',
+    addEventAt: '{date} tarihinde saat {time} için etkinlik ekle',
     rename: 'Yeniden Adlandır',
     delete: 'Sil',
     addCalendar: 'Takvim Ekle',
