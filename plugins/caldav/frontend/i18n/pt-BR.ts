@@ -122,6 +122,12 @@ export default {
         otherKept: 'Os outros lembretes deste evento são mantidos.',
         atStart: 'No início',
         presetBeforeStart: '{duration} antes do início',
+        atDue: 'No vencimento',
+        presetBeforeDue: '{duration} antes do vencimento',
+        beforeDue: 'Antes do vencimento',
+        afterDue: 'Depois do vencimento',
+        otherTaskKept: 'Os outros lembretes desta tarefa são mantidos.',
+        taskNeedsDue: 'Escolha uma data de vencimento para adicionar lembretes.',
         units: {
             'minute': 'Minutos',
             'hour': 'Horas',

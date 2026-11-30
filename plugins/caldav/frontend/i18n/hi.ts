@@ -122,6 +122,12 @@ export default {
         otherKept: 'इस इवेंट के अन्य रिमाइंडर बने रहेंगे।',
         atStart: 'शुरू होते समय',
         presetBeforeStart: 'शुरू होने से {duration} पहले',
+        atDue: 'समय सीमा पर',
+        presetBeforeDue: 'समय सीमा से {duration} पहले',
+        beforeDue: 'समय सीमा से पहले',
+        afterDue: 'समय सीमा के बाद',
+        otherTaskKept: 'इस काम के अन्य रिमाइंडर बने रहेंगे।',
+        taskNeedsDue: 'रिमाइंडर जोड़ने के लिए अंतिम तारीख चुनें।',
         units: {
             'minute': 'मिनट',
             'hour': 'घंटे',

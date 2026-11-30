@@ -122,6 +122,12 @@ export default {
         otherKept: 'Pengingat lain tetap tersimpan pada acara ini.',
         atStart: 'Saat mulai',
         presetBeforeStart: '{duration} sebelum mulai',
+        atDue: 'Saat jatuh tempo',
+        presetBeforeDue: '{duration} sebelum jatuh tempo',
+        beforeDue: 'Sebelum jatuh tempo',
+        afterDue: 'Setelah jatuh tempo',
+        otherTaskKept: 'Pengingat lain tetap tersimpan pada tugas ini.',
+        taskNeedsDue: 'Pilih tanggal jatuh tempo untuk menambahkan pengingat.',
         units: {
             'minute': 'Menit',
             'hour': 'Jam',

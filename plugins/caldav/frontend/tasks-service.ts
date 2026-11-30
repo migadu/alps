@@ -9,7 +9,7 @@ import { resolveHourFormat } from '../../../frontend/src/utils/ui';
  */
 import { encodePathParam, fetchWithTimeout, HttpStatusError } from '../../../frontend/src/utils/fetch-utils';
 import type { InvitationPerson } from './invitation-service';
-import type { CalendarData } from './calendar-service';
+import type { CalendarData, Reminder } from './calendar-service';
 
 /** The four statuses RFC 5545 defines for a task. */
 export type TaskStatus = 'needs-action' | 'in-process' | 'completed' | 'cancelled';
@@ -28,6 +28,9 @@ export interface TaskData {
     /** RFC 5545: 1 (highest) to 9, and 0 or absent for none. */
     priority?: number;
     rrule?: string;
+    reminders?: Reminder[];
+    otherReminders?: boolean;
+    otherDueReminders?: boolean;
     /** Who assigned the task, and to whom. */
     organizer?: InvitationPerson;
     attendees?: InvitationPerson[];
@@ -59,6 +62,8 @@ export interface TaskInput {
     rrule: string;
     calendarPath: string;
     etag?: string;
+    /** Omit to keep the existing alarms. */
+    reminders?: Reminder[];
     /** Whom the task is assigned to; left out, it stays assigned as it is. */
     attendees?: InvitationPerson[];
     /** Whether to tell them about the change; unsaid is yes. */

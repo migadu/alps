@@ -72,6 +72,12 @@ export default {
             otherKept: 'Os restantes lembretes deste evento são mantidos.',
             atStart: 'No início',
             presetBeforeStart: '{duration} antes do início',
+            atDue: 'Na data limite',
+            presetBeforeDue: '{duration} antes da data limite',
+            beforeDue: 'Antes da data limite',
+            afterDue: 'Depois da data limite',
+            otherTaskKept: 'Os restantes lembretes desta tarefa são mantidos.',
+            taskNeedsDue: 'Escolha uma data limite para adicionar lembretes.',
             units: {
                 'minute': 'Minutos',
                 'hour': 'Horas',

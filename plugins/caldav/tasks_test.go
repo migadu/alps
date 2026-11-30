@@ -480,7 +480,9 @@ func TestApplyTask(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		applyTask(todo, in, due, now)
+		if err := applyTask(todo, in, due, now); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	t.Run("a changed due date is written in UTC and replaces a DURATION", func(t *testing.T) {

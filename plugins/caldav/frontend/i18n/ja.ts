@@ -122,6 +122,12 @@ export default {
         otherKept: 'この予定のほかのリマインダーは保持されます。',
         atStart: '開始時',
         presetBeforeStart: '開始の{duration}前',
+        atDue: '期限時刻',
+        presetBeforeDue: '期限の{duration}前',
+        beforeDue: '期限前',
+        afterDue: '期限後',
+        otherTaskKept: 'このタスクのほかのリマインダーは保持されます。',
+        taskNeedsDue: 'リマインダーを追加するには期限日を選択してください。',
         units: {
             'minute': '分',
             'hour': '時間',

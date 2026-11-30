@@ -12,6 +12,10 @@ import type { AlpsAddressInput } from '../../../frontend/src/components/alps-add
 import '../../../frontend/src/components/ui-confirm';
 import { modalButtonStyles } from '../../../frontend/src/components/ui-modal';
 import { dueOf, tasksService } from './tasks-service';
+import type { Reminder } from './calendar-service';
+import type { AlpsInput } from '../../../frontend/src/components/alps-input';
+import './calendar-reminder-editor';
+import type { CalendarReminderEditor } from './calendar-reminder-editor';
 import { addressOfPerson, personFromAddress, taskTellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { isolatedCaption, isolatedSentence } from '../../../frontend/src/utils/bidi';
@@ -66,6 +70,8 @@ export class TaskModal extends LitElement {
     @state() attendees: string[] = [];
     /** Asking whether to email the assignees the changes. */
     @state() askNotify = false;
+    @state() reminders: Reminder[] = [];
+    private remindersChanged = false;
 
     private originalRRule = '';
     /** The due fields as the task opened, to tell an untouched due date. */
@@ -193,6 +199,12 @@ export class TaskModal extends LitElement {
         this.openedDue = { date: this.dueDate, time: this.dueTime, allDay: this.allDay };
         this.attendees = (task?.attendees ?? []).map(addressOfPerson);
         this.askNotify = false;
+        this.reminders = task?.reminders ?? [];
+        this.remindersChanged = false;
+    }
+
+    private get remindersNeedDue(): boolean {
+        return !!this.task?.otherDueReminders || (this.reminders.length > 0 && (!!this.openedDue.date || this.remindersChanged));
     }
 
     /** A task someone else assigned: whom it is assigned to is theirs to say. */
@@ -227,6 +239,7 @@ export class TaskModal extends LitElement {
             rrule,
             calendarPath: this.calendarPath,
             etag: this.task?.etag,
+            reminders: this.remindersChanged ? this.reminders : undefined,
         };
     }
 
@@ -251,6 +264,12 @@ export class TaskModal extends LitElement {
         // saved with the task, wherever the focus is.
         this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.assignees')?.commitPending();
         if (this.saving || !this.title.trim() || !this.calendarPath || !this.canSaveToList) return;
+        if (this.remindersNeedDue && !this.dueDate) {
+            this.shadowRoot?.querySelector<AlpsInput>('#task-due')?.reportValidity();
+            return;
+        }
+        const reminderEditor = this.shadowRoot?.querySelector<CalendarReminderEditor>('calendar-reminder-editor');
+        if (reminderEditor && !reminderEditor.reportValidity()) return;
         // As in the event editor: a change to a task already assigned is the
         // assignees' to hear about or not; a new assignment is sent.
         if (this.task?.role === 'organizer' && taskTellsSomeone(this.task, this.scheduling)) {
@@ -369,6 +388,7 @@ export class TaskModal extends LitElement {
                             class="due-date"
                             ?disabled=${readOnly}
                             type="date"
+                            ?required=${this.remindersNeedDue}
                             .value=${this.dueDate}
                             @input=${(e: Event) => { this.dueDate = (e.target as HTMLInputElement).value; }}
                         ></alps-input>
@@ -491,6 +511,18 @@ export class TaskModal extends LitElement {
                         @input=${(e: Event) => { this.description = (e.target as HTMLTextAreaElement).value; }}
                     ></textarea>
                 </div>
+
+                <calendar-reminder-editor .taskMode=${true}
+                    .i18nStore=${this.i18nStore}
+                    .canAdd=${hasDue}
+                    ?disabled=${readOnly}
+                    .reminders=${this.reminders}
+                    .otherReminders=${task?.otherReminders ?? false}
+                    @reminders-changed=${(event: CustomEvent<Reminder[]>) => {
+                        this.reminders = event.detail;
+                        this.remindersChanged = true;
+                    }}
+                ></calendar-reminder-editor>
 
                 ${this.assignedToUser ? html`
                     <div class="assigned">

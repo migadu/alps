@@ -72,6 +72,12 @@ export default {
             otherKept: 'Остали подсетници за овај догађај се чувају.',
             atStart: 'На почетку',
             presetBeforeStart: '{duration} пре почетка',
+            atDue: 'У року',
+            presetBeforeDue: '{duration} пре рока',
+            beforeDue: 'Пре рока',
+            afterDue: 'После рока',
+            otherTaskKept: 'Остали подсетници за овај задатак се чувају.',
+            taskNeedsDue: 'Изаберите рок да бисте додали подсетнике.',
             units: {
                 'minute': 'Минути',
                 'hour': 'Сати',

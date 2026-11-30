@@ -40,13 +40,35 @@ func remindersOf(item *ical.Component) (editable []Reminder, other bool) {
 		if alarm.Name != ical.CompAlarm {
 			continue
 		}
-		if reminder, ok := editableReminder(i, alarm); ok {
+		if reminder, ok := editableReminder(i, alarm); ok && (item.Name != ical.CompToDo || dueReminder(reminder)) {
 			editable = append(editable, reminder)
 		} else {
 			other = true
 		}
 	}
 	return editable, other
+}
+
+func dueReminder(reminder Reminder) bool {
+	return reminder.When == "before-end" || reminder.When == "after-end"
+}
+
+// taskHasDueAlarm also sees unmodeled reminders that would lose their
+// reference time if their DUE were removed.
+func taskHasDueAlarm(todo *ical.Component, otherOnly bool) bool {
+	for i, alarm := range todo.Children {
+		if alarm.Name != ical.CompAlarm {
+			continue
+		}
+		trigger := alarm.Props.Get(ical.PropTrigger)
+		if trigger == nil || trigger.ValueType() != ical.ValueDuration || !strings.EqualFold(trigger.Params.Get(ical.ParamRelated), "END") {
+			continue
+		}
+		if _, editable := editableReminder(i, alarm); !otherOnly || !editable {
+			return true
+		}
+	}
+	return false
 }
 
 func editableReminder(index int, alarm *ical.Component) (Reminder, bool) {
@@ -150,6 +172,9 @@ func replaceReminders(item *ical.Component, reminders []Reminder) error {
 	edits := make(map[int]*ical.Prop)
 	var added []*ical.Component
 	for _, reminder := range reminders {
+		if item.Name == ical.CompToDo && !dueReminder(reminder) {
+			return fmt.Errorf("a task reminder must be relative to its due date")
+		}
 		trigger, err := reminderTrigger(reminder)
 		if err != nil {
 			return err
