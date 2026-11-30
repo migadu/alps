@@ -43,6 +43,15 @@ export default {
       deleteEventFailed: '无法删除活动',
       saveCalendarFailed: '无法保存日历。',
       saveEventFailed: '无法保存活动。',
+      availability: {
+        check: '检查来宾空闲状态',
+        loading: '正在检查来宾空闲状态…',
+        unsupported: '此日历服务器不支持检查来宾空闲状态。',
+        unavailable: '无法获取空闲状态。',
+        restricted: '权限限制了对空闲状态的访问。',
+        busy: '忙碌',
+        free: '空闲',
+      },
       endBeforeStart: '活动的结束时间不能早于开始时间。',
       saveConflict: '此日程已在其他位置更改。你的草稿仍保留在此处。',
       conflict: {

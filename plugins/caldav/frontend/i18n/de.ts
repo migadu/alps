@@ -44,6 +44,15 @@ export default {
       deleteEventFailed: 'Der Termin konnte nicht gelöscht werden.',
       saveCalendarFailed: 'Der Kalender konnte nicht gespeichert werden.',
       saveEventFailed: 'Der Termin konnte nicht gespeichert werden.',
+      availability: {
+        check: 'Verfügbarkeit der Gäste prüfen',
+        loading: 'Verfügbarkeit der Gäste wird geprüft…',
+        unsupported: 'Dieser Kalenderserver unterstützt die Verfügbarkeitsprüfung für Gäste nicht.',
+        unavailable: 'Keine Verfügbarkeitsdaten verfügbar.',
+        restricted: 'Der Zugriff auf Verfügbarkeitsdaten ist eingeschränkt.',
+        busy: 'Beschäftigt',
+        free: 'Frei',
+      },
       endBeforeStart: 'Ein Ereignis kann nicht vor seinem Beginn enden.',
       saveConflict: 'Dieser Termin wurde an anderer Stelle geändert. Ihr Entwurf bleibt erhalten.',
       conflict: {

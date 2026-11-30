@@ -44,6 +44,15 @@ export default {
       deleteEventFailed: 'Begivenheden kunne ikke slettes.',
       saveCalendarFailed: 'Kalenderen kunne ikke gemmes.',
       saveEventFailed: 'Begivenheden kunne ikke gemmes.',
+      availability: {
+        check: 'Tjek gæsternes tilgængelighed',
+        loading: 'Tjekker gæsternes tilgængelighed…',
+        unsupported: 'Denne kalenderserver understøtter ikke gæstetilgængelighed.',
+        unavailable: 'Tilgængelighedsoplysninger kan ikke hentes.',
+        restricted: 'Adgangen til tilgængelighedsoplysninger er begrænset.',
+        busy: 'Optaget',
+        free: 'Ledig',
+      },
       endBeforeStart: 'Begivenheden kan ikke slutte, før den begynder.',
       saveConflict: 'Denne begivenhed er ændret et andet sted. Din kladde er stadig her.',
       conflict: {

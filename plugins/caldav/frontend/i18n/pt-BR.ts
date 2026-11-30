@@ -45,6 +45,15 @@ export default {
     deleteEventFailed: 'Não foi possível excluir o evento.',
     saveCalendarFailed: 'Não foi possível salvar o calendário.',
     saveEventFailed: 'Não foi possível salvar o evento.',
+    availability: {
+      check: 'Verificar a disponibilidade dos convidados',
+      loading: 'Verificando a disponibilidade dos convidados…',
+      unsupported: 'Este servidor de calendário não oferece suporte à consulta de disponibilidade dos convidados.',
+      unavailable: 'Informações de disponibilidade indisponíveis.',
+      restricted: 'As permissões limitam o acesso à disponibilidade.',
+      busy: 'Ocupado',
+      free: 'Livre',
+    },
     endBeforeStart: 'O evento não pode terminar antes de começar.',
     saveConflict: 'Este evento foi alterado em outro lugar. Seu rascunho continua aqui.',
     conflict: {
