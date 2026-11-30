@@ -1,5 +1,7 @@
 import { fetchWithTimeout, HttpStatusError } from '../../../frontend/src/utils/fetch-utils';
 
+export type CalendarResourceType = 'ROOM' | 'RESOURCE';
+
 /** An organizer or attendee. */
 export interface InvitationPerson {
     email: string;
@@ -7,6 +9,7 @@ export interface InvitationPerson {
     /** An attendee's answer: needs-action, accepted, tentative, declined, delegated; for tasks also in-process and completed. */
     status?: string;
     role?: string;
+    userType?: CalendarResourceType;
 }
 
 const STATUS_KEYS: Record<string, string> = {

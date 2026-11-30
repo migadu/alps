@@ -169,6 +169,8 @@ export default {
     noTitle: '（タイトルなし）',
     location: '場所',
     meetingLink: '会議リンク',
+    attendeeRoom: "会議室",
+    attendeeResource: "設備",
     joinMeeting: '会議に参加',
     eventLink: '予定のリンク',
     invalidMeetingLink: '{http} または {https} で始まる会議リンクを入力してください。',

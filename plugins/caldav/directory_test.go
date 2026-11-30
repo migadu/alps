@@ -102,6 +102,19 @@ func TestGuestDirectorySearchUsesAuthorizedPrincipalCollections(t *testing.T) {
 	if foreignCalls.Load() != 0 {
 		t.Error("an outside collection was requested")
 	}
+
+	response = h.do(http.MethodGet, "/calendar/directory?query=Day+%26+Co&resources=1", nil)
+	h.expect(response, http.StatusOK)
+	var withResources struct {
+		People []struct{ Name, Address, UserType string }
+	}
+	h.decode(response, &withResources)
+	for _, person := range withResources.People {
+		if person.Address == "room@example.test" && person.UserType == "ROOM" {
+			return
+		}
+	}
+	t.Errorf("directory with resources = %+v", withResources.People)
 }
 
 func TestGuestDirectoryUnavailableLeavesAnEmptyResult(t *testing.T) {

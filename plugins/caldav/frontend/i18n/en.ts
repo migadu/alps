@@ -120,6 +120,8 @@ export default {
         noTitle: '(No title)',
         location: 'Location',
         meetingLink: 'Meeting link',
+        attendeeRoom: "Room",
+        attendeeResource: "Resource",
         joinMeeting: 'Join meeting',
         eventLink: 'Event link',
         invalidMeetingLink: 'Enter a meeting link starting with {http} or {https}.',

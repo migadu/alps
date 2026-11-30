@@ -170,6 +170,8 @@ export default {
     noTitle: '(बिना शीर्षक)',
     location: 'स्थान',
     meetingLink: 'मीटिंग का लिंक',
+    attendeeRoom: "कक्ष",
+    attendeeResource: "संसाधन",
     joinMeeting: 'मीटिंग में शामिल हों',
     eventLink: 'इवेंट का लिंक',
     invalidMeetingLink: 'मीटिंग का ऐसा लिंक डालें जो {http} या {https} से शुरू हो।',

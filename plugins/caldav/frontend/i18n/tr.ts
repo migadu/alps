@@ -170,6 +170,8 @@ export default {
     noTitle: '(Başlık yok)',
     location: 'Konum',
     meetingLink: 'Toplantı bağlantısı',
+    attendeeRoom: "Oda",
+    attendeeResource: "Kaynak",
     joinMeeting: 'Toplantıya katıl',
     eventLink: 'Etkinlik bağlantısı',
     invalidMeetingLink: '{http} veya {https} ile başlayan bir toplantı bağlantısı girin.',

@@ -4,8 +4,14 @@ import { encodePathParam, fetchWithTimeout, HttpStatusError } from '../../../fro
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
 import { getTagTextColor } from '../../../frontend/src/utils/flags';
 import { dueOf, isClosed, type TaskData } from './tasks-service';
-import type { InvitationPerson, SavedInvitation } from './invitation-service';
+import type { CalendarResourceType, InvitationPerson, SavedInvitation } from './invitation-service';
 import type { EventLink } from './event-links';
+
+export interface DirectorySuggestion {
+    name: string;
+    address: string;
+    userType?: CalendarResourceType;
+}
 
 export interface CalendarQuota {
     usedBytes?: number;
@@ -363,8 +369,8 @@ class CalendarService {
         return response.json();
     }
 
-    async directorySuggestions(query: string): Promise<{ name: string; address: string }[]> {
-        const response = await fetchWithTimeout(`/calendar/directory?query=${encodeURIComponent(query)}`, {}, 25000, { background: true });
+    async directorySuggestions(query: string): Promise<DirectorySuggestion[]> {
+        const response = await fetchWithTimeout(`/calendar/directory?query=${encodeURIComponent(query)}&resources=1`, {}, 25000, { background: true });
         if (!response.ok) return [];
         const { people } = await response.json();
         return Array.isArray(people) ? people : [];

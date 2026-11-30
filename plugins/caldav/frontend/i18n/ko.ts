@@ -169,6 +169,8 @@ export default {
     noTitle: '(제목 없음)',
     location: '위치',
     meetingLink: '회의 링크',
+    attendeeRoom: "회의실",
+    attendeeResource: "리소스",
     joinMeeting: '회의 참가',
     eventLink: '일정 링크',
     invalidMeetingLink: '{http} 또는 {https}로 시작하는 회의 링크를 입력하세요.',

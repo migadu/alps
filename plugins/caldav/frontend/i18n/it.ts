@@ -121,6 +121,8 @@ export default {
         noTitle: '(Nessun titolo)',
         location: 'Luogo',
         meetingLink: 'Link della riunione',
+        attendeeRoom: "Sala",
+        attendeeResource: "Risorsa",
         joinMeeting: 'Partecipa alla riunione',
         eventLink: 'Link dell’evento',
         invalidMeetingLink: 'Inserisci un link della riunione che inizi con {http} o {https}.',
