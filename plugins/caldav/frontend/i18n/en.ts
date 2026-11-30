@@ -203,6 +203,7 @@ export default {
         repeatLastDate: 'Last repeat date',
         repeatZone: 'Repeat dates and weekdays use {zone}.',
         repeatInvalid: 'Check the repeat interval, weekdays and end condition.',
+        repeatChangeUnconfirmed: 'The calendar server did not confirm the repeat change. Refresh the calendar before trying again.',
         convertSeriesZone: 'Convert to local time',
         previewSeriesZone: 'Preview conversion',
         confirmSeriesZone: 'Convert series',

@@ -104,6 +104,10 @@ func readRepeatEnd(cal *ical.Calendar, start *ical.Prop, until string) (string, 
 		t, err := time.Parse(iCalDate, until)
 		return t.Format(time.DateOnly), err == nil
 	}
+	if floatingTime(start) {
+		t, err := time.Parse(eventWallTime, until)
+		return t.Format(time.DateOnly), err == nil
+	}
 	t, err := time.Parse(iCalUTC, until)
 	if err != nil {
 		return "", false
@@ -175,6 +179,9 @@ func repeatCutoff(cal *ical.Calendar, startProp *ical.Prop, start time.Time, dat
 	layout := iCalUTC
 	if date {
 		layout = iCalDate
+	} else if floatingTime(startProp) {
+		layout = eventWallTime
+		bound = time.Date(bound.Year(), bound.Month(), bound.Day(), 23, 59, 59, 0, time.UTC)
 	} else {
 		// A timed rule ends after the chosen day in the event's zone.
 		// RFC 5545 requires that cutoff to be written in UTC.
@@ -199,7 +206,7 @@ func repeatCutoff(cal *ical.Calendar, startProp *ical.Prop, start time.Time, dat
 		if previous, raw := readRepeatRule(cal, old); previous != nil && previous.UntilDate == day {
 			oldStart := old.Props.Get(ical.PropDateTimeStart)
 			_, oldDate, err := itip.Time(cal, oldStart)
-			if err == nil && oldDate == date && repeatRuleZone(oldStart) == repeatRuleZone(startProp) {
+			if err == nil && oldDate == date && floatingTime(oldStart) == floatingTime(startProp) && repeatRuleZone(oldStart) == repeatRuleZone(startProp) {
 				if exact, err := time.Parse(layout, raw); err == nil {
 					bound = exact
 				}

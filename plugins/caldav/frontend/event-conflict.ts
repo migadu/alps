@@ -78,7 +78,15 @@ export function eventDifferences(draft: EventInput, latest: EventData, locale?: 
         add('reminders', 'calendar.reminders.title', formatReminders(draft.reminders), formatReminders(latest.reminders));
     }
     add('description', 'calendar.description', draft.description, latest.description);
-    if (!draft.recurrenceId) {
+    if (draft.replaceRepeat) {
+        const series = latest.seriesMaster ?? latest;
+        fields.push({
+            key: 'rrule',
+            label: 'calendar.repeat',
+            draft: formatRepeatRule(draft.repeatDraft),
+            latest: series.rrule || formatRepeatRule(series.repeat),
+        });
+    } else if (!draft.recurrenceId) {
         if (draft.repeatDraft) {
             if (!sameRepeatRule(draft.repeatDraft, latest.repeat)) {
                 fields.push({
@@ -114,7 +122,7 @@ export function guardedResolution(draft: EventInput, etag: string, fields: Event
                 Object.assign(resolution, { start: draft.start, end: draft.end, allDay: draft.allDay, timeZone: draft.timeZone });
                 break;
             case 'rrule':
-                Object.assign(resolution, { rrule: draft.rrule, repeatDraft: draft.repeatDraft });
+                Object.assign(resolution, { rrule: draft.rrule, repeatDraft: draft.repeatDraft, replaceRepeat: draft.replaceRepeat });
                 break;
             case 'reminders':
                 // Alarm indices belong to the version the editor opened, not the

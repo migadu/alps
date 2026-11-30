@@ -257,6 +257,7 @@ export default {
     repeatLastDate: 'آخر تاريخ للتكرار',
     repeatZone: 'تستند تواريخ التكرار وأيامه إلى المنطقة الزمنية {zone}.',
     repeatInvalid: 'تحقق من الفاصل بين مرات التكرار والأيام وشرط الانتهاء.',
+    repeatChangeUnconfirmed: 'لم يؤكد خادم التقويم تغيير نمط التكرار. حدّث التقويم قبل إعادة المحاولة.',
     convertSeriesZone: 'التحويل إلى التوقيت المحلي',
     previewSeriesZone: 'معاينة التحويل',
     confirmSeriesZone: 'تحويل السلسلة',

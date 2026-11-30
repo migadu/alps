@@ -206,6 +206,9 @@ func recurrenceProperty(cal *ical.Calendar, start *ical.Prop, slot time.Time) (*
 }
 
 func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, co *caldav.CalendarObject, req eventRequest) error {
+	if req.Following && req.ReplaceRepeat && req.edits("rrule") && len(req.Attendees) == 0 && req.RRule == "" {
+		return p.changeFollowingRepeat(ctx, client, co, req)
+	}
 	if req.RRule != "" || req.RepeatDraft != nil {
 		return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change the repeat rule")
 	}
