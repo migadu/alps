@@ -22,6 +22,8 @@ test('calendar keeps the floating hour and original slot when editing one occurr
   await expect(start).toHaveValue(/^(?:00:30|12:30\s*AM)$/i);
   await expect(end).toHaveValue(/^0?1:00(?:\s*AM)?$/i);
   await start.fill('1:05 AM');
+  await start.press('Tab');
+  await expect(end).toHaveValue(/^0?1:05(?:\s*AM)?$/i);
   await end.fill('1:45 AM');
   await modal.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(modal.locator('dialog')).toHaveCount(0);
