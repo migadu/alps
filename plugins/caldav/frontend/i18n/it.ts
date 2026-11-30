@@ -133,6 +133,8 @@ export default {
         deleteSeriesConfirm: 'Vuoi eliminare tutte le occorrenze di questo evento ricorrente?',
         editOccurrence: 'Modifica questa occorrenza',
         deleteOccurrence: 'Elimina questa occorrenza',
+        answerOccurrence: 'Rispondi a questa occorrenza',
+        answerSeries: 'Rispondi a tutta la serie',
         chooseOccurrenceScope: 'Scegli a quali occorrenze applicare questa azione.',
         newEvent: 'Nuovo evento',
         summary: 'Riepilogo',

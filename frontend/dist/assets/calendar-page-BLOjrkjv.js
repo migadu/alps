@@ -1,0 +1,2646 @@
+import{Et as e,Ft as t,It as n,Nt as r,Pt as i,St as a,_ as o,_t as s,at as c,bt as l,c as u,ct as d,dt as f,ft as ee,gt as te,ht as ne,i as p,it as m,l as h,lt as g,mt as _,ot as re,pt as v,r as ie,rt as y,s as ae,st as oe,u as se,ut as b,v as ce,vt as le,xt as x,y as ue,yt as S}from"./index-265Gplkp.js";import{S as C,_ as w,a as de,b as T,c as fe,d as E,f as D,p as O,s as pe,u as k,v as A}from"./lit-C1JpwTAY.js";import{a as j,h as me,n as M,t as N,x as P}from"./alps-button-9Di1-qNu.js";import{a as he,b as ge,g as _e,i as ve,l as ye,t as be}from"./settings-store-C8HPB22L.js";import{c as F,n as xe,o as I}from"./fetch-utils-CspBPh5S.js";import"./task-modal-D9jt_YHl.js";import{t as Se}from"./ui-confirm-bXlHmHp_.js";import"./alps-input-xyo8-D4_.js";import"./alps-address-input-ClqRHCJq.js";import{t as Ce}from"./alps-popup-jJtusWHM.js";import"./alps-icon-btn-CmVKFwDJ.js";var we=0,L=class extends w{constructor(...e){super(...e),this.options=[],this.value=``,this.label=``,this.name=`alps-toggle-${++we}`}static{this.styles=[M,C`
+    :host {
+      display: inline-flex;
+    }
+
+    .group {
+      display: flex;
+      flex: 1;
+      box-sizing: border-box;
+      background-color: var(--bg-secondary, #f3f4f6);
+      border-radius: 6px;
+      padding: 2px;
+      border: 1px solid var(--border-color, #e5e7eb);
+    }
+
+    label {
+      position: relative;
+      padding: 4px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: normal;
+      text-align: center;
+      color: var(--text-secondary, #4b5563);
+      transition: all 0.2s;
+    }
+
+    label:has(:checked) {
+      background-color: var(--bg-primary, #ffffff);
+      color: var(--text-primary, #111827);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    label:has(:focus-visible) {
+      outline: 2px solid var(--accent-color, #005A9E);
+      outline-offset: 2px;
+    }
+
+    /* Out of sight, not out of reach: the radio still takes the focus and
+       the keys, and the label is what shows. */
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    @media (forced-colors: active) {
+      label:has(:checked) {
+        forced-color-adjust: none;
+        background-color: Highlight;
+        color: HighlightText;
+      }
+    }
+
+    :host([full-width]) {
+      display: flex;
+      width: 100%;
+    }
+
+    :host([full-width]) label {
+      flex: 1;
+    }
+  `]}render(){return T`
+      <div class="group" role="radiogroup" aria-label=${this.label||A}>
+        ${this.options.map(e=>T`
+          <label>
+            <input
+              type="radio"
+              name=${this.name}
+              .value=${e.value}
+              .checked=${de(this.value===e.value)}
+              @change=${()=>this._select(e.value)}
+            >${e.label}
+          </label>
+        `)}
+      </div>
+    `}_select(e){this.value!==e&&(this.value=e,this.dispatchEvent(new CustomEvent(`change`,{detail:{value:e}})))}};N([E({type:Array})],L.prototype,`options`,void 0),N([E({type:String})],L.prototype,`value`,void 0),N([E({type:String})],L.prototype,`label`,void 0),L=N([D(`alps-toggle`)],L);function Te(e,t){let n=f(e),r=new Intl.DateTimeFormat(t,n?{dateStyle:`medium`,timeZone:`UTC`}:{dateStyle:`medium`,timeStyle:`medium`}),i=new Date(e.start),a=new Date(e.end);n&&a>i&&a.setUTCDate(a.getUTCDate()-1);let o=r.format(i),s=r.format(a);return o===s?o:`${o} – ${s}`}function Ee(e,t){return!!e&&!!t&&e.frequency===t.frequency&&e.interval===t.interval&&e.count===t.count&&e.untilDate===t.untilDate&&(e.weekdays??[]).join(`,`)===(t.weekdays??[]).join(`,`)}function De(e){if(!e)return``;let t=[`FREQ=${e.frequency}`];return e.interval>1&&t.push(`INTERVAL=${e.interval}`),e.weekdays?.length&&t.push(`BYDAY=${e.weekdays.join(`,`)}`),e.count&&t.push(`COUNT=${e.count}`),e.untilDate&&t.push(`UNTIL=${e.untilDate.replaceAll(`-`,``)}`),t.join(`;`)}function Oe(e){return(e??[]).map(e=>`${e.amount} ${e.unit} (${e.when})`).join(`, `)}function ke(e,t,n,r){let i=[],a=(e,t,n=``,r=``)=>{n!==r&&i.push({key:e,label:t,draft:n,latest:r})},o=t.role!==`attendee`&&(!t.organizer||t.role===`organizer`);if(a(`summary`,`calendar.summary`,e.summary,t.summary),Date.parse(e.start)!==Date.parse(t.start)||Date.parse(e.end)!==Date.parse(t.end)||f(e)!==f(t)){let a=e=>{let t=Te(e,n);return f(e)&&r?`${r} · ${t}`:t},o=a(e),s=a(t);i.push({key:`time`,label:`calendar.conflict.dateTime`,draft:o===s?`${e.start} – ${e.end}`:o,latest:o===s?`${t.start} – ${t.end}`:s})}if(a(`location`,`calendar.location`,e.location,t.location),e.conferenceLink!==void 0&&o&&a(`conferenceLink`,`calendar.meetingLink`,e.conferenceLink,t.conferenceLink),e.classification!==void 0&&a(`classification`,`calendar.classification`,e.classification,t.classification),e.reminders!==void 0&&a(`reminders`,`calendar.reminders.title`,Oe(e.reminders),Oe(t.reminders)),a(`description`,`calendar.description`,e.description,t.description),e.recurrenceId||(e.repeatDraft?Ee(e.repeatDraft,t.repeat)||i.push({key:`rrule`,label:`calendar.repeat`,draft:De(e.repeatDraft),latest:t.rrule||De(t.repeat)}):a(`rrule`,`calendar.repeat`,e.rrule,t.rrule)),e.attendees&&o){let n=e=>(e??[]).map(re).sort().join(`, `);a(`attendees`,`invitations.guests`,n(e.attendees),n(t.attendees))}return i}function Ae(e,t,n){let r={etag:t,resolveFields:n,recurrenceId:e.recurrenceId,notify:e.notify,lang:e.lang};for(let t of n)switch(t){case`time`:Object.assign(r,{start:e.start,end:e.end,allDay:e.allDay,timeZone:e.timeZone});break;case`rrule`:Object.assign(r,{rrule:e.rrule,repeatDraft:e.repeatDraft});break;case`reminders`:r.reminders=e.reminders?.map(({amount:e,unit:t,when:n})=>({amount:e,unit:t,when:n}));break;case`attendees`:r.attendees=e.attendees;break;case`conferenceLink`:r.conferenceLink=e.conferenceLink;break;case`classification`:r.classification=e.classification;break;default:r[t]=e[t]}return r}function je(e,t){let n=new Intl.DateTimeFormat(e,{hour:`numeric`,minute:`2-digit`,hourCycle:`h12`,timeZone:`UTC`}),r=t?n:new Intl.DateTimeFormat(e,{hour:`2-digit`,minute:`2-digit`,hourCycle:`h23`,timeZone:`UTC`}),i=(e,t=0)=>new Date(Date.UTC(2e3,0,1,e,t)),a=t=>t.normalize(`NFKC`).replace(/\p{Bidi_Control}/gu,``).replace(/\s+/g,` `).trim().toLocaleLowerCase(e),o=e=>a(n.formatToParts(i(e)).find(e=>e.type===`dayPeriod`)?.value??``),s=[{marker:o(1),offset:0},{marker:o(13),offset:12},...[`a.m.`,`a.m`,`am`,`a`].map(e=>({marker:e,offset:0})),...[`p.m.`,`p.m`,`pm`,`p`].map(e=>({marker:e,offset:12}))].filter(({marker:e})=>e).sort((e,t)=>t.marker.length-e.marker.length),c=new Intl.NumberFormat(e,{useGrouping:!1}),l=Array.from({length:10},(e,t)=>a(c.format(t))),u=e=>String(e).padStart(2,`0`);return{format(e){if(!e)return``;let[t,n]=e.split(`:`).map(Number);return r.format(i(t,n))},parse(e){let n=[...a(e)].map(e=>{let t=l.indexOf(e);return t<0?e:String(t)}).join(``),r;for(let e of s){if(n.startsWith(e.marker))n=n.slice(e.marker.length).trim();else if(n.endsWith(e.marker))n=n.slice(0,-e.marker.length).trim();else continue;r=e.offset;break}let i=/^(\d{1,2})[.:,](\d{2})$/.exec(n),o=/^(\d{1,2})(\d{2})?$/.exec(n),c=i??o;if(!c)return;let d=Number(c[1]),f=Number(c[2]??`0`);if(!(f>59||d>23)){if(r!==void 0){if(d<1||d>12)return;d=d%12+r}else if(t&&d>=1&&d<=12)return;return`${u(d)}:${u(f)}`}}}}var Me=typeof Intl.supportedValuesOf==`function`?Intl.supportedValuesOf(`timeZone`):[],R=[`DAILY`,`WEEKLY`,`MONTHLY`,`YEARLY`],Ne=[`MO`,`TU`,`WE`,`TH`,`FR`,`SA`,`SU`],Pe=9999;function Fe(e,t){return e.frequency===t?.frequency&&e.interval===t.interval&&e.count===t.count&&e.untilDate===t.untilDate&&(e.weekdays??[]).join(`,`)===(t.weekdays??[]).join(`,`)}function Ie(e){let t=e?.replace(/^"|"$/g,``);return!!t&&!t.startsWith(`W/`)}var z=class extends w{constructor(...e){super(...e),this.editingSeries=!1,this.editingOccurrence=!1,this.calendars=[],this.defaultEventCalendar=``,this.open=!1,this.scheduling=`email`,this.summary=``,this.location=``,this.conferenceLink=``,this.classification=``,this.calendarPath=``,this.description=``,this.startDate=``,this.startTime=``,this.endDate=``,this.endTime=``,this.timeDrafts={},this.invalidTimes={},this.isAllDay=!1,this.isSaving=!1,this.rruleFreq=``,this.originalRRule=``,this.repeatInterval=`1`,this.repeatDays=[],this.repeatEnd=`never`,this.repeatCount=`1`,this.repeatUntil=``,this.repeatCreationZone=`UTC`,this.browserZone=`UTC`,this.reminders=[],this.remindersChanged=!1,this.attendees=[],this.askNotify=!1,this.calendarChosen=!1,this.clock=new n(this)}static{this.styles=[M,Se,C`
+            .form-group {
+                margin-bottom: 16px;
+            }
+            .form-group label {
+                display: block;
+                font-size: 14px;
+                font-weight: 500;
+                margin-bottom: 6px;
+                color: var(--text-primary, #111827);
+            }
+            .form-row {
+                display: flex;
+                gap: 12px;
+            }
+            .form-row > div {
+                flex: 1;
+                min-inline-size: 0;
+            }
+            .time-announcement {
+                position: absolute;
+                inline-size: 1px;
+                block-size: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+            }
+            .repeat-options fieldset {
+                border: 0;
+                padding: 0;
+                margin-inline: 0;
+                min-inline-size: 0;
+            }
+            .repeat-options legend {
+                font-size: 14px;
+                font-weight: 500;
+                margin-block-end: 6px;
+            }
+            .repeat-options input[type="number"],
+            .repeat-options input[type="date"],
+            .zone-conversion input {
+                font: inherit;
+                font-size: max(1rem, 1em);
+                min-block-size: 2.25rem;
+                color: var(--text-primary, #111827);
+                background: var(--bg-primary, #ffffff);
+                border: 1px solid var(--border-color, #e5e7eb);
+                border-radius: 4px;
+                padding-inline: 8px;
+                box-sizing: border-box;
+                max-inline-size: 100%;
+            }
+            .repeat-options input[type="number"] {
+                inline-size: 7rem;
+            }
+            .repeat-days {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0 12px;
+            }
+            .repeat-choice {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .repeat-choice label {
+                display: inline-flex;
+                align-items: center;
+                margin-block-end: 0;
+                min-block-size: 2rem;
+            }
+            .repeat-zone {
+                font-size: 0.875rem;
+                color: var(--text-secondary, #4b5563);
+            }
+            alps-input {
+                width: 100%;
+            }
+            textarea {
+                width: 100%;
+                box-sizing: border-box;
+                padding: 8px 12px;
+                border: 1px solid var(--border-color, #e5e7eb);
+                border-radius: 4px;
+                font-family: inherit;
+                font-size: 14px;
+                resize: vertical;
+                min-height: 80px;
+                background: var(--bg-primary, #ffffff);
+                color: var(--text-primary, #111827);
+            }
+            /* The transparent outline paints nothing here; forced colors,
+               which drop the border colour and the shadow, give it a system
+               colour. */
+            textarea:focus {
+                outline: 2px solid transparent;
+                border-color: var(--accent-color, #2563eb);
+                box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+            }
+            .conflict-review { margin-block-end: 12px; }
+            .conflict-review h3 { font-size: 15px; margin-block: 0 8px; }
+            .conflict-review .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+            .conflict-field { margin-block: 12px; }
+            .conflict-field label { font-weight: 600; }
+            .conflict-field dl { margin-block: 4px 8px; }
+            .conflict-field dt { color: var(--text-secondary); font-size: 13px; }
+            .conflict-field dd {
+                margin-inline-start: 0;
+                margin-block-end: 4px;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+            }
+        `]}updated(e){if(e.has(`open`)&&this.open){let e=e=>e.toString().padStart(2,`0`);if(this.calendarChosen=!1,this.askNotify=!1,this.conversion=void 0,this.conflict=void 0,this.timeDrafts={},this.invalidTimes={},this.announcedTimeError=void 0,this.resetRepeat(),this.attendees=(this.event?.attendees??[]).map(re),this.conferenceLink=this.event?.conferenceLink??``,this.classification=this.event?.classification??``,this.reminders=this.event?.reminders??[],this.remindersChanged=!1,this.event){this.summary=this.event.summary||``,this.location=this.event.location||``,this.description=this.event.description||``,this.calendarPath=this.event.calendarPath||(this.calendars.length>0?this.calendars[0].path:``);let t=f(this.event);if(this.isAllDay=t,t){let t=new Date(this.event.start);this.startDate=`${t.getUTCFullYear()}-${e(t.getUTCMonth()+1)}-${e(t.getUTCDate())}`,this.startTime=`00:00`;let n=new Date(this.event.end);n.setUTCDate(n.getUTCDate()-1),this.endDate=`${n.getUTCFullYear()}-${e(n.getUTCMonth()+1)}-${e(n.getUTCDate())}`,this.endDate<this.startDate&&(this.endDate=this.startDate),this.endTime=`00:00`}else{let t=new Date(this.event.start);this.startDate=`${t.getFullYear()}-${e(t.getMonth()+1)}-${e(t.getDate())}`,this.startTime=`${e(t.getHours())}:${e(t.getMinutes())}`;let n=new Date(this.event.end);this.endDate=`${n.getFullYear()}-${e(n.getMonth()+1)}-${e(n.getDate())}`,this.endTime=`${e(n.getHours())}:${e(n.getMinutes())}`}}else{this.summary=``,this.location=``,this.description=``,this.calendarPath=this.initialCalendarPath();let t=this.initialDate?new Date(this.initialDate):new Date;if(this.initialAllDay===void 0?this.initialDate&&t.getHours()===0&&t.getMinutes()===0:this.initialAllDay)this.isAllDay=!0,this.startDate=`${t.getFullYear()}-${e(t.getMonth()+1)}-${e(t.getDate())}`,this.startTime=`00:00`,this.endDate=this.startDate,this.endTime=`00:00`;else{this.isAllDay=!1,this.initialDate||(t.setMinutes(0,0,0),t.setHours(t.getHours()+1)),this.startDate=`${t.getFullYear()}-${e(t.getMonth()+1)}-${e(t.getDate())}`,this.startTime=`${e(t.getHours())}:${e(t.getMinutes())}`;let n=he(this.settingsStore?.getState().calendarEventDuration),r=new Date(t.getTime()+n*6e4);this.endDate=`${r.getFullYear()}-${e(r.getMonth()+1)}-${e(r.getDate())}`,this.endTime=`${e(r.getHours())}:${e(r.getMinutes())}`}}}else this.open&&!this.event&&(e.has(`calendars`)||e.has(`defaultEventCalendar`))&&(this.calendarChosen&&this.canSaveToCalendar||(this.calendarChosen=!1,this.calendarPath=this.initialCalendarPath()))}handleCancel(){this.open=!1,this.dispatchEvent(new CustomEvent(`close`))}formTimes(){if(this.isAllDay){let e=new Date(`${this.endDate}T00:00:00.000Z`);return e.setUTCDate(e.getUTCDate()+1),{start:`${this.startDate}T00:00:00.000Z`,end:e.toISOString()}}return{start:new Date(`${this.startDate}T${this.startTime||`00:00`}`).toISOString(),end:new Date(`${this.endDate}T${this.endTime||`00:00`}`).toISOString()}}setStart(e){Object.assign(this,e),this.startDate&&this.endDate<this.startDate&&(this.endDate=this.startDate),!this.isAllDay&&this.startDate&&this.endDate===this.startDate&&this.startTime&&this.endTime&&this.endTime<this.startTime&&(this.endTime=this.startTime,(this.timeDrafts.end!==void 0||this.invalidTimes.end)&&(this.timeDrafts={...this.timeDrafts,end:void 0},this.invalidTimes={...this.invalidTimes,end:!1},this.announcedTimeError===`end`&&(this.announcedTimeError=void 0)))}get timeEntry(){return je(this.i18nStore?.getIntlLanguage?.(),this.clock.hour12)}updateTimeDraft(e,t){this.timeDrafts={...this.timeDrafts,[e]:t},this.invalidTimes[e]&&this.timeEntry.parse(t)&&(this.invalidTimes={...this.invalidTimes,[e]:!1},this.announcedTimeError===e&&(this.announcedTimeError=void 0))}commitTime(e){let t=this.timeDrafts[e];if(t===void 0)return!0;let n=this.timeEntry.parse(t);return this.invalidTimes={...this.invalidTimes,[e]:n===void 0},n!==void 0&&(this.timeDrafts={...this.timeDrafts,[e]:void 0},e===`start`?this.setStart({startTime:n}):this.endTime=n,!0)}timeLabel(e){return this.i18nStore?.t(e===`start`?`calendar.startTime`:`calendar.endTime`)}renderTimeField(e,t,n){let r=`event-${e}-time`,i=n.format(`13:15`);return T`
+            <div class="form-group">
+                <label for=${r}>${this.i18nStore?.t(`calendar.time`)}</label>
+                <alps-input
+                    id=${r}
+                    label=${this.timeLabel(e)}
+                    input-dir="ltr"
+                    input-mode=${this.clock.hour12?`text`:`decimal`}
+                    placeholder=${i}
+                    .errorMessage=${this.invalidTimes[e]?this.i18nStore?.t(`calendar.invalidTime`,{example:i}):``}
+                    .value=${this.timeDrafts[e]??n.format(t)}
+                    required
+                    @input=${t=>this.updateTimeDraft(e,t.target.value)}
+                    @change=${()=>{this.announcedTimeError=this.commitTime(e)?void 0:e}}
+                ></alps-input>
+            </div>
+        `}endsBeforeStart(){if(this.isAllDay)return this.endDate<this.startDate;if(this.newTimedRepeat){let{start:e,end:t}=this.wallTimes();return t<e}let{start:e,end:t}=this.formTimes();return new Date(t).getTime()<new Date(e).getTime()}get othersMeeting(){let e=this.event;return e?.role===`attendee`||!!e?.organizer&&e.role!==`organizer`}writableEventCalendars(){return a(this.calendars.filter(b))}initialCalendarPath(){let e=this.writableEventCalendars();return e.find(e=>e.path===this.defaultEventCalendar)?.path??e[0]?.path??``}get canSaveToCalendar(){let e=this.calendars.find(e=>e.path===this.calendarPath);return this.event?!this.event.readOnly&&!e?.readOnly:!!e&&!e.readOnly&&b(e)}resetRepeat(){this.browserZone=Intl.DateTimeFormat().resolvedOptions().timeZone||`UTC`,this.repeatCreationZone=this.browserZone;let e=R.find(e=>this.event?.rrule===`FREQ=${e}`);this.openedRepeat=this.event?.repeat??(e?{frequency:e,interval:1}:void 0);let t=this.openedRepeat;this.rruleFreq=t?.frequency??(this.event?.rrule?`CUSTOM`:``),this.repeatInterval=String(t?.interval??1),this.repeatDays=t?.weekdays??[],this.repeatEnd=t?.untilDate?`until`:t?.count?`count`:`never`,this.repeatCount=String(t?.count??1),this.repeatUntil=t?.untilDate??``}repeatDraft(){let e=R.find(e=>e===this.rruleFreq);if(!e||this.editingOccurrence)return;let t={frequency:e,interval:Number(this.repeatInterval)},n=Ne.filter(e=>this.repeatDays.includes(e));return e===`WEEKLY`&&n.length&&(t.weekdays=n),this.repeatEnd===`count`&&(t.count=Number(this.repeatCount)),this.repeatEnd===`until`&&(t.untilDate=this.repeatUntil),t}get newTimedRepeat(){return!this.event?.path&&!this.isAllDay&&R.some(e=>e===this.rruleFreq)}wallTimes(){return{start:`${this.startDate}T${this.startTime||`00:00`}`,end:`${this.endDate}T${this.endTime||`00:00`}`}}validRepeat(){for(let e of this.shadowRoot.querySelectorAll(`.repeat-options input`))if(!e.reportValidity())return e.focus(),!1;return!0}async handleSave(){if(this.conflict||this.isSaving||(this.shadowRoot?.querySelector(`alps-address-input.guests`)?.commitPending(),!this.summary.trim()||!this.startDate||!this.endDate))return;if(!this.isAllDay){let e=this.commitTime(`start`),t=this.commitTime(`end`);if(!e||!t){await this.updateComplete,this.renderRoot.querySelector(e?`#event-end-time`:`#event-start-time`)?.focus();return}}let e=this.conferenceLink.trim(),t=this.shadowRoot?.querySelector(`#event-conference-link`);if(t&&(t.setCustomValidity(e&&!_(e)?this.i18nStore.t(`calendar.invalidMeetingLink`,{http:`http://`,https:`https://`}):``),!t.reportValidity()))return;let n=this.shadowRoot?.querySelector(`calendar-reminder-editor`);if(n&&!n.reportValidity()||!this.validRepeat())return;if(this.endsBeforeStart()){window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(`calendar.endBeforeStart`),type:`error`,duration:8e3}}));return}if(!this.canSaveToCalendar)return;let r=!!this.event?.ended&&new Date(this.formTimes().end)<=new Date;this.event?.path&&!this.othersMeeting&&le({...this.event,ended:r},this.scheduling)?this.askNotify=!0:await this.save()}draftInput(e){let t=this.repeatDraft(),n=this.newTimedRepeat?this.repeatCreationZone:void 0,r=!t?.untilDate||this.isAllDay===(this.event?f(this.event):!1),i=!this.editingOccurrence&&(this.rruleFreq===`CUSTOM`||t&&r&&Fe(t,this.openedRepeat)),a=i?void 0:t,{start:o,end:s}=n?this.wallTimes():this.formTimes(),c=this.conferenceLink.trim();return{summary:this.summary,location:this.location,conferenceLink:this.othersMeeting||c===(this.event?.conferenceLink??``)?void 0:c?_(c):``,classification:this.classification===(this.event?.classification??``)?void 0:this.classification,description:this.description,start:o,end:s,timeZone:n,allDay:this.isAllDay,calendarPath:this.calendarPath,rrule:i?this.event?.rrule:void 0,repeatDraft:a,recurrenceId:this.editingOccurrence?this.event?.recurrenceId:void 0,reminders:this.remindersChanged?this.reminders:void 0,etag:this.event?.etag,attendees:this.othersMeeting||this.editingOccurrence?void 0:this.attendees.map(ne).filter(e=>e!==null),notify:e,lang:this.i18nStore?.getLanguage?.()}}finishSave(){this.open=!1,this.dispatchEvent(new CustomEvent(`saved`))}async save(e,t){if(this.askNotify=!1,!this.canSaveToCalendar)return;this.isSaving=!0;let n=this.conflict?.draft;try{n??=this.draftInput(e);let r=t??n;(this.event&&this.event.path?await d.updateEvent(this.event.path,r):await d.createEvent(n))?.sendFailed&&window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(`invitations.notTold`),type:`error`,duration:8e3}})),this.finishSave()}catch(e){if(this.event?.path&&n&&F(e)){this.conflict={draft:n,choices:{}},this.dispatchEvent(new CustomEvent(`conflict`));return}let r=I(e),i=e instanceof m,a=!!(t??n)?.repeatDraft&&e instanceof xe&&e.status===400;r||i||a||console.error(`Failed to save event`,e),r&&(this.conflict=void 0,this.dispatchEvent(new CustomEvent(`conflict`)));let o=r?`calendar.deletedElsewhere`:i?`calendar.repeatWallTimeInvalid`:a?`calendar.repeatInvalid`:`calendar.saveEventFailed`;window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(o),type:`error`,duration:8e3}}))}finally{this.isSaving=!1}}openConversion(){this.conversion={timeZone:this.browserZone===`UTC`?``:this.browserZone,wallTime:this.browserZone===`UTC`?``:this.localClock(this.event.start,this.browserZone)}}localClock(e,t){return new Intl.DateTimeFormat(`en-GB`,{hour:`2-digit`,minute:`2-digit`,second:`2-digit`,hourCycle:`h23`,timeZone:t}).format(new Date(e))}async convertSeries(e){let t=this.event,n=this.conversion;if(!t?.etag||!n?.timeZone||e&&!n.preview||this.isSaving)return;this.isSaving=!0;let r={etag:t.etag,timeZone:n.timeZone,wallTime:n.wallTime,lang:this.i18nStore?.getLanguage?.()};try{if(e)(await d.convertSeriesZone(t.path,r,!0)).sendFailed&&window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(`invitations.notTold`),type:`error`,duration:8e3}})),this.open=!1,this.dispatchEvent(new CustomEvent(`saved`));else{let e=await d.convertSeriesZone(t.path,r,!1);this.conversion={timeZone:e.timeZone,wallTime:e.wallTime,preview:e}}}catch(e){let t=I(e),r=t||F(e);r&&this.dispatchEvent(new CustomEvent(`conflict`));let i=t?`calendar.deletedElsewhere`:r?`calendar.saveConflict`:e instanceof c?`calendar.seriesZoneUnsupported`:e instanceof m?`calendar.repeatWallTimeInvalid`:`calendar.saveEventFailed`;this.conversion={...n,preview:void 0,error:this.i18nStore?.t(i)}}finally{this.isSaving=!1}}renderConversion(e){let t=e=>this.i18nStore?.t(e),n=()=>{this.isSaving||(this.conversion=void 0)},r=(e,t)=>{let n;try{n=new Intl.DateTimeFormat(this.i18nStore?.getLanguage?.(),{dateStyle:`medium`,timeStyle:`short`,timeZone:t})}catch{}return T`<ul>${e.map(e=>T`
+                <li><bdi>${n?.formatRange(new Date(e.start),new Date(e.end))??`${e.start} – ${e.end}`}</bdi></li>
+            `)}</ul>`};return T`
+            <ui-modal .heading=${t(`calendar.convertSeriesZone`)??``} .dismissible=${!this.isSaving} @cancel=${n}>
+                <div class="zone-conversion">
+                    <div class="form-group">
+                        <label for="series-target-zone">${t(`calendar.repeatTimeZone`)}</label>
+                        <input id="series-target-zone" list="series-time-zones" dir="ltr" .value=${e.timeZone}
+                            ?disabled=${this.isSaving} @input=${e=>{this.conversion={timeZone:e.target.value,wallTime:``}}}>
+                        <datalist id="series-time-zones">
+                            ${Me.map(e=>T`<option value=${e}></option>`)}
+                        </datalist>
+                    </div>
+                    <div class="form-group">
+                        <label for="series-wall-time">${t(`calendar.startTime`)}</label>
+                        <input id="series-wall-time" type="time" step="1" .value=${e.wallTime}
+                            ?disabled=${this.isSaving} @input=${t=>{this.conversion={timeZone:e.timeZone,wallTime:t.target.value}}}>
+                    </div>
+                    ${e.error?T`<p role="alert">${e.error}</p>`:``}
+                    ${e.preview?T`
+                        <h3>${t(`calendar.seriesZoneBefore`)}</h3>
+                        ${r(e.preview.before,e.preview.timeZone)}
+                        <h3>${t(`calendar.seriesZoneAfter`)}</h3>
+                        ${r(e.preview.after,e.preview.timeZone)}
+                        ${this.event?.attendees?.length&&!this.event.ended?T`<p>${t(`calendar.seriesZoneNotify`)}</p>`:``}
+                    `:``}
+                </div>
+                <alps-button slot="actions" variant="text" @click=${n} ?disabled=${this.isSaving}>
+                    ${t(`general.cancel`)}
+                </alps-button>
+                ${e.preview?T`
+                    <alps-button slot="actions" variant="primary" @click=${()=>this.convertSeries(!0)}
+                        ?disabled=${this.isSaving} ?spinning=${this.isSaving}>${t(`calendar.confirmSeriesZone`)}</alps-button>
+                `:T`
+                    <alps-button slot="actions" variant="primary" @click=${()=>this.convertSeries(!1)}
+                        ?disabled=${this.isSaving||!e.timeZone} ?spinning=${this.isSaving}>${t(`calendar.previewSeriesZone`)}</alps-button>
+                `}
+            </ui-modal>
+        `}renderRepeatOptions(){return!this.rruleFreq||this.rruleFreq===`CUSTOM`?``:T`
+            <div class="repeat-options">
+                ${this.newTimedRepeat?T`
+                    <div class="form-group">
+                        <label for="event-repeat-time-zone">${this.i18nStore?.t(`calendar.repeatTimeZone`)}</label>
+                        <alps-select id="event-repeat-time-zone" label=${this.i18nStore?.t(`calendar.repeatTimeZone`)??``}
+                            .value=${this.repeatCreationZone}
+                            .options=${[...new Set([this.browserZone,`UTC`])].map(e=>({value:e,label:e}))}
+                            @change=${e=>this.repeatCreationZone=e.target.value}></alps-select>
+                    </div>
+                `:``}
+                <div class="form-group">
+                    <label for="event-repeat-interval">${this.i18nStore?.t(`calendar.repeatInterval`)}</label>
+                    <input id="event-repeat-interval" name="repeatInterval" type="number" min="1" max=${Pe}
+                        required .value=${this.repeatInterval}
+                        @input=${e=>this.repeatInterval=e.target.value}>
+                </div>
+                ${this.rruleFreq===`WEEKLY`?T`
+                    <fieldset class="form-group">
+                        <legend>${this.i18nStore?.t(`calendar.repeatOn`)}</legend>
+                        <div class="repeat-days">
+                            ${Ne.map((e,t)=>T`
+                                <div class="repeat-choice">
+                                    <input id="event-repeat-${e}" name="repeatWeekdays" value=${e} type="checkbox"
+                                        .checked=${this.repeatDays.includes(e)} @change=${t=>{this.repeatDays=t.target.checked?[...this.repeatDays,e]:this.repeatDays.filter(t=>t!==e)}}>
+                                    <label for="event-repeat-${e}">${this.i18nStore?.t(`calendar.daysShort.${(t+1)%7}`)}</label>
+                                </div>
+                            `)}
+                        </div>
+                    </fieldset>
+                `:``}
+                <fieldset class="form-group">
+                    <legend>${this.i18nStore?.t(`calendar.repeatEnds`)}</legend>
+                    ${[[`never`,`calendar.repeatForever`],[`count`,`calendar.repeatAfter`],[`until`,`calendar.repeatUntil`]].map(([e,t])=>T`
+                        <div class="repeat-choice">
+                            <input id="event-repeat-end-${e}" name="repeatEnd" value=${e} type="radio"
+                                .checked=${this.repeatEnd===e} @change=${()=>this.repeatEnd=e}>
+                            <label for="event-repeat-end-${e}">${this.i18nStore?.t(t)}</label>
+                        </div>
+                    `)}
+                    ${this.repeatEnd===`count`?T`
+                        <label for="event-repeat-count">${this.i18nStore?.t(`calendar.repeatCount`)}</label>
+                        <input id="event-repeat-count" name="repeatCount" type="number" min="1" max=${Pe}
+                            required .value=${this.repeatCount}
+                            @input=${e=>this.repeatCount=e.target.value}>
+                    `:this.repeatEnd===`until`?T`
+                        <label for="event-repeat-until">${this.i18nStore?.t(`calendar.repeatLastDate`)}</label>
+                        <input id="event-repeat-until" name="repeatUntil" type="date" required
+                            min=${this.isAllDay?this.startDate:``} .value=${this.repeatUntil}
+                            @input=${e=>this.repeatUntil=e.target.value}>
+                    `:``}
+                </fieldset>
+                ${!this.isAllDay&&!this.newTimedRepeat&&(this.rruleFreq===`WEEKLY`||this.repeatEnd===`until`)?T`
+                    <p class="repeat-zone">${ge(this.i18nStore,`calendar.repeatZone`,{zone:T`<bdi>${this.event?.repeatZone||`UTC`}</bdi>`})}</p>
+                `:``}
+            </div>
+        `}async reviewLatest(){let e=this.event,t=this.conflict;if(!e?.path||!t||t.loading)return;let n={...t,loading:!0,error:void 0};this.conflict=n;try{let r=await d.fetchEvent(e.path,t.draft.recurrenceId);if(!this.open||this.conflict!==n)return;this.conflict=r.uid===e.uid&&r.recurrenceId===t.draft.recurrenceId?{draft:t.draft,latest:r,choices:{}}:{draft:t.draft,choices:{},error:`calendar.deletedElsewhere`}}catch(e){if(!this.open||this.conflict!==n)return;this.conflict={...t,loading:!1,error:I(e)?`calendar.deletedElsewhere`:`calendar.conflict.reviewFailed`}}}differences(e){return e.latest?ke(e.draft,e.latest,this.i18nStore?.getIntlLanguage?.(),this.i18nStore?.t(`calendar.allDay`)):[]}async saveResolution(){let e=this.conflict,t=e?.latest;if(!e||!t||this.isSaving)return;let n=this.differences(e);if(n.some(({key:t})=>!e.choices[t]))return;let r=n.filter(({key:t})=>e.choices[t]===`draft`).map(({key:e})=>e);r.length===0?this.finishSave():!t.readOnly&&Ie(t.etag)&&await this.save(void 0,Ae(e.draft,t.etag,r))}renderConflict(e){let t=e=>this.i18nStore?.t(e)??e,n=this.differences(e),r=!e.latest?.readOnly&&Ie(e.latest?.etag);return T`<section class="conflict-review" aria-labelledby="event-conflict-heading">
+            <h3 id="event-conflict-heading">${t(`calendar.conflict.title`)}</h3>
+            ${e.latest?T`
+                ${n.map(n=>T`<div class="conflict-field">
+                    <label for=${`event-resolution-${n.key}`}>${t(n.label)}</label>
+                    <dl>
+                        <dt>${t(`calendar.conflict.draft`)}</dt><dd dir="auto">${n.draft||t(`calendar.conflict.empty`)}</dd>
+                        <dt>${t(`calendar.conflict.latest`)}</dt><dd dir="auto">${n.latest||t(`calendar.conflict.empty`)}</dd>
+                    </dl>
+                    <alps-select id=${`event-resolution-${n.key}`} data-conflict-field=${n.key}
+                        label=${t(n.label)} .value=${e.choices[n.key]??``} ?disabled=${this.isSaving}
+                        .options=${[{value:``,label:t(`calendar.conflict.choose`),disabled:!0},{value:`draft`,label:t(`calendar.conflict.keepDraft`),disabled:!r},{value:`latest`,label:t(`calendar.conflict.keepLatest`)}]}
+                        @change=${t=>{let r=t.target.value;this.conflict={...e,choices:{...e.choices,[n.key]:r}}}}
+                    ></alps-select>
+                </div>`)}
+                ${n.length?``:T`<p>${t(`calendar.conflict.same`)}</p>`}
+                ${r?``:T`<p>${t(e.latest.readOnly?`calendar.readOnly`:`calendar.conflict.needsVersion`)}</p>`}
+            `:T`
+                <p role="alert">${t(e.error??`calendar.saveConflict`)}</p>
+                <div class="buttons">
+                    <alps-button class="review-latest" @click=${this.reviewLatest} ?disabled=${e.loading??!1}
+                        ?spinning=${e.loading??!1}>${t(`calendar.conflict.reviewLatest`)}</alps-button>
+                </div>
+            `}
+        </section>`}render(){if(!this.open)return T``;if(this.conversion)return this.renderConversion(this.conversion);let e=this.editingOccurrence?`calendar.editOccurrence`:this.editingSeries?`calendar.editSeries`:this.event?`calendar.editEvent`:`calendar.newEvent`,n=this.event?this.calendars:this.writableEventCalendars(),r=this.timeEntry,i=this.announcedTimeError&&this.i18nStore?.t(`calendar.invalidTime`,{example:r.format(`13:15`)}),a=new Map(this.event?.attendees?.map(e=>[e.email.toLowerCase(),this.i18nStore?.t(`invitations.statuses.${t(e.status)}`)??``])),o=Array.from(y,([e,t])=>({value:e,label:this.i18nStore?.t(t)??t})),s=this.event?.classification;return s&&!y.has(s)&&o.push({value:s,label:s}),T`
+            <ui-modal 
+                heading="${this.i18nStore?.t(e)}"
+                width="450px"
+                ?dismissible=${!this.isSaving}
+                @cancel=${this.handleCancel}
+            >
+                ${this.conflict?this.renderConflict(this.conflict):``}
+                <div ?inert=${!!this.conflict} ?hidden=${!!this.conflict?.latest}>
+                <div class="form-group">
+                    <!-- Each label names its field: a bare one was tied to nothing. -->
+                    <label for="event-summary">${this.i18nStore?.t(`calendar.summary`)}</label>
+                    <alps-input 
+                        id="event-summary"
+                        label=${this.i18nStore?.t(`calendar.summary`)}
+                        .value=${this.summary} 
+                        @input=${e=>this.summary=e.target.value}
+                        placeholder=${this.i18nStore?.t(`calendar.eventTitle`)}
+                    ></alps-input>
+                </div>
+
+                ${n.length>1?T`
+                    <div class="form-group">
+                        <label for="event-calendar">${this.i18nStore?.t(`calendar.calendar`)}</label>
+                        <alps-select
+                            id="event-calendar"
+                            label=${this.i18nStore?.t(`calendar.calendar`)}
+                            .value=${this.calendarPath}
+                            .options=${n.map(e=>({value:e.path,label:e.name}))}
+                            @change=${e=>{this.calendarChosen=!0,this.calendarPath=e.target.value}}
+                            ?disabled=${!!this.event}
+                        ></alps-select>
+                    </div>
+                `:``}
+
+                ${this.editingOccurrence?``:this.othersMeeting?T`
+                    <div class="form-group organized-by">
+                        ${ge(this.i18nStore,`invitations.organizedBy`,{name:this.event?.organizer?_e(this.event.organizer.name,this.event.organizer.email):``})}
+                    </div>
+                `:T`
+                    <div class="form-group">
+                        <label for="event-guests">${this.i18nStore?.t(`invitations.guests`)}</label>
+                        <alps-address-input
+                            id="event-guests"
+                            class="guests"
+                            label=${this.i18nStore?.t(`invitations.guests`)}
+                            .addresses=${this.attendees}
+                            .addressNotes=${a}
+                            @addresses-changed=${e=>{this.attendees=e.detail.addresses}}
+                        ></alps-address-input>
+                    </div>
+                `}
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="event-start-date">${this.i18nStore?.t(`calendar.startDate`)}</label>
+                        <alps-input 
+                            id="event-start-date"
+                            label=${this.i18nStore?.t(`calendar.startDate`)}
+                            type="date"
+                            .value=${this.startDate} 
+                            @input=${e=>this.setStart({startDate:e.target.value})}
+                        ></alps-input>
+                    </div>
+                    ${this.isAllDay?``:this.renderTimeField(`start`,this.startTime,r)}
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="event-end-date">${this.i18nStore?.t(`calendar.endDate`)}</label>
+                        <alps-input 
+                            id="event-end-date"
+                            label=${this.i18nStore?.t(`calendar.endDate`)}
+                            type="date"
+                            .value=${this.endDate} 
+                            @input=${e=>this.endDate=e.target.value}
+                        ></alps-input>
+                    </div>
+                    ${this.isAllDay?``:this.renderTimeField(`end`,this.endTime,r)}
+                </div>
+                <div role="status" class="time-announcement">
+                    ${!this.isAllDay&&this.announcedTimeError&&i?T`<span>${this.timeLabel(this.announcedTimeError)}</span> ${i}`:``}
+                </div>
+
+                <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
+                    <input type="checkbox" id="allday-checkbox" .checked=${this.isAllDay} @change=${e=>this.setStart({isAllDay:e.target.checked})}>
+                    <label for="allday-checkbox" style="margin-bottom: 0; cursor: pointer;">${this.i18nStore?.t(`calendar.allDay`)}</label>
+                </div>
+
+                ${this.editingOccurrence?``:T`<div class="form-group">
+                    <label for="event-repeat">${this.i18nStore?.t(`calendar.repeat`)}</label>
+                    <alps-select
+                        id="event-repeat"
+                        label=${this.i18nStore?.t(`calendar.repeat`)}
+                        .value=${this.rruleFreq}
+                        .options=${[{value:``,label:this.i18nStore?.t(`calendar.repeatNone`)},{value:`DAILY`,label:this.i18nStore?.t(`calendar.repeatDaily`)},{value:`WEEKLY`,label:this.i18nStore?.t(`calendar.repeatWeekly`)},{value:`MONTHLY`,label:this.i18nStore?.t(`calendar.repeatMonthly`)},{value:`YEARLY`,label:this.i18nStore?.t(`calendar.repeatYearly`)},...this.event?.rrule&&!this.openedRepeat?[{value:`CUSTOM`,label:this.i18nStore?.t(`calendar.repeatCustom`)}]:[]]}
+                        @change=${e=>this.rruleFreq=e.target.value}
+                    ></alps-select>
+                </div>
+                ${this.renderRepeatOptions()}
+                ${this.event?.utcRepeat&&this.event.etag&&this.canSaveToCalendar&&!this.othersMeeting?T`
+                    <alps-button variant="text" @click=${this.openConversion} ?disabled=${this.isSaving}>
+                        ${this.i18nStore?.t(`calendar.convertSeriesZone`)}
+                    </alps-button>
+                `:``}`}
+
+                <div class="form-group">
+                    <label for="event-location">${this.i18nStore?.t(`calendar.location`)}</label>
+                    <alps-input 
+                        id="event-location"
+                        label=${this.i18nStore?.t(`calendar.location`)}
+                        .value=${this.location} 
+                        @input=${e=>this.location=e.target.value}
+                        placeholder=${this.i18nStore?.t(`calendar.addLocation`)}
+                    ></alps-input>
+                </div>
+
+                ${this.othersMeeting?``:T`
+                    <div class="form-group">
+                        <label for="event-conference-link">${this.i18nStore?.t(`calendar.meetingLink`)}</label>
+                        <alps-input
+                            id="event-conference-link"
+                            type="url"
+                            label=${this.i18nStore?.t(`calendar.meetingLink`)}
+                            .value=${this.conferenceLink}
+                            @input=${e=>{let t=e.currentTarget;t.setCustomValidity(``),this.conferenceLink=t.value}}
+                        ></alps-input>
+                    </div>
+                `}
+
+                <div class="form-group">
+                    <label for="event-description">${this.i18nStore?.t(`calendar.description`)}</label>
+                    <textarea dir="auto" 
+                        id="event-description"
+                        .value=${this.description} 
+                        @input=${e=>this.description=e.target.value}
+                        placeholder=${this.i18nStore?.t(`calendar.addDescription`)}
+                    ></textarea>
+                </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="event-classification">${this.i18nStore?.t(`calendar.classification`)}</label>
+                    <alps-select
+                        id="event-classification"
+                        label=${this.i18nStore?.t(`calendar.classification`)}
+                        .value=${this.classification}
+                        .options=${o}
+                        @change=${e=>this.classification=e.target.value}
+                    ></alps-select>
+                </div>
+
+                <calendar-reminder-editor
+                    .i18nStore=${this.i18nStore}
+                    .reminders=${this.reminders}
+                    .otherReminders=${this.event?.otherReminders??!1}
+                    @reminders-changed=${e=>{this.reminders=e.detail,this.remindersChanged=!0}}
+                ></calendar-reminder-editor>
+
+                <div slot="actions">
+                    <alps-button variant="text" @click=${this.handleCancel} ?disabled=${this.isSaving}>
+                        ${this.i18nStore?.t(`general.cancel`)}
+                    </alps-button>
+                    ${this.conflict?T`
+                        <alps-button variant="text" @click=${()=>{this.conflict=void 0}} ?disabled=${this.isSaving}>
+                            ${this.i18nStore?.t(`calendar.conflict.back`)}
+                        </alps-button>
+                        ${this.conflict.latest?T`<alps-button class="conflict-save" variant="primary" @click=${this.saveResolution}
+                            ?disabled=${this.isSaving||this.differences(this.conflict).some(({key:e})=>!this.conflict?.choices[e])}
+                            ?spinning=${this.isSaving}>${this.i18nStore?.t(`calendar.conflict.save`)}</alps-button>`:``}
+                    `:T`<alps-button variant="primary" @click=${this.handleSave} ?disabled=${this.isSaving||!this.summary||!this.canSaveToCalendar} ?spinning=${this.isSaving}>
+                        ${this.i18nStore?.t(`general.save`)}
+                    </alps-button>`}
+                </div>
+            </ui-modal>
+
+            ${this.askNotify?T`
+                <ui-confirm
+                    heading=${this.i18nStore?.t(`invitations.notifyTitle`)}
+                    message=${this.i18nStore?.t(`invitations.notifyChanges`)}
+                    confirmText=${this.i18nStore?.t(`invitations.send`)}
+                    secondaryText=${this.i18nStore?.t(`invitations.dontSend`)}
+                    @confirm=${()=>this.save(!0)}
+                    @secondary=${()=>this.save(!1)}
+                    @cancel=${()=>{this.askNotify=!1}}
+                ></ui-confirm>
+            `:``}
+        `}};N([O({context:j})],z.prototype,`i18nStore`,void 0),N([O({context:ye})],z.prototype,`settingsStore`,void 0),N([E({type:Object})],z.prototype,`event`,void 0),N([E({type:Boolean})],z.prototype,`editingSeries`,void 0),N([E({type:Boolean})],z.prototype,`editingOccurrence`,void 0),N([E({type:Object})],z.prototype,`initialDate`,void 0),N([E({type:Boolean})],z.prototype,`initialAllDay`,void 0),N([E({type:Array})],z.prototype,`calendars`,void 0),N([E({type:String})],z.prototype,`defaultEventCalendar`,void 0),N([E({type:Boolean})],z.prototype,`open`,void 0),N([E({type:String})],z.prototype,`scheduling`,void 0),N([k()],z.prototype,`summary`,void 0),N([k()],z.prototype,`location`,void 0),N([k()],z.prototype,`conferenceLink`,void 0),N([k()],z.prototype,`classification`,void 0),N([k()],z.prototype,`calendarPath`,void 0),N([k()],z.prototype,`description`,void 0),N([k()],z.prototype,`startDate`,void 0),N([k()],z.prototype,`startTime`,void 0),N([k()],z.prototype,`endDate`,void 0),N([k()],z.prototype,`endTime`,void 0),N([k()],z.prototype,`timeDrafts`,void 0),N([k()],z.prototype,`invalidTimes`,void 0),N([k()],z.prototype,`announcedTimeError`,void 0),N([k()],z.prototype,`isAllDay`,void 0),N([k()],z.prototype,`isSaving`,void 0),N([k()],z.prototype,`rruleFreq`,void 0),N([k()],z.prototype,`originalRRule`,void 0),N([k()],z.prototype,`repeatInterval`,void 0),N([k()],z.prototype,`repeatDays`,void 0),N([k()],z.prototype,`repeatEnd`,void 0),N([k()],z.prototype,`repeatCount`,void 0),N([k()],z.prototype,`repeatUntil`,void 0),N([k()],z.prototype,`repeatCreationZone`,void 0),N([k()],z.prototype,`conversion`,void 0),N([k()],z.prototype,`reminders`,void 0),N([k()],z.prototype,`attendees`,void 0),N([k()],z.prototype,`askNotify`,void 0),N([k()],z.prototype,`conflict`,void 0),z=N([D(`calendar-event-modal`)],z);var B=class extends w{constructor(...e){super(...e),this.events=[],this.showTitle=!1,this.weekStart=1,this.focusDay=null,this.dayHadFocus=!1}getFirstDayOfWeek(){return this.weekStart??1}static{this.styles=C`
+        :host {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .year-month-title {
+            color: var(--error, #ef4444);
+            font-size: var(--mini-month-title-size, 16px);
+            font-weight: 500;
+            margin-bottom: 12px;
+        }
+
+        .mini-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            grid-auto-rows: 1fr;
+            gap: 2px;
+            text-align: center;
+            font-size: var(--mini-month-font-size, 12px);
+            color: var(--text-secondary, #4b5563);
+            flex: 1;
+        }
+
+        .mini-day-name {
+            color: var(--text-muted, #6b7280);
+            font-size: var(--mini-month-day-size, 11px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mini-day {
+            border-radius: 4px;
+            cursor: pointer;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .day-num {
+            position: relative;
+            line-height: 1;
+        }
+
+        .mini-day.weekend {
+            opacity: 0.65;
+        }
+
+        .mini-day:hover {
+            background-color: var(--bg-tertiary, #f3f4f6);
+        }
+
+        .mini-day.today {
+            background-color: var(--error, #ef4444);
+            color: #ffffff;
+        }
+
+        .mini-day.has-event .day-num::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background-color: var(--text-secondary, #4b5563);
+        }
+        .mini-day.today.has-event .day-num::after {
+            background-color: #ffffff;
+        }
+        /* The mark that a day has events is drawn by its background alone,
+           which forced colors repaint as the page: there it takes the text's
+           system colour. */
+        @media (forced-colors: active) {
+            .mini-day.has-event .day-num::after,
+            .mini-day.today.has-event .day-num::after {
+                forced-color-adjust: none;
+                background-color: CanvasText;
+            }
+            .mini-day.today {
+                outline: 2px solid CanvasText;
+                outline-offset: -2px;
+            }
+        }
+    `}getMonthGrid(){let e=this.getFirstDayOfWeek(),t=(new Date(this.year,this.month,1).getDay()-e+7)%7,n=1-t,r=new Date(this.year,this.month+1,0).getDate(),i=Math.ceil((r+t)/7)*7,a=[];for(let e=0;e<i;e++)a.push(new Date(this.year,this.month,n+e));return a}hasEventsForDate(e){if(!this.events||this.events.length===0)return!1;let t=new Date(e);t.setHours(0,0,0,0);let n=new Date(e);return n.setHours(23,59,59,999),this.events.some(e=>{if(f(e)){let n=e.start.split(`T`)[0],r=e.end.split(`T`)[0],i=new Date(n+`T00:00:00`),a=new Date(r+`T00:00:00`);return i<=t&&a>t}{let r=new Date(e.start),i=new Date(e.end);return i.getTime()===t.getTime()&&r.getTime()<i.getTime()?!1:r<=n&&i>=t}})}handleDateClick(e){this.focusDay=e,this.dispatchEvent(new CustomEvent(`date-selected`,{detail:{date:e},bubbles:!0,composed:!0}))}tabStop(e){if((t=>!!t&&e.some(e=>e.getTime()===t.getTime()))(this.focusDay))return this.focusDay;let t=new Date;t.setHours(0,0,0,0);for(let e of[this.currentDate,t])if(e&&e.getFullYear()===this.year&&e.getMonth()===this.month)return new Date(this.year,this.month,e.getDate());return new Date(this.year,this.month,1)}handleDayKeyDown(e,t,n){if(e.key===`Enter`||e.key===` `){if(e.preventDefault(),e.key===` `&&e.repeat)return;this.handleDateClick(t);return}let r=getComputedStyle(this).direction===`rtl`?`ArrowLeft`:`ArrowRight`,i=r===`ArrowLeft`?`ArrowRight`:`ArrowLeft`,a=e.key===i?-1:e.key===r?1:e.key===`ArrowUp`?-7:e.key===`ArrowDown`?7:0;if(!a)return;e.preventDefault();let o=new Date(t.getFullYear(),t.getMonth(),t.getDate()+a);n.some(e=>e.getTime()===o.getTime())&&(this.focusDay=o,this.updateComplete.then(()=>this.renderRoot.querySelector(`.mini-day[tabindex="0"]`)?.focus()))}willUpdate(e){let t=e.get(`currentDate`);(e.has(`year`)||e.has(`month`)||e.has(`currentDate`)&&t?.getTime()!==this.currentDate?.getTime())&&(this.focusDay=null),this.dayHadFocus=!!this.renderRoot?.activeElement?.classList.contains(`mini-day`)}updated(e){this.dayHadFocus&&(e.has(`year`)||e.has(`month`))&&this.renderRoot.querySelector(`.mini-day[tabindex="0"]`)?.focus()}render(){let e=this.getMonthGrid(),t=this.getFirstDayOfWeek(),n=Array.from({length:7},(e,n)=>{let r=(t+n)%7;return this.i18nStore?.t(`calendar.daysNarrow.${r}`)}),r=new Date;r.setHours(0,0,0,0);let i=this.tabStop(e).getTime(),a=new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(),{dateStyle:`full`}),o=this.i18nStore?.t(`calendar.months.${this.month}`);return T`
+            ${this.showTitle?T`<div class="year-month-title">${o}</div>`:``}
+            <div class="mini-grid">
+                ${n.map(e=>T`<div class="mini-day-name">${e}</div>`)}
+                ${e.map(t=>{let n=t.getMonth()!==this.month,o=t.getTime()===r.getTime(),s=this.hasEventsForDate(t),c=t.getDay()===0||t.getDay()===6;return T`
+                        <div 
+                            class="mini-day ${o?`today`:``} ${s?`has-event`:``} ${c?`weekend`:``}" 
+                            style="${n?`opacity: 0.3`:``}"
+                            role="button"
+                            tabindex=${t.getTime()===i?`0`:`-1`}
+                            aria-label=${a.format(t)}
+                            aria-current=${o?`date`:A}
+                            @click=${()=>this.handleDateClick(t)}
+                            @keydown=${n=>this.handleDayKeyDown(n,t,e)}
+                        >
+                            <span class="day-num">${t.getDate()}</span>
+                        </div>
+                    `})}
+            </div>
+        `}};N([O({context:j})],B.prototype,`i18nStore`,void 0),N([E({type:Number})],B.prototype,`year`,void 0),N([E({type:Number})],B.prototype,`month`,void 0),N([E({type:Array})],B.prototype,`events`,void 0),N([E({type:Boolean})],B.prototype,`showTitle`,void 0),N([E({type:Number})],B.prototype,`weekStart`,void 0),N([E({type:Object})],B.prototype,`currentDate`,void 0),N([k()],B.prototype,`focusDay`,void 0),B=N([D(`calendar-mini-month`)],B);function Le(e){if(e&&!e.task){if(e.eventState===`cancelled`)return{glyph:`×`,label:`invitations.kinds.cancelled`};if(e.eventState===`tentative`||e.role===`attendee`&&e.status===`tentative`)return{glyph:`≈`,label:`invitations.statuses.tentative`};if(e.role===`attendee`&&(!e.status||e.status===`needs-action`))return{glyph:`?`,label:`invitations.statuses.needsAction`}}}var V=class extends w{constructor(...e){super(...e),this.showLabel=!1}static{this.styles=C`
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: .35em;
+            margin-inline-end: .3em;
+            white-space: nowrap;
+        }
+
+        .glyph {
+            display: inline-grid;
+            place-items: center;
+            inline-size: 1em;
+            block-size: 1em;
+            border: 1px solid currentColor;
+            border-radius: 50%;
+            font-weight: 600;
+            line-height: 1;
+        }
+    `}render(){let e=Le(this.event);if(!e)return A;let t=this.i18nStore?.t(e.label);return T`
+            <span class="badge" role="img" aria-label=${t??``} title=${t??``}>
+                <span class="glyph" aria-hidden="true">${e.glyph}</span>
+                ${this.showLabel?T`<span>${t}</span>`:A}
+            </span>
+        `}};N([E({attribute:!1})],V.prototype,`event`,void 0),N([E({attribute:!1})],V.prototype,`i18nStore`,void 0),N([E({type:Boolean,attribute:`show-label`})],V.prototype,`showLabel`,void 0),V=N([D(`calendar-event-state`)],V);var H=class extends w{constructor(...e){super(...e),this.clock=new n(this)}static{this.styles=C`
+        :host {
+            display: block;
+            padding: 12px;
+            min-width: 280px;
+            max-width: 320px;
+            white-space: normal;
+            cursor: default;
+            box-sizing: border-box;
+            background: var(--bg-primary, #ffffff);
+            border-radius: 8px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding: 4px 4px 12px 4px;
+        }
+
+        .title-container {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+
+        /* The event's calendar, by its colour. Drawn by its background
+           alone, which forced colors repaint as the page: kept. */
+        .color-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-top: 5px;
+            flex-shrink: 0;
+            forced-color-adjust: none;
+        }
+
+        .title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary, #111827);
+            word-break: break-word;
+            line-height: 1.4;
+        }
+
+        .edit-btn {
+            color: var(--text-secondary, #6b7280);
+            margin-inline-start: 12px;
+            flex-shrink: 0;
+        }
+
+        .card {
+            background: var(--bg-secondary, #f3f4f6);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .card:last-child {
+            margin-bottom: 0;
+        }
+
+        .card-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary, #111827);
+        }
+
+        .card-row svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+            color: var(--text-muted, #9ca3af);
+        }
+
+        .card-text {
+            font-size: 13px;
+            color: var(--text-secondary, #4b5563);
+            margin-inline-start: 22px;
+            line-height: 1.4;
+        }
+
+        .card-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted, #9ca3af);
+            margin-bottom: 2px;
+        }
+
+        .description-text {
+            font-size: 13px;
+            color: var(--text-primary, #111827);
+            white-space: pre-wrap;
+            line-height: 1.5;
+        }
+
+        .event-links a {
+            color: var(--accent-color, #005a9e);
+            align-self: flex-start;
+            font-size: 13px;
+        }
+
+        .conference-link {
+            font-weight: 600;
+        }
+
+        .date-primary {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-primary, #111827);
+        }
+
+        .date-secondary {
+            font-size: 13px;
+            color: var(--text-secondary, #4b5563);
+        }
+
+        .people {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            font-size: 13px;
+            color: var(--text-primary, #111827);
+        }
+
+        .people li {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            line-height: 1.6;
+        }
+
+        .people .status {
+            color: var(--text-muted, #9ca3af);
+            white-space: nowrap;
+        }
+
+        .answers {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+
+        .answers alps-button {
+            --btn-padding: 4px 10px;
+            --btn-font-size: 12px;
+        }
+    `}formatEventDate(e){let t=e.start,n=f(e),r;return r=n?new Date(t.split(`T`)[0]+`T00:00:00`):new Date(t),`${this.i18nStore?.t(`calendar.days.${r.getDay()}`)}, ${this.i18nStore?.t(`calendar.monthsShort.${r.getMonth()}`)} ${r.getDate()}, ${r.getFullYear()}`}formatEventTimeRange(e){let t=new Date(e.start),n=new Date(e.end);if(f(e))return this.i18nStore?.t(`calendar.allDay`);let r={hour:`2-digit`,minute:`2-digit`,hour12:this.clock.hour12};return t.toDateString()===n.toDateString()?`${t.toLocaleTimeString(void 0,r)} - ${n.toLocaleTimeString(void 0,r)}`:`${t.toLocaleTimeString(void 0,r)} - ${this.i18nStore?.t(`calendar.monthsShort.${n.getMonth()}`)} ${n.getDate()} ${n.toLocaleTimeString(void 0,r)}`}handleEdit(e){e.stopPropagation();let t=this.closest(`alps-popup`);t&&t.close(),setTimeout(()=>{this.dispatchEvent(new CustomEvent(`edit-event`,{detail:{event:this.event},bubbles:!0,composed:!0}))},10)}handleDelete(e){e.stopPropagation();let t=this.closest(`alps-popup`);t&&t.close(),setTimeout(()=>{this.dispatchEvent(new CustomEvent(`delete-event`,{detail:{event:this.event},bubbles:!0,composed:!0}))},10)}handleComplete(e){e.stopPropagation();let t=this.closest(`alps-popup`);t&&t.close(),setTimeout(()=>{this.dispatchEvent(new CustomEvent(`complete-task`,{detail:{task:this.event.task},bubbles:!0,composed:!0}))},10)}handleRespond(e,t){e.stopPropagation();let n=this.closest(`alps-popup`);n&&n.close(),setTimeout(()=>{this.dispatchEvent(new CustomEvent(`respond-event`,{detail:{event:this.event,status:t},bubbles:!0,composed:!0}))},10)}answerable(e){return!e.readOnly&&!e.ended&&new Date(e.end)>new Date}renderMeeting(e){if(!e.organizer&&!e.attendees?.length)return``;let n=e=>this.i18nStore?.t(e),r=e=>_e(e.name,e.email),i=(t,r)=>T`
+            <alps-button
+                class="answer-${t}"
+                variant=${e.status===t?`primary`:`normal`}
+                aria-pressed=${e.status===t?`true`:`false`}
+                @click=${e=>this.handleRespond(e,t)}
+            >${n(r)}</alps-button>
+        `;return T`
+            <div class="card meeting">
+                ${e.organizer?T`
+                    <div class="card-label">${n(`invitations.organizer`)}</div>
+                    <div class="description-text">${r(e.organizer)}</div>
+                `:``}
+                ${e.attendees?.length?T`
+                    <div class="card-label">${n(`invitations.guests`)}</div>
+                    <ul class="people">
+                        ${e.attendees.map(e=>T`<li><span>${r(e)}</span><span class="status">${n(`invitations.statuses.${t(e.status)}`)}</span></li>`)}
+                    </ul>
+                `:``}
+                ${e.role===`attendee`?T`
+                    <div class="card-label">${n(`invitations.yourAnswer`)}</div>
+                    ${this.answerable(e)?T`
+                        <div class="answers">
+                            ${i(`accepted`,`invitations.accept`)}
+                            ${i(`tentative`,`invitations.maybe`)}
+                            ${i(`declined`,`invitations.decline`)}
+                        </div>
+                    `:T`<div class="description-text answer-status">${n(`invitations.statuses.${t(e.status)}`)}</div>`}
+                `:``}
+            </div>
+        `}renderTask(t){let n=this.event,r=e(t);return T`
+            <div class="header">
+                <div class="title-container">
+                    <div class="color-dot" style="background-color: ${n.color||`var(--accent-color, #2563eb)`}"></div>
+                    <h3 class="title"><bdi>${t.title||this.i18nStore?.t(`tasks.untitled`)}</bdi></h3>
+                </div>
+                ${t.readOnly?``:T`<div style="display: flex; gap: 4px;">
+                    <alps-icon-btn class="complete-btn" icon="checkCircle" title=${this.i18nStore?.t(`tasks.markDone`)} @click=${this.handleComplete}></alps-icon-btn>
+                    <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(`tasks.editTask`)} @click=${this.handleEdit}></alps-icon-btn>
+                    <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(`tasks.deleteTask`)} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
+                </div>`}
+            </div>
+
+            <div class="card">
+                <div class="card-label">${this.i18nStore?.t(`tasks.due`)}</div>
+                <div class="date-primary">${this.formatEventDate(n)}</div>
+                ${r&&!t.allDay?T`<div class="date-secondary">${r.toLocaleTimeString([],{hour:`2-digit`,minute:`2-digit`,hour12:this.clock.hour12})}</div>`:``}
+            </div>
+
+            ${t.description?T`
+            <div class="card">
+                <div class="card-label">${this.i18nStore?.t(`tasks.notes`)}</div>
+                <div class="description-text" dir="auto">${t.description}</div>
+            </div>`:``}
+        `}render(){if(!this.event)return T``;if(this.event.task)return this.renderTask(this.event.task);let e=this.event,t=e.seriesMaster&&!e.canEditOccurrence,n=_(e.conferenceLink),r=_(e.eventUrl),i=y.get(e.classification??``);return T`
+            <div class="header">
+                <div class="title-container">
+                    <div class="color-dot" style="background-color: ${e.color||`var(--accent-color, #2563eb)`}"></div>
+                    <h3 class="title"><bdi>${e.summary||this.i18nStore?.t(`calendar.noTitle`)}</bdi></h3>
+                </div>
+                ${e.readOnly?``:T`<div style="display: flex; gap: 4px;">
+                    <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(t?`calendar.editSeries`:`calendar.editEvent`)} @click=${this.handleEdit}></alps-icon-btn>
+                    <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(t?`calendar.deleteSeries`:`calendar.deleteEvent`)} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
+                </div>`}
+            </div>
+
+            <div class="card">
+                <calendar-event-state .event=${e} .i18nStore=${this.i18nStore} show-label></calendar-event-state>
+                <div class="date-primary">${this.formatEventDate(e)}</div>
+                <div class="date-secondary">${this.formatEventTimeRange(e)}</div>
+            </div>
+
+            ${n||r?T`
+                <div class="card event-links">
+                    ${n?T`<a class="conference-link" href=${n} target="_blank" rel="noopener noreferrer">${this.i18nStore?.t(`calendar.joinMeeting`)}</a>`:``}
+                    ${r&&r!==n?T`<a class="event-link" href=${r} target="_blank" rel="noopener noreferrer">${this.i18nStore?.t(`calendar.eventLink`)}</a>`:``}
+                </div>
+            `:``}
+
+            ${this.renderMeeting(e)}
+
+            ${e.location?T`
+            <div class="card">
+                <div class="card-label">${this.i18nStore?.t(`calendar.location`)}</div>
+                <div class="description-text" dir="auto">${e.location}</div>
+            </div>`:``}
+
+            ${e.description?T`
+            <div class="card">
+                <div class="card-label">${this.i18nStore?.t(`calendar.notes`)}</div>
+                <div class="description-text" dir="auto">${e.description}</div>
+            </div>`:``}
+
+            ${e.classification?T`
+                <div class="card classification">
+                    <div class="card-label">${this.i18nStore?.t(`calendar.classification`)}</div>
+                    <div class="description-text"><bdi>${i?this.i18nStore?.t(i):e.classification}</bdi></div>
+                </div>
+            `:``}
+        `}};N([O({context:j})],H.prototype,`i18nStore`,void 0),N([E({type:Object})],H.prototype,`event`,void 0),H=N([D(`calendar-event-preview`)],H);var U=class extends w{constructor(...e){super(...e),this.value=0}static{this.styles=C`
+        :host {
+            display: block;
+            color: var(--text-secondary, #4b5563);
+            font-size: 11px;
+            text-align: center;
+        }
+
+        .week-number-label {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    `}render(){let e=new Intl.NumberFormat(this.i18nStore?.getLanguage?.()).format(this.value),t=this.i18nStore?.t(`calendar.weekNumber`,{number:e});return T`
+            <span class="week-number-label">${t}</span>
+            <bdi class="week-number-value" aria-hidden="true" title=${t??``}>${e}</bdi>
+        `}};N([E({attribute:!1})],U.prototype,`i18nStore`,void 0),N([E({type:Number})],U.prototype,`value`,void 0),U=N([D(`calendar-week-number`)],U);function Re(e,t,n){let r=new Date(e.start),i=new Date(e.end),a=r<t?t:r,o=i>n?n:i,s=1152,c=e=>(e.getHours()+e.getMinutes()/60)*48,l=r<=t?0:c(a),u=i>n?s:c(o),d=u<=l&&o>a?(o.getTime()-a.getTime())/36e5*48:u-l;return{event:e,start:r,end:i,top:l,height:Math.min(Math.max(d,20),s-l)}}function ze(e,t,n){let r=[],i,a=e.map(e=>Re(e,t,n)).sort((e,t)=>e.top-t.top||t.height-e.height);for(let e of a){(!i||e.top>=i.bottom)&&(i={bottom:0,columnEnds:[],events:[]},r.push(i));let t=i.columnEnds.findIndex(t=>t<=e.top),n=t===-1?i.columnEnds.length:t,a=e.top+e.height;i.columnEnds[n]=a,i.bottom=Math.max(i.bottom,a),i.events.push({...e,column:n})}return r.flatMap(({columnEnds:e,events:t})=>t.map(t=>({...t,columns:e.length})))}var W=class extends w{constructor(...e){super(...e),this.clock=new n(this),this.days=[],this.events=[],this.scrolled=!1,this.now=new Date}connectedCallback(){super.connectedCallback(),this.now=new Date,this.nowTimer=window.setInterval(()=>{this.now=new Date},6e4)}disconnectedCallback(){super.disconnectedCallback(),this.nowTimer!==void 0&&(clearInterval(this.nowTimer),this.nowTimer=void 0)}static{this.styles=[M,C`
+        :host {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            background-color: var(--bg-primary, #ffffff);
+        }
+
+        .time-grid-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .header-wrapper {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: var(--bg-primary, #ffffff);
+            transition: box-shadow 0.2s ease;
+        }
+
+        .header-wrapper.scrolled {
+            box-shadow: rgba(95, 95, 95, 0.1) 0 4px 4px -2px;
+        }
+
+        .time-grid-header {
+            display: flex;
+            border-bottom: 1px solid var(--border-color, #e5e7eb);
+            background: var(--bg-primary, #ffffff);
+        }
+
+        .time-axis-spacer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 60px;
+            flex-shrink: 0;
+            box-sizing: border-box;
+            border-inline-end: 1px solid var(--border-color, #e5e7eb);
+        }
+
+        .time-grid-days {
+            flex: 1;
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+        }
+
+        .time-grid-day-header {
+            padding: 8px;
+            text-align: center;
+            box-sizing: border-box;
+            border-inline-end: 1px solid var(--border-color, #e5e7eb);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+        .time-grid-day-header:last-child { border-inline-end: none; }
+
+        .time-grid-day-name {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-secondary, #4b5563);
+            text-transform: uppercase;
+        }
+        .time-grid-day-number {
+            font-size: 20px;
+            font-weight: 400;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            color: var(--text-primary, #111827);
+        }
+        .time-grid-day-number.today {
+            background-color: var(--error, #ef4444);
+            color: #ffffff;
+        }
+        @media (forced-colors: active) {
+            .time-grid-day-number.today {
+                outline: 2px solid CanvasText;
+                outline-offset: -2px;
+            }
+        }
+
+        .all-day-row {
+            display: flex;
+            border-bottom: 1px solid var(--border-color, #e5e7eb);
+            min-height: 24px;
+            background: var(--bg-primary, #ffffff);
+        }
+
+        .all-day-label {
+            width: 60px;
+            flex-shrink: 0;
+            font-size: 11px;
+            color: var(--text-muted, #6b7280);
+            padding: 4px 8px;
+            box-sizing: border-box;
+            text-align: end;
+            border-inline-end: 1px solid var(--border-color, #e5e7eb);
+        }
+
+        .all-day-content {
+            flex: 1;
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+        }
+        .all-day-cell {
+            position: relative;
+            border-inline-end: 1px solid var(--border-color, #e5e7eb);
+            padding: 2px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .all-day-cell:last-child { border-inline-end: none; }
+        .all-day-create {
+            position: absolute;
+            inset: 0;
+        }
+
+        .time-grid-scroll {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        .time-grid-body {
+            display: flex;
+            position: relative;
+            min-height: 1152px; /* 24 hours * 48px */
+            padding-top: 12px;
+            padding-bottom: 24px;
+        }
+
+        .time-axis {
+            width: 60px;
+            flex-shrink: 0;
+            box-sizing: border-box;
+            border-inline-end: 1px solid var(--border-color, #e5e7eb);
+            position: relative;
+        }
+
+        .time-label {
+            position: absolute;
+            inset-inline-end: 8px;
+            font-size: 11px;
+            color: var(--text-muted, #6b7280);
+            transform: translateY(-50%);
+        }
+
+        .time-grid-columns {
+            flex: 1;
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+            position: relative;
+            background-image: linear-gradient(to bottom, var(--border-color, #e5e7eb) 1px, transparent 1px);
+            background-size: 100% 48px; /* 48px per hour */
+        }
+
+        .time-column {
+            border-inline-end: 1px solid var(--border-color, #e5e7eb);
+            position: relative;
+        }
+        .time-column:last-child { border-inline-end: none; }
+
+        /* The timed grid provides keyboard targets on the same hour lines.
+           The pointer continues to hit the existing columns and event blocks. */
+        .time-slot-grid {
+            position: absolute;
+            inset: 0;
+            z-index: 4;
+            pointer-events: none;
+        }
+        .time-slot-row {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+            block-size: 48px;
+        }
+        .time-slot-button, .all-day-create {
+            display: block;
+            inline-size: 100%;
+            block-size: 100%;
+            background: transparent;
+            border: 0;
+            pointer-events: none;
+        }
+        .time-slot-button:focus-visible, .all-day-create:focus-visible {
+            outline: 2px solid var(--text-primary, #111827);
+            outline-offset: -2px;
+        }
+
+        alps-popup.time-event-popup {
+            position: absolute;
+            inset-inline-start: var(--event-start);
+            inline-size: var(--event-width);
+            padding-inline: min(2px, calc(var(--event-width) / 4));
+            box-sizing: border-box;
+            display: block;
+            z-index: 5;
+        }
+        alps-popup.time-event-popup::part(trigger) {
+            block-size: 100%;
+        }
+        .time-event, .event-chip {
+            border: 0;
+            font-family: inherit;
+            text-align: start;
+        }
+        .event-chip {
+            display: block;
+        }
+        .time-event:focus-visible, .event-chip:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -2px;
+        }
+        .time-event {
+            position: relative;
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(37, 99, 235, 0.9);
+            color: #ffffff;
+            border-radius: 4px;
+            padding: 4px 6px;
+            font-size: 11px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+        .time-event:hover {
+            background-color: var(--accent-fill, #2563eb);
+        }
+        .time-event-title {
+            flex: 1;
+            display: block;
+            font-weight: 500;
+            margin-bottom: 2px;
+        }
+        .time-event-hours {
+            max-inline-size: 65%;
+        }
+        .time-event-title, .time-event-hours {
+            min-inline-size: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .event-chip {
+            inline-size: 100%;
+            background-color: #f59e0b;
+            color: #ffffff;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            opacity: 0.9;
+        }
+        /* An invitation the user declined stays in view, so it can be taken
+           back, but reads as not happening. */
+        .declined {
+            opacity: 0.55;
+            text-decoration: line-through;
+        }
+
+        .event-chip:hover {
+            opacity: 1;
+        }
+        /* A task's chip: outlined in its calendar's colour, marked with a check,
+           so it does not read as an all-day event. Doubled to outrank the
+           all-day chip's own background. */
+        .event-chip.event-chip.task {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background-color: var(--bg-primary, #ffffff);
+            color: var(--text-primary, #111827);
+            border: 1px solid;
+            border-inline-start-width: 3px;
+            box-shadow: none;
+        }
+        .event-chip.task svg {
+            flex-shrink: 0;
+            width: 12px;
+            height: 12px;
+            fill: currentColor;
+        }
+
+        .now-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            border-top: 2px solid var(--error, #ef4444);
+            /* Above the event popups (z-index 5), so an event cannot bury it. */
+            z-index: 6;
+            pointer-events: none;
+        }
+        .now-line::before {
+            content: '';
+            position: absolute;
+            inset-inline-start: 0;
+            /* The padding box starts below the 2px border, so -5px centers the
+               8px dot on the line. */
+            top: -5px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--error, #ef4444);
+        }
+    `]}getEventsForDate(e,t){return this.events?this.events.filter(n=>{let r=f(n);if(t!==r)return!1;let i=new Date(e);i.setHours(0,0,0,0);let a=new Date(e);if(a.setHours(23,59,59,999),r){let e=n.start.split(`T`)[0],t=n.end.split(`T`)[0],r=new Date(e+`T00:00:00`),a=new Date(t+`T00:00:00`);return r<=i&&a>i}{let e=new Date(n.start),t=new Date(n.end);return t.getTime()===i.getTime()&&e.getTime()<t.getTime()?!1:e<=a&&t>=i}}):[]}handleColumnClick(e,t){let n=e.currentTarget.getBoundingClientRect(),r=e.clientY-n.top;this.createTimedEvent(t,Math.floor(r/48))}createTimedEvent(e,t){let n=new Date(e);n.setHours(t,0,0,0),this.dispatchEvent(new CustomEvent(`create-event`,{detail:{date:n,allDay:!1},bubbles:!0,composed:!0}))}handleAllDayCellClick(e){let t=new Date(e);t.setHours(0,0,0,0),this.dispatchEvent(new CustomEvent(`create-event`,{detail:{date:t,allDay:!0},bubbles:!0,composed:!0}))}handleSlotKey(e,t,n){if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;let r=getComputedStyle(this).direction===`rtl`?-1:1;switch(e.key){case`ArrowLeft`:t-=r;break;case`ArrowRight`:t+=r;break;case`ArrowUp`:n--;break;case`ArrowDown`:n++;break;default:return}let i=this.renderRoot.querySelector(`button[data-slot="${t}-${n}"]`);if(!i||i.getClientRects().length===0)return;e.preventDefault(),this.keyboardSlot={day:t,hour:n},i.focus({preventScroll:!0}),i.scrollIntoView({block:`nearest`,inline:`nearest`});let a=this.renderRoot.querySelector(`.time-grid-scroll`),o=this.renderRoot.querySelector(`.header-wrapper`).getBoundingClientRect().bottom-i.getBoundingClientRect().top;o>0&&(a.scrollTop-=o)}handleScroll(e){let t=e.target;this.scrolled=t.scrollTop>0}updated(e){if(!e.has(`days`)||!this.days.length)return;let t=e.get(`days`);if(t?.length===this.days.length&&this.days.every((e,n)=>e.toDateString()===t[n].toDateString()))return;let n=this.renderRoot.querySelector(`.time-grid-scroll`),r=this.renderRoot.querySelector(`.now-line`);n&&(n.scrollTop=r?Math.max(0,r.offsetTop-96):0)}render(){let e=Array.from({length:24},(e,t)=>t),t=this.i18nStore?.getIntlLanguage?.(),n=new Intl.DateTimeFormat(t,{dateStyle:`full`}),r=new Intl.DateTimeFormat(t,{hour:`2-digit`,minute:`2-digit`,hour12:this.clock.hour12}),i=this.days.map(e=>n.format(e)),a=e.map(e=>r.format(new Date(2e3,0,1,e))),o=new Date(this.now);o.setHours(0,0,0,0);let s=this.days.findIndex(e=>e.toDateString()===o.toDateString()),c=this.keyboardSlot??{day:Math.max(s,0),hour:s===-1?0:this.now.getHours()},l={day:Math.min(c.day,Math.max(this.days.length-1,0)),hour:c.hour};return T`
+            <div class="time-grid-container">
+                <div class="time-grid-scroll" @scroll=${this.handleScroll}>
+                    <div class="header-wrapper ${this.scrolled?`scrolled`:``}">
+                        <div class="time-grid-header">
+                            <div class="time-axis-spacer">
+                                ${this.weekNumber===void 0?A:T`
+                                    <calendar-week-number .value=${this.weekNumber} .i18nStore=${this.i18nStore}></calendar-week-number>
+                                `}
+                            </div>
+                            <div class="time-grid-days">
+                                ${this.days.map(e=>{let t=e.getFullYear()===o.getFullYear()&&e.getMonth()===o.getMonth()&&e.getDate()===o.getDate();return T`
+                                        <div class="time-grid-day-header">
+                                            <span class="time-grid-day-name">${this.i18nStore?.t(`calendar.daysShort.${e.getDay()}`)}</span>
+                                            <span class="time-grid-day-number ${t?`today`:``}">${e.getDate()}</span>
+                                        </div>
+                                    `})}
+                            </div>
+                        </div>
+
+                        <div class="all-day-row">
+                            <div class="all-day-label">${this.i18nStore?.t(`calendar.allDay`)?.toLowerCase()}</div>
+                            <div class="all-day-content">
+                                ${this.days.map((e,t)=>{let n=this.getEventsForDate(e,!0);return T`
+                                        <div class="all-day-cell" @click=${()=>this.handleAllDayCellClick(e)} style="cursor: pointer;">
+                                            <button type="button" class="all-day-create"
+                                                aria-label=${this.i18nStore?.t(`calendar.addEventOn`,{date:i[t]})}
+                                                @click=${t=>{t.stopPropagation(),this.handleAllDayCellClick(e)}}></button>
+                                            ${n.map(e=>T`
+                                                <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${e=>e.stopPropagation()}>
+                                                    <button type="button" slot="trigger"
+                                                        class="event-chip ${e.task?`task`:``} ${e.status===`declined`?`declined`:``}" 
+                                                        style=${e.task?`border-color: ${e.color}`:e.color?`background-color: ${e.color}; color: ${S(e.color)}`:``}
+                                                        title="${e.summary||this.i18nStore?.t(`calendar.noTitle`)}">
+                                                        ${e.task?P(`checkCircle`):T`
+                                                            <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
+                                                        `}<bdi>${e.summary||this.i18nStore?.t(`calendar.noTitle`)}</bdi>
+                                                    </button>
+                                                    <calendar-event-preview .event=${e}></calendar-event-preview>
+                                                </alps-popup>
+                                            `)}
+                                        </div>
+                                    `})}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="time-grid-body">
+                        <div class="time-axis">
+                            ${e.map(e=>T`
+                                <div class="time-label" style="top: ${e*48}px">${r.format(new Date(2e3,0,1,e))}</div>
+                            `)}
+                        </div>
+                        <div class="time-grid-columns">
+                            <div class="time-slot-grid" role="grid" aria-label=${this.i18nStore?.t(`calendar.addEvent`)}>
+                                ${e.map(e=>T`
+                                    <div class="time-slot-row" role="row">
+                                        ${this.days.map((t,n)=>T`
+                                            <div role="gridcell">
+                                                <button type="button" class="time-slot-button"
+                                                    data-slot="${n}-${e}"
+                                                    tabindex=${n===l.day&&e===l.hour?0:-1}
+                                                    aria-label=${this.i18nStore?.t(`calendar.addEventAt`,{date:i[n],time:a[e]})}
+                                                    @keydown=${t=>this.handleSlotKey(t,n,e)}
+                                                    @click=${()=>this.createTimedEvent(t,e)}></button>
+                                            </div>
+                                        `)}
+                                    </div>
+                                `)}
+                            </div>
+                            ${this.days.map(e=>{let t=this.getEventsForDate(e,!1),n=new Date(e);n.setHours(0,0,0,0);let i=new Date(e);i.setHours(23,59,59,999);let a=n.getTime()===o.getTime();return T`
+                                    <div class="time-column" @click=${t=>this.handleColumnClick(t,e)} style="cursor: pointer;">
+                                        ${a?T`
+                                            <div class="now-line" style="top: ${(this.now.getHours()+this.now.getMinutes()/60)*48}px"></div>
+                                        `:``}
+                                        ${ze(t,n,i).map(({event:e,start:t,end:n,top:i,height:a,column:o,columns:s})=>T`
+                                                <alps-popup 
+                                                    class="time-event-popup"
+                                                    align="start" position="bottom" 
+                                                    style="top: ${i}px; height: ${a}px; --event-start: ${o*100/s}%; --event-width: ${100/s}%;"
+                                                    @click=${e=>e.stopPropagation()}>
+                                                    <button type="button" slot="trigger"
+                                                        class="time-event ${e.status===`declined`?`declined`:``}" 
+                                                        style="${e.color?`background-color: ${e.color}; border-color: ${e.color}; color: ${S(e.color)};`:``}"
+                                                        title="${e.summary||this.i18nStore?.t(`calendar.noTitle`)}">
+                                                        <span class="time-event-title">
+                                                            <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
+                                                            <bdi>${e.summary||this.i18nStore?.t(`calendar.noTitle`)}</bdi>
+                                                        </span>
+                                                        <bdi class="time-event-hours">${n>=t?r.formatRange(t,n):r.format(t)}</bdi>
+                                                    </button>
+                                                    <calendar-event-preview .event=${e}></calendar-event-preview>
+                                                </alps-popup>
+                                            `)}
+                                    </div>
+                                `})}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `}};N([O({context:j})],W.prototype,`i18nStore`,void 0),N([E({type:Array})],W.prototype,`days`,void 0),N([E({type:Number})],W.prototype,`weekNumber`,void 0),N([E({type:Array})],W.prototype,`events`,void 0),N([k()],W.prototype,`scrolled`,void 0),N([k()],W.prototype,`keyboardSlot`,void 0),N([k()],W.prototype,`now`,void 0),W=N([D(`calendar-time-grid`)],W);var G=class extends w{constructor(...e){super(...e),this.events=[]}static{this.styles=C`
+        :host {
+            display: flex;
+            height: 100%;
+            width: 100%;
+        }
+    `}render(){return T`
+            <calendar-time-grid 
+                .days=${[this.date]} 
+                .events=${this.events}
+            ></calendar-time-grid>
+        `}};N([E({type:Object})],G.prototype,`date`,void 0),N([E({type:Array})],G.prototype,`events`,void 0),G=N([D(`calendar-day-view`)],G);var K=class extends w{constructor(...e){super(...e),this.events=[],this.weekStart=1}getFirstDayOfWeek(){return this.weekStart??1}static{this.styles=C`
+        :host {
+            display: flex;
+            height: 100%;
+            width: 100%;
+        }
+    `}getWeekDays(){let e=x(this.date,this.getFirstDayOfWeek()),t=e.getFullYear(),n=e.getMonth(),r=e.getDate();return Array.from({length:7},(e,i)=>new Date(t,n,r+i))}render(){let e=this.getWeekDays();return T`
+            <calendar-time-grid 
+                .days=${e}
+                .weekNumber=${l(e[0])}
+                .events=${this.events}
+                .i18nStore=${this.i18nStore}
+            ></calendar-time-grid>
+        `}};N([O({context:j}),E({attribute:!1})],K.prototype,`i18nStore`,void 0),N([E({type:Object})],K.prototype,`date`,void 0),N([E({type:Array})],K.prototype,`events`,void 0),N([E({type:Number})],K.prototype,`weekStart`,void 0),K=N([D(`calendar-week-view`)],K);var q=class extends w{constructor(...e){super(...e),this.events=[],this.weekStart=1}getFirstDayOfWeek(){return this.weekStart??1}static{this.styles=C`
+        :host {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            background-color: var(--bg-primary, #ffffff);
+        }
+
+        .month-view {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .month-header, .month-grid {
+            grid-template-columns: 2rem repeat(7, minmax(0, 1fr));
+        }
+
+        .month-header {
+            display: grid;
+            border-bottom: 1px solid var(--border-color, #e5e7eb);
+            background: var(--bg-primary, #ffffff);
+        }
+
+        .month-header-cell {
+            text-align: end;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary, #4b5563);
+            border-inline-end: 1px solid var(--border-color, #e5e7eb);
+        }
+        .month-header-cell:last-child { border-inline-end: none; }
+        .week-number-header {
+            border-inline-end: 1px solid var(--border-color, #e5e7eb);
+        }
+
+        .month-grid {
+            flex: 1;
+            display: grid;
+            grid-auto-rows: 1fr;
+            background: var(--border-color, #e5e7eb);
+            gap: 1px;
+            border-bottom: 1px solid var(--border-color, #e5e7eb);
+        }
+
+        .month-grid calendar-week-number {
+            background-color: var(--bg-primary, #ffffff);
+            padding-block-start: 8px;
+        }
+
+        .month-cell {
+            background-color: var(--bg-primary, #ffffff);
+            padding: 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            overflow: hidden;
+        }
+        .month-cell.other-month {
+            background-color: var(--bg-secondary, #f9fafb);
+            opacity: 0.7;
+        }
+
+        .month-cell-header {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+            gap: 2px;
+        }
+
+        .more-events {
+            min-inline-size: 0;
+            min-block-size: 24px;
+            padding-inline: 4px;
+            border: 0;
+            background: transparent;
+            color: var(--text-secondary, #4b5563);
+            font: inherit;
+            font-size: 11px;
+            text-align: start;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+        }
+
+        .more-events:is(:hover, :focus-visible) {
+            text-decoration: underline;
+        }
+
+        .date-number {
+            margin-inline-start: auto;
+            color: inherit;
+            background: transparent;
+            border: 0;
+            font-family: inherit;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 4px;
+            padding: 2px 6px;
+            border-radius: 12px;
+        }
+        .date-number:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -2px;
+        }
+        .date-number.today {
+            background-color: var(--error, #ef4444);
+            color: #ffffff;
+        }
+        @media (forced-colors: active) {
+            .date-number.today {
+                outline: 2px solid CanvasText;
+                outline-offset: -2px;
+            }
+        }
+
+        .event-chip {
+            display: block;
+            inline-size: 100%;
+            border: 0;
+            font-family: inherit;
+            text-align: start;
+            background-color: var(--accent-fill, #2563eb);
+            color: #ffffff;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            opacity: 0.9;
+        }
+        /* An invitation the user declined stays in view, so it can be taken
+           back, but reads as not happening. */
+        .declined {
+            opacity: 0.55;
+            text-decoration: line-through;
+        }
+
+        .event-chip:hover {
+            opacity: 1;
+        }
+        .event-chip:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -2px;
+        }
+        /* A task's chip: outlined in its calendar's colour, marked with a check,
+           so it does not read as an all-day event. Doubled to outrank the
+           all-day chip's own background. */
+        .event-chip.event-chip.task {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background-color: var(--bg-primary, #ffffff);
+            color: var(--text-primary, #111827);
+            border: 1px solid;
+            border-inline-start-width: 3px;
+            box-shadow: none;
+        }
+        .event-chip.task svg {
+            flex-shrink: 0;
+            width: 12px;
+            height: 12px;
+            fill: currentColor;
+        }
+        .event-chip.all-day {
+            background-color: #f59e0b;
+        }
+    `}getMonthGrid(){let e=this.date.getFullYear(),t=this.date.getMonth(),n=this.getFirstDayOfWeek(),r=(new Date(e,t,1).getDay()-n+7)%7,i=1-r,a=new Date(e,t+1,0).getDate(),o=Math.ceil((a+r)/7)*7,s=[];for(let n=0;n<o;n++)s.push(new Date(e,t,i+n));return s}getEventsForDate(e,t){return this.events?this.events.filter(n=>{let r=f(n);if(t!==r)return!1;let i=new Date(e);i.setHours(0,0,0,0);let a=new Date(e);if(a.setHours(23,59,59,999),r){let e=n.start.split(`T`)[0],t=n.end.split(`T`)[0],r=new Date(e+`T00:00:00`),a=new Date(t+`T00:00:00`);return r<=i&&a>i}{let e=new Date(n.start),t=new Date(n.end);return t.getTime()===i.getTime()&&e.getTime()<t.getTime()?!1:e<=a&&t>=i}}):[]}handleCellClick(e){this.dispatchEvent(new CustomEvent(`create-event`,{detail:{date:e,allDay:!0},bubbles:!0,composed:!0}))}showDayEvents(e,t){e.stopPropagation(),this.dispatchEvent(new CustomEvent(`show-day-events`,{detail:{date:t},bubbles:!0,composed:!0}))}render(){let e=this.getMonthGrid(),t=new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(),{dateStyle:`full`}),n=this.getFirstDayOfWeek(),r=Array.from({length:7},(e,t)=>{let r=(n+t)%7;return this.i18nStore?.t(`calendar.daysShort.${r}`)}),i=new Date;return i.setHours(0,0,0,0),T`
+            <div class="month-view">
+                <div class="month-header">
+                    <div class="week-number-header" aria-hidden="true"></div>
+                    ${r.map(e=>T`<div class="month-header-cell">${e}</div>`)}
+                </div>
+                <div class="month-grid">
+                    ${e.map((e,n)=>{let r=e.getMonth()!==this.date.getMonth(),a=e.getTime()===i.getTime(),o=this.getEventsForDate(e,!0).concat(this.getEventsForDate(e,!1));return T`
+                            ${n%7==0?T`
+                                <calendar-week-number .value=${l(e)} .i18nStore=${this.i18nStore}></calendar-week-number>
+                            `:A}
+                            <div class="month-cell ${r?`other-month`:``}" @click=${()=>this.handleCellClick(e)} style="cursor: pointer;">
+                                <div class="month-cell-header">
+                                    ${o.length>4?T`
+                                        <button type="button" class="more-events" @click=${t=>this.showDayEvents(t,e)}>
+                                            ${this.i18nStore?.t(`calendar.moreEvents`,{count:o.length-4})}
+                                        </button>
+                                    `:``}
+                                    <button type="button" class="date-number ${a?`today`:``}"
+                                        aria-label=${this.i18nStore?.t(`calendar.addEventOn`,{date:t.format(e)})}
+                                        @click=${t=>{t.stopPropagation(),this.handleCellClick(e)}}>
+                                        ${e.getDate()}
+                                    </button>
+                                </div>
+                                ${o.slice(0,4).map(e=>T`
+                                    <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${e=>e.stopPropagation()}>
+                                        <button type="button" slot="trigger"
+                                            class="event-chip ${f(e)?`all-day`:``} ${e.task?`task`:``} ${e.status===`declined`?`declined`:``}"
+                                            style=${e.task?`border-color: ${e.color}`:e.color?`background-color: ${e.color}; color: ${S(e.color)}`:``}
+                                            title="${e.summary||this.i18nStore?.t(`calendar.noTitle`)}">
+                                            ${e.task?P(`checkCircle`):T`
+                                                <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
+                                            `}<bdi>${e.summary||this.i18nStore?.t(`calendar.noTitle`)}</bdi>
+                                        </button>
+                                        <calendar-event-preview .event=${e}></calendar-event-preview>
+                                    </alps-popup>
+                                `)}
+                            </div>
+                        `})}
+                </div>
+            </div>
+        `}};N([O({context:j})],q.prototype,`i18nStore`,void 0),N([E({type:Object})],q.prototype,`date`,void 0),N([E({type:Array})],q.prototype,`events`,void 0),N([E({type:Number})],q.prototype,`weekStart`,void 0),q=N([D(`calendar-month-view`)],q);var J=class extends w{constructor(...e){super(...e),this.events=[]}static{this.styles=C`
+        :host {
+            display: flex;
+            height: 100%;
+            width: 100%;
+            background-color: var(--bg-primary, #ffffff);
+        }
+
+        .year-view {
+            display: grid;
+            grid-template-columns: repeat(1, 1fr);
+            grid-auto-rows: minmax(240px, 1fr);
+            gap: 48px 36px;
+            padding: 32px 64px;
+            overflow-y: auto;
+            height: 100%;
+            width: 100%;
+            box-sizing: border-box;
+
+            /* Fluid typography for the mini-months inside the year view */
+            --mini-month-font-size: clamp(12px, 1.2vw, 18px);
+            --mini-month-title-size: clamp(16px, 1.5vw, 24px);
+            --mini-month-day-size: clamp(11px, 1vw, 16px);
+        }
+
+        calendar-mini-month {
+            padding: 12px;
+            box-sizing: border-box;
+        }
+
+        @media (min-width: 600px) {
+            .year-view { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (min-width: 900px) {
+            .year-view { grid-template-columns: repeat(3, 1fr); }
+        }
+
+        @media (min-width: 1200px) {
+            .year-view { grid-template-columns: repeat(4, 1fr); }
+        }
+    `}render(){let e=Array.from({length:12},(e,t)=>t);return T`
+            <div class="year-view">
+                ${e.map(e=>T`
+                    <calendar-mini-month 
+                        .year=${this.year} 
+                        .month=${e} 
+                        .events=${this.events}
+                        .showTitle=${!0}
+                        .weekStart=${this.weekStart}
+                    ></calendar-mini-month>
+                `)}
+            </div>
+        `}};N([E({type:Number})],J.prototype,`year`,void 0),N([E({type:Array})],J.prototype,`events`,void 0),N([E({type:Number})],J.prototype,`weekStart`,void 0),J=N([D(`calendar-year-view`)],J);var Y=class extends w{constructor(...e){super(...e),this.clock=new n(this),this.events=[]}static{this.styles=[M,C`
+        :host {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            background-color: var(--bg-primary, #ffffff);
+            padding: 16px;
+            box-sizing: border-box;
+        }
+
+        .list-container {
+            max-width: 800px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 0;
+            list-style: none;
+        }
+
+        .no-results {
+            text-align: center;
+            color: var(--text-muted, #6b7280);
+            padding: 40px;
+            font-size: 16px;
+        }
+
+        .event-item {
+            display: flex;
+            padding: 16px;
+            border: 0;
+            border-block-end: 1px solid var(--border-color, #e5e7eb);
+            box-sizing: border-box;
+            background: transparent;
+            inline-size: 100%;
+            color: inherit;
+            font: inherit;
+            text-align: start;
+            cursor: pointer;
+            transition: background-color 0.15s;
+            align-items: flex-start;
+            gap: 16px;
+        }
+
+        /* An invitation the user declined stays in view, so it can be taken
+           back, but reads as not happening. */
+        .event-item.declined .event-title {
+            opacity: 0.55;
+            text-decoration: line-through;
+        }
+
+        .event-item:hover {
+            background-color: var(--bg-tertiary, #f3f4f6);
+        }
+
+        .event-date {
+            width: 100px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .date-day {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .date-month {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .date-time {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .event-details {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .event-title {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-primary);
+            margin: 0 0 4px 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* The event's calendar, by its colour. Drawn by its background
+           alone, which forced colors repaint as the page: kept. */
+        .color-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            forced-color-adjust: none;
+        }
+
+        .event-location {
+            font-size: 14px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    `]}render(){if(this.events.length===0)return T`
+                <div class="list-container">
+                    <div class="no-results">${this.emptyLabel??this.i18nStore?.t(`calendar.noResults`)}</div>
+                </div>
+            `;let e=this.events.map(e=>{let t=f(e);return{event:e,allDay:t,date:g(e.start,t)}}).sort((e,t)=>+e.date-t.date);return T`
+            <ol class="list-container" role="list">
+                ${e.map(({event:e,allDay:t,date:n})=>T`
+                    <li>
+                        <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${e=>e.stopPropagation()}>
+                            <button type="button" slot="trigger" class="event-item ${e.status===`declined`?`declined`:``}">
+                                <span class="event-date">
+                                    <span class="date-day">${n.getDate()}</span>
+                                    <span class="date-month">${this.i18nStore?.t(`calendar.monthsShort.${n.getMonth()}`)} ${n.getFullYear()}</span>
+                                    <span class="date-time">
+                                        ${t?this.i18nStore?.t(`calendar.allDay`):n.toLocaleTimeString([],{hour:`2-digit`,minute:`2-digit`,hour12:this.clock.hour12})}
+                                    </span>
+                                </span>
+                                <span class="event-details">
+                                    <span class="event-title">
+                                        <span class="color-dot" style="background-color: ${e.color||`#2563eb`}"></span>
+                                        <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
+                                        <bdi>${e.summary||this.i18nStore?.t(`calendar.noTitle`)}</bdi>
+                                    </span>
+                                    ${e.location?T`
+                                        <span class="event-location">
+                                            📍 ${e.location}
+                                        </span>
+                                    `:``}
+                                </span>
+                            </button>
+                            <calendar-event-preview .event=${e}></calendar-event-preview>
+                        </alps-popup>
+                    </li>
+                `)}
+            </ol>
+        `}};N([O({context:j})],Y.prototype,`i18nStore`,void 0),N([E({type:Array})],Y.prototype,`events`,void 0),N([E({attribute:!1})],Y.prototype,`emptyLabel`,void 0),Y=N([D(`calendar-list-view`)],Y);var X=class extends w{constructor(...e){super(...e),this.selectedDate=new Date,this.events=[],this.viewDate=new Date}static{this.styles=C`
+        :host {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+
+        .mini-calendar-wrapper {
+            margin-top: auto;
+            min-height: 220px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .mini-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            font-weight: 500;
+            font-size: 14px;
+            gap: 4px;
+        }
+
+        .mini-header alps-icon-btn { flex-shrink: 0; }
+        .month-caption {
+            flex: 1;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-align: center;
+        }
+    `}updated(e){e.has(`selectedDate`)&&this.selectedDate&&(this.viewDate=new Date(this.selectedDate))}changeMonth(e){this.viewDate=new Date(this.viewDate.getFullYear(),this.viewDate.getMonth()+e,1)}render(){let e=this.viewDate.getFullYear(),t=this.viewDate.getMonth(),n=this.i18nStore?.t(`calendar.months.${t}`);return T`
+            <div class="mini-calendar-wrapper">
+                <div class="mini-header">
+                    <alps-icon-btn icon="caretLeft" title=${this.i18nStore?.t(`calendar.previousMonth`)} @click=${()=>this.changeMonth(-1)}></alps-icon-btn>
+                    <span class="month-caption" title=${`${n} ${e}`}>${n} ${e}</span>
+                    <alps-icon-btn icon="caretRight" title=${this.i18nStore?.t(`calendar.nextMonth`)} @click=${()=>this.changeMonth(1)}></alps-icon-btn>
+                </div>
+                <!-- The month's date-selected bubbles out of this shadow root
+                     by itself, as it does out of the year view's. A second
+                     one sent from here made the calendar page take every day
+                     picked twice, and read the calendar twice for it. -->
+                <calendar-mini-month
+                    .year=${e}
+                    .month=${t}
+                    .events=${this.events}
+                    .currentDate=${this.selectedDate}
+                    .weekStart=${this.weekStart}
+                ></calendar-mini-month>
+            </div>
+        `}};N([O({context:j})],X.prototype,`i18nStore`,void 0),N([E({type:Object})],X.prototype,`selectedDate`,void 0),N([E({type:Array})],X.prototype,`events`,void 0),N([E({type:Number})],X.prototype,`weekStart`,void 0),N([k()],X.prototype,`viewDate`,void 0),X=N([D(`alps-sidebar-calendar`)],X);var Z=class extends w{constructor(...e){super(...e),this._handleI18nChange=()=>this.requestUpdate(),this.label=`Today`}static{this.styles=[M,C`
+        :host {
+            display: inline-flex;
+        }
+
+        .nav-buttons {
+            display: flex;
+            align-items: center;
+        }
+
+        .nav-buttons button {
+            background: var(--bg-primary, #ffffff);
+            border: 1px solid var(--border-color, #e5e7eb);
+            padding: 6px 12px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary, #111827);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 30px;
+            box-sizing: border-box;
+            transition: background-color 0.2s;
+        }
+
+        .nav-buttons button svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        .nav-buttons button:first-child {
+            border-radius: 0;
+            border-start-start-radius: 6px;
+            border-end-start-radius: 6px;
+        }
+        
+        .nav-buttons button:last-child {
+            border-radius: 0;
+            border-start-end-radius: 6px;
+            border-end-end-radius: 6px;
+            border-inline-start: none;
+        }
+        
+        .nav-buttons button:nth-child(2) {
+            border-inline-start: none;
+            padding-inline-start: 16px;
+            padding-inline-end: 16px;
+        }
+
+        @media (hover: hover) {
+            .nav-buttons button:hover {
+                background-color: var(--bg-secondary, #f3f4f6);
+            }
+        }
+    `]}handlePrevious(){this.dispatchEvent(new CustomEvent(`previous`,{bubbles:!0,composed:!0}))}handleNext(){this.dispatchEvent(new CustomEvent(`next`,{bubbles:!0,composed:!0}))}handleCenter(){this.dispatchEvent(new CustomEvent(`center`,{bubbles:!0,composed:!0}))}connectedCallback(){super.connectedCallback(),this.i18nStore?.addEventListener(`change`,this._handleI18nChange)}disconnectedCallback(){super.disconnectedCallback(),this.i18nStore?.removeEventListener(`change`,this._handleI18nChange)}render(){return T`
+            <div class="nav-buttons">
+                <button @click=${this.handlePrevious} aria-label=${this.i18nStore?.t(`general.previous`)||`Previous`}>
+                    ${P(`caretLeft`)}
+                </button>
+                <button @click=${this.handleCenter}>
+                    ${this.label}
+                </button>
+                <button @click=${this.handleNext} aria-label=${this.i18nStore?.t(`general.next`)||`Next`}>
+                    ${P(`caretRight`)}
+                </button>
+            </div>
+        `}};N([O({context:j})],Z.prototype,`i18nStore`,void 0),N([E({type:String})],Z.prototype,`label`,void 0),Z=N([D(`alps-nav-buttons`)],Z);var Be=[...be,`agenda`],Ve=7;function He(e){let t=e.getFullYear(),n=e.getMonth(),r=e.getDate();return{start:new Date(t,n,r),end:new Date(t,n,r+Ve)}}function Ue(e,{start:t,end:n}){let r=f(e),i=g(e.start,r),a=g(e.end,r);return i<n&&(a>t||i>=t&&+i==+a)}function We(){let e=new Date,t=e.getFullYear(),n=e.getMonth(),r=e.getDate();return{from:v(new Date(t,n-3,r)),to:v(new Date(t,n+3,r))}}function Q({from:e,to:t}){let n=/^\d{4}-\d{2}-\d{2}$/;if(!n.test(e)||!n.test(t))return;let r=Date.parse(`${t}T00:00:00Z`)-Date.parse(`${e}T00:00:00Z`);if(!Number.isFinite(r)||r<0||r>=316224e5)return;let i=new Date(`${e}T00:00:00`),a=new Date(`${t}T00:00:00`);if(i.getFullYear()<2||v(i)!==e||v(a)!==t)return;let o=new Date(a);if(o.setDate(a.getDate()+1),o.setHours(0,0,0,0),!(o.getUTCFullYear()>9999))return{start:i,last:a,end:o}}var Ge={edit:{heading:`calendar.editEvent`,occurrence:`calendar.editOccurrence`,series:`calendar.editSeries`},delete:{heading:`calendar.deleteEvent`,occurrence:`calendar.deleteOccurrence`,series:`calendar.deleteSeries`},respond:{heading:`invitations.yourAnswer`,occurrence:`calendar.answerOccurrence`,series:`calendar.answerSeries`}},Ke=250,qe=500,Je=120,Ye=`alps.calendar.showTasks`,Xe=200,Ze=8192,Qe=new TextEncoder;function $e(e){let t=[],n=0;for(let r=e.length-1;r>=0&&t.length<Xe;r--){let i=Qe.encode(e[r]).length;n+i>Ze||(n+=i,t.push(e[r]))}return t.reverse()}function et(e,t,n){let r=new Date(0);return r.setFullYear(e,t-1,n),r.setHours(0,0,0,0),r}function tt(e){if(!/^\d{4}-\d{2}-\d{2}$/.test(e))return;let[t,n,r]=e.split(`-`).map(Number);if(!t)return;let i=et(t,n,r);if(v(i)===e)return i}function nt(){try{return localStorage.getItem(Ye)!==`false`}catch{return!0}}function rt(e){try{localStorage.setItem(Ye,String(e))}catch{}}var $=class extends w{constructor(...e){super(...e),this.calendars=[],this.savingCalendarOrder=!1,this.savingCalendarFreeBusy=!1,this.calendarOrderAnnouncement=``,this.events=[],this.currentDate=new Date,this.viewMode=`month`,this.loading=!0,this.isSpinning=!1,this.modalOpen=!1,this.editingOccurrence=!1,this.hiddenCalendarPaths=new Set,this.listedCalendarPaths=new Set,this.showTasks=nt(),this.taskModalOpen=!1,this.searchQuery=``,this.sidebarWidth=250,this.sidebarCollapsed=!1,this.isMobile=window.innerWidth<=768,this.mobileSidebarOpen=!1,this.promptOpen=!1,this.promptFields=[],this.promptBusy=!1,this.promptErrors={},this.syncIntervalTimer=null,this.fetchSeq=0,this.awaitingDefaultView=!1,this.promptMode=null,this.promptTarget=null,this.calendarToDelete=null,this.eventToDelete=null,this.scheduling=`email`,this.activeKebabMenu=null,this.isSidebarDragging=!1,this._lastWeekStart=1,this._handleSettingsChange=()=>{if(this.settingsStore){let e=this.settingsStore.getState();this.sidebarCollapsed=e.sidebarCollapsed,this.hiddenCalendarPaths=new Set(e.hiddenCalendars);let t=this.getFirstDayOfWeek(),n=t!==this._lastWeekStart;if(this._lastWeekStart=t,this.syncIntervalTimer&&=(clearInterval(this.syncIntervalTimer),null),e.checkMailInterval&&e.checkMailInterval>0){let t=e.checkMailInterval*60*1e3;this.syncIntervalTimer=setInterval(()=>{this.fetchData()},t)}let r=!1;if(this.awaitingDefaultView&&this.settingsStore.recordRead){this.awaitingDefaultView=!1;let t=ve(e.calendarDefaultView);this.viewMode!==t&&(this.viewMode=t,h(window.location.hash)||history.replaceState(history.state,``,this.hashFor(this.viewMode,this.currentDate,this.searchQuery)),r=!0)}(r||n&&this.viewMode===`week`)&&this.fetchData(),this.requestUpdate()}},this.handleHashChange=()=>{this.parseHash()&&this.fetchData()},this.handleResize=()=>{this.isMobile=window.innerWidth<=768},this.notConfigured=!1,this.handleSpinIteration=()=>{this.loading||(this.isSpinning=!1)},this.handleShortcut=e=>{if(!se(window.location.hash,`calendar`)||!p(e)||e.shiftKey&&e.key!==`/`)return;if(e.key===`ArrowLeft`||e.key===`ArrowRight`){if(e.composedPath().some(e=>e instanceof HTMLElement&&e.tabIndex>=0))return;let t=getComputedStyle(this).direction===`rtl`?`ArrowLeft`:`ArrowRight`;e.preventDefault(),this.changeDate(e.key===t?1:-1);return}if(this.settingsStore?.getState().keyboardShortcuts===!1)return;let t=ie.find(([t])=>t===e.key)?.[1];if(t)this.setViewMode(t);else if(e.key===`t`)this.goToToday();else if(e.key===`c`)this.openCreateModal();else if(e.key===`/`)this.renderRoot.querySelector(`app-header`)?.focusSearch();else return;e.preventDefault()}}static{this.styles=[M,ue,o,Ce,C`
+        :host {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+        }
+
+        .app-container.collapsed .main-content {
+            box-shadow: rgba(95, 95, 95, 0.1) calc(-4px * var(--ui-inline-direction, 1)) 0 4px -2px;
+            z-index: 25;
+            border-inline-start: 1px solid var(--border-color, #e5e7eb);
+            position: relative;
+        }
+
+        .layout {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-primary, #ffffff);
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-scroll-content {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            box-sizing: border-box;
+            gap: 24px;
+        }
+
+        .calendars-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .calendar-storage {
+            margin-block-start: 12px;
+            padding-inline: 8px;
+            color: var(--text-secondary);
+            font-size: 0.8125rem;
+            overflow-wrap: anywhere;
+        }
+
+        .calendar-storage summary {
+            cursor: pointer;
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .calendar-storage ul {
+            list-style: none;
+            margin-block: 8px 0;
+            padding: 0;
+        }
+
+        .calendar-storage li + li {
+            margin-block-start: 8px;
+        }
+
+        .calendar-storage dl {
+            margin-block: 2px 0;
+        }
+
+        .calendar-storage dl > div {
+            display: flex;
+            justify-content: space-between;
+            column-gap: 4px;
+        }
+
+        .calendar-storage dd {
+            margin: 0;
+            white-space: nowrap;
+        }
+
+        .calendar-item {
+            display: flex;
+            align-items: center;
+            position: relative;
+            height: 36px;
+            padding: 0 8px;
+            box-sizing: border-box;
+            border-radius: 6px;
+            cursor: pointer;
+            color: var(--text-primary);
+            margin-bottom: 2px;
+            user-select: none;
+            transition: background 0.15s;
+        }
+
+        .calendar-item:hover {
+            background-color: var(--bg-tertiary, #f3f4f6);
+        }
+
+        .calendar-order-status {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+
+        /* The part of the row that is its checkbox: the box and the name. The
+           row's menu sits beside it, not in it. */
+        .calendar-control {
+            display: flex;
+            align-items: center;
+            flex: 1;
+            min-width: 0;
+            border-radius: 4px;
+        }
+
+        .calendar-item span {
+            font-size: 14px;
+            color: var(--text-primary, #111827);
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .calendar-item .calendar-lock,
+        .calendar-item .calendar-default {
+            flex: none;
+            margin-inline-start: 8px;
+            color: var(--text-secondary, #4b5563);
+        }
+
+        .calendar-lock svg,
+        .calendar-default svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+        }
+
+        .calendar-item .calendar-description {
+            display: block;
+            font-size: 12px;
+            color: var(--text-secondary, #4b5563);
+        }
+        /* Drawn in the calendar's colour, the legend for its events.
+           Forced colors would paint the box and its fill in system colours
+           and lose the colour: kept. The check says whether it is on. */
+        .calendar-checkbox {
+            forced-color-adjust: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            border: 2px solid var(--cal-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            background-color: transparent;
+            margin-inline-end: 8px;
+            flex-shrink: 0;
+        }
+
+        .calendar-checkbox.checked {
+            background-color: var(--cal-color);
+        }
+
+        .calendar-checkbox svg {
+            width: 12px;
+            height: 12px;
+            color: var(--cal-text, #fff);
+            fill: currentColor;
+        }
+
+        .sidebar-footer-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            font-weight: 500;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px;
+            border-radius: 6px;
+            width: 100%;
+        }
+
+        .sidebar-footer-btn:hover {
+            background-color: var(--border-color, #e5e7eb);
+        }
+
+        .sidebar-footer-btn svg {
+            width: 18px;
+            height: 18px;
+            color: var(--text-secondary, #4b5563);
+        }
+
+        .calendar-actions {
+            display: none;
+            align-items: center;
+            margin-inline-start: auto;
+            margin-inline-end: -4px;
+        }
+
+        @media (hover: hover) {
+            .calendar-item:hover .calendar-actions {
+                display: flex;
+            }
+        }
+        @media (hover: none) {
+            .calendar-actions { display: flex; }
+        }
+        /* Shown while the keyboard is in its row, so that Tab reaches the
+           menu from the calendar's checkbox: a button inside display: none is
+           no Tab stop, and so it could never take the focus that shows it.
+           Not while a click has put the focus on the checkbox: a click leaves
+           the row as it was. */
+        .calendar-item:focus-within:not(:has(.calendar-control:focus:not(:focus-visible))) .calendar-actions {
+            display: flex;
+        }
+        .calendar-actions:focus-within,
+        .calendar-actions.popup-open {
+            display: flex;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: var(--bg-primary, #ffffff);
+            justify-content: center;
+        }
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 57px;
+            padding: 0 24px;
+            box-sizing: border-box;
+            border-bottom: 1px solid var(--border-color, #e5e7eb);
+            flex-shrink: 0;
+            background: var(--bg-primary, #ffffff);
+        }
+
+        .toolbar-left {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .toolbar-left h2 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .toolbar-left .sub-title {
+            font-weight: 300;
+            color: var(--text-secondary, #4b5563);
+        }
+
+        .toolbar-center {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+        }
+
+        .toolbar-right {
+            flex: 1;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mobile-bottom-header {
+            height: 57px;
+            box-sizing: border-box;
+            padding: 0 12px;
+            border-top: 1px solid var(--border-color, #e5e7eb);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-primary, #ffffff);
+            flex-shrink: 0;
+            position: relative;
+            z-index: 10;
+            box-shadow: rgba(95, 95, 95, 0.1) 0 -4px 4px -2px;
+        }
+
+        .mobile-bottom-actions {
+            display: flex;
+            width: 100%;
+        }
+
+        @media (max-width: 768px) {
+            .toolbar {
+                padding: 0 12px;
+            }
+            .toolbar-left {
+                flex: 1;
+                min-width: 0;
+            }
+            .toolbar-left h2 {
+                font-size: 18px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .toolbar-left h2 .sub-title {
+                display: none;
+            }
+            .toolbar-right {
+                flex: unset;
+                gap: 4px;
+            }
+        }
+
+        .search-dates {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 16px;
+            color: var(--text-secondary);
+        }
+
+        .calendar-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+    `]}getFirstDayOfWeek(){return this.settingsStore?.getState()?.weekStart??1}async connectedCallback(){super.connectedCallback();let e=ae()??``;/^#\/calendar\/?(?:\?|$)/.test(e)?(this.viewMode=ve(this.settingsStore?.getState().calendarDefaultView),this.awaitingDefaultView=!(!this.settingsStore||this.settingsStore.recordRead)):this.awaitingDefaultView=!1,window.addEventListener(`resize`,this.handleResize),window.addEventListener(`hashchange`,this.handleHashChange),document.addEventListener(`keydown`,this.handleShortcut),this.settingsStore&&(this._lastWeekStart=this.getFirstDayOfWeek(),this.settingsStore.addEventListener(`change`,this._handleSettingsChange),this._handleSettingsChange()),this.parseHash(e),await this.fetchData()}disconnectedCallback(){super.disconnectedCallback(),window.removeEventListener(`resize`,this.handleResize),window.removeEventListener(`hashchange`,this.handleHashChange),document.removeEventListener(`keydown`,this.handleShortcut),this.settingsStore&&this.settingsStore.removeEventListener(`change`,this._handleSettingsChange),this.syncIntervalTimer&&=(clearInterval(this.syncIntervalTimer),null),this.awaitingDefaultView=!1,this.fetchSeq++}reportFailure(e){window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(e),type:`error`,duration:5e3}}))}parseHash(e=window.location.hash){if(!e.startsWith(`#/calendar`))return!1;let[t,n]=e.substring(1).split(`?`),r=t.split(`/`),i=!1;if(r.length>=3){let e=r[2];Be.includes(e)&&(this.awaitingDefaultView=!1,this.viewMode!==e&&(this.viewMode=e,i=!0))}if(r.length>=4){let e=r[3],t=new Date(this.currentDate);if(this.viewMode===`year`){let n=parseInt(e,10);isNaN(n)||t.setFullYear(n)}else if(this.viewMode===`month`){let[n,r]=e.split(`-`);n&&r&&(t=new Date(parseInt(n,10),parseInt(r,10)-1,1))}else{let[n,r,i]=e.split(`-`);n&&r&&i&&(t=et(parseInt(n,10),parseInt(r,10),parseInt(i,10)))}(t.getFullYear()!==this.currentDate.getFullYear()||t.getMonth()!==this.currentDate.getMonth()||t.getDate()!==this.currentDate.getDate())&&(this.currentDate=t,i=!0)}let a=new URLSearchParams(n),o=a.get(`q`)??``,s={from:a.get(`from`)??``,to:a.get(`to`)??``},c=o&&Q(s)?s:void 0;return this.searchQuery!==o&&(this.searchQuery=o,i=!0),(this.searchDates?.from!==c?.from||this.searchDates?.to!==c?.to)&&(this.searchDates=c,i=!0),h(window.location.hash)||t!==`/calendar`&&t!==`/calendar/`||history.replaceState(history.state,``,this.hashFor(this.viewMode,this.currentDate,this.searchQuery,this.searchDates)),i}hashFor(e,t,n=``,r){let i=v(t),a=`#/calendar/${e}/${e===`year`?i.slice(0,-6):e===`month`?i.slice(0,-3):i}`;return n&&(a+=`?q=${encodeURIComponent(n)}`,r&&(a+=`&from=${r.from}&to=${r.to}`)),a}navigate(e,t,n=``,r){this.awaitingDefaultView=!1;let i=this.hashFor(e,t,n,r);u(i)?this.parseHash(i)&&this.fetchData():window.location.hash===i?this.fetchData():window.location.hash=i}async fetchData(){if(!this.isConnected)return;let e=++this.fetchSeq;this.notConfigured=!1,this.loading=!0,this.isSpinning=!0;let t=this.showTasks&&!this.searchQuery?r.fetchTasks(`active`).catch(t=>i(t)?(e===this.fetchSeq&&(this.notConfigured=!0),null):(console.error(`Failed to load tasks for the calendar`,t),e===this.fetchSeq&&this.reportFailure(`tasks.loadFailed`),null)):Promise.resolve(null);try{let n=await d.fetchCalendars();if(e!==this.fetchSeq)return;this.scheduling=n.scheduling===`server`?`server`:`email`;let r,i,a=this.currentDate.getFullYear(),o=this.currentDate.getMonth();this.viewMode===`year`?(r=new Date(a,0,1),i=new Date(a+1,0,1)):this.viewMode===`month`?(r=new Date(a,o,1),i=new Date(a,o+1,0),r.setDate(r.getDate()-14),i.setDate(i.getDate()+14)):this.viewMode===`week`?(r=x(this.currentDate,this.getFirstDayOfWeek()),i=new Date(r),i.setDate(r.getDate()+7)):this.viewMode===`agenda`?{start:r,end:i}=He(this.currentDate):(r=new Date(this.currentDate),r.setHours(0,0,0,0),i=new Date(r),i.setDate(i.getDate()+1));let s=this.searchQuery?await d.fetchEvents(r,i,this.searchQuery,Q(this.searchDates??We())):await d.fetchEvents(r,i,this.searchQuery);if(e!==this.fetchSeq)return;(s.failedCalendars??0)>0&&this.reportFailure(`calendar.someCalendarsFailed`);let c=(await t)?.tasks??[];if(e!==this.fetchSeq)return;let l=oe(n.calendars);if(this.events=[...s.events??[],...te(c)].map(e=>({...e,seriesMaster:s.series?.[e.path],color:e.color||l(e.calendarPath||e.path)})),this.calendars=n.calendars.filter(b).map(e=>({...e,color:l(e.path)})),this.calendarHomeQuota=n.quota,this.listedCalendarPaths=new Set(this.calendars.map(e=>e.path)),!this.settingsStore||this.settingsStore.recordRead){let e=[...this.hiddenCalendarPaths].filter(e=>this.listedCalendarPaths.has(e));e.length<this.hiddenCalendarPaths.size&&this.saveHiddenCalendars(e)}}catch(t){if(i(t)){e===this.fetchSeq&&(this.notConfigured=!0,this.events=[],this.calendars=[],this.listedCalendarPaths=new Set,this.calendarHomeQuota=void 0);return}console.error(t),e===this.fetchSeq&&this.reportFailure(`calendar.loadFailed`)}finally{e===this.fetchSeq&&(this.loading=!1)}}changeDate(e,t){let n=new Date(this.currentDate),r=t||this.viewMode;if(r===`year`||r===`month`){let t=r===`year`?e*12:e,i=new Date(n.getFullYear(),n.getMonth()+t+1,0).getDate();n=new Date(n.getFullYear(),n.getMonth()+t,Math.min(n.getDate(),i))}else r===`week`||r===`agenda`?n.setDate(n.getDate()+e*(r===`agenda`?Ve:7)):n.setDate(n.getDate()+e);this.navigate(r,n)}get canCreateEvent(){return this.calendars.some(e=>!e.readOnly)}openCreateModal(e,t){this.canCreateEvent&&(this.selectedEvent=void 0,this.editingOccurrence=!1,this.initialDate=e,this.initialAllDay=t,this.modalOpen=!0,this.isMobile&&(this.mobileSidebarOpen=!1))}openEditModal(e){e.readOnly||(e.task?(this.editingTask=e.task,this.taskModalOpen=!0):e.canEditOccurrence&&e.recurrenceId&&e.etag?this.scopeChoice={event:e,action:`edit`}:this.showEventEditor(e,!1))}showEventEditor(e,t){this.selectedEvent=e,this.editingOccurrence=t,this.initialDate=void 0,this.initialAllDay=void 0,this.modalOpen=!0}handleModalClose(){this.modalOpen=!1,this.selectedEvent=void 0,this.initialDate=void 0,this.initialAllDay=void 0}async handleModalSaved(){this.modalOpen=!1,this.selectedEvent=void 0,this.initialDate=void 0,this.initialAllDay=void 0,await this.fetchData()}viewShows(e){let t=this.currentDate;if(this.viewMode===`year`)return e.getFullYear()===t.getFullYear();if(this.viewMode===`month`)return e.getFullYear()===t.getFullYear()&&e.getMonth()===t.getMonth();if(this.viewMode===`week`){let n=x(t,this.getFirstDayOfWeek()),r=new Date(n);return r.setDate(n.getDate()+7),e>=n&&e<r}if(this.viewMode===`agenda`){let{start:n,end:r}=He(t);return e>=n&&e<r}return e.toDateString()===t.toDateString()}dayForViewSwitch(e){if(e===`day`||e===`week`||e===`agenda`){let e=new Date;if(this.viewShows(e))return e}return this.currentDate}goToToday(){this.navigate(`day`,new Date)}openJumpDate(){this.jumpDateFields=[{id:`jump-date`,label:this.i18nStore?.t(`calendar.date`),value:v(this.currentDate),type:`date`,autofocus:!0,validate:e=>tt(e)?void 0:this.i18nStore?.t(`calendar.invalidDate`)}]}submitJumpDate(e){let t=tt(e.detail[`jump-date`]);t&&(this.jumpDateFields=void 0,this.handleDateSelected(t))}setViewMode(e){this.navigate(e,this.dayForViewSwitch(e))}handleDateSelected(e){this.navigate(`day`,e),ce(this.renderRoot),this.isMobile&&(this.mobileSidebarOpen=!1)}handleAddCalendar(){this.promptFields=[{id:`name`,label:this.i18nStore?.t(`calendar.calendarName`),autofocus:!0}],this.promptMode=`add`,this.promptOpen=!0}handleRenameCalendar(e){this.promptFields=[{id:`name`,label:this.i18nStore?.t(`calendar.calendarName`),value:e.name,autofocus:!0}],this.promptMode=`rename`,this.promptTarget=e,this.promptOpen=!0}handleEditCalendarProperty(e,t){this.promptFields=[{id:t,label:this.i18nStore?.t(`calendar.${t}`),value:e[t],autofocus:!0,...t===`color`?{type:`color`}:{multiline:!0}}],this.promptMode=t,this.promptTarget=e,this.promptErrors={},this.promptOpen=!0}async saveCalendarProperty(e,t,n){if(t===`description`&&n===e.description)this.promptOpen=!1;else{this.promptBusy=!0;try{await d.updateCalendar(e.path,{[t]:n}),this.promptOpen=!1,await this.fetchData()}catch{this.promptErrors={[t]:this.i18nStore?.t(`calendar.saveCalendarFailed`)??``}}finally{this.promptBusy=!1}}}async handleExportCalendar(e){let t=this.username;try{let n=await d.exportCalendar(e.path);if(this.username!==t)return;let r=URL.createObjectURL(n),i=document.createElement(`a`);i.href=r,i.download=`${e.name.trim()||`calendar`}.ics`,i.click(),setTimeout(()=>URL.revokeObjectURL(r),0)}catch{this.isConnected&&t===this.username&&this.reportFailure(`calendar.exportFailed`)}}handleDeleteCalendar(e){this.calendarToDelete=e}async _executeDeleteCalendar(){if(!this.calendarToDelete)return;let e=this.calendarToDelete,t=this.username;this.calendarToDelete=null;try{await d.deleteCalendar(e.path),this.calendars=this.calendars.filter(t=>t.path!==e.path),this.listedCalendarPaths.delete(e.path),this.username===t&&this.hiddenCalendarPaths.has(e.path)&&(!this.settingsStore||this.settingsStore.recordRead)&&this.saveHiddenCalendars([...this.hiddenCalendarPaths].filter(t=>t!==e.path)),await this.fetchData()}catch(e){console.error(`Failed to delete calendar`,e),this.reportFailure(`calendar.deleteCalendarFailed`)}}async _executeDeleteEvent(e=!0){if(!this.eventToDelete||this.eventToDelete.readOnly)return;let t=this.eventToDelete;this.eventToDelete=null,await this.deleteSelectedEvent(t,e)}askDeleteEvent(e){e.readOnly||(e.canEditOccurrence&&e.recurrenceId&&e.etag?this.scopeChoice={event:e,action:`delete`}:this.eventToDelete=e)}askRespondToEvent(e,t){e.readOnly||(e.seriesMaster?this.scopeChoice={event:e,action:`respond`,status:t}:this.respondToEvent(e,t))}chooseScope(e){let t=this.scopeChoice;this.scopeChoice=void 0,!t||e&&!t.event.recurrenceId||(t.action===`edit`?this.showEventEditor(t.event,e):t.action===`respond`?this.respondToEvent(t.event,t.status,e?t.event.recurrenceId:void 0):e?this.deleteSelectedEvent(t.event,!1,t.event.recurrenceId):this.eventToDelete=t.event)}async deleteSelectedEvent(e,t,n){try{e.task?(await r.deleteTask(e.task.path,{notify:t,lang:this.i18nStore?.getLanguage?.()}))?.sendFailed&&this.reportFailure(`invitations.notTold`):(await d.deleteEvent(e.path,{notify:t,lang:this.i18nStore?.getLanguage?.(),...n?{recurrenceId:n,etag:e.etag}:{}}))?.sendFailed&&this.reportFailure(`invitations.notTold`),await this.fetchData()}catch(t){n&&(I(t)||F(t))?(this.reportFailure(I(t)?`calendar.deletedElsewhere`:`calendar.saveConflict`),await this.fetchData()):(console.error(`Failed to delete event`,t),this.reportFailure(e.task?`tasks.deleteFailed`:`calendar.deleteEventFailed`))}}isShown(e){let t=this.listedCalendarPaths.has(e.calendarPath),n=!this.hiddenCalendarPaths.has(e.calendarPath);return e.task?this.showTasks&&(!t||n):t&&n}toggleTasks(){this.showTasks=!this.showTasks,rt(this.showTasks),this.fetchData()}async respondToEvent(e,t,n){if(!e.readOnly)try{(await d.respondToEvent(e,t,this.i18nStore?.getLanguage?.(),n)).sendFailed&&this.reportFailure(`invitations.sendFailed`),await this.fetchData()}catch(t){if(I(t)){this.reportFailure(e.task?`tasks.deletedElsewhere`:`calendar.deletedElsewhere`),await this.fetchData();return}console.error(`Failed to answer the invitation`,t);let n=F(t);this.reportFailure(n?`invitations.changedElsewhere`:`invitations.answerFailed`),n&&await this.fetchData()}}async completeTask(e){if(!e.readOnly)try{(await r.completeTask(e.path,!0,this.i18nStore?.getLanguage?.()))?.sendFailed&&this.reportFailure(`invitations.notTold`),await this.fetchData()}catch(e){if(I(e)){this.reportFailure(`tasks.deletedElsewhere`),await this.fetchData();return}console.error(`Failed to update task`,e),this.reportFailure(`tasks.completeFailed`)}}closeTaskModal(){this.taskModalOpen=!1,this.editingTask=void 0}handleCheckboxKeyDown(e,t){(e.key===` `||e.key===`Enter`)&&(e.preventDefault(),e.repeat||t())}saveHiddenCalendars(e){this.hiddenCalendarPaths=new Set(e),this.settingsStore?.updateSettings({hiddenCalendars:e})}toggleCalendar(e){let t=[...this.hiddenCalendarPaths];this.saveHiddenCalendars(this.hiddenCalendarPaths.has(e)?t.filter(t=>t!==e):$e([...t,e]))}async handlePromptSubmit(e){if((this.promptMode===`description`||this.promptMode===`color`)&&this.promptTarget){await this.saveCalendarProperty(this.promptTarget,this.promptMode,e.detail[this.promptMode]);return}this.promptOpen=!1;let t=e.detail.name;if(t)try{this.promptMode===`add`?await d.createCalendar(t):this.promptMode===`rename`&&this.promptTarget&&await d.renameCalendar(this.promptTarget.path,t),await this.fetchData()}catch(e){console.error(`Failed to save calendar`,e),this.reportFailure(`calendar.saveCalendarFailed`)}}handlePromptCancel(){this.promptOpen=!1}get orderedCalendars(){let e=this.settingsStore?.getState().calendarOrder;if(!e?.length)return this.calendars;let t=new Map(e.map((e,t)=>[e,t]));return this.calendars.slice().sort((n,r)=>(t.get(n.path)??e.length)-(t.get(r.path)??e.length))}async moveCalendar(e,t,n){let r=[...this.orderedCalendars],i=r.findIndex(e=>e.path===t.path),a=i+n;if(this.savingCalendarOrder||i<0||a<0||a>=r.length)return;let o=e.currentTarget.closest(`alps-popup`),s=o?.querySelector(`[slot="trigger"]`)?.shadowRoot?.querySelector(`button`),c=e.detail===0;o?.close(),[r[i],r[a]]=[r[a],r[i]];let l=r.map(e=>e.path);this.savingCalendarOrder=!0,this.calendarOrderAnnouncement=``;try{let{persisted:e}=await d.reorderCalendars(l);e&&(this.calendars=r),await this.settingsStore?.updateSettings({calendarOrder:e?[]:l}),this.calendarOrderAnnouncement=`${t.name}, ${a+1} / ${r.length}`,e&&this.fetchData()}catch{this.reportFailure(`calendar.saveCalendarFailed`)}finally{this.savingCalendarOrder=!1,await this.updateComplete,c&&s?.focus({preventScroll:!0})}}async toggleCalendarFreeBusy(e,t){if(!(t.includeInFreeBusy===void 0||t.readOnly||this.savingCalendarFreeBusy)){e.currentTarget.closest(`alps-popup`)?.close(),this.savingCalendarFreeBusy=!0;try{let{includeInFreeBusy:e}=await d.setCalendarFreeBusy(t.path,!t.includeInFreeBusy);this.calendars=this.calendars.map(n=>n.path===t.path?{...n,includeInFreeBusy:e}:n),this.fetchData()}catch{this.reportFailure(`calendar.saveCalendarFailed`)}finally{this.savingCalendarFreeBusy=!1}}}renderStorageScope(e,t){return T`
+            <li>
+                <bdi>${e}</bdi>
+                <dl>
+                    ${t.usedBytes===void 0?``:T`
+                        <div>
+                            <dt>${this.i18nStore?.t(`calendar.storage.used`)}</dt>
+                            <dd><bdi>${me(t.usedBytes,this.i18nStore)}</bdi></dd>
+                        </div>
+                    `}
+                    ${t.availableBytes===void 0?``:T`
+                        <div>
+                            <dt>${this.i18nStore?.t(`calendar.storage.available`)}</dt>
+                            <dd><bdi>${me(t.availableBytes,this.i18nStore)}</bdi></dd>
+                        </div>
+                    `}
+                </dl>
+            </li>
+        `}renderCalendarStorage(e){let t=e.flatMap(e=>e.quota?[this.renderStorageScope(e.name,e.quota)]:[]);return!this.calendarHomeQuota&&!t.length?``:T`
+            <details class="calendar-storage">
+                <summary>${this.i18nStore?.t(`calendar.storage.title`)}</summary>
+                <ul role="list">
+                    ${this.calendarHomeQuota?this.renderStorageScope(this.i18nStore?.t(`calendar.storage.home`)??``,this.calendarHomeQuota):``}
+                    ${t}
+                </ul>
+            </details>
+        `}get username(){return this.settingsStore?.getState().loginUsername||``}openSearchDates(){let e=this.searchDates??We();this.searchDateFields=[{id:`from`,label:this.i18nStore?.t(`calendar.startDate`),value:e.from,type:`date`,autofocus:!0},{id:`to`,label:this.i18nStore?.t(`calendar.endDate`),value:e.to,type:`date`,validate:(e,t)=>Q({from:t.from,to:t.to})?void 0:this.i18nStore?.t(`calendar.invalidSearchDates`)}]}applySearchDates(e){Q(e.detail)&&(this.searchDateFields=void 0,this.navigate(this.viewMode,this.currentDate,this.searchQuery,e.detail))}render(){let e=this.orderedCalendars,t=this.scopeChoice,n=t&&Ge[t.action],r=t?.action!==`respond`||!!t.event.canRespondOccurrence,i=t?.action===`delete`,a=this.eventToDelete?.seriesMaster,o=a??this.eventToDelete,c=o?.task?`tasks.deleteTask`:a?`calendar.deleteSeries`:`calendar.deleteEvent`,l=this.i18nStore?.t(`calendar.months.${this.currentDate.getMonth()}`),u=this.promptMode===`add`?`calendar.addCalendar`:this.promptMode===`rename`?`calendar.renameCalendar`:`calendar.${this.promptMode}`,d=this.currentDate.getFullYear(),f=this.viewMode===`agenda`&&!this.searchQuery?He(this.currentDate):void 0,te=Be.map(e=>({value:e,label:this.i18nStore?.t(`calendar.${e}`)})),ne=``;ne=this.searchQuery?this.i18nStore?.t(`calendar.searchResults`):f?new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(),{month:`short`,day:`numeric`,year:`numeric`}).formatRange(f.start,new Date(f.end-1)):this.viewMode===`year`?d.toString():this.viewMode===`day`?`${this.currentDate.getDate()} ${l}`:l;let p=this.events.filter(e=>this.isShown(e)&&(!f||Ue(e,f))),m=this.searchQuery?Q(this.searchDates??We()):void 0,h=this.settingsStore?.getState()?.defaultEventCalendar??``,g=this.i18nStore?.t(`calendar.defaultForNewEvents`);return T`
+            <app-header 
+                currentTab="calendar"
+                .username=${this.username}
+                .isMobile=${this.isMobile}
+                .searchQuery=${this.searchQuery}
+                @toggle-sidebar=${()=>this.mobileSidebarOpen=!this.mobileSidebarOpen}
+                @search-submit=${e=>{this.navigate(this.viewMode,this.currentDate,e.detail.value,this.searchDates)}}
+            ></app-header>
+            <div class="app-container ${this.sidebarCollapsed&&!this.isMobile?`collapsed`:``} ${this.isSidebarDragging?`dragging`:``}" style="${!this.sidebarCollapsed&&!this.isMobile?`--sidebar-width: ${this.sidebarWidth}px;`:``}">
+                <div class="layout">
+                    <alps-sidebar 
+                        class="${this.isMobile?`mobile-sidebar`:`desktop-sidebar`} ${this.mobileSidebarOpen?`open`:``}"
+                        .isMobile=${this.isMobile}
+                        .isOpen=${this.mobileSidebarOpen}
+                        .collapsed=${this.sidebarCollapsed&&!this.isMobile}
+                        .width=${this.sidebarWidth}
+                        @toggle-collapse=${()=>{let e=!this.sidebarCollapsed;this.sidebarCollapsed=e,this.settingsStore&&this.settingsStore.updateSettings({sidebarCollapsed:e})}}
+                        @sidebar-resize=${e=>{let t=e.detail.newWidth;t<Je?(this.sidebarCollapsed||(this.sidebarCollapsed=!0,this.settingsStore&&this.settingsStore.updateSettings({sidebarCollapsed:!0})),this.sidebarWidth=Ke):(this.sidebarCollapsed&&(this.sidebarCollapsed=!1,this.settingsStore&&this.settingsStore.updateSettings({sidebarCollapsed:!1})),this.sidebarWidth=Math.min(Math.max(t,180),qe))}}
+                        @drag-start=${()=>this.isSidebarDragging=!0}
+                        @drag-end=${()=>this.isSidebarDragging=!1}
+                        @close-sidebar=${()=>this.mobileSidebarOpen=!1}
+                    >
+                    <!-- Frame and content follow the strip state alps-sidebar
+                         provides: collapsed, they keep everything (the
+                         calendars, their menus, the mini-month), dimmed,
+                         inert and behind the main view. -->
+                    <alps-sidebar-frame class="sidebar-wrapper">
+                        <alps-toolbar class="sidebar-header">
+                            <alps-create-button 
+                                icon="calendarPlus" 
+                                ?disabled=${!this.canCreateEvent}
+                                @click=${()=>this.openCreateModal()}
+                            >${this.i18nStore?.t(`calendar.addEvent`)}</alps-create-button>
+                        </alps-toolbar>
+                        <alps-sidebar-content class="sidebar-content">
+                            <div class="sidebar-scroll-content">
+                                <div class="calendars-list">
+                                    <alps-sidebar-heading heading=${this.i18nStore?.t(`calendar.myCalendars`)??``}></alps-sidebar-heading>
+                                    <span class="calendar-order-status" role="status">${this.calendarOrderAnnouncement}</span>
+                                    ${pe(e,e=>e.path,(t,n)=>T`
+                                        <div class="calendar-item" @click=${()=>this.toggleCalendar(t.path)}>
+                                            <!-- The calendar's checkbox: one Tab stop, named by
+                                                 the calendar. Not the whole row, which also
+                                                 holds the calendar's menu. -->
+                                            <div class="calendar-control"
+                                                role="checkbox"
+                                                tabindex="0"
+                                                aria-label=${t.name}
+                                                aria-describedby=${fe(t.description?`calendar-description-${n}`:void 0)}
+                                                aria-checked=${this.hiddenCalendarPaths.has(t.path)?`false`:`true`}
+                                                @keydown=${e=>this.handleCheckboxKeyDown(e,()=>this.toggleCalendar(t.path))}
+                                            >
+                                                <div class="calendar-checkbox ${this.hiddenCalendarPaths.has(t.path)?``:`checked`}" style="--cal-color: ${t.color}; --cal-text: ${S(t.color)}">
+                                                    ${this.hiddenCalendarPaths.has(t.path)?``:P(`check`)}
+                                                </div>
+                                                <span>
+                                                    <bdi>${t.name}</bdi>
+                                                    ${t.description?T`
+                                                        <span id=${`calendar-description-${n}`} class="calendar-description" title=${t.description}><bdi>${t.description}</bdi></span>
+                                                    `:``}
+                                                </span>
+                                                ${t.readOnly?T`
+                                                    <span class="calendar-lock" role="img" aria-label=${this.i18nStore?.t(`calendar.readOnly`)} title=${this.i18nStore?.t(`calendar.readOnly`)}>
+                                                        ${P(`lock`)}
+                                                    </span>
+                                                `:``}
+                                            </div>
+
+                                            ${!t.readOnly&&t.path===h?T`
+                                                <span class="calendar-default" role="img" aria-label=${g} title=${g}>
+                                                    ${P(`starFourFill`)}
+                                                </span>
+                                            `:``}
+                                            <div class="calendar-actions ${this.activeKebabMenu===t.path?`popup-open`:``}" @click=${e=>e.stopPropagation()}>
+                                                <alps-popup 
+                                                    align="end" 
+                                                    position="bottom"
+                                                    @popup-open=${()=>{this.activeKebabMenu=t.path}}
+                                                    @popup-close=${()=>{this.activeKebabMenu===t.path&&(this.activeKebabMenu=null)}}
+                                                >
+                                                    <alps-icon-btn slot="trigger" class="kebab-btn" icon="dotsThreeCircleVertical" title=${this.i18nStore?.t(`general.moreOptions`)}></alps-icon-btn>
+                                                    ${t.readOnly?``:T`
+                                                        ${this.settingsStore?T`
+                                                            <button type="button" class="dropdown-item" @click=${e=>{e.currentTarget.closest(`alps-popup`)?.close(),this.settingsStore.updateSettings({defaultEventCalendar:t.path===h?``:t.path})}}>
+                                                                ${P(t.path===h?`starFour`:`starFourFill`)}
+                                                                <span class="item-text">${this.i18nStore?.t(t.path===h?`calendar.clearDefaultForNewEvents`:`calendar.setDefaultForNewEvents`)}</span>
+                                                            </button>
+                                                        `:``}
+                                                        <button class="dropdown-item" @click=${e=>{let n=e.target.closest(`alps-popup`);n&&n.close(),this.handleRenameCalendar(t)}}>
+                                                            ${P(`pen`)} <span class="item-text">${this.i18nStore?.t(`calendar.rename`)}</span>
+                                                        </button>
+                                                        <button class="dropdown-item" @click=${e=>{e.currentTarget.closest(`alps-popup`)?.close(),this.handleEditCalendarProperty(t,`description`)}}>
+                                                            ${P(`fileText`)} <span class="item-text">${this.i18nStore?.t(`calendar.description`)}</span>
+                                                        </button>
+                                                        <button type="button" class="dropdown-item" @click=${e=>{e.currentTarget.closest(`alps-popup`)?.close(),this.handleEditCalendarProperty(t,`color`)}}>
+                                                            ${P(`palette`)} <span class="item-text">${this.i18nStore?.t(`calendar.color`)}</span>
+                                                        </button>
+                                                        ${this.calendars.length>1&&!ee(t.path)?T`
+                                                            <button class="dropdown-item text-danger" @click=${e=>{let n=e.target.closest(`alps-popup`);n&&n.close(),this.handleDeleteCalendar(t)}}>
+                                                                ${P(`trash`)} <span class="item-text">${this.i18nStore?.t(`calendar.delete`)}</span>
+                                                            </button>
+                                                        `:``}
+                                                    `}
+                                                    <button type="button" class="dropdown-item" @click=${e=>{e.currentTarget.closest(`alps-popup`)?.close(),this.handleExportCalendar(t)}}>
+                                                        ${P(`downloadSimple`)} <span class="item-text">${this.i18nStore?.t(`calendar.exportCalendar`)}</span>
+                                                    </button>
+                                                    ${e.length>1?T`
+                                                        <button class="dropdown-item" ?disabled=${this.savingCalendarOrder||n===0}
+                                                            @click=${e=>this.moveCalendar(e,t,-1)}>
+                                                            ${P(`caretUp`)} <span class="item-text">${this.i18nStore?.t(`folderList.moveUp`)}</span>
+                                                        </button>
+                                                        <button class="dropdown-item" ?disabled=${this.savingCalendarOrder||n===e.length-1}
+                                                            @click=${e=>this.moveCalendar(e,t,1)}>
+                                                            ${P(`caretDown`)} <span class="item-text">${this.i18nStore?.t(`folderList.moveDown`)}</span>
+                                                        </button>
+                                                    `:``}
+                                                    ${t.includeInFreeBusy===void 0?``:T`
+                                                        <button class="dropdown-item" aria-pressed=${t.includeInFreeBusy}
+                                                            ?disabled=${this.savingCalendarFreeBusy||!!t.readOnly}
+                                                            @click=${e=>this.toggleCalendarFreeBusy(e,t)}>
+                                                            ${P(t.includeInFreeBusy?`check`:`minus`)}
+                                                            <span class="item-text">${this.i18nStore?.t(`calendar.includeInFreeBusy`)}</span>
+                                                        </button>
+                                                    `}
+                                                </alps-popup>
+                                            </div>
+                                        </div>
+                                    `)}
+                                    <div class="calendar-item tasks-toggle" @click=${this.toggleTasks}>
+                                        <div class="calendar-control"
+                                            role="checkbox"
+                                            tabindex="0"
+                                            aria-checked=${this.showTasks?`true`:`false`}
+                                            @keydown=${e=>this.handleCheckboxKeyDown(e,()=>this.toggleTasks())}
+                                        >
+                                            <div class="calendar-checkbox ${this.showTasks?`checked`:``}" style="--cal-color: var(--text-secondary, #4b5563)">
+                                                ${this.showTasks?P(`check`):``}
+                                            </div>
+                                            <span>${this.i18nStore?.t(`tasks.title`)}</span>
+                                        </div>
+                                    </div>
+                                    ${this.renderCalendarStorage(e)}
+                                </div>
+
+                                <alps-sidebar-calendar
+                                    .selectedDate=${this.currentDate}
+                                    .events=${p}
+                                    .weekStart=${this.getFirstDayOfWeek()}
+                                    @date-selected=${e=>this.handleDateSelected(e.detail.date)}
+                                ></alps-sidebar-calendar>
+                            </div>
+                        </alps-sidebar-content>
+                    </alps-sidebar-frame>
+                    <alps-icon-btn slot="footer-actions" icon="calendarPlus" title=${this.i18nStore?.t(`calendar.addCalendar`)} @click=${this.handleAddCalendar}></alps-icon-btn>
+                </alps-sidebar>
+
+                <div class="main-content">
+                    ${this.notConfigured?T`<alps-banner role="status">${this.i18nStore?.t(`calendar.notConfigured`)}</alps-banner>`:``}
+                    <div class="toolbar">
+                        <div class="toolbar-left">
+                            <h2>${ne} <span class="sub-title">${this.viewMode!==`year`&&!f?d:``}</span></h2>
+                        </div>
+                        ${this.isMobile?``:T`
+                        <div class="toolbar-center">
+                            <alps-toggle 
+                                label=${this.i18nStore?.t(`calendar.view`)}
+                                .options=${te}
+                                .value=${this.viewMode}
+                                @change=${e=>this.setViewMode(e.detail.value)}
+                            ></alps-toggle>
+                        </div>
+                        `}
+                        <div class="toolbar-right" style="display: flex; align-items: center; gap: 8px;">
+                            <alps-icon-btn icon="calendarBlank" title=${this.i18nStore?.t(`calendar.jumpToDate`)} @click=${this.openJumpDate}></alps-icon-btn>
+                            <alps-icon-btn 
+                                icon="arrowsClockwise" 
+                                title="${this.i18nStore?.t(`mailboxPage.refresh`)}" 
+                                ?spinning=${this.isSpinning}
+                                @animationiteration=${this.handleSpinIteration}
+                                @click=${this.fetchData}
+                            ></alps-icon-btn>
+                            <alps-nav-buttons 
+                                label="${this.i18nStore?.t(`calendar.today`)}"
+                                @previous=${()=>this.changeDate(-1)}
+                                @center=${()=>this.goToToday()}
+                                @next=${()=>this.changeDate(1)}
+                            ></alps-nav-buttons>
+                        </div>
+                    </div>
+
+                    ${m?T`
+                        <div class="search-dates">
+                            <alps-button @click=${this.openSearchDates}>${this.i18nStore?.t(`calendar.searchDates`)}</alps-button>
+                            <bdi>${new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(),{dateStyle:`medium`}).formatRange(m.start,m.last)}</bdi>
+                        </div>
+                    `:``}
+                    <div class="calendar-body" @complete-task=${e=>void this.completeTask(e.detail.task)} @respond-event=${e=>this.askRespondToEvent(e.detail.event,e.detail.status)}>
+                        ${this.searchQuery||f?T`
+                            <calendar-list-view
+                                .events=${p}
+                                .emptyLabel=${f?this.i18nStore?.t(`calendar.emptyAgenda`):void 0}
+                                @edit-event=${e=>this.openEditModal(e.detail.event)}
+                                @delete-event=${e=>this.askDeleteEvent(e.detail.event)}
+                            ></calendar-list-view>
+                        `:T`
+                            ${this.viewMode===`year`?T`
+                                <calendar-year-view 
+                                .year=${d}
+                                .events=${p}
+                                .weekStart=${this.getFirstDayOfWeek()}
+                                @date-selected=${e=>this.handleDateSelected(e.detail.date)}
+                            ></calendar-year-view>
+                        `:``}
+                        ${this.viewMode===`month`?T`
+                            <calendar-month-view 
+                                .date=${this.currentDate} 
+                                .events=${p}
+                                .weekStart=${this.getFirstDayOfWeek()}
+                                @create-event=${e=>this.openCreateModal(e.detail.date,e.detail.allDay)}
+                                @show-day-events=${e=>this.navigate(`agenda`,e.detail.date)}
+                                @edit-event=${e=>this.openEditModal(e.detail.event)}
+                                @delete-event=${e=>this.askDeleteEvent(e.detail.event)}
+                            ></calendar-month-view>
+                        `:``}
+                        ${this.viewMode===`week`?T`
+                            <calendar-week-view 
+                                .date=${this.currentDate} 
+                                .events=${p}
+                                .weekStart=${this.getFirstDayOfWeek()}
+                                @create-event=${e=>this.openCreateModal(e.detail.date,e.detail.allDay)}
+                                @edit-event=${e=>this.openEditModal(e.detail.event)}
+                                @delete-event=${e=>this.askDeleteEvent(e.detail.event)}
+                            ></calendar-week-view>
+                        `:``}
+                            ${this.viewMode===`day`?T`
+                                <calendar-day-view 
+                                    .date=${this.currentDate} 
+                                    .events=${p}
+                                    @create-event=${e=>this.openCreateModal(e.detail.date,e.detail.allDay)}
+                                    @edit-event=${e=>this.openEditModal(e.detail.event)}
+                                    @delete-event=${e=>this.askDeleteEvent(e.detail.event)}
+                                ></calendar-day-view>
+                            `:``}
+                        `}
+                    </div>
+                    ${this.isMobile?T`
+                        <div class="mobile-bottom-header">
+                            <div class="mobile-bottom-actions">
+                                <alps-toggle 
+                                    full-width
+                                    label=${this.i18nStore?.t(`calendar.view`)}
+                                    .options=${te}
+                                    .value=${this.viewMode}
+                                    @change=${e=>this.setViewMode(e.detail.value)}
+                                ></alps-toggle>
+                            </div>
+                        </div>
+                    `:``}
+                </div>
+            </div>
+
+            <task-modal
+                .open=${this.taskModalOpen}
+                .task=${this.editingTask}
+                .scheduling=${this.scheduling}
+                @close=${this.closeTaskModal}
+                @saved=${()=>{this.closeTaskModal(),this.fetchData()}}
+                @conflict=${this.fetchData}
+                @delete=${e=>{this.closeTaskModal(),this.eventToDelete={...e.detail.task,task:e.detail.task}}}
+            ></task-modal>
+
+            <calendar-event-modal
+                .open=${this.modalOpen}
+                .event=${this.editingOccurrence?this.selectedEvent:this.selectedEvent?.seriesMaster??this.selectedEvent}
+                .editingSeries=${!this.editingOccurrence&&!!this.selectedEvent?.seriesMaster}
+                .editingOccurrence=${this.editingOccurrence}
+                .initialDate=${this.initialDate}
+                .initialAllDay=${this.initialAllDay}
+                .calendars=${this.calendars}
+                .defaultEventCalendar=${h}
+                .scheduling=${this.scheduling}
+                @close=${this.handleModalClose}
+                @saved=${this.handleModalSaved}
+                @conflict=${this.fetchData}
+            ></calendar-event-modal>
+
+            ${n?T`
+                <ui-confirm
+                    .heading=${this.i18nStore?.t(n.heading)??``}
+                    .message=${r?this.i18nStore?.t(`calendar.chooseOccurrenceScope`)??``:``}
+                    .confirmText=${this.i18nStore?.t(r?n.occurrence:n.series)??``}
+                    .secondaryText=${r?this.i18nStore?.t(n.series):void 0}
+                    .isDanger=${i}
+                    @confirm=${()=>this.chooseScope(r)}
+                    @secondary=${()=>this.chooseScope(!1)}
+                    @cancel=${()=>this.scopeChoice=void 0}
+                ></ui-confirm>
+            `:``}
+
+            ${this.jumpDateFields?T`
+                <ui-prompt
+                    .heading=${this.i18nStore?.t(`calendar.jumpToDate`)}
+                    .confirmText=${this.i18nStore?.t(`calendar.jumpToDate`)}
+                    .fields=${this.jumpDateFields}
+                    @submit=${this.submitJumpDate}
+                    @cancel=${()=>this.jumpDateFields=void 0}
+                ></ui-prompt>
+            `:``}
+
+            ${this.searchDateFields?T`
+                <ui-prompt
+                    .heading=${this.i18nStore?.t(`calendar.searchDates`)}
+                    .confirmText=${this.i18nStore?.t(`calendar.applySearchDates`)}
+                    .fields=${this.searchDateFields}
+                    @submit=${this.applySearchDates}
+                    @cancel=${()=>this.searchDateFields=void 0}
+                ></ui-prompt>
+            `:``}
+
+            ${this.promptOpen?T`
+                <ui-prompt 
+                    heading=${this.i18nStore?.t(u)}
+                    .fields=${this.promptFields}
+                    .busy=${this.promptBusy}
+                    .errors=${this.promptErrors}
+                    @submit=${this.handlePromptSubmit} 
+                    @cancel=${this.handlePromptCancel}
+                ></ui-prompt>
+            `:``}
+
+            ${this.calendarToDelete?T`
+                <ui-confirm
+                    heading="${this.i18nStore?.t(`calendar.deleteCalendar`)}"
+                    .message=${this.i18nStore?.t(`calendar.deleteCalendarConfirm`,{name:this.calendarToDelete.name})??``}
+                    confirmText="${this.i18nStore?.t(`calendar.delete`)}"
+                    isDanger
+                    @confirm=${this._executeDeleteCalendar}
+                    @cancel=${()=>this.calendarToDelete=null}
+                ></ui-confirm>
+            `:``}
+
+            ${o&&(o.task?s(o.task,this.scheduling):le(o,this.scheduling))?T`
+                <ui-confirm
+                    class="delete-meeting"
+                    heading="${this.i18nStore?.t(c)}"
+                    message="${this.i18nStore?.t(o.task?o.task.role===`organizer`?`tasks.deleteTellAssignees`:`tasks.deleteTellAssigner`:o.role===`organizer`?`invitations.deleteTellGuests`:`invitations.deleteTellOrganizer`)}"
+                    confirmText="${this.i18nStore?.t(`invitations.deleteAndTell`)}"
+                    secondaryText="${this.i18nStore?.t(`invitations.deleteOnly`)}"
+                    isDanger
+                    @confirm=${()=>this._executeDeleteEvent(!0)}
+                    @secondary=${()=>this._executeDeleteEvent(!1)}
+                    @cancel=${()=>this.eventToDelete=null}
+                ></ui-confirm>
+            `:o?T`
+                <ui-confirm
+                    heading="${this.i18nStore?.t(c)}"
+                    .message=${this.i18nStore?.t(o.task?`tasks.deleteTaskConfirm`:a?`calendar.deleteSeriesConfirm`:`calendar.deleteEventConfirm`)??``}
+                    confirmText="${this.i18nStore?.t(`calendar.delete`)}"
+                    isDanger
+                    @confirm=${()=>this._executeDeleteEvent()}
+                    @cancel=${()=>this.eventToDelete=null}
+                ></ui-confirm>
+            `:``}
+        `}};N([O({context:j})],$.prototype,`i18nStore`,void 0),N([O({context:ye})],$.prototype,`settingsStore`,void 0),N([k()],$.prototype,`calendars`,void 0),N([k()],$.prototype,`calendarHomeQuota`,void 0),N([k()],$.prototype,`savingCalendarOrder`,void 0),N([k()],$.prototype,`savingCalendarFreeBusy`,void 0),N([k()],$.prototype,`calendarOrderAnnouncement`,void 0),N([k()],$.prototype,`events`,void 0),N([k()],$.prototype,`currentDate`,void 0),N([k()],$.prototype,`viewMode`,void 0),N([k()],$.prototype,`loading`,void 0),N([k()],$.prototype,`isSpinning`,void 0),N([k()],$.prototype,`modalOpen`,void 0),N([k()],$.prototype,`selectedEvent`,void 0),N([k()],$.prototype,`editingOccurrence`,void 0),N([k()],$.prototype,`scopeChoice`,void 0),N([k()],$.prototype,`initialDate`,void 0),N([k()],$.prototype,`initialAllDay`,void 0),N([k()],$.prototype,`hiddenCalendarPaths`,void 0),N([k()],$.prototype,`showTasks`,void 0),N([k()],$.prototype,`taskModalOpen`,void 0),N([k()],$.prototype,`editingTask`,void 0),N([k()],$.prototype,`searchQuery`,void 0),N([k()],$.prototype,`searchDates`,void 0),N([k()],$.prototype,`searchDateFields`,void 0),N([k()],$.prototype,`sidebarWidth`,void 0),N([k()],$.prototype,`sidebarCollapsed`,void 0),N([k()],$.prototype,`isMobile`,void 0),N([k()],$.prototype,`mobileSidebarOpen`,void 0),N([k()],$.prototype,`promptOpen`,void 0),N([k()],$.prototype,`jumpDateFields`,void 0),N([k()],$.prototype,`promptFields`,void 0),N([k()],$.prototype,`promptBusy`,void 0),N([k()],$.prototype,`promptErrors`,void 0),N([k()],$.prototype,`promptMode`,void 0),N([k()],$.prototype,`promptTarget`,void 0),N([k()],$.prototype,`calendarToDelete`,void 0),N([k()],$.prototype,`eventToDelete`,void 0),N([k()],$.prototype,`scheduling`,void 0),N([k()],$.prototype,`activeKebabMenu`,void 0),N([k()],$.prototype,`isSidebarDragging`,void 0),N([k()],$.prototype,`notConfigured`,void 0),$=N([D(`calendar-page`)],$);export{$ as CalendarPage};

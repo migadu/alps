@@ -133,6 +133,8 @@ export default {
         deleteSeriesConfirm: 'Да ли желите да обришете сва понављања овог догађаја?',
         editOccurrence: 'Измени ово понављање',
         deleteOccurrence: 'Обриши ово понављање',
+        answerOccurrence: 'Одговори за овај термин',
+        answerSeries: 'Одговори за целу серију',
         chooseOccurrenceScope: 'Изаберите на која понављања се односи ова радња.',
         newEvent: 'Нови догађај',
         summary: 'Сажетак',

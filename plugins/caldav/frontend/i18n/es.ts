@@ -133,6 +133,8 @@ export default {
         deleteSeriesConfirm: '¿Quieres eliminar todas las repeticiones de este evento?',
         editOccurrence: 'Editar esta ocurrencia',
         deleteOccurrence: 'Eliminar esta ocurrencia',
+        answerOccurrence: 'Responder a esta ocurrencia',
+        answerSeries: 'Responder a toda la serie',
         chooseOccurrenceScope: 'Elige a qué ocurrencias se aplica esta acción.',
         newEvent: 'Nuevo evento',
         summary: 'Resumen',

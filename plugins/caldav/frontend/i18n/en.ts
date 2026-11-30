@@ -133,6 +133,8 @@ export default {
         deleteSeriesConfirm: 'Delete every occurrence of this recurring event?',
         editOccurrence: 'Edit this occurrence',
         deleteOccurrence: 'Delete this occurrence',
+        answerOccurrence: 'Answer this occurrence',
+        answerSeries: 'Answer entire series',
         chooseOccurrenceScope: 'Choose which occurrences this action applies to.',
         newEvent: 'New Event',
         summary: 'Summary',

@@ -133,6 +133,8 @@ export default {
         deleteSeriesConfirm: 'Möchten Sie alle Termine dieser Serie löschen?',
         editOccurrence: 'Diesen Termin bearbeiten',
         deleteOccurrence: 'Diesen Termin löschen',
+        answerOccurrence: 'Auf diesen Termin antworten',
+        answerSeries: 'Auf die gesamte Serie antworten',
         chooseOccurrenceScope: 'Für welche Termine der Serie soll die Aktion gelten?',
         newEvent: 'Neues Ereignis',
         summary: 'Zusammenfassung',

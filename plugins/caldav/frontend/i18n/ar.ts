@@ -183,6 +183,8 @@ export default {
     deleteSeriesConfirm: 'هل تريد حذف كل مرات تكرار هذا الحدث؟',
     editOccurrence: 'تعديل هذا التكرار',
     deleteOccurrence: 'حذف هذا التكرار',
+    answerOccurrence: 'الرد على هذا الموعد فقط',
+    answerSeries: 'الرد على السلسلة بأكملها',
     chooseOccurrenceScope: 'اختر مرات التكرار التي تريد تطبيق هذا الإجراء عليها.',
     newEvent: 'حدث جديد',
     summary: 'الملخص',

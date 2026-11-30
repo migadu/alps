@@ -262,11 +262,7 @@ export class CalendarEventPreview extends LitElement {
         }, 10);
     }
 
-    /**
-     * Whether an invitation can still be answered: not once the event is over,
-     * nor from an occurrence already past, since an answer is for the whole
-     * series and belongs with one still to come.
-     */
+    /** An invitation can be answered from an occurrence still to come. */
     private answerable(e: EventData): boolean {
         return !e.readOnly && !e.ended && new Date(e.end) > new Date();
     }

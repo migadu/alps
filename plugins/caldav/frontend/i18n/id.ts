@@ -183,6 +183,8 @@ export default {
     deleteSeriesConfirm: 'Hapus semua pengulangan acara ini?',
     editOccurrence: 'Edit pengulangan ini',
     deleteOccurrence: 'Hapus pengulangan ini',
+    answerOccurrence: 'Tanggapi kejadian ini',
+    answerSeries: 'Tanggapi seluruh rangkaian',
     chooseOccurrenceScope: 'Pilih pengulangan yang akan dikenai tindakan ini.',
     newEvent: 'Acara Baru',
     summary: 'Ringkasan',

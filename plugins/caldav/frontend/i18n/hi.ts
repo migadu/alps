@@ -183,6 +183,8 @@ export default {
     deleteSeriesConfirm: 'क्या आप इस दोहराए जाने वाले इवेंट के सभी आयोजन हटाना चाहते हैं?',
     editOccurrence: 'इवेंट की यह आवृत्ति बदलें',
     deleteOccurrence: 'इवेंट की यह आवृत्ति हटाएँ',
+    answerOccurrence: 'इस घटना का जवाब दें',
+    answerSeries: 'पूरी शृंखला का जवाब दें',
     chooseOccurrenceScope: 'चुनें कि यह कार्रवाई इवेंट की किन आवृत्तियों पर लागू होगी।',
     newEvent: 'नया इवेंट',
     summary: 'सारांश',

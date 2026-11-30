@@ -17,19 +17,16 @@ import (
 
 var errOccurrenceUnsupported = alps.NewHTTPError(http.StatusConflict, "this series does not support editing individual occurrences")
 
-// personalSeries returns a master ALPS can write one occurrence of. Meetings
-// need instance-specific scheduling messages. Range overrides can apply to
-// many instances, and a floating time has no instant in the listing's zone.
-func personalSeries(cal *ical.Calendar) *ical.Component {
+// occurrenceSeries returns a master that can identify individual writable
+// occurrences. Range overrides can apply to multiple instances, and a floating
+// time has no instant in the listing's zone.
+func occurrenceSeries(cal *ical.Calendar) *ical.Component {
 	master := itip.Master(cal)
 	if master == nil || master.Name != ical.CompEvent ||
 		master.Props.Get(ical.PropRecurrenceID) != nil || !isRecurringEvent(cal, master) {
 		return nil
 	}
 	for _, item := range cal.Events() {
-		if item.Props.Get(ical.PropOrganizer) != nil || len(item.Props[ical.PropAttendee]) != 0 {
-			return nil
-		}
 		id := item.Props.Get(ical.PropRecurrenceID)
 		if id != nil && id.Params.Get(ical.ParamRange) != "" {
 			return nil
@@ -52,7 +49,20 @@ func personalSeries(cal *ical.Calendar) *ical.Component {
 	return master
 }
 
-func selectOccurrence(ctx context.Context, co *caldav.CalendarObject, version, key string) (*ical.Component, eventOccurrence, *ical.Prop, error) {
+// Organizer changes to meetings need instance-specific scheduling messages.
+func personalSeries(cal *ical.Calendar) *ical.Component {
+	if cal == nil {
+		return nil
+	}
+	for _, item := range cal.Events() {
+		if item.Props.Get(ical.PropOrganizer) != nil || len(item.Props[ical.PropAttendee]) != 0 {
+			return nil
+		}
+	}
+	return occurrenceSeries(cal)
+}
+
+func selectOccurrence(ctx context.Context, co *caldav.CalendarObject, master *ical.Component, version, key string) (*ical.Component, eventOccurrence, *ical.Prop, error) {
 	var none eventOccurrence
 	if version == "" {
 		return nil, none, nil, alps.NewHTTPError(http.StatusBadRequest, "an occurrence write needs the series version")
@@ -60,8 +70,15 @@ func selectOccurrence(ctx context.Context, co *caldav.CalendarObject, version, k
 	if !davsave.Same(version, co.ETag) {
 		return nil, none, nil, errChangedElsewhere
 	}
-	master := personalSeries(co.Data)
-	if master == nil || !davsave.Strong(co.ETag) {
+	if !davsave.Strong(co.ETag) {
+		return nil, none, nil, errOccurrenceUnsupported
+	}
+	return findOccurrence(ctx, co.Data, master, key)
+}
+
+func findOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Component, key string) (*ical.Component, eventOccurrence, *ical.Prop, error) {
+	var none eventOccurrence
+	if master == nil {
 		return nil, none, nil, errOccurrenceUnsupported
 	}
 	event := ical.Event{Component: master}
@@ -77,7 +94,7 @@ func selectOccurrence(ctx context.Context, co *caldav.CalendarObject, version, k
 
 	// A detached occurrence can have moved completely outside the window
 	// around its original start. Look for that identity before expanding.
-	overrides, err := eventOverrides(co.Data, allDay)
+	overrides, err := eventOverrides(cal, allDay)
 	if err != nil {
 		return nil, none, nil, errOccurrenceUnsupported
 	}
@@ -91,7 +108,7 @@ func selectOccurrence(ctx context.Context, co *caldav.CalendarObject, version, k
 		}
 	}
 	if selected.item == nil {
-		listed, err := occurrences(ctx, co.Data, master, slot, slot.Add(time.Second))
+		listed, err := occurrences(ctx, cal, master, slot, slot.Add(time.Second))
 		if err != nil {
 			return nil, none, nil, errOccurrenceUnsupported
 		}
@@ -105,7 +122,7 @@ func selectOccurrence(ctx context.Context, co *caldav.CalendarObject, version, k
 	if selected.item == nil {
 		return nil, none, nil, errGone
 	}
-	id, err := recurrenceProperty(co.Data, master.Props.Get(ical.PropDateTimeStart), slot)
+	id, err := recurrenceProperty(cal, master.Props.Get(ical.PropDateTimeStart), slot)
 	return master, selected, id, err
 }
 
@@ -136,6 +153,17 @@ func recurrenceProperty(cal *ical.Calendar, start *ical.Prop, slot time.Time) (*
 	return id, nil
 }
 
+// detachedOccurrence copies the properties of one generated slot without the
+// properties that define the recurrence set. Its caller supplies the dates.
+func detachedOccurrence(master *ical.Component, id *ical.Prop) *ical.Component {
+	item := itip.CloneComponent(master)
+	item.Props.Del(ical.PropRecurrenceRule)
+	item.Props.Del(ical.PropRecurrenceDates)
+	item.Props.Del(ical.PropExceptionDates)
+	item.Props.Set(id)
+	return item
+}
+
 func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, co *caldav.CalendarObject, req eventRequest) error {
 	if len(req.Attendees) != 0 || req.RRule != "" || req.RepeatDraft != nil {
 		return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change the guests or repeat rule")
@@ -144,17 +172,13 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 	if err != nil {
 		return err
 	}
-	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, req.ETag, req.RecurrenceID)
+	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, personalSeries(co.Data), req.ETag, req.RecurrenceID)
 	if err != nil {
 		return err
 	}
 	event := ical.Event{Component: selected.item}
 	if selected.item == master {
-		event.Component = itip.CloneComponent(master)
-		event.Props.Del(ical.PropRecurrenceRule)
-		event.Props.Del(ical.PropRecurrenceDates)
-		event.Props.Del(ical.PropExceptionDates)
-		event.Props.Set(id)
+		event.Component = detachedOccurrence(master, id)
 		if !req.edits("time") {
 			// The first override takes the selected occurrence's times. Its
 			// copy of the master still starts at the series' first slot.
@@ -186,7 +210,7 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 	if co.ReadOnly {
 		return errCalendarReadOnly
 	}
-	master, selected, exclusion, err := selectOccurrence(ctx.Request.Context(), co, version, key)
+	master, selected, exclusion, err := selectOccurrence(ctx.Request.Context(), co, personalSeries(co.Data), version, key)
 	if err != nil {
 		return err
 	}

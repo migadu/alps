@@ -183,6 +183,8 @@ export default {
     deleteSeriesConfirm: '이 반복 일정의 모든 회차를 삭제할까요?',
     editOccurrence: '이 회차 편집',
     deleteOccurrence: '이 회차 삭제',
+    answerOccurrence: '이 일정에 응답',
+    answerSeries: '전체 반복 일정에 응답',
     chooseOccurrenceScope: '이 작업을 적용할 회차를 선택하세요.',
     newEvent: '새 일정',
     summary: '요약',

@@ -133,6 +133,8 @@ export default {
         deleteSeriesConfirm: 'Vil du slette alle forekomster af denne tilbagevendende begivenhed?',
         editOccurrence: 'Rediger denne forekomst',
         deleteOccurrence: 'Slet denne forekomst',
+        answerOccurrence: 'Svar på denne forekomst',
+        answerSeries: 'Svar på hele serien',
         chooseOccurrenceScope: 'Vælg, hvilke forekomster handlingen skal gælde for.',
         newEvent: 'Ny begivenhed',
         summary: 'Resumé',

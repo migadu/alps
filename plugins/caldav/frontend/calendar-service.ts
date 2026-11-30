@@ -77,6 +77,8 @@ export interface EventData {
     recurrenceId?: string;
     /** Whether the server can change this occurrence independently. */
     canEditOccurrence?: boolean;
+    /** Whether the attendee can answer this occurrence independently. */
+    canRespondOccurrence?: boolean;
     /** The master read with this occurrence. The editor opens the series. */
     seriesMaster?: EventData;
     /** Editable display alarms and whether the event also holds another kind. */
@@ -128,7 +130,7 @@ export interface SavedEvent {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'canRespondOccurrence' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone'> & {
     repeatDraft?: RepeatRule;
     /** New timed series send local start/end fields in this named zone. */
     timeZone?: string;
@@ -452,12 +454,12 @@ class CalendarService {
     }
 
     /** Answers, from the calendar, an invitation it holds; the server mails the organizer unless the calendar server does. */
-    async respondToEvent(event: Pick<EventData, 'path' | 'etag' | 'task'>, status: string, lang?: string): Promise<SavedInvitation> {
+    async respondToEvent(event: Pick<EventData, 'path' | 'etag' | 'task'>, status: string, lang?: string, recurrenceId?: string): Promise<SavedInvitation> {
         const kind = event.task ? 'tasks' : 'events';
         const response = await fetchWithTimeout(`/calendar/${kind}/${encodePathParam(event.path)}/respond`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status, etag: event.etag, lang }),
+            body: JSON.stringify({ status, etag: event.etag, lang, recurrenceId }),
         });
         if (!response.ok) {
             throw new HttpStatusError(response.status, 'Failed to answer the invitation');
