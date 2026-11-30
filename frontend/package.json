@@ -33,6 +33,7 @@
     "lit": "^3.3.3",
     "openpgp": "^6.3.2",
     "postal-mime": "^4.2.1",
+    "temporal-polyfill": "1.0.9",
     "unicode-emoji-picker": "^2.0.1"
   },
   "devDependencies": {

@@ -165,6 +165,8 @@ export default {
         confidential: 'سري',
     },
     defaultEventDuration: 'المدة الافتراضية للحدث',
+    displayZone: 'المنطقة الزمنية لعرض التقويم',
+    browserZone: 'استخدام المنطقة الزمنية للمتصفح',
     defaultView: 'عرض التقويم الافتراضي',
     reminders: {
         title: 'التذكيرات',

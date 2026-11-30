@@ -112,6 +112,8 @@ export default {
             confidential: 'Confidencial',
         },
         defaultEventDuration: 'Duración predeterminada de los eventos',
+        displayZone: 'Zona horaria de la vista del calendario',
+        browserZone: 'Usar la zona horaria del navegador',
         defaultView: 'Vista predeterminada del calendario',
         reminders: {
             title: 'Recordatorios',

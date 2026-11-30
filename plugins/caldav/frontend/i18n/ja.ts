@@ -160,6 +160,8 @@ export default {
         confidential: '機密',
     },
     defaultEventDuration: '予定の既定の長さ',
+    displayZone: 'カレンダーの表示タイムゾーン',
+    browserZone: 'ブラウザーのタイムゾーンを使用',
     defaultView: 'カレンダーの既定の表示',
     reminders: {
         title: 'リマインダー',

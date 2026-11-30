@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
-import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarEventDuration, settingsContext, SettingsStore } from '../store/settings-store';
+import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, calendarEventDuration, settingsContext, SettingsStore } from '../store/settings-store';
 import type { UnsavedChanges } from './settings-window';
 import type { AlpsInput } from './alps-input';
 import type { AlpsSelect } from './alps-select';
@@ -493,6 +493,12 @@ export class CalDAVSettings extends DavConnectionSettings {
   render() {
     const label = this.i18nStore?.t('calendar.defaultEventDuration');
     const viewLabel = this.i18nStore?.t('calendar.defaultView');
+    const zoneLabel = this.i18nStore?.t('calendar.displayZone');
+    const zone = calendarDisplayZone(this.settingsStore?.getState().calendarDisplayZone);
+    const browser = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const knownZones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+    const zones = [...new Set(['UTC', browser, zone, ...knownZones].filter(Boolean))].sort();
+
     const minutes = calendarEventDuration(this.settingsStore?.getState().calendarEventDuration);
     const choices = [...new Set([15, 30, 45, 60, 90, 120, minutes])].sort((a, b) => a - b);
     const format = new Intl.NumberFormat(this.i18nStore?.getIntlLanguage?.(), {
@@ -505,6 +511,14 @@ export class CalDAVSettings extends DavConnectionSettings {
           .options=${CALENDAR_VIEW_CHOICES.map(value => ({ value, label: this.i18nStore?.t(`calendar.${value}`) }))}
           @change=${(event: Event) => void this.settingsStore?.updateSettings({
             calendarDefaultView: calendarDefaultView((event.currentTarget as AlpsSelect).value),
+          })}
+        ></alps-select>
+      </alps-setting-group>
+      <alps-setting-group label=${zoneLabel}>
+        <alps-select label=${zoneLabel} .value=${zone}
+          .options=${[{ value: '', label: this.i18nStore?.t('calendar.browserZone') }, ...zones.map(value => ({ value, label: value }))]}
+          @change=${(event: Event) => void this.settingsStore?.updateSettings({
+            calendarDisplayZone: calendarDisplayZone((event.currentTarget as AlpsSelect).value),
           })}
         ></alps-select>
       </alps-setting-group>

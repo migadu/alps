@@ -161,6 +161,8 @@ export default {
         confidential: 'गोपनीय',
     },
     defaultEventDuration: 'इवेंट की डिफ़ॉल्ट अवधि',
+    displayZone: 'कैलेंडर दिखाने का समय क्षेत्र',
+    browserZone: 'ब्राउज़र का समय क्षेत्र इस्तेमाल करें',
     defaultView: 'कैलेंडर का डिफ़ॉल्ट दृश्य',
     reminders: {
         title: 'रिमाइंडर',

@@ -111,6 +111,8 @@ export default {
             confidential: 'Confidential',
         },
         defaultEventDuration: 'Default event duration',
+        displayZone: 'Calendar display time zone',
+        browserZone: 'Use browser time zone',
         defaultView: 'Default calendar view',
         reminders: {
             title: 'Reminders',

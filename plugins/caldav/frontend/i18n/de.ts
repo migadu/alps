@@ -111,6 +111,8 @@ export default {
             confidential: 'Vertraulich',
         },
         defaultEventDuration: 'Standarddauer für Termine',
+        displayZone: 'Zeitzone für die Kalenderanzeige',
+        browserZone: 'Zeitzone des Browsers verwenden',
         defaultView: 'Standardansicht des Kalenders',
         reminders: {
             title: 'Erinnerungen',

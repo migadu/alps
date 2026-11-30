@@ -110,6 +110,8 @@ export default {
             confidential: '机密',
         },
         defaultEventDuration: '默认日程时长',
+        displayZone: '日历显示时区',
+        browserZone: '使用浏览器时区',
         defaultView: '默认日历视图',
         reminders: {
             title: '提醒',

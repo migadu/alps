@@ -112,6 +112,8 @@ export default {
             confidential: 'Confidentiel',
         },
         defaultEventDuration: 'Durée par défaut des événements',
+        displayZone: 'Fuseau horaire d’affichage du calendrier',
+        browserZone: 'Utiliser le fuseau horaire du navigateur',
         defaultView: 'Vue par défaut du calendrier',
         reminders: {
             title: 'Rappels',

@@ -1,9 +1,10 @@
+import { browserCalendarZone, calendarZoneContext, nextCalendarDay, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { renderIcon } from '../../../frontend/src/utils/ui';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
-import { isAllDayEvent, textOnCalendarColor } from './calendar-service';
+import { calendarRangeFilter, isAllDayEvent, textOnCalendarColor } from './calendar-service';
 import '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/alps-icon-btn';
 import './calendar-event-preview';
@@ -14,18 +15,18 @@ import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
-function timedEventBounds(event: EventData, dayStart: Date, dayEnd: Date) {
-    const start = new Date(event.start);
-    const end = new Date(event.end);
+function timedEventBounds(event: EventData, dayStart: Date, dayEnd: Date, zone: CalendarZone) {
+    const start = zone.parseEventTime(event.start, event.floating);
+    const end = zone.parseEventTime(event.end, event.floating);
     const renderStart = start < dayStart ? dayStart : start;
     const renderEnd = end > dayEnd ? dayEnd : end;
     const endOfGrid = 24 * 48;
 
     // Both ends follow the wall clock on the grid, including a skipped hour.
     // An event continuing from another day reaches the corresponding edge.
-    const y = (date: Date) => (date.getHours() + date.getMinutes() / 60) * 48;
+    const y = (date: Date) => zone.minutes(date) / 60 * 48;
     const top = start <= dayStart ? 0 : y(renderStart);
-    const bottom = end > dayEnd ? endOfGrid : y(renderEnd);
+    const bottom = end >= dayEnd ? endOfGrid : y(renderEnd);
     // An event can end at an earlier wall time inside an hour that repeats.
     const height = bottom <= top && renderEnd > renderStart
         ? (renderEnd.getTime() - renderStart.getTime()) / 3_600_000 * 48
@@ -33,12 +34,12 @@ function timedEventBounds(event: EventData, dayStart: Date, dayEnd: Date) {
     return { event, start, end, top, height: Math.min(Math.max(height, 20), endOfGrid - top) };
 }
 
-function layoutTimedEvents(events: EventData[], dayStart: Date, dayEnd: Date) {
+function layoutTimedEvents(events: EventData[], dayStart: Date, dayEnd: Date, zone: CalendarZone) {
     type PositionedEvent = ReturnType<typeof timedEventBounds> & { column: number };
     type Group = { bottom: number; columnEnds: number[]; events: PositionedEvent[] };
     const groups: Group[] = [];
     let group: Group | undefined;
-    const bounds = events.map(event => timedEventBounds(event, dayStart, dayEnd))
+    const bounds = events.map(event => timedEventBounds(event, dayStart, dayEnd, zone))
         .sort((a, b) => a.top - b.top || b.height - a.height);
 
     for (const event of bounds) {
@@ -63,6 +64,9 @@ function layoutTimedEvents(events: EventData[], dayStart: Date, dayEnd: Date) {
 @customElement('calendar-time-grid')
 export class CalendarTimeGrid extends LitElement {
     private clock = new TimeFormatController(this);
+
+    @consume({ context: calendarZoneContext, subscribe: true })
+    @state() private displayZone = browserCalendarZone;
 
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
@@ -423,32 +427,8 @@ export class CalendarTimeGrid extends LitElement {
     `];
 
     private getEventsForDate(date: Date, includeAllDay: boolean) {
-        if (!this.events) return [];
-        return this.events.filter(e => {
-            const isAllDay = isAllDayEvent(e);
-            if (includeAllDay !== isAllDay) return false;
-
-            const dayStart = new Date(date);
-            dayStart.setHours(0,0,0,0);
-            const dayEnd = new Date(date);
-            dayEnd.setHours(23,59,59,999);
-            
-            if (isAllDay) {
-                const startStr = e.start.split('T')[0];
-                const endStr = e.end.split('T')[0];
-                const startD = new Date(startStr + 'T00:00:00');
-                const endD = new Date(endStr + 'T00:00:00');
-                return startD <= dayStart && endD > dayStart;
-            } else {
-                const start = new Date(e.start);
-                const end = new Date(e.end);
-
-                if (end.getTime() === dayStart.getTime() && start.getTime() < end.getTime()) {
-                    return false;
-                }
-                return start <= dayEnd && end >= dayStart;
-            }
-        });
+        const overlaps = calendarRangeFilter(date, nextCalendarDay(date), this.displayZone);
+        return this.events?.filter(event => isAllDayEvent(event) === includeAllDay && overlaps(event)) ?? [];
     }
 
     private handleColumnClick(e: MouseEvent, date: Date) {
@@ -459,8 +439,7 @@ export class CalendarTimeGrid extends LitElement {
     }
 
     private createTimedEvent(date: Date, hour: number) {
-        const newDate = new Date(date);
-        newDate.setHours(hour, 0, 0, 0);
+        const newDate = this.displayZone.atTime(date, Math.max(0, Math.min(23, hour)), 0);
 
         this.dispatchEvent(new CustomEvent('create-event', {
             // The intent is stated rather than left to the editor, which read any
@@ -534,13 +513,15 @@ export class CalendarTimeGrid extends LitElement {
         const hours = Array.from({length: 24}, (_, i) => i);
         const locale = this.i18nStore?.getIntlLanguage?.();
         const fullDate = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
-        const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 });
+        const timeOptions: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 };
+        const clock = new Intl.DateTimeFormat(locale, { ...timeOptions, timeZone: this.displayZone.name });
+        const axisClock = new Intl.DateTimeFormat(locale, { ...timeOptions, timeZone: 'UTC' });
         const dateLabels = this.days.map(date => fullDate.format(date));
-        const hourLabels = hours.map(hour => clock.format(new Date(2000, 0, 1, hour)));
-        const today = new Date(this.now);
+        const hourLabels = hours.map(hour => axisClock.format(new Date(Date.UTC(2000, 0, 1, hour))));
+        const today = this.displayZone.date(new Date(this.now));
         today.setHours(0,0,0,0);
         const todayColumn = this.days.findIndex(date => date.toDateString() === today.toDateString());
-        const rawTabStop = this.keyboardSlot ?? { day: Math.max(todayColumn, 0), hour: todayColumn === -1 ? 0 : this.now.getHours() };
+        const rawTabStop = this.keyboardSlot ?? { day: Math.max(todayColumn, 0), hour: todayColumn === -1 ? 0 : Math.floor(this.displayZone.minutes(this.now) / 60) };
         const tabStop = { day: Math.min(rawTabStop.day, Math.max(this.days.length - 1, 0)), hour: rawTabStop.hour };
 
         return html`
@@ -603,7 +584,7 @@ export class CalendarTimeGrid extends LitElement {
                     <div class="time-grid-body">
                         <div class="time-axis">
                             ${hours.map(h => html`
-                                <div class="time-label" style="top: ${h * 48}px">${clock.format(new Date(2000, 0, 1, h))}</div>
+                                <div class="time-label" style="top: ${h * 48}px">${hourLabels[h]}</div>
                             `)}
                         </div>
                         <div class="time-grid-columns">
@@ -625,20 +606,18 @@ export class CalendarTimeGrid extends LitElement {
                             </div>` : nothing}
                             ${this.days.map(d => {
                                 const timedEvents = this.getEventsForDate(d, false);
-                                const dayStart = new Date(d);
-                                dayStart.setHours(0,0,0,0);
-                                const dayEnd = new Date(d);
-                                dayEnd.setHours(23,59,59,999);
-                                const isToday = dayStart.getTime() === today.getTime();
+                                const dayStart = this.displayZone.startOfDay(d);
+                                const dayEnd = this.displayZone.startOfDay(nextCalendarDay(d));
+                                const isToday = d.toDateString() === today.toDateString();
 
                                 return html`
                                     <div class="time-column"
                                         @click=${this.createAllowed ? (e: MouseEvent) => this.handleColumnClick(e, d) : nothing}
                                         style=${this.createAllowed ? 'cursor: pointer;' : nothing}>
                                         ${isToday ? html`
-                                            <div class="now-line" style="top: ${(this.now.getHours() + this.now.getMinutes() / 60) * 48}px"></div>
+                                            <div class="now-line" style="top: ${this.displayZone.minutes(this.now) / 60 * 48}px"></div>
                                         ` : ''}
-                                        ${layoutTimedEvents(timedEvents, dayStart, dayEnd).map(({ event: e, start, end, top, height, column, columns }) => html`
+                                        ${layoutTimedEvents(timedEvents, dayStart, dayEnd, this.displayZone).map(({ event: e, start, end, top, height, column, columns }) => html`
                                                 <alps-popup 
                                                     class="time-event-popup"
                                                     align="start" position="bottom" 

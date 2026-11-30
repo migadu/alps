@@ -31,6 +31,16 @@ export function calendarEventDuration(value: unknown): number {
 export const CALENDAR_VIEW_CHOICES = ['day', 'week', 'month', 'year'] as const;
 export type CalendarView = typeof CALENDAR_VIEW_CHOICES[number];
 
+export function calendarDisplayZone(value: unknown): string {
+  if (typeof value !== 'string' || !value || value.length > 64) return '';
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+    return value;
+  } catch {
+    return '';
+  }
+}
+
 export function calendarDefaultView(value: unknown): CalendarView {
   return CALENDAR_VIEW_CHOICES.find(view => view === value) ?? 'month';
 }
@@ -71,6 +81,7 @@ export interface SettingsState {
   calendarEventDuration: number;
   calendarDefaultView: CalendarView;
   defaultEventCalendar: string;
+  calendarDisplayZone: string;
   sortOrder: 'asc' | 'desc';
   messageSortCriteria: 'uid' | 'date';
   loginUsername?: string;
@@ -143,6 +154,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   calendarEventDuration: DEFAULT_CALENDAR_EVENT_DURATION,
   calendarDefaultView: 'month',
   defaultEventCalendar: '',
+  calendarDisplayZone: '',
   sortOrder: 'desc',
   messageSortCriteria: 'date',
   maxAttachmentMiB: 32,
@@ -202,6 +214,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   calendarEventDuration: { name: 'calendar_event_duration', value: s => calendarEventDuration(s.calendarEventDuration) },
   calendarDefaultView: { name: 'calendar_default_view', value: s => calendarDefaultView(s.calendarDefaultView) },
   defaultEventCalendar: { name: 'default_event_calendar', value: s => s.defaultEventCalendar },
+  calendarDisplayZone: { name: 'calendar_display_zone', value: s => calendarDisplayZone(s.calendarDisplayZone) },
   sortOrder: { name: 'sort_order', value: s => s.sortOrder },
   messageSortCriteria: { name: 'message_sort_criteria', value: s => s.messageSortCriteria },
 };
@@ -578,6 +591,7 @@ export class SettingsStore extends EventTarget {
     }
     mergedState.calendarEventDuration = calendarEventDuration(mergedState.calendarEventDuration);
     mergedState.calendarDefaultView = calendarDefaultView(mergedState.calendarDefaultView);
+    mergedState.calendarDisplayZone = calendarDisplayZone(mergedState.calendarDisplayZone);
 
     return mergedState;
   }
@@ -781,6 +795,7 @@ export class SettingsStore extends EventTarget {
           updates.calendarEventDuration = calendarEventDuration(s.calendar_event_duration);
           updates.calendarDefaultView = calendarDefaultView(s.calendar_default_view);
           updates.defaultEventCalendar = typeof s.default_event_calendar === 'string' ? s.default_event_calendar : '';
+          updates.calendarDisplayZone = calendarDisplayZone(s.calendar_display_zone);
           if (s.sort_order !== undefined && s.sort_order !== "") updates.sortOrder = s.sort_order;
           if (s.message_sort_criteria !== undefined && s.message_sort_criteria !== "") updates.messageSortCriteria = s.message_sort_criteria;
           
@@ -813,6 +828,8 @@ export class SettingsStore extends EventTarget {
             }
             this.saveSettings();
             this.applyTheme();
+            // Consumers see the authoritative record with this change.
+            this.initialFetchCompleted = true;
             this.notify();
           }
         }

@@ -160,6 +160,8 @@ export default {
         confidential: '기밀',
     },
     defaultEventDuration: '기본 일정 길이',
+    displayZone: '캘린더 표시 시간대',
+    browserZone: '브라우저 시간대 사용',
     defaultView: '기본 캘린더 보기',
     reminders: {
         title: '알림',

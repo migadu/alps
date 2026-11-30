@@ -161,6 +161,8 @@ export default {
         confidential: 'Gizli',
     },
     defaultEventDuration: 'Varsayılan etkinlik süresi',
+    displayZone: 'Takvim görüntüleme saat dilimi',
+    browserZone: 'Tarayıcının saat dilimini kullan',
     defaultView: 'Varsayılan takvim görünümü',
     reminders: {
         title: 'Hatırlatıcılar',

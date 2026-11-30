@@ -1,8 +1,9 @@
+import { browserCalendarZone, calendarZoneContext, nextCalendarDay } from '../../../frontend/src/utils/calendar-zone';
 import { renderIcon } from '../../../frontend/src/utils/ui';
 import { LitElement, html, css, nothing } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
-import { isAllDayEvent, textOnCalendarColor, weekNumber } from './calendar-service';
+import { calendarRangeFilter, isAllDayEvent, textOnCalendarColor, weekNumber } from './calendar-service';
 import '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/alps-icon-btn';
 import './calendar-event-preview';
@@ -14,6 +15,9 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 
 @customElement('calendar-month-view')
 export class CalendarMonthView extends LitElement {
+    @consume({ context: calendarZoneContext, subscribe: true })
+    @state() private displayZone = browserCalendarZone;
+
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
     @property({ type: Object }) date!: Date;
@@ -267,32 +271,8 @@ export class CalendarMonthView extends LitElement {
     }
 
     private getEventsForDate(date: Date, includeAllDay: boolean) {
-        if (!this.events) return [];
-        return this.events.filter(e => {
-            const isAllDay = isAllDayEvent(e);
-            if (includeAllDay !== isAllDay) return false;
-
-            const dayStart = new Date(date);
-            dayStart.setHours(0,0,0,0);
-            const dayEnd = new Date(date);
-            dayEnd.setHours(23,59,59,999);
-            
-            if (isAllDay) {
-                const startStr = e.start.split('T')[0];
-                const endStr = e.end.split('T')[0];
-                const startD = new Date(startStr + 'T00:00:00');
-                const endD = new Date(endStr + 'T00:00:00');
-                return startD <= dayStart && endD > dayStart;
-            } else {
-                const start = new Date(e.start);
-                const end = new Date(e.end);
-
-                if (end.getTime() === dayStart.getTime() && start.getTime() < end.getTime()) {
-                    return false;
-                }
-                return start <= dayEnd && end >= dayStart;
-            }
-        });
+        const overlaps = calendarRangeFilter(date, nextCalendarDay(date), this.displayZone);
+        return this.events?.filter(event => isAllDayEvent(event) === includeAllDay && overlaps(event)) ?? [];
     }
 
     private handleCellClick(date: Date) {
@@ -325,7 +305,7 @@ export class CalendarMonthView extends LitElement {
             const dayIndex = (firstDayOfWeek + i) % 7;
             return this.i18nStore?.t(`calendar.daysShort.${dayIndex}`);
         });
-        const today = new Date();
+        const today = this.displayZone.date(new Date());
         today.setHours(0,0,0,0);
 
         return html`

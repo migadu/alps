@@ -1,6 +1,7 @@
+import { browserCalendarZone, calendarZoneContext } from '../../../frontend/src/utils/calendar-zone';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { LitElement, html, css } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
 import '../../../frontend/src/components/alps-icon-btn';
 import type { AlpsPopup } from '../../../frontend/src/components/alps-popup';
@@ -18,6 +19,9 @@ import { eventLinkHash, linkToEvent } from './event-links';
 @customElement('calendar-event-preview')
 export class CalendarEventPreview extends LitElement {
     private clock = new TimeFormatController(this);
+
+    @consume({ context: calendarZoneContext, subscribe: true })
+    @state() private displayZone = browserCalendarZone;
 
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
@@ -190,22 +194,23 @@ export class CalendarEventPreview extends LitElement {
         if (isAllDay) {
             d = new Date(dateStr.split('T')[0] + 'T00:00:00');
         } else {
-            d = new Date(dateStr);
+            d = this.displayZone.date(this.displayZone.parseEventTime(dateStr, event.floating));
         }
         return `${this.i18nStore?.t(`calendar.days.${d.getDay()}`)}, ${this.i18nStore?.t(`calendar.monthsShort.${d.getMonth()}`)} ${d.getDate()}, ${d.getFullYear()}`;
     }
 
     private formatEventTimeRange(event: EventData) {
-        const s = new Date(event.start);
-        const e = new Date(event.end);
+        const s = this.displayZone.parseEventTime(event.start, event.floating);
+        const e = this.displayZone.parseEventTime(event.end, event.floating);
         const isAllDay = isAllDayEvent(event);
         if (isAllDay) return this.i18nStore?.t('calendar.allDay');
         
-        const timeOptions: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 };
-        if (s.toDateString() === e.toDateString()) {
+        const timeOptions: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12, timeZone: this.displayZone.name };
+        const endDate = this.displayZone.date(e);
+        if (this.displayZone.date(s).toDateString() === endDate.toDateString()) {
             return `${s.toLocaleTimeString(undefined, timeOptions)} - ${e.toLocaleTimeString(undefined, timeOptions)}`;
         }
-        return `${s.toLocaleTimeString(undefined, timeOptions)} - ${this.i18nStore?.t(`calendar.monthsShort.${e.getMonth()}`)} ${e.getDate()} ${e.toLocaleTimeString(undefined, timeOptions)}`;
+        return `${s.toLocaleTimeString(undefined, timeOptions)} - ${this.i18nStore?.t(`calendar.monthsShort.${endDate.getMonth()}`)} ${endDate.getDate()} ${e.toLocaleTimeString(undefined, timeOptions)}`;
     }
 
     private handleEdit(ev: Event) {
@@ -342,7 +347,7 @@ export class CalendarEventPreview extends LitElement {
             <div class="card">
                 <div class="card-label">${this.i18nStore?.t('tasks.due')}</div>
                 <div class="date-primary">${this.formatEventDate(e)}</div>
-                ${due && !task.allDay ? html`<div class="date-secondary">${due.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 })}</div>` : ''}
+                ${due && !task.allDay ? html`<div class="date-secondary">${due.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12, timeZone: this.displayZone.name })}</div>` : ''}
             </div>
 
             ${task.description ? html`

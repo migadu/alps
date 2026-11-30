@@ -1,6 +1,7 @@
+import { browserCalendarZone, calendarZoneContext } from '../../../frontend/src/utils/calendar-zone';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { LitElement, html, css } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import type { EventData } from './calendar-service';
@@ -12,6 +13,9 @@ import { motionStyles } from '../../../frontend/src/utils/motion';
 @customElement('calendar-list-view')
 export class CalendarListView extends LitElement {
     private clock = new TimeFormatController(this);
+
+    @consume({ context: calendarZoneContext, subscribe: true })
+    @state() private displayZone = browserCalendarZone;
 
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
@@ -163,12 +167,13 @@ export class CalendarListView extends LitElement {
         // Sort events chronologically
         const sortedEvents = this.events.map(event => {
             const allDay = isAllDayEvent(event);
-            return { event, allDay, date: eventDisplayDate(event.start, allDay) };
-        }).sort((a, b) => +a.date - +b.date);
+            const instant = allDay ? eventDisplayDate(event.start, true) : this.displayZone.parseEventTime(event.start, event.floating);
+            return { event, allDay, instant, date: allDay ? instant : this.displayZone.date(instant) };
+        }).sort((a, b) => +a.date - +b.date || +a.instant - +b.instant);
 
         return html`
             <ol class="list-container" role="list">
-                ${sortedEvents.map(({ event, allDay, date: startDate }) => html`
+                ${sortedEvents.map(({ event, allDay, instant, date: startDate }) => html`
                     <li>
                         <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
                             <button type="button" slot="trigger" class="event-item ${event.status === 'declined' ? 'declined' : ''}">
@@ -176,7 +181,7 @@ export class CalendarListView extends LitElement {
                                     <span class="date-day">${startDate.getDate()}</span>
                                     <span class="date-month">${this.i18nStore?.t(`calendar.monthsShort.${startDate.getMonth()}`)} ${startDate.getFullYear()}</span>
                                     <span class="date-time">
-                                        ${allDay ? this.i18nStore?.t('calendar.allDay') : startDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12 })}
+                                        ${allDay ? this.i18nStore?.t('calendar.allDay') : instant.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12, timeZone: this.displayZone.name })}
                                     </span>
                                 </span>
                                 <span class="event-details">

@@ -112,6 +112,8 @@ export default {
             confidential: 'Confidencial',
         },
         defaultEventDuration: 'Duração predefinida dos eventos',
+        displayZone: 'Fuso horário de visualização do calendário',
+        browserZone: 'Utilizar o fuso horário do navegador',
         defaultView: 'Vista predefinida do calendário',
         reminders: {
             title: 'Lembretes',

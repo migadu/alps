@@ -4,10 +4,10 @@ import { LitElement, html, css } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { consume } from '@lit/context';
+import { consume, provide } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { CALENDAR_VIEW_CHOICES, calendarDefaultView, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
-import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, eventDisplayDate, eventMoveTargets, holdsEvents, isAllDayEvent, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
+import { CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
+import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import type { CalendarData, CalendarQuota, EventData } from './calendar-service';
 import { eventLinkFrom, eventLinkHash, linkToEvent, type EventLink } from './event-links';
@@ -44,6 +44,7 @@ import { formatSize, renderIcon } from '../../../frontend/src/utils/ui';
 import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { browserCalendarZone, calendarZoneContext, loadCalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
 
 type EditableCalendarProperty = 'description' | 'color';
@@ -57,13 +58,6 @@ function sevenDayRange(date: Date) {
         start: new Date(year, month, day),
         end: new Date(year, month, day + AGENDA_DAYS),
     };
-}
-
-function overlapsRange(event: EventData, { start, end }: ReturnType<typeof sevenDayRange>): boolean {
-    const allDay = isAllDayEvent(event);
-    const begins = eventDisplayDate(event.start, allDay);
-    const finishes = eventDisplayDate(event.end, allDay);
-    return begins < end && (finishes > start || (begins >= start && +begins === +finishes));
 }
 
 type SearchDates = { from: string; to: string };
@@ -99,7 +93,6 @@ const scopeLabels = {
     delete: { heading: 'calendar.deleteEvent', occurrence: 'calendar.deleteOccurrence', following: 'calendar.deleteFollowing', series: 'calendar.deleteSeries' },
     respond: { heading: 'invitations.yourAnswer', occurrence: 'calendar.answerOccurrence', following: undefined, series: 'calendar.answerSeries' },
 };
-
 const SIDEBAR_WIDTH_DEFAULT = 250;
 const SIDEBAR_WIDTH_MAX = 500;
 
@@ -172,6 +165,10 @@ export class CalendarPage extends LitElement {
     @state() private calendarOrderAnnouncement = '';
     @state() private importTarget?: CalendarData;
     @state() events: EventData[] = [];
+    @provide({ context: calendarZoneContext })
+    @state() private displayZone = browserCalendarZone;
+    private requestedDisplayZone = '';
+    private initialBrowserDate = false;
     @state() currentDate: Date = new Date();
     @state() viewMode: ViewMode = 'month';
     @state() loading = true;
@@ -583,11 +580,32 @@ export class CalendarPage extends LitElement {
 
     private _lastWeekStart = 1;
 
+    private async applyDisplayZone(name: string) {
+        if (name === this.requestedDisplayZone) return;
+        this.requestedDisplayZone = name;
+        const selected = await loadCalendarZone(name);
+        if (!this.isConnected || name !== this.requestedDisplayZone) return;
+        this.displayZone = selected;
+        if (this.initialBrowserDate) {
+            this.currentDate = selected.date(new Date());
+            this.initialBrowserDate = false;
+            if (!isSettingsHash(window.location.hash)) {
+                history.replaceState(history.state, '', this.hashFor(this.viewMode, this.currentDate, this.searchQuery));
+            }
+        }
+        void this.fetchData();
+    }
+
     private _handleSettingsChange = () => {
         if (this.settingsStore) {
             const state = this.settingsStore.getState();
             this.sidebarCollapsed = state.sidebarCollapsed;
             this.hiddenCalendarPaths = new Set(state.hiddenCalendars);
+            if (this.settingsStore.recordRead) {
+                const zone = calendarDisplayZone(state.calendarDisplayZone);
+                if (!zone) this.initialBrowserDate = false;
+                void this.applyDisplayZone(zone);
+            }
 
             const weekStart = this.getFirstDayOfWeek();
             const weekStartChanged = weekStart !== this._lastWeekStart;
@@ -631,6 +649,7 @@ export class CalendarPage extends LitElement {
         super.connectedCallback();
         const hash = pageHash() ?? '';
         const bareRoute = /^#\/calendar\/?(?:\?|$)/.test(hash);
+        this.initialBrowserDate = bareRoute;
         if (bareRoute) {
             this.viewMode = calendarDefaultView(this.settingsStore?.getState().calendarDefaultView);
             this.awaitingDefaultView = Boolean(this.settingsStore && !this.settingsStore.recordRead);
@@ -765,6 +784,7 @@ export class CalendarPage extends LitElement {
     }
 
     private handleHashChange = () => {
+        this.initialBrowserDate = false;
         if (this.parseHash()) {
             this.fetchData();
         }
@@ -818,6 +838,7 @@ export class CalendarPage extends LitElement {
      * Not while the Settings window is open over the page: the URL is the
      * window's, and assigning it would close the window. */
     private navigate(mode: ViewMode, date: Date, query: string = '', dates?: SearchDates) {
+        this.initialBrowserDate = false;
         this.awaitingDefaultView = false;
         const hash = this.hashFor(mode, date, query, dates);
         if (updateSettingsBackground(hash)) {
@@ -893,9 +914,18 @@ export class CalendarPage extends LitElement {
                 end.setDate(end.getDate() + 1);
             }
 
-            const evRes = this.searchQuery
-                ? await calendarService.fetchEvents(start, end, this.searchQuery, searchWindow(this.searchDates ?? defaultSearchDates()))
-                : await calendarService.fetchEvents(start, end, this.searchQuery);
+            const rangeStart = this.displayZone.startOfDay(start);
+            const rangeEnd = this.displayZone.startOfDay(end);
+            const searchRange = this.searchQuery ? searchWindow(this.searchDates ?? defaultSearchDates()) : undefined;
+            const evRes = searchRange
+                ? await calendarService.fetchEvents(
+                    rangeStart,
+                    rangeEnd,
+                    this.searchQuery,
+                    { start: this.displayZone.startOfDay(searchRange.start), end: this.displayZone.startOfDay(searchRange.end) },
+                    { start: searchRange.start, end: searchRange.end },
+                )
+                : await calendarService.fetchEvents(rangeStart, rangeEnd, this.searchQuery, undefined, { start, end });
             if (seq !== this.fetchSeq) return;
             if ((evRes.failedCalendars ?? 0) > 0) this.reportFailure('calendar.someCalendarsFailed');
             const tasks = (await tasksLoad)?.tasks ?? [];
@@ -1136,7 +1166,7 @@ export class CalendarPage extends LitElement {
      */
     private dayForViewSwitch(mode: ViewMode): Date {
         if (mode === 'day' || mode === 'week' || mode === 'agenda') {
-            const today = new Date();
+            const today = this.displayZone.date(new Date());
             if (this.viewShows(today)) return today;
         }
         return this.currentDate;
@@ -1150,7 +1180,7 @@ export class CalendarPage extends LitElement {
      * to be found; the button is asked for a day.
      */
     private goToToday() {
-        this.navigate('day', new Date());
+        this.navigate('day', this.displayZone.date(new Date()));
     }
 
     private openJumpDate() {
@@ -1599,7 +1629,8 @@ export class CalendarPage extends LitElement {
             title = monthName;
         }
 
-        const visibleEvents = this.events.filter(e => this.isShown(e) && (!listRange || overlapsRange(e, listRange)));
+        const withinList = listRange && calendarRangeFilter(listRange.start, listRange.end, this.displayZone);
+        const visibleEvents = this.events.filter(e => this.isShown(e) && (!withinList || withinList(e)));
         const dateWindow = this.searchQuery ? searchWindow(this.searchDates ?? defaultSearchDates()) : undefined;
         const defaultEventCalendar = this.settingsStore?.getState()?.defaultEventCalendar ?? '';
         const defaultCalendarLabel = this.i18nStore?.t('calendar.defaultForNewEvents');

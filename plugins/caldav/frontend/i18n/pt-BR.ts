@@ -162,6 +162,8 @@ export default {
         confidential: 'Confidencial',
     },
     defaultEventDuration: 'Duração padrão dos eventos',
+    displayZone: 'Fuso horário de exibição do calendário',
+    browserZone: 'Usar o fuso horário do navegador',
     defaultView: 'Visualização padrão do calendário',
     reminders: {
         title: 'Lembretes',
