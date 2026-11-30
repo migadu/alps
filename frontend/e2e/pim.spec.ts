@@ -157,6 +157,47 @@ test("the event editor authors a bounded weekly repeat", async ({ page }) => {
   await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toHaveCount(3);
 });
 
+test.describe("creating a timed repeat in Berlin", () => {
+  test.use({ timezoneId: "Europe/Berlin" });
+
+  test("a new weekly meeting stays at the same local hour across the clock change", async ({ page }) => {
+    const summary = `E2E Zoned Repeat ${run}`;
+    await login(page);
+    await page.goto("/#/calendar/month/2026-10");
+    await page.locator("calendar-page").getByRole("button", { name: "Add Event", exact: true }).click();
+    const editor = page.locator("calendar-event-modal");
+    await editor.getByLabel("Summary", { exact: true }).fill(summary);
+    await editor.getByLabel("Start Date", { exact: true }).fill("2026-10-18");
+    await editor.getByLabel("Start Time", { exact: true }).fill("09:00");
+    await editor.getByLabel("End Date", { exact: true }).fill("2026-10-18");
+    await editor.getByLabel("End Time", { exact: true }).fill("10:00");
+    await editor.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("WEEKLY");
+    await expect(editor.getByRole("combobox", { name: "Time zone for this series", exact: true })).toHaveValue("Europe/Berlin");
+    await editor.getByLabel("After a number of occurrences", { exact: true }).check();
+    await editor.getByLabel("Number of occurrences", { exact: true }).fill("2");
+    const sent = page.waitForResponse(response =>
+      new URL(response.url()).pathname === "/calendar/events" && response.request().method() === "POST");
+    await editor.getByRole("button", { name: "Save", exact: true }).click();
+    const response = await sent;
+    expect(response.ok()).toBe(true);
+    const saved = await response.json() as { path: string };
+    const uid = saved.path.split("/").at(-1)!.replace(/\.ics$/, "");
+    const object = await readCalendarObject(uid);
+    expect(object).toContain("DTSTART;TZID=Europe/Berlin:20261018T090000");
+    expect(object).toContain("BEGIN:VTIMEZONE");
+    expect(object).toContain("TZID:Europe/Berlin");
+
+    await expect(editor.locator("dialog")).toHaveCount(0);
+    await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toHaveCount(2);
+    const listed = await page.request.get("/calendar/events?start=2026-10-17T00:00:00Z&end=2026-10-27T00:00:00Z&instances=1");
+    expect(listed.ok()).toBe(true);
+    const { events } = await listed.json() as { events: { summary: string; start: string }[] };
+    expect(events.filter(event => event.summary === summary).map(event => event.start)).toEqual([
+      "2026-10-18T07:00:00Z", "2026-10-25T08:00:00Z",
+    ]);
+  });
+});
+
 test("a seeded contact is listed", async ({ page }) => {
   const name = `Ada E2E ${run}`;
   await seedContact({ uid: `e2e-ada-${run}`, name, email: `ada.${run}@example.test` });
