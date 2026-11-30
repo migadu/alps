@@ -404,3 +404,49 @@ test("editing a display reminder preserves an absolute alarm", async ({ page }) 
   expect(stored).toContain("TRIGGER:-PT30M");
   expect(stored).toContain("TRIGGER;VALUE=DATE-TIME:20260616T073000Z");
 });
+
+test("the preferred event calendar survives reload and can be overridden", async ({ page }) => {
+  const preferred = `E2E Preferred ${run}`;
+  const title = `E2E Calendar Override ${run}`;
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+  const defaultRow = calendarRow(page, "Calendar");
+  await expect(defaultRow).toBeVisible({ timeout: 15_000 });
+  await page.locator('calendar-page alps-icon-btn[title="Add Calendar"]').click();
+  const prompt = page.locator("calendar-page ui-prompt");
+  await prompt.locator("input").fill(preferred);
+  await prompt.getByRole("button", { name: "Save", exact: true }).click();
+  const preferredRow = calendarRow(page, preferred);
+  await expect(preferredRow).toBeVisible();
+  const settingSaved = page.waitForResponse(res =>
+    res.request().method() === "PUT" && new URL(res.url()).pathname === "/settings"
+    && res.request().postDataJSON().default_event_calendar,
+  );
+  await fromMenu(preferredRow, "Set as default for new events");
+  expect((await settingSaved).ok()).toBe(true);
+  await page.reload();
+  await expect(preferredRow.getByRole("img", { name: "Default for new events" })).toBeVisible();
+
+  await page.locator("calendar-page alps-create-button").click();
+  const modal = page.locator("calendar-page calendar-event-modal");
+  const picker = modal.getByLabel("Calendar", { exact: true });
+  await expect(picker.locator("option:checked")).toHaveText(preferred);
+  await picker.selectOption({ label: "Calendar" });
+  await modal.getByLabel("Summary", { exact: true }).fill(title);
+  await modal.getByLabel("All Day").check();
+  await modal.getByLabel("Start Date").fill("2026-06-16");
+  await modal.getByLabel("End Date").fill("2026-06-16");
+  await modal.getByRole("button", { name: "Save", exact: true }).click();
+  const chip = page.locator("calendar-month-view .event-chip", { hasText: title });
+  await expect(chip).toBeVisible();
+  await defaultRow.getByRole("checkbox").click();
+  await expect(chip).toHaveCount(0);
+
+  const settingCleared = page.waitForResponse(res =>
+    res.request().method() === "PUT" && new URL(res.url()).pathname === "/settings"
+    && res.request().postDataJSON().default_event_calendar === "",
+  );
+  await fromMenu(preferredRow, "Clear default for new events");
+  expect((await settingCleared).ok()).toBe(true);
+  await expect(preferredRow.getByRole("img", { name: "Default for new events" })).toHaveCount(0);
+});

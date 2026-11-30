@@ -343,6 +343,37 @@ func TestHTTP_SettingsPersistCalendarDefaultView(t *testing.T) {
 	}
 }
 
+func TestHTTP_SettingsKeepAndClearTheDefaultEventCalendar(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+
+	saved := func() string {
+		t.Helper()
+		var body struct {
+			Settings struct {
+				DefaultEventCalendar string `json:"default_event_calendar"`
+			}
+		}
+		r := s.do(http.MethodGet, "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &body)
+		return body.Settings.DefaultEventCalendar
+	}
+	if got := saved(); got != "" {
+		t.Fatalf("new account default event calendar %q, want automatic selection", got)
+	}
+	path := "/caldav/ada/calendars/team-events/"
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"default_event_calendar": path}), http.StatusOK)
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"week_start": 0}), http.StatusOK)
+	if got := saved(); got != path {
+		t.Fatalf("account default event calendar %q, want %q", got, path)
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"default_event_calendar": ""}), http.StatusOK)
+	if got := saved(); got != "" {
+		t.Fatalf("cleared default event calendar %q, want automatic selection", got)
+	}
+}
+
 func TestHTTP_SettingsWeekStartFromCaldavOptions(t *testing.T) {
 	s := newTestServer(t)
 	s.server.Options.Plugins = map[string]alps.PluginConfig{
