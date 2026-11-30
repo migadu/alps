@@ -446,3 +446,40 @@ describe('default calendar view', () => {
     expect(window.location.hash).toBe('#/calendar/day/2026-09-16');
   });
 });
+
+describe('jump to date', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+    window.location.hash = '';
+  });
+
+  it('opens a date prompt, rejects invalid dates, and jumps to the chosen day', async () => {
+    const store = Object.assign(new EventTarget(), {
+      recordRead: true,
+      state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
+      getState() { return this.state; },
+    });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars: [] });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    history.replaceState(null, '', '#/calendar/month/2026-09');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    const jumpBtn = el.shadowRoot.querySelector('alps-icon-btn[icon="calendarBlank"]');
+    expect(jumpBtn).not.toBeNull();
+    jumpBtn.click();
+    await el.updateComplete;
+
+    const prompt = shadow<any>(el, 'ui-prompt');
+    expect(prompt.fields).toHaveLength(1);
+    expect(prompt.fields[0].validate('')).toBeTruthy();
+    expect(prompt.fields[0].validate('2026-02-30')).toBeTruthy();
+    expect(prompt.fields[0].validate('2030-02-16')).toBeUndefined();
+
+    prompt.dispatchEvent(new CustomEvent('submit', { detail: { 'jump-date': '2030-02-16' } }));
+    expect(window.location.hash).toBe('#/calendar/day/2030-02-16');
+    await waitFor(() => el.viewMode === 'day', 'day view after jump');
+    expect(el.viewMode).toBe('day');
+  });
+});
