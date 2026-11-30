@@ -27,8 +27,7 @@ export default defineConfig({
     alias: {
       'lit': path.resolve(import.meta.dirname, './node_modules/lit'),
       '@lit': path.resolve(import.meta.dirname, './node_modules/@lit'),
-      'openpgp': path.resolve(import.meta.dirname, './node_modules/openpgp'),
-      'rrule': path.resolve(import.meta.dirname, './node_modules/rrule')
+      'openpgp': path.resolve(import.meta.dirname, './node_modules/openpgp')
     }
   },
   server: {

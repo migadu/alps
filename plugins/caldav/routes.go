@@ -195,6 +195,9 @@ type EventData struct {
 	Location     string `json:"location,omitempty"`
 	RRule        string `json:"rrule,omitempty"`
 	AllDay       bool   `json:"allDay"`
+	// RecurrenceID is the occurrence's original date or instant in the
+	// resource named by Path, even when it has since been moved.
+	RecurrenceID string `json:"recurrenceId,omitempty"`
 	// The version this was read at. An edit sends it back, and is refused
 	// with 412 if the event has been saved elsewhere since.
 	ETag string `json:"etag,omitempty"`
@@ -235,12 +238,8 @@ func parseObjectPath(s string) (string, error) {
 	return p, nil
 }
 
-func extractEventData(co *caldav.CalendarObject) (EventData, error) {
-	master := itip.Master(co.Data)
-	if master == nil || master.Name != ical.CompEvent {
-		return EventData{}, fmt.Errorf("no event in calendar object")
-	}
-	event := ical.Event{Component: master}
+func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
+	event := ical.Event{Component: item}
 
 	summary, _ := event.Props.Text(ical.PropSummary)
 	description, _ := event.Props.Text(ical.PropDescription)
@@ -269,7 +268,20 @@ func extractEventData(co *caldav.CalendarObject) (EventData, error) {
 		Path:         co.Path,
 		CalendarPath: "", // populated later
 		ETag:         co.ETag,
-	}, nil
+	}
+}
+
+func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendarPath string, acct *schedulingAccount, isEnded bool) EventData {
+	event := eventDataFor(co, item)
+	event.CalendarPath = calendarPath
+	event.Organizer, event.Attendees, event.Role, event.Status = meetingOf(item, acct).people()
+	event.Ended = isEnded
+	return event
+}
+
+func eventMatches(event EventData, text string) bool {
+	return text == "" || strings.Contains(strings.ToLower(event.Summary), text) ||
+		strings.Contains(strings.ToLower(event.Description), text) || strings.Contains(strings.ToLower(event.Location), text)
 }
 
 // eventIsAllDay reports whether an event is date-based ("all day") rather than
@@ -665,13 +677,16 @@ func registerRoutes(p *plugin) {
 		startStr := ctx.QueryParam("start")
 		endStr := ctx.QueryParam("end")
 		queryStr := ctx.QueryParam("query")
+		// An older page can remain open through a server upgrade. It
+		// expects each master with its RRULE and expands it itself.
+		wantInstances := ctx.QueryParam("instances") == "1"
 
 		var start, end time.Time
 		var err error
 
 		if queryStr != "" {
 			// When searching, expand the date range to catch past and future events
-			now := time.Now()
+			now := clock()
 			start = now.AddDate(0, -3, 0) // 3 months back
 			end = now.AddDate(0, 3, 0)    // 3 months forward
 		} else {
@@ -716,6 +731,7 @@ func registerRoutes(p *plugin) {
 		}
 
 		var events []EventData
+		series := make(map[string]EventData)
 		failedCalendars := 0
 		acct := p.scheduling(ctx, c)
 		listedAt := clock()
@@ -731,28 +747,53 @@ func registerRoutes(p *plugin) {
 				continue
 			}
 
+			incomplete := false
 			for _, co := range calendarObjects {
-				if len(co.Data.Events()) > 0 {
-					eventData, err := extractEventData(&co)
-					if err == nil {
-						if qLower != "" {
-							if !strings.Contains(strings.ToLower(eventData.Summary), qLower) &&
-								!strings.Contains(strings.ToLower(eventData.Description), qLower) &&
-								!strings.Contains(strings.ToLower(eventData.Location), qLower) {
-								continue
-							}
-						}
-						eventData.CalendarPath = calendar.Path
-						eventData.Organizer, eventData.Attendees, eventData.Role, eventData.Status = meetingOf(itip.Master(co.Data), acct).people()
-						eventData.Ended = ended(co.Data, listedAt)
-						events = append(events, eventData)
+				master := itip.Master(co.Data)
+				if master == nil || master.Name != ical.CompEvent {
+					continue
+				}
+				isEnded := ended(co.Data, listedAt)
+				event := listedEvent(&co, master, calendar.Path, acct, isEnded)
+				if !wantInstances || !isRecurringEvent(co.Data, master) {
+					if eventMatches(event, qLower) {
+						events = append(events, event)
+					}
+					continue
+				}
+
+				instances, err := occurrences(ctx.Request.Context(), co.Data, master, start, end)
+				if err != nil {
+					incomplete = true
+					ctx.Logger().Printf("caldav: failed to expand recurring event %q: %v", co.Path, err)
+					continue
+				}
+				for _, instance := range instances {
+					visible := event
+					if instance.item != master {
+						visible = listedEvent(&co, instance.item, calendar.Path, acct, isEnded)
+					}
+					if !eventMatches(visible, qLower) {
+						continue
+					}
+					visible.RecurrenceID = instance.key
+					visible.Start = instance.start.UTC().Format(time.RFC3339)
+					visible.End = instance.end.UTC().Format(time.RFC3339)
+					visible.RRule = ""
+					events = append(events, visible)
+					if master.Props.Get(ical.PropRecurrenceID) == nil {
+						series[co.Path] = event
 					}
 				}
+			}
+			if incomplete {
+				failedCalendars++
 			}
 		}
 
 		return ctx.JSON(http.StatusOK, map[string]interface{}{
 			"events":          events,
+			"series":          series,
 			"failedCalendars": failedCalendars,
 		})
 	})

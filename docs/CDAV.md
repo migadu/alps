@@ -234,7 +234,9 @@ With carddav on and a CardDAV server for the account, every To, Cc and Bcc recip
 As the user types an address in the composer, it suggests contacts whose name (`FN`) or email (`EMAIL`) matches the text.
 
 ### Calendar Search
-Calendar search looks only at events from 3 months before to 3 months after today, whatever range is on screen. It matches the text against each event's title, description and location, ignoring case, so events outside that window are never found. Without a search, events are read for the requested range, or the current month when none is given.
+Calendar search looks at events from 3 months before to 3 months after today. It includes recurring occurrences throughout that window, independent of the range on screen. It matches titles, descriptions and locations, ignoring case. Without a search, events are read for the requested range, or the current month when none is given.
+
+ALPS expands recurring events in their original time zones, including time zones defined by calendar objects. The grid and search results include additional dates and moved occurrences and leave out excluded dates and canceled occurrences. Opening an occurrence for editing opens the series at its original start.
 
 ---
 
