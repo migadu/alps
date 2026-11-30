@@ -1,5 +1,11 @@
 export default {
     calendar: {
+    storage: {
+      title: 'Kalenderlager',
+      home: 'Kalenderens rodmappe',
+      used: 'Brugt',
+      available: 'Ledig',
+    },
     includeInFreeBusy: 'Medtag i ledig/optaget',
       someCalendarsFailed: "Nogle kalendere kunne ikke læses. Deres begivenheder mangler.",
       readOnly: 'Skrivebeskyttet',

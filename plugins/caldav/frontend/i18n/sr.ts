@@ -1,5 +1,11 @@
 export default {
     calendar: {
+    storage: {
+      title: 'Skladište kalendara',
+      home: 'Početna fascikla kalendara',
+      used: 'Zauzeto',
+      available: 'Dostupno',
+    },
     includeInFreeBusy: 'Uključi u podatke o dostupnosti',
       someCalendarsFailed: "Neke kalendare nije moguće pročitati. Njihovi događaji nisu prikazani.",
       readOnly: 'Samo za čitanje',

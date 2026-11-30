@@ -1,5 +1,11 @@
 export default {
   calendar: {
+    storage: {
+      title: 'カレンダーのストレージ',
+      home: 'カレンダーホーム',
+      used: '使用済み',
+      available: '空き容量',
+    },
     includeInFreeBusy: '空き時間情報に含める',
       someCalendarsFailed: "一部のカレンダーを読み取れませんでした。それらの予定は表示されていません。",
       readOnly: '読み取り専用',

@@ -1,5 +1,11 @@
 export default {
   calendar: {
+    storage: {
+      title: 'مساحة تخزين التقويم',
+      home: 'المجلد الرئيسي للتقويم',
+      used: 'المستخدمة',
+      available: 'المتاحة',
+    },
     includeInFreeBusy: 'التضمين في أوقات التفرّغ والانشغال',
       someCalendarsFailed: "تعذرت قراءة بعض التقويمات. أحداث هذه التقويمات غير معروضة.",
       readOnly: 'للقراءة فقط',

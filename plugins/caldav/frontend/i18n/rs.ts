@@ -1,5 +1,11 @@
 export default {
     calendar: {
+    storage: {
+      title: 'Складиште календара',
+      home: 'Почетна фасцикла календара',
+      used: 'Заузето',
+      available: 'Доступно',
+    },
     includeInFreeBusy: 'Укључи у податке о доступности',
       someCalendarsFailed: "Неке календаре није могуће прочитати. Њихови догађаји нису приказани.",
       readOnly: 'Само за читање',

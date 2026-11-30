@@ -1,5 +1,11 @@
 export default {
     calendar: {
+    storage: {
+      title: 'Kalenderspeicher',
+      home: 'Kalender-Stammordner',
+      used: 'Belegt',
+      available: 'Verfügbar',
+    },
     includeInFreeBusy: 'In Frei/Gebucht einbeziehen',
       someCalendarsFailed: "Einige Kalender konnten nicht gelesen werden. Deren Termine fehlen.",
       readOnly: 'Schreibgeschützt',

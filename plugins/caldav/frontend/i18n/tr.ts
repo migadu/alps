@@ -1,5 +1,11 @@
 export default {
   calendar: {
+    storage: {
+      title: 'Takvim depolama alanı',
+      home: 'Takvim ana klasörü',
+      used: 'Kullanılan',
+      available: 'Kullanılabilir',
+    },
     includeInFreeBusy: 'Uygunluk bilgilerine dahil et',
       someCalendarsFailed: "Bazı takvimler okunamadı. Bu takvimlerin etkinlikleri eksik.",
       readOnly: 'Salt okunur',

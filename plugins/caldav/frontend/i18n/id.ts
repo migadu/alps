@@ -1,5 +1,11 @@
 export default {
   calendar: {
+    storage: {
+      title: 'Penyimpanan kalender',
+      home: 'Folder utama kalender',
+      used: 'Terpakai',
+      available: 'Tersedia',
+    },
     includeInFreeBusy: 'Sertakan dalam informasi bebas/sibuk',
       someCalendarsFailed: "Beberapa kalender tidak dapat dibaca. Acaranya tidak ditampilkan.",
       readOnly: 'Hanya baca',

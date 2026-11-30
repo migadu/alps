@@ -1,5 +1,11 @@
 export default {
     calendar: {
+    storage: {
+      title: 'Calendar storage',
+      home: 'Calendar home',
+      used: 'Used',
+      available: 'Available',
+    },
     includeInFreeBusy: 'Include in free/busy',
       someCalendarsFailed: "Some calendars could not be read. Events from those calendars are missing.",
       readOnly: 'Read-only',

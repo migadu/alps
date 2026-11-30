@@ -1,5 +1,11 @@
 export default {
   calendar: {
+    storage: {
+      title: '行事曆儲存空間',
+      home: '行事曆主目錄',
+      used: '已使用',
+      available: '可用',
+    },
     includeInFreeBusy: '納入忙閒資訊',
       someCalendarsFailed: "無法讀取部分行事曆，這些行事曆的活動未顯示。",
       readOnly: '唯讀',

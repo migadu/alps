@@ -29,6 +29,51 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('CalDAV storage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+  });
+
+  const reports = {
+    calendars: [
+      { name: 'Work', description: '', path: '/calendar/work/', quota: { usedBytes: 4096, availableBytes: 2048 } },
+      { name: 'Personal', description: '', path: '/calendar/personal/', quota: { availableBytes: 512 } },
+      { name: 'Unknown', description: '', path: '/calendar/unknown/' },
+    ],
+    quota: { usedBytes: 1048576, availableBytes: 0 },
+  };
+
+  async function load(listing: { calendars: typeof reports.calendars; quota?: typeof reports.quota } = reports) {
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue(listing);
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
+    await waitFor(() => el.calendars.length === listing.calendars.length, 'to finish loading');
+    await el.updateComplete;
+    return el.shadowRoot.querySelector('details.calendar-storage') as HTMLDetailsElement | null;
+  }
+
+  it('shows separate reported scopes in byte units, including zero available', async () => {
+    const storage = await load();
+    expect(storage?.querySelector('summary')?.textContent?.trim()).toBe('Calendar storage');
+    const scopes = Array.from(storage?.querySelectorAll('li') ?? [], item => ({
+      scope: item.querySelector('bdi')?.textContent,
+      amounts: Array.from(item.querySelectorAll('dd'), dd => dd.textContent?.trim()),
+    }));
+    expect(scopes).toEqual([
+      { scope: 'Calendar home', amounts: ['1 MB', '0 B'] },
+      { scope: 'Work', amounts: ['4 KB', '2 KB'] },
+      { scope: 'Personal', amounts: ['512 B'] },
+    ]);
+  });
+
+  it('keeps the storage disclosure out of Calendar when no quota is reported', async () => {
+    const listing = { calendars: reports.calendars.map(({ quota, ...calendar }) => calendar), quota: undefined };
+    expect(await load(listing)).toBeNull();
+  });
+});
+
 describe('stepping by a period', () => {
   const step = (date: Date, mode: string, offset: number) => {
     window.location.hash = '';

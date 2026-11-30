@@ -7,19 +7,24 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
 
-const calendarPropertiesQuery = `<D:propfind xmlns:D="DAV:" xmlns:A="http://apple.com/ns/ical/" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><A:calendar-order/><C:schedule-calendar-transp/></D:prop></D:propfind>`
+const calendarPropertiesQuery = `<D:propfind xmlns:D="DAV:" xmlns:A="http://apple.com/ns/ical/" xmlns:C="urn:ietf:params:xml:ns:caldav">
+	<D:prop><A:calendar-order/><C:schedule-calendar-transp/><D:quota-used-bytes/><D:quota-available-bytes/></D:prop>
+</D:propfind>`
 
 type calendarPropertyResponse struct {
 	Href      string `xml:"DAV: href"`
 	Propstats []struct {
 		Status string `xml:"DAV: status"`
 		Prop   struct {
-			Order        *string `xml:"http://apple.com/ns/ical/ calendar-order"`
-			Transparency *struct {
+			QuotaUsed      string  `xml:"DAV: quota-used-bytes"`
+			QuotaAvailable string  `xml:"DAV: quota-available-bytes"`
+			Order          *string `xml:"http://apple.com/ns/ical/ calendar-order"`
+			Transparency   *struct {
 				Modes []struct{ XMLName xml.Name } `xml:",any"`
 			} `xml:"urn:ietf:params:xml:ns:caldav schedule-calendar-transp"`
 		} `xml:"DAV: prop"`
@@ -29,10 +34,18 @@ type calendarPropertyResponse struct {
 type calendarProperties struct {
 	ranks    map[string]string
 	freeBusy map[string]bool
+	quotas   map[string]*CalendarQuota
 }
 
-// go-webdav's calendar listing does not request calendar-order or
-// schedule-calendar-transp. One depth-one query reads both for the home.
+// CalendarQuota is what the server reports for this resource. A missing
+// count means the server did not report it, and a zero count is a value.
+type CalendarQuota struct {
+	UsedBytes      *uint64 `json:"usedBytes,omitempty"`
+	AvailableBytes *uint64 `json:"availableBytes,omitempty"`
+}
+
+// go-webdav's calendar listing omits these optional properties. One
+// depth-one query reads the calendar home and its collections.
 func readCalendarProperties(ctx context.Context, conn *requestConnection, home string) (calendarProperties, error) {
 	var properties calendarProperties
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -62,6 +75,7 @@ func readCalendarProperties(ctx context.Context, conn *requestConnection, home s
 	}
 	properties.ranks = make(map[string]string)
 	properties.freeBusy = make(map[string]bool)
+	properties.quotas = make(map[string]*CalendarQuota)
 	for _, resource := range listing.Responses {
 		href, err := url.Parse(resource.Href)
 		if err != nil || href.Path == "" {
@@ -72,6 +86,7 @@ func readCalendarProperties(ctx context.Context, conn *requestConnection, home s
 			if statusLineCode(propstat.Status)/100 != 2 {
 				continue
 			}
+			properties.addQuota(path, propstat.Prop.QuotaUsed, propstat.Prop.QuotaAvailable)
 			if propstat.Prop.Order != nil {
 				properties.ranks[path] = *propstat.Prop.Order
 			}
@@ -86,4 +101,23 @@ func readCalendarProperties(ctx context.Context, conn *requestConnection, home s
 		}
 	}
 	return properties, nil
+}
+
+func (p calendarProperties) addQuota(path, used, available string) {
+	usedBytes, usedErr := strconv.ParseUint(strings.TrimSpace(used), 10, 64)
+	availableBytes, availableErr := strconv.ParseUint(strings.TrimSpace(available), 10, 64)
+	if usedErr != nil && availableErr != nil {
+		return
+	}
+	quota := p.quotas[path]
+	if quota == nil {
+		quota = &CalendarQuota{}
+		p.quotas[path] = quota
+	}
+	if usedErr == nil {
+		quota.UsedBytes = &usedBytes
+	}
+	if availableErr == nil {
+		quota.AvailableBytes = &availableBytes
+	}
 }
