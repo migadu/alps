@@ -1,9 +1,11 @@
+import { browserCalendarZone, calendarZoneContext } from '../../../frontend/src/utils/calendar-zone';
+import type { EventTimes } from './calendar-drag';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
-import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
+import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, localDateKey, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import type { EventData, CalendarData, EventEditField, EventInput, EventResolution, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
@@ -62,12 +64,17 @@ function strongVersion(etag?: string): etag is string {
 
 @customElement('calendar-event-modal')
 export class CalendarEventModal extends LitElement {
+    @consume({ context: calendarZoneContext, subscribe: true })
+    @state() private displayZone = browserCalendarZone;
+
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
     @consume({ context: settingsContext })
     settingsStore!: SettingsStore;
 
     @property({ type: Object }) event?: EventData;
+    @property({ attribute: false }) proposedTimes?: EventTimes;
+    private proposedTimeFields?: string;
     @property({ type: Boolean }) editingSeries = false;
     @property({ type: Boolean }) editingOccurrence = false;
     @property({ type: Boolean }) editingFollowing = false;
@@ -252,6 +259,7 @@ export class CalendarEventModal extends LitElement {
             this.reminders = this.event?.reminders ?? [];
             this.remindersChanged = false;
             if (this.event) {
+                const dates = this.proposedTimes ?? this.event;
                 this.summary = this.event.summary || '';
                 this.location = this.event.location || '';
                 this.description = this.event.description || '';
@@ -261,11 +269,11 @@ export class CalendarEventModal extends LitElement {
                 
 
                 if (isAllDay) {
-                    const start = new Date(this.event.start);
+                    const start = new Date(dates.start);
                     this.startDate = `${start.getUTCFullYear()}-${pad(start.getUTCMonth() + 1)}-${pad(start.getUTCDate())}`;
                     this.startTime = '00:00';
 
-                    const end = new Date(this.event.end);
+                    const end = new Date(dates.end);
                     end.setUTCDate(end.getUTCDate() - 1);
                     this.endDate = `${end.getUTCFullYear()}-${pad(end.getUTCMonth() + 1)}-${pad(end.getUTCDate())}`;
                     // An event another client wrote with no length would
@@ -273,18 +281,22 @@ export class CalendarEventModal extends LitElement {
                     if (this.endDate < this.startDate) this.endDate = this.startDate;
                     this.endTime = '00:00';
                 } else if (this.event.floating) {
-                    this.startDate = this.event.start.slice(0, 10);
-                    this.startTime = this.event.start.slice(11, 16);
-                    this.endDate = this.event.end.slice(0, 10);
-                    this.endTime = this.event.end.slice(11, 16);
+                    this.startDate = dates.start.slice(0, 10);
+                    this.startTime = dates.start.slice(11, 16);
+                    this.endDate = dates.end.slice(0, 10);
+                    this.endTime = dates.end.slice(11, 16);
                 } else {
-                    const start = new Date(this.event.start);
-                    this.startDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
-                    this.startTime = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
-
-                    const end = new Date(this.event.end);
-                    this.endDate = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`;
-                    this.endTime = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
+                    const zone = this.proposedTimes ? this.displayZone : browserCalendarZone;
+                    const start = new Date(dates.start);
+                    const end = new Date(dates.end);
+                    this.startDate = localDateKey(zone.date(start));
+                    this.endDate = localDateKey(zone.date(end));
+                    const clock = (instant: Date) => {
+                        const minutes = zone.minutes(instant);
+                        return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+                    };
+                    this.startTime = clock(start);
+                    this.endTime = clock(end);
                 }
             } else {
                 this.summary = '';
@@ -321,6 +333,7 @@ export class CalendarEventModal extends LitElement {
                     this.endTime = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
                 }
             }
+            this.proposedTimeFields = this.proposedTimes ? this.timeFields() : undefined;
         } else if (this.open && !this.event && (changedProperties.has('calendars') || changedProperties.has('defaultEventCalendar'))) {
             if (!this.calendarChosen || !this.canSaveToCalendar) {
                 this.calendarChosen = false;
@@ -334,8 +347,17 @@ export class CalendarEventModal extends LitElement {
         this.dispatchEvent(new CustomEvent('close'));
     }
 
+    private timeFields(): string {
+        return [this.isAllDay, this.startDate, this.startTime, this.endDate, this.endTime].join('|');
+    }
+
     /** The form's start and end, as the server takes them. */
     private formTimes(): { start: string; end: string } {
+        // The time controls display minutes. Keep the exact proposed
+        // duration and repeated-hour instance if the fields stay as shown.
+        if (this.proposedTimes && this.proposedTimeFields === this.timeFields()) {
+            return { start: this.proposedTimes.start, end: this.proposedTimes.end };
+        }
         if (this.isAllDay) {
             const endD = new Date(`${this.endDate}T00:00:00.000Z`);
             endD.setUTCDate(endD.getUTCDate() + 1);
@@ -347,6 +369,13 @@ export class CalendarEventModal extends LitElement {
                 start: this.event.start.slice(0, 16) === start ? this.event.start : `${start}:00`,
                 end: this.event.end.slice(0, 16) === end ? this.event.end : `${end}:00`,
             };
+        }
+        if (this.proposedTimes && this.displayZone.name) {
+            const inZone = (date: string, time: string) => {
+                const [hour, minute] = (time || '00:00').split(':').map(Number);
+                return this.displayZone.atTime(new Date(`${date}T00:00:00`), hour, minute).toISOString();
+            };
+            return { start: inZone(this.startDate, this.startTime), end: inZone(this.endDate, this.endTime) };
         }
         return {
             start: new Date(`${this.startDate}T${this.startTime || '00:00'}`).toISOString(),

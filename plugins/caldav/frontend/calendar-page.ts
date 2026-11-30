@@ -1,3 +1,4 @@
+import { canDragEvent, movedEventTimes, stopEventDrag, type CalendarMove, type EventTimes, type RescheduleEvent } from './calendar-drag';
 import { isCalDAVNotConfigured } from './dav-state';
 import '../../../frontend/src/components/alps-banner';
 import { LitElement, html, css } from 'lit';
@@ -86,7 +87,11 @@ function searchWindow({ from, to }: SearchDates) {
     return { start, last, end };
 }
 
-type OccurrenceScope = { event: EventData } & ({ action: 'edit' | 'delete' } | { action: 'respond'; status: string });
+type OccurrenceScope = { event: EventData } & (
+    | { action: 'edit'; move?: CalendarMove }
+    | { action: 'delete' }
+    | { action: 'respond'; status: string }
+);
 
 const scopeLabels = {
     edit: { heading: 'calendar.editEvent', occurrence: 'calendar.editOccurrence', following: 'calendar.editFollowing', series: 'calendar.editSeries' },
@@ -184,6 +189,7 @@ export class CalendarPage extends LitElement {
     @state() private linkedEvent?: EventData;
     @state() private eventLinkFailed = false;
     private linkedRead?: AbortController;
+    @state() private proposedTimes?: EventTimes;
     @state() private editingOccurrence = false;
     @state() private editingFollowing = false;
     @state() private scopeChoice?: OccurrenceScope;
@@ -669,6 +675,7 @@ export class CalendarPage extends LitElement {
     }
 
     disconnectedCallback() {
+        stopEventDrag();
         super.disconnectedCallback();
         this.linkedRead?.abort();
         this.eventLink = undefined;
@@ -1043,6 +1050,7 @@ export class CalendarPage extends LitElement {
     private openCreateModal(date?: Date, allDay?: boolean) {
         if (!this.canCreateEvent) return;
         this.selectedEvent = undefined;
+        this.proposedTimes = undefined;
         this.editingOccurrence = false;
         this.editingFollowing = false;
         this.initialDate = date;
@@ -1056,18 +1064,18 @@ export class CalendarPage extends LitElement {
         }
     }
 
-    private openEditModal(event: EventData) {
-        if (event.readOnly) return;
+    private openEditModal(event: EventData, move?: CalendarMove) {
+        if (event.readOnly || move && (!canDragEvent(event) || !movedEventTimes(event, event, move, this.displayZone))) return;
         if (event.task) {
             this.editingTask = event.task;
             this.taskModalOpen = true;
             return;
         }
         if ((event.canEditOccurrence || event.canEditFollowing) && event.recurrenceId && event.etag) {
-            this.scopeChoice = { event, action: 'edit' };
+            this.scopeChoice = { event, action: 'edit', move };
             return;
         }
-        this.showEventEditor(event, false);
+        this.showEventEditor(event, false, false, move);
     }
 
     private openMoveModal(event: EventData) {
@@ -1103,7 +1111,10 @@ export class CalendarPage extends LitElement {
         }
     }
 
-    private showEventEditor(event: EventData, occurrence: boolean, following = false) {
+    private showEventEditor(event: EventData, occurrence: boolean, following = false, move?: CalendarMove) {
+        const edited = occurrence ? event : event.seriesMaster ?? event;
+        this.proposedTimes = move && movedEventTimes(edited, event, move, this.displayZone);
+        if (move && !this.proposedTimes) return;
         this.selectedEvent = event;
         this.editingOccurrence = occurrence;
         this.editingFollowing = following;
@@ -1116,6 +1127,7 @@ export class CalendarPage extends LitElement {
         if (this.eventLink?.edit) this.closeEventLink(true);
         this.modalOpen = false;
         this.selectedEvent = undefined;
+        this.proposedTimes = undefined;
         this.editingOccurrence = false;
         this.editingFollowing = false;
         this.initialDate = undefined;
@@ -1126,6 +1138,7 @@ export class CalendarPage extends LitElement {
         if (this.eventLink?.edit) this.closeEventLink(true);
         this.modalOpen = false;
         this.selectedEvent = undefined;
+        this.proposedTimes = undefined;
         this.editingOccurrence = false;
         this.editingFollowing = false;
         this.initialDate = undefined;
@@ -1337,7 +1350,7 @@ export class CalendarPage extends LitElement {
         this.scopeChoice = undefined;
         if (!choice || (occurrence && !choice.event.recurrenceId)) return;
         if (choice.action === 'edit') {
-            this.showEventEditor(choice.event, occurrence, following);
+            this.showEventEditor(choice.event, occurrence, following, choice.move);
         } else if (choice.action === 'respond') {
             void this.respondToEvent(choice.event, choice.status, occurrence ? choice.event.recurrenceId : undefined);
         } else if (occurrence) {
@@ -1890,7 +1903,9 @@ export class CalendarPage extends LitElement {
                             <bdi>${new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), { dateStyle: 'medium' }).formatRange(dateWindow.start, dateWindow.last)}</bdi>
                         </div>
                     ` : ''}
-                    <div class="calendar-body" @complete-task=${(e: CustomEvent) => void this.completeTask(e.detail.task)}
+                    <div class="calendar-body"
+                        @reschedule-event=${(event: CustomEvent<RescheduleEvent>) => this.openEditModal(event.detail.event, event.detail.move)}
+                        @complete-task=${(e: CustomEvent) => void this.completeTask(e.detail.task)}
                         @respond-event=${(e: CustomEvent) => this.askRespondToEvent(e.detail.event, e.detail.status)}
                         @move-event=${(e: CustomEvent) => this.openMoveModal(e.detail.event)}>
                         ${this.searchQuery || listRange ? html`
@@ -1977,6 +1992,7 @@ export class CalendarPage extends LitElement {
             <calendar-event-modal
                 .open=${!!linkedEditor || this.modalOpen}
                 .event=${openOccurrence ? editing : editing?.seriesMaster ?? editing}
+                .proposedTimes=${linkedEditor ? undefined : this.proposedTimes}
                 .editingSeries=${!openOccurrence && !!editing?.seriesMaster}
                 .editingOccurrence=${openOccurrence}
                 .editingFollowing=${openFollowing}

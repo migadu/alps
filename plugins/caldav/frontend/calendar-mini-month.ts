@@ -245,7 +245,7 @@ export class CalendarMiniMonth extends LitElement {
                     
                     return html`
                         <div 
-                            class="mini-day ${isToday ? 'today' : ''} ${hasEvent ? 'has-event' : ''} ${isWeekend ? 'weekend' : ''}" 
+                            class="mini-day ${isToday ? 'today' : ''} ${hasEvent ? 'has-event' : ''} ${isWeekend ? 'weekend' : ''}"
                             style="${isOtherMonth ? 'opacity: 0.3' : ''}"
                             role="button"
                             tabindex=${d.getTime() === tabStop ? '0' : '-1'}

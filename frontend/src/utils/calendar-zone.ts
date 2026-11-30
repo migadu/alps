@@ -35,20 +35,26 @@ export class CalendarZone {
         return zoned ? zoned.hour * 60 + zoned.minute : instant.getHours() * 60 + instant.getMinutes();
     }
 
+    clockMilliseconds(instant: Date): number {
+        const zoned = this.zoned(instant);
+        return zoned ? ((zoned.hour * 60 + zoned.minute) * 60 + zoned.second) * 1000 + zoned.millisecond
+            : ((instant.getHours() * 60 + instant.getMinutes()) * 60 + instant.getSeconds()) * 1000 + instant.getMilliseconds();
+    }
+
     startOfDay(date: Date): Date {
         if (!this.temporal || !this.name) return localDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
         const day = this.temporal.PlainDate.from({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() });
         return new Date(day.toZonedDateTime(this.name).epochMilliseconds);
     }
 
-    atTime(date: Date, hour: number, minute: number): Date {
+    atTime(date: Date, hour: number, minute: number, second = 0, millisecond = 0): Date {
         if (!this.temporal || !this.name) {
             const start = this.startOfDay(date);
-            start.setHours(hour, minute, 0, 0);
+            start.setHours(hour, minute, second, millisecond);
             return start;
         }
         const wall = this.temporal.PlainDateTime.from({
-            year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate(), hour, minute,
+            year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate(), hour, minute, second, millisecond,
         });
         return new Date(wall.toZonedDateTime(this.name, { disambiguation: 'compatible' }).epochMilliseconds);
     }
