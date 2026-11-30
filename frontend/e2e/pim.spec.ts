@@ -200,6 +200,53 @@ test("an organizer deletes and notifies for one meeting occurrence", async ({ pa
   expect(cancellationCount).toBe(1);
 });
 
+test("an organizer edits and notifies for one meeting occurrence", async ({ page }) => {
+  const today = new Date();
+  const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1)).toISOString().slice(0, 7);
+  const compactMonth = month.replace("-", "");
+  const uid = `e2e-edit-occurrence-${run}`;
+  const summary = `E2E Weekly Meeting ${run}`;
+  const revised = `Moved ${summary}`;
+  const guest = "occurrence-guest@far.example";
+  await seedEvent({
+    uid,
+    summary,
+    organizer: USER.address,
+    attendees: [guest],
+    dtstart: `${compactMonth}07T120000Z`,
+    dtend: `${compactMonth}07T130000Z`,
+    rrule: "FREQ=WEEKLY;COUNT=3",
+  });
+  await login(page);
+  await page.goto(`/#/calendar/month/${month}`);
+  const calendar = page.locator("calendar-month-view");
+  const chips = calendar.locator(".event-chip", { hasText: summary });
+  await expect(chips).toHaveCount(3);
+  await chips.nth(1).click();
+  await calendar.locator("calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).click();
+
+  await page.locator("calendar-page ui-confirm").getByRole("button", { name: "Edit this occurrence", exact: true }).click();
+  const editor = page.locator("calendar-event-modal");
+  await expect(editor.getByRole("dialog", { name: "Edit this occurrence" })).toBeVisible();
+  await editor.getByLabel("Summary", { exact: true }).fill(revised);
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor.getByRole("dialog", { name: "Send updates to the guests?" })).toBeVisible();
+  await editor.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(calendar.locator(".event-chip", { hasText: revised })).toHaveCount(1);
+  await expect(chips).toHaveCount(3);
+
+  const stored = await readCalendarObject(uid);
+  expect(stored).toContain("RRULE:FREQ=WEEKLY;COUNT=3");
+  expect(stored).toContain(`RECURRENCE-ID:${compactMonth}14T120000Z`);
+  const sent = await waitForSent((message) => {
+    const part = calendarPart(message.data);
+    return part?.method === "REQUEST" && part.ics.includes(`UID:${uid}`);
+  });
+  expect(sent.recipients).toEqual([guest]);
+  expect(calendarPart(sent.data)?.ics).toContain(`RECURRENCE-ID:${compactMonth}14T120000Z`);
+  expect(calendarPart(sent.data)?.ics).not.toContain("RRULE");
+});
+
 test("the event editor authors a bounded weekly repeat", async ({ page }) => {
   const summary = `E2E Repeat Builder ${run}`;
   await login(page);
