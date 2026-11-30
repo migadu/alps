@@ -65,8 +65,17 @@ test("a calendar made in the sidebar takes events, and is renamed and deleted", 
   await modal.getByRole("button", { name: "Save", exact: true }).click();
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await expect(chip).toBeVisible();
-  // Filed in the new calendar: its box hides the event and shows it again.
+  // Filed in the new calendar: its box hides the event across a reload and
+  // shows it again when checked.
+  const stored = page.waitForResponse(
+    (res) => res.request().method() === "PUT" && new URL(res.url()).pathname === "/settings"
+      && Array.isArray(res.request().postDataJSON()?.ui?.hiddenCalendars),
+  );
   await row.getByRole("checkbox").click();
+  await expect(chip).toHaveCount(0);
+  expect((await stored).ok()).toBe(true);
+  await page.reload();
+  await expect(row.getByRole("checkbox")).not.toBeChecked();
   await expect(chip).toHaveCount(0);
   await row.getByRole("checkbox").click();
   await expect(chip).toBeVisible();

@@ -215,6 +215,8 @@ CalDAV shows every calendar in the home set, and an empty home is valid. Users c
 
 Calendar and Tasks mark collections that the server reports as read-only. You can browse them and open their events and tasks. Read-only collections are excluded from creation choices, and their saved items cannot be edited, removed, marked complete, or updated in response to an invitation. When the server omits privilege information, ALPS leaves the usual actions available and the server decides whether to accept a write.
 
+Clear a calendar's checkbox in the Calendar sidebar to hide its events and tasks from that view. ALPS keeps the choice with the account, so hidden calendars stay hidden when the page reloads or when you sign in from another browser. New calendars are visible by default. The account keeps the most recently hidden calendars that fit in its settings record, up to 200 paths or 8 KiB of path text.
+
 ---
 
 ## 4. Frontend & Synchronization

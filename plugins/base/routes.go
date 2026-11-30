@@ -4534,6 +4534,8 @@ const maxMessagesPerPage = 100
 const (
 	maxUnsubscribedFolders      = 200
 	maxUnsubscribedFoldersBytes = 16 << 10
+	maxHiddenCalendars          = 200
+	maxHiddenCalendarBytes      = 8 << 10
 )
 
 // The largest UID list a single flag/delete/move/copy request may carry. The
@@ -4559,6 +4561,8 @@ type UIPreferences struct {
 	// folder unsubscribed in another client, and every folder a server that
 	// does not subscribe on CREATE was given unsubscribed.
 	UnsubscribedFolders []string `json:"unsubscribedFolders,omitempty"`
+	// HiddenCalendars holds the paths of the calendars hidden in alps, oldest first.
+	HiddenCalendars []string `json:"hiddenCalendars,omitempty"`
 }
 
 type Settings struct {
@@ -4768,6 +4772,9 @@ func (s *Settings) check() error {
 	if err := checkUnsubscribedFolders(s.UI.UnsubscribedFolders); err != nil {
 		return err
 	}
+	if err := checkHiddenCalendars(s.UI.HiddenCalendars); err != nil {
+		return err
+	}
 	if err := checkIdentities(s.Identities, ""); err != nil {
 		return err
 	}
@@ -4794,6 +4801,25 @@ func checkUnsubscribedFolders(names []string) error {
 	}
 	if size > maxUnsubscribedFoldersBytes {
 		return fmt.Errorf("unsubscribed folders: names take %d bytes, at most %d", size, maxUnsubscribedFoldersBytes)
+	}
+	return nil
+}
+
+func checkHiddenCalendars(paths []string) error {
+	if len(paths) > maxHiddenCalendars {
+		return fmt.Errorf("hidden calendars: at most %d paths", maxHiddenCalendars)
+	}
+	seen := make(map[string]bool, len(paths))
+	size := 0
+	for _, path := range paths {
+		if path == "" || seen[path] {
+			return errors.New("hidden calendars: paths must be nonempty and unique")
+		}
+		seen[path] = true
+		size += len(path)
+	}
+	if size > maxHiddenCalendarBytes {
+		return fmt.Errorf("hidden calendars: paths take at most %d bytes", maxHiddenCalendarBytes)
 	}
 	return nil
 }
@@ -4920,6 +4946,9 @@ func handleSettings(ctx *alps.Context) error {
 				// An empty list is a list: the last folder subscribed to again.
 				if req.UI.UnsubscribedFolders != nil {
 					settings.UI.UnsubscribedFolders = req.UI.UnsubscribedFolders
+				}
+				if req.UI.HiddenCalendars != nil {
+					settings.UI.HiddenCalendars = req.UI.HiddenCalendars
 				}
 			}
 

@@ -80,6 +80,8 @@ export interface SettingsState {
    * carries; see utils/unsubscribed-folders, which keeps it within them.
    */
   unsubscribedFolders: string[];
+  /** The CalDAV calendar paths the account hides in Calendar, oldest first. */
+  hiddenCalendars: string[];
 }
 
 const DEFAULT_SETTINGS: SettingsState = {
@@ -121,7 +123,8 @@ const DEFAULT_SETTINGS: SettingsState = {
   messageSortCriteria: 'date',
   maxAttachmentMiB: 32,
   customMailboxOrder: [],
-  unsubscribedFolders: []
+  unsubscribedFolders: [],
+  hiddenCalendars: []
 };
 
 type ServerField = { ui?: true; name: string; value: (s: SettingsState) => unknown };
@@ -148,6 +151,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   keyboardShortcuts: { ui: true, name: 'keyboardShortcuts', value: s => s.keyboardShortcuts },
   customMailboxOrder: { ui: true, name: 'customMailboxOrder', value: s => s.customMailboxOrder },
   unsubscribedFolders: { ui: true, name: 'unsubscribedFolders', value: s => s.unsubscribedFolders },
+  hiddenCalendars: { ui: true, name: 'hiddenCalendars', value: s => s.hiddenCalendars },
   checkMailInterval: { name: 'check_mail_interval', value: s => Number(s.checkMailInterval) || 0 },
   autoLogout: { name: 'auto_logout', value: s => Number(s.autoLogout) || 0 },
   desktopNotifications: { name: 'desktop_notifications', value: s => Boolean(s.desktopNotifications) },
@@ -715,6 +719,10 @@ export class SettingsStore extends EventTarget {
               ? ui.unsubscribedFolders.filter((name: unknown): name is string => typeof name === 'string')
               : [];
           }
+          const hiddenCalendars = s.ui?.hiddenCalendars;
+          updates.hiddenCalendars = Array.isArray(hiddenCalendars)
+            ? hiddenCalendars.filter((path: unknown): path is string => typeof path === 'string')
+            : [];
 
           if (s.check_mail_interval !== undefined && s.check_mail_interval !== 0) updates.checkMailInterval = s.check_mail_interval;
           if (s.auto_logout !== undefined) updates.autoLogout = s.auto_logout;
