@@ -102,6 +102,7 @@ export default {
         private: '비공개',
         confidential: '기밀',
     },
+    defaultEventDuration: '기본 일정 길이',
     notes: '메모',
     editEvent: '일정 편집',
     deleteEvent: '일정 삭제',

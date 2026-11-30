@@ -102,6 +102,7 @@ export default {
         private: '非公開',
         confidential: '機密',
     },
+    defaultEventDuration: '予定の既定の長さ',
     notes: 'メモ',
     editEvent: '予定を編集',
     deleteEvent: '予定を削除',

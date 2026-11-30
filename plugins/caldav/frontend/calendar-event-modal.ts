@@ -2,6 +2,7 @@ import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
+import { calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
 import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, isAllDayEvent, meetingWebHref, personFromAddress, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
@@ -22,6 +23,8 @@ import { motionStyles } from '../../../frontend/src/utils/motion';
 export class CalendarEventModal extends LitElement {
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
+    @consume({ context: settingsContext })
+    settingsStore!: SettingsStore;
 
     @property({ type: Object }) event?: EventData;
     @property({ type: Boolean }) editingSeries = false;
@@ -182,7 +185,8 @@ export class CalendarEventModal extends LitElement {
                     this.startDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
                     this.startTime = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
 
-                    const end = new Date(start.getTime() + 60 * 60 * 1000); // +1 hour
+                    const minutes = calendarEventDuration(this.settingsStore?.getState().calendarEventDuration);
+                    const end = new Date(start.getTime() + minutes * 60_000);
                     this.endDate = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`;
                     this.endTime = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
                 }

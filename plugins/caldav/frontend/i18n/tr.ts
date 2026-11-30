@@ -102,6 +102,7 @@ export default {
         private: 'Özel',
         confidential: 'Gizli',
     },
+    defaultEventDuration: 'Varsayılan etkinlik süresi',
     notes: 'Notlar',
     editEvent: 'Etkinliği Düzenle',
     deleteEvent: 'Etkinliği Sil',

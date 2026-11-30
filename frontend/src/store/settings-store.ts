@@ -19,6 +19,15 @@ export type ThemeMode = 'light' | 'dark' | 'auto';
 export type LayoutMode = 'vertical' | 'horizontal' | 'full';
 export type DensityMode = 'loose' | 'normal' | 'compact' | 'ultra-compact';
 
+const DEFAULT_CALENDAR_EVENT_DURATION = 60;
+
+/** The initial duration of a new timed event, in whole minutes. */
+export function calendarEventDuration(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 24 * 60
+    ? value
+    : DEFAULT_CALENDAR_EVENT_DURATION;
+}
+
 export interface SettingsState {
   themeMode: ThemeMode;
   colorFamily: string;
@@ -52,6 +61,7 @@ export interface SettingsState {
   hourFormat: '12' | '24' | 'auto';
   dateFormat: string;
   weekStart: number;
+  calendarEventDuration: number;
   sortOrder: 'asc' | 'desc';
   messageSortCriteria: 'uid' | 'date';
   loginUsername?: string;
@@ -119,6 +129,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   hourFormat: 'auto',
   dateFormat: 'auto',
   weekStart: 1,
+  calendarEventDuration: DEFAULT_CALENDAR_EVENT_DURATION,
   sortOrder: 'desc',
   messageSortCriteria: 'date',
   maxAttachmentMiB: 32,
@@ -173,6 +184,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   // Only 0 (Sunday) and 1 (Monday) exist; anything else, including the NaN
   // that ?? would let through, saves as the Monday default.
   weekStart: { name: 'week_start', value: s => (Number(s.weekStart) === 0 ? 0 : 1) },
+  calendarEventDuration: { name: 'calendar_event_duration', value: s => calendarEventDuration(s.calendarEventDuration) },
   sortOrder: { name: 'sort_order', value: s => s.sortOrder },
   messageSortCriteria: { name: 'message_sort_criteria', value: s => s.messageSortCriteria },
 };
@@ -547,6 +559,7 @@ export class SettingsStore extends EventTarget {
     if (storedUser) {
       Object.assign(mergedState, userSettings);
     }
+    mergedState.calendarEventDuration = calendarEventDuration(mergedState.calendarEventDuration);
 
     return mergedState;
   }
@@ -744,6 +757,7 @@ export class SettingsStore extends EventTarget {
           if (s.hour_format !== undefined && s.hour_format !== "") updates.hourFormat = s.hour_format;
           if (s.date_format !== undefined && s.date_format !== "") updates.dateFormat = s.date_format;
           if (s.week_start !== undefined) updates.weekStart = Number(s.week_start) === 0 ? 0 : 1;
+          updates.calendarEventDuration = calendarEventDuration(s.calendar_event_duration);
           if (s.sort_order !== undefined && s.sort_order !== "") updates.sortOrder = s.sort_order;
           if (s.message_sort_criteria !== undefined && s.message_sort_criteria !== "") updates.messageSortCriteria = s.message_sort_criteria;
           

@@ -52,6 +52,7 @@ export default {
             private: 'Privat',
             confidential: 'Fortrolig',
         },
+        defaultEventDuration: 'Standardvarighed for begivenheder',
         notes: 'Noter',
         editEvent: 'Rediger begivenhed',
         deleteEvent: 'Slet begivenhed',

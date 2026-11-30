@@ -86,6 +86,24 @@ function delayNextFetch() {
 }
 
 describe('DAV settings using the shared settings controls', () => {
+  it('changes the calendar event default through account settings', async () => {
+    const save = vi.fn();
+    const store = settingsStore();
+    Object.assign(store, { updateSettings: save, state: { ...store.state, calendarEventDuration: 45 } });
+
+    const el = await open('caldav', store);
+    const picker = shadow<El>(el, 'alps-select');
+    await picker.updateComplete;
+    const select = shadow<HTMLSelectElement>(picker, 'select');
+    expect(select.getAttribute('aria-label')).toBe('calendar.defaultEventDuration');
+    expect(select.value).toBe('45');
+
+    select.value = '30';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(save).toHaveBeenCalledWith({ calendarEventDuration: 30 });
+    expect(puts()).toEqual([]);
+  });
+
   it.each(['caldav', 'carddav'] as Service[])('edits %s with the same setting group/input layout as Identity', async service => {
     const el = await open(service);
     expect(requests[0]).toMatchObject({ url: `/settings/dav/${service}`, method: 'GET' });
@@ -116,7 +134,7 @@ describe('DAV settings using the shared settings controls', () => {
   it('groups custom credentials under Authentication with placeholders and native accessible names', async () => {
     const el = await open();
     await useMail(el);
-    const groups = shadowAll<El>(el, 'alps-setting-group');
+    const groups = shadowAll<El>(el, 'form alps-setting-group');
     expect(groups).toHaveLength(2);
     const authentication = groups[1];
     expect(authentication.label).toBe('settings.dav.authentication');

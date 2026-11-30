@@ -265,3 +265,31 @@ test("an event's classification is saved and shown after a reload", async ({ pag
   await chip.click();
   await expect(preview.getByText("Private", { exact: true })).toBeVisible();
 });
+
+test("the account's default duration applies to a new timed event", async ({ page }) => {
+  await login(page);
+  const before = await page.request.get("/settings");
+  expect(before.ok()).toBe(true);
+  const original = (await before.json()).Settings.calendar_event_duration ?? 60;
+  try {
+    await page.goto("/#/settings/caldav");
+    const picker = page.getByLabel("Default event duration", { exact: true });
+    const updated = page.waitForResponse(res => res.request().method() === "PUT" && new URL(res.url()).pathname === "/settings"
+      && res.request().postDataJSON()?.calendar_event_duration === 45);
+    await picker.selectOption("45");
+    expect((await updated).ok()).toBe(true);
+    await page.reload();
+    await expect(picker).toHaveValue("45");
+
+    const morning = await page.evaluate(() => new Date(2026, 5, 16, 8, 5).getTime());
+    await page.clock.setFixedTime(morning);
+    await page.goto("/#/calendar/day/2026-06-16");
+    await page.locator("calendar-page alps-create-button").click();
+    const modal = page.locator("calendar-page calendar-event-modal");
+    await expect(modal.locator("#event-start-time input")).toHaveValue("09:00");
+    await expect(modal.locator("#event-end-time input")).toHaveValue("09:45");
+  } finally {
+    const restored = await page.request.put("/settings", { data: { calendar_event_duration: original } });
+    expect(restored.ok()).toBe(true);
+  }
+});
