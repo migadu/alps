@@ -563,3 +563,49 @@ describe('month overflow', () => {
     expect(window.location.hash).toBe('#/calendar/agenda/2026-09-16');
   });
 });
+
+describe('calendar keyboard shortcuts', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+    window.location.hash = '';
+  });
+
+  it('switches views, steps periods, creates events, and respects the character shortcut preference', async () => {
+    const store = Object.assign(new EventTarget(), {
+      recordRead: true,
+      state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month', keyboardShortcuts: true },
+      getState() { return this.state; },
+    });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [{ path: '/dav/work/', name: 'Work', description: '', color: '#2563eb' }],
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    history.replaceState(null, '', '#/calendar/month/2026-09');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    await waitFor(() => el.calendars.length === 1, 'calendars to load');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }));
+    expect(window.location.hash).toBe('#/calendar/agenda/2026-09-01');
+    await waitFor(() => el.viewMode === 'agenda', 'agenda view');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(window.location.hash).toBe('#/calendar/agenda/2026-09-08');
+    await waitFor(() => el.currentDate.getDate() === 8, 'agenda advanced');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    expect(el.modalOpen).toBe(true);
+    el.modalOpen = false;
+    await el.updateComplete;
+
+    store.state = { ...store.state, keyboardShortcuts: false };
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));
+    expect(window.location.hash).toBe('#/calendar/agenda/2026-09-08');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(window.location.hash).toBe('#/calendar/agenda/2026-09-15');
+  });
+});
