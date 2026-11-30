@@ -34,6 +34,8 @@ export default {
         day: '日',
         week: '周',
         weekNumber: '第 {number} 周',
+        agenda: '日程',
+        emptyAgenda: '这段时间内没有活动。',
         month: '月',
         year: '年',
         view: '视图',

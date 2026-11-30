@@ -84,6 +84,8 @@ export default {
     day: 'दिन',
     week: 'सप्ताह',
     weekNumber: 'सप्ताह {number}',
+    agenda: 'कार्यसूची',
+    emptyAgenda: 'इस अवधि में कोई इवेंट नहीं है।',
     month: 'महीना',
     year: 'वर्ष',
     view: 'दृश्य',

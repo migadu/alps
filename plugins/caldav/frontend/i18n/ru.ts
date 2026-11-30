@@ -84,6 +84,8 @@ export default {
     day: 'День',
     week: 'Неделя',
     weekNumber: 'Неделя {number}',
+    agenda: 'Расписание',
+    emptyAgenda: 'В этот период нет событий.',
     month: 'Месяц',
     year: 'Год',
     view: 'Вид',

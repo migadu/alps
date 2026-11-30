@@ -84,6 +84,8 @@ export default {
     day: '日',
     week: '週',
     weekNumber: '第{number}週',
+    agenda: '予定一覧',
+    emptyAgenda: 'この期間に予定はありません。',
     month: '月',
     year: '年',
     view: '表示',

@@ -5,8 +5,8 @@ import { customElement, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { CALENDAR_VIEW_CHOICES, calendarDefaultView, settingsContext, SettingsStore, type CalendarView } from '../../../frontend/src/store/settings-store';
-import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
+import { CALENDAR_VIEW_CHOICES, calendarDefaultView, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
+import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, eventDisplayDate, holdsEvents, isAllDayEvent, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import type { CalendarData, EventData } from './calendar-service';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
@@ -40,8 +40,25 @@ import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/
 import { popupStyles } from '../../../frontend/src/components/alps-popup';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
-type ViewMode = CalendarView;
 type EditableCalendarProperty = 'description' | 'color';
+const VIEW_MODES = [...CALENDAR_VIEW_CHOICES, 'agenda'] as const;
+type ViewMode = typeof VIEW_MODES[number];
+const AGENDA_DAYS = 7;
+
+function agendaRange(date: Date) {
+    const year = date.getFullYear(), month = date.getMonth(), day = date.getDate();
+    return {
+        start: new Date(year, month, day),
+        end: new Date(year, month, day + AGENDA_DAYS),
+    };
+}
+
+function inAgenda(event: EventData, { start, end }: ReturnType<typeof agendaRange>): boolean {
+    const allDay = isAllDayEvent(event);
+    const begins = eventDisplayDate(event.start, allDay);
+    const finishes = eventDisplayDate(event.end, allDay);
+    return begins < end && (finishes > start || (begins >= start && +begins === +finishes));
+}
 
 const SIDEBAR_WIDTH_DEFAULT = 250;
 const SIDEBAR_WIDTH_MAX = 500;
@@ -556,7 +573,7 @@ export class CalendarPage extends LitElement {
 
         if (parts.length >= 3) {
             const mode = parts[2] as ViewMode;
-            if (CALENDAR_VIEW_CHOICES.includes(mode)) {
+            if (VIEW_MODES.includes(mode)) {
                 this.awaitingDefaultView = false;
                 if (this.viewMode !== mode) {
                     this.viewMode = mode;
@@ -714,6 +731,8 @@ export class CalendarPage extends LitElement {
                 start = weekStart(this.currentDate, this.getFirstDayOfWeek());
                 end = new Date(start);
                 end.setDate(start.getDate() + 7);
+            } else if (this.viewMode === 'agenda') {
+                ({ start, end } = agendaRange(this.currentDate));
             } else {
                 start = new Date(this.currentDate);
                 start.setHours(0, 0, 0, 0);
@@ -785,8 +804,8 @@ export class CalendarPage extends LitElement {
             const months = mode === 'year' ? offset * 12 : offset;
             const lastDay = new Date(d.getFullYear(), d.getMonth() + months + 1, 0).getDate();
             d = new Date(d.getFullYear(), d.getMonth() + months, Math.min(d.getDate(), lastDay));
-        } else if (mode === 'week') {
-            d.setDate(d.getDate() + (offset * 7));
+        } else if (mode === 'week' || mode === 'agenda') {
+            d.setDate(d.getDate() + offset * (mode === 'agenda' ? AGENDA_DAYS : 7));
         } else {
             d.setDate(d.getDate() + offset);
         }
@@ -862,6 +881,10 @@ export class CalendarPage extends LitElement {
             end.setDate(start.getDate() + 7);
             return date >= start && date < end;
         }
+        if (this.viewMode === 'agenda') {
+            const { start, end } = agendaRange(anchor);
+            return date >= start && date < end;
+        }
         return date.toDateString() === anchor.toDateString();
     }
 
@@ -877,7 +900,7 @@ export class CalendarPage extends LitElement {
      * navigated to keeps that month instead of jumping back to now.
      */
     private dayForViewSwitch(mode: ViewMode): Date {
-        if (mode === 'day' || mode === 'week') {
+        if (mode === 'day' || mode === 'week' || mode === 'agenda') {
             const today = new Date();
             if (this.viewShows(today)) return today;
         }
@@ -1180,9 +1203,14 @@ export class CalendarPage extends LitElement {
         const promptHeading = this.promptMode === 'add' ? 'calendar.addCalendar'
             : this.promptMode === 'rename' ? 'calendar.renameCalendar' : `calendar.${this.promptMode}`;
         const year = this.currentDate.getFullYear();
+        const agenda = this.viewMode === 'agenda' && !this.searchQuery ? agendaRange(this.currentDate) : undefined;
+        const viewOptions = VIEW_MODES.map(value => ({ value, label: this.i18nStore?.t(`calendar.${value}`) }));
         let title = '';
         if (this.searchQuery) {
             title = this.i18nStore?.t('calendar.searchResults');
+        } else if (agenda) {
+            const format = new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), { month: 'short', day: 'numeric', year: 'numeric' });
+            title = format.formatRange(agenda.start, new Date(+agenda.end - 1));
         } else if (this.viewMode === 'year') {
             title = year.toString();
         } else if (this.viewMode === 'day') {
@@ -1191,7 +1219,7 @@ export class CalendarPage extends LitElement {
             title = monthName;
         }
 
-        const visibleEvents = this.events.filter(e => this.isShown(e));
+        const visibleEvents = this.events.filter(e => this.isShown(e) && (!agenda || inAgenda(e, agenda)));
 
         return html`
             <app-header 
@@ -1355,18 +1383,13 @@ export class CalendarPage extends LitElement {
                     ${this.notConfigured ? html`<alps-banner role="status">${this.i18nStore?.t('calendar.notConfigured')}</alps-banner>` : ''}
                     <div class="toolbar">
                         <div class="toolbar-left">
-                            <h2>${title} <span class="sub-title">${this.viewMode !== 'year' ? year : ''}</span></h2>
+                            <h2>${title} <span class="sub-title">${this.viewMode !== 'year' && !agenda ? year : ''}</span></h2>
                         </div>
                         ${!this.isMobile ? html`
                         <div class="toolbar-center">
                             <alps-toggle 
                                 label=${this.i18nStore?.t('calendar.view')}
-                                .options=${[
-                { label: this.i18nStore?.t('calendar.day'), value: 'day' },
-                { label: this.i18nStore?.t('calendar.week'), value: 'week' },
-                { label: this.i18nStore?.t('calendar.month'), value: 'month' },
-                { label: this.i18nStore?.t('calendar.year'), value: 'year' }
-            ]}
+                                .options=${viewOptions}
                                 .value=${this.viewMode}
                                 @change=${(e: CustomEvent) => this.setViewMode(e.detail.value as any)}
                             ></alps-toggle>
@@ -1391,9 +1414,10 @@ export class CalendarPage extends LitElement {
                     </div>
 
                     <div class="calendar-body" @complete-task=${(e: CustomEvent) => void this.completeTask(e.detail.task)} @respond-event=${(e: CustomEvent) => void this.respondToEvent(e.detail.event, e.detail.status)}>
-                        ${this.searchQuery ? html`
+                        ${this.searchQuery || agenda ? html`
                             <calendar-list-view
                                 .events=${visibleEvents}
+                                .emptyLabel=${agenda ? this.i18nStore?.t('calendar.emptyAgenda') : undefined}
                                 @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
                                 @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
                             ></calendar-list-view>
@@ -1443,12 +1467,7 @@ export class CalendarPage extends LitElement {
                                 <alps-toggle 
                                     full-width
                                     label=${this.i18nStore?.t('calendar.view')}
-                                    .options=${[
-                                        { label: this.i18nStore?.t('calendar.day'), value: 'day' },
-                                        { label: this.i18nStore?.t('calendar.week'), value: 'week' },
-                                        { label: this.i18nStore?.t('calendar.month'), value: 'month' },
-                                        { label: this.i18nStore?.t('calendar.year'), value: 'year' }
-                                    ]}
+                                    .options=${viewOptions}
                                     .value=${this.viewMode}
                                     @change=${(e: CustomEvent) => this.setViewMode(e.detail.value as any)}
                                 ></alps-toggle>

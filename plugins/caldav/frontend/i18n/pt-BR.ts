@@ -84,6 +84,8 @@ export default {
     day: 'Dia',
     week: 'Semana',
     weekNumber: 'Semana {number}',
+    agenda: 'Agenda',
+    emptyAgenda: 'Nenhum evento neste período.',
     month: 'Mês',
     year: 'Ano',
     view: 'Visualização',

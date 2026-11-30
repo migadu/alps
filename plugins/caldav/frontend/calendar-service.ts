@@ -76,6 +76,11 @@ export interface EventData {
     ended?: boolean;
 }
 
+/** Calendar dates are local on the display, while timed values are instants. */
+export function eventDisplayDate(value: string, allDay: boolean): Date {
+    return new Date(allDay ? `${value.slice(0, 10)}T00:00:00` : value);
+}
+
 /** What a save answers: where the event is, and the version now stored. */
 export interface SavedEvent {
     ok: string;

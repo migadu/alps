@@ -84,6 +84,8 @@ export default {
     day: 'Hari',
     week: 'Minggu',
     weekNumber: 'Minggu ke-{number}',
+    agenda: 'Agenda',
+    emptyAgenda: 'Tidak ada acara dalam periode ini.',
     month: 'Bulan',
     year: 'Tahun',
     view: 'Tampilan',
