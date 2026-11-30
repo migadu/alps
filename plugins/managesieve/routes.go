@@ -111,9 +111,11 @@ func (p *plugin) signIn(ctx *alps.Context) (*MSClient, error) {
 	// STARTTLS unless the operator explicitly opted into insecure mode; do not
 	// silently fall back to cleartext just because the (unauthenticated,
 	// spoofable) capability list omits STARTTLS — that is a downgrade attack.
+	// The insecure mode only permits cleartext: a connection that is upgraded
+	// is verified on every scheme, as IMAP and SMTP verify theirs.
 	if _, ok := c.capabilities["STARTTLS"]; ok {
 		serverName := ep.url.Hostname()
-		if err := c.StartTLS(&tls.Config{ServerName: serverName, InsecureSkipVerify: ep.insecure}); err != nil {
+		if err := c.StartTLS(&tls.Config{ServerName: serverName}); err != nil {
 			c.Close()
 			return nil, fmt.Errorf("STARTTLS failed: %w", err)
 		}

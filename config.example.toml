@@ -909,8 +909,9 @@ enabled = true
 # TLS is required: the connection must be upgraded via STARTTLS before the
 # account password is sent. If the server does not offer STARTTLS the connection
 # is refused. Use managesieve+insecure:// or sieve+insecure:// only for a
-# trusted/local server without TLS — it permits cleartext authentication and
-# skips certificate verification.
+# trusted/local server without TLS — it permits cleartext authentication when
+# the server offers no STARTTLS. When it does, the connection is upgraded and
+# the certificate verified, as on the other schemes.
 # server = "managesieves://sieve.example.com:4190"
 
 

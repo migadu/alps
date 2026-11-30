@@ -38,9 +38,9 @@ ALPS opens a plain TCP connection to the server and upgrades it with STARTTLS be
 | `server` value | STARTTLS offered | STARTTLS not offered |
 | --- | --- | --- |
 | `managesieves://host[:port]`, `managesieve://host[:port]`, `sieve://host[:port]`, or a bare `host` | Used. The certificate is verified against the host in the URL. | Refused. ALPS does not sign in. |
-| `managesieve+insecure://host[:port]`, `sieve+insecure://host[:port]` | Used, without certificate verification. | ALPS signs in over cleartext and logs `WARNING: ManageSieve connecting without TLS (insecure scheme); credentials are sent in cleartext`. |
+| `managesieve+insecure://host[:port]`, `sieve+insecure://host[:port]` | Used. The certificate is verified against the host in the URL. | ALPS signs in over cleartext and logs `WARNING: ManageSieve connecting without TLS (insecure scheme); credentials are sent in cleartext`. |
 
-Use a `+insecure` scheme only for a server on the same host or a trusted local network. Any other scheme is rejected. A value without a scheme is accepted only as a bare host name: `mail.example.com:4190` reads as an unknown scheme and is rejected, so write `managesieve://mail.example.com:4190`. Write an IPv6 address in brackets: `managesieve://[2001:db8::1]:4190`.
+Use a `+insecure` scheme only for a server on the same host or a trusted local network. It permits cleartext only: it never relaxes certificate checks, so a server that offers STARTTLS with a self-signed or private-CA certificate needs that CA in the host's trust store (see [CONFIGURATION.md](CONFIGURATION.md#11-environment-variables)). Any other scheme is rejected. A value without a scheme is accepted only as a bare host name: `mail.example.com:4190` reads as an unknown scheme and is rejected, so write `managesieve://mail.example.com:4190`. Write an IPv6 address in brackets: `managesieve://[2001:db8::1]:4190`.
 
 ### Signing In
 
