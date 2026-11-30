@@ -162,6 +162,7 @@ CalDAV:
 | `PATCH`, `DELETE` | `/calendar/calendars/{path}` | Update a calendar's name, description or colour, or delete it. |
 | `GET` | `/calendar/calendars/{path}/export` | Download an event calendar as iCalendar. |
 | `GET`, `POST` | `/calendar/events` | List events (`start`, `end`, `query`, optional `search_start` and `search_end`); create one. |
+| `GET` | `/calendar/linked-event` | Open an event by its `path` and `uid`, with an optional original `occurrence` ID. |
 | `POST` | `/calendar/events/{path}/edit` | Save an event. |
 | `GET`, `DELETE` | `/calendar/events/{path}` | Read the latest saved event or delete it. Accepts `recurrenceId` for one supported occurrence. |
 | `POST` | `/calendar/events/{path}/move` | Move an event or its whole series to another event calendar. |
@@ -238,6 +239,8 @@ Open **Color** in a writable calendar's menu to pick its colour. ALPS writes the
 ---
 
 ## 4. Frontend & Synchronization
+
+**Open event link** in a Calendar preview opens a URL that can be bookmarked, copied, or opened in a new tab. The URL keeps the current calendar view and can identify a specific occurrence by its original date or time, including an occurrence that has been rescheduled. Editing from the linked details keeps the event and edit mode in the URL for reload and Back navigation. Access follows the signed-in account. If the original resource path has changed, the link opens when there is one matching UID in the accessible calendars.
 
 The UI components are Lit web components in `plugins/caldav/frontend` and `plugins/carddav/frontend`. The connection section both plugins add to Settings is `frontend/src/components/dav-connection-settings.ts`.
 

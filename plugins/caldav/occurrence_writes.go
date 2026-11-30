@@ -113,6 +113,19 @@ func findOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Compon
 	if master == nil {
 		return nil, none, nil, errOccurrenceUnsupported
 	}
+	selected, slot, err := eventOccurrenceAt(ctx, cal, master, key)
+	if err != nil {
+		return nil, none, nil, err
+	}
+	id, err := recurrenceProperty(cal, master.Props.Get(ical.PropDateTimeStart), slot)
+	return master, selected, id, err
+}
+
+// eventOccurrenceAt resolves an original occurrence ID, even if that
+// occurrence is now beyond the date range being shown.
+func eventOccurrenceAt(ctx context.Context, cal *ical.Calendar, master *ical.Component, key string) (eventOccurrence, time.Time, error) {
+	var none eventOccurrence
+	var noTime time.Time
 	event := ical.Event{Component: master}
 	allDay := eventIsAllDay(&event)
 	layout := time.RFC3339
@@ -121,14 +134,14 @@ func findOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Compon
 	}
 	slot, err := time.Parse(layout, key)
 	if err != nil || occurrenceKey(slot, allDay) != key {
-		return nil, none, nil, alps.NewHTTPError(http.StatusBadRequest, "invalid original occurrence date or time")
+		return none, noTime, alps.NewHTTPError(http.StatusBadRequest, "invalid original occurrence date or time")
 	}
 
 	// A detached occurrence can have moved completely outside the window
 	// around its original start. Look for that identity before expanding.
 	overrides, err := eventOverrides(cal, allDay)
 	if err != nil {
-		return nil, none, nil, errOccurrenceUnsupported
+		return none, noTime, errOccurrenceUnsupported
 	}
 	var selected eventOccurrence
 	var priorRange *eventOverride
@@ -138,7 +151,7 @@ func findOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Compon
 		}
 		if override.key == key {
 			if override.cancelled || selected.item != nil {
-				return nil, none, nil, errGone
+				return none, noTime, errGone
 			}
 			selected = override.eventOccurrence
 		}
@@ -147,13 +160,13 @@ func findOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Compon
 		displayed := slot
 		if priorRange != nil {
 			if priorRange.cancelled {
-				return nil, none, nil, errGone
+				return none, noTime, errGone
 			}
 			displayed = slot.Add(priorRange.start.Sub(priorRange.slot))
 		}
 		listed, err := occurrences(ctx, cal, master, displayed, displayed.Add(time.Second))
 		if err != nil {
-			return nil, none, nil, errOccurrenceUnsupported
+			return none, noTime, errOccurrenceUnsupported
 		}
 		for _, occurrence := range listed {
 			if occurrence.key == key {
@@ -163,10 +176,9 @@ func findOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Compon
 		}
 	}
 	if selected.item == nil {
-		return nil, none, nil, errGone
+		return none, noTime, errGone
 	}
-	id, err := recurrenceProperty(cal, master.Props.Get(ical.PropDateTimeStart), slot)
-	return master, selected, id, err
+	return selected, slot, nil
 }
 
 // recurrenceProperty writes the original slot using the master's DTSTART

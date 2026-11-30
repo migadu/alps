@@ -23,6 +23,11 @@ test("an occurrence link opens the exact event and editor across reload and Back
     `SUMMARY:${chosen}`, "END:VEVENT", "END:VCALENDAR", "",
   ].join("\r\n"));
   await login(page);
+  await page.goto("/#/calendar/month/2026-08");
+  await page.locator("calendar-month-view .event-chip", { hasText: chosen }).click();
+  const anchor = page.locator("calendar-event-preview").getByRole("link", { name: "Open event link" });
+  await expect(anchor).toHaveAttribute("href", /occurrence=2026-06-23T09%3A00%3A00Z/);
+
   await page.goto(`/${calendarView}`);
   await expect(page.locator("calendar-month-view")).toBeVisible();
   await page.evaluate(hash => { window.location.hash = hash; }, link);

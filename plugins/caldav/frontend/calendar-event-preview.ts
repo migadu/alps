@@ -12,6 +12,8 @@ import { statusKey } from './invitation-service';
 import './calendar-event-state';
 import '../../../frontend/src/components/alps-button';
 import { isolatedCaption } from '../../../frontend/src/utils/bidi';
+import { pageHash } from '../../../frontend/src/utils/settings-history';
+import { eventLinkHash, linkToEvent } from './event-links';
 
 @customElement('calendar-event-preview')
 export class CalendarEventPreview extends LitElement {
@@ -20,6 +22,7 @@ export class CalendarEventPreview extends LitElement {
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
     @property({ type: Object }) event!: EventData;
+    @property({ type: Boolean }) showActions = true;
 
     static styles = css`
         :host {
@@ -276,7 +279,7 @@ export class CalendarEventPreview extends LitElement {
 
     /** An invitation can be answered from an occurrence still to come. */
     private answerable(e: EventData): boolean {
-        return !e.readOnly && !e.ended && new Date(e.end) > new Date();
+        return this.showActions && !e.readOnly && !e.ended && new Date(e.end) > new Date();
     }
 
     /** Who a meeting involves, and the user's own answer when they are invited. */
@@ -365,7 +368,7 @@ export class CalendarEventPreview extends LitElement {
                     <div class="color-dot" style="background-color: ${e.color || 'var(--accent-color, #2563eb)'}"></div>
                     <h3 class="title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></h3>
                 </div>
-                ${e.readOnly ? '' : html`<div style="display: flex; gap: 4px;">
+                ${!this.showActions || e.readOnly ? '' : html`<div style="display: flex; gap: 4px;">
                     <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(wholeSeriesOnly ? 'calendar.editSeries' : 'calendar.editEvent')} @click=${this.handleEdit}></alps-icon-btn>
                     ${e.canMove ? html`<alps-icon-btn icon="folder" title=${this.i18nStore?.t(e.seriesMaster ? 'calendar.moveSeries' : 'calendar.moveEvent')} @click=${this.handleMove}></alps-icon-btn>` : ''}
                     <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(wholeSeriesOnly ? 'calendar.deleteSeries' : 'calendar.deleteEvent')} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
@@ -405,6 +408,20 @@ export class CalendarEventPreview extends LitElement {
                     <div class="description-text"><bdi>${classificationKey ? this.i18nStore?.t(classificationKey) : e.classification}</bdi></div>
                 </div>
             ` : ''}
+
+            ${this.showActions && e.path && e.uid ? html`
+                <div class="card event-links">
+                    <a href=${eventLinkHash(pageHash() ?? '#/calendar', linkToEvent(e))}
+                        @click=${(event: MouseEvent) => this.followEventLink(event)}
+                    >${this.i18nStore?.t('calendar.openEventLink')}</a>
+                </div>
+            ` : ''}
         `;
+    }
+
+    private followEventLink(event: MouseEvent) {
+        event.stopPropagation();
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        (this.closest('alps-popup') as AlpsPopup | null)?.close();
     }
 }
