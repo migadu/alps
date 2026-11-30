@@ -654,7 +654,7 @@ test("creating an invitation reports SMTP acceptance", async ({ page }) => {
   await waitForSent(message => message.recipients.includes(guest) && calendarPart(message.data)?.method === "REQUEST");
 });
 
-test("the invitation inbox shows email conflicts and files the answer in the chosen calendar", async ({ page }) => {
+test("the invitation inbox counts requests, shows conflicts and files the answer in the chosen calendar", async ({ page }) => {
   // In the future, or alps reads it as over and offers no answers at all.
   const now = new Date();
   const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 15, 14));
@@ -665,6 +665,11 @@ test("the invitation inbox shows email conflicts and files the answer in the cho
   const organizer = "boss@far.example";
   const conflict = `E2E Appointment ${run}`;
   const destination = `E2E Trips ${run}`;
+  let inboxReads = 0;
+  await page.route('**/calendar/invitation-inbox', async route => {
+    inboxReads++;
+    await route.continue();
+  });
   let invitationWrites = 0;
   page.on("request", (request) => {
     if (request.method() === "POST" && /^\/calendar\/invitation\/(respond|apply)$/.test(new URL(request.url()).pathname)) invitationWrites++;
@@ -719,7 +724,12 @@ test("the invitation inbox shows email conflicts and files the answer in the cho
   await deliver({ subject: summary, raw });
 
   await login(page);
+  expect(inboxReads).toBe(0);
   await page.goto(`/#/calendar/month/${month}`);
+  const launcher = page.getByRole("link", { name: "Invitation inbox", exact: true });
+  await expect(launcher).toHaveAccessibleDescription("1 pending invitation");
+  await expect(launcher.locator(".invitation-count")).toHaveText("1");
+  expect(inboxReads).toBe(1);
   await page.locator('calendar-page alps-icon-btn[title="Add Calendar"]').click();
   const prompt = page.locator("calendar-page ui-prompt");
   await prompt.locator("input").fill(destination);
@@ -728,15 +738,17 @@ test("the invitation inbox shows email conflicts and files the answer in the cho
   const calendar = await made;
   expect(calendar.ok()).toBe(true);
   const { path: destinationPath } = await calendar.json();
-  await page.getByRole("link", { name: "Invitation inbox" }).click();
+  await launcher.click();
   const inbox = page.locator("calendar-invitations-page");
   const latest = inbox.getByRole("link", { name: summary, exact: true });
   await expect(latest).toBeVisible({ timeout: 15_000 });
   await expect(inbox.getByText(superseded)).toHaveCount(0);
+  const readsBeforeReader = inboxReads;
   await latest.click();
   const readerBanner = page.locator("calendar-invitation-banner");
   await expect(readerBanner.getByText(`Conflicts with ${conflict}`)).toBeVisible();
   await expect(readerBanner.getByRole("button", { name: "Accept" })).toBeVisible();
+  expect(inboxReads).toBe(readsBeforeReader);
   await page.goBack();
 
   const row = inbox.getByRole("listitem").filter({ has: page.getByRole("link", { name: summary, exact: true }) });
@@ -767,8 +779,12 @@ test("the invitation inbox shows email conflicts and files the answer in the cho
   expect(part.ics).toMatch(new RegExp(`ATTENDEE[^\\r\\n]*PARTSTAT=ACCEPTED[^\\r\\n]*:mailto:${USER.address}`, "i"));
 
   // And the event it filed, read back from the calendar server.
+  const readsAfterAnswer = inboxReads;
   const events = page.waitForResponse((r) => new URL(r.url()).pathname === "/calendar/events");
   await page.goto(`/#/calendar/month/${month}`);
+  await expect(launcher).toHaveAccessibleDescription("0 pending invitations");
+  await expect(launcher.locator(".invitation-count")).toHaveCount(0);
+  expect(inboxReads).toBe(readsAfterAnswer);
   await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toBeVisible({ timeout: 15_000 });
   const result = await (await events).json();
   const filed = result.events.filter((event: { summary: string }) => event.summary === summary);
@@ -780,7 +796,9 @@ test("the invitation inbox shows email conflicts and files the answer in the cho
   await deliver({ subject: updated, raw: raw.replaceAll(summary, updated)
     .replace(`Message-ID: <${uid}@far.example>`, `Message-ID: <updated-${uid}@far.example>`)
     .replace("SEQUENCE:2", "SEQUENCE:3") });
-  await page.getByRole("link", { name: "Invitation inbox" }).click();
+  await page.locator('calendar-page alps-icon-btn[title="Refresh"]').click();
+  await expect(launcher).toHaveAccessibleDescription("1 pending invitation");
+  await launcher.click();
   const updateRow = inbox.getByRole("listitem").filter({ has: page.getByRole("link", { name: updated, exact: true }) });
   await updateRow.getByText("Review invitation", { exact: true }).press("Enter");
   const update = updateRow.locator("calendar-invitation-banner");

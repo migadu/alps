@@ -79,6 +79,25 @@ describe('hasCalendarPart', () => {
 });
 
 describe('the invitation service', () => {
+    it('coalesces concurrent inbox reads within the active account', async () => {
+        const userKey = 'alps_active_user';
+        const previous = localStorage.getItem(userKey);
+        const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"items":[]}'));
+        try {
+            localStorage.setItem(userKey, 'calendar-inbox-first@example.test');
+            const [first, same] = await Promise.all([invitationService.fetchInbox(), invitationService.fetchInbox()]);
+            expect(first).toBe(same);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+
+            localStorage.setItem(userKey, 'calendar-inbox-second@example.test');
+            expect(await invitationService.fetchInbox()).not.toBe(first);
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+        } finally {
+            if (previous === null) localStorage.removeItem(userKey);
+            else localStorage.setItem(userKey, previous);
+        }
+    });
+
     it('reads no invitation as null, and a failure as an error', async () => {
         const fetchMock = vi.spyOn(globalThis, 'fetch')
             .mockResolvedValueOnce(new Response('', { status: 404 }))

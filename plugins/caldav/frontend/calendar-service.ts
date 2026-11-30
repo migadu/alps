@@ -4,7 +4,7 @@ import { encodePathParam, fetchWithTimeout, HttpStatusError } from '../../../fro
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
 import { getTagTextColor } from '../../../frontend/src/utils/flags';
 import { dueOf, isClosed, type TaskData } from './tasks-service';
-import type { CalendarResourceType, InvitationPerson, SavedInvitation } from './invitation-service';
+import { invitationService, type CalendarResourceType, type InvitationPerson, type SavedInvitation } from './invitation-service';
 import type { EventLink } from './event-links';
 
 export interface DirectorySuggestion {
@@ -633,6 +633,7 @@ class CalendarService {
         if (!response.ok) {
             throw new HttpStatusError(response.status, 'Failed to answer the invitation');
         }
+        invitationService.invalidateInbox();
         return response.json();
     }
 

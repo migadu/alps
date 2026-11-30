@@ -9,7 +9,7 @@ import { isGone, isSessionExpiry, isVersionConflict } from '../../../frontend/sr
 import { calendarService } from './calendar-service';
 import './calendar-invitation-banner';
 import { isCalDAVNotConfigured } from './dav-state';
-import { invitationService, type InvitationInboxItem, type InvitationInboxView } from './invitation-service';
+import { invitationService, pendingInvitationCount, type InvitationInboxItem, type InvitationInboxView } from './invitation-service';
 
 @customElement('calendar-invitations-page')
 export class CalendarInvitationsPage extends LitElement {
@@ -186,7 +186,7 @@ export class CalendarInvitationsPage extends LitElement {
     render() {
         const t = (key: string, params?: Record<string, unknown>) => this.i18nStore?.t(key, params);
         const partial = this.view?.mailFailed || this.view?.serverFailed || this.view?.calendarError;
-        const pending = this.view?.items.filter(item => item.canRespond).length ?? 0;
+        const pending = pendingInvitationCount(this.view?.items ?? []);
         const status = this.loading ? 'messageList.loading' : this.loadError || (partial ? 'invitations.inboxPartial'
             : this.view?.items.length ? '' : 'invitations.inboxEmpty');
         return html`<section aria-labelledby="inbox-title">

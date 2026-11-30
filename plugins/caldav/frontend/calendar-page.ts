@@ -1,5 +1,6 @@
 import { canDragEvent, movedEventTimes, stopEventDrag, type CalendarMove, type EventTimes, type RescheduleEvent } from './calendar-drag';
 import { isCalDAVNotConfigured } from './dav-state';
+import { invitationService, pendingInvitationCount } from './invitation-service';
 import '../../../frontend/src/components/alps-banner';
 import { LitElement, html, css } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
@@ -7,7 +8,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { consume, provide } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
+import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import { announceCalendarMailSubmission } from './invitation-service';
@@ -192,6 +193,8 @@ export class CalendarPage extends LitElement {
     @state() private displayZone = browserCalendarZone;
     private requestedDisplayZone = '';
     private initialBrowserDate = false;
+    @state() private invitationCount?: number;
+    private invitationCountSeq = 0;
     @state() currentDate: Date = new Date();
     @state() viewMode: ViewMode = 'month';
     @state() loading = true;
@@ -561,6 +564,7 @@ export class CalendarPage extends LitElement {
             display: inline-grid;
             place-items: center;
             flex: none;
+            position: relative;
             width: 30px;
             height: 30px;
             color: var(--text-muted);
@@ -576,6 +580,24 @@ export class CalendarPage extends LitElement {
             width: 18px;
             height: 18px;
             fill: currentColor;
+        }
+
+        .invitation-count {
+            position: absolute;
+            inset-block-start: -2px;
+            inset-inline-end: -2px;
+            display: grid;
+            place-items: center;
+            min-inline-size: 1rem;
+            min-block-size: 1rem;
+            padding-inline: 3px;
+            box-sizing: border-box;
+            border-radius: 1rem;
+            background: var(--btn-primary-bg, #2563eb);
+            color: var(--btn-primary-text, #fff);
+            font-size: .65rem;
+            font-weight: 600;
+            pointer-events: none;
         }
 
         .mobile-bottom-header {
@@ -695,7 +717,8 @@ export class CalendarPage extends LitElement {
             if (state.checkMailInterval && state.checkMailInterval > 0) {
                 const ms = state.checkMailInterval * 60 * 1000;
                 this.syncIntervalTimer = setInterval(() => {
-                    this.fetchData();
+                    void this.fetchData();
+                    void this.refreshInvitationCount();
                 }, ms);
             }
             let defaultViewApplied = false;
@@ -741,6 +764,7 @@ export class CalendarPage extends LitElement {
             this._handleSettingsChange();
         }
         this.parseHash(hash);
+        void this.refreshInvitationCount();
         await this.fetchData();
     }
 
@@ -769,6 +793,22 @@ export class CalendarPage extends LitElement {
         // the loading this one leaves set.
         this.awaitingDefaultView = false;
         this.fetchSeq++;
+        this.invitationCountSeq++;
+        this.invitationCount = undefined;
+    }
+
+    private async refreshInvitationCount(useRecent = true) {
+        const account = activeUsername();
+        if (!this.isConnected || !account) return;
+        const seq = ++this.invitationCountSeq;
+        try {
+            const inbox = await invitationService.fetchInbox({ useRecent });
+            if (seq === this.invitationCountSeq && account === activeUsername()) {
+                this.invitationCount = pendingInvitationCount(inbox.items);
+            }
+        } catch {
+            if (seq === this.invitationCountSeq) this.invitationCount = undefined;
+        }
     }
 
     /** Says a write failed. Deleting a calendar, deleting an event and saving a
@@ -1500,6 +1540,7 @@ export class CalendarPage extends LitElement {
         try {
             const saved = await calendarService.respondToEvent(event, status, this.i18nStore?.getLanguage?.(), recurrenceId);
             if (saved.sendFailed) this.reportFailure('invitations.sendFailed');
+            void this.refreshInvitationCount();
             await this.fetchData();
         } catch (err) {
             if (isGone(err)) {
@@ -2110,14 +2151,21 @@ export class CalendarPage extends LitElement {
                         <div class="toolbar-right" style="display: flex; align-items: center; gap: 8px;">
                             <a class="invitations-link" href="#/calendar/invitations"
                                 aria-label=${this.i18nStore?.t('invitations.inboxTitle')}
-                                title=${this.i18nStore?.t('invitations.inboxTitle')}>${renderIcon('tray')}</a>
+                                aria-describedby=${ifDefined(this.invitationCount === undefined ? undefined : 'invitation-count-description')}
+                                title=${this.i18nStore?.t('invitations.inboxTitle')}>
+                                <span aria-hidden="true">${renderIcon('bell')}</span>
+                                ${this.invitationCount ? html`<span class="invitation-count" aria-hidden="true">${this.invitationCount.toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>` : ''}
+                            </a>
+                            ${this.invitationCount === undefined ? '' : html`
+                                <span hidden id="invitation-count-description">${this.i18nStore?.t('invitations.inboxPending', { count: this.invitationCount })}</span>
+                            `}
                             <alps-icon-btn icon="calendarBlank" title=${this.i18nStore?.t('calendar.jumpToDate')} @click=${this.openJumpDate}></alps-icon-btn>
                             <alps-icon-btn 
                                 icon="arrowsClockwise" 
                                 title="${this.i18nStore?.t('mailboxPage.refresh')}" 
                                 ?spinning=${this.isSpinning}
                                 @animationiteration=${this.handleSpinIteration}
-                                @click=${this.fetchData}
+                                @click=${() => { void this.fetchData(); void this.refreshInvitationCount(false); }}
                             ></alps-icon-btn>
                             <alps-nav-buttons 
                                 label="${this.i18nStore?.t('calendar.today')}"
