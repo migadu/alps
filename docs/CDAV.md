@@ -236,7 +236,7 @@ As the user types an address in the composer, it suggests contacts whose name (`
 ### Calendar Search
 Calendar search looks at events from 3 months before to 3 months after today. It includes recurring occurrences throughout that window, independent of the range on screen. It matches titles, descriptions and locations, ignoring case. Without a search, events are read for the requested range, or the current month when none is given.
 
-ALPS expands recurring events in their original time zones, including time zones defined by calendar objects. The grid and search results include additional dates and moved occurrences and leave out excluded dates and canceled occurrences. Opening an occurrence for editing opens the series at its original start.
+ALPS expands recurring events in their original time zones, including time zones defined by calendar objects. The grid and search results include additional dates and moved occurrences and leave out excluded dates and canceled occurrences. From an occurrence, **Edit entire series** opens the series at its original start and **Delete entire series** asks before removing all occurrences.
 
 ---
 

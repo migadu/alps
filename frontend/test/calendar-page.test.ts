@@ -252,15 +252,17 @@ describe('rendering a recurring event', () => {
     cleanup();
   });
 
-  it('shows the moved occurrence and edits from the original series anchor', async () => {
+  async function laterOccurrencePage(masterFields: Partial<EventData> = {}, occurrenceFields: Partial<EventData> = {}) {
     const calendar = { name: 'Work', description: '', path: '/cal/work/' };
     const master: EventData = {
       uid: 'review', summary: 'Review', path: '/cal/work/review.ics', calendarPath: calendar.path,
       start: '2026-09-14T09:00:00Z', end: '2026-09-14T10:00:00Z', rrule: 'FREQ=WEEKLY', etag: 'v2',
+      ...masterFields,
     };
     const moved = {
       ...master, summary: 'Moved review', start: '2026-09-23T14:00:00Z', end: '2026-09-23T15:00:00Z',
       rrule: undefined, recurrenceId: '2026-09-21T09:00:00Z',
+      ...occurrenceFields,
     };
     const listing = { events: [moved], series: { [master.path]: master } };
     vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars: [calendar] });
@@ -271,10 +273,68 @@ describe('rendering a recurring event', () => {
     await waitFor(() => el.events.length === 1, 'the occurrence to load');
     await el.updateComplete;
     const month = shadow<HTMLElement & { events: EventData[] }>(el, 'calendar-month-view');
+    return { el, month, master, moved };
+  }
+
+  it('shows the moved occurrence and edits from the original series anchor', async () => {
+    const { el, month, master, moved } = await laterOccurrencePage();
     expect(month.events[0]).toMatchObject(moved);
 
     month.dispatchEvent(new CustomEvent('edit-event', { detail: { event: month.events[0] } }));
     await el.updateComplete;
     expect(shadow<HTMLElement & { event: EventData }>(el, 'calendar-event-modal').event).toEqual(master);
+  });
+
+  it('names the series in the editor and preserves its start when renaming from a later occurrence', async () => {
+    const { el, month, master } = await laterOccurrencePage();
+    const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ path: master.path, ok: 'true' });
+    const modal = shadow<any>(el, 'calendar-event-modal');
+    modal.i18nStore = el.i18nStore;
+
+    month.dispatchEvent(new CustomEvent('edit-event', { detail: { event: month.events[0] } }));
+    await el.updateComplete;
+    await modal.updateComplete;
+    expect(shadow<HTMLElement & { heading: string }>(modal, 'ui-modal').heading).toBe('Edit entire series');
+
+    modal.summary = 'Weekly review';
+    await modal.handleSave();
+    expect(update).toHaveBeenCalledWith(master.path, expect.objectContaining({
+      summary: 'Weekly review', rrule: master.rrule, etag: master.etag,
+      start: new Date(master.start).toISOString(), end: new Date(master.end).toISOString(),
+    }));
+  });
+
+  it('spells out that deleting a later occurrence removes every occurrence and waits for confirmation', async () => {
+    const { el, month, master } = await laterOccurrencePage();
+    const remove = vi.spyOn(calendarService, 'deleteEvent').mockResolvedValue({ ok: 'true' });
+    const chooseDelete = () => month.dispatchEvent(new CustomEvent('delete-event', { detail: { event: month.events[0] } }));
+
+    chooseDelete();
+    await el.updateComplete;
+    const confirm = shadow<any>(el, 'ui-confirm');
+    expect(confirm.heading).toBe('Delete entire series');
+    expect(confirm.message).toBe('Delete every occurrence of this recurring event?');
+    expect(remove).not.toHaveBeenCalled();
+
+    await confirm.updateComplete;
+    shadow(confirm, 'alps-button[variant="text"]').click();
+    await el.updateComplete;
+    expect(remove).not.toHaveBeenCalled();
+
+    chooseDelete();
+    await el.updateComplete;
+    const apply = shadow<any>(el, 'ui-confirm');
+    await apply.updateComplete;
+    shadow(apply, 'alps-button[variant="danger"]').click();
+    expect(remove).toHaveBeenCalledWith(master.path, expect.objectContaining({ notify: true }));
+  });
+
+  it('bases the whole-series delete prompt on the series guest list', async () => {
+    const { el, month } = await laterOccurrencePage({
+      role: 'organizer', attendees: [{ email: 'guest@example.test' }],
+    }, { role: undefined, attendees: [] });
+    month.dispatchEvent(new CustomEvent('delete-event', { detail: { event: month.events[0] } }));
+    await el.updateComplete;
+    expect(shadow(el, 'ui-confirm.delete-meeting').getAttribute('heading')).toBe('Delete entire series');
   });
 });

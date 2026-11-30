@@ -743,7 +743,7 @@ export class CalendarPage extends LitElement {
             this.taskModalOpen = true;
             return;
         }
-        this.selectedEvent = event.seriesMaster ?? event;
+        this.selectedEvent = event;
         this.initialDate = undefined;
         this.initialAllDay = undefined;
         this.modalOpen = true;
@@ -995,6 +995,9 @@ export class CalendarPage extends LitElement {
     }
 
     render() {
+        const deletingSeries = this.eventToDelete?.seriesMaster;
+        const deleteTarget = deletingSeries ?? this.eventToDelete;
+        const deleteHeading = deleteTarget?.task ? 'tasks.deleteTask' : deletingSeries ? 'calendar.deleteSeries' : 'calendar.deleteEvent';
         const monthName = this.i18nStore?.t(`calendar.months.${this.currentDate.getMonth()}`);
         const year = this.currentDate.getFullYear();
         let title = '';
@@ -1189,7 +1192,7 @@ export class CalendarPage extends LitElement {
                         ` : html`
                             ${this.viewMode === 'year' ? html`
                                 <calendar-year-view 
-                                .year=${year} 
+                                .year=${year}
                                 .events=${visibleEvents}
                                 .weekStart=${this.getFirstDayOfWeek()}
                                 @date-selected=${(e: CustomEvent) => this.handleDateSelected(e.detail.date)}
@@ -1262,7 +1265,8 @@ export class CalendarPage extends LitElement {
 
             <calendar-event-modal
                 .open=${this.modalOpen}
-                .event=${this.selectedEvent}
+                .event=${this.selectedEvent?.seriesMaster ?? this.selectedEvent}
+                .editingSeries=${!!this.selectedEvent?.seriesMaster}
                 .initialDate=${this.initialDate}
                 .initialAllDay=${this.initialAllDay}
                 .calendars=${this.calendars}
@@ -1291,13 +1295,13 @@ export class CalendarPage extends LitElement {
                 ></ui-confirm>
             ` : ''}
 
-            ${this.eventToDelete && (this.eventToDelete.task ? taskTellsSomeone(this.eventToDelete.task, this.scheduling) : tellsSomeone(this.eventToDelete, this.scheduling)) ? html`
+            ${deleteTarget && (deleteTarget.task ? taskTellsSomeone(deleteTarget.task, this.scheduling) : tellsSomeone(deleteTarget, this.scheduling)) ? html`
                 <ui-confirm
                     class="delete-meeting"
-                    heading="${this.i18nStore?.t(this.eventToDelete.task ? 'tasks.deleteTask' : 'calendar.deleteEvent')}"
-                    message="${this.i18nStore?.t(this.eventToDelete.task
-                        ? (this.eventToDelete.task.role === 'organizer' ? 'tasks.deleteTellAssignees' : 'tasks.deleteTellAssigner')
-                        : (this.eventToDelete.role === 'organizer' ? 'invitations.deleteTellGuests' : 'invitations.deleteTellOrganizer'))}"
+                    heading="${this.i18nStore?.t(deleteHeading)}"
+                    message="${this.i18nStore?.t(deleteTarget.task
+                        ? (deleteTarget.task.role === 'organizer' ? 'tasks.deleteTellAssignees' : 'tasks.deleteTellAssigner')
+                        : (deleteTarget.role === 'organizer' ? 'invitations.deleteTellGuests' : 'invitations.deleteTellOrganizer'))}"
                     confirmText="${this.i18nStore?.t('invitations.deleteAndTell')}"
                     secondaryText="${this.i18nStore?.t('invitations.deleteOnly')}"
                     isDanger
@@ -1305,10 +1309,10 @@ export class CalendarPage extends LitElement {
                     @secondary=${() => this._executeDeleteEvent(false)}
                     @cancel=${() => this.eventToDelete = null}
                 ></ui-confirm>
-            ` : this.eventToDelete ? html`
+            ` : deleteTarget ? html`
                 <ui-confirm
-                    heading="${this.i18nStore?.t(this.eventToDelete.task ? 'tasks.deleteTask' : 'calendar.deleteEvent')}"
-                    .message=${this.i18nStore?.t(this.eventToDelete.task ? 'tasks.deleteTaskConfirm' : 'calendar.deleteEventConfirm') ?? ''}
+                    heading="${this.i18nStore?.t(deleteHeading)}"
+                    .message=${this.i18nStore?.t(deleteTarget.task ? 'tasks.deleteTaskConfirm' : deletingSeries ? 'calendar.deleteSeriesConfirm' : 'calendar.deleteEventConfirm') ?? ''}
                     confirmText="${this.i18nStore?.t('calendar.delete')}"
                     isDanger
                     @confirm=${() => this._executeDeleteEvent()}

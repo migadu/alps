@@ -22,6 +22,7 @@ export class CalendarEventModal extends LitElement {
     i18nStore!: I18nStore;
 
     @property({ type: Object }) event?: EventData;
+    @property({ type: Boolean }) editingSeries = false;
     @property({ type: Object }) initialDate?: Date;
     /** What the click that opened the editor meant, when the view knows: a day
      * cell or the all-day strip says true, a time slot says false. */
@@ -325,10 +326,11 @@ export class CalendarEventModal extends LitElement {
 
     render() {
         if (!this.open) return html``;
+        const heading = this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
 
         return html`
             <ui-modal 
-                heading="${this.event ? (this.i18nStore?.t('calendar.editEvent')) : (this.i18nStore?.t('calendar.newEvent'))}" 
+                heading="${this.i18nStore?.t(heading)}"
                 width="450px"
                 ?dismissible=${!this.isSaving}
                 @cancel=${this.handleCancel}
