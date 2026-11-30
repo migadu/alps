@@ -90,6 +90,7 @@ export default {
         focusSearch: "Kalender durchsuchen",
         searchResults: 'Suchergebnisse',
         searchDates: 'Suchzeitraum',
+        searchAllDates: 'Alle Daten',
         applySearchDates: 'Anwenden',
         invalidSearchDates: 'Wählen Sie einen gültigen Zeitraum von höchstens 366 Tagen.',
         noResults: 'Keine Ereignisse für Ihre Suche gefunden.',

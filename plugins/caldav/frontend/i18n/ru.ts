@@ -142,6 +142,7 @@ export default {
     focusSearch: "Перейти к поиску в календаре",
     searchResults: 'Результаты поиска',
     searchDates: 'Даты поиска',
+        searchAllDates: 'Все даты',
     applySearchDates: 'Применить',
     invalidSearchDates: 'Выберите допустимый диапазон дат до 366 дней.',
     noResults: 'Событий по вашему запросу нет.',

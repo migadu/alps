@@ -144,6 +144,7 @@ export default {
     focusSearch: "البحث في التقويم",
     searchResults: 'نتائج البحث',
     searchDates: 'تواريخ البحث',
+        searchAllDates: 'كل التواريخ',
     applySearchDates: 'تطبيق',
     invalidSearchDates: 'اختر نطاقًا زمنيًا صالحًا لا يتجاوز 366 يومًا.',
     noResults: 'لم يُعثَر على أحداث تطابق بحثك.',

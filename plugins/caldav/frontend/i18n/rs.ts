@@ -91,6 +91,7 @@ export default {
         focusSearch: "Пређи на претрагу календара",
         searchResults: 'Резултати претраге',
         searchDates: 'Датуми претраге',
+        searchAllDates: 'Сви датуми',
         applySearchDates: 'Примени',
         invalidSearchDates: 'Изаберите исправан распон датума до 366 дана.',
         noResults: 'Није пронађен ниједан догађај.',

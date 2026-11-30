@@ -90,6 +90,7 @@ export default {
         focusSearch: "Søg i kalenderen",
         searchResults: 'Søgeresultater',
         searchDates: 'Søgedatoer',
+        searchAllDates: 'Alle datoer',
         applySearchDates: 'Anvend',
         invalidSearchDates: 'Vælg et gyldigt datointerval på højst 366 dage.',
         noResults: 'Ingen begivenheder matcher din søgning.',

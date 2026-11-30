@@ -90,6 +90,7 @@ export default {
         focusSearch: "Focus calendar search",
         searchResults: 'Search Results',
         searchDates: 'Search dates',
+        searchAllDates: 'All dates',
         applySearchDates: 'Apply',
         invalidSearchDates: 'Choose a valid date range of up to 366 days.',
         noResults: 'No events found matching your search.',

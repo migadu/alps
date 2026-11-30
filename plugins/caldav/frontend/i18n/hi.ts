@@ -140,6 +140,7 @@ export default {
     focusSearch: "कैलेंडर खोज पर जाएँ",
     searchResults: 'खोज परिणाम',
     searchDates: 'खोज की तारीख़ें',
+        searchAllDates: 'सभी तारीखें',
     applySearchDates: 'लागू करें',
     invalidSearchDates: 'अधिकतम 366 दिनों की सही तारीख़ सीमा चुनें।',
     noResults: 'आपकी खोज से मेल खाते इवेंट नहीं मिले।',

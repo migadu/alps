@@ -139,6 +139,7 @@ export default {
     focusSearch: "캘린더 검색창으로 이동",
     searchResults: '검색 결과',
     searchDates: '검색 날짜',
+        searchAllDates: '모든 날짜',
     applySearchDates: '적용',
     invalidSearchDates: '366일 이하의 유효한 날짜 범위를 선택하세요.',
     noResults: '검색 조건에 맞는 일정이 없습니다.',
