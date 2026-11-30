@@ -560,7 +560,12 @@ func (p *plugin) putCalendar(ctx *alps.Context, c *caldav.Client, objectPath str
 	if err := ical.NewEncoder(&buf).Encode(cal); err != nil {
 		return "", fmt.Errorf("failed to encode calendar object: %v", err)
 	}
-	newETag, err := davsave.Put(ctx.Request.Context(), p.httpClient(ctx), davsave.URL(p.requestConnection(ctx).url, objectPath), ical.MIMEType, buf.Bytes(), etag)
+	conn := p.requestConnection(ctx)
+	target := davsave.URL(conn.url, objectPath)
+	newETag, err := davsave.Put(ctx.Request.Context(), conn.client, target, ical.MIMEType, buf.Bytes(), etag)
+	// An unsuccessful write may also mean the remote copy changed. Force a
+	// fresh report for the collection after a write attempt.
+	p.reports.invalidate(conn.cacheKey, resolveDAVPath(conn.url, objectPath))
 	if errors.Is(err, davsave.ErrConflict) {
 		return "", errChangedElsewhere
 	}
@@ -575,6 +580,14 @@ func (p *plugin) putCalendar(ctx *alps.Context, c *caldav.Client, objectPath str
 		}
 	}
 	return newETag, nil
+}
+
+func (p *plugin) deleteCalendarResource(ctx *alps.Context, href, etag string, header http.Header) error {
+	conn := p.requestConnection(ctx)
+	target := davsave.URL(conn.url, href)
+	err := davsave.Delete(ctx.Request.Context(), conn.client, target, etag, header)
+	p.reports.invalidate(conn.cacheKey, resolveDAVPath(conn.url, href))
+	return err
 }
 
 func registerRoutes(p *plugin) {
@@ -781,7 +794,7 @@ func registerRoutes(p *plugin) {
 		// davsave.Delete rather than go-webdav's RemoveAll, whose error keeps
 		// the server's status in a type nothing outside go-webdav can read:
 		// see deleteFailed.
-		err = davsave.Delete(ctx.Request.Context(), p.httpClient(ctx), davsave.URL(p.requestConnection(ctx).url, calPath), "", nil)
+		err = p.deleteCalendarResource(ctx, calPath, "", nil)
 		if err != nil {
 			return deleteFailed("calendar", err)
 		}
@@ -826,25 +839,13 @@ func registerRoutes(p *plugin) {
 			}
 		}
 
+		poll := p.reports.begin(p.requestConnection(ctx).cacheKey)
 		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
-
-		query := caldav.CalendarQuery{
-			// Whole objects. An event's times are read through the calendar's
-			// VTIMEZONEs, which a request naming only VEVENT properties leaves
-			// out, and who a meeting involves is in properties it left out too.
-			CompRequest: caldav.CalendarCompRequest{Name: "VCALENDAR", AllProps: true, AllComps: true},
-			CompFilter: caldav.CompFilter{
-				Name: "VCALENDAR",
-				Comps: []caldav.CompFilter{{
-					Name:  "VEVENT",
-					Start: start,
-					End:   end,
-				}},
-			},
-		}
+		p.reports.observe(poll, calendars)
+		filter := calendarReportFilter{component: ical.CompEvent, start: start, end: end}
 
 		var events []EventData
 		series := make(map[string]EventData)
@@ -856,7 +857,7 @@ func registerRoutes(p *plugin) {
 			if !holdsComponent(calendar, ical.CompEvent) {
 				continue
 			}
-			calendarObjects, err := c.QueryCalendar(ctx.Request.Context(), calendar.Path, &query)
+			calendarObjects, err := p.reports.query(ctx.Request.Context(), c, poll, calendar, filter)
 			if err != nil {
 				failedCalendars++
 				ctx.Logger().Printf("caldav: failed to query calendar %q: %v", calendar.Path, err)
@@ -1147,7 +1148,7 @@ func registerRoutes(p *plugin) {
 		}
 
 		// header is nil unless the delete needs scheduling headers.
-		err = davsave.Delete(ctx.Request.Context(), p.httpClient(ctx), davsave.URL(p.requestConnection(ctx).url, path), "", header)
+		err = p.deleteCalendarResource(ctx, path, "", header)
 		if err != nil {
 			return deleteFailed("calendar object", err)
 		}

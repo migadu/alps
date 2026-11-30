@@ -617,20 +617,16 @@ func registerTaskRoutes(p *plugin) {
 			return alps.NewHTTPError(http.StatusBadRequest, "scope must be active or closed")
 		}
 
+		poll := p.reports.begin(p.requestConnection(ctx).cacheKey)
 		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
+		p.reports.observe(poll, calendars)
 
 		// No time range: a task list is not a window of time, and an undated
 		// task, the common kind, belongs in none.
-		query := caldav.CalendarQuery{
-			CompRequest: caldav.CalendarCompRequest{Name: "VCALENDAR", AllProps: true, AllComps: true},
-			CompFilter: caldav.CompFilter{
-				Name:  "VCALENDAR",
-				Comps: []caldav.CompFilter{{Name: ical.CompToDo}},
-			},
-		}
+		filter := calendarReportFilter{component: ical.CompToDo}
 
 		acct := p.scheduling(ctx, c)
 		tasks := []TaskData{}
@@ -641,7 +637,7 @@ func registerTaskRoutes(p *plugin) {
 				continue
 			}
 			lists = append(lists, listedCalendar(calendar))
-			objects, err := c.QueryCalendar(ctx.Request.Context(), calendar.Path, &query)
+			objects, err := p.reports.query(ctx.Request.Context(), c, poll, calendar, filter)
 			if err != nil {
 				// Counted rather than skipped in silence, so the page can say
 				// that the lists it shows are not all there is.
