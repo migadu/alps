@@ -1,10 +1,10 @@
-import { browserCalendarZone, calendarZoneContext } from '../../../frontend/src/utils/calendar-zone';
+import { browserCalendarZone, calendarZoneContext, nextCalendarDay } from '../../../frontend/src/utils/calendar-zone';
 import type { EventTimes } from './calendar-drag';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
+import { calendarDisplayZone, calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
 import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, localDateKey, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
 import { statusKey } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
@@ -79,6 +79,7 @@ export class CalendarEventModal extends LitElement {
     @property({ type: Boolean }) editingOccurrence = false;
     @property({ type: Boolean }) editingFollowing = false;
     @property({ type: Object }) initialDate?: Date;
+    @property({ attribute: false }) initialHour?: number;
     /** What the click that opened the editor meant, when the view knows: a day
      * cell or the all-day strip says true, a time slot says false. */
     @property({ type: Boolean }) initialAllDay?: boolean;
@@ -110,8 +111,9 @@ export class CalendarEventModal extends LitElement {
     @state() private repeatEnd: 'never' | 'count' | 'until' = 'never';
     @state() private repeatCount = '1';
     @state() private repeatUntil = '';
-    @state() private repeatCreationZone = 'UTC';
+    @state() private creationZone = 'UTC';
     private browserZone = 'UTC';
+    private creationZoneOptions: { value: string; label: string }[] = [];
     @state() private conversion?: SeriesZoneDraft;
     private openedRepeat?: RepeatRule;
     @state() reminders: Reminder[] = [];
@@ -261,6 +263,10 @@ export class CalendarEventModal extends LitElement {
             this.timeDrafts = {};
             this.invalidTimes = {};
             this.announcedTimeError = undefined;
+            this.browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+            this.creationZone = calendarDisplayZone(this.settingsStore?.getState().calendarDisplayZone) || this.browserZone;
+            this.creationZoneOptions = [...new Set([this.creationZone, this.browserZone, 'UTC', ...namedTimeZones])].sort()
+                .map(zone => ({ value: zone, label: zone }));
             this.resetRepeat();
             this.attendees = (this.event?.attendees ?? []).map(addressOfPerson);
             this.conferenceLink = this.event?.conferenceLink ?? '';
@@ -312,34 +318,35 @@ export class CalendarEventModal extends LitElement {
                 this.location = '';
                 this.description = '';
                 this.calendarPath = this.initialCalendarPath();
-                const start = this.initialDate ? new Date(this.initialDate) : new Date();
-                
+                const now = new Date();
+                let day = this.initialDate ?? this.displayZone.date(now);
+
                 // Stated by the view that was clicked. A midnight start is only the
                 // fallback for a caller that does not say; read on its own, it made
                 // the 00:00 row of the week and day grids open the all-day form.
                 const isFullDayClick = this.initialAllDay !== undefined
                     ? this.initialAllDay
-                    : this.initialDate && start.getHours() === 0 && start.getMinutes() === 0;
+                    : this.initialDate && this.initialHour === undefined && day.getHours() === 0 && day.getMinutes() === 0;
                 
                 if (isFullDayClick) {
                     this.isAllDay = true;
-                    this.startDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
+                    this.startDate = localDateKey(day);
                     this.startTime = '00:00';
                     this.endDate = this.startDate;
                     this.endTime = '00:00';
                 } else {
                     this.isAllDay = false;
-                    if (!this.initialDate) {
-                        start.setMinutes(0, 0, 0);
-                        start.setHours(start.getHours() + 1);
-                    }
-                    this.startDate = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
-                    this.startTime = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
-
-                    const minutes = calendarEventDuration(this.settingsStore?.getState().calendarEventDuration);
-                    const end = new Date(start.getTime() + minutes * 60_000);
-                    this.endDate = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`;
-                    this.endTime = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
+                    const minutesPerDay = 24 * 60;
+                    const clock = (minutes: number) => `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
+                    const start = this.initialDate
+                        ? (this.initialHour ?? day.getHours()) * 60 + (this.initialHour === undefined ? day.getMinutes() : 0)
+                        : (Math.floor(this.displayZone.minutes(now) / 60) + 1) * 60;
+                    if (start >= minutesPerDay) day = nextCalendarDay(day);
+                    const end = start % minutesPerDay + calendarEventDuration(this.settingsStore?.getState().calendarEventDuration);
+                    this.startDate = localDateKey(day);
+                    this.startTime = clock(start);
+                    this.endDate = localDateKey(end >= minutesPerDay ? nextCalendarDay(day) : day);
+                    this.endTime = clock(end);
                 }
             }
             this.proposedTimeFields = this.proposedTimes ? this.timeFields() : undefined;
@@ -474,7 +481,7 @@ export class CalendarEventModal extends LitElement {
     /** Whether the form ends before it starts, which no event can. */
     private endsBeforeStart(): boolean {
         if (this.isAllDay) return this.endDate < this.startDate;
-        if (this.newTimedRepeat || this.event?.floating) {
+        if (this.creatingTimedEvent || this.event?.floating) {
             const { start, end } = this.wallTimes();
             return end < start;
         }
@@ -517,8 +524,6 @@ export class CalendarEventModal extends LitElement {
     }
 
     private resetRepeat() {
-        this.browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-        this.repeatCreationZone = this.browserZone;
         const source = this.followingRepeatSource ?? this.event;
         const preset = repeatFrequencies.find(frequency => source?.rrule === `FREQ=${frequency}`);
         this.openedRepeat = source?.repeat ?? (preset ? { frequency: preset, interval: 1 } : undefined);
@@ -547,8 +552,8 @@ export class CalendarEventModal extends LitElement {
             && (draft ? !sameRepeat(draft, this.openedRepeat) : this.followingRepeatSource.rrule));
     }
 
-    private get newTimedRepeat(): boolean {
-        return !this.event?.path && !this.isAllDay && repeatFrequencies.some(value => value === this.rruleFreq);
+    private get creatingTimedEvent(): boolean {
+        return !this.event && !this.isAllDay;
     }
 
     private wallTimes() {
@@ -624,7 +629,7 @@ export class CalendarEventModal extends LitElement {
         const detailsOnly = !this.editingOccurrence && this.event?.seriesDetailsOnly;
         const storedTimes = detailsOnly ? this.event : undefined;
         const draft = detailsOnly ? undefined : this.repeatDraft();
-        const timeZone = this.newTimedRepeat ? this.repeatCreationZone : undefined;
+        const timeZone = this.creatingTimedEvent ? this.creationZone : undefined;
         const sameDateType = !draft?.untilDate || this.isAllDay === (this.event ? isAllDayEvent(this.event) : false);
         const preserveRule = detailsOnly || (!this.editingOccurrence && (this.rruleFreq === 'CUSTOM'
             || (draft && sameDateType && sameRepeat(draft, this.openedRepeat))));
@@ -705,7 +710,7 @@ export class CalendarEventModal extends LitElement {
                 this.dispatchEvent(new CustomEvent('conflict'));
             }
             const key = gone ? 'calendar.deletedElsewhere'
-                : badWallTime ? 'calendar.repeatWallTimeInvalid'
+                : badWallTime ? 'calendar.eventWallTimeInvalid'
                 : repeatUnconfirmed ? 'calendar.repeatChangeUnconfirmed'
                 : invalidRepeat ? 'calendar.repeatInvalid' : 'calendar.saveEventFailed';
             window.dispatchEvent(new CustomEvent('show-toast', {
@@ -831,15 +836,6 @@ export class CalendarEventModal extends LitElement {
         if (!this.rruleFreq || this.rruleFreq === 'CUSTOM') return '';
         return html`
             <div class="repeat-options">
-                ${this.newTimedRepeat ? html`
-                    <div class="form-group">
-                        <label for="event-repeat-time-zone">${this.i18nStore?.t('calendar.repeatTimeZone')}</label>
-                        <alps-select id="event-repeat-time-zone" label=${this.i18nStore?.t('calendar.repeatTimeZone') ?? ''}
-                            .value=${this.repeatCreationZone}
-                            .options=${[...new Set([this.browserZone, 'UTC'])].map(zone => ({ value: zone, label: zone }))}
-                            @change=${(e: Event) => this.repeatCreationZone = (e.target as HTMLSelectElement).value}></alps-select>
-                    </div>
-                ` : ''}
                 <div class="form-group">
                     <label for="event-repeat-interval">${this.i18nStore?.t('calendar.repeatInterval')}</label>
                     <input id="event-repeat-interval" name="repeatInterval" type="number" min="1" max=${repeatLimit}
@@ -888,7 +884,7 @@ export class CalendarEventModal extends LitElement {
                             @input=${(e: Event) => this.repeatUntil = (e.target as HTMLInputElement).value}>
                     ` : ''}
                 </fieldset>
-                ${!this.isAllDay && !this.newTimedRepeat && !this.event?.floating && (this.rruleFreq === 'WEEKLY' || this.repeatEnd === 'until') ? html`
+                ${!this.isAllDay && !this.creatingTimedEvent && !this.event?.floating && (this.rruleFreq === 'WEEKLY' || this.repeatEnd === 'until') ? html`
                     <p class="repeat-zone">${isolatedSentence(this.i18nStore, 'calendar.repeatZone', {
                         zone: html`<bdi>${(this.followingRepeatSource ?? this.event)?.repeatZone || 'UTC'}</bdi>`,
                     })}</p>
@@ -1089,6 +1085,16 @@ export class CalendarEventModal extends LitElement {
                         ? html`<span>${this.timeLabel(this.announcedTimeError)}</span> ${timeAnnouncement}`
                         : ''}
                 </div>
+
+                ${this.creatingTimedEvent ? html`
+                    <div class="form-group">
+                        <label for="event-time-zone">${this.i18nStore?.t('calendar.eventTimeZone')}</label>
+                        <alps-select id="event-time-zone" label=${this.i18nStore?.t('calendar.eventTimeZone') ?? ''}
+                            .value=${this.creationZone}
+                            .options=${this.creationZoneOptions}
+                            @change=${(e: Event) => this.creationZone = (e.target as HTMLSelectElement).value}></alps-select>
+                    </div>
+                ` : ''}
 
                 <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
                     <input type="checkbox" id="allday-checkbox" .checked=${this.isAllDay}

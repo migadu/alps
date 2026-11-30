@@ -309,7 +309,7 @@ describe('the event editor', () => {
             repeat.value = 'WEEKLY';
             repeat.dispatchEvent(new Event('change', { bubbles: true }));
             await el.updateComplete;
-            const input = shadow<El>(el, '#event-repeat-time-zone');
+            const input = shadow<El>(el, '#event-time-zone');
             expect(input.value).toBe('Europe/Berlin');
             input.value = zone;
             input.dispatchEvent(new Event('change', { bubbles: true }));

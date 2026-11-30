@@ -273,6 +273,8 @@ export default {
     seriesZoneNotify: 'ゲストに更新された招待状が送信されます。',
     repeatTimeZone: 'このシリーズのタイムゾーン',
     repeatWallTimeInvalid: 'シリーズのタイムゾーンで一度だけ現れる開始時刻と終了時刻を選んでください。',
+    eventTimeZone: 'イベントのタイムゾーン',
+    eventWallTimeInvalid: '選択したタイムゾーンで一度だけ現れる開始時刻と終了時刻を選んでください。',
   },
   tasks: {
     title: 'タスク',

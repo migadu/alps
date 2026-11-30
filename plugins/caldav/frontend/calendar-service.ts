@@ -171,7 +171,7 @@ export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 
     following?: boolean;
     replaceRepeat?: boolean;
     repeatDraft?: RepeatRule;
-    /** New timed series send local start/end fields in this named zone. */
+    /** New timed events send local start/end fields in this named zone. */
     timeZone?: string;
     /** Whether to tell the guests about the change; unsaid is yes. */
     notify?: boolean;

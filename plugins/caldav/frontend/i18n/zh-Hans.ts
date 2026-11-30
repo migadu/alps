@@ -223,6 +223,8 @@ export default {
         seriesZoneNotify: '受邀者将收到更新后的邀请。',
         repeatTimeZone: '此系列的时区',
         repeatWallTimeInvalid: '请选择在此系列时区内只出现一次的开始和结束时间。',
+        eventTimeZone: '活动时区',
+        eventWallTimeInvalid: '请选择在所选时区仅出现一次的开始和结束时间。',
     },
     tasks: {
         title: '任务',

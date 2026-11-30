@@ -273,6 +273,8 @@ export default {
     seriesZoneNotify: 'Tamu akan menerima undangan yang diperbarui.',
     repeatTimeZone: 'Zona waktu rangkaian ini',
     repeatWallTimeInvalid: 'Pilih waktu mulai dan selesai yang masing-masing hanya terjadi sekali di zona waktu rangkaian.',
+    eventTimeZone: 'Zona waktu acara',
+    eventWallTimeInvalid: 'Pilih waktu mulai dan selesai yang masing-masing hanya terjadi sekali di zona waktu yang dipilih.',
   },
   tasks: {
     title: 'Tugas',

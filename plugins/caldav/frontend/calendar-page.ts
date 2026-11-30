@@ -211,6 +211,7 @@ export class CalendarPage extends LitElement {
     @state() private editingFollowing = false;
     @state() private scopeChoice?: OccurrenceScope;
     @state() initialDate?: Date;
+    @state() private initialHour?: number;
     @state() initialAllDay?: boolean;
     @state() private hiddenCalendarPaths = new Set<string>();
     /** The paths of the event calendars the last read listed. */
@@ -1098,13 +1099,14 @@ export class CalendarPage extends LitElement {
         return this.calendars.some(calendar => !calendar.readOnly);
     }
 
-    private openCreateModal(date?: Date, allDay?: boolean) {
+    private openCreateModal(date?: Date, allDay?: boolean, hour?: number) {
         if (!this.canCreateEvent) return;
         this.selectedEvent = undefined;
         this.proposedTimes = undefined;
         this.editingOccurrence = false;
         this.editingFollowing = false;
         this.initialDate = date;
+        this.initialHour = hour;
         this.initialAllDay = allDay;
         this.modalOpen = true;
         // Add event is in the sidebar, which on a phone is a drawer: shut it,
@@ -2128,7 +2130,7 @@ export class CalendarPage extends LitElement {
                                 .events=${visibleEvents}
                                 .createAllowed=${this.canCreateEvent}
                                 .weekStart=${this.getFirstDayOfWeek()}
-                                @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
+                                @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay, e.detail.hour)}
                                 @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
                                 @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
                             ></calendar-week-view>
@@ -2138,7 +2140,7 @@ export class CalendarPage extends LitElement {
                                     .date=${this.currentDate} 
                                     .events=${visibleEvents}
                                     .createAllowed=${this.canCreateEvent}
-                                    @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
+                                    @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay, e.detail.hour)}
                                     @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
                                     @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
                                 ></calendar-day-view>
@@ -2183,6 +2185,7 @@ export class CalendarPage extends LitElement {
                 .editingOccurrence=${openOccurrence}
                 .editingFollowing=${openFollowing}
                 .initialDate=${this.initialDate}
+                .initialHour=${this.initialHour}
                 .initialAllDay=${this.initialAllDay}
                 .calendars=${this.calendars}
                 .defaultEventCalendar=${defaultEventCalendar}

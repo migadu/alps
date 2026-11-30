@@ -224,6 +224,8 @@ export default {
         seriesZoneNotify: 'Gæsterne modtager en opdateret invitation.',
         repeatTimeZone: 'Tidszone for denne serie',
         repeatWallTimeInvalid: 'Vælg start- og sluttider, der kun forekommer én gang i seriens tidszone.',
+        eventTimeZone: 'Tidszone for begivenheden',
+        eventWallTimeInvalid: 'Vælg start- og sluttider, der kun forekommer én gang i den valgte tidszone.',
     },
     tasks: {
         title: 'Opgaver',

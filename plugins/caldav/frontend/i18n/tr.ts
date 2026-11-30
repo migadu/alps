@@ -274,6 +274,8 @@ export default {
     seriesZoneNotify: 'Konuklara güncellenmiş bir davet gönderilecek.',
     repeatTimeZone: 'Bu serinin saat dilimi',
     repeatWallTimeInvalid: 'Serinin saat diliminde yalnızca bir kez gerçekleşen başlangıç ve bitiş saatlerini seçin.',
+    eventTimeZone: 'Etkinlik saat dilimi',
+    eventWallTimeInvalid: 'Seçilen saat diliminde yalnızca bir kez gerçekleşen başlangıç ve bitiş saatlerini seçin.',
   },
   tasks: {
     title: 'Görevler',

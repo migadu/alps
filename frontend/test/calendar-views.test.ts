@@ -294,7 +294,7 @@ describe('time grid', () => {
     const column = shadowAll(el, '.time-column')[0];
     column.dispatchEvent(new MouseEvent('click', { clientY: 10, bubbles: true }));
     column.dispatchEvent(new MouseEvent('click', { clientY: 100, bubbles: true }));
-    expect(created.map((e) => [e.detail.allDay, e.detail.date.getHours()])).toEqual([[false, 0], [false, 2]]);
+    expect(created.map((e) => [e.detail.allDay, e.detail.hour])).toEqual([[false, 0], [false, 2]]);
   });
 
   it('keeps scroll position on same-day updates and resets when moving to a date without today', async () => {
@@ -456,7 +456,7 @@ describe('keyboard grid event creation', () => {
       events: [],
       i18nStore: i18n,
     });
-    const gridCreated: Array<{ date: Date; allDay: boolean }> = [];
+    const gridCreated: Array<{ date: Date; allDay: boolean; hour?: number }> = [];
     grid.addEventListener('create-event', (e: Event) => gridCreated.push((e as CustomEvent).detail));
     const allDayButtons = shadowAll(grid, 'button.all-day-create') as HTMLButtonElement[];
     expect(allDayButtons).toHaveLength(2);
@@ -471,7 +471,7 @@ describe('keyboard grid event creation', () => {
     slot.click();
     expect(gridCreated[1].allDay).toBe(false);
     expect(gridCreated[1].date.getDate()).toBe(16);
-    expect(gridCreated[1].date.getHours()).toBe(9);
+    expect(gridCreated[1].hour).toBe(9);
   });
 });
 

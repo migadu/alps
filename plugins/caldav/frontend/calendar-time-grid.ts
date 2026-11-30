@@ -445,13 +445,9 @@ export class CalendarTimeGrid extends LitElement {
     }
 
     private createTimedEvent(date: Date, hour: number) {
-        const newDate = this.displayZone.atTime(date, Math.max(0, Math.min(23, hour)), 0);
-
         this.dispatchEvent(new CustomEvent('create-event', {
-            // The intent is stated rather than left to the editor, which read any
-            // midnight as a day-cell click: the top (00:00) row of the week and
-            // day grids opened the all-day form.
-            detail: { date: newDate, allDay: false },
+            // Keep the civil hour so the editor can reject a skipped or repeated slot.
+            detail: { date, hour: Math.max(0, Math.min(23, hour)), allDay: false },
             bubbles: true,
             composed: true
         }));

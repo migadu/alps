@@ -18,7 +18,7 @@ const editorWallTime = "2006-01-02T15:04"
 
 var errRepeatWallTime = alps.NewHTTPError(http.StatusBadRequest, "calendar_invalid_repeat_wall_time")
 
-func newRepeatTimes(req eventRequest) (time.Time, time.Time, error) {
+func newEventTimes(req eventRequest) (time.Time, time.Time, error) {
 	loc, err := time.LoadLocation(req.TimeZone)
 	if err != nil || req.TimeZone == "Local" {
 		return time.Time{}, time.Time{}, errRepeatWallTime

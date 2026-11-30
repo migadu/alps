@@ -225,6 +225,8 @@ export default {
         seriesZoneNotify: 'Os convidados vão receber um convite atualizado.',
         repeatTimeZone: 'Fuso horário desta série',
         repeatWallTimeInvalid: 'Escolha horas de início e de fim que ocorram uma única vez no fuso horário da série.',
+        eventTimeZone: 'Fuso horário do evento',
+        eventWallTimeInvalid: 'Escolha horas de início e de fim que ocorram uma única vez no fuso horário selecionado.',
     },
     tasks: {
         title: 'Tarefas',

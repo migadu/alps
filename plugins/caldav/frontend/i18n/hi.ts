@@ -274,6 +274,8 @@ export default {
     seriesZoneNotify: 'मेहमानों को नया निमंत्रण मिलेगा।',
     repeatTimeZone: 'इस शृंखला का समय क्षेत्र',
     repeatWallTimeInvalid: 'शुरू और खत्म होने का ऐसा समय चुनें जो इस शृंखला के समय क्षेत्र में केवल एक बार आता हो।',
+    eventTimeZone: 'इवेंट का समय क्षेत्र',
+    eventWallTimeInvalid: 'शुरू और खत्म होने का ऐसा समय चुनें जो चुने हुए समय क्षेत्र में केवल एक बार आता हो।',
   },
   tasks: {
     title: 'कार्य',
