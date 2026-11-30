@@ -108,15 +108,21 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 		result.Event.End = eventTimeString(occurrence.end, result.Event.Floating)
 		result.Event.RRule = ""
 		writable := !result.Event.ReadOnly && davsave.Strong(co.ETag)
-		if writable && personalSeries(co.Data) != nil {
-			detached := overrideAt(co.Data, occurrence.item, occurrence.key)
-			rangeAnchor := detached != nil && detached.Params.Get(ical.ParamRange) != ""
+		canEditOccurrence := writable && personalSeries(co.Data) != nil
+		canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
+		canCancelFollowing := canCancelOccurrence && !hasNativeRange(co.Data)
+		serverRange := canCancelOccurrence && acct.server && serverRangeAvailable(request, co.Data, master, []eventOccurrence{occurrence})
+		if canEditOccurrence || canCancelOccurrence {
+			override := overrideAt(co.Data, occurrence.item, occurrence.key)
+			rangeAnchor := override != nil && override.Params.Get(ical.ParamRange) != ""
 			result.Event.CanEditOccurrence = !rangeAnchor
-			result.Event.CanEditFollowing = detached == nil || rangeAnchor
-		} else if writable && ownedMeetingSeries(co.Data, acct) != nil {
-			result.Event.CanEditOccurrence = true
-			result.Event.CanCancelOccurrence = true
-			result.Event.Ended = !occurrence.end.After(clock())
+			result.Event.CanEditFollowing = (canEditOccurrence || !acct.server) && (override == nil || rangeAnchor) ||
+				serverRange && (occurrence.item == master || explicitRange(occurrence.item) != "")
+			result.Event.CanCancelOccurrence = canCancelOccurrence && !rangeAnchor
+			result.Event.CanCancelFollowing = canCancelFollowing
+			if canCancelOccurrence {
+				result.Event.Ended = !occurrence.end.After(clock())
+			}
 		}
 		if writable && event.Role == "attendee" && occurrenceSeries(co.Data) != nil {
 			result.Event.CanRespondOccurrence = result.Event.Role == "attendee"

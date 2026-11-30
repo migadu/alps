@@ -364,7 +364,8 @@ export class CalendarEventPreview extends LitElement {
 
         const e = this.event;
         const seriesEditOnly = e.seriesMaster && !e.canEditOccurrence && !e.canEditFollowing;
-        const seriesDeleteOnly = seriesEditOnly && !e.canCancelOccurrence;
+        const canDeleteFollowing = e.role === 'organizer' ? !!e.canCancelFollowing : !!(e.canEditOccurrence || e.canEditFollowing);
+        const seriesDeleteOnly = e.seriesMaster && !e.canEditOccurrence && !e.canCancelOccurrence && !canDeleteFollowing;
         const conferenceLink = meetingWebHref(e.conferenceLink);
         const eventLink = meetingWebHref(e.eventUrl);
         const classificationKey = EVENT_CLASSIFICATIONS.get(e.classification ?? '');

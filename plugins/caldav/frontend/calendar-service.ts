@@ -93,6 +93,7 @@ export interface EventData {
     canEditFollowing?: boolean;
     /** Whether the organizer can cancel this meeting occurrence. */
     canCancelOccurrence?: boolean;
+    canCancelFollowing?: boolean;
     /** Whether the attendee can answer this occurrence independently. */
     canRespondOccurrence?: boolean;
     /** The master read with this occurrence. The editor opens the series. */
@@ -147,7 +148,7 @@ export interface SavedEvent {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'canEditFollowing' | 'canCancelOccurrence' | 'canRespondOccurrence' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone' | 'canMove'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'canEditFollowing' | 'canCancelOccurrence' | 'canCancelFollowing' | 'canRespondOccurrence' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone' | 'canMove'> & {
     following?: boolean;
     repeatDraft?: RepeatRule;
     /** New timed series send local start/end fields in this named zone. */

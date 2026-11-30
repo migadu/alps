@@ -42,7 +42,7 @@ func occurrenceCancellation(cal *ical.Calendar, master *ical.Component, selected
 	if !selected.end.After(now) {
 		return nil, "", nil
 	}
-	item, err := detachedOccurrenceAt(cal, master, selected, id)
+	item, err := detachedOccurrenceAt(cal, selected, id)
 	if err != nil {
 		return nil, "", err
 	}
