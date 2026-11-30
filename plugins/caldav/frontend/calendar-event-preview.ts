@@ -377,7 +377,7 @@ export class CalendarEventPreview extends LitElement {
                 </div>
                 ${!this.showActions || e.readOnly ? '' : html`<div style="display: flex; gap: 4px;">
                     <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(seriesEditOnly ? 'calendar.editSeries' : 'calendar.editEvent')} @click=${this.handleEdit}></alps-icon-btn>
-                    ${e.canMove ? html`<alps-icon-btn icon="folder" title=${this.i18nStore?.t(e.seriesMaster ? 'calendar.moveSeries' : 'calendar.moveEvent')} @click=${this.handleMove}></alps-icon-btn>` : ''}
+                    ${e.canMove ? html`<alps-icon-btn icon="folder" title=${this.i18nStore?.t(e.seriesMaster && !e.canMoveFollowing ? 'calendar.moveSeries' : 'calendar.moveEvent')} @click=${this.handleMove}></alps-icon-btn>` : ''}
                     <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(seriesDeleteOnly ? 'calendar.deleteSeries' : 'calendar.deleteEvent')} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
                 </div>`}
             </div>

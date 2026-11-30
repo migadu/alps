@@ -21,9 +21,6 @@ func (p *plugin) moveEvent(ctx *alps.Context) error {
 	if err := ctx.BindJSON(&req); err != nil {
 		return ctx.RespondBindError(err)
 	}
-	if req.RecurrenceID != "" {
-		return alps.NewHTTPError(http.StatusBadRequest, "the move must include the entire calendar object")
-	}
 	if !davsave.Strong(req.ETag) {
 		return alps.NewHTTPError(http.StatusPreconditionRequired, "moving an event requires a strong event version")
 	}
@@ -68,14 +65,43 @@ func (p *plugin) moveEvent(ctx *alps.Context) error {
 	if master == nil || master.Name != ical.CompEvent {
 		return alps.NewHTTPError(http.StatusBadRequest, "the calendar object is not an event")
 	}
+	destination := path.Join(target, path.Base(source))
+	if req.RecurrenceID != "" {
+		if movablePersonalSeries(co.Data) == nil {
+			return errMoveFollowingUnsupported
+		}
+		_, _, id, err := findOccurrence(ctx.Request.Context(), co.Data, master, req.RecurrenceID)
+		if err != nil {
+			return err
+		}
+		cut, _, err := itip.Time(co.Data, id)
+		if err != nil {
+			return errMoveFollowingUnsupported
+		}
+		past, future, err := dividePersonalSeries(ctx.Request.Context(), co.Data, master, cut)
+		if err != nil {
+			return err
+		}
+		if future != nil {
+			return p.movePersonalSuffix(ctx, c, co, source, destination, req.RecurrenceID, past, future)
+		}
+	}
 
 	// A calendar-to-calendar MOVE preserves the object bytes and does no
 	// scheduling operation (RFC 6638 §3.2.3.4).
-	destination := path.Join(target, path.Base(source))
 	conn := p.requestConnection(ctx)
 	endpoint := *conn.url
 	endpoint.User = nil
 	err = davsave.Move(ctx.Request.Context(), p.httpClient(ctx), davsave.URL(&endpoint, source), davsave.URL(&endpoint, destination), co.ETag)
+	if err != nil {
+		return moveRequestError(err)
+	}
+	p.reports.invalidate(conn.cacheKey, source)
+	p.reports.invalidate(conn.cacheKey, destination)
+	return ctx.JSON(http.StatusOK, Saved{Path: destination})
+}
+
+func moveRequestError(err error) error {
 	if errors.Is(err, davsave.ErrConflict) {
 		return alps.NewHTTPError(http.StatusPreconditionFailed, "the event changed or the destination is occupied")
 	}
@@ -90,10 +116,5 @@ func (p *plugin) moveEvent(ctx *alps.Context) error {
 			return alps.NewHTTPError(refused.Code, "the calendar server refused the move")
 		}
 	}
-	if err != nil {
-		return fmt.Errorf("failed to move CalDAV event: %w", err)
-	}
-	p.reports.invalidate(conn.cacheKey, source)
-	p.reports.invalidate(conn.cacheKey, destination)
-	return ctx.JSON(http.StatusOK, Saved{Path: destination})
+	return fmt.Errorf("failed to move CalDAV event: %w", err)
 }

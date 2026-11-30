@@ -13,7 +13,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -86,7 +85,7 @@ func put(ctx context.Context, hc *http.Client, target, contentType string, body 
 	case resp.StatusCode == http.StatusPreconditionFailed:
 		return "", ErrConflict
 	case resp.StatusCode/100 != 2:
-		return "", fmt.Errorf("davsave: PUT failed: %s", resp.Status)
+		return "", &StatusError{Method: req.Method, Code: resp.StatusCode, Status: resp.Status}
 	}
 	return Unquote(resp.Header.Get("ETag")), nil
 }

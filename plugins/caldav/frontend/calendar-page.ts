@@ -185,6 +185,7 @@ export class CalendarPage extends LitElement {
     @state() selectedEvent?: EventData;
     @state() private eventToMove?: EventData;
     @state() private moveCalendarPath = '';
+    @state() private moveScope: '' | 'series' | 'following' = '';
     @state() private moveError = '';
     @state() private moving = false;
     @state() private eventLink?: EventLink;
@@ -1084,16 +1085,22 @@ export class CalendarPage extends LitElement {
         if (!event.canMove) return;
         this.eventToMove = event;
         this.moveCalendarPath = '';
+        this.moveScope = '';
         this.moveError = '';
     }
 
     private async moveEvent() {
-        const event = this.eventToMove?.seriesMaster ?? this.eventToMove;
+        const selected = this.eventToMove;
+        const event = selected?.seriesMaster ?? selected;
         if (!event?.etag || this.moving || !eventMoveTargets(event, this.calendars).some(c => c.path === this.moveCalendarPath)) return;
+        const allowsFollowing = selected?.canMoveFollowing && !!selected.recurrenceId;
+        if (allowsFollowing && !this.moveScope) return;
+        const recurrenceId = this.moveScope === 'following' ? selected?.recurrenceId : undefined;
+        if (this.moveScope === 'following' && (!allowsFollowing || !recurrenceId)) return;
         this.moveError = '';
         this.moving = true;
         try {
-            await calendarService.moveEvent(event.path, this.moveCalendarPath, event.etag);
+            await calendarService.moveEvent(event.path, this.moveCalendarPath, event.etag, recurrenceId);
             this.eventToMove = undefined;
             void this.fetchData();
         } catch (error) {
@@ -1102,6 +1109,9 @@ export class CalendarPage extends LitElement {
                 void this.fetchData();
             } else if (isGone(error)) {
                 this.moveError = 'calendar.deletedElsewhere';
+                void this.fetchData();
+            } else if (error instanceof HttpStatusError && error.status === 409 && error.message === 'calendar_move_unconfirmed') {
+                this.moveError = 'calendar.moveUnconfirmed';
                 void this.fetchData();
             } else if (error instanceof HttpStatusError && error.status === 501) {
                 this.moveError = 'calendar.moveUnsupported';
@@ -2128,8 +2138,21 @@ export class CalendarPage extends LitElement {
         const t = (key: string) => this.i18nStore?.t(key) ?? '';
         const targets = eventMoveTargets(event.seriesMaster ?? event, this.calendars);
         const calendarLabel = t('calendar.calendar');
-        return html`<ui-modal class="move-event-modal" heading=${t(event.seriesMaster ? 'calendar.moveSeries' : 'calendar.moveEvent')}
+        const scopeLabel = t('calendar.chooseOccurrenceScope');
+        const allowsFollowing = event.canMoveFollowing && !!event.recurrenceId;
+        return html`<ui-modal class="move-event-modal" heading=${t(event.seriesMaster && !allowsFollowing ? 'calendar.moveSeries' : 'calendar.moveEvent')}
             ?dismissible=${!this.moving} @cancel=${() => { this.eventToMove = undefined; }}>
+            ${allowsFollowing ? html`
+                <label for="event-move-scope">${scopeLabel}</label>
+                <alps-select id="event-move-scope" label=${scopeLabel} .value=${this.moveScope}
+                    .options=${[
+                        { value: '', label: '', disabled: true },
+                        { value: 'series', label: t('calendar.moveSeries') },
+                        { value: 'following', label: t('calendar.moveFollowing') },
+                    ]} ?disabled=${this.moving}
+                    @change=${(e: Event) => { this.moveScope = (e.target as HTMLSelectElement).value === 'following' ? 'following' : 'series'; }}>
+                </alps-select>
+            ` : ''}
             <label for="event-move-calendar">${calendarLabel}</label>
             <alps-select id="event-move-calendar" label=${calendarLabel} .value=${this.moveCalendarPath}
                 .options=${[
@@ -2142,7 +2165,7 @@ export class CalendarPage extends LitElement {
             ${this.moveError ? html`<p role="alert">${t(this.moveError)}</p>` : ''}
             <div slot="actions">
                 <alps-button variant="text" ?disabled=${this.moving} @click=${() => { this.eventToMove = undefined; }}>${t('general.cancel')}</alps-button>
-                <alps-button variant="primary" ?disabled=${this.moving || !targets.some(c => c.path === this.moveCalendarPath)}
+                <alps-button variant="primary" ?disabled=${this.moving || (allowsFollowing && !this.moveScope) || !targets.some(c => c.path === this.moveCalendarPath)}
                     ?spinning=${this.moving} @click=${this.moveEvent}>${t('calendar.move')}</alps-button>
             </div>
         </ui-modal>`;
