@@ -142,6 +142,7 @@ export default {
         endDate: 'End Date',
         time: 'Time',
         startTime: 'Start Time',
+        invalidTime: "Enter a time such as {example}.",
         endTime: 'End Time',
         addLocation: 'Add location',
         addDescription: 'Add description',

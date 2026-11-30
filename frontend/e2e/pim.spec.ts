@@ -168,9 +168,9 @@ test.describe("creating a timed repeat in Berlin", () => {
     const editor = page.locator("calendar-event-modal");
     await editor.getByLabel("Summary", { exact: true }).fill(summary);
     await editor.getByLabel("Start Date", { exact: true }).fill("2026-10-18");
-    await editor.getByLabel("Start Time", { exact: true }).fill("09:00");
+    await editor.getByLabel("Start Time", { exact: true }).fill("9:00 AM");
     await editor.getByLabel("End Date", { exact: true }).fill("2026-10-18");
-    await editor.getByLabel("End Time", { exact: true }).fill("10:00");
+    await editor.getByLabel("End Time", { exact: true }).fill("10:00 AM");
     await editor.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("WEEKLY");
     await expect(editor.getByRole("combobox", { name: "Time zone for this series", exact: true })).toHaveValue("Europe/Berlin");
     await editor.getByLabel("After a number of occurrences", { exact: true }).check();

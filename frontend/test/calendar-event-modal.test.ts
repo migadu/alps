@@ -149,10 +149,13 @@ describe('the event editor', () => {
 
     /** Types into one of the form's date or time fields, as the user does. */
     async function type(el: El, row: 'start' | 'end', kind: 'date' | 'time', value: string) {
-        const fields = shadowAll(el, '.form-row')[row === 'start' ? 0 : 1];
-        const input = fields.querySelector<El>(`alps-input[type="${kind}"]`)!;
+        await el.updateComplete;
+        const field = shadow<El>(el, `#event-${row}-${kind}`);
+        await field.updateComplete;
+        const input = shadow<HTMLInputElement>(field, 'input');
         input.value = value;
         input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
         await el.updateComplete;
     }
 
@@ -164,7 +167,7 @@ describe('the event editor', () => {
         });
         expect([el.startDate, el.startTime, el.endDate, el.endTime]).toEqual(['2026-09-14', '10:00', '2026-09-14', '11:00']);
 
-        await type(el, 'start', 'time', '12:30');
+        await type(el, 'start', 'time', '12:30 PM');
         expect([el.endDate, el.endTime]).toEqual(['2026-09-14', '12:30']);
 
         await type(el, 'start', 'date', '2026-09-20');
@@ -184,7 +187,7 @@ describe('the event editor', () => {
             open: true,
         });
         el.summary = 'Review';
-        await type(el, 'end', 'time', '09:00');
+        await type(el, 'end', 'time', '9:00 AM');
         await el.handleSave();
 
         el.isAllDay = true;
@@ -315,5 +318,35 @@ describe('the event editor', () => {
                 start: '2026-10-18T09:00', end: '2026-10-18T10:00', timeZone: zone,
             }));
         }
+    });
+
+    it('accepts shorthand times and replaces a stale end draft when start moves past it', async () => {
+        const el = await mount<El>('calendar-event-modal', {
+            i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
+            calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
+            initialDate: new Date(2026, 8, 14, 10, 0),
+            open: true,
+        });
+        await el.updateComplete;
+        const endField = shadow<El>(el, '#event-end-time');
+        await endField.updateComplete;
+        const endInput = shadow<HTMLInputElement>(endField, 'input');
+        endInput.value = 'not-a-time';
+        endInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        endInput.dispatchEvent(new Event('change', { bubbles: true }));
+        await el.updateComplete;
+
+        const startField = shadow<El>(el, '#event-start-time');
+        await startField.updateComplete;
+        const startInput = shadow<HTMLInputElement>(startField, 'input');
+        startInput.value = '130p';
+        startInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        startInput.dispatchEvent(new Event('change', { bubbles: true }));
+        await el.updateComplete;
+        await endField.updateComplete;
+
+        expect(el.startTime).toBe('13:30');
+        expect(el.endTime).toBe('13:30');
+        expect(endInput.value).toMatch(/^13:30|1:30\s*PM$/i);
     });
 });

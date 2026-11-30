@@ -192,6 +192,7 @@ export default {
     endDate: 'Bitiş Tarihi',
     time: 'Saat',
     startTime: 'Başlangıç Saati',
+    invalidTime: "{example} gibi bir saat girin.",
     endTime: 'Bitiş Saati',
     addLocation: 'Konum ekle',
     addDescription: 'Açıklama ekle',

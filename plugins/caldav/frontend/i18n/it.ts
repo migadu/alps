@@ -142,6 +142,7 @@ export default {
         endDate: 'Data di fine',
         time: 'Ora',
         startTime: 'Ora di inizio',
+        invalidTime: "Inserisci un orario come {example}.",
         endTime: 'Ora di fine',
         addLocation: 'Aggiungi luogo',
         addDescription: 'Aggiungi descrizione',

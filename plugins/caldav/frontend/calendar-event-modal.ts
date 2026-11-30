@@ -21,6 +21,10 @@ import '../../../frontend/src/components/ui-confirm';
 import { modalButtonStyles } from '../../../frontend/src/components/ui-modal';
 import { isolatedCaption, isolatedSentence } from '../../../frontend/src/utils/bidi';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
+import { calendarTimeEntry } from './calendar-time-entry';
+
+type TimeField = 'start' | 'end';
 
 interface SeriesZoneDraft {
     timeZone: string;
@@ -86,6 +90,9 @@ export class CalendarEventModal extends LitElement {
     @state() startTime = '';
     @state() endDate = '';
     @state() endTime = '';
+    @state() private timeDrafts: Partial<Record<TimeField, string>> = {};
+    @state() private invalidTimes: Partial<Record<TimeField, boolean>> = {};
+    @state() private announcedTimeError?: TimeField;
     @state() isAllDay = false;
     @state() isSaving = false;
     @state() rruleFreq = '';
@@ -107,6 +114,7 @@ export class CalendarEventModal extends LitElement {
     @state() askNotify = false;
     private calendarChosen = false;
     @state() private conflict?: ConflictReview;
+    private clock = new TimeFormatController(this);
 
     static styles = [
         motionStyles,
@@ -128,6 +136,14 @@ export class CalendarEventModal extends LitElement {
             }
             .form-row > div {
                 flex: 1;
+                min-inline-size: 0;
+            }
+            .time-announcement {
+                position: absolute;
+                inline-size: 1px;
+                block-size: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
             }
             .repeat-options fieldset {
                 border: 0;
@@ -225,6 +241,9 @@ export class CalendarEventModal extends LitElement {
             this.askNotify = false;
             this.conversion = undefined;
             this.conflict = undefined;
+            this.timeDrafts = {};
+            this.invalidTimes = {};
+            this.announcedTimeError = undefined;
             this.resetRepeat();
             this.attendees = (this.event?.attendees ?? []).map(addressOfPerson);
             this.conferenceLink = this.event?.conferenceLink ?? '';
@@ -334,7 +353,64 @@ export class CalendarEventModal extends LitElement {
         if (!this.isAllDay && this.startDate && this.endDate === this.startDate
             && this.startTime && this.endTime && this.endTime < this.startTime) {
             this.endTime = this.startTime;
+            if (this.timeDrafts.end !== undefined || this.invalidTimes.end) {
+                this.timeDrafts = { ...this.timeDrafts, end: undefined };
+                this.invalidTimes = { ...this.invalidTimes, end: false };
+                if (this.announcedTimeError === 'end') this.announcedTimeError = undefined;
+            }
         }
+    }
+
+    private get timeEntry() {
+        return calendarTimeEntry(this.i18nStore?.getIntlLanguage?.(), this.clock.hour12);
+    }
+
+    private updateTimeDraft(field: TimeField, value: string) {
+        this.timeDrafts = { ...this.timeDrafts, [field]: value };
+        if (this.invalidTimes[field] && this.timeEntry.parse(value)) {
+            this.invalidTimes = { ...this.invalidTimes, [field]: false };
+            if (this.announcedTimeError === field) this.announcedTimeError = undefined;
+        }
+    }
+
+    private commitTime(field: TimeField): boolean {
+        const draft = this.timeDrafts[field];
+        if (draft === undefined) return true;
+        const time = this.timeEntry.parse(draft);
+        this.invalidTimes = { ...this.invalidTimes, [field]: time === undefined };
+        if (time === undefined) return false;
+        this.timeDrafts = { ...this.timeDrafts, [field]: undefined };
+        if (field === 'start') this.setStart({ startTime: time });
+        else this.endTime = time;
+        return true;
+    }
+
+    private timeLabel(field: TimeField) {
+        return this.i18nStore?.t(field === 'start' ? 'calendar.startTime' : 'calendar.endTime');
+    }
+
+    private renderTimeField(field: TimeField, time: string, entry: ReturnType<typeof calendarTimeEntry>) {
+        const id = `event-${field}-time`;
+        const example = entry.format('13:15');
+        return html`
+            <div class="form-group">
+                <label for=${id}>${this.i18nStore?.t('calendar.time')}</label>
+                <alps-input
+                    id=${id}
+                    label=${this.timeLabel(field)}
+                    input-dir="ltr"
+                    input-mode=${this.clock.hour12 ? 'text' : 'decimal'}
+                    placeholder=${example}
+                    .errorMessage=${this.invalidTimes[field] ? this.i18nStore?.t('calendar.invalidTime', { example }) : ''}
+                    .value=${this.timeDrafts[field] ?? entry.format(time)}
+                    required
+                    @input=${(e: Event) => this.updateTimeDraft(field, (e.target as HTMLInputElement).value)}
+                    @change=${() => {
+                        this.announcedTimeError = this.commitTime(field) ? undefined : field;
+                    }}
+                ></alps-input>
+            </div>
+        `;
     }
 
     /** Whether the form ends before it starts, which no event can. */
@@ -427,6 +503,15 @@ export class CalendarEventModal extends LitElement {
         // whether or not the press on Save took the focus from the field.
         this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.guests')?.commitPending();
         if (!this.summary.trim() || !this.startDate || !this.endDate) return;
+        if (!this.isAllDay) {
+            const startOK = this.commitTime('start');
+            const endOK = this.commitTime('end');
+            if (!startOK || !endOK) {
+                await this.updateComplete;
+                this.renderRoot.querySelector<HTMLElement>(startOK ? '#event-end-time' : '#event-start-time')?.focus();
+                return;
+            }
+        }
         const link = this.conferenceLink.trim();
         const linkInput = this.shadowRoot?.querySelector<AlpsInput>('#event-conference-link');
         if (linkInput) {
@@ -811,6 +896,10 @@ export class CalendarEventModal extends LitElement {
         const heading = this.editingOccurrence ? 'calendar.editOccurrence'
             : this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
         const choices = this.event ? this.calendars : this.writableEventCalendars();
+        const timeEntry = this.timeEntry;
+        const timeAnnouncement = this.announcedTimeError && this.i18nStore?.t('calendar.invalidTime', {
+            example: timeEntry.format('13:15'),
+        });
 
         const guestNotes = new Map(this.event?.attendees?.map(guest => [
             guest.email.toLowerCase(),
@@ -894,19 +983,7 @@ export class CalendarEventModal extends LitElement {
                             @input=${(e: any) => this.setStart({ startDate: e.target.value })}
                         ></alps-input>
                     </div>
-                    ${!this.isAllDay ? html`
-                    <div class="form-group">
-                        <label for="event-start-time">${this.i18nStore?.t('calendar.time')}</label>
-                        <!-- Named "Start time", though its label reads "Time": so is the end's. -->
-                        <alps-input 
-                            id="event-start-time"
-                            label=${this.i18nStore?.t('calendar.startTime')}
-                            type="time"
-                            .value=${this.startTime} 
-                            @input=${(e: any) => this.setStart({ startTime: e.target.value })}
-                        ></alps-input>
-                    </div>
-                    ` : ''}
+                    ${this.isAllDay ? '' : this.renderTimeField('start', this.startTime, timeEntry)}
                 </div>
 
                 <div class="form-row">
@@ -920,18 +997,12 @@ export class CalendarEventModal extends LitElement {
                             @input=${(e: any) => this.endDate = e.target.value}
                         ></alps-input>
                     </div>
-                    ${!this.isAllDay ? html`
-                    <div class="form-group">
-                        <label for="event-end-time">${this.i18nStore?.t('calendar.time')}</label>
-                        <alps-input 
-                            id="event-end-time"
-                            label=${this.i18nStore?.t('calendar.endTime')}
-                            type="time"
-                            .value=${this.endTime} 
-                            @input=${(e: any) => this.endTime = e.target.value}
-                        ></alps-input>
-                    </div>
-                    ` : ''}
+                    ${this.isAllDay ? '' : this.renderTimeField('end', this.endTime, timeEntry)}
+                </div>
+                <div role="status" class="time-announcement">
+                    ${!this.isAllDay && this.announcedTimeError && timeAnnouncement
+                        ? html`<span>${this.timeLabel(this.announcedTimeError)}</span> ${timeAnnouncement}`
+                        : ''}
                 </div>
 
                 <div class="form-group" style="display: flex; align-items: center; gap: 8px;">

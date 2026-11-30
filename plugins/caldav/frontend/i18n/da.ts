@@ -142,6 +142,7 @@ export default {
         endDate: 'Slutdato',
         time: 'Tid',
         startTime: 'Starttid',
+        invalidTime: "Angiv et klokkeslæt som {example}.",
         endTime: 'Sluttid',
         addLocation: 'Tilføj sted',
         addDescription: 'Tilføj beskrivelse',

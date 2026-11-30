@@ -192,6 +192,7 @@ export default {
     endDate: '종료 날짜',
     time: '시간',
     startTime: '시작 시간',
+    invalidTime: "{example}처럼 시간을 입력하세요.",
     endTime: '종료 시간',
     addLocation: '위치 추가',
     addDescription: '설명 추가',

@@ -24,7 +24,7 @@ test('calendar creation targets can be reached and used without a pointer', asyn
   await expect(tabStop).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(editor.getByLabel('Start Date')).toHaveValue('2026-09-15');
-  await expect(editor.getByLabel('Start Time')).toHaveValue('01:00');
+  await expect(editor.getByLabel('Start Time')).toHaveValue(/^0?1:00(?:\s*AM)?$/i);
   await expect(editor.getByLabel('All Day')).not.toBeChecked();
   await page.keyboard.press('Escape');
 

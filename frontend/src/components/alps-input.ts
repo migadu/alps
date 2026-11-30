@@ -35,6 +35,8 @@ export class AlpsInput extends LitElement {
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Number, attribute: 'maxlength' }) maxLength = -1;
   @property({ type: String }) autocomplete = '';
+  @property({ type: String, attribute: 'input-mode' }) inputModeHint = '';
+  @property({ type: String, attribute: 'error-message' }) errorMessage?: string;
   @property({ type: String }) inputId = '';
   /**
    * The field's accessible name, given to the input as its aria-label.
@@ -90,6 +92,17 @@ export class AlpsInput extends LitElement {
     :host(:dir(rtl)) input {
       padding-left: var(--input-trailing-space);
       padding-right: var(--input-leading-space);
+    }
+
+    input[aria-invalid='true'] {
+      border-color: var(--error, #ef4444);
+    }
+
+    .field-error {
+      color: var(--error-text, var(--text-primary));
+      font-size: 13px;
+      margin-block: 4px 0;
+      overflow-wrap: anywhere;
     }
 
     .has-left-icon { --input-leading-space: 36px; }
@@ -272,6 +285,9 @@ export class AlpsInput extends LitElement {
           name=${this.name || nothing}
           placeholder=${this.placeholder}
           aria-label=${this.label || nothing}
+          aria-invalid=${this.errorMessage === undefined ? nothing : String(!!this.errorMessage)}
+          aria-describedby=${this.errorMessage ? 'field-error' : nothing}
+          inputmode=${this.inputModeHint || nothing}
           ?required=${this.required}
           ?disabled=${this.disabled}
           maxlength=${this.maxLength >= 0 ? this.maxLength : nothing}
@@ -310,6 +326,7 @@ export class AlpsInput extends LitElement {
           </button>
         ` : ''}
       </div>
+      ${this.errorMessage ? html`<p id="field-error" class="field-error">${this.errorMessage}</p>` : nothing}
     `;
   }
 }
