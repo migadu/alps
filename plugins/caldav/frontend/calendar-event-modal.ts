@@ -478,6 +478,10 @@ export class CalendarEventModal extends LitElement {
         return event?.role === 'attendee' || (!!event?.organizer && event.role !== 'organizer');
     }
 
+    private get canChangeGuests(): boolean {
+        return !this.othersMeeting && (!this.editingOccurrence || (!this.editingFollowing && this.event?.role === 'organizer'));
+    }
+
     private writableEventCalendars(): CalendarData[] {
         return writableCalendars(this.calendars.filter(holdsEvents));
     }
@@ -624,9 +628,9 @@ export class CalendarEventModal extends LitElement {
             // The version this editor opened; see EventData.etag.
             etag: this.event?.etag,
             // The organizer's copy supplies their meeting's guest list.
-            attendees: this.othersMeeting || this.editingOccurrence || detailsOnly
-                ? undefined
-                : this.attendees.map(personFromAddress).filter((p): p is NonNullable<typeof p> => p !== null),
+            attendees: this.canChangeGuests && !detailsOnly
+                ? this.attendees.map(personFromAddress).filter((p): p is NonNullable<typeof p> => p !== null)
+                : undefined,
             notify,
             lang: this.i18nStore?.getLanguage?.(),
         };
@@ -1000,13 +1004,13 @@ export class CalendarEventModal extends LitElement {
                     </div>
                 ` : ''}
 
-                ${this.editingOccurrence ? '' : this.othersMeeting ? html`
+                ${this.othersMeeting ? html`
                     <div class="form-group organized-by">
                         ${isolatedSentence(this.i18nStore, 'invitations.organizedBy', {
                             name: this.event?.organizer ? isolatedCaption(this.event.organizer.name, this.event.organizer.email) : '',
                         })}
                     </div>
-                ` : html`
+                ` : this.canChangeGuests ? html`
                     <div class="form-group">
                         <label for="event-guests">${this.i18nStore?.t('invitations.guests')}</label>
                         <alps-address-input
@@ -1019,7 +1023,7 @@ export class CalendarEventModal extends LitElement {
                             @addresses-changed=${(e: CustomEvent) => { this.attendees = e.detail.addresses; }}
                         ></alps-address-input>
                     </div>
-                `}
+                ` : ''}
 
                 <div class="form-row">
                     <div class="form-group">

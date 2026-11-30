@@ -206,13 +206,20 @@ func recurrenceProperty(cal *ical.Calendar, start *ical.Prop, slot time.Time) (*
 }
 
 func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, co *caldav.CalendarObject, req eventRequest) error {
-	if len(req.Attendees) != 0 || req.RRule != "" || req.RepeatDraft != nil {
-		return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change the guests or repeat rule")
+	if req.RRule != "" || req.RepeatDraft != nil {
+		return alps.NewHTTPError(http.StatusBadRequest, "an individual occurrence cannot change the repeat rule")
 	}
 	master := personalSeries(co.Data)
 	var acct *schedulingAccount
 	var before *ical.Component
-	if master == nil {
+	if master != nil {
+		if req.edits("attendees") && len(req.Attendees) != 0 {
+			return alps.NewHTTPError(http.StatusBadRequest, "a personal occurrence cannot add meeting guests")
+		}
+	} else {
+		if req.Following && req.edits("attendees") && req.Attendees != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, "a range edit cannot change the guests")
+		}
 		acct = p.scheduling(ctx, client)
 		master = ownedMeetingSeries(co.Data, acct)
 	}
@@ -272,6 +279,14 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 	var letters []letter
 	var from string
 	if before != nil {
+		var guests []itip.Party
+		editGuests := !req.Following && req.edits("attendees") && req.Attendees != nil
+		if editGuests {
+			guests, err = partiesOf(req.Attendees)
+			if err != nil {
+				return err
+			}
+		}
 		prior := calendarWithOccurrence(co.Data, before)
 		after := calendarWithOccurrence(co.Data, event.Component)
 		now := clock()
@@ -279,19 +294,38 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 		// range are live. Keep those guests informed even when the edited
 		// anchor itself stays over.
 		suppressPast := !req.Following || rangeEditEnded(co.Data, selected.end, end, now)
-		letters, from = organizeChange(acct, prior, after, nil, false, now, suppressPast)
+		letters, from = organizeChange(acct, prior, after, guests, editGuests, now, suppressPast)
+		if event.Props.Get(ical.PropOrganizer) == nil {
+			// The master is still a meeting when this occurrence excludes all
+			// its guests. Keep its owner so it can be edited again.
+			event.Props.Set(before.Props.Get(ical.PropOrganizer))
+		} else if len(itip.Attendees(before)) == 0 && len(itip.Attendees(event.Component)) != 0 {
+			// A new invitation supersedes any earlier cancellation of this slot.
+			sequence := itip.Sequence(before) + 1
+			itip.SetSequence(event.Component, sequence)
+			for _, mail := range letters {
+				itip.SetSequence(itip.Master(mail.cal), sequence)
+			}
+		}
 		if acct.server || req.Notify != nil && !*req.Notify {
 			letters = nil
-		} else if len(letters) != 0 {
-			letter := &letters[0]
-			item := itip.Master(letter.cal)
-			filterOccurrenceGuests(item, acct)
-			letter.to = itip.Attendees(item)
-			if len(letter.to) == 0 {
-				letters = nil
-			} else if err := includeOccurrenceTimezones(letter.cal, item); err != nil {
-				return err
+		} else {
+			prepared := letters[:0]
+			for _, mail := range letters {
+				item := itip.Master(mail.cal)
+				filterOccurrenceGuests(item, acct)
+				mail.to = slices.DeleteFunc(mail.to, func(guest itip.Party) bool {
+					return itip.Attendee(item, guest.Address) == nil
+				})
+				if len(mail.to) == 0 {
+					continue
+				}
+				if err := includeOccurrenceTimezones(mail.cal, item); err != nil {
+					return err
+				}
+				prepared = append(prepared, mail)
 			}
+			letters = prepared
 		}
 	}
 	storeDetachedOccurrence(co.Data, previous, event.Component)
