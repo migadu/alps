@@ -134,20 +134,25 @@ func TestHTTP_AConversationWhoseLookInSentFailedIsNotKept(t *testing.T) {
 	uid := uidOfSubject(t, s, "Engines")
 	fileSentReply(t, s, "engines@remote.test")
 
+	// A file in place of Sent's cur fails every read of the folder, and the
+	// folder is still there. A mode of 0 on the directory would not do: root,
+	// as tests run in many containers, reads a directory whatever its mode.
 	sent := filepath.Join(s.dir, ".Sent", "cur")
-	info, err := os.Stat(sent)
-	if err != nil {
+	aside := filepath.Join(t.TempDir(), "cur")
+	if err := os.Rename(sent, aside); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(sent, 0); err != nil {
+	if err := os.WriteFile(sent, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.Chmod(sent, info.Mode().Perm()) })
 
 	if got := len(threadOf(t, s, "INBOX", uid).Messages); got != 1 {
 		t.Fatalf("with Sent unreadable, the conversation holds %d messages, want the message alone", got)
 	}
-	if err := os.Chmod(sent, info.Mode().Perm()); err != nil {
+	if err := os.Remove(sent); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(aside, sent); err != nil {
 		t.Fatal(err)
 	}
 
