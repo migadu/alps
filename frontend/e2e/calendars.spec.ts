@@ -62,6 +62,8 @@ test("free/busy follows the server across reload without hiding the calendar's e
   await row.hover();
   await menu.click();
   await expect(freeBusy).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(row.getByRole("checkbox")).toBeChecked();
 });
 
 test("the order on a server without calendar-order survives reload and can be changed with the keyboard", async ({ page }) => {
@@ -454,6 +456,8 @@ test("the preferred event calendar survives reload and can be overridden", async
   await fromMenu(preferredRow, "Clear default for new events");
   expect((await settingCleared).ok()).toBe(true);
   await expect(preferredRow.getByRole("img", { name: "Default for new events" })).toHaveCount(0);
+  await page.reload();
+  await expect(defaultRow.getByRole("checkbox")).toBeChecked();
 });
 
 for (const height of [700, 420]) {
