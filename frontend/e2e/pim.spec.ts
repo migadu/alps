@@ -633,6 +633,27 @@ test("contacts feed the composer's recipient autocomplete", async ({ page }) => 
   await expect(to.locator(".suggestions-dropdown")).toContainText(email, { timeout: 10_000 });
 });
 
+test("creating an invitation reports SMTP acceptance", async ({ page }) => {
+  const summary = `E2E Mail Submission ${run}`;
+  const guest = `guest-${run}@far.example`;
+  const now = new Date();
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 15)).toISOString().slice(0, 10);
+  await login(page);
+  await page.goto(`/#/calendar/month/${day.slice(0, 7)}`);
+  await page.locator("calendar-page").getByRole("button", { name: "Add Event", exact: true }).click();
+  const editor = page.locator("calendar-event-modal");
+  await editor.getByLabel("Summary", { exact: true }).fill(summary);
+  await editor.getByLabel("All Day").check();
+  await editor.getByLabel("Start Date", { exact: true }).fill(day);
+  await editor.getByLabel("End Date", { exact: true }).fill(day);
+  const address = editor.locator("alps-address-input.guests input");
+  await address.fill(guest);
+  await address.press("Enter");
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(toast(page, "The mail server accepted the calendar email submission.")).toBeVisible({ timeout: 8_000 });
+  await waitForSent(message => message.recipients.includes(guest) && calendarPart(message.data)?.method === "REQUEST");
+});
+
 test("an emailed invitation offers Accept, and answering it files the event and replies", async ({ page }) => {
   // In the future, or alps reads it as over and offers no answers at all.
   const now = new Date();
