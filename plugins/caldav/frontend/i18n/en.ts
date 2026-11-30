@@ -33,6 +33,7 @@ export default {
         noResults: 'No events found matching your search.',
         day: 'Day',
         week: 'Week',
+        weekNumber: 'Week {number}',
         month: 'Month',
         year: 'Year',
         view: 'View',

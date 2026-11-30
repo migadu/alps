@@ -391,4 +391,15 @@ export function weekStart(date: Date, firstDayOfWeek: number = 1): Date {
     return start;
 }
 
+/** The ISO week that owns the Thursday in this displayed seven-day row.
+ * Use UTC for date arithmetic so a local clock change cannot shorten a week. */
+export function weekNumber(firstDay: Date): number {
+    const thursday = new Date(0);
+    thursday.setUTCFullYear(firstDay.getFullYear(), firstDay.getMonth(),
+        firstDay.getDate() + (4 - firstDay.getDay() + 7) % 7);
+    const firstOfYear = new Date(0);
+    firstOfYear.setUTCFullYear(thursday.getUTCFullYear(), 0, 1);
+    return Math.floor((thursday.getTime() - firstOfYear.getTime()) / (7 * 86_400_000)) + 1;
+}
+
 export const calendarService = new CalendarService();

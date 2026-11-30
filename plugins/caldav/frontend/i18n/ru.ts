@@ -83,6 +83,7 @@ export default {
     noResults: 'Событий по вашему запросу нет.',
     day: 'День',
     week: 'Неделя',
+    weekNumber: 'Неделя {number}',
     month: 'Месяц',
     year: 'Год',
     view: 'Вид',

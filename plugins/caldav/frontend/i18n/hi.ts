@@ -83,6 +83,7 @@ export default {
     noResults: 'आपकी खोज से मेल खाते इवेंट नहीं मिले।',
     day: 'दिन',
     week: 'सप्ताह',
+    weekNumber: 'सप्ताह {number}',
     month: 'महीना',
     year: 'वर्ष',
     view: 'दृश्य',

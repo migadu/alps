@@ -83,6 +83,7 @@ export default {
     noResults: 'Aramanızla eşleşen etkinlik bulunamadı.',
     day: 'Gün',
     week: 'Hafta',
+    weekNumber: '{number}. hafta',
     month: 'Ay',
     year: 'Yıl',
     view: 'Görünüm',

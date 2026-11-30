@@ -83,6 +83,7 @@ export default {
     noResults: '検索条件に一致する予定がありません。',
     day: '日',
     week: '週',
+    weekNumber: '第{number}週',
     month: '月',
     year: '年',
     view: '表示',

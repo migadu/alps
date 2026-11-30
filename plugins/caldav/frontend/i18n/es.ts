@@ -33,6 +33,7 @@ export default {
         noResults: 'No se encontraron eventos coincidentes.',
         day: 'Día',
         week: 'Semana',
+        weekNumber: 'Semana {number}',
         month: 'Mes',
         year: 'Año',
         view: 'Vista',

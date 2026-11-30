@@ -33,6 +33,7 @@ export default {
         noResults: 'Nessun evento trovato per la tua ricerca.',
         day: 'Giorno',
         week: 'Settimana',
+        weekNumber: 'Settimana {number}',
         month: 'Mese',
         year: 'Anno',
         view: 'Vista',

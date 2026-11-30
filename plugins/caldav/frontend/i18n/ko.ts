@@ -83,6 +83,7 @@ export default {
     noResults: '검색 조건에 맞는 일정이 없습니다.',
     day: '일',
     week: '주',
+    weekNumber: '{number}주차',
     month: '월',
     year: '년',
     view: '보기',

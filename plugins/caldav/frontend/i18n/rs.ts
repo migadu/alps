@@ -33,6 +33,7 @@ export default {
         noResults: 'Није пронађен ниједан догађај.',
         day: 'Дан',
         week: 'Недеља',
+        weekNumber: 'Недеља {number}',
         month: 'Месец',
         year: 'Година',
         view: 'Приказ',
