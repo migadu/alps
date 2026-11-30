@@ -109,6 +109,7 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 		result.Event.RRule = ""
 		writable := !result.Event.ReadOnly && davsave.Strong(co.ETag)
 		canEditOccurrence := writable && personalSeries(co.Data) != nil
+		canMoveFollowing := canEditOccurrence && movablePersonalSeries(co.Data) != nil
 		canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
 		canCancelFollowing := canCancelOccurrence && !hasNativeRange(co.Data)
 		serverRange := canCancelOccurrence && acct.server && serverRangeAvailable(request, co.Data, master, []eventOccurrence{occurrence})
@@ -118,6 +119,7 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 			result.Event.CanEditOccurrence = !rangeAnchor
 			result.Event.CanEditFollowing = (canEditOccurrence || !acct.server) && (override == nil || rangeAnchor) ||
 				serverRange && (occurrence.item == master || explicitRange(occurrence.item) != "")
+			result.Event.CanMoveFollowing = canMoveFollowing
 			result.Event.CanCancelOccurrence = canCancelOccurrence && !rangeAnchor
 			result.Event.CanCancelFollowing = canCancelFollowing
 			if canCancelOccurrence {

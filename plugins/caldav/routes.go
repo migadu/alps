@@ -250,6 +250,8 @@ type EventData struct {
 	// Occurrence edits require a strong version and a personal or organized series.
 	CanEditOccurrence bool `json:"canEditOccurrence,omitempty"`
 	CanEditFollowing  bool `json:"canEditFollowing,omitempty"`
+	// A versioned personal series can move an occurrence and later ones.
+	CanMoveFollowing bool `json:"canMoveFollowing,omitempty"`
 	// CanCancelOccurrence identifies a cancellation that uses meeting scheduling.
 	CanCancelOccurrence bool `json:"canCancelOccurrence,omitempty"`
 	CanCancelFollowing  bool `json:"canCancelFollowing,omitempty"`
@@ -1086,6 +1088,7 @@ func registerRoutes(p *plugin) {
 				}
 				writable := !calendar.ReadOnly && !co.ReadOnly && davsave.Strong(co.ETag)
 				canEditOccurrence := writable && personalSeries(co.Data) != nil
+				canMoveFollowing := canEditOccurrence && movablePersonalSeries(co.Data) != nil
 				canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
 				canCancelFollowing := canCancelOccurrence && !hasNativeRange(co.Data)
 				serverRange := canCancelOccurrence && acct.server && serverRangeAvailable(ctx.Request.Context(), co.Data, master, instances)
@@ -1109,6 +1112,7 @@ func registerRoutes(p *plugin) {
 					if canCancelOccurrence {
 						visible.Ended = !instance.end.After(listedAt)
 					}
+					visible.CanMoveFollowing = canMoveFollowing
 					visible.CanRespondOccurrence = canRespondOccurrence && visible.Role == "attendee"
 					visible.Start = eventTimeString(instance.start, visible.Floating)
 					visible.End = eventTimeString(instance.end, visible.Floating)

@@ -91,6 +91,8 @@ export interface EventData {
     /** Whether the server can change this occurrence independently. */
     canEditOccurrence?: boolean;
     canEditFollowing?: boolean;
+    /** Whether this occurrence and later ones can move between calendars. */
+    canMoveFollowing?: boolean;
     /** Whether the organizer can cancel this meeting occurrence. */
     canCancelOccurrence?: boolean;
     canCancelFollowing?: boolean;
@@ -150,7 +152,7 @@ export interface SavedEvent {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'canEditFollowing' | 'canCancelOccurrence' | 'canCancelFollowing' | 'canRespondOccurrence' | 'seriesDetailsOnly' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone' | 'canMove'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'canEditFollowing' | 'canMoveFollowing' | 'canCancelOccurrence' | 'canCancelFollowing' | 'canRespondOccurrence' | 'seriesDetailsOnly' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone' | 'canMove'> & {
     following?: boolean;
     repeatDraft?: RepeatRule;
     /** New timed series send local start/end fields in this named zone. */
@@ -506,13 +508,17 @@ class CalendarService {
         return response.json();
     }
 
-    async moveEvent(path: string, calendarPath: string, etag: string): Promise<void> {
+    async moveEvent(path: string, calendarPath: string, etag: string, recurrenceId?: string): Promise<void> {
         const response = await fetchWithTimeout(`/calendar/events/${encodePathParam(path)}/move`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ calendarPath, etag }),
+            body: JSON.stringify({ calendarPath, etag, recurrenceId }),
         });
-        if (!response.ok) throw new HttpStatusError(response.status, 'Failed to move the event');
+        if (!response.ok) {
+            const body = response.status === 409 ? await response.json().catch(() => null) : null;
+            throw new HttpStatusError(response.status, body?.error === 'calendar_move_unconfirmed'
+                ? 'calendar_move_unconfirmed' : 'Failed to move the event');
+        }
     }
 
     /** Answers, from the calendar, an invitation it holds; the server mails the organizer unless the calendar server does. */
