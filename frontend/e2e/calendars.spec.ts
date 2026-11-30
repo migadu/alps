@@ -31,6 +31,38 @@ async function fromMenu(row: Locator, entry: string): Promise<void> {
   await row.locator("button.dropdown-item").filter({ hasText: entry }).click();
 }
 
+test("free/busy follows the server across reload without hiding the calendar's events", async ({ page }) => {
+  const summary = `E2E Busy ${run}`;
+  await seedEvent({ uid: `e2e-busy-${run}`, summary, dtstart: "20260616T090000Z", dtend: "20260616T100000Z" });
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+  const row = calendarRow(page, "Calendar");
+  const menu = row.getByRole("button", { name: "More options" });
+  const freeBusy = row.getByRole("button", { name: "Include in free/busy" });
+  const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
+  await expect(chip).toBeVisible();
+  await row.hover();
+  await menu.click();
+  await expect(freeBusy).toHaveAttribute("aria-pressed", "true");
+  const save = page.waitForResponse((res) => res.request().method() === "PUT" && new URL(res.url()).pathname.endsWith("/free-busy"));
+  await freeBusy.click();
+  expect((await save).status()).toBe(200);
+  await expect(row.getByRole("checkbox")).toBeChecked();
+  await expect(chip).toBeVisible();
+
+  await page.reload();
+  await expect(chip).toBeVisible();
+  await row.hover();
+  await menu.click();
+  await expect(freeBusy).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
+  await row.getByRole("checkbox").click();
+  await expect(chip).toHaveCount(0);
+  await row.hover();
+  await menu.click();
+  await expect(freeBusy).toHaveAttribute("aria-pressed", "false");
+});
+
 test("the order on a server without calendar-order survives reload and can be changed with the keyboard", async ({ page }) => {
   const name = `E2E Order ${run}`;
   await login(page);

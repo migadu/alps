@@ -59,6 +59,8 @@ type davCalendar struct {
 	description string
 	color       string
 	components  []string
+	// Empty on a collection which does not expose schedule-calendar-transp.
+	freeBusy string
 	// made orders a listing. Calendars are listed in the order they were
 	// made, so the account's own comes first, and alps offers it first.
 	made uint64
@@ -295,8 +297,8 @@ func davHandler(creds *credentials, store *davStore) http.Handler {
 			switch r.Method {
 			case "MKCALENDAR":
 				calendars.serveMkcalendar(w, r)
-			case "PROPPATCH":
-				calendars.serveProppatch(w, r)
+			case "PROPFIND", "PROPPATCH":
+				calendars.serveCalendarProperties(w, r, cal)
 			default:
 				cal.ServeHTTP(w, r)
 			}
@@ -362,7 +364,7 @@ func (b *calendarBackend) home(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b.store.ensureCalendar(davCalendar{path: home + defaultCalendar, name: "Calendar", components: calendarComponents})
+	b.store.ensureCalendar(davCalendar{path: home + defaultCalendar, name: "Calendar", components: calendarComponents, freeBusy: "opaque"})
 	return home, nil
 }
 
