@@ -873,6 +873,8 @@ func registerRoutes(p *plugin) {
 		startStr := ctx.QueryParam("start")
 		endStr := ctx.QueryParam("end")
 		queryStr := ctx.QueryParam("query")
+		searchStart := ctx.QueryParam("search_start")
+		searchEnd := ctx.QueryParam("search_end")
 		// An older page can remain open through a server upgrade. It
 		// expects each master with its RRULE and expands it itself.
 		wantInstances := ctx.QueryParam("instances") == "1"
@@ -880,8 +882,17 @@ func registerRoutes(p *plugin) {
 		var start, end time.Time
 		var err error
 
-		if queryStr != "" {
-			// When searching, expand the date range to catch past and future events
+		if queryStr != "" && (searchStart != "" || searchEnd != "") {
+			first, firstErr := time.Parse(time.RFC3339, searchStart)
+			last, lastErr := time.Parse(time.RFC3339, searchEnd)
+			// Up to 366 local dates inclusive, with room for an offset
+			// change between their midnight boundaries.
+			if firstErr != nil || lastErr != nil || first.IsZero() || !last.After(first) || last.Sub(first) > 367*24*time.Hour {
+				return alps.NewHTTPError(http.StatusBadRequest, "invalid calendar search dates")
+			}
+			start, end = first, last
+		} else if queryStr != "" {
+			// Older clients send view bounds but no search bounds.
 			now := clock()
 			start = now.AddDate(0, -3, 0) // 3 months back
 			end = now.AddDate(0, 3, 0)    // 3 months forward
