@@ -35,6 +35,25 @@ const event = (over: Partial<EventData>): EventData => ({
 const i18n = new I18nStore();
 const dayNumber = (cell: Element) => cell.querySelector('.date-number, .day-num')?.textContent?.trim();
 
+describe('ISO week numbers', () => {
+  for (const firstDay of [0, 1]) {
+    it(`labels weeks across New Year with week start ${firstDay}`, async () => {
+      inZone('America/Santiago');
+      const props = { i18nStore: i18n, date: new Date(2021, 0, 1), weekStart: firstDay };
+      const month = await mount('calendar-month-view', props);
+      const numbers = (el: HTMLElement) => shadowAll<HTMLElement>(el, 'calendar-week-number')
+        .map(child => shadow(child, '.week-number-value').textContent?.trim());
+      expect(numbers(month)).toEqual(firstDay === 0 ? ['53', '1', '2', '3', '4', '5'] : ['53', '1', '2', '3', '4']);
+
+      const week = await mount('calendar-week-view', props);
+      const grid = shadow(week, 'calendar-time-grid');
+      expect(numbers(grid)).toEqual(['53']);
+      const weekNumber = shadow<HTMLElement>(grid, 'calendar-week-number');
+      expect(shadow(weekNumber, '.week-number-label').textContent?.trim()).toBe('Week 53');
+    });
+  }
+});
+
 describe('calendar helpers', () => {
   it('starts every week on its Monday at midnight, Sundays included', () => {
     inZone('Europe/Belgrade');
