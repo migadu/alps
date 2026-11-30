@@ -1841,9 +1841,9 @@ export class CalendarPage extends LitElement {
                                                             ${renderIcon('caretDown')} <span class="item-text">${this.i18nStore?.t('folderList.moveDown')}</span>
                                                         </button>
                                                     ` : ''}
-                                                    ${c.includeInFreeBusy !== undefined ? html`
+                                                    ${!c.readOnly && c.includeInFreeBusy !== undefined ? html`
                                                         <button class="dropdown-item" aria-pressed=${c.includeInFreeBusy}
-                                                            ?disabled=${this.savingCalendarFreeBusy || !!c.readOnly}
+                                                            ?disabled=${this.savingCalendarFreeBusy}
                                                             @click=${(event: MouseEvent) => this.toggleCalendarFreeBusy(event, c)}>
                                                             ${renderIcon(c.includeInFreeBusy ? 'check' : 'minus')}
                                                             <span class="item-text">${this.i18nStore?.t('calendar.includeInFreeBusy')}</span>
