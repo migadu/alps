@@ -2,6 +2,7 @@ package alpscaldav
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -226,7 +227,7 @@ func (p *plugin) inspectInvitation(ctx *alps.Context, mailbox, uid string) (*inv
 		source = inv.copy.Data
 	}
 	inv.ended = ended(source, clock())
-	inv.decide()
+	inv.decide(ctx.Request.Context())
 	return inv, nil
 }
 
@@ -265,7 +266,7 @@ func (inv *invitation) organizedByUser(item *ical.Component) bool {
 	return org != nil && inv.acct.owns(org.Address)
 }
 
-func (inv *invitation) decide() {
+func (inv *invitation) decide(ctx context.Context) {
 	switch inv.method {
 	case itip.MethodRequest:
 		if inv.organizedByUser(inv.item) || (inv.copyItem != nil && inv.organizedByUser(inv.copyItem)) {
@@ -326,7 +327,7 @@ func (inv *invitation) decide() {
 			inv.state = invUnknown
 			return
 		}
-		changed, err := itip.ApplyReply(itip.Clone(inv.copy.Data), inv.msg.cal)
+		changed, err := applyInvitationReply(ctx, itip.Clone(inv.copy.Data), inv.msg.cal)
 		switch {
 		case errors.Is(err, itip.ErrOutdated):
 			inv.state = invOutdated
@@ -850,7 +851,7 @@ func registerInvitationRoutes(p *plugin) {
 
 		case invReply:
 			cal := itip.Clone(inv.copy.Data)
-			if _, err := itip.ApplyReply(cal, inv.msg.cal); err != nil {
+			if _, err := applyInvitationReply(ctx.Request.Context(), cal, inv.msg.cal); err != nil {
 				return alps.NewHTTPError(http.StatusConflict, err.Error())
 			}
 			// A task everyone it was assigned to has finished is finished.

@@ -183,6 +183,8 @@ export default {
     deleteSeriesConfirm: 'この繰り返し予定をすべて削除しますか？',
     editOccurrence: 'この回を編集',
     deleteOccurrence: 'この回を削除',
+    answerOccurrence: 'この回に回答',
+    answerSeries: 'シリーズ全体に回答',
     chooseOccurrenceScope: '操作を適用する範囲を選択してください。',
     newEvent: '新しい予定',
     summary: '概要',

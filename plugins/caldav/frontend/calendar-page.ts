@@ -88,6 +88,14 @@ function searchWindow({ from, to }: SearchDates) {
     return { start, last, end };
 }
 
+type OccurrenceScope = { event: EventData } & ({ action: 'edit' | 'delete' } | { action: 'respond'; status: string });
+
+const scopeLabels = {
+    edit: { heading: 'calendar.editEvent', occurrence: 'calendar.editOccurrence', series: 'calendar.editSeries' },
+    delete: { heading: 'calendar.deleteEvent', occurrence: 'calendar.deleteOccurrence', series: 'calendar.deleteSeries' },
+    respond: { heading: 'invitations.yourAnswer', occurrence: 'calendar.answerOccurrence', series: 'calendar.answerSeries' },
+};
+
 const SIDEBAR_WIDTH_DEFAULT = 250;
 const SIDEBAR_WIDTH_MAX = 500;
 
@@ -167,7 +175,7 @@ export class CalendarPage extends LitElement {
     @state() modalOpen = false;
     @state() selectedEvent?: EventData;
     @state() private editingOccurrence = false;
-    @state() private scopeChoice?: { event: EventData; action: 'edit' | 'delete' };
+    @state() private scopeChoice?: OccurrenceScope;
     @state() initialDate?: Date;
     @state() initialAllDay?: boolean;
     @state() private hiddenCalendarPaths = new Set<string>();
@@ -1187,12 +1195,23 @@ export class CalendarPage extends LitElement {
         }
     }
 
+    private askRespondToEvent(event: EventData, status: string) {
+        if (event.readOnly) return;
+        if (event.seriesMaster) {
+            this.scopeChoice = { event, action: 'respond', status };
+        } else {
+            void this.respondToEvent(event, status);
+        }
+    }
+
     private chooseScope(occurrence: boolean) {
         const choice = this.scopeChoice;
         this.scopeChoice = undefined;
         if (!choice || (occurrence && !choice.event.recurrenceId)) return;
         if (choice.action === 'edit') {
             this.showEventEditor(choice.event, occurrence);
+        } else if (choice.action === 'respond') {
+            void this.respondToEvent(choice.event, choice.status, occurrence ? choice.event.recurrenceId : undefined);
         } else if (occurrence) {
             void this.deleteSelectedEvent(choice.event, false, choice.event.recurrenceId);
         } else {
@@ -1246,10 +1265,10 @@ export class CalendarPage extends LitElement {
     }
 
     /** Answers an invitation from its event in the calendar. */
-    private async respondToEvent(event: EventData, status: string) {
+    private async respondToEvent(event: EventData, status: string, recurrenceId?: string) {
         if (event.readOnly) return;
         try {
-            const saved = await calendarService.respondToEvent(event, status, this.i18nStore?.getLanguage?.());
+            const saved = await calendarService.respondToEvent(event, status, this.i18nStore?.getLanguage?.(), recurrenceId);
             if (saved.sendFailed) this.reportFailure('invitations.sendFailed');
             await this.fetchData();
         } catch (err) {
@@ -1447,7 +1466,10 @@ export class CalendarPage extends LitElement {
 
     render() {
         const orderedCalendars = this.orderedCalendars;
-        const deletingOccurrence = this.scopeChoice?.action === 'delete';
+        const choice = this.scopeChoice;
+        const labels = choice && scopeLabels[choice.action];
+        const chooseOccurrence = choice?.action !== 'respond' || !!choice.event.canRespondOccurrence;
+        const deletingOccurrence = choice?.action === 'delete';
         const deletingSeries = this.eventToDelete?.seriesMaster;
         const deleteTarget = deletingSeries ?? this.eventToDelete;
         const deleteHeading = deleteTarget?.task ? 'tasks.deleteTask' : deletingSeries ? 'calendar.deleteSeries' : 'calendar.deleteEvent';
@@ -1721,7 +1743,7 @@ export class CalendarPage extends LitElement {
                             <bdi>${new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), { dateStyle: 'medium' }).formatRange(dateWindow.start, dateWindow.last)}</bdi>
                         </div>
                     ` : ''}
-                    <div class="calendar-body" @complete-task=${(e: CustomEvent) => void this.completeTask(e.detail.task)} @respond-event=${(e: CustomEvent) => void this.respondToEvent(e.detail.event, e.detail.status)}>
+                    <div class="calendar-body" @complete-task=${(e: CustomEvent) => void this.completeTask(e.detail.task)} @respond-event=${(e: CustomEvent) => this.askRespondToEvent(e.detail.event, e.detail.status)}>
                         ${this.searchQuery || agenda ? html`
                             <calendar-list-view
                                 .events=${visibleEvents}
@@ -1814,14 +1836,14 @@ export class CalendarPage extends LitElement {
                 @conflict=${this.fetchData}
             ></calendar-event-modal>
 
-            ${this.scopeChoice ? html`
+            ${labels ? html`
                 <ui-confirm
-                    .heading=${this.i18nStore?.t(deletingOccurrence ? 'calendar.deleteEvent' : 'calendar.editEvent') ?? ''}
-                    .message=${this.i18nStore?.t('calendar.chooseOccurrenceScope') ?? ''}
-                    .confirmText=${this.i18nStore?.t(deletingOccurrence ? 'calendar.deleteOccurrence' : 'calendar.editOccurrence') ?? ''}
-                    .secondaryText=${this.i18nStore?.t(deletingOccurrence ? 'calendar.deleteSeries' : 'calendar.editSeries')}
+                    .heading=${this.i18nStore?.t(labels.heading) ?? ''}
+                    .message=${chooseOccurrence ? this.i18nStore?.t('calendar.chooseOccurrenceScope') ?? '' : ''}
+                    .confirmText=${this.i18nStore?.t(chooseOccurrence ? labels.occurrence : labels.series) ?? ''}
+                    .secondaryText=${chooseOccurrence ? this.i18nStore?.t(labels.series) : undefined}
                     .isDanger=${deletingOccurrence}
-                    @confirm=${() => this.chooseScope(true)}
+                    @confirm=${() => this.chooseScope(chooseOccurrence)}
                     @secondary=${() => this.chooseScope(false)}
                     @cancel=${() => this.scopeChoice = undefined}
                 ></ui-confirm>

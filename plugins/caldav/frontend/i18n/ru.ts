@@ -183,6 +183,8 @@ export default {
     deleteSeriesConfirm: 'Удалить все повторения этого события?',
     editOccurrence: 'Изменить это повторение',
     deleteOccurrence: 'Удалить это повторение',
+    answerOccurrence: 'Ответить на это событие',
+    answerSeries: 'Ответить на всю серию',
     chooseOccurrenceScope: 'Выберите, к каким повторениям применить действие.',
     newEvent: 'Новое событие',
     summary: 'Краткое описание',

@@ -248,7 +248,9 @@ type EventData struct {
 	RecurrenceID string `json:"recurrenceId,omitempty"`
 	// Only a versioned, standalone series can be edited one occurrence at a time.
 	CanEditOccurrence bool `json:"canEditOccurrence,omitempty"`
-	ReadOnly          bool `json:"readOnly,omitempty"`
+	// A response can change one occurrence of an invitation the attendee holds.
+	CanRespondOccurrence bool `json:"canRespondOccurrence,omitempty"`
+	ReadOnly             bool `json:"readOnly,omitempty"`
 	// ConferenceLink is the first attendee-facing web CONFERENCE. In an edit,
 	// an empty string removes that entry and an omitted field leaves it alone.
 	ConferenceLink *string `json:"conferenceLink,omitempty"`
@@ -1017,7 +1019,9 @@ func registerRoutes(p *plugin) {
 					ctx.Logger().Printf("caldav: failed to expand recurring event %q: %v", co.Path, err)
 					continue
 				}
-				canEditOccurrence := !calendar.ReadOnly && !co.ReadOnly && davsave.Strong(co.ETag) && personalSeries(co.Data) != nil
+				writable := !calendar.ReadOnly && !co.ReadOnly && davsave.Strong(co.ETag)
+				canEditOccurrence := writable && personalSeries(co.Data) != nil
+				canRespondOccurrence := writable && event.Role == "attendee" && occurrenceSeries(co.Data) != nil
 				for _, instance := range instances {
 					visible := event
 					if instance.item != master {
@@ -1028,6 +1032,7 @@ func registerRoutes(p *plugin) {
 					}
 					visible.RecurrenceID = instance.key
 					visible.CanEditOccurrence = canEditOccurrence
+					visible.CanRespondOccurrence = canRespondOccurrence && visible.Role == "attendee"
 					visible.Start = instance.start.UTC().Format(time.RFC3339)
 					visible.End = instance.end.UTC().Format(time.RFC3339)
 					visible.RRule = ""
@@ -1090,7 +1095,7 @@ func registerRoutes(p *plugin) {
 		acct := p.scheduling(ctx, c)
 		isEnded := ended(co.Data, clock())
 		if key := ctx.Request.URL.Query().Get("recurrenceId"); key != "" {
-			_, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, co.ETag, key)
+			_, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, occurrenceSeries(co.Data), co.ETag, key)
 			if err != nil {
 				return err
 			}
@@ -1398,9 +1403,10 @@ func registerRoutes(p *plugin) {
 // answer goes into the copy, and to the organizer.
 func (p *plugin) respondToCopy(ctx *alps.Context) error {
 	var req struct {
-		Status string `json:"status"`
-		ETag   string `json:"etag"`
-		Lang   string `json:"lang"`
+		Status       string `json:"status"`
+		ETag         string `json:"etag"`
+		Lang         string `json:"lang"`
+		RecurrenceID string `json:"recurrenceId"`
 	}
 	if err := ctx.BindJSON(&req); err != nil {
 		return ctx.RespondBindError(err)
@@ -1432,6 +1438,12 @@ func (p *plugin) respondToCopy(ctx *alps.Context) error {
 	}
 	if req.ETag != "" && !davsave.Same(req.ETag, co.ETag) {
 		return errChangedElsewhere
+	}
+	if req.RecurrenceID != "" {
+		if status != itip.Accepted && status != itip.Tentative && status != itip.Declined {
+			return alps.NewHTTPError(http.StatusBadRequest, "status must be accepted, tentative or declined")
+		}
+		return p.respondToOccurrence(ctx, c, co, req.ETag, req.RecurrenceID, status, req.Lang)
 	}
 	master := itip.Master(co.Data)
 	if master == nil {

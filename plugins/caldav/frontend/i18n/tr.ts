@@ -183,6 +183,8 @@ export default {
     deleteSeriesConfirm: 'Bu yinelenen etkinliğin tüm tekrarları silinsin mi?',
     editOccurrence: 'Bu tekrarı düzenle',
     deleteOccurrence: 'Bu tekrarı sil',
+    answerOccurrence: 'Bu tekrarı yanıtla',
+    answerSeries: 'Tüm diziyi yanıtla',
     chooseOccurrenceScope: 'İşlemin hangi tekrarlara uygulanacağını seçin.',
     newEvent: 'Yeni Etkinlik',
     summary: 'Özet',

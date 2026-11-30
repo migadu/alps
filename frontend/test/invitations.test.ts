@@ -426,7 +426,7 @@ describe('answering from the calendar page', () => {
         const toasts = record<CustomEvent>(window, 'show-toast');
         const el = page();
         await el.respondToEvent(event, 'accepted');
-        expect(respond).toHaveBeenCalledWith(event, 'accepted', 'de');
+        expect(respond).toHaveBeenCalledWith(event, 'accepted', 'de', undefined);
         expect(el.fetchData).toHaveBeenCalled();
         expect(toasts.map(t => t.detail.message)).toEqual(['invitations.sendFailed']);
     });
