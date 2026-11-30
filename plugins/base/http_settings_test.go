@@ -595,3 +595,35 @@ func TestHTTP_SettingsKeepTheOtherIdentities(t *testing.T) {
 		t.Fatalf("an empty list kept %v", got)
 	}
 }
+
+func TestHTTP_SettingsPersistCalendarDisplayZone(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+	const field = "calendar_display_zone"
+	saved := func() string {
+		t.Helper()
+		var got struct {
+			Settings map[string]any
+		}
+		r := s.do(http.MethodGet, "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		zone, _ := got.Settings[field].(string)
+		return zone
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{field: "Europe/Berlin"}), http.StatusOK)
+	if got := saved(); got != "Europe/Berlin" {
+		t.Fatalf("stored display zone %q, want Europe/Berlin", got)
+	}
+	for _, invalid := range []string{"Invalid/CalendarZone", "Local"} {
+		s.expect(s.do(http.MethodPut, "/settings", map[string]any{field: invalid}), http.StatusBadRequest)
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"signature": "Ada"}), http.StatusOK)
+	if got := saved(); got != "Europe/Berlin" {
+		t.Fatalf("an unrelated write changed the display zone to %q", got)
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{field: ""}), http.StatusOK)
+	if got := saved(); got != "" {
+		t.Fatalf("cleared display zone is %q, want browser default", got)
+	}
+}
