@@ -363,7 +363,8 @@ export class CalendarEventPreview extends LitElement {
         if (this.event.task) return this.renderTask(this.event.task);
 
         const e = this.event;
-        const wholeSeriesOnly = e.seriesMaster && !e.canEditOccurrence;
+        const seriesEditOnly = e.seriesMaster && !e.canEditOccurrence && !e.canEditFollowing;
+        const seriesDeleteOnly = seriesEditOnly && !e.canCancelOccurrence;
         const conferenceLink = meetingWebHref(e.conferenceLink);
         const eventLink = meetingWebHref(e.eventUrl);
         const classificationKey = EVENT_CLASSIFICATIONS.get(e.classification ?? '');
@@ -374,9 +375,9 @@ export class CalendarEventPreview extends LitElement {
                     <h3 class="title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></h3>
                 </div>
                 ${!this.showActions || e.readOnly ? '' : html`<div style="display: flex; gap: 4px;">
-                    <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(wholeSeriesOnly ? 'calendar.editSeries' : 'calendar.editEvent')} @click=${this.handleEdit}></alps-icon-btn>
+                    <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(seriesEditOnly ? 'calendar.editSeries' : 'calendar.editEvent')} @click=${this.handleEdit}></alps-icon-btn>
                     ${e.canMove ? html`<alps-icon-btn icon="folder" title=${this.i18nStore?.t(e.seriesMaster ? 'calendar.moveSeries' : 'calendar.moveEvent')} @click=${this.handleMove}></alps-icon-btn>` : ''}
-                    <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(wholeSeriesOnly ? 'calendar.deleteSeries' : 'calendar.deleteEvent')} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
+                    <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(seriesDeleteOnly ? 'calendar.deleteSeries' : 'calendar.deleteEvent')} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
                 </div>`}
             </div>
 

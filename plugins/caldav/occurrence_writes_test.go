@@ -161,7 +161,7 @@ END:VCALENDAR
 	h.expect(h.do("DELETE", endpoint+url.QueryEscape(stored.ETag), nil), http.StatusNotFound)
 }
 
-func TestDeletingOneOccurrenceRefusesStaleOrScheduledSeries(t *testing.T) {
+func TestDeletingOneOccurrenceRefusesStaleOrSomeoneElsesSeries(t *testing.T) {
 	h := newHarness(t)
 	path := testCalendar + "meeting.ics"
 	cal := eventCalendar("meeting", "Meeting")
@@ -172,7 +172,7 @@ func TestDeletingOneOccurrenceRefusesStaleOrScheduledSeries(t *testing.T) {
 	h.expect(h.do("DELETE", "/calendar/events/"+pathParam(path)+"?recurrenceId=", nil), http.StatusBadRequest)
 	h.expect(h.do("DELETE", "/calendar/events/"+pathParam(path)+"?recurrenceId=%xx", nil), http.StatusBadRequest)
 	organizer := ical.NewProp(ical.PropOrganizer)
-	organizer.Value = "mailto:ada@example.com"
+	organizer.Value = "mailto:grace@example.org"
 	itip.Master(cal).Props.Set(organizer)
 	h.dav.save(path, cal)
 	opened := h.dav.get(t, path)
@@ -180,7 +180,8 @@ func TestDeletingOneOccurrenceRefusesStaleOrScheduledSeries(t *testing.T) {
 	if got := h.dav.get(t, path); got.ETag != opened.ETag || len(h.dav.ifMatch) != 0 {
 		t.Fatalf("refused delete changed the series: %+v", got)
 	}
-	if strings.Contains(string(h.do("GET", "/calendar/events?start=2026-09-21T00:00:00Z&end=2026-09-22T00:00:00Z&instances=1", nil).body), `"canEditOccurrence":true`) {
-		t.Fatal("the listing offered a scoped write for a scheduled series")
+	listed := string(h.do("GET", "/calendar/events?start=2026-09-21T00:00:00Z&end=2026-09-22T00:00:00Z&instances=1", nil).body)
+	if strings.Contains(listed, `"canEditOccurrence":true`) || strings.Contains(listed, `"canCancelOccurrence":true`) {
+		t.Fatal("the listing offered a scoped write for someone else's meeting")
 	}
 }

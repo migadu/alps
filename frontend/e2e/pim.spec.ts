@@ -21,6 +21,7 @@ import {
   resetDav,
   seedContact,
   seedEvent,
+  sentMessages,
   test,
   toast,
   USER,
@@ -134,6 +135,69 @@ test("a personal series can edit and delete one occurrence", async ({ page }) =>
   const afterDelete = await readCalendarObject(uid);
   expect(afterDelete).toMatch(/EXDATE(?:;[^:\r\n]+)?:20260608T090000Z/);
   expect(afterDelete).toContain("RRULE:FREQ=WEEKLY;COUNT=4");
+});
+
+test("an organizer deletes and notifies for one meeting occurrence", async ({ page }) => {
+  const today = new Date();
+  const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1)).toISOString().slice(0, 7);
+  const compactMonth = month.replace("-", "");
+  const uid = `e2e-cancel-occurrence-${run}`;
+  const summary = `E2E Weekly Cancellation ${run}`;
+  const guest = "occurrence-guest@far.example";
+  await seedEvent({
+    uid,
+    summary,
+    organizer: USER.address,
+    attendees: [guest],
+    dtstart: `${compactMonth}07T120000Z`,
+    dtend: `${compactMonth}07T130000Z`,
+    rrule: "FREQ=WEEKLY;COUNT=3",
+  });
+  await login(page);
+  await page.goto(`/#/calendar/month/${month}`);
+  const chips = page.locator("calendar-month-view .event-chip", { hasText: summary });
+  await expect(chips).toHaveCount(3);
+  await chips.nth(1).click();
+  const edit = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true });
+  await expect(edit).toHaveAttribute("title", "Edit entire series");
+  const remove = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.delete-btn").filter({ visible: true });
+  await remove.click();
+
+  const confirm = page.locator("calendar-page ui-confirm");
+  await confirm.getByRole("button", { name: "Delete this occurrence", exact: true }).click();
+  await expect(confirm.getByRole("dialog", { name: "Delete this occurrence" })).toBeVisible();
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(chips).toHaveCount(3);
+  expect(await readCalendarObject(uid)).not.toContain("EXDATE");
+
+  await chips.nth(1).click();
+  await remove.click();
+  await confirm.getByRole("button", { name: "Delete this occurrence", exact: true }).click();
+  await confirm.getByRole("button", { name: "Delete and tell them", exact: true }).click();
+  await expect(chips).toHaveCount(2);
+  const saved = await readCalendarObject(uid);
+  expect(saved).toContain(`EXDATE:${compactMonth}14T120000Z`);
+  expect(saved).toContain("RRULE:FREQ=WEEKLY;COUNT=3");
+
+  const sent = await waitForSent((message) => {
+    const part = calendarPart(message.data);
+    return part?.method === "CANCEL" && part.ics.includes(`UID:${uid}`);
+  });
+  expect(sent.recipients).toEqual([guest]);
+  expect(calendarPart(sent.data)?.ics).toContain(`RECURRENCE-ID:${compactMonth}14T120000Z`);
+  expect(calendarPart(sent.data)?.ics).toContain(`DTSTART:${compactMonth}14T120000Z`);
+
+  await chips.last().click();
+  await remove.click();
+  await confirm.getByRole("button", { name: "Delete this occurrence", exact: true }).click();
+  await confirm.getByRole("button", { name: "Just delete", exact: true }).click();
+  await expect(chips).toHaveCount(1);
+  expect(await readCalendarObject(uid)).toContain(`EXDATE:${compactMonth}21T120000Z`);
+  const cancellationCount = (await sentMessages()).filter((message) => {
+    const part = calendarPart(message.data);
+    return part?.method === "CANCEL" && part.ics.includes(`UID:${uid}`);
+  }).length;
+  expect(cancellationCount).toBe(1);
 });
 
 test("the event editor authors a bounded weekly repeat", async ({ page }) => {
