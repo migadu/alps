@@ -237,6 +237,10 @@ With carddav on and a CardDAV server for the account, every To, Cc and Bcc recip
 
 As the user types an address in the composer, it suggests contacts whose name (`FN`) or email (`EMAIL`) matches the text.
 
+### Calendar Views
+
+In Day and Week views, timed events that overlap appear side by side within their day. A timed event with no overlap uses the full day column.
+
 ### Calendar Search
 Calendar search looks at events from 3 months before to 3 months after today. It includes recurring occurrences throughout that window, independent of the range on screen. It matches titles, descriptions and locations, ignoring case. Without a search, events are read for the requested range, or the current month when none is given.
 

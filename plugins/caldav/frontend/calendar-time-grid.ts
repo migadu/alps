@@ -12,6 +12,52 @@ import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
+function timedEventBounds(event: EventData, dayStart: Date, dayEnd: Date) {
+    const start = new Date(event.start);
+    const end = new Date(event.end);
+    const renderStart = start < dayStart ? dayStart : start;
+    const renderEnd = end > dayEnd ? dayEnd : end;
+    const endOfGrid = 24 * 48;
+
+    // Both ends follow the wall clock on the grid, including a skipped hour.
+    // An event continuing from another day reaches the corresponding edge.
+    const y = (date: Date) => (date.getHours() + date.getMinutes() / 60) * 48;
+    const top = start <= dayStart ? 0 : y(renderStart);
+    const bottom = end > dayEnd ? endOfGrid : y(renderEnd);
+    // An event can end at an earlier wall time inside an hour that repeats.
+    const height = bottom <= top && renderEnd > renderStart
+        ? (renderEnd.getTime() - renderStart.getTime()) / 3_600_000 * 48
+        : bottom - top;
+    return { event, top, height: Math.min(Math.max(height, 20), endOfGrid - top) };
+}
+
+function layoutTimedEvents(events: EventData[], dayStart: Date, dayEnd: Date) {
+    type PositionedEvent = ReturnType<typeof timedEventBounds> & { column: number };
+    type Group = { bottom: number; columnEnds: number[]; events: PositionedEvent[] };
+    const groups: Group[] = [];
+    let group: Group | undefined;
+    const bounds = events.map(event => timedEventBounds(event, dayStart, dayEnd))
+        .sort((a, b) => a.top - b.top || b.height - a.height);
+
+    for (const event of bounds) {
+        // Use the displayed boxes. A short event's minimum height and repeated
+        // wall times can make boxes overlap even when the actual times don't.
+        if (!group || event.top >= group.bottom) {
+            group = { bottom: 0, columnEnds: [], events: [] };
+            groups.push(group);
+        }
+        const freeColumn = group.columnEnds.findIndex(bottom => bottom <= event.top);
+        const column = freeColumn === -1 ? group.columnEnds.length : freeColumn;
+        const bottom = event.top + event.height;
+        group.columnEnds[column] = bottom;
+        group.bottom = Math.max(group.bottom, bottom);
+        group.events.push({ ...event, column });
+    }
+
+    return groups.flatMap(({ columnEnds, events }) =>
+        events.map(event => ({ ...event, columns: columnEnds.length })));
+}
+
 @customElement('calendar-time-grid')
 export class CalendarTimeGrid extends LitElement {
     private clock = new TimeFormatController(this);
@@ -211,10 +257,15 @@ export class CalendarTimeGrid extends LitElement {
 
         alps-popup.time-event-popup {
             position: absolute;
-            left: 2px;
-            right: 2px;
+            inset-inline-start: var(--event-start);
+            inline-size: var(--event-width);
+            padding-inline: min(2px, calc(var(--event-width) / 4));
+            box-sizing: border-box;
             display: block;
             z-index: 5;
+        }
+        alps-popup.time-event-popup::part(trigger) {
+            block-size: 100%;
         }
         .time-event {
             position: relative;
@@ -440,38 +491,11 @@ export class CalendarTimeGrid extends LitElement {
                                         ${isToday ? html`
                                             <div class="now-line" style="top: ${(this.now.getHours() + this.now.getMinutes() / 60) * 48}px"></div>
                                         ` : ''}
-                                        ${timedEvents.map(e => {
-                                            const start = new Date(e.start);
-                                            const end = new Date(e.end);
-                                            
-                                            // constrain to this column's day bounds
-                                            const renderStart = start < dayStart ? dayStart : start;
-                                            const renderEnd = end > dayEnd ? dayEnd : end;
-
-                                            // Both ends read off the wall clock, like the hour lines behind
-                                            // them. Elapsed time is not wall-clock distance on a DST day: an
-                                            // 01:00-04:00 event on a spring-forward Sunday is two real hours,
-                                            // so a height from milliseconds stopped at the 03:00 line.
-                                            // What runs on past the day's last instant ends at the grid's
-                                            // foot, not at 23:59, and what began on an earlier day starts at
-                                            // its head even where the day's first hour is 01:00.
-                                            const top = start <= dayStart ? 0 : (renderStart.getHours() * 48) + (renderStart.getMinutes() / 60 * 48);
-                                            const bottom = end > dayEnd ? 24 * 48 : (renderEnd.getHours() * 48) + (renderEnd.getMinutes() / 60 * 48);
-                                            // Inside the hour a fall-back night repeats, the wall clock can
-                                            // end before it starts; there the real length is the measure.
-                                            let height = bottom <= top && renderEnd > renderStart
-                                                ? (renderEnd.getTime() - renderStart.getTime()) / 3_600_000 * 48
-                                                : bottom - top;
-                                            
-                                            // Ensure minimum height for visibility, but don't overflow bottom
-                                            if (height < 20) height = 20;
-                                            if (top + height > 24 * 48) height = (24 * 48) - top;
-
-                                            return html`
+                                        ${layoutTimedEvents(timedEvents, dayStart, dayEnd).map(({ event: e, top, height, column, columns }) => html`
                                                 <alps-popup 
                                                     class="time-event-popup"
                                                     align="start" position="bottom" 
-                                                    style="top: ${top}px; height: ${height}px;"
+                                                    style="top: ${top}px; height: ${height}px; --event-start: ${column * 100 / columns}%; --event-width: ${100 / columns}%;"
                                                     @click=${(ev: Event) => ev.stopPropagation()}>
                                                     <div slot="trigger"
                                                         class="time-event ${e.status === 'declined' ? 'declined' : ''}" 
@@ -481,8 +505,7 @@ export class CalendarTimeGrid extends LitElement {
                                                     </div>
                                                     <calendar-event-preview .event=${e}></calendar-event-preview>
                                                 </alps-popup>
-                                            `;
-                                        })}
+                                            `)}
                                     </div>
                                 `;
                             })}

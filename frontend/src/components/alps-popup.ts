@@ -774,7 +774,7 @@ export class AlpsPopup extends LitElement {
 
   render() {
     return html`
-      <div class="trigger" @click=${this.toggle} @pointerdown=${this._handleTriggerPointerDown}>
+      <div class="trigger" part="trigger" @click=${this.toggle} @pointerdown=${this._handleTriggerPointerDown}>
         <slot name="trigger" @slotchange=${this._syncExpanded}></slot>
       </div>
 
