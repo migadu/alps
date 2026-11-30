@@ -1,6 +1,7 @@
 package imap
 
 import (
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	"github.com/migadu/alps/internal/clientcert"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
 )
@@ -20,6 +22,12 @@ type Config struct {
 	Insecure    bool     `toml:"insecure"`     // Allow insecure connections
 	AuthservIDs []string `toml:"authserv_ids"` // Receiving servers whose Authentication-Results are trusted (e.g., ["mx.example.com"])
 	Debug       bool     `toml:"debug"`        // Turn on debugging output for the provider
+
+	// A TLS client certificate and its key, in PEM files, presented to the
+	// server when it asks for one. Both or neither; read once, at startup.
+	// The user still signs in with their own password.
+	ClientCertFile string `toml:"client_cert_file"`
+	ClientKeyFile  string `toml:"client_key_file"`
 
 	// TargetGuard validates the IP a connection actually resolved to, at dial
 	// time. It has no TOML tag: callers that route to dynamically derived
@@ -86,22 +94,42 @@ func (c *Config) ToOptions() (provider.Options, error) {
 	if err != nil {
 		return nil, err
 	}
+	clientTLS, err := loadClientTLS(c, tls, insecure)
+	if err != nil {
+		return nil, err
+	}
 
 	cfgCopy := *c
 	cfgCopy.Insecure = insecure
 
 	return &Options{
-		Config:  &cfgCopy,
-		address: address,
-		tls:     tls,
+		Config:    &cfgCopy,
+		address:   address,
+		tls:       tls,
+		clientTLS: clientTLS,
 	}, nil
+}
+
+// loadClientTLS reads the configured client certificate. A connection without
+// TLS could not present it, so a certificate for one is a configuration
+// error rather than a setting that silently does nothing.
+func loadClientTLS(c *Config, implicitTLS, insecure bool) (*tls.Config, error) {
+	cert, err := clientcert.Load(c.ClientCertFile, c.ClientKeyFile)
+	if err != nil {
+		return nil, fmt.Errorf("IMAP server %v: %w", c.Server, err)
+	}
+	if cert != nil && !implicitTLS && insecure {
+		return nil, fmt.Errorf("IMAP server %v: client_cert_file needs a TLS connection (imaps://, or imap:// without insecure)", c.Server)
+	}
+	return clientcert.Config(cert), nil
 }
 
 type Options struct {
 	*Config
-	address string
-	tls     bool
-	logger  *slog.Logger
+	address   string
+	tls       bool
+	clientTLS *tls.Config // presents the client certificate; nil for none
+	logger    *slog.Logger
 }
 
 // SetLogger receives the server logger before connection factories are built.
@@ -135,6 +163,11 @@ func (o *Options) CreateFactory(timeout time.Duration, debug bool) provider.Auth
 	}
 
 	address, tls, insecure, resolveErr := o.resolve()
+	clientTLS := o.clientTLS
+	if resolveErr == nil && clientTLS == nil && o.address == "" && o.Config != nil {
+		// Built directly rather than through Config.ToOptions.
+		clientTLS, resolveErr = loadClientTLS(o.Config, tls, insecure)
+	}
 
 	debugMode := debug
 	var authservIDs []string
@@ -151,7 +184,7 @@ func (o *Options) CreateFactory(timeout time.Duration, debug bool) provider.Auth
 		}
 
 		news := &mailboxNews{}
-		client, err := connect(address, tls, insecure, timeout, debugMode, guard, news.handler(), o.logger)
+		client, err := connect(address, tls, insecure, timeout, debugMode, guard, clientTLS, news.handler(), o.logger)
 		if err != nil {
 			return nil, err
 		}

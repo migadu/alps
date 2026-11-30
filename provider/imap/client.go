@@ -3,6 +3,7 @@ package imap
 import (
 	"bufio"
 	"bytes"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"log/slog"
@@ -97,12 +98,14 @@ func controlFor(guard TargetGuard) func(network, address string, c syscall.RawCo
 }
 
 func Connect(host string, tls bool, insecure bool, timeout time.Duration, debug bool, guard TargetGuard) (*imapclient.Client, error) {
-	return connect(host, tls, insecure, timeout, debug, guard, nil)
+	return connect(host, tls, insecure, timeout, debug, guard, nil, nil)
 }
 
-// connect is Connect, with the handler the client is to give what the server
-// says unasked (see mailboxNews); nil for none.
-func connect(host string, tls bool, insecure bool, timeout time.Duration, debug bool, guard TargetGuard, unilateral *imapclient.UnilateralDataHandler, loggers ...*slog.Logger) (*imapclient.Client, error) {
+// connect is Connect, with the TLS configuration that presents a client
+// certificate (see clientcert.Config; nil for none) and the handler the
+// client is to give what the server says unasked (see mailboxNews; nil for
+// none).
+func connect(host string, tls bool, insecure bool, timeout time.Duration, debug bool, guard TargetGuard, clientTLS *tls.Config, unilateral *imapclient.UnilateralDataHandler, loggers ...*slog.Logger) (*imapclient.Client, error) {
 	var debugWriter io.Writer
 	if debug {
 		var logger *slog.Logger
@@ -130,6 +133,10 @@ func connect(host string, tls bool, insecure bool, timeout time.Duration, debug 
 		ResponseTimeout:       timeout,
 		Dialer:                dialer,
 		UnilateralDataHandler: unilateral,
+		// The library sets ServerName from host, and verifies the server's
+		// certificate against the system roots, with or without a client
+		// certificate.
+		TLSConfig: clientTLS,
 	}
 
 	var c *imapclient.Client

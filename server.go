@@ -1,9 +1,11 @@
 package alps
 
 import (
+	"crypto/tls"
 	"embed"
 	"errors"
 	"fmt"
+	"github.com/migadu/alps/internal/clientcert"
 	"github.com/migadu/alps/internal/serviceurl"
 	"io/fs"
 	"net"
@@ -46,6 +48,9 @@ type Server struct {
 		host     string
 		tls      bool
 		insecure bool
+		// clientTLS presents [smtp] client_cert_file to the server at host,
+		// and to no other; nil for none.
+		clientTLS *tls.Config
 	}
 }
 
@@ -222,11 +227,21 @@ func (s *Server) parseSMTPServer() error {
 		return fmt.Errorf("no SMTP server configured")
 	}
 
-	host, tls, insecure, err := parseSMTPURL(s.Options.SMTP.Server, s.Options.SMTP.Insecure)
+	host, implicitTLS, insecure, err := parseSMTPURL(s.Options.SMTP.Server, s.Options.SMTP.Insecure)
 	if err != nil {
 		return err
 	}
-	s.smtp.host, s.smtp.tls, s.smtp.insecure = host, tls, insecure
+	// A connection without TLS could not present the certificate, so one for
+	// it is a configuration error rather than a setting that does nothing.
+	cert, err := clientcert.Load(s.Options.SMTP.ClientCertFile, s.Options.SMTP.ClientKeyFile)
+	if err != nil {
+		return fmt.Errorf("[smtp] %w", err)
+	}
+	if cert != nil && !implicitTLS && insecure {
+		return fmt.Errorf("[smtp] client_cert_file needs a TLS connection (smtps://, or smtp:// without insecure)")
+	}
+	s.smtp.host, s.smtp.tls, s.smtp.insecure = host, implicitTLS, insecure
+	s.smtp.clientTLS = clientcert.Config(cert)
 
 	s.logger.Printf("Configured SMTP server: %v", s.Options.SMTP.Server)
 	return nil
@@ -475,6 +490,11 @@ type Options struct {
 type SMTPOptions struct {
 	Server   string
 	Insecure bool
+	// A TLS client certificate and its key, in PEM files, presented to Server
+	// when it asks for one. Both or neither. The user still signs in with
+	// their own password.
+	ClientCertFile string
+	ClientKeyFile  string
 }
 
 type WebAuthnOptions struct {
