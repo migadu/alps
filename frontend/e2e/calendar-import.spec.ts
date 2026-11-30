@@ -4,7 +4,7 @@ test.afterEach(async () => {
   await resetDav();
 });
 
-test("a calendar file saves valid events and reports items that it skipped", async ({ page }) => {
+test("a calendar import continues after closing and keeps its final outcomes after browsing", async ({ page }) => {
   const file = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -46,13 +46,32 @@ test("a calendar file saves valid events and reports items that it skipped", asy
     mimeType: "text/calendar",
     buffer: Buffer.from(file),
   });
-  await importer.getByRole("button", { name: "Import", exact: true }).click();
+  let releaseUpload = () => {};
+  const uploadGate = new Promise<void>(resolve => { releaseUpload = resolve; });
+  await page.route("**/calendar/calendars/*/import", async route => {
+    await uploadGate;
+    await route.continue();
+  });
+  try {
+    await importer.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(importer.getByRole("progressbar", { name: "Calendar import" })).toBeVisible();
+    await importer.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(importer).toHaveCount(0);
+
+    await page.goto("/#/mailbox/INBOX");
+    await expect(page.locator("mailbox-page")).toBeVisible();
+  } finally {
+    releaseUpload();
+  }
+
+  await page.goto("/#/calendar/month/2026-06");
+  await page.getByRole("button", { name: "Calendar import", exact: true }).click();
   await expect(importer).toContainText("2 events imported");
+  await expect(importer).toContainText("Skipped 0 · Failed 1");
   await expect(importer).toContainText("Event without an ID");
   await expect(importer).toContainText("Invalid event or series");
   await importer.getByRole("button", { name: "Close", exact: true }).click();
 
-  await page.reload();
   const chips = page.locator("calendar-month-view .event-chip");
   await expect(chips.filter({ hasText: "Imported event one" })).toBeVisible();
   await expect(chips.filter({ hasText: "Imported event two" })).toBeVisible();

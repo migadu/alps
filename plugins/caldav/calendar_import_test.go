@@ -2,10 +2,14 @@ package alpscaldav
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/emersion/go-ical"
 	"github.com/migadu/go-webdav/caldav"
@@ -198,6 +202,90 @@ END:VEVENT
 END:VCALENDAR
 `), http.StatusOK)
 	h.assertPollEvents(eventPoll, "Imported into a warm calendar")
+}
+
+func TestCalendarImportStreamsProcessedObjectsBeforeAllWritesFinish(t *testing.T) {
+	gate := make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(gate) })
+	defer unblock()
+	h := startHarness(t, harnessOptions{wrap: func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPut {
+				data, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				if bytes.Contains(data, []byte("UID:refused")) {
+					w.WriteHeader(http.StatusInsufficientStorage)
+					return
+				}
+				if bytes.Contains(data, []byte("UID:ordinary")) {
+					select {
+					case <-gate:
+					case <-r.Context().Done():
+						return
+					}
+				}
+				r.Body = io.NopCloser(bytes.NewReader(data))
+			}
+			next.ServeHTTP(w, r)
+		})
+	}})
+	h.dav.save(testCalendar+"existing.ics", eventCalendar("present", "Original event"))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		h.url+"/calendar/calendars/"+pathParam(testCalendar)+"/import", strings.NewReader(testImportCalendar))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", ical.MIMEType)
+	req.Header.Set("Origin", h.url)
+	req.Header.Set("Accept", "application/x-ndjson")
+	got, err := h.client.Do(req)
+	if err != nil {
+		t.Fatalf("waiting for progress while the last PUT is blocked: %v", err)
+	}
+	defer got.Body.Close()
+	if got.StatusCode != http.StatusOK || !strings.HasPrefix(got.Header.Get("Content-Type"), "application/x-ndjson") {
+		t.Fatalf("import response = %s, Content-Type = %q", got.Status, got.Header.Get("Content-Type"))
+	}
+	decoder := json.NewDecoder(got.Body)
+	type counts struct{ Imported, Skipped, Failed int }
+	type frame struct {
+		Processed, Total int
+		counts
+		Result *struct {
+			counts
+			Issues []struct{ Title, Reason string }
+		}
+	}
+	read := func() frame {
+		var message frame
+		if err := decoder.Decode(&message); err != nil {
+			t.Fatalf("read import progress: %v", err)
+		}
+		return message
+	}
+	for _, want := range []frame{
+		{Processed: 2, Total: 6, counts: counts{Failed: 2}},
+		{Processed: 3, Total: 6, counts: counts{Imported: 1, Failed: 2}},
+		{Processed: 4, Total: 6, counts: counts{Imported: 1, Skipped: 1, Failed: 2}},
+		{Processed: 5, Total: 6, counts: counts{Imported: 1, Skipped: 1, Failed: 3}},
+	} {
+		if message := read(); message != want {
+			t.Fatalf("progress before last PUT = %+v, want %+v", message, want)
+		}
+	}
+	unblock()
+	message := read()
+	if message.Result == nil || message.Processed != 6 || message.Total != 6 ||
+		message.Result.counts != (counts{Imported: 2, Skipped: 1, Failed: 3}) || len(message.Result.Issues) != 4 {
+		t.Fatalf("final import progress = %+v, result = %+v", message, message.Result)
+	}
 }
 
 func (h *harness) importCalendar(path, data string) response {
