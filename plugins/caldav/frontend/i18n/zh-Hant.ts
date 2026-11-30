@@ -179,7 +179,17 @@ export default {
     repeatWeekly: '每週',
     repeatMonthly: '每月',
     repeatYearly: '每年',
-    repeatCustom: '自訂'
+    repeatCustom: '自訂',
+    repeatInterval: '重複間隔',
+    repeatOn: '重複星期',
+    repeatEnds: '結束',
+    repeatForever: '永不',
+    repeatAfter: '在指定次數後',
+    repeatUntil: '在指定日期',
+    repeatCount: '重複次數',
+    repeatLastDate: '最後一次重複日期',
+    repeatZone: '重複日期和星期採用 {zone} 時區。',
+    repeatInvalid: '請檢查重複間隔、星期和結束條件。',
   },
   tasks: {
     title: '工作',

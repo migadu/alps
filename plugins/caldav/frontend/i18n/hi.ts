@@ -179,7 +179,17 @@ export default {
     repeatWeekly: 'हर सप्ताह',
     repeatMonthly: 'हर महीने',
     repeatYearly: 'हर वर्ष',
-    repeatCustom: 'अनुकूलित'
+    repeatCustom: 'अनुकूलित',
+    repeatInterval: 'दोहराव का अंतराल',
+    repeatOn: 'इन दिनों दोहराएँ',
+    repeatEnds: 'समाप्ति',
+    repeatForever: 'कभी नहीं',
+    repeatAfter: 'तय संख्या में दोहराव के बाद',
+    repeatUntil: 'तय तारीख पर',
+    repeatCount: 'दोहराव की संख्या',
+    repeatLastDate: 'दोहराव की आखिरी तारीख',
+    repeatZone: 'दोहराव की तारीखों और दिनों के लिए {zone} समय क्षेत्र इस्तेमाल होता है।',
+    repeatInvalid: 'दोहराव का अंतराल, दिन और समाप्ति की शर्त जाँचें।',
   },
   tasks: {
     title: 'कार्य',

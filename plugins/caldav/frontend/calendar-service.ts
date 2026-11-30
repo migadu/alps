@@ -44,6 +44,14 @@ export function writableCalendars<T extends { readOnly?: boolean }>(calendars: r
     return calendars.filter(calendar => !calendar.readOnly);
 }
 
+export interface RepeatRule {
+    frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+    interval: number;
+    weekdays?: string[];
+    count?: number;
+    untilDate?: string;
+}
+
 export interface EventData {
     uid: string;
     summary: string;
@@ -59,6 +67,9 @@ export interface EventData {
     eventUrl?: string;
     classification?: string;
     rrule?: string;
+    repeat?: RepeatRule;
+    /** The stored time zone for the repeat rule. An omitted zone uses UTC for timed saves. */
+    repeatZone?: string;
     /** The original date or instant of an occurrence, even when moved. */
     recurrenceId?: string;
     /** Whether the server can change this occurrence independently. */
@@ -114,7 +125,8 @@ export interface SavedEvent {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'seriesMaster' | 'eventUrl' | 'otherReminders'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone'> & {
+    repeatDraft?: RepeatRule;
     /** Whether to tell the guests about the change; unsaid is yes. */
     notify?: boolean;
     /** The language to write those messages in. */

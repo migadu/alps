@@ -179,7 +179,17 @@ export default {
     repeatWeekly: '毎週',
     repeatMonthly: '毎月',
     repeatYearly: '毎年',
-    repeatCustom: 'カスタム'
+    repeatCustom: 'カスタム',
+    repeatInterval: '繰り返し間隔',
+    repeatOn: '繰り返す曜日',
+    repeatEnds: '終了',
+    repeatForever: '終了しない',
+    repeatAfter: '指定回数で終了',
+    repeatUntil: '指定日で終了',
+    repeatCount: '繰り返し回数',
+    repeatLastDate: '最後の繰り返し日',
+    repeatZone: '繰り返しの日付と曜日には {zone} を使用します。',
+    repeatInvalid: '繰り返し間隔、曜日、終了条件を確認してください。',
   },
   tasks: {
     title: 'タスク',

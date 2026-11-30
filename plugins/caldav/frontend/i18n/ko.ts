@@ -179,7 +179,17 @@ export default {
     repeatWeekly: '매주',
     repeatMonthly: '매월',
     repeatYearly: '매년',
-    repeatCustom: '사용자 지정'
+    repeatCustom: '사용자 지정',
+    repeatInterval: '반복 간격',
+    repeatOn: '반복 요일',
+    repeatEnds: '종료',
+    repeatForever: '종료 없음',
+    repeatAfter: '지정 횟수 후',
+    repeatUntil: '지정 날짜에',
+    repeatCount: '반복 횟수',
+    repeatLastDate: '마지막 반복 날짜',
+    repeatZone: '반복 날짜와 요일은 {zone} 시간대를 기준으로 합니다.',
+    repeatInvalid: '반복 간격과 요일, 종료 조건을 확인하세요.',
   },
   tasks: {
     title: '작업',

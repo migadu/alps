@@ -235,6 +235,9 @@ type EventData struct {
 	Location     string `json:"location,omitempty"`
 	RRule        string `json:"rrule,omitempty"`
 	AllDay       bool   `json:"allDay"`
+	// The editor gets a model only when it can express the whole RRULE.
+	Repeat     *repeatRule `json:"repeat,omitempty"`
+	RepeatZone string      `json:"repeatZone,omitempty"`
 	// RecurrenceID is the occurrence's original date or instant in the
 	// resource named by Path, even when it has since been moved.
 	RecurrenceID string `json:"recurrenceId,omitempty"`
@@ -270,6 +273,8 @@ type EventData struct {
 // eventRequest is what the event editor sends.
 type eventRequest struct {
 	EventData
+	// A changed repeat rule from the event editor, converted in the stored zone.
+	RepeatDraft *repeatRule `json:"repeatDraft,omitempty"`
 	// Notify says whether to tell the guests about the change. Unsaid is
 	// yes; a server that schedules tells them regardless.
 	Notify *bool `json:"notify"`
@@ -311,6 +316,7 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 	// as the year 1.
 	start, end, _, _ := itemTimes(co.Data, event.Component)
 	reminders, otherReminders := remindersOf(item)
+	repeat, _ := readRepeatRule(co.Data, item)
 
 	data := EventData{
 		UID:            uid,
@@ -320,6 +326,8 @@ func eventDataFor(co *caldav.CalendarObject, item *ical.Component) EventData {
 		ConferenceLink: conferenceLink,
 		EventURL:       eventURL,
 		RRule:          rrule,
+		Repeat:         repeat,
+		RepeatZone:     repeatRuleZone(item.Props.Get(ical.PropDateTimeStart)),
 		AllDay:         eventIsAllDay(&event),
 		Start:          start.UTC().Format(time.RFC3339),
 		End:            end.UTC().Format(time.RFC3339),
@@ -502,8 +510,10 @@ func eventEditorTimes(req eventRequest) (time.Time, time.Time, error) {
 func applyEventEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time, req eventRequest) error {
 	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
 	event.Props.SetText(ical.PropSummary, req.Summary)
-	if err := setEventTimes(cal, event, start, end, req.AllDay); err != nil {
-		return err
+	if !sameRecurringTimes(cal, event, start, end, req) {
+		if err := setEventTimes(cal, event, start, end, req.AllDay); err != nil {
+			return err
+		}
 	}
 	if req.Reminders != nil {
 		if err := replaceReminders(event.Component, req.Reminders); err != nil {
@@ -527,6 +537,17 @@ func applyEventEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time,
 		}
 	}
 	return nil
+}
+
+func sameRecurringTimes(cal *ical.Calendar, event *ical.Event, start, end time.Time, req eventRequest) bool {
+	original := event.Props.Get(ical.PropRecurrenceRule)
+	if cal == nil || original == nil || original.Value != req.RRule || req.RepeatDraft != nil || req.AllDay != eventIsAllDay(event) {
+		return false
+	}
+	// The stored time representation and an imported RRULE may depend on
+	// each other, for example a floating DTSTART and its floating UNTIL.
+	oldStart, oldEnd, _, ok := itemTimes(cal, event.Component)
+	return ok && oldStart.Equal(start) && oldEnd.Equal(end)
 }
 
 // errChangedElsewhere answers a save made against a version that is no longer
@@ -934,6 +955,8 @@ func registerRoutes(p *plugin) {
 					visible.Start = instance.start.UTC().Format(time.RFC3339)
 					visible.End = instance.end.UTC().Format(time.RFC3339)
 					visible.RRule = ""
+					visible.Repeat = nil
+					visible.RepeatZone = ""
 					events = append(events, visible)
 					if master.Props.Get(ical.PropRecurrenceID) == nil {
 						series[co.Path] = event
@@ -1037,7 +1060,8 @@ func registerRoutes(p *plugin) {
 			if rule := event.Props.Get(ical.PropRecurrenceRule); rule != nil {
 				oldRule = rule.Value
 			}
-			if !start.Equal(oldStart) || !end.Equal(oldEnd) || req.AllDay != eventIsAllDay(event) || req.RRule != oldRule || len(req.Attendees) != 0 {
+			if !start.Equal(oldStart) || !end.Equal(oldEnd) || req.AllDay != eventIsAllDay(event) || req.RRule != oldRule ||
+				req.RepeatDraft != nil || len(req.Attendees) != 0 {
 				return alps.NewHTTPError(http.StatusConflict, "the series has individual occurrences whose times or guests would change")
 			}
 		}
@@ -1045,13 +1069,25 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 
-		if req.RRule != "" {
-			event.Props.Set(&ical.Prop{
-				Name:  ical.PropRecurrenceRule,
-				Value: req.RRule,
-			})
-		} else {
+		if req.RepeatDraft != nil {
+			if req.RRule != "" {
+				return alps.NewHTTPError(http.StatusBadRequest, "send one repeat rule")
+			}
+			var previous *ical.Component
+			if before != nil {
+				previous = itip.Master(before)
+			}
+			req.RRule, err = req.RepeatDraft.encode(before, event.Props.Get(ical.PropDateTimeStart), previous)
+			if err != nil {
+				return alps.NewHTTPError(http.StatusBadRequest, err)
+			}
+		}
+		if req.RRule == "" {
 			event.Props.Del(ical.PropRecurrenceRule)
+		} else if rule := event.Props.Get(ical.PropRecurrenceRule); rule == nil || rule.Value != req.RRule {
+			prop := ical.NewProp(ical.PropRecurrenceRule)
+			prop.Value = req.RRule
+			event.Props.Set(prop)
 		}
 
 		newID := uuid.New()
