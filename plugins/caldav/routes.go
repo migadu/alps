@@ -248,6 +248,7 @@ type EventData struct {
 	RecurrenceID string `json:"recurrenceId,omitempty"`
 	// Only a versioned, standalone series can be edited one occurrence at a time.
 	CanEditOccurrence bool `json:"canEditOccurrence,omitempty"`
+	CanEditFollowing  bool `json:"canEditFollowing,omitempty"`
 	// A response can change one occurrence of an invitation the attendee holds.
 	CanRespondOccurrence bool `json:"canRespondOccurrence,omitempty"`
 	ReadOnly             bool `json:"readOnly,omitempty"`
@@ -280,6 +281,7 @@ type EventData struct {
 // eventRequest is what the event editor sends.
 type eventRequest struct {
 	EventData
+	Following bool `json:"following,omitempty"`
 	// A new timed repeat can provide a named zone and wall-clock Start/End.
 	TimeZone string `json:"timeZone,omitempty"`
 	// A changed repeat rule from the event editor, converted in the stored zone.
@@ -1031,7 +1033,12 @@ func registerRoutes(p *plugin) {
 						continue
 					}
 					visible.RecurrenceID = instance.key
-					visible.CanEditOccurrence = canEditOccurrence
+					if canEditOccurrence {
+						detached := overrideAt(co.Data, instance.item, instance.key)
+						rangeAnchor := detached != nil && detached.Params.Get(ical.ParamRange) != ""
+						visible.CanEditOccurrence = !rangeAnchor
+						visible.CanEditFollowing = detached == nil || rangeAnchor
+					}
 					visible.CanRespondOccurrence = canRespondOccurrence && visible.Role == "attendee"
 					visible.Start = instance.start.UTC().Format(time.RFC3339)
 					visible.End = instance.end.UTC().Format(time.RFC3339)
@@ -1095,7 +1102,7 @@ func registerRoutes(p *plugin) {
 		acct := p.scheduling(ctx, c)
 		isEnded := ended(co.Data, clock())
 		if key := ctx.Request.URL.Query().Get("recurrenceId"); key != "" {
-			_, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, occurrenceSeries(co.Data), co.ETag, key)
+			_, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, seriesForOccurrences(co.Data, true), co.ETag, key)
 			if err != nil {
 				return err
 			}
@@ -1130,6 +1137,9 @@ func registerRoutes(p *plugin) {
 		}
 		if req.RecurrenceID != "" && calendarObjectPath == "" {
 			return alps.NewHTTPError(http.StatusBadRequest, "an occurrence belongs to an existing series")
+		}
+		if req.Following && req.RecurrenceID == "" {
+			return alps.NewHTTPError(http.StatusBadRequest, "a range edit needs an original occurrence date or time")
 		}
 		if req.TimeZone != "" && (calendarObjectPath != "" || req.AllDay || (req.RepeatDraft == nil && req.RRule == "")) {
 			return alps.NewHTTPError(http.StatusBadRequest, "a time zone is chosen only when creating a timed repeat")

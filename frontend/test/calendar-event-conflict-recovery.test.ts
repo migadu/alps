@@ -144,3 +144,66 @@ it('reconciles meeting link, visibility, reminders, and repeat edits on conflict
     expect(payload.location).toBeUndefined();
     expect(payload.classification).toBeUndefined();
 });
+
+it('preserves following scope when resolving a range edit conflict', async () => {
+    const path = '/cal/work/course.ics';
+    const event = {
+        uid: 'course',
+        summary: 'Course',
+        location: 'Room A',
+        start: '2026-09-14T00:00:00Z',
+        end: '2026-09-15T00:00:00Z',
+        allDay: true,
+        recurrenceId: '2026-09-14',
+        path,
+        calendarPath: '/cal/work/',
+        etag: 'v1',
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({
+        ...event,
+        location: 'Room B',
+        etag: 'v2',
+    })));
+    const save = vi.spyOn(calendarService, 'updateEvent')
+        .mockRejectedValueOnce(new HttpStatusError(412, 'Changed elsewhere'))
+        .mockResolvedValueOnce({ ok: 'true', path });
+
+    const modal = await mount<El>('calendar-event-modal', {
+        i18nStore: { t: (key: string) => key },
+        event,
+        editingOccurrence: true,
+        editingFollowing: true,
+        open: true,
+    });
+    await modal.updateComplete;
+
+    const title = shadow<El>(modal, '#event-summary');
+    title.value = 'Revised course';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await modal.handleSave();
+    await modal.updateComplete;
+
+    shadow(modal, '.review-latest').click();
+    await waitFor(() => !!modal.shadowRoot?.querySelector('.conflict-save'), 'conflict review for range edit');
+
+    const select = async (key: string, value: string) => {
+        const picker = shadow<El>(modal, `alps-select[data-conflict-field="${key}"]`);
+        await picker.updateComplete;
+        const field = shadow<HTMLSelectElement>(picker, 'select');
+        field.value = value;
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+        await modal.updateComplete;
+    };
+    await select('summary', 'draft');
+    await select('location', 'latest');
+    shadow(modal, '.conflict-save').click();
+    await waitFor(() => !modal.open, 'resolved range edit save');
+
+    expect(save).toHaveBeenNthCalledWith(2, path, expect.objectContaining({
+        etag: 'v2',
+        recurrenceId: '2026-09-14',
+        following: true,
+        resolveFields: ['summary'],
+        summary: 'Revised course',
+    }));
+});

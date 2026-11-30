@@ -143,6 +143,7 @@ export default {
         deleteOccurrence: '删除本次活动',
         answerOccurrence: '回复此次活动',
         answerSeries: '回复整个系列',
+        editFollowing: '编辑此项及之后的重复活动',
         deleteFollowing: '删除此次及后续活动',
         chooseOccurrenceScope: '请选择此操作适用的重复项。',
         newEvent: '新建活动',

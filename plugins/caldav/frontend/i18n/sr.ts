@@ -143,6 +143,7 @@ export default {
         deleteOccurrence: 'Obriši ovo ponavljanje',
         answerOccurrence: 'Odgovori za ovaj termin',
         answerSeries: 'Odgovori za celu seriju',
+        editFollowing: 'Uredi ovo i naredna ponavljanja',
         deleteFollowing: 'Obriši ovaj i sledeće termine',
         chooseOccurrenceScope: 'Izaberite na koja ponavljanja se odnosi ova radnja.',
         newEvent: 'Novi događaj',

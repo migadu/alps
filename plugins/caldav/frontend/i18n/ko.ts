@@ -193,6 +193,7 @@ export default {
     deleteOccurrence: '이 회차 삭제',
     answerOccurrence: '이 일정에 응답',
     answerSeries: '전체 반복 일정에 응답',
+    editFollowing: '이 일정 및 이후 반복 일정 수정',
     deleteFollowing: '이 일정과 이후 일정 삭제',
     chooseOccurrenceScope: '이 작업을 적용할 회차를 선택하세요.',
     newEvent: '새 일정',

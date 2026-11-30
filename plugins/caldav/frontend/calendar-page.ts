@@ -92,9 +92,9 @@ function searchWindow({ from, to }: SearchDates) {
 type OccurrenceScope = { event: EventData } & ({ action: 'edit' | 'delete' } | { action: 'respond'; status: string });
 
 const scopeLabels = {
-    edit: { heading: 'calendar.editEvent', occurrence: 'calendar.editOccurrence', series: 'calendar.editSeries' },
-    delete: { heading: 'calendar.deleteEvent', occurrence: 'calendar.deleteOccurrence', series: 'calendar.deleteSeries' },
-    respond: { heading: 'invitations.yourAnswer', occurrence: 'calendar.answerOccurrence', series: 'calendar.answerSeries' },
+    edit: { heading: 'calendar.editEvent', occurrence: 'calendar.editOccurrence', following: 'calendar.editFollowing', series: 'calendar.editSeries' },
+    delete: { heading: 'calendar.deleteEvent', occurrence: 'calendar.deleteOccurrence', following: 'calendar.deleteFollowing', series: 'calendar.deleteSeries' },
+    respond: { heading: 'invitations.yourAnswer', occurrence: 'calendar.answerOccurrence', following: undefined, series: 'calendar.answerSeries' },
 };
 
 const SIDEBAR_WIDTH_DEFAULT = 250;
@@ -180,6 +180,7 @@ export class CalendarPage extends LitElement {
     @state() private moveError = '';
     @state() private moving = false;
     @state() private editingOccurrence = false;
+    @state() private editingFollowing = false;
     @state() private scopeChoice?: OccurrenceScope;
     @state() initialDate?: Date;
     @state() initialAllDay?: boolean;
@@ -969,6 +970,7 @@ export class CalendarPage extends LitElement {
         if (!this.canCreateEvent) return;
         this.selectedEvent = undefined;
         this.editingOccurrence = false;
+        this.editingFollowing = false;
         this.initialDate = date;
         this.initialAllDay = allDay;
         this.modalOpen = true;
@@ -987,7 +989,7 @@ export class CalendarPage extends LitElement {
             this.taskModalOpen = true;
             return;
         }
-        if (event.canEditOccurrence && event.recurrenceId && event.etag) {
+        if ((event.canEditOccurrence || event.canEditFollowing) && event.recurrenceId && event.etag) {
             this.scopeChoice = { event, action: 'edit' };
             return;
         }
@@ -1027,9 +1029,10 @@ export class CalendarPage extends LitElement {
         }
     }
 
-    private showEventEditor(event: EventData, occurrence: boolean) {
+    private showEventEditor(event: EventData, occurrence: boolean, following = false) {
         this.selectedEvent = event;
         this.editingOccurrence = occurrence;
+        this.editingFollowing = following;
         this.initialDate = undefined;
         this.initialAllDay = undefined;
         this.modalOpen = true;
@@ -1038,6 +1041,8 @@ export class CalendarPage extends LitElement {
     private handleModalClose() {
         this.modalOpen = false;
         this.selectedEvent = undefined;
+        this.editingOccurrence = false;
+        this.editingFollowing = false;
         this.initialDate = undefined;
         this.initialAllDay = undefined;
     }
@@ -1045,6 +1050,8 @@ export class CalendarPage extends LitElement {
     private async handleModalSaved() {
         this.modalOpen = false;
         this.selectedEvent = undefined;
+        this.editingOccurrence = false;
+        this.editingFollowing = false;
         this.initialDate = undefined;
         this.initialAllDay = undefined;
         await this.fetchData();
@@ -1233,7 +1240,7 @@ export class CalendarPage extends LitElement {
 
     private askDeleteEvent(event: EventData) {
         if (event.readOnly) return;
-        if (event.canEditOccurrence && event.recurrenceId && event.etag) {
+        if ((event.canEditOccurrence || event.canEditFollowing) && event.recurrenceId && event.etag) {
             this.scopeChoice = { event, action: 'delete' };
         } else {
             this.eventToDelete = event;
@@ -1254,7 +1261,7 @@ export class CalendarPage extends LitElement {
         this.scopeChoice = undefined;
         if (!choice || (occurrence && !choice.event.recurrenceId)) return;
         if (choice.action === 'edit') {
-            this.showEventEditor(choice.event, occurrence);
+            this.showEventEditor(choice.event, occurrence, following);
         } else if (choice.action === 'respond') {
             void this.respondToEvent(choice.event, choice.status, occurrence ? choice.event.recurrenceId : undefined);
         } else if (occurrence) {
@@ -1513,8 +1520,11 @@ export class CalendarPage extends LitElement {
         const orderedCalendars = this.orderedCalendars;
         const choice = this.scopeChoice;
         const labels = choice && scopeLabels[choice.action];
-        const chooseOccurrence = choice?.action !== 'respond' || !!choice.event.canRespondOccurrence;
         const deletingOccurrence = choice?.action === 'delete';
+        const respondOnlySeries = choice?.action === 'respond' && !choice.event.canRespondOccurrence;
+        const followingOnly = choice != null && choice.action !== 'respond' && !choice.event.canEditOccurrence;
+        const showFollowingExtra = choice != null && choice.action !== 'respond'
+            && !followingOnly && (deletingOccurrence || !!choice.event.canEditFollowing);
         const deletingSeries = this.eventToDelete?.seriesMaster;
         const deleteTarget = deletingSeries ?? this.eventToDelete;
         const deleteHeading = deleteTarget?.task ? 'tasks.deleteTask' : deletingSeries ? 'calendar.deleteSeries' : 'calendar.deleteEvent';
@@ -1879,6 +1889,7 @@ export class CalendarPage extends LitElement {
                 .event=${this.editingOccurrence ? this.selectedEvent : this.selectedEvent?.seriesMaster ?? this.selectedEvent}
                 .editingSeries=${!this.editingOccurrence && !!this.selectedEvent?.seriesMaster}
                 .editingOccurrence=${this.editingOccurrence}
+                .editingFollowing=${this.editingFollowing}
                 .initialDate=${this.initialDate}
                 .initialAllDay=${this.initialAllDay}
                 .calendars=${this.calendars}
@@ -1894,17 +1905,17 @@ export class CalendarPage extends LitElement {
             ${labels ? html`
                 <ui-confirm
                     .heading=${this.i18nStore?.t(labels.heading) ?? ''}
-                    .message=${chooseOccurrence ? this.i18nStore?.t('calendar.chooseOccurrenceScope') ?? '' : ''}
-                    .confirmText=${this.i18nStore?.t(chooseOccurrence ? labels.occurrence : labels.series) ?? ''}
-                    .secondaryText=${chooseOccurrence ? this.i18nStore?.t(labels.series) : undefined}
+                    .message=${respondOnlySeries ? '' : this.i18nStore?.t('calendar.chooseOccurrenceScope') ?? ''}
+                    .confirmText=${this.i18nStore?.t(respondOnlySeries ? labels.series : followingOnly ? labels.following! : labels.occurrence) ?? ''}
+                    .secondaryText=${respondOnlySeries ? undefined : this.i18nStore?.t(labels.series)}
                     .isDanger=${deletingOccurrence}
-                    @confirm=${() => this.chooseScope(chooseOccurrence)}
+                    @confirm=${() => this.chooseScope(!respondOnlySeries, followingOnly)}
                     @secondary=${() => this.chooseScope(false)}
                     @cancel=${() => this.scopeChoice = undefined}
                 >
-                    ${deletingOccurrence ? html`
+                    ${showFollowingExtra && labels.following ? html`
                         <alps-button slot="extra-action" variant="text" @click=${() => this.chooseScope(true, true)}>
-                            ${this.i18nStore?.t('calendar.deleteFollowing')}
+                            ${this.i18nStore?.t(labels.following)}
                         </alps-button>
                     ` : ''}
                 </ui-confirm>

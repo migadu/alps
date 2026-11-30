@@ -83,6 +83,7 @@ export interface EventData {
     recurrenceId?: string;
     /** Whether the server can change this occurrence independently. */
     canEditOccurrence?: boolean;
+    canEditFollowing?: boolean;
     /** Whether the attendee can answer this occurrence independently. */
     canRespondOccurrence?: boolean;
     /** The master read with this occurrence. The editor opens the series. */
@@ -136,7 +137,8 @@ export interface SavedEvent {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'canRespondOccurrence' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone' | 'canMove'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'canEditFollowing' | 'canRespondOccurrence' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone' | 'canMove'> & {
+    following?: boolean;
     repeatDraft?: RepeatRule;
     /** New timed series send local start/end fields in this named zone. */
     timeZone?: string;

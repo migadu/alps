@@ -70,6 +70,7 @@ export class CalendarEventModal extends LitElement {
     @property({ type: Object }) event?: EventData;
     @property({ type: Boolean }) editingSeries = false;
     @property({ type: Boolean }) editingOccurrence = false;
+    @property({ type: Boolean }) editingFollowing = false;
     @property({ type: Object }) initialDate?: Date;
     /** What the click that opened the editor meant, when the view knows: a day
      * cell or the all-day strip says true, a time slot says false. */
@@ -573,6 +574,7 @@ export class CalendarEventModal extends LitElement {
             rrule: preserveRule ? this.event?.rrule : undefined,
             repeatDraft,
             recurrenceId: this.editingOccurrence ? this.event?.recurrenceId : undefined,
+            following: this.editingFollowing || undefined,
             reminders: this.remindersChanged ? this.reminders : undefined,
             // The version this editor opened; see EventData.etag.
             etag: this.event?.etag,
@@ -893,7 +895,7 @@ export class CalendarEventModal extends LitElement {
     render() {
         if (!this.open) return html``;
         if (this.conversion) return this.renderConversion(this.conversion);
-        const heading = this.editingOccurrence ? 'calendar.editOccurrence'
+        const heading = this.editingFollowing ? 'calendar.editFollowing' : this.editingOccurrence ? 'calendar.editOccurrence'
             : this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
         const choices = this.event ? this.calendars : this.writableEventCalendars();
         const timeEntry = this.timeEntry;
@@ -1006,7 +1008,8 @@ export class CalendarEventModal extends LitElement {
                 </div>
 
                 <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
-                    <input type="checkbox" id="allday-checkbox" .checked=${this.isAllDay} @change=${(e: any) => this.setStart({ isAllDay: e.target.checked })}>
+                    <input type="checkbox" id="allday-checkbox" .checked=${this.isAllDay} ?disabled=${this.editingFollowing}
+                        @change=${(e: any) => this.setStart({ isAllDay: e.target.checked })}>
                     <label for="allday-checkbox" style="margin-bottom: 0; cursor: pointer;">${this.i18nStore?.t('calendar.allDay')}</label>
                 </div>
 

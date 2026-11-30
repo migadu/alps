@@ -143,6 +143,7 @@ export default {
         deleteOccurrence: 'Diesen Termin löschen',
         answerOccurrence: 'Auf diesen Termin antworten',
         answerSeries: 'Auf die gesamte Serie antworten',
+        editFollowing: 'Diesen und folgende Termine bearbeiten',
         deleteFollowing: 'Diesen und alle folgenden Termine löschen',
         chooseOccurrenceScope: 'Für welche Termine der Serie soll die Aktion gelten?',
         newEvent: 'Neues Ereignis',
