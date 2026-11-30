@@ -382,6 +382,13 @@ export default {
     mailSubmissionAccepted: "メールサーバーがカレンダーメールの送信を受け付けました。",
     mailSubmissionUnconfirmed: "カレンダーが変更されました。メール送信の受付を確認できませんでした。",
     mailSubmissionPartial: "カレンダーが変更されました。メールサーバーは一部のメール送信を受け付けました。残りの受付は確認できませんでした。",
+    inboxTitle: "招待の受信トレイ",
+    inboxEmpty: "保留中の招待はありません。",
+    inboxFailed: "招待の受信トレイを読み込めませんでした。",
+    inboxPartial: "一部の招待を読み込めませんでした。",
+    inboxMailLimited: "メールの結果には、受信トレイの直近最大100件が含まれます。",
+    inboxServerItem: "カレンダーサーバーから",
+    inboxChanged: "この招待は変更されました。返信する前に確認し直してください。",
     kinds: {
       invitation: '招待',
       updated: '更新された招待',

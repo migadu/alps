@@ -1,0 +1,166 @@
+import { consume } from '@lit/context';
+import { LitElement, css, html } from 'lit';
+import { customElement, state } from 'lit/decorators.js';
+import '../../../frontend/src/components/alps-button';
+import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
+import { isolatedCaption } from '../../../frontend/src/utils/bidi';
+import { isGone, isSessionExpiry, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
+import { calendarService } from './calendar-service';
+import { isCalDAVNotConfigured } from './dav-state';
+import { invitationService, type InvitationInboxItem, type InvitationInboxView } from './invitation-service';
+
+@customElement('calendar-invitations-page')
+export class CalendarInvitationsPage extends LitElement {
+    @consume({ context: i18nContext, subscribe: true }) i18nStore?: I18nStore;
+    @state() private view?: InvitationInboxView;
+    @state() private loading = true;
+    @state() private responding = false;
+    @state() private loadError = '';
+    @state() private answerNotice = '';
+    private generation = 0;
+
+    static styles = css`
+        :host {
+            display: block;
+            height: 100%;
+            overflow: auto;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+        }
+        section {
+            max-inline-size: 52rem;
+            margin-inline: auto;
+            padding: 1rem;
+        }
+        header, .row, .actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: .625rem;
+        }
+        header, .row {
+            justify-content: space-between;
+        }
+        h1 {
+            margin-block: .75rem;
+            font-size: 1.5rem;
+        }
+        a {
+            color: var(--accent-color);
+        }
+        ul {
+            list-style: none;
+            padding-inline-start: 0;
+        }
+        .row {
+            border-block-start: 1px solid var(--border-color);
+            padding-block: .75rem;
+        }
+        .summary {
+            margin: 0;
+            font-size: 1rem;
+            overflow-wrap: anywhere;
+        }
+        .meta {
+            color: var(--text-secondary);
+            margin-block: .25rem 0;
+        }
+    `;
+
+    connectedCallback(): void {
+        super.connectedCallback();
+        this.view = undefined;
+        this.answerNotice = '';
+        this.responding = false;
+        void this.load();
+    }
+
+    disconnectedCallback(): void {
+        super.disconnectedCallback();
+        this.generation++;
+    }
+
+    private async load() {
+        const generation = ++this.generation;
+        this.loading = true;
+        this.loadError = '';
+        try {
+            const view = await invitationService.fetchInbox();
+            if (generation === this.generation) this.view = view;
+        } catch (error) {
+            if (generation === this.generation && !isSessionExpiry(error)) {
+                this.loadError = isCalDAVNotConfigured(error) ? 'calendar.notConfigured' : 'invitations.inboxFailed';
+            }
+        } finally {
+            if (generation === this.generation) this.loading = false;
+        }
+    }
+
+    private async respond(item: InvitationInboxItem, status: string) {
+        if (!item.copy || this.responding || this.loading) return;
+        const generation = this.generation;
+        this.responding = true;
+        this.answerNotice = '';
+        try {
+            const copy = item.copy;
+            await calendarService.respondToEvent({ ...copy, task: item.kind === 'task' ? copy : undefined }, status, this.i18nStore?.getLanguage());
+            if (generation !== this.generation) return;
+            this.answerNotice = 'invitations.saved';
+            this.renderRoot.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+        } catch (error) {
+            if (generation !== this.generation || isSessionExpiry(error)) return;
+            this.answerNotice = isGone(error) ? 'calendar.deletedElsewhere'
+                : isVersionConflict(error) ? 'invitations.inboxChanged' : 'invitations.answerFailed';
+        } finally {
+            if (generation === this.generation) {
+                this.responding = false;
+                void this.load();
+            }
+        }
+    }
+
+    private renderItem(item: InvitationInboxItem) {
+        const t = (key: string) => this.i18nStore?.t(key);
+        const title = item.summary || t('calendar.noTitle');
+        const kind = item.method === 'cancel' ? 'cancelled' : item.method === 'reply' ? 'reply'
+            : item.state === 'update' ? 'updated' : 'invitation';
+        const answer = (status: string, label: string) => html`
+            <alps-button ?disabled=${this.responding || this.loading}
+                @click=${() => this.respond(item, status)}>${t(label)}</alps-button>
+        `;
+        return html`<li class="row">
+            <div>
+                <h2 class="summary">${item.messageUid
+                    ? html`<a href=${`#/mailbox/INBOX?${new URLSearchParams({ uid: item.messageUid })}`}><bdi>${title}</bdi></a>`
+                    : html`<bdi>${title}</bdi>`}</h2>
+                <p class="meta">${t(`invitations.kinds.${kind}`)}${item.person ? html` · ${isolatedCaption(item.person.name, item.person.email)}` : ''}</p>
+                ${item.source === 'server' ? html`<p class="meta">${t('invitations.inboxServerItem')}</p>` : ''}
+            </div>
+            ${item.canRespond && item.copy ? html`<div class="actions">
+                ${answer('accepted', 'invitations.accept')}
+                ${answer('tentative', 'invitations.maybe')}
+                ${answer('declined', 'invitations.decline')}
+            </div>` : ''}
+        </li>`;
+    }
+
+    render() {
+        const t = (key: string) => this.i18nStore?.t(key);
+        const partial = this.view?.mailFailed || this.view?.serverFailed || this.view?.calendarError;
+        const status = this.loading ? 'messageList.loading' : this.loadError || (partial ? 'invitations.inboxPartial'
+            : this.view?.items.length ? '' : 'invitations.inboxEmpty');
+        return html`<section aria-labelledby="inbox-title">
+            <header>
+                <a href="#/calendar">${t('navigation.calendar')}</a>
+                <alps-button ?disabled=${this.loading || this.responding} @click=${() => this.load()}>${t('mailboxPage.refresh')}</alps-button>
+            </header>
+            <h1 id="inbox-title" tabindex="-1">${t('invitations.inboxTitle')}</h1>
+            <div role="status">
+                ${this.answerNotice ? html`<p>${t(this.answerNotice)}</p>` : ''}
+                ${status ? html`<p>${t(status)}</p>` : ''}
+                ${this.view?.mailLimited ? html`<p>${t('invitations.inboxMailLimited')}</p>` : ''}
+            </div>
+            ${this.view?.items.length ? html`<ul>${this.view.items.map(item => this.renderItem(item))}</ul>` : ''}
+        </section>`;
+    }
+}

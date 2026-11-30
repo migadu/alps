@@ -1,4 +1,5 @@
 import { fetchWithTimeout, HttpStatusError } from '../../../frontend/src/utils/fetch-utils';
+import { davReadError } from './dav-state';
 
 export type CalendarResourceType = 'ROOM' | 'RESOURCE';
 
@@ -104,6 +105,26 @@ export interface SavedInvitation {
     sendFailed?: boolean;
 }
 
+export interface InvitationInboxItem {
+    summary: string;
+    kind: 'event' | 'task';
+    method: 'request' | 'cancel' | 'reply';
+    state: InvitationState;
+    source: 'server' | 'email';
+    messageUid?: string;
+    person?: InvitationPerson;
+    copy?: InvitationView['copy'];
+    canRespond?: boolean;
+}
+
+export interface InvitationInboxView {
+    items: InvitationInboxItem[];
+    mailLimited?: boolean;
+    mailFailed?: boolean;
+    serverFailed?: boolean;
+    calendarError?: boolean;
+}
+
 export interface InvitationRequest {
     mailbox: string;
     uid: string;
@@ -131,6 +152,12 @@ export function hasCalendarPart(structure: any): boolean {
 }
 
 class InvitationService {
+    async fetchInbox(): Promise<InvitationInboxView> {
+        const response = await fetchWithTimeout('/calendar/invitation-inbox');
+        if (!response.ok) throw await davReadError(response, 'Failed to read the invitation inbox');
+        return response.json();
+    }
+
     /** The invitation a message carries, or null when it carries none. */
     async fetchInvitation(mailbox: string, uid: string): Promise<InvitationView | null> {
         const params = new URLSearchParams({ mailbox, uid });

@@ -382,6 +382,13 @@ export default {
     mailSubmissionAccepted: "Server email menerima pengajuan pengiriman email kalender.",
     mailSubmissionUnconfirmed: "Kalender telah berubah. Pengajuan pengiriman email belum dapat dikonfirmasi.",
     mailSubmissionPartial: "Kalender telah berubah. Server email menerima sebagian pengajuan pengiriman. Sisanya belum dapat dikonfirmasi.",
+    inboxTitle: "Kotak masuk undangan",
+    inboxEmpty: "Tidak ada undangan yang menunggu.",
+    inboxFailed: "Kotak masuk undangan tidak dapat dimuat.",
+    inboxPartial: "Sebagian undangan tidak dapat dimuat.",
+    inboxMailLimited: "Hasil email mencakup hingga 100 pesan terbaru di Kotak Masuk.",
+    inboxServerItem: "Dari server kalender",
+    inboxChanged: "Undangan ini telah berubah. Tinjau kembali sebelum menjawab.",
     kinds: {
       invitation: 'Undangan',
       updated: 'Undangan diperbarui',

@@ -387,6 +387,13 @@ export default {
     mailSubmissionAccepted: "قبل خادم البريد إرسال رسالة التقويم.",
     mailSubmissionUnconfirmed: "تغيّر التقويم. تعذّر تأكيد قبول إرسال البريد.",
     mailSubmissionPartial: "تغيّر التقويم. قبل خادم البريد إرسال بعض الرسائل. لم يتأكد قبول البقية.",
+    inboxTitle: "صندوق الدعوات",
+    inboxEmpty: "لا توجد دعوات معلّقة.",
+    inboxFailed: "تعذّر تحميل صندوق الدعوات.",
+    inboxPartial: "تعذّر تحميل بعض الدعوات.",
+    inboxMailLimited: "تشمل نتائج البريد ما يصل إلى 100 رسالة حديثة في صندوق الوارد.",
+    inboxServerItem: "من خادم التقويم",
+    inboxChanged: "تغيّرت هذه الدعوة. راجعها مرة أخرى قبل الرد.",
     kinds: {
       invitation: 'دعوة',
       updated: 'دعوة محدّثة',

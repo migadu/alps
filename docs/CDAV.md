@@ -367,6 +367,12 @@ The event preview offers **Join meeting** for the first attendee-facing HTTP or 
 
 The calendar grids and list mark cancelled events, tentative meetings and invitations still awaiting your answer with distinct symbols. Opening the event shows the state in words.
 
+### Invitation inbox
+
+Open **Invitation inbox** from the Calendar toolbar to see recent requests, updates, replies and cancellations. ALPS looks for calendar attachments in up to 100 recent Inbox messages. On an auto-scheduling server, it also reads the scheduling inbox advertised by the signed-in user's principal. When both sources carry the same revision, the server item takes precedence. A newer revision supersedes an older one for the same meeting or occurrence. Replies from different guests keep separate entries.
+
+Opening the list changes neither source. An email item links to the mail reader, which shows the invitation actions and time conflicts. For a server request with a current writable copy that still needs an answer, the inbox offers RSVP on that copy. Updates, replies and cancellations that the server has received are shown for review without applying them to the calendar again. The inbox indicates when a source could not be read. [RFC 6638 §2.2](https://www.rfc-editor.org/rfc/rfc6638.html#section-2.2)
+
 ### Invitations in Mail
 A message with a calendar part (`text/calendar`, `application/ics` or an `.ics` attachment, up to 1 MiB) gets a banner in the reader. The banner lets the user accept, mark tentative or decline, or apply an update, and lists up to 5 busy events that overlap the invitation. It is served by `GET /calendar/invitation`, `POST /calendar/invitation/respond` and `POST /calendar/invitation/apply`.
 

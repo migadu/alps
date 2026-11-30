@@ -557,6 +557,27 @@ export class CalendarPage extends LitElement {
             gap: 8px;
         }
 
+        .invitations-link {
+            display: inline-grid;
+            place-items: center;
+            flex: none;
+            width: 30px;
+            height: 30px;
+            color: var(--text-muted);
+            border-radius: var(--btn-radius, 4px);
+        }
+
+        .invitations-link:hover {
+            color: var(--text-primary);
+            background: var(--hover-color);
+        }
+
+        .invitations-link svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
         .mobile-bottom-header {
             height: 57px;
             box-sizing: border-box;
@@ -2087,6 +2108,9 @@ export class CalendarPage extends LitElement {
                         </div>
                         ` : ''}
                         <div class="toolbar-right" style="display: flex; align-items: center; gap: 8px;">
+                            <a class="invitations-link" href="#/calendar/invitations"
+                                aria-label=${this.i18nStore?.t('invitations.inboxTitle')}
+                                title=${this.i18nStore?.t('invitations.inboxTitle')}>${renderIcon('tray')}</a>
                             <alps-icon-btn icon="calendarBlank" title=${this.i18nStore?.t('calendar.jumpToDate')} @click=${this.openJumpDate}></alps-icon-btn>
                             <alps-icon-btn 
                                 icon="arrowsClockwise" 

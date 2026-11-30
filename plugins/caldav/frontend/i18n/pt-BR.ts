@@ -384,6 +384,13 @@ export default {
     mailSubmissionAccepted: "O servidor de e-mail aceitou o envio do e-mail do calendário.",
     mailSubmissionUnconfirmed: "O calendário foi alterado. Não foi possível confirmar o envio do e-mail.",
     mailSubmissionPartial: "O calendário foi alterado. O servidor de e-mail aceitou alguns envios. Os demais ainda não foram confirmados.",
+    inboxTitle: "Caixa de entrada de convites",
+    inboxEmpty: "Não há convites pendentes.",
+    inboxFailed: "Não foi possível carregar a caixa de entrada de convites.",
+    inboxPartial: "Não foi possível carregar alguns convites.",
+    inboxMailLimited: "Os resultados de e-mail incluem até 100 mensagens recentes da caixa de entrada.",
+    inboxServerItem: "Do servidor de calendário",
+    inboxChanged: "Este convite foi alterado. Confira-o novamente antes de responder.",
     kinds: {
       invitation: 'Convite',
       updated: 'Convite atualizado',

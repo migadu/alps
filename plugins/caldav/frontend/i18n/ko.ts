@@ -382,6 +382,13 @@ export default {
     mailSubmissionAccepted: "메일 서버가 캘린더 이메일 발송 요청을 수락했습니다.",
     mailSubmissionUnconfirmed: "캘린더가 변경되었습니다. 이메일 발송 요청 수락 여부를 확인할 수 없습니다.",
     mailSubmissionPartial: "캘린더가 변경되었습니다. 메일 서버가 일부 발송 요청을 수락했습니다. 나머지는 확인되지 않았습니다.",
+    inboxTitle: "초대 받은편지함",
+    inboxEmpty: "대기 중인 초대가 없습니다.",
+    inboxFailed: "초대 받은편지함을 불러올 수 없습니다.",
+    inboxPartial: "일부 초대를 불러올 수 없습니다.",
+    inboxMailLimited: "메일 결과에는 받은편지함의 최근 메시지가 최대 100개 포함됩니다.",
+    inboxServerItem: "캘린더 서버에서 수신",
+    inboxChanged: "이 초대가 변경되었습니다. 응답하기 전에 다시 확인하세요.",
     kinds: {
       invitation: '초대',
       updated: '업데이트된 초대',

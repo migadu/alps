@@ -382,6 +382,13 @@ export default {
     mailSubmissionAccepted: "郵件伺服器已接受行事曆郵件的送出請求。",
     mailSubmissionUnconfirmed: "行事曆已變更。無法確認郵件伺服器是否接受送出請求。",
     mailSubmissionPartial: "行事曆已變更。郵件伺服器已接受部分送出請求。其餘尚未確認。",
+    inboxTitle: "邀請收件匣",
+    inboxEmpty: "沒有待處理的邀請。",
+    inboxFailed: "無法載入邀請收件匣。",
+    inboxPartial: "部分邀請無法載入。",
+    inboxMailLimited: "郵件結果最多包含收件匣中近期的 100 封郵件。",
+    inboxServerItem: "來自行事曆伺服器",
+    inboxChanged: "此邀請已變更。請重新查看後再回覆。",
     kinds: {
       invitation: '邀請',
       updated: '已更新的邀請',

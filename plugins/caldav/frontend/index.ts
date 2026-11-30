@@ -23,6 +23,13 @@ registry.registerRoute({
     load: () => import('./calendar-page'),
 });
 
+registry.registerRoute({
+    path: '/calendar/invitations',
+    component: 'calendar-invitations-page',
+    pluginId: 'caldav',
+    load: () => import('./calendar-invitations-page'),
+});
+
 registry.registerNavTab({
     id: 'calendar',
     pluginId: 'caldav',
