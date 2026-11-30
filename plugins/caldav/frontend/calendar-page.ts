@@ -81,6 +81,8 @@ export class CalendarPage extends LitElement {
 
     @state() modalOpen = false;
     @state() selectedEvent?: EventData;
+    @state() private editingOccurrence = false;
+    @state() private scopeChoice?: { event: EventData; action: 'edit' | 'delete' };
     @state() initialDate?: Date;
     @state() initialAllDay?: boolean;
     @state() private activeCalendars: Set<string> = new Set();
@@ -726,6 +728,7 @@ export class CalendarPage extends LitElement {
 
     private openCreateModal(date?: Date, allDay?: boolean) {
         this.selectedEvent = undefined;
+        this.editingOccurrence = false;
         this.initialDate = date;
         this.initialAllDay = allDay;
         this.modalOpen = true;
@@ -743,7 +746,16 @@ export class CalendarPage extends LitElement {
             this.taskModalOpen = true;
             return;
         }
+        if (event.canEditOccurrence && event.recurrenceId && event.etag) {
+            this.scopeChoice = { event, action: 'edit' };
+            return;
+        }
+        this.showEventEditor(event, false);
+    }
+
+    private showEventEditor(event: EventData, occurrence: boolean) {
         this.selectedEvent = event;
+        this.editingOccurrence = occurrence;
         this.initialDate = undefined;
         this.initialAllDay = undefined;
         this.modalOpen = true;
@@ -874,19 +886,52 @@ export class CalendarPage extends LitElement {
         if (!this.eventToDelete) return;
         const event = this.eventToDelete;
         this.eventToDelete = null;
+        await this.deleteSelectedEvent(event, notify);
+    }
 
+    private askDeleteEvent(event: EventData) {
+        if (event.canEditOccurrence && event.recurrenceId && event.etag) {
+            this.scopeChoice = { event, action: 'delete' };
+        } else {
+            this.eventToDelete = event;
+        }
+    }
+
+    private chooseScope(occurrence: boolean) {
+        const choice = this.scopeChoice;
+        this.scopeChoice = undefined;
+        if (!choice || (occurrence && !choice.event.recurrenceId)) return;
+        if (choice.action === 'edit') {
+            this.showEventEditor(choice.event, occurrence);
+        } else if (occurrence) {
+            void this.deleteSelectedEvent(choice.event, false, choice.event.recurrenceId);
+        } else {
+            this.eventToDelete = choice.event;
+        }
+    }
+
+    private async deleteSelectedEvent(event: EventData, notify: boolean, recurrenceId?: string) {
         try {
             if (event.task) {
                 const removed = await tasksService.deleteTask(event.task.path, { notify, lang: this.i18nStore?.getLanguage?.() });
                 if (removed?.sendFailed) this.reportFailure('invitations.notTold');
             } else {
-                const removed = await calendarService.deleteEvent(event.path, { notify, lang: this.i18nStore?.getLanguage?.() });
+                const removed = await calendarService.deleteEvent(event.path, {
+                    notify,
+                    lang: this.i18nStore?.getLanguage?.(),
+                    ...(recurrenceId ? { recurrenceId, etag: event.etag } : {}),
+                });
                 if (removed?.sendFailed) this.reportFailure('invitations.notTold');
             }
             await this.fetchData();
         } catch (err) {
-            console.error('Failed to delete event', err);
-            this.reportFailure(event.task ? 'tasks.deleteFailed' : 'calendar.deleteEventFailed');
+            if (recurrenceId && (isGone(err) || isVersionConflict(err))) {
+                this.reportFailure(isGone(err) ? 'calendar.deletedElsewhere' : 'calendar.saveConflict');
+                await this.fetchData();
+            } else {
+                console.error('Failed to delete event', err);
+                this.reportFailure(event.task ? 'tasks.deleteFailed' : 'calendar.deleteEventFailed');
+            }
         }
     }
 
@@ -995,6 +1040,7 @@ export class CalendarPage extends LitElement {
     }
 
     render() {
+        const deletingOccurrence = this.scopeChoice?.action === 'delete';
         const deletingSeries = this.eventToDelete?.seriesMaster;
         const deleteTarget = deletingSeries ?? this.eventToDelete;
         const deleteHeading = deleteTarget?.task ? 'tasks.deleteTask' : deletingSeries ? 'calendar.deleteSeries' : 'calendar.deleteEvent';
@@ -1187,7 +1233,7 @@ export class CalendarPage extends LitElement {
                             <calendar-list-view
                                 .events=${visibleEvents}
                                 @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
-                                @delete-event=${(e: CustomEvent) => this.eventToDelete = e.detail.event}
+                                @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
                             ></calendar-list-view>
                         ` : html`
                             ${this.viewMode === 'year' ? html`
@@ -1205,7 +1251,7 @@ export class CalendarPage extends LitElement {
                                 .weekStart=${this.getFirstDayOfWeek()}
                                 @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
                                 @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
-                                @delete-event=${(e: CustomEvent) => this.eventToDelete = e.detail.event}
+                                @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
                             ></calendar-month-view>
                         ` : ''}
                         ${this.viewMode === 'week' ? html`
@@ -1215,7 +1261,7 @@ export class CalendarPage extends LitElement {
                                 .weekStart=${this.getFirstDayOfWeek()}
                                 @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
                                 @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
-                                @delete-event=${(e: CustomEvent) => this.eventToDelete = e.detail.event}
+                                @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
                             ></calendar-week-view>
                         ` : ''}
                             ${this.viewMode === 'day' ? html`
@@ -1224,7 +1270,7 @@ export class CalendarPage extends LitElement {
                                     .events=${visibleEvents}
                                     @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
                                     @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
-                                    @delete-event=${(e: CustomEvent) => this.eventToDelete = e.detail.event}
+                                    @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
                                 ></calendar-day-view>
                             ` : ''}
                         `}
@@ -1265,8 +1311,9 @@ export class CalendarPage extends LitElement {
 
             <calendar-event-modal
                 .open=${this.modalOpen}
-                .event=${this.selectedEvent?.seriesMaster ?? this.selectedEvent}
-                .editingSeries=${!!this.selectedEvent?.seriesMaster}
+                .event=${this.editingOccurrence ? this.selectedEvent : this.selectedEvent?.seriesMaster ?? this.selectedEvent}
+                .editingSeries=${!this.editingOccurrence && !!this.selectedEvent?.seriesMaster}
+                .editingOccurrence=${this.editingOccurrence}
                 .initialDate=${this.initialDate}
                 .initialAllDay=${this.initialAllDay}
                 .calendars=${this.calendars}
@@ -1274,6 +1321,19 @@ export class CalendarPage extends LitElement {
                 @saved=${this.handleModalSaved}
                 @conflict=${this.fetchData}
             ></calendar-event-modal>
+
+            ${this.scopeChoice ? html`
+                <ui-confirm
+                    .heading=${this.i18nStore?.t(deletingOccurrence ? 'calendar.deleteEvent' : 'calendar.editEvent') ?? ''}
+                    .message=${this.i18nStore?.t('calendar.chooseOccurrenceScope') ?? ''}
+                    .confirmText=${this.i18nStore?.t(deletingOccurrence ? 'calendar.deleteOccurrence' : 'calendar.editOccurrence') ?? ''}
+                    .secondaryText=${this.i18nStore?.t(deletingOccurrence ? 'calendar.deleteSeries' : 'calendar.editSeries')}
+                    .isDanger=${deletingOccurrence}
+                    @confirm=${() => this.chooseScope(true)}
+                    @secondary=${() => this.chooseScope(false)}
+                    @cancel=${() => this.scopeChoice = undefined}
+                ></ui-confirm>
+            ` : ''}
 
             ${this.promptOpen ? html`
                 <ui-prompt 

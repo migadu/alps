@@ -23,6 +23,7 @@ export class CalendarEventModal extends LitElement {
 
     @property({ type: Object }) event?: EventData;
     @property({ type: Boolean }) editingSeries = false;
+    @property({ type: Boolean }) editingOccurrence = false;
     @property({ type: Object }) initialDate?: Date;
     /** What the click that opened the editor meant, when the view knows: a day
      * cell or the all-day strip says true, a time slot says false. */
@@ -283,11 +284,12 @@ export class CalendarEventModal extends LitElement {
                 end: endISO,
                 allDay: this.isAllDay,
                 calendarPath: this.calendarPath,
-                rrule: rruleStr,
+                rrule: this.editingOccurrence ? undefined : rruleStr,
+                recurrenceId: this.editingOccurrence ? this.event?.recurrenceId : undefined,
                 // The version this editor opened; see EventData.etag.
                 etag: this.event?.etag,
                 // Left out for someone else's meeting, whose list stays as it is.
-                attendees: this.othersMeeting
+                attendees: this.othersMeeting || this.editingOccurrence
                     ? undefined
                     : this.attendees.map(personFromAddress).filter((p): p is NonNullable<typeof p> => p !== null),
                 notify,
@@ -326,7 +328,8 @@ export class CalendarEventModal extends LitElement {
 
     render() {
         if (!this.open) return html``;
-        const heading = this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
+        const heading = this.editingOccurrence ? 'calendar.editOccurrence'
+            : this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
 
         return html`
             <ui-modal 
@@ -361,7 +364,7 @@ export class CalendarEventModal extends LitElement {
                     </div>
                 ` : ''}
 
-                ${this.othersMeeting ? html`
+                ${this.editingOccurrence ? '' : this.othersMeeting ? html`
                     <div class="form-group organized-by">
                         ${isolatedSentence(this.i18nStore, 'invitations.organizedBy', {
                             name: this.event?.organizer ? isolatedCaption(this.event.organizer.name, this.event.organizer.email) : '',
@@ -436,7 +439,7 @@ export class CalendarEventModal extends LitElement {
                     <label for="allday-checkbox" style="margin-bottom: 0; cursor: pointer;">${this.i18nStore?.t('calendar.allDay')}</label>
                 </div>
 
-                <div class="form-group">
+                ${!this.editingOccurrence ? html`<div class="form-group">
                     <label for="event-repeat">${this.i18nStore?.t('calendar.repeat')}</label>
                     <alps-select
                         id="event-repeat"
@@ -452,7 +455,7 @@ export class CalendarEventModal extends LitElement {
                         ]}
                         @change=${(e: any) => this.rruleFreq = e.target.value}
                     ></alps-select>
-                </div>
+                </div>` : ''}
 
                 <div class="form-group">
                     <label for="event-location">${this.i18nStore?.t('calendar.location')}</label>

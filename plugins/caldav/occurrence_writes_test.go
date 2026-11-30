@@ -94,6 +94,21 @@ END:VCALENDAR
 	update.RecurrenceID = "2026-10-27T08:00:00Z"
 	update.ETag = saved.ETag
 	h.expect(h.saveEvent(update, "An occurrence that never existed"), http.StatusNotFound)
+
+	// The series can still be renamed. Moving its anchor would change how
+	// its users find the overrides, so that requires a separate operation.
+	whole, err := extractEventData(&saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.expect(h.saveEvent(whole, "The entire series"), http.StatusOK)
+	saved = h.dav.get(t, path)
+	whole.ETag = saved.ETag
+	whole.Start = "2026-10-18T07:15:00Z"
+	h.expect(h.saveEvent(whole, "Would move the entire series"), http.StatusConflict)
+	if got := h.dav.get(t, path); len(got.Data.Events()) != 3 || got.ETag != saved.ETag {
+		t.Fatalf("refused change altered a series with overrides: %+v", got)
+	}
 }
 
 func TestDeletingOneOccurrenceAddsADateExclusion(t *testing.T) {
@@ -140,6 +155,9 @@ END:VCALENDAR
 	if len(listed.Events) != 2 || listed.Events[0].RecurrenceID != "2026-09-14" || listed.Events[1].RecurrenceID != "2026-09-28" {
 		t.Fatalf("after deleting the moved course, listed %+v", listed.Events)
 	}
+	if !listed.Events[0].CanEditOccurrence || !listed.Events[1].CanEditOccurrence {
+		t.Fatal("the remaining personal occurrences cannot be edited")
+	}
 	h.expect(h.do("DELETE", endpoint+url.QueryEscape(stored.ETag), nil), http.StatusNotFound)
 }
 
@@ -151,6 +169,8 @@ func TestDeletingOneOccurrenceRefusesStaleOrScheduledSeries(t *testing.T) {
 	h.dav.save(path, cal)
 	endpoint := "/calendar/events/" + pathParam(path) + "?recurrenceId=2026-09-21T09%3A00%3A00Z&etag="
 	h.expect(h.do("DELETE", endpoint+"old", nil), http.StatusPreconditionFailed)
+	h.expect(h.do("DELETE", "/calendar/events/"+pathParam(path)+"?recurrenceId=", nil), http.StatusBadRequest)
+	h.expect(h.do("DELETE", "/calendar/events/"+pathParam(path)+"?recurrenceId=%xx", nil), http.StatusBadRequest)
 	organizer := ical.NewProp(ical.PropOrganizer)
 	organizer.Value = "mailto:ada@example.com"
 	itip.Master(cal).Props.Set(organizer)

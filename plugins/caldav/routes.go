@@ -198,6 +198,8 @@ type EventData struct {
 	// RecurrenceID is the occurrence's original date or instant in the
 	// resource named by Path, even when it has since been moved.
 	RecurrenceID string `json:"recurrenceId,omitempty"`
+	// Only a versioned, standalone series can be edited one occurrence at a time.
+	CanEditOccurrence bool `json:"canEditOccurrence,omitempty"`
 	// The version this was read at. An edit sends it back, and is refused
 	// with 412 if the event has been saved elsewhere since.
 	ETag string `json:"etag,omitempty"`
@@ -399,6 +401,32 @@ func setEventTime(cal *ical.Calendar, props ical.Props, name string, instant tim
 		return alps.NewHTTPError(http.StatusBadRequest, "the event time is ambiguous in its time zone")
 	}
 	props.Set(prop)
+	return nil
+}
+
+func eventEditorTimes(req eventRequest) (time.Time, time.Time, error) {
+	start, err := time.Parse(time.RFC3339, req.Start)
+	if err != nil {
+		return time.Time{}, time.Time{}, alps.NewHTTPError(http.StatusBadRequest, "invalid start date format")
+	}
+	end, err := time.Parse(time.RFC3339, req.End)
+	if err != nil {
+		return time.Time{}, time.Time{}, alps.NewHTTPError(http.StatusBadRequest, "invalid end date format")
+	}
+	if start.After(end) {
+		return time.Time{}, time.Time{}, alps.NewHTTPError(http.StatusBadRequest, "event start is after its end")
+	}
+	return start, end, nil
+}
+
+func applyEventEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time, req eventRequest) error {
+	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
+	event.Props.SetText(ical.PropSummary, req.Summary)
+	if err := setEventTimes(cal, event, start, end, req.AllDay); err != nil {
+		return err
+	}
+	setTextProp(event.Component, ical.PropDescription, strings.ReplaceAll(req.Description, "\r", ""))
+	setTextProp(event.Component, ical.PropLocation, req.Location)
 	return nil
 }
 
@@ -768,6 +796,7 @@ func registerRoutes(p *plugin) {
 					ctx.Logger().Printf("caldav: failed to expand recurring event %q: %v", co.Path, err)
 					continue
 				}
+				canEditOccurrence := !calendar.ReadOnly && davsave.Strong(co.ETag) && personalSeries(co.Data) != nil
 				for _, instance := range instances {
 					visible := event
 					if instance.item != master {
@@ -777,6 +806,7 @@ func registerRoutes(p *plugin) {
 						continue
 					}
 					visible.RecurrenceID = instance.key
+					visible.CanEditOccurrence = canEditOccurrence
 					visible.Start = instance.start.UTC().Format(time.RFC3339)
 					visible.End = instance.end.UTC().Format(time.RFC3339)
 					visible.RRule = ""
@@ -813,6 +843,9 @@ func registerRoutes(p *plugin) {
 		if err != nil {
 			return err
 		}
+		if req.RecurrenceID != "" && calendarObjectPath == "" {
+			return alps.NewHTTPError(http.StatusBadRequest, "an occurrence belongs to an existing series")
+		}
 
 		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
@@ -832,6 +865,7 @@ func registerRoutes(p *plugin) {
 		var co *caldav.CalendarObject
 		var before *ical.Calendar
 		var event *ical.Event
+		var keepSeriesAnchor bool
 		if calendarObjectPath != "" {
 			co, err = c.GetCalendarObject(ctx.Request.Context(), calendarObjectPath)
 			if err != nil {
@@ -839,6 +873,9 @@ func registerRoutes(p *plugin) {
 					return errGone
 				}
 				return fmt.Errorf("failed to get CalDAV event: %v", err)
+			}
+			if req.RecurrenceID != "" {
+				return p.editEventOccurrence(ctx, c, co, req)
 			}
 			// Compared here as well as sent as If-Match below, because they
 			// cover different spans: If-Match only the moment between this read
@@ -849,42 +886,36 @@ func registerRoutes(p *plugin) {
 			before = itip.Clone(co.Data)
 			events := co.Data.Events()
 			if len(events) != 1 {
-				return fmt.Errorf("expected exactly one event, got %d", len(events))
+				master := personalSeries(co.Data)
+				if master == nil {
+					return fmt.Errorf("expected exactly one event, got %d", len(events))
+				}
+				event = &ical.Event{Component: master}
+				keepSeriesAnchor = true
+			} else {
+				event = &events[0]
+				keepSeriesAnchor = len(event.Props[ical.PropExceptionDates]) != 0 && personalSeries(co.Data) != nil
 			}
-			event = &events[0]
 		} else {
 			event = ical.NewEvent()
 		}
 
-		start, err := time.Parse(time.RFC3339, req.Start)
+		start, end, err := eventEditorTimes(req)
 		if err != nil {
-			return alps.NewHTTPError(http.StatusBadRequest, "invalid start date format")
-		}
-		end, err := time.Parse(time.RFC3339, req.End)
-		if err != nil {
-			return alps.NewHTTPError(http.StatusBadRequest, "invalid end date format")
-		}
-
-		if start.After(end) {
-			return alps.NewHTTPError(http.StatusBadRequest, "event start is after its end")
-		}
-
-		event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now())
-		event.Props.SetText(ical.PropSummary, req.Summary)
-		if err := setEventTimes(before, event, start, end, req.AllDay); err != nil {
 			return err
 		}
-		if req.Description != "" {
-			description := strings.ReplaceAll(req.Description, "\r", "")
-			event.Props.SetText(ical.PropDescription, description)
-		} else {
-			event.Props.Del(ical.PropDescription)
+		if keepSeriesAnchor {
+			oldStart, oldEnd, _, _ := itemTimes(co.Data, event.Component)
+			var oldRule string
+			if rule := event.Props.Get(ical.PropRecurrenceRule); rule != nil {
+				oldRule = rule.Value
+			}
+			if !start.Equal(oldStart) || !end.Equal(oldEnd) || req.AllDay != eventIsAllDay(event) || req.RRule != oldRule || len(req.Attendees) != 0 {
+				return alps.NewHTTPError(http.StatusConflict, "the series has individual occurrences whose times or guests would change")
+			}
 		}
-
-		if req.Location != "" {
-			event.Props.SetText(ical.PropLocation, req.Location)
-		} else {
-			event.Props.Del(ical.PropLocation)
+		if err := applyEventEdit(before, event, start, end, req); err != nil {
+			return err
 		}
 
 		if req.RRule != "" {
@@ -986,6 +1017,16 @@ func registerRoutes(p *plugin) {
 		path, err = requireCalendarObjectPath(path, calendars)
 		if err != nil {
 			return err
+		}
+		options, err := url.ParseQuery(ctx.Request.URL.RawQuery)
+		if err != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, "invalid delete options")
+		}
+		if ids, scoped := options["recurrenceId"]; scoped {
+			if len(ids) != 1 || ids[0] == "" {
+				return alps.NewHTTPError(http.StatusBadRequest, "the original occurrence date or time is required")
+			}
+			return p.deleteEventOccurrence(ctx, c, path, options.Get("etag"), ids[0])
 		}
 
 		// Read first, for who removing it tells: see departure.

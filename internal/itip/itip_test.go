@@ -253,7 +253,7 @@ func TestApplyCancelOfAWholeSeriesAndOfOneOccurrence(t *testing.T) {
 	Master(one).Props.Set(rid)
 
 	// The stored copy has an override for that week, written in UTC.
-	override := cloneComponent(Master(stored))
+	override := CloneComponent(Master(stored))
 	override.Props.Del(ical.PropRecurrenceRule)
 	utcRID := ical.NewProp(ical.PropRecurrenceID)
 	utcRID.Value = "20260923T080000Z"

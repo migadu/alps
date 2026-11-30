@@ -71,7 +71,7 @@ func put(ctx context.Context, hc *http.Client, target, contentType string, body 
 	// the version it read is still made.
 	if create {
 		req.Header.Set("If-None-Match", "*")
-	} else if etag != "" && !strings.HasPrefix(etag, "W/") {
+	} else if Strong(etag) {
 		req.Header.Set("If-Match", `"`+Unquote(etag)+`"`)
 	}
 
@@ -96,6 +96,12 @@ func put(ctx context.Context, hc *http.Client, target, contentType string, body 
 // whatever it was given.
 func Same(a, b string) bool {
 	return Unquote(a) == Unquote(b)
+}
+
+// Strong reports whether the version can be used in an If-Match write.
+func Strong(etag string) bool {
+	value := Unquote(etag)
+	return value != "" && !strings.HasPrefix(value, "W/")
 }
 
 // Unquote strips an ETag's quotes. A weak ETag keeps its W/ prefix: it is not

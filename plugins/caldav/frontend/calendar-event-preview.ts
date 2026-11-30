@@ -336,6 +336,7 @@ export class CalendarEventPreview extends LitElement {
         if (this.event.task) return this.renderTask(this.event.task);
 
         const e = this.event;
+        const wholeSeriesOnly = e.seriesMaster && !e.canEditOccurrence;
         return html`
             <div class="header">
                 <div class="title-container">
@@ -343,8 +344,8 @@ export class CalendarEventPreview extends LitElement {
                     <h3 class="title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></h3>
                 </div>
                 <div style="display: flex; gap: 4px;">
-                    <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(e.seriesMaster ? 'calendar.editSeries' : 'calendar.editEvent')} @click=${this.handleEdit}></alps-icon-btn>
-                    <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(e.seriesMaster ? 'calendar.deleteSeries' : 'calendar.deleteEvent')} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
+                    <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(wholeSeriesOnly ? 'calendar.editSeries' : 'calendar.editEvent')} @click=${this.handleEdit}></alps-icon-btn>
+                    <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(wholeSeriesOnly ? 'calendar.deleteSeries' : 'calendar.deleteEvent')} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
                 </div>
             </div>
 

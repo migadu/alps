@@ -362,10 +362,11 @@ func fingerprint(comp *ical.Component, names []string) string {
 
 // Clone returns a deep copy of a calendar.
 func Clone(cal *ical.Calendar) *ical.Calendar {
-	return &ical.Calendar{Component: cloneComponent(cal.Component)}
+	return &ical.Calendar{Component: CloneComponent(cal.Component)}
 }
 
-func cloneComponent(comp *ical.Component) *ical.Component {
+// CloneComponent returns a deep copy of a component, including its alarms.
+func CloneComponent(comp *ical.Component) *ical.Component {
 	out := &ical.Component{Name: comp.Name, Props: make(ical.Props, len(comp.Props))}
 	for name, props := range comp.Props {
 		copied := make([]ical.Prop, len(props))
@@ -375,7 +376,7 @@ func cloneComponent(comp *ical.Component) *ical.Component {
 		out.Props[name] = copied
 	}
 	for _, child := range comp.Children {
-		out.Children = append(out.Children, cloneComponent(child))
+		out.Children = append(out.Children, CloneComponent(child))
 	}
 	return out
 }
@@ -517,7 +518,7 @@ func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 		if !hasAlarm(item) {
 			for _, child := range old.Children {
 				if child.Name == ical.CompAlarm {
-					item.Children = append(item.Children, cloneComponent(child))
+					item.Children = append(item.Children, CloneComponent(child))
 				}
 			}
 		}

@@ -191,7 +191,7 @@ The account's connection (see [Connections in Settings](#connections-in-settings
 - ALPS also checks the ETag the editor was opened at, so a change saved elsewhere meanwhile is refused with HTTP 412 `changed elsewhere since it was opened`.
 - A timed event keeps its existing time zone when edited. ALPS writes a changed time in that zone and preserves the calendar object's time zone definition. It refuses a time change with HTTP 400 if the zone cannot be resolved or the instant is the second time in a repeated clock hour, which an iCalendar local time cannot express.
 - A contact created in the contact editor is written with `If-None-Match: *`. New events and tasks are unconditional `PUT`s.
-- Deletes of events, tasks, calendars and contacts are unconditional. An event, task or contact that is already gone counts as deleted; a calendar must still be in the user's list, or the delete is refused with HTTP 403.
+- Deletes of entire events, tasks, calendars and contacts are unconditional. An event, task or contact that is already gone counts as deleted; a calendar must still be in the user's list, or the delete is refused with HTTP 403. Editing or deleting one occurrence requires the series version from the listing and uses a conditional `PUT` with a strong `If-Match`.
 - A cancellation applied from a message (see [Invitations in Mail](#invitations-in-mail)) deletes the calendar's copy with `If-Match`, at the version that was read.
 
 ### Home Set Caching
@@ -236,7 +236,7 @@ As the user types an address in the composer, it suggests contacts whose name (`
 ### Calendar Search
 Calendar search looks at events from 3 months before to 3 months after today. It includes recurring occurrences throughout that window, independent of the range on screen. It matches titles, descriptions and locations, ignoring case. Without a search, events are read for the requested range, or the current month when none is given.
 
-ALPS expands recurring events in their original time zones, including time zones defined by calendar objects. The grid and search results include additional dates and moved occurrences and leave out excluded dates and canceled occurrences. From an occurrence, **Edit entire series** opens the series at its original start and **Delete entire series** asks before removing all occurrences.
+ALPS expands recurring events in their original time zones, including time zones defined by calendar objects. The grid and search results include additional dates and moved occurrences and leave out excluded dates and canceled occurrences. In a personal series, **Edit this occurrence** saves that occurrence independently and **Delete this occurrence** removes only it. Those actions require a strong calendar version and a date, UTC time, or time zone ALPS can resolve. A series with guests or with an exception that modifies later occurrences keeps the whole-series actions. **Edit entire series** opens at the original series start. For a personal series with individual exceptions, the entire-series editor can change details such as the title, while changes to the repeat rule, series times, and guests are refused. **Delete entire series** asks before removing every occurrence.
 
 ---
 
