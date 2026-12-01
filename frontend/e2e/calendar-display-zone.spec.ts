@@ -140,6 +140,7 @@ test('the editor shows and saves an existing timed event in the saved calendar z
     const end = editor.getByLabel('End Time', { exact: true });
     await expect(start).toHaveValue('9:00 AM');
     await expect(end).toHaveValue('10:00 AM');
+    await expect(editor.getByText('Start and end times are in Europe/Berlin.')).toBeVisible();
 
     await start.fill('9:30 AM');
     await start.press('Tab');

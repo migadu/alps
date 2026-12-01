@@ -4,9 +4,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-event-modal';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
-import { loadCalendarZone } from '../src/utils/calendar-zone';
+import { I18nStore } from '../src/store/i18n-store';
+import { browserCalendarZone, loadCalendarZone, type CalendarZone } from '../src/utils/calendar-zone';
 import { HttpStatusError } from '../src/utils/fetch-utils';
-import { cleanup, mount, record, shadow, shadowAll, waitFor } from './helpers/dom';
+import { cleanup, mount, record, shadow, shadowAll, text, waitFor } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -214,11 +215,11 @@ describe('the event editor', () => {
             process.env.TZ = browserZone;
         });
 
-        async function editor(event: Record<string, unknown>) {
+        async function editor(event: Record<string, unknown>, options: { i18nStore?: unknown; zone?: CalendarZone } = {}) {
             process.env.TZ = 'Europe/Berlin';
             return mount<El>('calendar-event-modal', {
-                i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
-                displayZone: await loadCalendarZone('America/New_York'),
+                i18nStore: options.i18nStore ?? { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
+                displayZone: options.zone ?? await loadCalendarZone('America/New_York'),
                 calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
                 event: { uid: 'standup', summary: 'Standup', path, calendarPath: '/cal/work/', etag: '"v1"', ...event },
                 open: true,
@@ -266,6 +267,56 @@ describe('the event editor', () => {
             await allDay.handleSave();
             expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({
                 start: '2026-12-10T00:00:00.000Z', end: '2026-12-11T00:00:00.000Z', allDay: true,
+            }));
+        });
+
+        it('names the zone its timed fields are in, and none for floating or all-day events', async () => {
+            const i18nStore = new I18nStore();
+            const timed = { start: '2026-12-10T14:00:00Z', end: '2026-12-10T15:00:00Z' };
+            expect(text(await editor(timed, { i18nStore }))).toContain('Start and end times are in America/New_York.');
+            cleanup();
+            expect(text(await editor(timed, { i18nStore, zone: browserCalendarZone }))).toContain('Start and end times are in Europe/Berlin.');
+            cleanup();
+
+            for (const event of [
+                { start: '2026-12-10T09:00:00', end: '2026-12-10T10:00:00', floating: true },
+                { start: '2026-12-10T00:00:00Z', end: '2026-12-11T00:00:00Z', allDay: true },
+            ]) {
+                expect(text(await editor(event, { i18nStore }))).not.toContain('Start and end times are in');
+                cleanup();
+            }
+        });
+
+        it('redraws its times in a display zone that changes while it is open, keeping the instants meant', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const berlin = await loadCalendarZone('Europe/Berlin');
+            const timed = { start: '2026-12-10T14:00:00Z', end: '2026-12-10T15:00:00Z' };
+            const moveTo = async (el: El, zone: CalendarZone) => {
+                el.displayZone = zone;
+                await el.updateComplete;
+                await el.updateComplete;
+            };
+
+            // The zone loads after an editor opened from a link.
+            const untouched = await editor(timed, { i18nStore: new I18nStore() });
+            await moveTo(untouched, berlin);
+            expect([untouched.startDate, untouched.startTime, untouched.endTime]).toEqual(['2026-12-10', '15:00', '16:00']);
+            expect(text(untouched)).toContain('Start and end times are in Europe/Berlin.');
+            await untouched.handleSave();
+            expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({
+                start: '2026-12-10T14:00:00.000Z', end: '2026-12-10T15:00:00.000Z',
+            }));
+            cleanup();
+
+            // Times typed while New York was named stay the times meant.
+            const typed = await editor(timed);
+            await type(typed, 'start', 'time', '9:30 AM');
+            await type(typed, 'end', 'time', '10:30 AM');
+            await moveTo(typed, berlin);
+            expect([typed.startTime, typed.endTime]).toEqual(['15:30', '16:30']);
+            await typed.handleSave();
+            expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({
+                start: '2026-12-10T14:30:00.000Z', end: '2026-12-10T15:30:00.000Z',
             }));
         });
 
