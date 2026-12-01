@@ -20,6 +20,21 @@ const UNIT_SECONDS: Record<ReminderUnit, number> = { minute: 60, hour: 3600, day
 // Like the server, keep offsets within the range of signed nanoseconds.
 const MAX_SECONDS = 9_223_372_036;
 
+const OFFSETS: Record<ReminderWhen, string> = {
+    'before-start': 'calendar.reminders.presetBeforeStart',
+    'after-start': 'calendar.reminders.offsetAfterStart',
+    'before-end': 'calendar.reminders.offsetBeforeEnd',
+    'after-end': 'calendar.reminders.offsetAfterEnd',
+};
+
+/** An event reminder in words, as the editor's list of presets names one. */
+export function reminderLabel({ amount, unit, when }: Reminder, i18nStore?: Pick<I18nStore, 't' | 'getIntlLanguage'>): string {
+    const t = (key: string, params?: Record<string, unknown>) => i18nStore?.t(key, params) ?? key;
+    if (amount === 0) return t(when.endsWith('-end') ? 'calendar.reminders.atEnd' : 'calendar.reminders.atStart');
+    const duration = new Intl.NumberFormat(i18nStore?.getIntlLanguage?.(), { style: 'unit', unit, unitDisplay: 'long' }).format(amount);
+    return t(OFFSETS[when], { duration });
+}
+
 @customElement('calendar-reminder-editor')
 export class CalendarReminderEditor extends LitElement {
     @property({ attribute: false }) reminders: Reminder[] = [];
@@ -86,11 +101,13 @@ export class CalendarReminderEditor extends LitElement {
             value,
             label: this.t(this.taskMode ? (value === 'before-end' ? 'beforeDue' : 'afterDue') : `when.${value}`),
         }));
-        const presets = PRESETS.map(({ amount, unit }) => ({
-            value: `${amount}-${unit}`,
-            label: amount === 0 ? this.t(this.taskMode ? 'atDue' : 'atStart') : this.t(this.taskMode ? 'presetBeforeDue' : 'presetBeforeStart', {
-                duration: new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(amount),
-            }),
+        const presets = PRESETS.map(preset => ({
+            value: `${preset.amount}-${preset.unit}`,
+            label: !this.taskMode ? reminderLabel(preset, this.i18nStore)
+                : preset.amount === 0 ? this.t('atDue')
+                : this.t('presetBeforeDue', {
+                    duration: new Intl.NumberFormat(locale, { style: 'unit', unit: preset.unit, unitDisplay: 'long' }).format(preset.amount),
+                }),
         }));
         return html`
             <fieldset>

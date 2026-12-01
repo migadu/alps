@@ -1042,7 +1042,8 @@ export class CalendarEventModal extends LitElement {
 
     private differences(conflict: ConflictReview) {
         return conflict.latest ? eventDifferences(conflict.draft, conflict.latest,
-            this.i18nStore?.getIntlLanguage?.(), this.i18nStore?.t('calendar.allDay')) : [];
+            this.i18nStore?.getIntlLanguage?.(), this.i18nStore?.t('calendar.allDay'),
+            { i18nStore: this.i18nStore, opened: this.event }) : [];
     }
 
     private async saveResolution() {
