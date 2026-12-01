@@ -158,6 +158,36 @@ func TestOrganizerRecordsAReplyWithATimeForAnAllDayOccurrenceItHolds(t *testing.
 	}
 }
 
+func TestOrganizerLeavesRepliesWithInvalidRecurrenceIDsUnapplied(t *testing.T) {
+	for _, tc := range []struct {
+		name, storedID, replyID string
+	}{
+		{name: "empty ID against a non-recurring event", replyID: "RECURRENCE-ID:\n"},
+		{name: "unparseable ID in both copies", storedID: "RECURRENCE-ID:unknown\n", replyID: "RECURRENCE-ID:unknown\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			path := testCalendar + "organizer-meeting.ics"
+			mine := strings.Replace(request, "ORGANIZER;CN=Grace Hopper:mailto:grace@example.org", "ORGANIZER;CN=Ada:mailto:ada@example.com", 1)
+			mine = strings.Replace(mine, "ATTENDEE;CN=Grace Hopper;PARTSTAT=ACCEPTED", "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", 1)
+			stored := strings.Replace(mine, "DTSTART:", tc.storedID+"DTSTART:", 1)
+			version := h.dav.save(path, itip.Stored(parseICS(t, stored)))
+
+			reply := strings.Replace(withMethod(mine, "REPLY"), "DTSTART:", tc.replyID+"DTSTART:", 1)
+			reply = strings.Replace(reply, "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", "ATTENDEE;CN=Grace Hopper;PARTSTAT=TENTATIVE", 1)
+			reply = strings.Replace(reply, "ATTENDEE;CN=Ada;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ada@example.com\n", "", 1)
+			uid := h.deliver("grace@example.org", "Tentative", reply)
+			if view := h.invitation(uid); view.State != invUnsupported || view.AutoApply {
+				t.Errorf("reply with invalid recurrence ID is %q (auto-apply %v), want unsupported", view.State, view.AutoApply)
+			}
+			r := h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid})
+			if r.status != http.StatusConflict || h.dav.get(t, path).ETag != version {
+				t.Fatalf("applying changed the event: HTTP %d, body %s", r.status, r.body)
+			}
+		})
+	}
+}
+
 func TestOrganizerRecordsAnOccurrenceReplyWithoutAnExistingOverride(t *testing.T) {
 	h := newHarness(t)
 	path := testCalendar + "organizers-series.ics"
