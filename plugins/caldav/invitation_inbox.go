@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
@@ -101,6 +102,20 @@ func (in inboxCandidate) verified() bool {
 	return inv.vouches(itip.Organizer(in.item))
 }
 
+// over reports that the inbox leaves an item out whatever the calendar holds:
+// a request or a cancellation for an event that has ended. A reply can say
+// when its event is only through the copy, and a change to a range of a
+// series can still reach occurrences the copy has.
+func (in inboxCandidate) over() bool {
+	if in.method == itip.MethodReply {
+		return false
+	}
+	if id := in.item.Props.Get(ical.PropRecurrenceID); id != nil && id.Params.Get(ical.ParamRange) != "" {
+		return false
+	}
+	return ended(in.msg.cal, clock())
+}
+
 func (in inboxCandidate) takesPrecedence(old inboxCandidate) bool {
 	if incoming, previous := in.verified(), old.verified(); incoming != previous {
 		return incoming
@@ -149,25 +164,43 @@ func (p *plugin) invitationInbox(ctx *alps.Context) error {
 			latest[key] = entry
 		}
 	}
+	// The copies of all the items listed are looked for together, which
+	// takes a few requests per calendar however many there are.
 	type copyKey struct{ kind, uid string }
-	type lookup struct {
-		copy *caldav.CalendarObject
-		err  error
-	}
-	copies := make(map[copyKey]lookup)
+	var live []inboxKey
+	wanted := make(map[string][]string)
+	asked := make(map[copyKey]bool)
 	for _, key := range keys {
+		if latest[key].over() {
+			continue
+		}
+		live = append(live, key)
+		if objectKey := (copyKey{key.kind, key.uid}); !asked[objectKey] {
+			asked[objectKey] = true
+			wanted[key.kind] = append(wanted[key.kind], key.uid)
+		}
+	}
+	copies := make(map[copyKey]*caldav.CalendarObject)
+	unread := make(map[copyKey]bool)
+	budget := uidQueryBudget
+	for _, kind := range slices.Sorted(maps.Keys(wanted)) {
+		found, notRead := findCopies(ctx.Request.Context(), c, calendars, kind, wanted[kind], &budget)
+		for uid, copy := range found {
+			copies[copyKey{kind, uid}] = copy
+		}
+		for uid := range notRead {
+			unread[copyKey{kind, uid}] = true
+		}
+	}
+	for _, key := range live {
 		entry := latest[key]
 		objectKey := copyKey{key.kind, key.uid}
-		found, ok := copies[objectKey]
-		if !ok {
-			found.copy, found.err = p.findCopy(ctx, c, calendars, key.kind, key.uid, true)
-			copies[objectKey] = found
-		}
-		if found.err != nil {
+		// A copy is only known to be missing when every calendar answered.
+		if unread[objectKey] {
 			view.CalendarError = true
 			continue
 		}
-		inv := &invitation{msg: entry.msg, method: entry.method, item: entry.item, c: c, calendars: calendars, acct: acct, copy: found.copy}
+		inv := &invitation{msg: entry.msg, method: entry.method, item: entry.item, c: c, calendars: calendars, acct: acct, copy: copies[objectKey]}
 		inv.inspectCopy(ctx.Request.Context())
 		if row, ok := inboxItemFor(inv, entry.messageUID); ok {
 			view.Items = append(view.Items, row)
