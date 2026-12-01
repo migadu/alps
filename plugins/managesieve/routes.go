@@ -71,7 +71,7 @@ func (p *plugin) handleGetScript(ctx *alps.Context) error {
 	if err != nil {
 		return sieveError(ctx, "connect to the sieve server", err)
 	}
-	defer c.Close()
+	defer closeClient(c)
 
 	extensions := sieveExtensions(c)
 	requestCtx := ctx.Request.Context()
@@ -116,7 +116,7 @@ func (p *plugin) handlePutScript(ctx *alps.Context) error {
 	if err != nil {
 		return sieveError(ctx, "connect to the sieve server", err)
 	}
-	defer c.Close()
+	defer closeClient(c)
 	requestCtx := ctx.Request.Context()
 
 	// From here the save runs to the end even when the browser stops waiting
@@ -237,7 +237,7 @@ func (p *plugin) handleValidate(ctx *alps.Context) error {
 	if err != nil {
 		return sieveError(ctx, "connect to the sieve server", err)
 	}
-	defer c.Close()
+	defer closeClient(c)
 
 	caps := c.Capabilities()
 	allowed := strings.Fields(caps["SIEVE"])

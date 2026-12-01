@@ -247,6 +247,14 @@ type sieveAccount struct {
 	checkedScript     string
 	uploaded          int
 	legacy            bool
+	capabilities      []string // more lines for the greeting, as they go on the wire
+	sessions          int      // connections the server has had
+	logouts           int      // LOGOUT commands it has had
+	silentLogout      bool     // take LOGOUT without answering, and read on
+	hungUp            int      // connections the client closed
+	padListing        int      // names of 64 KiB that LISTSCRIPTS sends first
+	listingCut        bool     // the client closed before a listing was sent
+	quotedScripts     bool     // GETSCRIPT sends a quoted string, not a literal
 	validationLiteral bool
 	validationCode    string
 	missingResponse   string
@@ -315,16 +323,25 @@ func (a *sieveAccount) listen(t *testing.T) string {
 
 func (a *sieveAccount) serve(conn net.Conn) {
 	defer conn.Close()
+	a.mu.Lock()
+	a.sessions++
+	a.mu.Unlock()
 	r, w := bufio.NewReader(conn), bufio.NewWriter(conn)
 	fmt.Fprint(w, "\"IMPLEMENTATION\" \"fake\"\r\n\"SASL\" \"PLAIN\"\r\n\"SIEVE\" \"fileinto include\"\r\n")
 	if !a.legacy {
 		fmt.Fprint(w, "\"VERSION\" \"1.0\"\r\n")
+	}
+	for _, capability := range a.capabilities {
+		fmt.Fprint(w, capability+"\r\n")
 	}
 	fmt.Fprint(w, "OK \"ready\"\r\n")
 	w.Flush()
 	for {
 		line, err := r.ReadString('\n')
 		if err != nil {
+			a.mu.Lock()
+			a.hungUp++
+			a.mu.Unlock()
 			return
 		}
 		command, args, _ := strings.Cut(strings.TrimRight(line, "\r\n"), " ")
@@ -341,6 +358,13 @@ func (a *sieveAccount) serve(conn net.Conn) {
 		case "AUTHENTICATE":
 			fmt.Fprint(w, "OK \"signed in\"\r\n")
 		case "LISTSCRIPTS":
+			padding := strings.Repeat("x", 64<<10)
+			for i := range a.padListing {
+				if _, err := fmt.Fprintf(w, "\"%s-%d\"\r\n", padding, i); err != nil {
+					a.listingCut = true
+					break
+				}
+			}
 			for _, n := range a.names {
 				if n == a.active {
 					fmt.Fprintf(w, "%q ACTIVE\r\n", n)
@@ -350,7 +374,9 @@ func (a *sieveAccount) serve(conn net.Conn) {
 			}
 			fmt.Fprint(w, "OK\r\n")
 		case "GETSCRIPT":
-			if content, ok := a.scripts[name]; ok {
+			if content, ok := a.scripts[name]; ok && a.quotedScripts {
+				fmt.Fprintf(w, "\"%s\"\r\nOK\r\n", strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(content))
+			} else if ok {
 				fmt.Fprintf(w, "{%d}\r\n%s\r\nOK\r\n", len(content), content)
 			} else if a.missingResponse != "" {
 				fmt.Fprint(w, a.missingResponse)
@@ -395,6 +421,10 @@ func (a *sieveAccount) serve(conn net.Conn) {
 				fmt.Fprint(w, "NO (NONEXISTENT) \"no such script\"\r\n")
 			}
 		case "LOGOUT":
+			a.logouts++
+			if a.silentLogout {
+				break
+			}
 			fmt.Fprint(w, "OK\r\n")
 			w.Flush()
 			a.mu.Unlock()
