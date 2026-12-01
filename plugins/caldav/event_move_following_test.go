@@ -66,14 +66,25 @@ func followingMoveHarness(t *testing.T, fault string) (*harness, *[]followingWri
 					return
 				}
 			}
-			if resource == followingDestination && (fault == "destination stored modified" || fault == "destination edited after creation") {
+			if resource == followingDestination && (fault == "destination stored modified" || fault == "destination edited after creation" ||
+				fault == "destination zone renamed" || fault == "destination zone rules changed") {
 				// A server that stores a modified copy must not return an
 				// ETag for it (RFC 4791 §5.3.4).
 				body, err := io.ReadAll(r.Body)
 				if err != nil {
 					t.Error(err)
 				}
-				body = bytes.Replace(body, []byte("BEGIN:VEVENT\r\n"), []byte("BEGIN:VEVENT\r\nX-SERVER-STAMP:1\r\n"), 1)
+				switch fault {
+				case "destination zone renamed":
+					// Lagos keeps one hour ahead of UTC all year; Berlin is an
+					// hour ahead only until its clocks go forward.
+					body = bytes.ReplaceAll(body, []byte("TZID=Europe/Berlin"), []byte("TZID=Africa/Lagos"))
+				case "destination zone rules changed":
+					// Berlin's offset as now, but summer time from April.
+					body = bytes.Replace(body, []byte("BEGIN:VEVENT\r\n"), []byte(berlinFromApril+"BEGIN:VEVENT\r\n"), 1)
+				default:
+					body = bytes.Replace(body, []byte("BEGIN:VEVENT\r\n"), []byte("BEGIN:VEVENT\r\nX-SERVER-STAMP:1\r\n"), 1)
+				}
 				r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
 				recorded := httptest.NewRecorder()
 				next.ServeHTTP(recorded, r)
@@ -302,6 +313,50 @@ func TestMoveFollowingKeepsACopyChangedElsewhere(t *testing.T) {
 	}
 	if len(*writes) != 1 {
 		t.Fatalf("writes = %+v, want only the creation", *writes)
+	}
+}
+
+const berlinFromApril = "BEGIN:VTIMEZONE\r\nTZID:Europe/Berlin\r\n" +
+	"BEGIN:STANDARD\r\nDTSTART:19701025T030000\r\nTZOFFSETFROM:+0200\r\nTZOFFSETTO:+0100\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nEND:STANDARD\r\n" +
+	"BEGIN:DAYLIGHT\r\nDTSTART:19700405T020000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\nRRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU\r\nEND:DAYLIGHT\r\n" +
+	"END:VTIMEZONE\r\n"
+
+// A server can store the copy with another time zone that agrees with the
+// original today but not after the clocks next change. The later occurrences
+// would then move, so the split keeps both objects and shortens nothing.
+func TestMoveFollowingKeepsACopyWhoseOccurrencesMove(t *testing.T) {
+	for _, fault := range []string{"destination zone renamed", "destination zone rules changed"} {
+		t.Run(fault, func(t *testing.T) {
+			h, writes, _ := followingMoveHarness(t, fault)
+			// Weekly on Sundays at 09:00 in winter time, until after
+			// Berlin's clocks go forward on 28 March 2027.
+			version := h.dav.save(followingSource, parseICS(t, `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//phone//EN
+BEGIN:VEVENT
+UID:following
+SUMMARY:Workshop
+DTSTAMP:20260901T000000Z
+DTSTART;TZID=Europe/Berlin:20261025T090000
+DTEND;TZID=Europe/Berlin:20261025T100000
+RRULE:FREQ=WEEKLY;COUNT=30;BYDAY=SU
+END:VEVENT
+END:VCALENDAR
+`))
+			r := h.do(http.MethodPost, eventMovePath(followingSource), map[string]string{
+				"calendarPath": testMeetings, "etag": version, "recurrenceId": "2026-11-01T08:00:00Z",
+			})
+			if got := h.dav.get(t, followingSource); got.ETag != version {
+				t.Fatalf("the source was shortened against a copy whose later occurrences move (%d %s)", r.status, r.body)
+			}
+			h.expect(r, http.StatusConflict)
+			if !bytes.Contains(r.body, []byte("calendar_split_copy_changed")) {
+				t.Fatalf("answered %s", r.body)
+			}
+			if _, err := h.dav.GetCalendarObject(t.Context(), followingDestination, nil); err != nil || len(*writes) != 1 {
+				t.Fatalf("the copy should stay as the only write: %v, %+v", err, *writes)
+			}
+		})
 	}
 }
 
