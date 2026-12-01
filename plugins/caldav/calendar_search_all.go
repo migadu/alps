@@ -60,7 +60,7 @@ func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Co
 		if override.thisAndFuture {
 			ranges = append(ranges, override)
 			if !override.cancelled {
-				earliestShift = min(earliestShift, override.start.Sub(override.slot))
+				earliestShift = min(earliestShift, override.shift.exact-shiftLeeway)
 				ruleMatches = ruleMatches || match(override.item)
 			}
 		}
