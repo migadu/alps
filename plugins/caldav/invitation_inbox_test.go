@@ -3,6 +3,7 @@ package alpscaldav
 import (
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -248,6 +249,82 @@ func TestInvitationInboxLooksForNoCopyOfWhatHasEnded(t *testing.T) {
 	h.deliver("grace@example.org", "past-cancel", withMethod(strings.ReplaceAll(past, "review@example.org", "gone@example.org"), "CANCEL"))
 	if cost := read(); cost != empty {
 		t.Fatalf("listing what has ended took %d DAV requests, an empty inbox %d", cost, empty)
+	}
+}
+
+// limitListings stands in front of a server that limits how many objects a
+// query may return (RFC 4791 §7.8): a calendar-query that matches no text,
+// such as a listing of a calendar's UIDs, is refused outright, or answered
+// with nothing but a 507 that says the results were cut short.
+func limitListings(truncate bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == "REPORT" {
+				data, _ := io.ReadAll(r.Body)
+				if strings.Contains(string(data), "calendar-query") && !strings.Contains(string(data), "text-match") {
+					w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+					if truncate {
+						w.WriteHeader(http.StatusMultiStatus)
+						fmt.Fprintf(w, `<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>%s</D:href><D:status>HTTP/1.1 507 Insufficient Storage</D:status><D:error><D:number-of-matches-within-limits/></D:error></D:response></D:multistatus>`, r.URL.Path)
+					} else {
+						w.WriteHeader(http.StatusForbidden)
+						io.WriteString(w, `<?xml version="1.0" encoding="utf-8"?><D:error xmlns:D="DAV:"><D:number-of-matches-within-limits/></D:error>`)
+					}
+					return
+				}
+				r.Body = io.NopCloser(strings.NewReader(string(data)))
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// A server that limits its listings still has each invitation's copy found:
+// every invitation is listed, with the state its copy gives it.
+func TestInvitationInboxListsEveryInvitationWhenTheServerLimitsListings(t *testing.T) {
+	for _, truncate := range []bool{false, true} {
+		t.Run(fmt.Sprintf("truncate=%v", truncate), func(t *testing.T) {
+			h := startHarness(t, harnessOptions{wrap: limitListings(truncate)})
+			for i := range 2 {
+				h.dav.calendars = append(h.dav.calendars, caldav.Calendar{Path: fmt.Sprintf("%scal%d/", testHome, i), Name: fmt.Sprint(i), SupportedComponentSet: []string{"VEVENT"}})
+			}
+			invite := func(i int) string {
+				return strings.NewReplacer("UID:review@example.org", fmt.Sprintf("UID:review-%d@example.org", i), "Compiler review", fmt.Sprintf("Review %d", i)).Replace(request)
+			}
+			store := func(p, ics string) {
+				cal, err := ical.NewDecoder(strings.NewReader(ics)).Decode()
+				if err != nil {
+					t.Fatal(err)
+				}
+				h.dav.save(p, itip.Stored(cal))
+			}
+			// Request 1 is answered in the second calendar, request 4 waits
+			// there for an answer, and meeting 6, filed in the first one, is
+			// cancelled.
+			store(testHome+"cal1/answered.ics", strings.Replace(invite(1), "PARTSTAT=NEEDS-ACTION", "PARTSTAT=ACCEPTED", 1))
+			store(testHome+"cal1/pending.ics", invite(4))
+			store(testHome+"cal0/cancelled.ics", invite(6))
+			for i := range 6 {
+				h.deliver("grace@example.org", fmt.Sprintf("review-%d", i), invite(i))
+			}
+			h.deliver("grace@example.org", "cancel-6", withMethod(strings.Replace(invite(6), "SEQUENCE:0", "SEQUENCE:1", 1), "CANCEL"))
+
+			got := map[string]string{}
+			for _, row := range readInvitationInbox(t, h).Items {
+				got[row.Summary] = fmt.Sprintf("%s canRespond=%v", row.Method, row.CanRespond)
+			}
+			want := map[string]string{
+				"Review 0": "request canRespond=true",
+				"Review 2": "request canRespond=true",
+				"Review 3": "request canRespond=true",
+				"Review 4": "request canRespond=true",
+				"Review 5": "request canRespond=true",
+				"Review 6": "cancel canRespond=false",
+			}
+			if !maps.Equal(got, want) {
+				t.Fatalf("listed %v, want %v", got, want)
+			}
+		})
 	}
 }
 
