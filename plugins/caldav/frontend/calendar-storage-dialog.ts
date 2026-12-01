@@ -2,7 +2,9 @@ import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { modalButtonStyles, type UIModal } from '../../../frontend/src/components/ui-modal';
+import type { AlpsButton } from '../../../frontend/src/components/alps-button';
+import '../../../frontend/src/components/alps-button';
+import type { UIModal } from '../../../frontend/src/components/ui-modal';
 import '../../../frontend/src/components/ui-modal';
 import { formatSize } from '../../../frontend/src/utils/ui';
 import { motionStyles } from '../../../frontend/src/utils/motion';
@@ -23,7 +25,7 @@ export class CalendarStorageDialog extends LitElement {
     private loadedPath?: string;
     private closing = false;
 
-    static styles = [motionStyles, modalButtonStyles, css`
+    static styles = [motionStyles, css`
         .storage-content {
             max-block-size: min(60vh, 480px);
             overflow-y: auto;
@@ -126,6 +128,14 @@ export class CalendarStorageDialog extends LitElement {
         this.read?.abort();
         this.read = undefined;
         super.disconnectedCallback();
+    }
+
+    async firstUpdated() {
+        const modal = this.renderRoot.querySelector<UIModal>('ui-modal');
+        const button = this.renderRoot.querySelector<AlpsButton>('alps-button[slot="actions"]');
+        await Promise.all([modal?.updateComplete, button?.updateComplete]);
+        if (!this.isConnected || this.closing) return;
+        button?.shadowRoot?.querySelector('button')?.focus();
     }
 
     // Before rendering, so the first render for another calendar already shows
@@ -236,8 +246,8 @@ export class CalendarStorageDialog extends LitElement {
                         </div>
                     ` : nothing}
                 </div>
-                <button type="button" class="btn-cancel" slot="actions" autofocus
-                    @click=${this.close}>${this.t('general.close')}</button>
+                <alps-button slot="actions" variant="normal"
+                    @click=${this.close}>${this.t('general.close')}</alps-button>
             </ui-modal>
         `;
     }
