@@ -66,7 +66,7 @@ func followingMoveHarness(t *testing.T, fault string) (*harness, *[]followingWri
 					return
 				}
 			}
-			if resource == followingDestination && fault == "destination stored modified" {
+			if resource == followingDestination && (fault == "destination stored modified" || fault == "destination edited after creation") {
 				// A server that stores a modified copy must not return an
 				// ETag for it (RFC 4791 §5.3.4).
 				body, err := io.ReadAll(r.Body)
@@ -77,6 +77,14 @@ func followingMoveHarness(t *testing.T, fault string) (*harness, *[]followingWri
 				r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
 				recorded := httptest.NewRecorder()
 				next.ServeHTTP(recorded, r)
+				if fault == "destination edited after creation" {
+					// Another client edits the new copy before ALPS reads it.
+					edited := h.dav.get(t, resource).Data
+					master := itip.Master(edited)
+					master.Props.SetText(ical.PropSummary, "Edited on a phone")
+					master.Props.SetDateTime(ical.PropDateTimeStamp, time.Date(2026, 9, 14, 12, 5, 0, 0, time.UTC))
+					h.dav.save(resource, edited)
+				}
 				w.WriteHeader(recorded.Code)
 				return
 			}
@@ -252,27 +260,48 @@ func TestMoveFollowingRestoresSourceWhenDestinationDisappears(t *testing.T) {
 	}
 }
 
-// A split that cannot confirm the copy it created leaves no copy behind: the
-// later occurrences stay only in the source, and the move can be tried again.
-func TestMoveFollowingRemovesACopyItCannotConfirm(t *testing.T) {
+// A server may store a normalised copy and withhold its ETag. A copy that
+// still holds every occurrence and the revision the split wrote is its own,
+// so the split completes: the source keeps only the earlier occurrences.
+func TestMoveFollowingConfirmsANormalisedCopyByItsContents(t *testing.T) {
 	h, writes, version := followingMoveHarness(t, "destination stored modified")
-	for attempt := 1; attempt <= 2; attempt++ {
-		r := requestFollowingMove(h, version)
-		if _, err := h.dav.GetCalendarObject(t.Context(), followingDestination, nil); !notFound(err) {
-			t.Fatalf("attempt %d left the later occurrences in both calendars (%d %s)", attempt, r.status, r.body)
-		}
-		h.expect(r, http.StatusConflict)
-		if !bytes.Contains(r.body, []byte("calendar_move_unconfirmed")) {
-			t.Fatalf("attempt %d answered %s", attempt, r.body)
-		}
-		if got := h.dav.get(t, followingSource); got.ETag != version {
-			t.Fatalf("attempt %d changed the source", attempt)
-		}
+	h.expect(requestFollowingMove(h, version), http.StatusOK)
+	wantWrites := []followingWrite{
+		{http.MethodPut, followingDestination, "", "*"},
+		{http.MethodPut, followingSource, `"` + version + `"`, ""},
 	}
-	for i, write := range *writes {
-		if write.method == http.MethodDelete && (write.resource != followingDestination || write.ifMatch == "") {
-			t.Fatalf("write %d removed the copy without its version: %+v", i, *writes)
-		}
+	if !reflect.DeepEqual(*writes, wantWrites) {
+		t.Fatalf("writes = %+v, want %+v", *writes, wantWrites)
+	}
+	source, destination := itip.Master(h.dav.get(t, followingSource).Data), itip.Master(h.dav.get(t, followingDestination).Data)
+	if valueIn(source, ical.PropRecurrenceRule) != "FREQ=WEEKLY;BYDAY=SU;COUNT=1" {
+		t.Fatalf("the source still holds the later occurrences: %+v", source.Props)
+	}
+	if valueIn(destination, ical.PropRecurrenceRule) != "FREQ=WEEKLY;COUNT=6;BYDAY=SU" || valueIn(destination, "X-SERVER-STAMP") != "1" {
+		t.Fatalf("the destination is not the server's copy of the later occurrences: %+v", destination.Props)
+	}
+}
+
+// A copy another client changed before the split could read it back is not
+// the split's to complete or remove. Both objects stay for the user.
+func TestMoveFollowingKeepsACopyChangedElsewhere(t *testing.T) {
+	h, writes, version := followingMoveHarness(t, "destination edited after creation")
+	r := requestFollowingMove(h, version)
+	if _, err := h.dav.GetCalendarObject(t.Context(), followingDestination, nil); err != nil {
+		t.Fatalf("the copy changed elsewhere was removed (%d %s): %v", r.status, r.body, err)
+	}
+	if valueIn(itip.Master(h.dav.get(t, followingDestination).Data), ical.PropSummary) != "Edited on a phone" {
+		t.Fatal("the change made elsewhere was lost")
+	}
+	h.expect(r, http.StatusConflict)
+	if !bytes.Contains(r.body, []byte("calendar_split_copy_changed")) {
+		t.Fatalf("answered %s", r.body)
+	}
+	if got := h.dav.get(t, followingSource); got.ETag != version {
+		t.Fatal("the source was shortened against a copy it could not confirm")
+	}
+	if len(*writes) != 1 {
+		t.Fatalf("writes = %+v, want only the creation", *writes)
 	}
 }
 

@@ -235,6 +235,48 @@ describe('the event editor', () => {
     expect(toasts.map(t => t.detail.message)).toEqual(['calendar.saveEventFailed']);
     expect(conflicts).toHaveLength(0);
   });
+
+  it('says when the new event of a split was changed elsewhere, and has the page re-read', async () => {
+    vi.spyOn(calendarService, 'updateEvent').mockRejectedValue(new HttpStatusError(409, 'calendar_split_copy_changed'));
+    const el = await editor();
+    const toasts = record<CustomEvent>(window, 'show-toast');
+    const conflicts = record(el, 'conflict');
+
+    await el.handleSave();
+
+    expect(toasts.map(t => t.detail.message)).toEqual(['calendar.splitCopyChanged']);
+    expect(conflicts).toHaveLength(1);
+  });
+});
+
+describe('a split whose new event was changed elsewhere', () => {
+  const refusal = 'calendar_split_copy_changed';
+  const occurrence = {
+    uid: 'workshop', summary: 'Workshop', path: '/cal/work/workshop.ics', calendarPath: '/cal/work/',
+    start: '2026-10-25T08:00:00Z', end: '2026-10-25T09:00:00Z', etag: 'v4',
+    recurrenceId: '2026-10-25T08:00:00Z', canMove: true, canMoveFollowing: true,
+  };
+
+  it('keeps the reason the server gives for a move and for a repeat change', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: refusal }, { status: 409 })));
+    await expect(calendarService.moveEvent(occurrence.path, '/cal/home/', 'v4', occurrence.recurrenceId))
+      .rejects.toMatchObject({ status: 409, message: refusal });
+    await expect(calendarService.updateEvent(occurrence.path, { ...occurrence, following: true, replaceRepeat: true }))
+      .rejects.toMatchObject({ status: 409, message: refusal });
+  });
+
+  it('says so in the move dialog', async () => {
+    vi.spyOn(calendarService, 'moveEvent').mockRejectedValue(new HttpStatusError(409, refusal));
+    const page = document.createElement('calendar-page') as Page;
+    page.calendars = [{ name: 'Work', description: '', path: '/cal/work/' }, { name: 'Home', description: '', path: '/cal/home/' }];
+    page.eventToMove = occurrence;
+    page.moveCalendarPath = '/cal/home/';
+    page.moveScope = 'following';
+
+    await page.moveEvent();
+
+    expect(page.moveError).toBe('calendar.splitCopyChanged');
+  });
 });
 
 describe('the contact form', () => {
