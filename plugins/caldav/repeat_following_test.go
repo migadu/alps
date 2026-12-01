@@ -264,3 +264,68 @@ END:VCALENDAR
 		t.Fatalf("shifted RDATE cutoff left unexpected dates: %v", starts)
 	}
 }
+
+// An excluded date names a deleted occurrence by its original start. A new
+// repeat pattern from a different time no longer generates that start, so
+// the deleted occurrence would return at the new time.
+func TestChangeFollowingRepeatKeepsDeletedOccurrencesDeleted(t *testing.T) {
+	const source = testCalendar + "standup.ics"
+	for _, change := range []struct {
+		name, recurrenceID, start, end string
+		refused                        bool
+	}{
+		{"new time from the first occurrence", "2026-09-21T07:00:00Z", "2026-09-21T08:00:00Z", "2026-09-21T08:15:00Z", true},
+		{"new time from a later occurrence", "2026-09-22T07:00:00Z", "2026-09-22T08:00:00Z", "2026-09-22T08:15:00Z", true},
+		{"same time from a later occurrence", "2026-09-22T07:00:00Z", "2026-09-22T07:00:00Z", "2026-09-22T07:15:00Z", false},
+	} {
+		t.Run(change.name, func(t *testing.T) {
+			h := startHarness(t, harnessOptions{})
+			h.dav.returnWholeObjects = true
+			version := h.dav.save(source, parseICS(t, `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//phone//EN
+BEGIN:VEVENT
+UID:standup
+SUMMARY:Standup
+DTSTAMP:20260901T000000Z
+DTSTART;TZID=Europe/Berlin:20260921T090000
+DTEND;TZID=Europe/Berlin:20260921T091500
+RRULE:FREQ=DAILY;COUNT=10
+EXDATE;TZID=Europe/Berlin:20260923T090000
+END:VEVENT
+END:VCALENDAR
+`))
+			r := h.do(http.MethodPost, "/calendar/events/"+pathParam(source)+"/edit", map[string]any{
+				"summary": "Standup", "start": change.start, "end": change.end,
+				"calendarPath": testCalendar, "etag": version, "recurrenceId": change.recurrenceID,
+				"following": true, "replaceRepeat": true,
+				"repeatDraft": repeatRule{Frequency: "DAILY", Interval: 1, Count: 5},
+			})
+
+			objects, err := h.dav.ListCalendarObjects(t.Context(), testCalendar, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			from := time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC)
+			for _, object := range objects {
+				items, err := occurrences(t.Context(), object.Data, itip.Master(object.Data), from, from.AddDate(0, 0, 14))
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, occurrence := range items {
+					if occurrence.start.Format(time.DateOnly) == "2026-09-23" {
+						t.Errorf("the deleted occurrence of 23 September came back at %s", occurrence.start.Format(time.RFC3339))
+					}
+				}
+			}
+			if !change.refused {
+				h.expect(r, http.StatusOK)
+				return
+			}
+			h.expect(r, http.StatusConflict)
+			if len(objects) != 1 || h.dav.get(t, source).ETag != version {
+				t.Fatalf("a refused change left %d objects or changed the series", len(objects))
+			}
+		})
+	}
+}

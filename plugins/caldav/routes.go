@@ -662,10 +662,15 @@ func checkSeriesAnchor(cal *ical.Calendar, event *ical.Event, start, end time.Ti
 	// guests can change: its excluded dates reach them unchanged.
 	newGuests := req.edits("attendees") && len(req.Attendees) != 0 && personalSeries(cal) != nil
 	if changedTime || changedRule || newGuests {
-		return alps.NewHTTPError(http.StatusConflict, "the series has individual occurrences whose times or guests would change")
+		return errSeriesExceptions
 	}
 	return nil
 }
+
+// errSeriesExceptions refuses a change to a series' times, rule or guests
+// that its exceptions, which name occurrences by their original start,
+// would no longer follow.
+var errSeriesExceptions = alps.NewHTTPError(http.StatusConflict, "the series has individual occurrences whose times or guests would change")
 
 func sameRecurringTimes(cal *ical.Calendar, event *ical.Event, start, end time.Time, req eventRequest) bool {
 	original := event.Props.Get(ical.PropRecurrenceRule)
