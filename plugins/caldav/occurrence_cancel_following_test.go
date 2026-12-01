@@ -599,3 +599,51 @@ func TestApplyingAnAllDayOccurrenceUpdateInUTCChangesItsLocalDay(t *testing.T) {
 		t.Fatalf("the 23rd is not stored on its own as a date: %+v", items)
 	}
 }
+
+// Updates named in UTC from Berlin, 20260922T220000Z for the 23rd, keep the
+// copy's DATE name of that day, and a change from that day on still takes
+// the series' answer rather than the one given for that day alone.
+func TestUpdatesNamedInUTCKeepTheDayAndTheRangeAnswer(t *testing.T) {
+	t.Run("one occurrence, then the same day as a date", func(t *testing.T) {
+		h := newHarness(t)
+		h.dav.returnWholeObjects = true
+		path := testCalendar + "offsite-23rd.ics"
+		h.dav.save(path, parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+
+			offsiteDay(1, ";VALUE=DATE:20260923", "Offsite", "ACCEPTED")+"END:VCALENDAR\n"))
+		for i, form := range []string{":20260922T220000Z", ";VALUE=DATE:20260923"} {
+			summary := fmt.Sprintf("Offsite in room %d", i+4)
+			uid := h.deliver("grace@example.org", summary, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:REQUEST\n"+
+				offsiteDay(i+2, form, summary, "NEEDS-ACTION")+"END:VCALENDAR\n")
+			h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+			item := h.dav.get(t, path).Data.Events()[0].Component
+			if id := item.Props.Get(ical.PropRecurrenceID); valueIn(item, ical.PropSummary) != summary ||
+				id.Value != "20260923" || id.Params.Get(ical.ParamValue) != string(ical.ValueDate) {
+				t.Fatalf("update %d, named %q, stored %+v", i+1, form, item.Props)
+			}
+		}
+	})
+	t.Run("a change from that day on", func(t *testing.T) {
+		h := newHarness(t)
+		h.dav.returnWholeObjects = true
+		path := testCalendar + "offsite.ics"
+		series := strings.NewReplacer("RECURRENCE-ID;VALUE=DATE:20260923\n", "", "DTSTART;VALUE=DATE:20260923\nDTEND;VALUE=DATE:20260924",
+			"DTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917\nRRULE:FREQ=WEEKLY;COUNT=3").
+			Replace(offsiteDay(1, ";VALUE=DATE:20260923", "Offsite", "ACCEPTED"))
+		tentative := strings.Replace(offsiteDay(1, ";VALUE=DATE:20260923", "Offsite", "TENTATIVE"),
+			"END:VEVENT", "BEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:Bring the slides\nTRIGGER:-PT1H\nEND:VALARM\nEND:VEVENT", 1)
+		h.dav.save(path, parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+series+tentative+"END:VCALENDAR\n"))
+		uid := h.deliver("grace@example.org", "Offsite moves from the 23rd on", "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:REQUEST\n"+
+			offsiteDay(2, ";RANGE=THISANDFUTURE:20260922T220000Z", "Offsite at the new venue", "NEEDS-ACTION")+"END:VCALENDAR\n")
+		h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+		items := h.dav.get(t, path).Data.Events()
+		if len(items) != 2 {
+			t.Fatalf("stored %+v, want the series and its change from the 23rd on", items)
+		}
+		changed := items[1].Component
+		id := changed.Props.Get(ical.PropRecurrenceID)
+		if id.Value != "20260923" || id.Params.Get(ical.ParamRange) == "" ||
+			itip.PartyOf(itip.Attendee(changed, "ada@example.com")).Status != itip.Accepted || len(changed.Children) != 0 {
+			t.Fatalf("the change from the 23rd on is %+v with %d reminders", changed.Props, len(changed.Children))
+		}
+	})
+}
