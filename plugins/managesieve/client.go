@@ -20,22 +20,16 @@ const (
 	sieveCommandTimeout  = 15 * time.Second
 	sieveDownloadTimeout = 30 * time.Second
 
-	// Unless told otherwise, go-managesieve reads at most 63 capability lines
-	// in a greeting and lists at most 1024 scripts, and fails the command on
-	// more. ALPS read any number before, so a server or an account past those
-	// had its filters read until then. These keep a bound, far above both.
-	sieveMaxCapabilityLines = 1024
-	sieveMaxScripts         = 1 << 16
-
 	// What ALPS reads from the server in all: until it has signed in (the
 	// greeting, the TLS handshake and the capabilities after it, the answer
 	// to AUTHENTICATE), and then in the rest of the request. go-managesieve
-	// bounds each line, each string, and the number of scripts and of
-	// capability lines, but not an answer as a whole, and a line may take
-	// 2 MiB here: a listing or a greeting within those bounds could run to
-	// gigabytes. Go's TLS client takes a certificate message of up to 256 KiB;
-	// a request after sign-in reads a script listing and a few scripts of up
-	// to maxScriptBytes, each twice that when the server sends it quoted.
+	// bounds each line, each string, and the number of scripts (1024) and of
+	// capability lines (64, with the OK), but not an answer as a whole, and a
+	// line may take 2 MiB here: within those bounds a listing could run past
+	// a gigabyte, and a greeting past 100 MiB. Go's TLS client takes a
+	// certificate message of up to 256 KiB; a request after sign-in reads a
+	// script listing and a few scripts of up to maxScriptBytes, each twice
+	// that when the server sends it quoted.
 	sieveSignInBytes  = 512 << 10
 	sieveRequestBytes = 16 << 20
 
@@ -116,10 +110,8 @@ func (p *plugin) signIn(ctx *alps.Context) (*managesieveclient.Client, error) {
 	}
 	requestCtx := ctx.Request.Context()
 	opts := managesieveclient.Options{
-		MaxStringSize:      maxScriptBytes,
-		MaxLineLength:      2*maxScriptBytes + 2, // Two wire bytes per escaped script byte, plus quotes.
-		MaxCapabilityLines: sieveMaxCapabilityLines,
-		MaxScripts:         sieveMaxScripts,
+		MaxStringSize: maxScriptBytes,
+		MaxLineLength: 2*maxScriptBytes + 2, // Two wire bytes per escaped script byte, plus quotes.
 	}
 	if ctx.Server.Options.Debug {
 		opts.Debug = debuglog.NewWriter(ctx.Server.Logger().Slog(), "managesieve")

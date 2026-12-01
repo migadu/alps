@@ -48,9 +48,24 @@ func (a *sieveAccount) signedOut(t *testing.T) {
 	}
 }
 
-// An account can hold more scripts than go-managesieve lists unless told
-// otherwise, 1024. Its filters are read and saved all the same.
-func TestTheFiltersOfAnAccountWithManyScripts(t *testing.T) {
+// refusedAndClosed reads the filters, which the server answers past what
+// ALPS takes, and checks that the route says so and that ALPS closed every
+// connection it opened.
+func refusedAndClosed(t *testing.T, account *sieveAccount, client *http.Client, url string) {
+	t.Helper()
+	if status := filtersStatus(t, client, url); status != http.StatusInternalServerError {
+		t.Errorf("reading the filters answered %d, want %d", status, http.StatusInternalServerError)
+	}
+	eventually(t, "every connection closed", func() bool {
+		account.mu.Lock()
+		defer account.mu.Unlock()
+		return account.sessions > 0 && account.hungUp == account.sessions
+	})
+}
+
+// A listing is read up to go-managesieve's count of scripts, 1024. An
+// account past it is refused, and the connection closed.
+func TestAListingPastTheScriptCountIsRefused(t *testing.T) {
 	account := &sieveAccount{active: defaultScriptName}
 	for i := range 1500 {
 		account.store(fmt.Sprintf("kept-%d", i), "keep;\n")
@@ -58,18 +73,12 @@ func TestTheFiltersOfAnAccountWithManyScripts(t *testing.T) {
 	account.store(defaultScriptName, invoiceRule)
 	client, url := signedIn(t, account.listen(t))
 
-	if got := readFilters(t, client, url); got != invoiceRule {
-		t.Errorf("the filters read %q, want %q", got, invoiceRule)
-	}
-	saveFilters(t, client, url, receiptRule)
-	if scripts, active := account.held(); active != defaultScriptName || scripts[active] != receiptRule {
-		t.Errorf("%q is active, holding %q; want %s, holding the rules saved", active, scripts[active], defaultScriptName)
-	}
+	refusedAndClosed(t, account, client, url)
 }
 
-// A server can greet with more capability lines than go-managesieve reads
-// unless told otherwise, 63. Its filters are read all the same.
-func TestTheFiltersOnAServerWithManyCapabilities(t *testing.T) {
+// A greeting is read up to go-managesieve's count of capability lines, 64
+// with the OK. A server past it is refused, and the connection closed.
+func TestAGreetingPastTheCapabilityCountIsRefused(t *testing.T) {
 	account := &sieveAccount{active: defaultScriptName}
 	for i := range 100 {
 		account.capabilities = append(account.capabilities, fmt.Sprintf("\"X-EXTENSION-%d\" \"on\"", i))
@@ -77,9 +86,7 @@ func TestTheFiltersOnAServerWithManyCapabilities(t *testing.T) {
 	account.store(defaultScriptName, invoiceRule)
 	client, url := signedIn(t, account.listen(t))
 
-	if got := readFilters(t, client, url); got != invoiceRule {
-		t.Errorf("the filters read %q, want %q", got, invoiceRule)
-	}
+	refusedAndClosed(t, account, client, url)
 }
 
 // ALPS ends each session with LOGOUT before it closes the connection (RFC
@@ -159,16 +166,14 @@ func TestAnOversizedScriptListingIsNotReadToTheEnd(t *testing.T) {
 // are within bounds.
 func TestAnOversizedGreetingIsRefused(t *testing.T) {
 	account := &sieveAccount{active: defaultScriptName}
-	value := strings.Repeat("x", 8<<10)
-	for i := range 1000 { // 8 MiB
+	value := strings.Repeat("x", 64<<10)
+	for i := range 50 { // 3.2 MiB in 55 lines
 		account.capabilities = append(account.capabilities, fmt.Sprintf("\"X-EXTENSION-%d\" %q", i, value))
 	}
 	account.store(defaultScriptName, invoiceRule)
 	client, url := signedIn(t, account.listen(t))
 
-	if status := filtersStatus(t, client, url); status != http.StatusInternalServerError {
-		t.Errorf("reading the filters after an 8 MiB greeting answered %d, want %d", status, http.StatusInternalServerError)
-	}
+	refusedAndClosed(t, account, client, url)
 }
 
 // The bound leaves room for the largest script ALPS reads, sent as a quoted
