@@ -42,6 +42,7 @@ it('shows pending calendar shares and opens the new collection after acceptance'
   expect(accept).toBeDefined();
   (accept as HTMLElement).click();
   await waitFor(() => page.shadowRoot!.activeElement?.getAttribute('aria-label') === 'Project', 'the accepted calendar to open');
+  expect(new URLSearchParams(window.location.hash.split('?')[1]).get('cal')).toBe(calendarPath);
   expect(page.shadowRoot!.querySelector('.share-invitations')).toBeNull();
   expect(calendars).toHaveBeenCalledTimes(2);
 });

@@ -238,6 +238,8 @@ export class CalendarPage extends LitElement {
     @state() private shareInvitations: CalendarShareInvitation[] = [];
     @state() private respondingToShare = false;
     private shareInvitationsRead?: AbortController;
+    private linkedCalendar?: string;
+    private pendingCalendarFocus?: { path: string; show: boolean };
     @state() private promptOpen = false;
     @state() private jumpDateFields?: PromptField[];
     @state() private promptFields: PromptField[] = [];
@@ -736,7 +738,8 @@ export class CalendarPage extends LitElement {
             this.currentDate = selected.date(new Date());
             this.initialBrowserDate = false;
             if (!isSettingsHash(window.location.hash)) {
-                history.replaceState(history.state, '', this.hashFor(this.viewMode, this.currentDate, this.searchQuery));
+                const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope, this.linkedCalendar);
+                history.replaceState(history.state, '', this.eventLink ? eventLinkHash(base, this.eventLink) : base);
             }
         }
         void this.fetchData();
@@ -776,7 +779,8 @@ export class CalendarPage extends LitElement {
                 if (this.viewMode !== preferred) {
                     this.viewMode = preferred;
                     if (!isSettingsHash(window.location.hash)) {
-                        history.replaceState(history.state, '', this.hashFor(this.viewMode, this.currentDate, this.searchQuery));
+                        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope, this.linkedCalendar);
+                        history.replaceState(history.state, '', this.eventLink ? eventLinkHash(base, this.eventLink) : base);
                     }
                     defaultViewApplied = true;
                 }
@@ -926,6 +930,12 @@ export class CalendarPage extends LitElement {
         }
         
         const params = new URLSearchParams(queryStr);
+        const linkedCalendar = params.get('cal') || undefined;
+        if (this.linkedCalendar !== linkedCalendar) {
+            this.linkedCalendar = linkedCalendar;
+            this.pendingCalendarFocus = linkedCalendar ? { path: linkedCalendar, show: false } : undefined;
+            changed = true;
+        }
         const query = params.get('q') ?? '';
         const picked = { from: params.get('from') ?? '', to: params.get('to') ?? '' };
         const scope = query && params.get('scope') === 'all' ? 'all'
@@ -950,7 +960,7 @@ export class CalendarPage extends LitElement {
         // leave the calendar. `replaceState` fires no `hashchange`, so the
         // caller fetches on `changed` as the event would have.
         if (!isSettingsHash(window.location.hash) && (pathStr === '/calendar' || pathStr === '/calendar/')) {
-            const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope);
+            const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope, linkedCalendar);
             history.replaceState(history.state, '', eventLink ? eventLinkHash(base, eventLink) : base);
         }
 
@@ -993,7 +1003,7 @@ export class CalendarPage extends LitElement {
 
     /** The address of a view: its mode, the date as that mode spells it, and
      * the search. */
-    private hashFor(mode: ViewMode, date: Date, query: string = '', scope?: SearchScope): string {
+    private hashFor(mode: ViewMode, date: Date, query: string = '', scope?: SearchScope, calendarPath?: string): string {
         const day = localDateKey(date);
         const period = mode === 'year' ? day.slice(0, -6) : mode === 'month' ? day.slice(0, -3) : day;
         let hash = `#/calendar/${mode}/${period}`;
@@ -1003,6 +1013,7 @@ export class CalendarPage extends LitElement {
             if (scope === 'all') hash += '&scope=all';
             else if (scope) hash += `&from=${scope.from}&to=${scope.to}`;
         }
+        if (calendarPath) hash += `${query ? '&' : '?'}cal=${encodeURIComponent(calendarPath)}`;
         return hash;
     }
 
@@ -1136,6 +1147,11 @@ export class CalendarPage extends LitElement {
             if (!this.settingsStore || this.settingsStore.recordRead) {
                 const kept = [...this.hiddenCalendarPaths].filter(path => this.listedCalendarPaths.has(path));
                 if (kept.length < this.hiddenCalendarPaths.size) this.saveHiddenCalendars(kept);
+            }
+            const target = this.pendingCalendarFocus;
+            if (target) {
+                await this.focusCalendar(target, seq);
+                if (seq === this.fetchSeq && this.pendingCalendarFocus === target) this.pendingCalendarFocus = undefined;
             }
         } catch (e) {
             if (isCalDAVNotConfigured(e)) {
@@ -1821,8 +1837,13 @@ export class CalendarPage extends LitElement {
         try {
             const { calendarPath } = await calendarService.respondToShare(invite.path, action);
             this.shareInvitations = this.shareInvitations.filter(item => item.path !== invite.path);
+            if (calendarPath && this.isConnected && !isSettingsHash(window.location.hash)) {
+                this.linkedCalendar = calendarPath;
+                this.pendingCalendarFocus = { path: calendarPath, show: true };
+                const hash = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope, calendarPath);
+                history.replaceState(history.state, '', hash);
+            }
             await this.fetchData();
-            if (calendarPath && this.isConnected) await this.openSharedCalendar(calendarPath);
         } catch (error) {
             if (!this.isConnected) return;
             if (!isGone(error)) this.reportFailure('calendar.shareReplyFailed');
@@ -1832,14 +1853,15 @@ export class CalendarPage extends LitElement {
         }
     }
 
-    private async openSharedCalendar(path: string) {
+    private async focusCalendar({ path, show }: { path: string; show: boolean }, seq: number) {
         const comparable = path.replace(/\/+$/, '');
         const calendar = this.calendars.find(item => item.path.replace(/\/+$/, '') === comparable);
         if (!calendar) return;
-        if (this.hiddenCalendarPaths.has(calendar.path)) this.toggleCalendar(calendar.path);
+        if (show && this.hiddenCalendarPaths.has(calendar.path)) this.toggleCalendar(calendar.path);
         this.sidebarCollapsed = false;
         if (this.isMobile) this.mobileSidebarOpen = true;
         await this.updateComplete;
+        if (seq !== this.fetchSeq) return;
         const rows = this.renderRoot.querySelectorAll<HTMLElement>('.calendar-control[data-calendar-path]');
         Array.from(rows).find(row => row.dataset.calendarPath === calendar.path)?.focus();
     }
