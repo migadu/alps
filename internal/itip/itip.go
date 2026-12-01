@@ -769,20 +769,25 @@ func HoldsReply(stored, reply *ical.Calendar) bool {
 func replyTargets(stored *ical.Calendar) func(reply *ical.Calendar, item *ical.Component) (*ical.Component, bool) {
 	// A guest's app can name an occurrence of an all-day series with a time.
 	// The series names it by its day.
-	key := recurrenceKey
+	var allDay bool
 	if master := Master(stored); master != nil {
 		if start := master.Props.Get(ical.PropDateTimeStart); start != nil {
-			if _, allDay, err := Time(stored, start); err == nil && allDay {
-				key = recurrenceDay
-			}
+			_, date, err := Time(stored, start)
+			allDay = err == nil && date
 		}
 	}
 	byKey := map[string]*ical.Component{}
 	for _, item := range Items(stored) {
-		byKey[key(stored, item)] = item
+		if name, err := recurrenceName(stored, item, allDay); err == nil {
+			byKey[name] = item
+		}
 	}
 	return func(reply *ical.Calendar, item *ical.Component) (*ical.Component, bool) {
-		target, ok := byKey[key(reply, item)]
+		name, err := recurrenceName(reply, item, allDay)
+		if err != nil {
+			return nil, false
+		}
+		target, ok := byKey[name]
 		return target, ok
 	}
 }
@@ -791,32 +796,32 @@ func replyTargets(stored *ical.Calendar) func(reply *ical.Calendar, item *ical.C
 // instant its RECURRENCE-ID names, so that the same occurrence matches
 // however each side wrote its time.
 func recurrenceKey(cal *ical.Calendar, comp *ical.Component) string {
-	prop := comp.Props.Get(ical.PropRecurrenceID)
-	if prop == nil {
-		return ""
-	}
-	t, isDate, err := Time(cal, prop)
-	if err != nil {
-		return prop.Value
-	}
-	if isDate {
-		return t.Format("20060102")
-	}
-	return t.UTC().Format("20060102T150405Z")
+	name, _ := recurrenceName(cal, comp, false)
+	return name
 }
 
 // recurrenceDay names an occurrence of an all-day series by the day of its
 // RECURRENCE-ID, read in the zone that value is written in.
 func recurrenceDay(cal *ical.Calendar, comp *ical.Component) string {
+	name, _ := recurrenceName(cal, comp, true)
+	return name
+}
+
+// recurrenceName reserves the empty name for a master. Report an error for
+// an invalid ID and retain its raw value for callers that match older copies.
+func recurrenceName(cal *ical.Calendar, comp *ical.Component, byDay bool) (string, error) {
 	prop := comp.Props.Get(ical.PropRecurrenceID)
 	if prop == nil {
-		return ""
+		return "", nil
 	}
-	t, _, err := Time(cal, prop)
+	t, isDate, err := Time(cal, prop)
 	if err != nil {
-		return prop.Value
+		return prop.Value, err
 	}
-	return t.Format("20060102")
+	if byDay || isDate {
+		return t.Format("20060102"), nil
+	}
+	return t.UTC().Format("20060102T150405Z"), nil
 }
 
 // Time reads a DATE or DATE-TIME property of an item in cal, and whether it
