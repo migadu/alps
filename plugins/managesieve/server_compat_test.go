@@ -188,3 +188,79 @@ func TestAScriptAtTheSizeLimitIsReadWhenSentQuoted(t *testing.T) {
 		t.Errorf("the filters read %d bytes, want the %d of the script", len(got), len(script))
 	}
 }
+
+// lfWriter ends every line it passes on with LF alone, as servers written on
+// line-oriented libraries do: it drops each CR that comes just before an LF,
+// holding back a CR that ends one write until the next shows what follows.
+type lfWriter struct {
+	w  io.Writer
+	cr bool
+}
+
+func (l *lfWriter) Write(p []byte) (int, error) {
+	out := make([]byte, 0, len(p)+1)
+	for _, b := range p {
+		if l.cr && b != '\n' {
+			out = append(out, '\r')
+		}
+		l.cr = b == '\r'
+		if !l.cr {
+			out = append(out, b)
+		}
+	}
+	if _, err := l.w.Write(out); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+// The servers below each answer in a way the client ALPS had before
+// go-managesieve read, and go-managesieve v1.0.0 refused, so their filters
+// could not be opened.
+
+// Lines that end with LF alone.
+func TestAServerEndingLinesWithABareLFIsRead(t *testing.T) {
+	account := &sieveAccount{active: defaultScriptName, bareLF: true}
+	account.store(defaultScriptName, invoiceRule)
+	client, url := signedIn(t, account.listen(t))
+
+	if got := readFilters(t, client, url); got != invoiceRule {
+		t.Errorf("the filters read %q, want %q", got, invoiceRule)
+	}
+}
+
+// A capability whose list comes as a string for each item.
+func TestACapabilityListedAsSeveralStringsIsRead(t *testing.T) {
+	account := &sieveAccount{active: defaultScriptName, capabilities: []string{`"NOTIFY" "mailto" "xmpp"`}}
+	account.store(defaultScriptName, invoiceRule)
+	client, url := signedIn(t, account.listen(t))
+
+	if got := readFilters(t, client, url); got != invoiceRule {
+		t.Errorf("the filters read %q, want %q", got, invoiceRule)
+	}
+}
+
+// A greeting that quotes words in the text after its string.
+func TestAGreetingQuotingWordsAfterItsTextIsRead(t *testing.T) {
+	account := &sieveAccount{active: defaultScriptName, greeting: `OK "Example" ready, say "hi".`}
+	account.store(defaultScriptName, invoiceRule)
+	client, url := signedIn(t, account.listen(t))
+
+	if got := readFilters(t, client, url); got != invoiceRule {
+		t.Errorf("the filters read %q, want %q", got, invoiceRule)
+	}
+}
+
+// Capabilities sent again before the OK that ends signing in.
+func TestCapabilitiesSentBeforeTheSignInOKAreRead(t *testing.T) {
+	account := &sieveAccount{
+		active:      defaultScriptName,
+		signInLines: []string{`"IMPLEMENTATION" "fake"`, `"SIEVE" "fileinto include"`, `"VERSION" "1.0"`},
+	}
+	account.store(defaultScriptName, invoiceRule)
+	client, url := signedIn(t, account.listen(t))
+
+	if got := readFilters(t, client, url); got != invoiceRule {
+		t.Errorf("the filters read %q, want %q", got, invoiceRule)
+	}
+}
