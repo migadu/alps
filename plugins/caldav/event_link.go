@@ -113,7 +113,7 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 		canMoveFollowing := canEditOccurrence && movablePersonalSeries(co.Data) != nil
 		canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
 		serverRange := canCancelOccurrence && acct.server && serverRangeAvailable(request, co.Data, master, []eventOccurrence{occurrence})
-		override := overrideAt(co.Data, occurrence.item, occurrence.key)
+		override := occurrence.override
 		rangeAnchor := override != nil && override.Params.Get(ical.ParamRange) != ""
 		if canEditOccurrence || canCancelOccurrence {
 			result.Event.CanEditOccurrence = !rangeAnchor

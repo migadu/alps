@@ -1202,7 +1202,7 @@ func registerRoutes(p *plugin) {
 						continue
 					}
 					visible.RecurrenceID = instance.key
-					override := overrideAt(co.Data, instance.item, instance.key)
+					override := instance.override
 					rangeAnchor := override != nil && override.Params.Get(ical.ParamRange) != ""
 					visible.CanEditOccurrence = (canEditOccurrence || canCancelOccurrence) && !rangeAnchor
 					visible.CanEditFollowing = (canEditOccurrence || (canCancelOccurrence && !acct.server)) && (override == nil || rangeAnchor) ||

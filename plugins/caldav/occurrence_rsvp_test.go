@@ -95,6 +95,37 @@ func TestCalendarAnswersOnlyTheSelectedOccurrence(t *testing.T) {
 	}
 }
 
+// A guest's app can name an occurrence of an all-day series with a time in
+// its own zone. The reply is for the occurrence of that day.
+func TestOrganizerRecordsAReplyWithATimeForAnAllDayOccurrence(t *testing.T) {
+	h := newHarness(t)
+	path := testCalendar + "all-day-series.ics"
+	mine := strings.Replace(request, "ORGANIZER;CN=Grace Hopper:mailto:grace@example.org", "ORGANIZER;CN=Ada:mailto:ada@example.com", 1)
+	mine = strings.Replace(mine, "ATTENDEE;CN=Grace Hopper;PARTSTAT=ACCEPTED", "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", 1)
+	mine = strings.NewReplacer("DTSTART:20260916T080000Z", "DTSTART;VALUE=DATE:20260916", "DTEND:20260916T090000Z", "DTEND;VALUE=DATE:20260917").Replace(mine)
+	h.dav.save(path, itip.Stored(parseICS(t, strings.Replace(mine, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=3\nSUMMARY:", 1))))
+
+	reply := strings.NewReplacer("DTSTART;VALUE=DATE:20260916", "RECURRENCE-ID;TZID=Europe/Berlin:20260923T000000\nDTSTART;VALUE=DATE:20260923",
+		"DTEND;VALUE=DATE:20260917", "DTEND;VALUE=DATE:20260924").Replace(withMethod(mine, "REPLY"))
+	reply = strings.Replace(reply, "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", "ATTENDEE;CN=Grace Hopper;PARTSTAT=TENTATIVE", 1)
+	reply = strings.Replace(reply, "ATTENDEE;CN=Ada;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ada@example.com\n", "", 1)
+	uid := h.deliver("grace@example.org", "Tentative", reply)
+	if view := h.invitation(uid); view.State != invReply || !view.AutoApply {
+		t.Fatalf("a reply with a time for an all-day occurrence should be ready to record, got %q", view.State)
+	}
+	h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+	items := itip.Items(h.dav.get(t, path).Data)
+	if len(items) != 2 || valueIn(items[1], ical.PropRecurrenceID) != "20260923" ||
+		valueIn(items[1], ical.PropDateTimeStart) != "20260923" || valueIn(items[1], ical.PropDateTimeEnd) != "20260924" ||
+		itip.PartyOf(itip.Attendee(items[1], "grace@example.org")).Status != itip.Tentative ||
+		itip.PartyOf(itip.Attendee(items[0], "grace@example.org")).Status != itip.NeedsAction {
+		t.Fatalf("reply should change only the occurrence of that day, got %+v", items)
+	}
+	if view := h.invitation(uid); view.State != invReplied {
+		t.Fatalf("already recorded reply has state %q", view.State)
+	}
+}
+
 func TestOrganizerRecordsAnOccurrenceReplyWithoutAnExistingOverride(t *testing.T) {
 	h := newHarness(t)
 	path := testCalendar + "organizers-series.ics"
@@ -119,6 +150,37 @@ func TestOrganizerRecordsAnOccurrenceReplyWithoutAnExistingOverride(t *testing.T
 		itip.PartyOf(itip.Attendee(items[1], "grace@example.org")).Status != itip.Tentative ||
 		itip.PartyOf(itip.Attendee(items[0], "grace@example.org")).Status != itip.NeedsAction {
 		t.Fatalf("reply should change only the organizer's selected occurrence, got %+v", items)
+	}
+	if view := h.invitation(uid); view.State != invReplied {
+		t.Fatalf("already recorded reply has state %q", view.State)
+	}
+}
+
+// A guest's app can name an occurrence of a floating series in UTC. The reply
+// is for the floating occurrence with the same date and time.
+func TestOrganizerRecordsAUTCOccurrenceReplyForAFloatingSeries(t *testing.T) {
+	h := newHarness(t)
+	path := testCalendar + "floating-series.ics"
+	mine := strings.Replace(request, "ORGANIZER;CN=Grace Hopper:mailto:grace@example.org", "ORGANIZER;CN=Ada:mailto:ada@example.com", 1)
+	mine = strings.Replace(mine, "ATTENDEE;CN=Grace Hopper;PARTSTAT=ACCEPTED", "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", 1)
+	floating := strings.NewReplacer("DTSTART:20260916T080000Z", "DTSTART:20260916T080000", "DTEND:20260916T090000Z", "DTEND:20260916T090000").Replace(mine)
+	h.dav.save(path, itip.Stored(parseICS(t, strings.Replace(floating, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=3\nSUMMARY:", 1))))
+
+	reply := strings.ReplaceAll(withMethod(mine, "REPLY"), "20260916T", "20260923T")
+	reply = strings.Replace(reply, "DTSTART:", "RECURRENCE-ID:20260923T080000Z\nDTSTART:", 1)
+	reply = strings.Replace(reply, "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", "ATTENDEE;CN=Grace Hopper;PARTSTAT=TENTATIVE", 1)
+	reply = strings.Replace(reply, "ATTENDEE;CN=Ada;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ada@example.com\n", "", 1)
+	uid := h.deliver("grace@example.org", "Tentative", reply)
+	if view := h.invitation(uid); view.State != invReply || !view.AutoApply {
+		t.Fatalf("a UTC reply to a floating occurrence should be ready to record, got %q", view.State)
+	}
+	h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+	items := itip.Items(h.dav.get(t, path).Data)
+	if len(items) != 2 || valueIn(items[1], ical.PropRecurrenceID) != "20260923T080000" ||
+		valueIn(items[1], ical.PropDateTimeStart) != "20260923T080000" || valueIn(items[1], ical.PropDateTimeEnd) != "20260923T090000" ||
+		itip.PartyOf(itip.Attendee(items[1], "grace@example.org")).Status != itip.Tentative ||
+		itip.PartyOf(itip.Attendee(items[0], "grace@example.org")).Status != itip.NeedsAction {
+		t.Fatalf("reply should change only the floating occurrence, got %+v", items)
 	}
 	if view := h.invitation(uid); view.State != invReplied {
 		t.Fatalf("already recorded reply has state %q", view.State)

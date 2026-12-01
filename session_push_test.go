@@ -884,11 +884,14 @@ func TestWatchInbox_ARefusedIdleKeepsTheConnectionAndTheSession(t *testing.T) {
 	srv.mu.Lock()
 	a := append([]time.Time(nil), srv.attempts...)
 	srv.mu.Unlock()
+	// Lower bounds only: the push loop never asks again before its pause has
+	// passed, but a busy machine can wake it any time after. The pauses
+	// themselves are TestWatchInbox_RefusedIdlesWaitLongerEachTime's.
 	if gap := a[1].Sub(a[0]); gap < 2*s.manager.pushRetry {
 		t.Errorf("IDLE asked for again %v after a refusal, want at least %v", gap, 2*s.manager.pushRetry)
 	}
-	if a[2].Sub(a[1]) <= a[1].Sub(a[0]) {
-		t.Errorf("the waits between refusals do not grow: %v, then %v", a[1].Sub(a[0]), a[2].Sub(a[1]))
+	if gap := a[2].Sub(a[1]); gap < 4*s.manager.pushRetry {
+		t.Errorf("IDLE asked for again %v after a second refusal, want at least %v", gap, 4*s.manager.pushRetry)
 	}
 	if n := srv.dialled(); n != 2 {
 		t.Errorf("%d connections dialled; a refused IDLE closed a connection the server had not dropped", n)
@@ -915,6 +918,37 @@ func TestWatchInbox_ARefusedIdleKeepsTheConnectionAndTheSession(t *testing.T) {
 	default:
 	}
 	quiet(t, w, "a refused IDLE")
+}
+
+// Each IDLE refused in a row is asked for again after twice the pause of the
+// one before, from twice pushRetry up to 64 times it. The pauses are read as
+// idleInbox hands them to the push loop rather than timed between attempts,
+// which a busy machine stretches: a late wake after the first pause once made
+// it look longer than the second.
+func TestWatchInbox_RefusedIdlesWaitLongerEachTime(t *testing.T) {
+	srv := idlingServer{refusal: &imap.Error{Type: imap.StatusResponseTypeNo, Text: "not now"}}
+	s := newPushSession(t, &srv)
+	s.push.mu.Lock()
+	s.push.running = true // This test runs each IDLE itself, without the push loop.
+	s.push.mu.Unlock()
+	w := s.WatchInbox()
+	defer w.Stop()
+
+	retry := s.manager.pushRetry
+	for i, want := range []time.Duration{2 * retry, 4 * retry, 8 * retry, 16 * retry, 32 * retry, 64 * retry, 64 * retry} {
+		if got := s.idleInbox(); got != want {
+			t.Errorf("after refusal %d the next IDLE waits %v, want %v", i+1, got, want)
+		}
+	}
+	srv.mu.Lock()
+	asked := len(srv.attempts)
+	srv.mu.Unlock()
+	if asked != 7 {
+		t.Errorf("IDLE asked for %d times, want 7", asked)
+	}
+	if n := srv.dialled(); n != 2 {
+		t.Errorf("%d connections dialled; a refused IDLE closed a connection the server had not dropped", n)
+	}
 }
 
 // Capabilities that could not be read say nothing of IDLE: the IDLE is
