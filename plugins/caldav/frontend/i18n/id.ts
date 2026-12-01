@@ -261,6 +261,7 @@ export default {
     editFollowing: 'Edit kejadian ini dan berikutnya',
     deleteFollowing: 'Hapus kejadian ini dan yang berikutnya',
     chooseOccurrenceScope: 'Pilih pengulangan yang akan dikenai tindakan ini.',
+    seriesCannotMove: 'Beberapa pengulangan dalam rangkaian ini diubah secara terpisah, jadi jadwal seluruh rangkaian tidak dapat diubah.',
     newEvent: 'Acara Baru',
     summary: 'Ringkasan',
     eventTitle: 'Judul acara',

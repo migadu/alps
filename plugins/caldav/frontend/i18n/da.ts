@@ -212,6 +212,7 @@ export default {
         editFollowing: 'Rediger denne og følgende forekomster',
         deleteFollowing: 'Slet denne og de følgende forekomster',
         chooseOccurrenceScope: 'Vælg, hvilke forekomster handlingen skal gælde for.',
+        seriesCannotMove: 'Nogle forekomster i denne serie er ændret hver for sig, så hele serien kan ikke flyttes til et andet tidspunkt.',
         newEvent: 'Ny begivenhed',
         summary: 'Resumé',
         eventTitle: 'Titel på begivenhed',

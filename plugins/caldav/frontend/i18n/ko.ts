@@ -261,6 +261,7 @@ export default {
     editFollowing: '이 일정 및 이후 반복 일정 수정',
     deleteFollowing: '이 일정과 이후 일정 삭제',
     chooseOccurrenceScope: '이 작업을 적용할 회차를 선택하세요.',
+    seriesCannotMove: '이 반복 일정의 일부 회차가 개별적으로 변경되어 전체 반복 일정의 시간을 바꿀 수 없습니다.',
     newEvent: '새 일정',
     summary: '요약',
     eventTitle: '일정 제목',

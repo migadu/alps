@@ -213,6 +213,7 @@ export default {
         editFollowing: 'Uredi ovo i naredna ponavljanja',
         deleteFollowing: 'Obriši ovaj i sledeće termine',
         chooseOccurrenceScope: 'Izaberite na koja ponavljanja se odnosi ova radnja.',
+        seriesCannotMove: 'Neka ponavljanja ove serije su zasebno izmenjena, pa se termin cele serije ne može promeniti.',
         newEvent: 'Novi događaj',
         summary: 'Sažetak',
         eventTitle: 'Naslov događaja',
