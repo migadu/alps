@@ -1,6 +1,7 @@
 package alpscaldav
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -243,6 +244,107 @@ END:VEVENT
 			}
 			if itip.PartyOf(itip.Attendee(changed, "ada@example.com")).Status != itip.Accepted || len(changed.Children) != 1 {
 				t.Fatalf("the 23rd lost Ada's answer or reminder: %+v", changed)
+			}
+		})
+	}
+}
+
+// offsiteDay is the attendee's copy of one all-day occurrence, the 23rd of
+// the organizer's offsite series, or the organizer's update of it.
+func offsiteDay(sequence int, id, summary, ada string) string {
+	return fmt.Sprintf(`BEGIN:VEVENT
+UID:offsite
+DTSTAMP:20260914T00%02d00Z
+SEQUENCE:%d
+RECURRENCE-ID%s
+DTSTART;VALUE=DATE:20260923
+DTEND;VALUE=DATE:20260924
+ORGANIZER:mailto:grace@example.org
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:grace@example.org
+ATTENDEE;PARTSTAT=%s:mailto:ada@example.com
+SUMMARY:%s
+END:VEVENT
+`, sequence, sequence, id, ada, summary)
+}
+
+// The attendee was invited to the 23rd alone, stored as a date. The
+// organizer's app names that day with a Berlin time in one update and as a
+// date in the next, or the other way round. Both apply, and the copy keeps
+// naming the day as a date.
+func TestApplyingUpdatesOfAStandaloneAllDayOccurrenceInEitherForm(t *testing.T) {
+	const date, berlin = ";VALUE=DATE:20260923", ";TZID=Europe/Berlin:20260923T000000"
+	for name, forms := range map[string][2]string{
+		"a Berlin time, then a date": {berlin, date},
+		"a date, then a Berlin time": {date, berlin},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			h.dav.returnWholeObjects = true
+			path := testCalendar + "offsite-23rd.ics"
+			h.dav.save(path, parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+
+				offsiteDay(1, date, "Offsite", "ACCEPTED")+"END:VCALENDAR\n"))
+			for i, form := range forms {
+				summary := fmt.Sprintf("Offsite in room %d", i+4)
+				uid := h.deliver("grace@example.org", summary,
+					"BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:REQUEST\n"+
+						offsiteDay(i+2, form, summary, "NEEDS-ACTION")+"END:VCALENDAR\n")
+				if view := h.invitation(uid); view.State != invUpdate {
+					t.Fatalf("update %d, named %q, is %q", i+1, form, view.State)
+				}
+				h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+				items := h.dav.get(t, path).Data.Events()
+				if len(items) != 1 || valueIn(items[0].Component, ical.PropSummary) != summary {
+					t.Fatalf("update %d stored %+v", i+1, items)
+				}
+				id := items[0].Props.Get(ical.PropRecurrenceID)
+				if id.Value != "20260923" || id.Params.Get(ical.ParamValue) != string(ical.ValueDate) {
+					t.Errorf("update %d, named %q, renamed the stored 23rd to %+v", i+1, form, id)
+				}
+				if itip.PartyOf(itip.Attendee(items[0].Component, "ada@example.com")).Status != itip.Accepted {
+					t.Fatalf("update %d dropped Ada's answer", i+1)
+				}
+			}
+		})
+	}
+}
+
+// The attendee answered the 23rd on its own, tentatively, and set a reminder
+// for it. The organizer then changes the series from the 23rd on. That
+// change answers for the 23rd and every later day, so it takes the series'
+// answer and reminders, not the ones Ada gave that day alone.
+func TestARangeUpdateDoesNotTakeOneDaysAnswer(t *testing.T) {
+	for name, id := range map[string]string{
+		"named as a date":          ";RANGE=THISANDFUTURE;VALUE=DATE:20260923",
+		"named with a Berlin time": ";RANGE=THISANDFUTURE;TZID=Europe/Berlin:20260923T000000",
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			h.dav.returnWholeObjects = true
+			path := testCalendar + "offsite.ics"
+			series := strings.NewReplacer("RECURRENCE-ID;VALUE=DATE:20260923\n", "", "DTSTART;VALUE=DATE:20260923\nDTEND;VALUE=DATE:20260924",
+				"DTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917\nRRULE:FREQ=WEEKLY;COUNT=3").
+				Replace(offsiteDay(1, ";VALUE=DATE:20260923", "Offsite", "ACCEPTED"))
+			tentative := strings.Replace(offsiteDay(1, ";VALUE=DATE:20260923", "Offsite", "TENTATIVE"),
+				"END:VEVENT", "BEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:Bring the slides\nTRIGGER:-PT1H\nEND:VALARM\nEND:VEVENT", 1)
+			h.dav.save(path, parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+series+tentative+"END:VCALENDAR\n"))
+
+			uid := h.deliver("grace@example.org", "Offsite moves from the 23rd on",
+				"BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:REQUEST\n"+
+					offsiteDay(2, id, "Offsite at the new venue", "NEEDS-ACTION")+"END:VCALENDAR\n")
+			if view := h.invitation(uid); view.State != invUpdate {
+				t.Fatalf("the change from the 23rd on is %q", view.State)
+			}
+			h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+			items := h.dav.get(t, path).Data.Events()
+			if len(items) != 2 || valueIn(items[1].Component, ical.PropSummary) != "Offsite at the new venue" {
+				t.Fatalf("stored %+v, want the series and its change from the 23rd on", items)
+			}
+			changed := items[1].Component
+			if changed.Props.Get(ical.PropRecurrenceID).Params.Get(ical.ParamRange) == "" {
+				t.Fatalf("the change from the 23rd on is stored for that day alone: %+v", changed.Props)
+			}
+			if status := itip.PartyOf(itip.Attendee(changed, "ada@example.com")).Status; status != itip.Accepted || len(changed.Children) != 0 {
+				t.Fatalf("the change from the 23rd on took that day's answer %s or its %d reminders", status, len(changed.Children))
 			}
 		})
 	}

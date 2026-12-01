@@ -88,6 +88,16 @@ func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 	}
 	if scope != "" {
 		id.Params.Set(ical.ParamRange, thisAndFuture)
+		if selected.override != nil && selected.override.Params.Get(ical.ParamRange) == "" {
+			// A change from this day on answers for every day it covers, its
+			// first included. It replaces the day's own override, since one
+			// RECURRENCE-ID names one component, and starts from what governed
+			// the later days, the series or an earlier range, not from the
+			// answer and reminders given for this one day.
+			if selected, err = governingOccurrence(cal, master, selected); err != nil {
+				return false
+			}
+		}
 	}
 	current, err := detachedOccurrenceAt(cal, selected, id)
 	if err != nil {
@@ -100,6 +110,31 @@ func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 	inv.copyItem = current
 	inv.occurrence = &receivedOccurrence{selected: previous, id: id}
 	return true
+}
+
+// governingOccurrence is the occurrence the series, or a range of it,
+// generates at the original slot of a detached occurrence.
+func governingOccurrence(cal *ical.Calendar, master *ical.Component, detached eventOccurrence) (eventOccurrence, error) {
+	start, end, _, ok := itemTimes(cal, master)
+	if !ok {
+		return eventOccurrence{}, errOccurrenceUnsupported
+	}
+	event := ical.Event{Component: master}
+	overrides, err := eventOverrides(cal, eventIsAllDay(&event), floatingTime(master.Props.Get(ical.PropDateTimeStart)))
+	if err != nil {
+		return eventOccurrence{}, err
+	}
+	var ranges []eventOverride
+	for _, override := range overrides {
+		if override.thisAndFuture {
+			ranges = append(ranges, override)
+		}
+	}
+	occurrence := occurrenceInRange(master, detached.key, detached.original, detached.original.Add(end.Sub(start)), ranges)
+	if occurrence.item == nil {
+		return eventOccurrence{}, errGone
+	}
+	return occurrence, nil
 }
 
 // updatedOccurrenceCopy merges or answers the invitation in its original
