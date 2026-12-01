@@ -1,4 +1,4 @@
-import { expect, login, resetDav, seedEvent, test } from './fixtures';
+import { expect, login, resetDav, seedCalendarObject, seedEvent, test, USER } from './fixtures';
 
 const scope = 'active-caldav-account';
 const vapidKey = 'BLrdbwES1QaCHDmeqbdfhoWaBmijXdK5zicKNZBH2OYJRVsQKBJt_tqX8uRySSNNy-kmFTLfqY6_6H2t__53LfQ';
@@ -11,6 +11,8 @@ function payload(name: string) {
 test.afterEach(async () => resetDav());
 
 test('Web Push opts in and refreshes Calendar only for registered topics in this account', async ({ page }) => {
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => {
     let permission = 'default';
     let subscribed = false;
@@ -51,7 +53,7 @@ test('Web Push opts in and refreshes Calendar only for registered topics in this
   let registrations = 0;
   await page.route('**/calendar/push', async route => {
     if (route.request().method() === 'GET') {
-      await route.fulfill({ json: { scope, collections: [{ path: '/work/', topic, vapidKey }] } });
+      await route.fulfill({ json: { scope, collections: [{ path: `/caldav/${USER.address}/calendars/default/`, topic, vapidKey }] } });
     } else {
       registrations++;
       expect(route.request().postDataJSON()).toEqual({ scope, vapidKey, endpoint: 'https://push.example.test/subscription', p256dh: 'browser-key', auth: 'browser-auth' });
@@ -64,12 +66,16 @@ test('Web Push opts in and refreshes Calendar only for registered topics in this
     await route.continue();
   });
 
+  const seriesUID = 'e2e-calendar-push-series';
+  const series = 'Weekly event from another calendar client';
+  await seedEvent({ uid: seriesUID, summary: series, dtstart: '20260601T090000Z', dtend: '20260601T100000Z', rrule: 'FREQ=WEEKLY;COUNT=3' });
   await login(page);
   await page.goto('/#/calendar/month/2026-06');
   const calendar = page.locator('calendar-page');
   const enable = calendar.getByRole('button', { name: 'Enable live calendar updates' });
   await expect(enable).toBeVisible();
-  await expect(page.locator('calendar-month-view')).toBeVisible();
+  const monthView = page.locator('calendar-month-view');
+  await expect(monthView.locator('.event-chip', { hasText: series })).toHaveCount(3);
   expect(registrations).toBe(0);
   await enable.click();
   await expect.poll(() => registrations).toBe(1);
@@ -83,14 +89,43 @@ test('Web Push opts in and refreshes Calendar only for registered topics in this
 
   const summary = 'Outside CalDAV edit seen by Web Push';
   await seedEvent({ uid: 'e2e-calendar-push-external', summary, dtstart: '20260615T090000Z', dtend: '20260615T100000Z' });
+  const revised = 'Second occurrence updated remotely';
+  await seedCalendarObject(seriesUID, [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//alps//e2e//EN',
+    'BEGIN:VEVENT', `UID:${seriesUID}`, 'DTSTAMP:20260101T000000Z',
+    'DTSTART:20260601T090000Z', 'DTEND:20260601T100000Z', `SUMMARY:${series}`,
+    'RRULE:FREQ=WEEKLY;COUNT=3', 'END:VEVENT',
+    'BEGIN:VEVENT', `UID:${seriesUID}`, 'DTSTAMP:20260102T000000Z',
+    'RECURRENCE-ID:20260608T090000Z', 'DTSTART:20260608T090000Z', 'DTEND:20260608T100000Z',
+    `SUMMARY:${revised}`, 'END:VEVENT', 'END:VCALENDAR', '',
+  ].join('\r\n'));
   const before = reads;
-  await page.evaluate(messages => {
+  const push = (messages: [string, string][]) => page.evaluate(messages => {
     for (const [scope, payload] of messages) {
       navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'alps-calendar-push', scope, payload } }));
     }
-  }, [[`${registration}different`, payload(topic)], [registration, payload('other')], [registration, payload(topic)]]);
-  await expect(page.locator('calendar-month-view .event-chip', { hasText: summary })).toBeVisible();
+  }, messages);
+  await push([[`${registration}different`, payload(topic)], [registration, payload('other')]]);
+  await page.clock.runFor(150);
+  expect(reads).toBe(before);
+  await expect(monthView.locator('[data-push-updated]')).toHaveCount(0);
+
+  await push([[registration, payload(topic)]]);
+  const changed = monthView.locator('.event-chip[data-push-updated]');
+  await expect(changed).toHaveCount(2);
+  await expect(changed.filter({ hasText: revised })).toHaveCSS('box-shadow', /inset/);
+  await expect(changed.filter({ hasText: revised })).toHaveCSS('animation-name', 'none');
+  await expect(changed.filter({ hasText: summary })).toHaveCount(1);
+  await expect(changed.filter({ hasText: series })).toHaveCount(0);
   expect(reads).toBe(before + 1);
+
+  await page.clock.fastForward(2000);
+  await expect(changed).toHaveCount(0);
+  const polled = 'Ordinary CalDAV poll sees this event';
+  await seedEvent({ uid: 'e2e-calendar-poll-external', summary: polled, dtstart: '20260616T090000Z', dtend: '20260616T100000Z' });
+  await page.clock.fastForward(300_000);
+  await expect(monthView.locator('.event-chip', { hasText: polled })).toBeVisible();
+  await expect(changed).toHaveCount(0);
 
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => registrations).toBe(2);
