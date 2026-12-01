@@ -320,6 +320,41 @@ describe('the event editor', () => {
             }));
         });
 
+        it('keeps an untouched repeated-hour start when only end is edited before a zone change', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const el = await editor({ start: '2026-11-01T06:30:17Z', end: '2026-11-01T07:00:00Z' });
+            await type(el, 'end', 'time', '2:30 AM');
+            el.displayZone = await loadCalendarZone('Europe/Berlin');
+            await el.updateComplete;
+            await el.handleSave();
+            expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({
+                start: '2026-11-01T06:30:17.000Z', end: '2026-11-01T07:30:00.000Z',
+            }));
+        });
+
+        it('preserves the time a pending edit meant before a zone change', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const el = await editor({ start: '2026-12-10T14:00:00Z', end: '2026-12-10T15:00:00Z' }, { i18nStore: new I18nStore() });
+            const field = shadow<El>(el, '#event-end-time');
+            await field.updateComplete;
+            const input = shadow<HTMLInputElement>(field, 'input');
+            input.value = '8:30 PM';
+            input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+            expect(el.timeDrafts.end).toBe('8:30 PM');
+            el.displayZone = await loadCalendarZone('Europe/Berlin');
+            await el.updateComplete;
+            await field.updateComplete;
+            expect(input.value).toBe('8:30 PM');
+            expect(text(el)).toContain('Start and end times are in America/New_York.');
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            await el.updateComplete;
+            expect(text(el)).toContain('Start and end times are in Europe/Berlin.');
+            await el.handleSave();
+            expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({
+                start: '2026-12-10T14:00:00.000Z', end: '2026-12-11T01:30:00.000Z',
+            }));
+        });
+
         it('compares the times of a conflicting change in the display zone', async () => {
             vi.spyOn(calendarService, 'updateEvent').mockRejectedValueOnce(new HttpStatusError(412, 'Changed elsewhere'));
             const el = await editor({ start: '2026-12-10T14:00:00Z', end: '2026-12-10T15:00:00Z' });
