@@ -726,12 +726,22 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 // someone the copy does not list is refused, as is one to a revision the
 // organizer has since replaced: it accepted a time that no longer stands.
 func ApplyReply(stored, reply *ical.Calendar) (changed bool, err error) {
+	// A guest's app can name an occurrence of an all-day series with a time.
+	// The series names it by its day.
+	key := recurrenceKey
+	if master := Master(stored); master != nil {
+		if start := master.Props.Get(ical.PropDateTimeStart); start != nil {
+			if _, allDay, err := Time(stored, start); err == nil && allDay {
+				key = recurrenceDay
+			}
+		}
+	}
 	byKey := map[string]*ical.Component{}
 	for _, item := range Items(stored) {
-		byKey[recurrenceKey(stored, item)] = item
+		byKey[key(stored, item)] = item
 	}
 	for _, item := range Items(reply) {
-		target, ok := byKey[recurrenceKey(reply, item)]
+		target, ok := byKey[key(reply, item)]
 		if !ok {
 			// An answer for a single occurrence the copy has no override for.
 			// Recording it would mean inventing that override; it is left.
@@ -770,6 +780,20 @@ func recurrenceKey(cal *ical.Calendar, comp *ical.Component) string {
 		return t.Format("20060102")
 	}
 	return t.UTC().Format("20060102T150405Z")
+}
+
+// recurrenceDay names an occurrence of an all-day series by the day of its
+// RECURRENCE-ID, read in the zone that value is written in.
+func recurrenceDay(cal *ical.Calendar, comp *ical.Component) string {
+	prop := comp.Props.Get(ical.PropRecurrenceID)
+	if prop == nil {
+		return ""
+	}
+	t, _, err := Time(cal, prop)
+	if err != nil {
+		return prop.Value
+	}
+	return t.Format("20060102")
 }
 
 // Time reads a DATE or DATE-TIME property of an item in cal, and whether it

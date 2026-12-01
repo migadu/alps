@@ -386,6 +386,62 @@ func TestApplyReply(t *testing.T) {
 	}
 }
 
+// A guest's app can name an occurrence of an all-day series with a time in
+// its own zone. The answer is for the occurrence of that day.
+func TestApplyReplyNamesAnAllDayOccurrenceByItsDay(t *testing.T) {
+	stored := parse(t, `BEGIN:VCALENDAR
+PRODID:-//test//EN
+VERSION:2.0
+BEGIN:VEVENT
+UID:offsite
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20260916
+DTEND;VALUE=DATE:20260917
+RRULE:FREQ=WEEKLY;COUNT=3
+ORGANIZER:mailto:grace@example.org
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:grace@example.org
+ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:ada@example.com
+SUMMARY:Offsite
+END:VEVENT
+BEGIN:VEVENT
+UID:offsite
+DTSTAMP:20260901T000000Z
+RECURRENCE-ID;VALUE=DATE:20260923
+DTSTART;VALUE=DATE:20260924
+DTEND;VALUE=DATE:20260925
+ORGANIZER:mailto:grace@example.org
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:grace@example.org
+ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:ada@example.com
+SUMMARY:Offsite, a day later
+END:VEVENT
+END:VCALENDAR
+`)
+	reply := parse(t, `BEGIN:VCALENDAR
+PRODID:-//test//EN
+VERSION:2.0
+METHOD:REPLY
+BEGIN:VEVENT
+UID:offsite
+DTSTAMP:20260914T101500Z
+RECURRENCE-ID;TZID=Europe/Berlin:20260923T000000
+DTSTART;VALUE=DATE:20260924
+DTEND;VALUE=DATE:20260925
+ORGANIZER:mailto:grace@example.org
+ATTENDEE;PARTSTAT=TENTATIVE:mailto:ada@example.com
+END:VEVENT
+END:VCALENDAR
+`)
+	changed, err := ApplyReply(stored, reply)
+	if err != nil || !changed {
+		t.Fatalf("changed %v, err %v", changed, err)
+	}
+	items := Items(stored)
+	if partyOf(Attendee(items[1], "ada@example.com")).Status != Tentative ||
+		partyOf(Attendee(items[0], "ada@example.com")).Status != NeedsAction {
+		t.Fatalf("the answer should go to the moved day only: %s", encode(t, stored))
+	}
+}
+
 func TestInviteKeepsAnswersAndReportsChanges(t *testing.T) {
 	comp := Master(Stored(parse(t, googleRequest)))
 	Attendee(comp, "ada@example.com").Params.Set(ical.ParamParticipationStatus, Accepted)
