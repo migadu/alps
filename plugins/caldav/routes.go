@@ -1533,7 +1533,7 @@ func registerRoutes(p *plugin) {
 			}
 			if itip.Master(co.Data) != nil {
 				acct = p.scheduling(ctx, c)
-				letters, from, header = departure(acct, co.Data, ctx.QueryParam("notify") != "0", time.Now())
+				letters, from, header = departure(ctx.Request.Context(), acct, co.Data, ctx.QueryParam("notify") != "0", time.Now())
 			}
 		}
 

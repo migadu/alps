@@ -1,6 +1,7 @@
 package alpscaldav
 
 import (
+	"context"
 	"encoding/xml"
 	"fmt"
 	"io"
@@ -574,27 +575,30 @@ func organizeChange(acct *schedulingAccount, before, after *ical.Calendar, atten
 // Without notify nobody is told. A server that schedules is then asked not
 // to decline for the user (RFC 6638 §8.1), as it is for a cancelled
 // invitation, whose organizer has nobody left to hear from.
-func departure(acct *schedulingAccount, cal *ical.Calendar, notify bool, now time.Time) ([]letter, string, http.Header) {
+func departure(ctx context.Context, acct *schedulingAccount, cal *ical.Calendar, notify bool, now time.Time) ([]letter, string, http.Header) {
 	item := itip.Master(cal)
 	m := meetingOf(item, acct)
 	status, _ := item.Props.Text(ical.PropStatus)
 	cancelled := strings.EqualFold(status, "CANCELLED")
-	over := ended(cal, clock())
+	at := clock()
+	over := ended(cal, at)
 
 	var header http.Header
 	if acct.server && m.role == "attendee" && (!notify || cancelled || over) {
 		header = http.Header{"Schedule-Reply": {"F"}}
 	}
-	if !notify || over {
+	if !notify {
 		return nil, "", header
 	}
 	switch m.role {
 	case "organizer":
-		if letters := meetingCancellation(acct, cal, now); len(letters) > 0 {
-			return letters, m.organizer.Address, header
+		if !acct.server {
+			if letters := meetingCancellation(ctx, acct, cal, at, now, over); len(letters) > 0 {
+				return letters, m.organizer.Address, header
+			}
 		}
 	case "attendee":
-		if m.organizer == nil || cancelled || m.status() == itip.Declined || !m.rsvp() {
+		if over || m.organizer == nil || cancelled || m.status() == itip.Declined || !m.rsvp() {
 			return nil, "", header
 		}
 		declined := itip.Clone(cal)
@@ -612,7 +616,13 @@ func departure(acct *schedulingAccount, cal *ical.Calendar, notify bool, now tim
 // which are what their copy holds (RFC 5546 §3.2.5); one already cancelled
 // was told then. Every cancellation is a revision newer than any stored, the
 // detached occurrences' included.
-func meetingCancellation(acct *schedulingAccount, cal *ical.Calendar, now time.Time) []letter {
+func meetingCancellation(ctx context.Context, acct *schedulingAccount, cal *ical.Calendar, at, now time.Time, over bool) []letter {
+	master := itip.Master(cal)
+	futureRanges := futureSlotsForPastRanges(ctx, cal, master, at)
+	if over && len(futureRanges) == 0 {
+		return nil
+	}
+
 	revision := 0
 	for _, item := range itip.Items(cal) {
 		revision = max(revision, itip.Sequence(item))
@@ -621,7 +631,7 @@ func meetingCancellation(acct *schedulingAccount, cal *ical.Calendar, now time.T
 
 	var letters []letter
 	told := make(map[string]bool)
-	if master := itip.Master(cal); master != nil && master.Props.Get(ical.PropRecurrenceID) == nil {
+	if master.Props.Get(ical.PropRecurrenceID) == nil {
 		if guests := itip.Attendees(master); len(guests) > 0 {
 			cancel := itip.Cancel(cal, nil, now)
 			itip.SetSequence(itip.Master(cancel), revision)
@@ -637,10 +647,27 @@ func meetingCancellation(acct *schedulingAccount, cal *ical.Calendar, now time.T
 			continue
 		}
 		status, _ := item.Props.Text(ical.PropStatus)
-		if _, end, _, ok := itemTimes(cal, item); strings.EqualFold(status, "CANCELLED") || ok && !end.After(clock()) {
+		if strings.EqualFold(status, "CANCELLED") {
 			continue
 		}
-		occurrence := itip.CloneComponent(item)
+		var occurrence *ical.Component
+		if _, end, _, ok := itemTimes(cal, item); ok && !end.After(at) {
+			slot, found := futureRanges[item]
+			if !found {
+				continue
+			}
+			id, err := recurrenceProperty(cal, master.Props.Get(ical.PropDateTimeStart), slot.original)
+			if err != nil {
+				continue
+			}
+			id.Params.Set(ical.ParamRange, thisAndFuture)
+			occurrence, err = detachedOccurrenceAt(cal, slot, id)
+			if err != nil {
+				continue
+			}
+		} else {
+			occurrence = itip.CloneComponent(item)
+		}
 		filterOccurrenceGuests(occurrence, acct)
 		for _, guest := range itip.Attendees(occurrence) {
 			if told[guest.Address] {
