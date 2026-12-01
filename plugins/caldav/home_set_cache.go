@@ -8,6 +8,8 @@ const homeSetTTL = 10 * time.Minute
 var homeSetClock = time.Now
 
 type homeSetEntry struct {
-	path    string
-	fetched time.Time
+	path, principal string
+	fetched         time.Time
+	proxyKnown      bool
+	proxySupported  bool
 }

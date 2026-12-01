@@ -4,6 +4,7 @@ export default {
       shareFrom: 'Von {owner}',
       shareWriteAccess: 'Kann bearbeiten',
       shareReplyFailed: 'Die Einladung zur Kalenderfreigabe konnte nicht aktualisiert werden.',
+      delegated: 'Delegierter Kalender',
     storage: {
       title: 'Kalenderspeicher',
       home: 'Kalender-Stammordner',

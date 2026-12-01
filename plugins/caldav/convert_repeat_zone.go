@@ -53,7 +53,7 @@ func (p *plugin) convertSeriesZone(ctx *alps.Context) error {
 	if err != nil {
 		return err
 	}
-	c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+	c, calendars, _, err := p.clientWithAccessibleCalendars(ctx.Request.Context(), ctx.Session)
 	if err != nil {
 		return err
 	}

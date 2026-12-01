@@ -4,6 +4,7 @@ export default {
       shareFrom: 'Dari {owner}',
       shareWriteAccess: 'Dapat mengedit',
       shareReplyFailed: 'Undangan berbagi kalender tidak dapat diperbarui.',
+      delegated: 'Kalender yang didelegasikan',
     storage: {
       title: 'Penyimpanan kalender',
       home: 'Folder utama kalender',

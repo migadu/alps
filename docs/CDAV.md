@@ -236,6 +236,8 @@ In **Settings > Calendar**, choose **Calendar display time zone** to view timed 
 
 Drag an editable event in Day, Week, or Month to propose a move. Day and Week snap timed events to 15-minute slots. Month keeps the displayed clock time when moving an event to another date. The editor previews the move and retains the event’s duration and all-day dates. Recurring events use the existing occurrence choices, and organizers choose whether to notify guests through the existing save flow. You can also open the editor directly and change the date and time with the keyboard.
 
+When the CalDAV server advertises the `calendar-proxy` extension, Calendar and Tasks also show calendars delegated to the signed-in account on that server. They are marked **Delegated calendar**. A read grant permits browsing and exporting events. A write grant also permits adding and updating items wherever the collection allows writing. The collection's owner manages its settings. A calendar that appears more than once is listed once. When the sidebar includes delegated calendars, the account's ALPS settings keep the chosen order. [CalendarServer proxy profile](https://github.com/apple/ccs-calendarserver/blob/master/doc/Extensions/caldav-proxy.txt)
+
 Clear a calendar's checkbox in the Calendar sidebar to hide its events and tasks from that view. ALPS keeps the choice with the account, so hidden calendars stay hidden when the page reloads or when you sign in from another browser. New calendars are visible by default. The account keeps the most recently hidden calendars that fit in its settings record, up to 200 paths or 8 KiB of path text.
 
 The Calendar sidebar shows descriptions beneath calendar names. Open **Description** in a calendar's menu to see the full text, edit it, or clear it. Descriptions are saved on the CalDAV server.
@@ -392,6 +394,6 @@ A message with a calendar part (`text/calendar`, `application/ics` or an `.ics` 
 ### Tasks
 Tasks are the VTODOs in the same calendars, served at `GET`/`POST /calendar/tasks`, `POST /calendar/tasks/{path}/edit`, `/complete` and `/respond`, and `DELETE /calendar/tasks/{path}`. Without the caldav plugin there are no tasks.
 
-Use a list's menu on the Tasks page to rename it or delete it. Deleting a list removes all its tasks. If its collection also holds events, the confirmation says that its calendar events will be deleted too. The default list can be renamed when writable. Read-only lists have no management menu.
+Use a list's menu on the Tasks page to rename it or delete it. Deleting a list removes all its tasks. If its collection also holds events, the confirmation says that its calendar events will be deleted too. The default list can be renamed when writable. The management menu is available for owned, writable lists.
 
 Once a task has a due date, its editor can add display reminders before or after the due time. Clearing the due date requires resolving any alarms that use it. Alarms imported from other clients keep their existing properties. [RFC 5545 §3.8.6.3](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.8.6.3)

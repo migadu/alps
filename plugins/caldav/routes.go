@@ -184,6 +184,8 @@ type CalendarData struct {
 	IncludeInFreeBusy *bool `json:"includeInFreeBusy,omitempty"`
 	// ReadOnly reports collections for which the server gives read access only.
 	ReadOnly bool `json:"readOnly,omitempty"`
+	// Delegated identifies a calendar discovered through the proxy profile.
+	Delegated bool `json:"delegated,omitempty"`
 }
 
 // calendarColor is the colour a server holds for a calendar, as #rrggbb, or
@@ -743,7 +745,7 @@ func registerRoutes(p *plugin) {
 	p.addRoute(http.MethodPost, "/calendar/availability", p.guestAvailability)
 	p.addRoute(http.MethodGet, "/calendar/directory", p.searchGuestDirectory)
 	p.addRoute(http.MethodGet, "/calendar/calendars", func(ctx *alps.Context) error {
-		c, home, calendars, err := p.clientWithHomeSet(ctx.Request.Context(), ctx.Session)
+		c, home, calendars, err := p.clientWithHomeEntry(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
@@ -751,15 +753,17 @@ func registerRoutes(p *plugin) {
 		conn := p.requestConnection(ctx)
 		lock := p.calendarOrderLock(conn)
 		lock.Lock()
-		properties, _ := readCalendarProperties(ctx.Request.Context(), conn, home)
+		properties, _ := readCalendarProperties(ctx.Request.Context(), conn, home.path)
 		lock.Unlock()
 		orderListedCalendars(calendars, properties.ranks)
+		calendars, delegated := p.appendDelegatedCalendars(ctx.Request.Context(), conn, c, home, calendars)
 
 		// An empty home is listed as [], not null, which the page cannot filter.
 		calDatas := []CalendarData{}
 		for _, calendar := range calendars {
 			data := listedCalendar(calendar)
 			path := normalizeDAVPath(calendar.Path)
+			data.Delegated = delegated[path]
 			if value, known := properties.freeBusy[path]; known {
 				data.IncludeInFreeBusy = &value
 			}
@@ -772,7 +776,7 @@ func registerRoutes(p *plugin) {
 			// Who sends invitations and replies: "server" or "email".
 			"scheduling": p.scheduling(ctx, c).mode(),
 		}
-		homePath := normalizeDAVPath(resolveDAVPath(conn.url, home))
+		homePath := normalizeDAVPath(resolveDAVPath(conn.url, home.path))
 		if quota := properties.quotas[homePath]; quota != nil {
 			response["quota"] = quota
 		}
@@ -1061,7 +1065,7 @@ func registerRoutes(p *plugin) {
 			}
 		}
 		poll := p.reports.begin(p.requestConnection(ctx).cacheKey)
-		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+		c, calendars, _, err := p.clientWithAccessibleCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
@@ -1196,7 +1200,7 @@ func registerRoutes(p *plugin) {
 		if err != nil {
 			return err
 		}
-		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+		c, calendars, _, err := p.clientWithAccessibleCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
@@ -1281,7 +1285,7 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 
-		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+		c, calendars, _, err := p.clientWithAccessibleCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
@@ -1484,7 +1488,7 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 
-		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+		c, calendars, _, err := p.clientWithAccessibleCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
@@ -1573,7 +1577,7 @@ func (p *plugin) respondToCopy(ctx *alps.Context) error {
 	if err != nil {
 		return err
 	}
-	c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+	c, calendars, _, err := p.clientWithAccessibleCalendars(ctx.Request.Context(), ctx.Session)
 	if err != nil {
 		return err
 	}

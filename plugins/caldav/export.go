@@ -21,7 +21,7 @@ func (p *plugin) exportCalendar(ctx *alps.Context) error {
 	if err != nil {
 		return err
 	}
-	client, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+	client, calendars, _, err := p.clientWithAccessibleCalendars(ctx.Request.Context(), ctx.Session)
 	if err != nil {
 		return err
 	}

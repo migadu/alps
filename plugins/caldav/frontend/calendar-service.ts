@@ -69,6 +69,8 @@ export interface CalendarData {
     quota?: CalendarQuota;
     includeInFreeBusy?: boolean;
     readOnly?: boolean;
+    /** The server granted access to this calendar through a proxy role. */
+    delegated?: boolean;
 }
 
 export type CalendarShareAction = 'accept' | 'decline' | 'dismiss';

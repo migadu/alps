@@ -4,6 +4,7 @@ export default {
       shareFrom: 'Gönderen {owner}',
       shareWriteAccess: 'Düzenleyebilir',
       shareReplyFailed: 'Takvim paylaşım daveti güncellenemedi.',
+      delegated: 'Yetki devredilen takvim',
     storage: {
       title: 'Takvim depolama alanı',
       home: 'Takvim ana klasörü',

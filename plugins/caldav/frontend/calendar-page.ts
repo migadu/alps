@@ -373,8 +373,8 @@ export class CalendarPage extends LitElement {
             display: flex;
             align-items: center;
             position: relative;
-            height: 36px;
-            padding: 0 8px;
+            min-block-size: 36px;
+            padding: 3px 8px;
             box-sizing: border-box;
             border-radius: 6px;
             cursor: pointer;
@@ -1740,7 +1740,8 @@ export class CalendarPage extends LitElement {
         this.savingCalendarOrder = true;
         this.calendarOrderAnnouncement = '';
         try {
-            const { persisted } = await calendarService.reorderCalendars(paths);
+            // A delegate can arrange this sidebar in their own account settings.
+            const persisted = !ordered.some(c => c.delegated) && (await calendarService.reorderCalendars(paths)).persisted;
             if (persisted) this.calendars = ordered;
             await this.settingsStore?.updateSettings({ calendarOrder: persisted ? [] : paths });
             this.calendarOrderAnnouncement = `${calendar.name}, ${to + 1} / ${ordered.length}`;
@@ -1755,7 +1756,7 @@ export class CalendarPage extends LitElement {
     }
 
     private async toggleCalendarFreeBusy(event: MouseEvent, calendar: CalendarData) {
-        if (calendar.includeInFreeBusy === undefined || calendar.readOnly || this.savingCalendarFreeBusy) return;
+        if (calendar.includeInFreeBusy === undefined || calendar.readOnly || calendar.delegated || this.savingCalendarFreeBusy) return;
         (event.currentTarget as HTMLButtonElement).closest<AlpsPopup>('alps-popup')?.close();
         this.savingCalendarFreeBusy = true;
         try {
@@ -2007,7 +2008,7 @@ export class CalendarPage extends LitElement {
         this.activeKebabMenu = calendar.path;
         this.sharingMenu = undefined;
         const probe = ++this.sharingProbe;
-        if (calendar.readOnly) return;
+        if (calendar.readOnly || calendar.delegated) return;
         try {
             const state = await calendarService.fetchCalendarSharing(calendar.path);
             if (state.available && probe === this.sharingProbe) {
@@ -2034,6 +2035,7 @@ export class CalendarPage extends LitElement {
 
     render() {
         const orderedCalendars = this.orderedCalendars;
+        const ownCalendarCount = orderedCalendars.filter(calendar => !calendar.delegated).length;
         const choice = this.scopeChoice;
         const labels = choice && scopeLabels[choice.action];
         const deletingOccurrence = choice?.action === 'delete';
@@ -2163,7 +2165,7 @@ export class CalendarPage extends LitElement {
                                                 tabindex="0"
                                                 data-calendar-path=${c.path}
                                                 aria-label=${c.name}
-                                                aria-describedby=${ifDefined(c.description ? `calendar-description-${index}` : undefined)}
+                                                aria-describedby=${ifDefined(c.description || c.delegated ? `calendar-description-${index}` : undefined)}
                                                 aria-checked=${this.hiddenCalendarPaths.has(c.path) ? 'false' : 'true'}
                                                 @keydown=${(e: KeyboardEvent) => this.handleCheckboxKeyDown(e, () => this.toggleCalendar(c.path))}
                                             >
@@ -2172,8 +2174,11 @@ export class CalendarPage extends LitElement {
                                                 </div>
                                                 <span>
                                                     <bdi>${c.name}</bdi>
-                                                    ${c.description ? html`
-                                                        <span id=${`calendar-description-${index}`} class="calendar-description" title=${c.description}><bdi>${c.description}</bdi></span>
+                                                    ${c.description || c.delegated ? html`
+                                                        <span id=${`calendar-description-${index}`}>
+                                                            ${c.description ? html`<span class="calendar-description" title=${c.description}><bdi>${c.description}</bdi></span>` : ''}
+                                                            ${c.delegated ? html`<span class="calendar-description">${this.i18nStore?.t('calendar.delegated')}</span>` : ''}
+                                                        </span>
                                                     ` : ''}
                                                 </span>
                                                 ${c.readOnly ? html`
@@ -2196,20 +2201,20 @@ export class CalendarPage extends LitElement {
                                                     @popup-close=${() => this.closeCalendarActions(c)}
                                                 >
                                                     <alps-icon-btn slot="trigger" class="kebab-btn" icon="dotsThreeCircleVertical" title=${this.i18nStore?.t('general.moreOptions')}></alps-icon-btn>
-                                                    ${c.readOnly ? '' : html`
-                                                        ${this.settingsStore ? html`
-                                                            <button type="button" class="dropdown-item" @click=${(event: Event) => {
-                                                                const trigger = event.currentTarget as HTMLElement;
-                                                                (trigger.closest('alps-popup') as AlpsPopup | null)?.close();
-                                                                void this.settingsStore.updateSettings({
-                                                                    defaultEventCalendar: c.path === defaultEventCalendar ? '' : c.path,
-                                                                });
-                                                            }}>
-                                                                ${renderIcon(c.path === defaultEventCalendar ? 'starFour' : 'starFourFill')}
-                                                                <span class="item-text">${this.i18nStore?.t(c.path === defaultEventCalendar
-                                                                    ? 'calendar.clearDefaultForNewEvents' : 'calendar.setDefaultForNewEvents')}</span>
-                                                            </button>
-                                                        ` : ''}
+                                                    ${!c.readOnly && this.settingsStore ? html`
+                                                        <button type="button" class="dropdown-item" @click=${(event: Event) => {
+                                                            const trigger = event.currentTarget as HTMLElement;
+                                                            (trigger.closest('alps-popup') as AlpsPopup | null)?.close();
+                                                            void this.settingsStore.updateSettings({
+                                                                defaultEventCalendar: c.path === defaultEventCalendar ? '' : c.path,
+                                                            });
+                                                        }}>
+                                                            ${renderIcon(c.path === defaultEventCalendar ? 'starFour' : 'starFourFill')}
+                                                            <span class="item-text">${this.i18nStore?.t(c.path === defaultEventCalendar
+                                                                ? 'calendar.clearDefaultForNewEvents' : 'calendar.setDefaultForNewEvents')}</span>
+                                                        </button>
+                                                    ` : ''}
+                                                    ${c.readOnly || c.delegated ? '' : html`
                                                         <button class="dropdown-item" @click=${(e: Event) => {
                                                             const popup = (e.target as HTMLElement).closest('alps-popup') as any;
                                                             if (popup) popup.close();
@@ -2231,14 +2236,7 @@ export class CalendarPage extends LitElement {
                                                         }}>
                                                             ${renderIcon('palette')} <span class="item-text">${this.i18nStore?.t('calendar.color')}</span>
                                                         </button>
-                                                        <button type="button" class="dropdown-item" ?disabled=${this.importPending} @click=${(e: Event) => {
-                                                            (e.currentTarget as HTMLElement).closest<AlpsPopup>('alps-popup')?.close();
-                                                            this.importTarget = c;
-                                                            this.showImportJob = false;
-                                                        }}>
-                                                            ${renderIcon('file')} <span class="item-text">${this.i18nStore?.t('calendar.import.title')}</span>
-                                                        </button>
-                                                        ${this.calendars.length > 1 && !isDefaultCalendarPath(c.path) ? html`
+                                                        ${ownCalendarCount > 1 && !isDefaultCalendarPath(c.path) ? html`
                                                             <button class="dropdown-item text-danger" @click=${(e: Event) => {
                                                                 const popup = (e.target as HTMLElement).closest('alps-popup') as any;
                                                                 if (popup) popup.close();
@@ -2247,6 +2245,15 @@ export class CalendarPage extends LitElement {
                                                                 ${renderIcon('trash')} <span class="item-text">${this.i18nStore?.t('calendar.delete')}</span>
                                                             </button>
                                                         ` : ''}
+                                                    `}
+                                                    ${c.readOnly ? '' : html`
+                                                        <button type="button" class="dropdown-item" ?disabled=${this.importPending} @click=${(e: Event) => {
+                                                            (e.currentTarget as HTMLElement).closest<AlpsPopup>('alps-popup')?.close();
+                                                            this.importTarget = c;
+                                                            this.showImportJob = false;
+                                                        }}>
+                                                            ${renderIcon('file')} <span class="item-text">${this.i18nStore?.t('calendar.import.title')}</span>
+                                                        </button>
                                                     `}
                                                     <button type="button" class="dropdown-item" @click=${(e: Event) => {
                                                         const popup = (e.currentTarget as HTMLElement).closest('alps-popup') as (HTMLElement & { close(): void }) | null;
@@ -2265,7 +2272,7 @@ export class CalendarPage extends LitElement {
                                                             ${renderIcon('caretDown')} <span class="item-text">${this.i18nStore?.t('folderList.moveDown')}</span>
                                                         </button>
                                                     ` : ''}
-                                                    ${!c.readOnly && c.includeInFreeBusy !== undefined ? html`
+                                                    ${!c.readOnly && !c.delegated && c.includeInFreeBusy !== undefined ? html`
                                                         <button class="dropdown-item" aria-pressed=${c.includeInFreeBusy}
                                                             ?disabled=${this.savingCalendarFreeBusy}
                                                             @click=${(event: MouseEvent) => this.toggleCalendarFreeBusy(event, c)}>
@@ -2273,7 +2280,7 @@ export class CalendarPage extends LitElement {
                                                             <span class="item-text">${this.i18nStore?.t('calendar.includeInFreeBusy')}</span>
                                                         </button>
                                                     ` : ''}
-                                                    ${!c.readOnly && this.sharingMenu?.calendar.path === c.path ? html`
+                                                    ${!c.readOnly && !c.delegated && this.sharingMenu?.calendar.path === c.path ? html`
                                                         <button type="button" class="dropdown-item" @click=${this.openCalendarSharing}>
                                                             ${renderIcon('userPlus')} <span class="item-text">${this.i18nStore?.t('folderList.share')}</span>
                                                         </button>

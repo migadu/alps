@@ -606,7 +606,7 @@ func (p *plugin) openTask(ctx *alps.Context) (*caldav.Client, []caldav.Calendar,
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
-	c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+	c, calendars, _, err := p.clientWithAccessibleCalendars(ctx.Request.Context(), ctx.Session)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -639,7 +639,7 @@ func registerTaskRoutes(p *plugin) {
 		}
 
 		poll := p.reports.begin(p.requestConnection(ctx).cacheKey)
-		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+		c, calendars, delegated, err := p.clientWithAccessibleCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
@@ -657,7 +657,9 @@ func registerTaskRoutes(p *plugin) {
 			if !holdsComponent(calendar, ical.CompToDo) {
 				continue
 			}
-			lists = append(lists, listedCalendar(calendar))
+			data := listedCalendar(calendar)
+			data.Delegated = delegated[normalizeDAVPath(calendar.Path)]
+			lists = append(lists, data)
 			objects, err := p.reports.query(ctx.Request.Context(), c, poll, calendar, filter)
 			if err != nil {
 				// Counted rather than skipped in silence, so the page can say
@@ -695,7 +697,7 @@ func registerTaskRoutes(p *plugin) {
 			return err
 		}
 
-		c, calendars, err := p.clientWithCalendars(ctx.Request.Context(), ctx.Session)
+		c, calendars, _, err := p.clientWithAccessibleCalendars(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}

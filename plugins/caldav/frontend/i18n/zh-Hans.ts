@@ -4,6 +4,7 @@ export default {
       shareFrom: '来自 {owner}',
       shareWriteAccess: '可以编辑',
       shareReplyFailed: '无法更新日历共享邀请。',
+      delegated: '委托日历',
     storage: {
       title: '日历存储空间',
       home: '日历主目录',
