@@ -692,6 +692,20 @@ var errChangedElsewhere = alps.NewHTTPError(http.StatusPreconditionFailed, "chan
 // deleted on another device since the page read it.
 var errGone = alps.NewHTTPError(http.StatusNotFound, "deleted elsewhere since it was read")
 
+// refusalStatus is the status a CalDAV server's 4xx refusal is answered
+// with. A server turning the account's DAV credentials down (401, 407)
+// refuses like one that forbids the change (403), as availabilityStatus
+// reads it too. Passed on, a 401 told the browser that its ALPS session had
+// ended, and signed the user out; Chrome fails a request outright on a 407
+// from anything but a proxy.
+func refusalStatus(code int) int {
+	switch code {
+	case http.StatusUnauthorized, http.StatusProxyAuthRequired:
+		return http.StatusForbidden
+	}
+	return code
+}
+
 // notFound reports whether err is the CalDAV server answering 404.
 func notFound(err error) bool {
 	var refused *webdav.HTTPError

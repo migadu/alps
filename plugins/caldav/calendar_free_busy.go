@@ -71,7 +71,7 @@ func (p *plugin) updateCalendarFreeBusy(ctx *alps.Context) error {
 		}})
 		var status *webdav.HTTPError
 		if errors.As(err, &status) {
-			return alps.NewHTTPError(status.Code, status.Error())
+			return alps.NewHTTPError(refusalStatus(status.Code), status.Error())
 		}
 		if err != nil {
 			return alps.NewHTTPError(http.StatusBadGateway, err.Error())

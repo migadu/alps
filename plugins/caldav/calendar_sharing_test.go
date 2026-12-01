@@ -72,6 +72,36 @@ func TestCalendarSharingRequiresTheProfileAndSharePrivilege(t *testing.T) {
 	}
 }
 
+// A CalDAV server that turns the account's DAV credentials down for a share
+// refuses it like any other change it does not allow. The answer is never a
+// 401, which tells the browser that its ALPS session has ended and signs the
+// user out.
+func TestCalendarSharingRefusedCredentialsAreARefusal(t *testing.T) {
+	for _, code := range []int{http.StatusUnauthorized, http.StatusProxyAuthRequired} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			dav := &sharingDAV{t: t, advertised: true, canShare: true, sharees: map[string]string{}}
+			h := startHarness(t, harnessOptions{wrap: func(next http.Handler) http.Handler {
+				return refuseMethod(http.MethodPost, code, dav.wrap(next))
+			}})
+			route := "/calendar/calendars/" + pathParam(testCalendar) + "/sharing"
+			h.expect(h.do("PUT", route, map[string]string{"email": "new@example.com", "access": "read"}), http.StatusForbidden)
+		})
+	}
+}
+
+// refuseMethod answers every request with the method given with code, and
+// passes the others to next.
+func refuseMethod(method string, code int, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == method {
+			_, _ = io.Copy(io.Discard, r.Body)
+			w.WriteHeader(code)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func assertCalendarShares(t *testing.T, h *harness, r response, want map[string]string) {
 	t.Helper()
 	h.expect(r, http.StatusOK)
