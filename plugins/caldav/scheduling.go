@@ -95,6 +95,16 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 	return true
 }
 
+// A range can move the last occurrence past both the master's original end
+// and the range anchor's end.
+func eventSeriesEnded(ctx context.Context, cal *ical.Calendar, master *ical.Component, now time.Time) bool {
+	if !ended(cal, now) {
+		return false
+	}
+	liveRanges, _ := firstLiveRangeSlots(ctx, cal, master, time.Time{}, now)
+	return len(liveRanges) == 0
+}
+
 // How long what a server says about scheduling is believed before asking
 // again.
 const schedulingTTL = 10 * time.Minute

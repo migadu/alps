@@ -1119,7 +1119,7 @@ func registerRoutes(p *plugin) {
 				if master == nil || master.Name != ical.CompEvent {
 					continue
 				}
-				isEnded := ended(co.Data, listedAt)
+				isEnded := eventSeriesEnded(ctx.Request.Context(), co.Data, master, listedAt)
 				event := listedEvent(&co, master, calendar, acct, isEnded)
 				from, until := start, end
 				if event.Floating || event.AllDay {
@@ -1248,7 +1248,7 @@ func registerRoutes(p *plugin) {
 			}
 		}
 		acct := p.scheduling(ctx, c)
-		isEnded := ended(co.Data, clock())
+		isEnded := eventSeriesEnded(ctx.Request.Context(), co.Data, item, clock())
 		if key := ctx.Request.URL.Query().Get("recurrenceId"); key != "" {
 			master, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, occurrenceSeries(co.Data), co.ETag, key)
 			if err != nil {

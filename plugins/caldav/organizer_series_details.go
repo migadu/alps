@@ -50,7 +50,7 @@ func (p *plugin) editOrganizerSeriesDetails(ctx *alps.Context, client *caldav.Cl
 		}
 	}
 	var letters []letter
-	if itip.Revised(before, master) && !ended(co.Data, now) {
+	if itip.Revised(before, master) && !eventSeriesEnded(ctx.Request.Context(), co.Data, master, now) {
 		itip.SetSequence(master, itip.Sequence(before)+1)
 		if !acct.server && (req.Notify == nil || *req.Notify) {
 			letters, err = organizerSeriesLetters(co.Data, master, acct, now)

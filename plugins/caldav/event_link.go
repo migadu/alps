@@ -88,7 +88,8 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 	}
 	master := linkedMaster(co, uid)
 	acct := p.scheduling(ctx, c)
-	isEnded := ended(co.Data, clock())
+	now := clock()
+	isEnded := eventSeriesEnded(request, co.Data, master, now)
 	event := listedEvent(co, master, *calendar, acct, isEnded)
 	result := struct {
 		Event        EventData  `json:"event"`
@@ -122,7 +123,7 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 			result.Event.CanCancelOccurrence = canCancelOccurrence && !rangeAnchor
 			result.Event.CanCancelFollowing = canCancelOccurrence
 			if canCancelOccurrence {
-				result.Event.Ended = !occurrence.end.After(clock())
+				result.Event.Ended = !occurrence.end.After(now)
 			}
 		}
 		if writable && event.Role == "attendee" && occurrenceSeries(co.Data) != nil {
