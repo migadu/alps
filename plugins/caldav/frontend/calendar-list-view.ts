@@ -6,6 +6,7 @@ import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import type { EventData } from './calendar-service';
 import { eventDisplayDate, isAllDayEvent } from './calendar-service';
+import { pushHighlightStyles } from './calendar-push-highlight';
 import './calendar-event-preview';
 import './calendar-event-state';
 import { motionStyles } from '../../../frontend/src/utils/motion';
@@ -151,7 +152,7 @@ export class CalendarListView extends LitElement {
             .event-date { inline-size: 4.5rem; }
             .event-title bdi { white-space: normal; overflow-wrap: anywhere; }
         }
-    `];
+    `, pushHighlightStyles];
 
 
 
@@ -176,7 +177,8 @@ export class CalendarListView extends LitElement {
                 ${sortedEvents.map(({ event, allDay, instant, date: startDate }) => html`
                     <li>
                         <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
-                            <button type="button" slot="trigger" class="event-item ${event.status === 'declined' ? 'declined' : ''}">
+                            <button type="button" slot="trigger" class="event-item ${event.status === 'declined' ? 'declined' : ''}"
+                                ?data-push-updated=${event.pushUpdated}>
                                 <span class="event-date">
                                     <span class="date-day">${startDate.getDate()}</span>
                                     <span class="date-month">${this.i18nStore?.t(`calendar.monthsShort.${startDate.getMonth()}`)} ${startDate.getFullYear()}</span>

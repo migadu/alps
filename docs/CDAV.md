@@ -279,6 +279,8 @@ Leaving the page stops its polling timer. Coming back to Calendar or Tasks loads
 
 When a CalDAV server advertises compatible WebDAV-Push, Calendar and Tasks offer **Enable live calendar updates**. This opts the current account and browser into Web Push and asks for notification permission. An update from a registered collection refreshes an open Calendar or Tasks view. The browser can also display a generic **Calendar updated** notification while another page is open. Notification text contains no calendar or event name. [WebDAV-Push draft](https://bitfireat.github.io/webdav-push/draft-bitfire-webdav-push-00.html)
 
+In an open Calendar view, newly visible events and events whose details change in that collection get a brief, stationary outline after a live update. The view compares occurrences individually, so changing one date in a series highlights that occurrence.
+
 ALPS requests short-lived subscriptions and renews them while Calendar or Tasks is open, including after reconnecting. **Disable live calendar updates** removes this account's browser subscriptions. Polling continues when push is unavailable or disabled, including for browsers without Web Push, connections without a secure context, and CalDAV servers without the extension. Contacts continues to poll.
 
 Day and Week open near the current time when they include today. Refreshing the same dates keeps the current scroll position.

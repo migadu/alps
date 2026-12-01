@@ -74,13 +74,14 @@ export class CalendarPushController implements ReactiveController {
     private changing = false;
     private renewalTimer?: ReturnType<typeof setTimeout>;
     private refreshTimer?: ReturnType<typeof setTimeout>;
+    private refreshPaths = new Set<string>();
     private registrations = new Map<string, Registration>();
 
     private host: ReactiveControllerHost;
-    private refresh: () => void;
+    private refresh: (paths: ReadonlySet<string>) => void;
     private t: Translate;
 
-    constructor(host: ReactiveControllerHost, refresh: () => void, translate: Translate) {
+    constructor(host: ReactiveControllerHost, refresh: (paths: ReadonlySet<string>) => void, translate: Translate) {
         this.host = host;
         this.refresh = refresh;
         this.t = translate;
@@ -106,8 +107,7 @@ export class CalendarPushController implements ReactiveController {
         this.changing = false;
         this.registrations.clear();
         clearTimeout(this.renewalTimer);
-        clearTimeout(this.refreshTimer);
-        this.refreshTimer = undefined;
+        this.clearRefresh();
         navigator.serviceWorker.removeEventListener('message', this.onMessage);
         window.removeEventListener('online', this.onOnline);
         window.removeEventListener('storage', this.onStorage);
@@ -128,7 +128,10 @@ export class CalendarPushController implements ReactiveController {
     private onStorage = (event: StorageEvent) => {
         const scope = this.discovery?.scope;
         if (!scope || event.key !== `alps.calendarPush.${scope}`) return;
-        if (!optedIn(scope)) this.registrations.clear();
+        if (!optedIn(scope)) {
+            this.registrations.clear();
+            this.clearRefresh();
+        }
         this.host.requestUpdate();
         if (optedIn(scope)) void this.sync();
     };
@@ -144,14 +147,24 @@ export class CalendarPushController implements ReactiveController {
         if (data.type !== 'alps-calendar-push' || typeof data.payload !== 'string' || data.payload.length > 65536 ||
             Date.now() >= registration.expires) return;
         const topic = contentTopic(data.payload);
-        if (!topic || !registration.topics.has(topic) || this.refreshTimer !== undefined ||
-            !this.discovery.collections.some(c => c.topic === topic && c.vapidKey === registration.key)) return;
+        if (!topic || !registration.topics.has(topic)) return;
+        const collections = this.discovery.collections.filter(c => c.topic === topic && c.vapidKey === registration.key);
+        if (!collections.length) return;
+        for (const collection of collections) this.refreshPaths.add(collection.path);
+        if (this.refreshTimer !== undefined) return;
         const scope = this.discovery.scope;
         this.refreshTimer = setTimeout(() => {
-            this.refreshTimer = undefined;
-            if (this.discovery?.scope === scope && optedIn(scope)) this.refresh();
+            const paths = this.refreshPaths;
+            this.clearRefresh();
+            if (this.discovery?.scope === scope && optedIn(scope)) this.refresh(paths);
         }, 100);
     };
+
+    private clearRefresh(): void {
+        clearTimeout(this.refreshTimer);
+        this.refreshTimer = undefined;
+        this.refreshPaths = new Set();
+    }
 
     private toggle = async () => {
         const scope = this.discovery?.scope;
@@ -164,6 +177,7 @@ export class CalendarPushController implements ReactiveController {
                 rememberOptIn(scope, false);
                 this.registrations.clear();
                 clearTimeout(this.renewalTimer);
+                this.clearRefresh();
                 await this.pending;
                 const prefix = new URL(accountScope(scope), location.origin).href;
                 const registrations = await navigator.serviceWorker.getRegistrations();
@@ -223,7 +237,10 @@ export class CalendarPushController implements ReactiveController {
         if (!res.ok) throw new Error('Calendar push discovery failed');
         const discovery: Discovery = await res.json();
         if (generation !== this.generation || !/^[\w-]+$/.test(discovery.scope)) return;
-        if (this.discovery?.scope !== discovery.scope) this.registrations.clear();
+        if (this.discovery?.scope !== discovery.scope) {
+            this.registrations.clear();
+            this.clearRefresh();
+        }
         this.discovery = discovery;
         if (!discovery.collections.length || !optedIn(discovery.scope) || Notification.permission !== 'granted') return;
         const keys = new Set(discovery.collections.map(collection => collection.vapidKey));
