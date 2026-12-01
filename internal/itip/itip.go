@@ -580,7 +580,7 @@ func preserveRangeRevisions(stored, updated *ical.Calendar) {
 	// The changes from a day on by the series' own names, which in an
 	// all-day series find a change the update names in the other form. A
 	// single occurrence is never taken for one that way.
-	name, _ := recurrenceNamer(stored)
+	name, allDay := recurrenceNamer(stored)
 	ranges := make(map[string]*ical.Component)
 	hasRange := false
 	for _, item := range Items(updated) {
@@ -623,13 +623,8 @@ func preserveRangeRevisions(stored, updated *ical.Calendar) {
 		}
 		keep = append(keep, item)
 		if status, _ := item.Props.Text(ical.PropStatus); strings.EqualFold(status, "CANCELLED") {
-			cutoff, isDate, err := Time(stored, id)
-			if err != nil {
-				continue
-			}
 			for _, replacement := range incoming {
-				original, date, err := Time(updated, replacement.Props.Get(ical.PropRecurrenceID))
-				if err == nil && date == isDate && !original.Before(cutoff) && !Newer(replacement, item) {
+				if from, _ := fromCutoff(allDay, updated, replacement.Props.Get(ical.PropRecurrenceID), stored, id); from && !Newer(replacement, item) {
 					remove[replacement] = true
 				}
 			}
@@ -709,25 +704,24 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 }
 
 func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *ical.Prop) {
-	cutoff, isDate, err := Time(cancel, rid)
-	if err != nil {
+	if _, _, err := Time(cancel, rid); err != nil {
 		return
 	}
 	master := Master(stored)
 	if master == nil || master.Name != item.Name {
 		return
 	}
+	_, allDay := recurrenceNamer(stored)
 	var keepCutoff bool
 	children := stored.Children[:0]
 	for _, child := range stored.Children {
 		if child.Name == item.Name {
 			if original := child.Props.Get(ical.PropRecurrenceID); original != nil {
-				when, date, err := Time(stored, original)
-				if err == nil && date == isDate && !when.Before(cutoff) {
+				if from, at := fromCutoff(allDay, stored, original, cancel, rid); from {
 					if !Newer(child, item) {
 						continue
 					}
-					keepCutoff = keepCutoff || when.Equal(cutoff)
+					keepCutoff = keepCutoff || at
 				}
 			}
 		}
@@ -744,17 +738,43 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 	marker.Props.Del(ical.PropDateTimeEnd)
 	marker.Props.Del(ical.PropDuration)
 	marker.Props.SetText(ical.PropStatus, "CANCELLED")
+	if day := recurrenceDay(cancel, item); allDay && len(day) == len("20060102") {
+		// In the series' own form, however the cancellation names the day.
+		id := ical.NewProp(ical.PropRecurrenceID)
+		id.Value = day
+		id.Params.Set(ical.ParamValue, string(ical.ValueDate))
+		id.Params.Set(ical.ParamRange, "THISANDFUTURE")
+		marker.Props.Set(id)
+	}
 	start := *marker.Props.Get(ical.PropRecurrenceID)
 	start.Name = ical.PropDateTimeStart
 	start.Params = cloneParams(start.Params)
 	start.Params.Del(ical.ParamRange)
 	marker.Props.Set(&start)
-	if tzid := rid.Params.Get(ical.ParamTimezoneID); tzid != "" && calendarZone(stored, tzid) == nil {
+	if tzid := start.Params.Get(ical.ParamTimezoneID); tzid != "" && calendarZone(stored, tzid) == nil {
 		if zone := calendarZone(cancel, tzid); zone != nil {
 			stored.Children = append(stored.Children, CloneComponent(zone))
 		}
 	}
 	stored.Children = append(stored.Children, marker)
+}
+
+// fromCutoff reports whether the occurrence prop of cal names is at or after
+// the one cutoff of from names, and whether it is that one. In an all-day
+// series both are read as days, whichever form each is written in.
+func fromCutoff(allDay bool, cal *ical.Calendar, prop *ical.Prop, from *ical.Calendar, cutoff *ical.Prop) (after, at bool) {
+	when, date, err := Time(cal, prop)
+	limit, isDate, limitErr := Time(from, cutoff)
+	switch {
+	case err != nil || limitErr != nil:
+		return false, false
+	case allDay:
+		day, first := when.Format("20060102"), limit.Format("20060102")
+		return day >= first, day == first
+	case date != isDate:
+		return false, false
+	}
+	return !when.Before(limit), when.Equal(limit)
 }
 
 // ApplyReply records in the organizer's stored copy the status an attendee's
