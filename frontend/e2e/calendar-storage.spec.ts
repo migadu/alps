@@ -1,3 +1,4 @@
+import type { Route } from '@playwright/test';
 import { expect, login, resetDav, seedCalendarObject, seedEvent, test } from './fixtures';
 
 test.afterEach(async () => {
@@ -41,4 +42,59 @@ test('calendar storage opens the largest event by its reported DAV resource size
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('dialog', { name: 'Event details' })).toBeVisible();
     await expect(page.getByRole('heading', { name: summary })).toBeVisible();
+});
+
+test('dismissing calendar storage returns keyboard focus to the calendar menu', async ({ page }) => {
+    await login(page);
+    await page.goto('/#/calendar/month/2026-06');
+    const row = page.locator('calendar-page .calendar-item').filter({
+        has: page.getByRole('checkbox', { name: 'Calendar', exact: true }),
+    });
+    const checkbox = row.getByRole('checkbox');
+    const trigger = row.getByRole('button', { name: 'More options' });
+    const command = row.getByRole('button', { name: 'Calendar storage', exact: true });
+    const dialog = page.locator('calendar-storage-dialog');
+    const close = dialog.getByRole('button', { name: 'Close', exact: true });
+
+    for (const key of ['Enter', 'Escape']) {
+        await checkbox.focus();
+        await page.keyboard.press('Tab');
+        await expect(trigger).toBeFocused();
+        await page.keyboard.press('Enter');
+        await command.press('Enter');
+        await expect(dialog.getByRole('dialog', { name: 'Calendar storage' })).toBeVisible();
+        await expect(close).toBeFocused();
+        await page.keyboard.press(key);
+        await expect(dialog).toHaveCount(0);
+        await expect.soft(trigger, `focus after ${key === 'Enter' ? 'Close' : 'Escape'}`).toBeFocused();
+    }
+});
+
+test('closing calendar storage aborts the in-flight network request', async ({ page }) => {
+    const endpoint = '**/calendar/storage/items?*';
+    let pendingRoute: Route | undefined;
+    await page.route(endpoint, route => { pendingRoute = route; });
+    await login(page);
+    await page.goto('/#/calendar/month/2026-06');
+    const row = page.locator('calendar-page .calendar-item').filter({
+        has: page.getByRole('checkbox', { name: 'Calendar', exact: true }),
+    });
+    await row.hover();
+    await row.getByRole('button', { name: 'More options' }).click();
+
+    const started = page.waitForRequest(request => new URL(request.url()).pathname === '/calendar/storage/items');
+    await row.getByRole('button', { name: 'Calendar storage', exact: true }).click();
+    const request = await started;
+    const dialog = page.locator('calendar-storage-dialog');
+    try {
+        await expect(dialog.getByText('Loading event sizes', { exact: false })).toBeVisible();
+        await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect.poll(() => request.failure()?.errorText, { timeout: 3_000 }).toBe('net::ERR_ABORTED');
+    } finally {
+        if (pendingRoute && !request.failure()) {
+            await pendingRoute.fulfill({ json: { items: [], partial: false } });
+        }
+        await page.unroute(endpoint);
+    }
 });
