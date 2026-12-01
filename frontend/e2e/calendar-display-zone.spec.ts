@@ -118,3 +118,43 @@ test('new timed events start in the saved calendar zone and let the author choos
     for (const uid of savedObjects) await removeCalendarObject(uid);
   }
 });
+
+test('the editor shows and saves an existing timed event in the saved calendar zone', async ({ page }) => {
+  await login(page);
+  const settings = await page.request.get('/settings');
+  expect(settings.ok()).toBe(true);
+  const original = (await settings.json()).Settings.calendar_display_zone ?? '';
+  const suffix = Date.now();
+  const event = { uid: `e2e-display-zone-edit-${suffix}`, summary: `Zoned edit ${suffix}` };
+  // 09:00 in Berlin, the display zone; 03:00 in this New York browser.
+  await seedEvent({ ...event, dtstart: '20261210T080000Z', dtend: '20261210T090000Z' });
+  try {
+    const changed = await page.request.put('/settings', { data: { calendar_display_zone: 'Europe/Berlin' } });
+    expect(changed.ok()).toBe(true);
+    await page.goto('/#/calendar/day/2026-12-10');
+    await page.reload();
+    await page.getByRole('button', { name: new RegExp(event.summary) }).click();
+    await page.locator('calendar-event-preview').filter({ visible: true }).getByRole('button', { name: 'Edit Event' }).click();
+    const editor = page.locator('calendar-event-modal');
+    const start = editor.getByLabel('Start Time', { exact: true });
+    const end = editor.getByLabel('End Time', { exact: true });
+    await expect(start).toHaveValue('9:00 AM');
+    await expect(end).toHaveValue('10:00 AM');
+
+    await start.fill('9:30 AM');
+    await start.press('Tab');
+    await end.fill('10:30 AM');
+    await end.press('Tab');
+    const saved = page.waitForResponse(res => res.request().method() === 'POST' && new URL(res.url()).pathname.endsWith('/edit'));
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+    await expect(editor.getByRole('dialog')).toHaveCount(0);
+    const stored = await readCalendarObject(event.uid);
+    expect(stored).toMatch(/DTSTART:20261210T083000Z\r?\n/);
+    expect(stored).toMatch(/DTEND:20261210T093000Z\r?\n/);
+  } finally {
+    const restored = await page.request.put('/settings', { data: { calendar_display_zone: original } });
+    expect(restored.ok()).toBe(true);
+    await removeCalendarObject(event.uid);
+  }
+});
