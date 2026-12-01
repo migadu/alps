@@ -288,6 +288,11 @@ export interface CalendarListing {
     quota?: CalendarQuota;
     /** Who sends invitations and replies: the calendar server, or alps by email. */
     scheduling?: 'server' | 'email';
+    /**
+     * Set when the delegated calendars could not all be looked up, so that
+     * some calendars may be missing from `calendars` although they still exist.
+     */
+    partial?: boolean;
 }
 
 /**

@@ -31,48 +31,54 @@ func (p *plugin) clientWithAccessibleCalendars(ctx context.Context, session *alp
 	if err != nil {
 		return client, calendars, nil, nil
 	}
-	calendars, delegated := p.appendDelegatedCalendars(ctx, conn, client, home, calendars)
+	calendars, delegated, _ := p.appendDelegatedCalendars(ctx, conn, client, home, calendars)
 	return client, calendars, delegated, nil
 }
 
+// appendDelegatedCalendars adds the calendars delegated to the account, as many
+// as the server names within a few seconds. complete is false when a lookup
+// failed or ran out of time, so that some may be missing: their absence then
+// says nothing about whether they still exist.
 func (p *plugin) appendDelegatedCalendars(ctx context.Context, conn *requestConnection, client *caldav.Client,
-	home homeSetEntry, calendars []caldav.Calendar) ([]caldav.Calendar, map[string]bool) {
+	home homeSetEntry, calendars []caldav.Calendar) (_ []caldav.Calendar, delegated map[string]bool, complete bool) {
 	lookup, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if !p.serverOffersCalendarProxy(lookup, conn, home) {
-		return calendars, nil
+	supported, known := p.serverOffersCalendarProxy(lookup, conn, home)
+	if !supported {
+		return calendars, nil, known
 	}
 	dav, err := webdav.NewClient(conn.client, conn.url.String())
 	if err != nil {
-		return calendars, nil
+		return calendars, nil, false
 	}
 	return findDelegatedCalendars(lookup, conn.url, dav, client, home.principal, calendars)
 }
 
-func (p *plugin) serverOffersCalendarProxy(ctx context.Context, conn *requestConnection, home homeSetEntry) bool {
+// serverOffersCalendarProxy reports whether the server offers the proxy
+// profile, and whether it could be asked: known is false when it could not.
+func (p *plugin) serverOffersCalendarProxy(ctx context.Context, conn *requestConnection, home homeSetEntry) (supported, known bool) {
 	if home.proxyKnown {
-		return home.proxySupported
+		return home.proxySupported, true
 	}
 	if home.principal == "" {
-		return false
+		return false, true
 	}
 	target := *conn.url
 	target.Path = resolveDAVPath(conn.url, home.principal)
 	target.RawPath = ""
 	req, err := http.NewRequestWithContext(ctx, http.MethodOptions, target.String(), nil)
 	if err != nil {
-		return false
+		return false, false
 	}
 	resp, err := conn.client.Do(req)
 	if err != nil {
-		return false
+		return false, false
 	}
 	defer resp.Body.Close()
 	discovered := resp.StatusCode/100 == 2
 	if !discovered && resp.StatusCode != http.StatusMethodNotAllowed && resp.StatusCode != http.StatusNotImplemented {
-		return false
+		return false, false
 	}
-	supported := false
 	if discovered {
 		for _, header := range resp.Header.Values("DAV") {
 			for _, item := range strings.Split(header, ",") {
@@ -86,13 +92,15 @@ func (p *plugin) serverOffersCalendarProxy(ctx context.Context, conn *requestCon
 		p.homeSetCache[conn.cacheKey] = cached
 	}
 	p.cacheMutex.Unlock()
-	return supported
+	return supported, true
 }
 
 func findDelegatedCalendars(ctx context.Context, endpoint *url.URL, dav *webdav.Client, client *caldav.Client,
-	principal string, owned []caldav.Calendar) ([]caldav.Calendar, map[string]bool) {
-	// An unavailable optional property does not affect the other proxy role.
-	props, _ := dav.DeadProperties(ctx, principal, proxyReadFor, proxyWriteFor)
+	principal string, owned []caldav.Calendar) (_ []caldav.Calendar, delegated map[string]bool, complete bool) {
+	// An unavailable optional property does not affect the other proxy role,
+	// but the calendars of that role may then be missing.
+	props, err := dav.DeadProperties(ctx, principal, proxyReadFor, proxyWriteFor)
+	complete = err == nil
 	grants := make(map[string]bool)
 	var principals []string
 	for _, prop := range props {
@@ -112,20 +120,24 @@ func findDelegatedCalendars(ctx context.Context, endpoint *url.URL, dav *webdav.
 		}
 	}
 	if len(principals) == 0 {
-		return owned, nil
+		return owned, nil, complete
 	}
 
 	positions := make(map[string]int, len(owned))
 	for i, calendar := range owned {
 		positions[normalizeDAVPath(calendar.Path)] = i
 	}
-	delegated := make(map[string]bool)
+	delegated = make(map[string]bool)
 	for _, owner := range principals {
 		if ctx.Err() != nil {
+			complete = false
 			break
 		}
 		writable := grants[normalizeDAVPath(owner)]
-		homes, _ := dav.DeadProperties(ctx, owner, proxyCalendarHomes)
+		homes, err := dav.DeadProperties(ctx, owner, proxyCalendarHomes)
+		if err != nil {
+			complete = false
+		}
 		for _, home := range homes {
 			if home.XMLName != proxyCalendarHomes {
 				continue
@@ -137,6 +149,7 @@ func findDelegatedCalendars(ctx context.Context, endpoint *url.URL, dav *webdav.
 				}
 				found, err := client.FindCalendars(ctx, path)
 				if err != nil {
+					complete = false
 					continue
 				}
 				for _, calendar := range found {
@@ -155,7 +168,7 @@ func findDelegatedCalendars(ctx context.Context, endpoint *url.URL, dav *webdav.
 			}
 		}
 	}
-	return owned, delegated
+	return owned, delegated, complete
 }
 
 func hrefsInProxyProperty(prop webdav.DeadProperty) []string {
