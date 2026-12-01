@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/xml"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -15,6 +16,9 @@ import (
 	"github.com/migadu/alps/internal/davsave"
 	"github.com/migadu/go-webdav/caldav"
 )
+
+// lookupPushHost resolves the name of a push service; tests replace it.
+var lookupPushHost = net.DefaultResolver.LookupIPAddr
 
 const pushPropertiesQuery = `<D:propfind xmlns:D="DAV:" xmlns:P="https://bitfire.at/webdav-push"><D:prop><P:transports/><P:topic/><P:supported-triggers/></D:prop></D:propfind>`
 

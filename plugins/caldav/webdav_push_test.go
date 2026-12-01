@@ -2,12 +2,17 @@ package alpscaldav
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdh"
 	"encoding/base64"
+	"encoding/xml"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -116,4 +121,116 @@ func TestCalendarPushUnavailableDoesNotChangePolling(t *testing.T) {
 		t.Errorf("unavailable WebDAV-Push collection list = %+v", result.Collections)
 	}
 	h.expect(h.do(http.MethodGet, "/calendar/events?start=2026-09-01T00:00:00Z&end=2026-10-01T00:00:00Z", nil), http.StatusOK)
+}
+
+// A push endpoint is where the CalDAV server, not alps, sends notifications.
+// Only one a browser's push service hands out is passed on: an https URL on
+// the default port, without credentials, on a DNS name outside those kept for
+// local networks, which resolves only to public addresses.
+func TestCalendarPushRegistersOnlyPublicPushServiceEndpoints(t *testing.T) {
+	addresses := map[string][]string{
+		"fcm.googleapis.com":             {"142.250.74.10", "2a00:1450:4001:82b::200a"},
+		"wns2-par02p.notify.windows.com": {"20.199.120.85"},
+		"web.push.apple.com":             {"17.188.143.24"},
+		"push.example.com":               {"10.0.0.5"},
+		"loopback.example.com":           {"127.0.0.1"},
+		"mixed.example.com":              {"142.250.74.10", "169.254.169.254"},
+		"carrier.example.com":            {"100.64.0.1"},
+	}
+	saved := lookupPushHost
+	lookupPushHost = func(_ context.Context, host string) ([]net.IPAddr, error) {
+		var found []net.IPAddr
+		for _, address := range addresses[host] {
+			found = append(found, net.IPAddr{IP: net.ParseIP(address)})
+		}
+		if len(found) == 0 {
+			return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+		}
+		return found, nil
+	}
+	t.Cleanup(func() { lookupPushHost = saved })
+
+	private, err := ecdh.P256().NewPrivateKey(bytes.Repeat([]byte{1}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := base64.RawURLEncoding.EncodeToString(private.PublicKey().Bytes())
+	secret := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{2}, 16))
+	var mu sync.Mutex
+	var registered []string
+	h := startHarness(t, harnessOptions{wrap: func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == "PROPFIND" && r.URL.Path == testHome {
+				data, _ := io.ReadAll(r.Body)
+				if strings.Contains(string(data), "supported-triggers") {
+					w.WriteHeader(http.StatusMultiStatus)
+					fmt.Fprintf(w, `<D:multistatus xmlns:D="DAV:" xmlns:P="https://bitfire.at/webdav-push">
+<D:response><D:href>%s</D:href><D:propstat><D:prop>
+<P:transports><P:web-push><P:vapid-public-key type="p256ecdsa">%s</P:vapid-public-key></P:web-push></P:transports>
+<P:topic>work-topic</P:topic><P:supported-triggers><P:content-update><D:depth>1</D:depth></P:content-update></P:supported-triggers>
+</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`, testCalendar, key)
+					return
+				}
+				r.Body = io.NopCloser(bytes.NewReader(data))
+			}
+			if r.Method == http.MethodPost {
+				var register struct {
+					Endpoint string `xml:"subscription>web-push-subscription>push-resource"`
+				}
+				_ = xml.NewDecoder(r.Body).Decode(&register)
+				mu.Lock()
+				registered = append(registered, register.Endpoint)
+				mu.Unlock()
+				w.WriteHeader(http.StatusCreated)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}})
+	response := h.do(http.MethodGet, "/calendar/push", nil)
+	h.expect(response, http.StatusOK)
+	var support struct{ Scope string }
+	h.decode(response, &support)
+
+	for _, test := range []struct {
+		endpoint string
+		accepted bool
+	}{
+		{"https://fcm.googleapis.com/fcm/send/dGVzdA:APA91b", true},
+		{"https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB", true},
+		{"https://web.push.apple.com:443/QGuQ", true},
+		{"https://127.0.0.1/push", false},
+		{"https://[::1]/push", false},
+		{"https://142.250.74.10/push", false},
+		{"https://2130706433/push", false},
+		{"https://0x7f.1/push", false},
+		{"https://localhost/push", false},
+		{"https://push.localhost/push", false},
+		{"https://printer.local/push", false},
+		{"https://push.corp.internal/push", false},
+		{"https://push.home.arpa/push", false},
+		{"https://intranet/push", false},
+		{"https://fcm.googleapis.com:8443/push", false},
+		{"https://user:secret@fcm.googleapis.com/push", false},
+		{"https://push.example.com/push", false},
+		{"https://loopback.example.com/push", false},
+		{"https://mixed.example.com/push", false},
+		{"https://carrier.example.com/push", false},
+		{"https://unknown.example.com/push", false},
+	} {
+		mu.Lock()
+		registered = nil
+		mu.Unlock()
+		request := map[string]any{"scope": support.Scope, "vapidKey": key, "endpoint": test.endpoint, "p256dh": key, "auth": secret}
+		response := h.do(http.MethodPost, "/calendar/push", request)
+		mu.Lock()
+		sent := slices.Clone(registered)
+		mu.Unlock()
+		switch {
+		case test.accepted && (response.status != http.StatusOK || len(sent) != 1):
+			t.Errorf("%s: status %d, %d registrations, want it registered", test.endpoint, response.status, len(sent))
+		case !test.accepted && (response.status != http.StatusBadRequest || len(sent) != 0):
+			t.Errorf("%s: status %d, passed to the CalDAV server as %q, want it refused", test.endpoint, response.status, sent)
+		}
+	}
 }
