@@ -315,6 +315,7 @@ export default {
     },
     repeatEndsOn: '{date}に終了',
     repeatZone: '繰り返しの日付と曜日には {zone} を使用します。',
+    timesZone: '開始時刻と終了時刻には {zone} を使用します。',
     repeatInvalid: '繰り返し間隔、曜日、終了条件を確認してください。',
     repeatChangeUnconfirmed: 'カレンダーサーバーは繰り返し設定の変更を確認できませんでした。カレンダーを更新してから再試行してください。',
     convertSeriesZone: '現地時刻に変換',

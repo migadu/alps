@@ -277,6 +277,7 @@ export default {
         },
         repeatEndsOn: 'Se termine le {date}',
         repeatZone: 'Les dates et jours de répétition utilisent le fuseau {zone}.',
+        timesZone: 'Les heures de début et de fin utilisent le fuseau {zone}.',
         repeatInvalid: 'Vérifiez l’intervalle, les jours et la fin de la répétition.',
         repeatChangeUnconfirmed: 'Le serveur de calendrier n’a pas confirmé la modification de la récurrence. Actualisez le calendrier avant de réessayer.',
         convertSeriesZone: 'Convertir en heure locale',

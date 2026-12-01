@@ -265,6 +265,7 @@ export default {
         },
         repeatEndsOn: '于 {date} 结束',
         repeatZone: '重复日期和星期使用 {zone} 时区。',
+        timesZone: '开始和结束时间使用 {zone} 时区。',
         repeatInvalid: '请检查重复间隔、星期和结束条件。',
         repeatChangeUnconfirmed: '日历服务器未确认重复设置的更改。请刷新日历后再试。',
         convertSeriesZone: '转换为当地时间',

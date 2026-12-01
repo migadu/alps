@@ -315,6 +315,7 @@ export default {
     },
     repeatEndsOn: '{date}에 종료',
     repeatZone: '반복 날짜와 요일은 {zone} 시간대를 기준으로 합니다.',
+    timesZone: '시작 시간과 종료 시간은 {zone} 시간대를 기준으로 합니다.',
     repeatInvalid: '반복 간격과 요일, 종료 조건을 확인하세요.',
     repeatChangeUnconfirmed: '캘린더 서버에서 반복 설정 변경을 확인하지 못했습니다. 다시 시도하기 전에 캘린더를 새로고침하세요.',
     convertSeriesZone: '현지 시간으로 변환',
