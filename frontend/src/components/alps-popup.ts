@@ -86,6 +86,8 @@ export const popupStyles = css`
     height: 1px;
     background: var(--border-color, #e5e7eb);
     margin: 4px 0;
+    border: 0;
+    align-self: stretch;
   }
 `;
 
