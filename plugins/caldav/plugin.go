@@ -56,9 +56,10 @@ type plugin struct {
 	cacheMutex sync.RWMutex
 	reports    calendarReportCache
 	debug      bool
-	// A batch of property updates and its read back use the same stripe as
-	// the listing. Concurrent orders for one connection cannot interleave.
-	calendarOrderLocks [32]sync.Mutex
+	// A batch of order updates and its read back hold the account's lock, as
+	// does the listing's read of the order. Concurrent orders for one account
+	// cannot interleave, and a listing never shows one half written.
+	calendarOrderLocks accountLocks
 }
 
 // urlFor resolves the CalDAV endpoint for a session. A provider that routes

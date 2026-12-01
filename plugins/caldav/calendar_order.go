@@ -2,7 +2,6 @@ package alpscaldav
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/xml"
 	"net/http"
 	"slices"
@@ -18,9 +17,56 @@ import (
 
 var calendarOrderName = xml.Name{Space: "http://apple.com/ns/ical/", Local: "calendar-order"}
 
-func (p *plugin) calendarOrderLock(conn *requestConnection) *sync.Mutex {
-	hash := sha256.Sum256([]byte(conn.cacheKey))
-	return &p.calendarOrderLocks[int(hash[0])%len(p.calendarOrderLocks)]
+// accountLocks holds one lock per DAV account, by connection key, for as long
+// as a request holds it or waits for it. An account's requests wait only for
+// each other, never for another account's, whose server may be slow.
+type accountLocks struct {
+	mu    sync.Mutex
+	locks map[string]*accountLock
+}
+
+type accountLock struct {
+	// held has room for one: the request that put a value in it holds the lock.
+	held chan struct{}
+	// users counts the requests holding or waiting for the lock, which is
+	// dropped once none is left.
+	users int
+}
+
+// lock waits for the account's lock until ctx ends, so that a request given
+// up on stops waiting. Once it is held, the caller calls release.
+func (l *accountLocks) lock(ctx context.Context, key string) (release func(), err error) {
+	l.mu.Lock()
+	entry := l.locks[key]
+	if entry == nil {
+		if l.locks == nil {
+			l.locks = make(map[string]*accountLock)
+		}
+		entry = &accountLock{held: make(chan struct{}, 1)}
+		l.locks[key] = entry
+	}
+	entry.users++
+	l.mu.Unlock()
+
+	select {
+	case entry.held <- struct{}{}:
+		return func() {
+			<-entry.held
+			l.leave(key, entry)
+		}, nil
+	case <-ctx.Done():
+		l.leave(key, entry)
+		return nil, ctx.Err()
+	}
+}
+
+func (l *accountLocks) leave(key string, entry *accountLock) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	entry.users--
+	if entry.users == 0 {
+		delete(l.locks, key)
+	}
 }
 
 func orderListedCalendars(calendars []caldav.Calendar, ranks map[string]string) {
@@ -88,9 +134,11 @@ func (p *plugin) calendarOrder(ctx *alps.Context) error {
 }
 
 func (p *plugin) writeCalendarOrder(ctx context.Context, conn *requestConnection, home string, ordered []caldav.Calendar) bool {
-	lock := p.calendarOrderLock(conn)
-	lock.Lock()
-	defer lock.Unlock()
+	release, err := p.calendarOrderLocks.lock(ctx, conn.cacheKey)
+	if err != nil {
+		return false
+	}
+	defer release()
 
 	oldProperties, err := readCalendarProperties(ctx, conn, home)
 	if err != nil {

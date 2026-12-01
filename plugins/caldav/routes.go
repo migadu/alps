@@ -771,10 +771,12 @@ func registerRoutes(p *plugin) {
 		}
 
 		conn := p.requestConnection(ctx)
-		lock := p.calendarOrderLock(conn)
-		lock.Lock()
+		release, err := p.calendarOrderLocks.lock(ctx.Request.Context(), conn.cacheKey)
+		if err != nil {
+			return err
+		}
 		properties, _ := readCalendarProperties(ctx.Request.Context(), conn, home.path)
-		lock.Unlock()
+		release()
 		orderListedCalendars(calendars, properties.ranks)
 		calendars, delegated := p.appendDelegatedCalendars(ctx.Request.Context(), conn, c, home, calendars)
 

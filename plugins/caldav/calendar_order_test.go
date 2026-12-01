@@ -175,6 +175,24 @@ func TestCalendarOrderSaveStopsWaitingWhenItsRequestEnds(t *testing.T) {
 	}
 }
 
+// An account's lock is kept only while a request holds it or waits for it.
+func TestCalendarOrderLocksAreDroppedWhenUnused(t *testing.T) {
+	var locks accountLocks
+	release, err := locks.lock(context.Background(), "account")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := locks.lock(ended, "account"); err == nil {
+		t.Fatal("a request whose context had ended took a lock already held")
+	}
+	release()
+	if len(locks.locks) != 0 {
+		t.Fatalf("unused locks were kept: %v", locks.locks)
+	}
+}
+
 // stallOrderWrites holds the property updates of the DAV user named, of any
 // user when the name is empty, until release is closed, and closes reached
 // when the first one arrives. Requests reach next one at a time.
