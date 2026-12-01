@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/emersion/go-sasl"
-	"github.com/emersion/go-smtp"
+	"github.com/migadu/go-smtp"
 )
 
 // sentMessage is one message the submission server accepted.

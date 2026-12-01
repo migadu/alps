@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/emersion/go-message"
-	"github.com/emersion/go-smtp"
+	"github.com/migadu/go-smtp"
 )
 
 func draftWith(uuids string) url.Values {

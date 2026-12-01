@@ -15,7 +15,6 @@ require (
 	github.com/emersion/go-maildir v0.6.0
 	github.com/emersion/go-message v0.18.2
 	github.com/emersion/go-sasl v0.0.0-20241020182733-b788ff22d5a6
-	github.com/emersion/go-smtp v0.24.0
 	github.com/emersion/go-vcard v0.1.0
 	github.com/fernet/fernet-go v0.0.0-20240119011108-303da6aec611
 	github.com/go-webauthn/webauthn v0.18.2
@@ -23,6 +22,7 @@ require (
 	github.com/hashicorp/memberlist v0.7.0
 	github.com/migadu/go-imap v1.4.0
 	github.com/migadu/go-managesieve v1.0.0
+	github.com/migadu/go-smtp v1.0.2
 	github.com/migadu/go-webdav v1.0.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.59.0
@@ -70,7 +70,5 @@ require (
 	golang.org/x/sys v0.50.0 // indirect
 	rsc.io/binaryregexp v0.2.0 // indirect
 )
-
-replace github.com/emersion/go-smtp => github.com/migadu/go-smtp v1.0.0
 
 replace github.com/emersion/go-message => github.com/migadu/go-message v0.19.0

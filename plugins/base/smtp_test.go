@@ -14,7 +14,7 @@ import (
 	"github.com/emersion/go-message"
 	"github.com/emersion/go-message/mail"
 	"github.com/emersion/go-sasl"
-	"github.com/emersion/go-smtp"
+	"github.com/migadu/go-smtp"
 )
 
 type memAttachment struct {

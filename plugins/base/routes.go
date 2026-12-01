@@ -25,10 +25,10 @@ import (
 	"github.com/emersion/go-message"
 	"github.com/emersion/go-message/mail"
 	"github.com/emersion/go-message/textproto"
-	"github.com/emersion/go-smtp"
 	"github.com/migadu/alps"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
+	"github.com/migadu/go-smtp"
 )
 
 func registerRoutes(p *alps.GoPlugin) {

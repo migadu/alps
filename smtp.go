@@ -7,8 +7,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/emersion/go-smtp"
 	"github.com/migadu/alps/provider"
+	"github.com/migadu/go-smtp"
 )
 
 func (s *Server) dialSMTP(username string) (*smtp.Client, error) {

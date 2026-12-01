@@ -15,10 +15,10 @@ import (
 	"github.com/emersion/go-ical"
 	"github.com/emersion/go-message/mail"
 	"github.com/emersion/go-sasl"
-	"github.com/emersion/go-smtp"
 	"github.com/migadu/alps/internal/itip"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/alps/provider/maildir"
+	"github.com/migadu/go-smtp"
 )
 
 // mailRecorder is a submission server that keeps what it is sent.
