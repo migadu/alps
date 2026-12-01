@@ -10,7 +10,7 @@ import '../../plugins/caldav/frontend/calendar-page';
 import { calendarService, type EventData } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
 import { I18nStore } from '../src/store/i18n-store';
-import { cleanup, mount, shadow, waitFor } from './helpers/dom';
+import { cleanup, mount, record, shadow, waitFor } from './helpers/dom';
 
 type Page = HTMLElement & { currentDate: Date; viewMode: string; searchQuery: string };
 
@@ -612,6 +612,61 @@ describe('rendering a recurring event', () => {
       etag: editable.etag,
       rrule: undefined,
     }));
+  });
+
+  describe('dragging an occurrence of a meeting series that keeps its times', () => {
+    // The server marks a meeting series the user organizes with occurrences
+    // edited on their own seriesDetailsOnly: an entire-series save keeps its
+    // times as scheduled.
+    const keptSeries = {
+      role: 'organizer' as const, organizer: { email: 'me@example.test' },
+      attendees: [{ email: 'guest@example.test' }], seriesDetailsOnly: true,
+    };
+    const drag = (month: HTMLElement, event: EventData) => month.dispatchEvent(new CustomEvent('reschedule-event', {
+      detail: { event, move: { date: new Date(2026, 8, 24) } }, bubbles: true, composed: true,
+    }));
+
+    it('offers only the occurrence scopes, which can move it', async () => {
+      const { el, month } = await laterOccurrencePage(keptSeries, {
+        seriesDetailsOnly: undefined, canEditOccurrence: true, canEditFollowing: true,
+      });
+      const modal = shadow<any>(el, 'calendar-event-modal');
+
+      drag(month, month.events[0]);
+      await el.updateComplete;
+      const scope = shadow<any>(el, 'ui-confirm');
+      expect(scope.confirmText).toBe('Edit this occurrence');
+      expect(scope.secondaryText).toBeUndefined();
+      expect(scope.message).toBe('Some occurrences of this series were changed on their own, so the entire series cannot be moved.');
+      await scope.updateComplete;
+      expect(scope.querySelector('[slot="extra-action"]')?.textContent?.trim()).toBe('Edit this and following occurrences');
+      expect(modal.open).toBe(false);
+
+      scope.dispatchEvent(new CustomEvent('confirm'));
+      await el.updateComplete;
+      await modal.updateComplete;
+      expect(modal.open).toBe(true);
+      expect(modal.editingOccurrence).toBe(true);
+      expect(modal.proposedTimes).toEqual({ start: '2026-09-24T14:00:00.000Z', end: '2026-09-24T15:00:00.000Z' });
+    });
+
+    it('refuses the drop, saying why, when no scope can move it', async () => {
+      const { el, month } = await laterOccurrencePage(keptSeries, {
+        seriesDetailsOnly: undefined, canEditOccurrence: false, canEditFollowing: false,
+      });
+      const modal = shadow<any>(el, 'calendar-event-modal');
+      const toasts = record<CustomEvent>(window, 'show-toast');
+
+      drag(month, month.events[0]);
+      await el.updateComplete;
+      await modal.updateComplete;
+      expect(modal.open).toBe(false);
+      expect(modal.proposedTimes).toBeUndefined();
+      expect(el.shadowRoot.querySelector('ui-confirm')).toBeNull();
+      expect(toasts.map(toast => toast.detail.message)).toEqual([
+        'Some occurrences of this series were changed on their own, so the entire series cannot be moved.',
+      ]);
+    });
   });
 
   it('offers a scoped delete and waits for another confirmation before deleting the entire series', async () => {

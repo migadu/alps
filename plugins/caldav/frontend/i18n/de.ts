@@ -212,6 +212,7 @@ export default {
         editFollowing: 'Diesen und folgende Termine bearbeiten',
         deleteFollowing: 'Diesen und alle folgenden Termine löschen',
         chooseOccurrenceScope: 'Für welche Termine der Serie soll die Aktion gelten?',
+        seriesCannotMove: 'Einzelne Termine dieser Serie wurden separat geändert, daher kann die gesamte Serie nicht verschoben werden.',
         newEvent: 'Neues Ereignis',
         summary: 'Zusammenfassung',
         eventTitle: 'Ereignistitel',

@@ -261,6 +261,7 @@ export default {
     editFollowing: '編輯此項及之後的重複活動',
     deleteFollowing: '刪除此行程及後續行程',
     chooseOccurrenceScope: '請選擇這項操作適用的重複行程。',
+    seriesCannotMove: '這個系列中有部分重複行程已個別變更，因此無法變更整個系列的時間。',
     newEvent: '新行程',
     summary: '摘要',
     eventTitle: '行程標題',

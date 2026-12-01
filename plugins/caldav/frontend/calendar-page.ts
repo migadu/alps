@@ -1290,6 +1290,13 @@ export class CalendarPage extends LitElement {
 
     private showEventEditor(event: EventData, occurrence: boolean, following = false, move?: CalendarMove) {
         const edited = occurrence ? event : event.seriesMaster ?? event;
+        // The entire-series editor of a series that keeps its times shows
+        // them disabled and saves the stored ones: a move staged there would
+        // be reported saved and change nothing.
+        if (move && !occurrence && edited.seriesDetailsOnly) {
+            this.reportFailure('calendar.seriesCannotMove');
+            return;
+        }
         this.proposedTimes = move && movedEventTimes(edited, event, move, this.displayZone);
         if (move && !this.proposedTimes) return;
         this.selectedEvent = event;
@@ -1960,6 +1967,9 @@ export class CalendarPage extends LitElement {
             ? (choice.event.role === 'organizer' ? !!choice.event.canCancelFollowing : !!(choice.event.canEditOccurrence || choice.event.canEditFollowing))
             : !!choice?.event.canEditFollowing;
         const followingOnly = choice != null && choice.action !== 'respond' && !canTargetSingle;
+        // A drag on a series that keeps its times is offered only the scopes
+        // that can move it.
+        const seriesFixed = choice?.action === 'edit' && !!choice.move && !!(choice.event.seriesMaster ?? choice.event).seriesDetailsOnly;
         const showFollowingExtra = choice != null && choice.action !== 'respond'
             && !followingOnly && canTargetFollowing;
         const deleteOne = this.eventToDelete?.deleteOccurrenceId;
@@ -2416,9 +2426,9 @@ export class CalendarPage extends LitElement {
             ${labels ? html`
                 <ui-confirm
                     .heading=${this.i18nStore?.t(labels.heading) ?? ''}
-                    .message=${respondOnlySeries ? '' : this.i18nStore?.t('calendar.chooseOccurrenceScope') ?? ''}
+                    .message=${respondOnlySeries ? '' : this.i18nStore?.t(seriesFixed ? 'calendar.seriesCannotMove' : 'calendar.chooseOccurrenceScope') ?? ''}
                     .confirmText=${this.i18nStore?.t(respondOnlySeries ? labels.series : followingOnly ? labels.following! : labels.occurrence) ?? ''}
-                    .secondaryText=${respondOnlySeries ? undefined : this.i18nStore?.t(labels.series)}
+                    .secondaryText=${respondOnlySeries || seriesFixed ? undefined : this.i18nStore?.t(labels.series)}
                     .isDanger=${deletingOccurrence}
                     @confirm=${() => this.chooseScope(!respondOnlySeries, followingOnly)}
                     @secondary=${() => this.chooseScope(false)}

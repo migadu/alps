@@ -213,6 +213,7 @@ export default {
         editFollowing: 'Modifica questa e le occorrenze successive',
         deleteFollowing: 'Elimina questa occorrenza e le successive',
         chooseOccurrenceScope: 'Scegli a quali occorrenze applicare questa azione.',
+        seriesCannotMove: 'Alcune occorrenze di questa serie sono state modificate singolarmente, quindi non è possibile riprogrammare l\'intera serie.',
         newEvent: 'Nuovo evento',
         summary: 'Riepilogo',
         eventTitle: 'Titolo dell\'evento',

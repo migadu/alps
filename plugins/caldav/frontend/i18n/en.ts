@@ -212,6 +212,7 @@ export default {
         editFollowing: 'Edit this and following occurrences',
         deleteFollowing: 'Delete this and following occurrences',
         chooseOccurrenceScope: 'Choose which occurrences this action applies to.',
+        seriesCannotMove: 'Some occurrences of this series were changed on their own, so the entire series cannot be moved.',
         newEvent: 'New Event',
         summary: 'Summary',
         eventTitle: 'Event title',

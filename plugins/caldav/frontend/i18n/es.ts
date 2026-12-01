@@ -213,6 +213,7 @@ export default {
         editFollowing: 'Editar esta repetición y las siguientes',
         deleteFollowing: 'Eliminar esta ocurrencia y las siguientes',
         chooseOccurrenceScope: 'Elige a qué ocurrencias se aplica esta acción.',
+        seriesCannotMove: 'Algunas ocurrencias de esta serie se cambiaron por separado, así que no se puede reprogramar toda la serie.',
         newEvent: 'Nuevo evento',
         summary: 'Resumen',
         eventTitle: 'Título del evento',

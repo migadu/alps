@@ -262,6 +262,7 @@ export default {
     editFollowing: 'Bu ve sonraki tekrarları düzenle',
     deleteFollowing: 'Bu ve sonraki tekrarları sil',
     chooseOccurrenceScope: 'İşlemin hangi tekrarlara uygulanacağını seçin.',
+    seriesCannotMove: 'Bu serinin bazı tekrarları ayrı ayrı değiştirildiği için serinin tamamının zamanı değiştirilemez.',
     newEvent: 'Yeni Etkinlik',
     summary: 'Özet',
     eventTitle: 'Etkinlik başlığı',

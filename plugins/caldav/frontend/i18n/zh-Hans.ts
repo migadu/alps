@@ -211,6 +211,7 @@ export default {
         editFollowing: '编辑此项及之后的重复活动',
         deleteFollowing: '删除此次及后续活动',
         chooseOccurrenceScope: '请选择此操作适用的重复项。',
+        seriesCannotMove: '此系列中的部分重复项已单独更改，因此无法更改整个系列的时间。',
         newEvent: '新建活动',
         summary: '摘要',
         eventTitle: '活动标题',

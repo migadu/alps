@@ -213,6 +213,7 @@ export default {
         editFollowing: 'Editar esta ocorrência e as seguintes',
         deleteFollowing: 'Eliminar esta ocorrência e as seguintes',
         chooseOccurrenceScope: 'Escolha a que ocorrências se aplica esta ação.',
+        seriesCannotMove: 'Algumas ocorrências desta série foram alteradas separadamente, pelo que não é possível reagendar a série inteira.',
         newEvent: 'Novo evento',
         summary: 'Resumo',
         eventTitle: 'Título do evento',
