@@ -2,13 +2,11 @@ package alpscaldav
 
 import (
 	"bytes"
-	"context"
 	"crypto/ecdh"
 	"encoding/base64"
 	"encoding/xml"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -19,11 +17,6 @@ import (
 )
 
 func TestCalendarPushDiscoversAndRegistersOnlySupportedCollections(t *testing.T) {
-	saved := lookupPushHost
-	lookupPushHost = func(context.Context, string) ([]net.IPAddr, error) {
-		return []net.IPAddr{{IP: net.ParseIP("142.250.74.10")}}, nil
-	}
-	t.Cleanup(func() { lookupPushHost = saved })
 	private, err := ecdh.P256().NewPrivateKey(bytes.Repeat([]byte{1}, 32))
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +54,7 @@ func TestCalendarPushDiscoversAndRegistersOnlySupportedCollections(t *testing.T)
 				}
 				data, _ := io.ReadAll(r.Body)
 				for _, fragment := range []string{"push-register", "https://bitfire.at/webdav-push",
-					"https://push.example.net/subscription", "aes128gcm", "p256dh", key, secret, "<D:depth>1</D:depth>"} {
+					"https://fcm.googleapis.com/fcm/send/subscription", "aes128gcm", "p256dh", key, secret, "<D:depth>1</D:depth>"} {
 					if !strings.Contains(string(data), fragment) {
 						t.Errorf("registration omitted %q", fragment)
 					}
@@ -88,7 +81,7 @@ func TestCalendarPushDiscoversAndRegistersOnlySupportedCollections(t *testing.T)
 		t.Fatalf("discovery %+v", support.Collections)
 	}
 
-	request := map[string]any{"vapidKey": key, "endpoint": "https://push.example.net/subscription", "p256dh": key, "auth": secret}
+	request := map[string]any{"vapidKey": key, "endpoint": "https://fcm.googleapis.com/fcm/send/subscription", "p256dh": key, "auth": secret}
 	request["scope"] = "previous-calendar-account"
 	h.expect(h.do(http.MethodPost, "/calendar/push", request), http.StatusConflict)
 	if registered.Load() != 0 {
@@ -109,7 +102,7 @@ func TestCalendarPushDiscoversAndRegistersOnlySupportedCollections(t *testing.T)
 		t.Fatalf("registration expires at %s, want %s", result.Expires, expires)
 	}
 
-	request["endpoint"] = "http://push.example.net/subscription"
+	request["endpoint"] = "http://fcm.googleapis.com/fcm/send/subscription"
 	h.expect(h.do(http.MethodPost, "/calendar/push", request), http.StatusBadRequest)
 	if registered.Load() != 1 {
 		t.Fatal("an invalid subscription reached the upstream server")
@@ -190,14 +183,9 @@ func pushRegistration(t *testing.T) func(endpoint string) (int, []string) {
 // A push endpoint is where the CalDAV server, not alps, sends notifications,
 // to whatever address its name has by then. Only an endpoint on a push
 // service that browsers subscribe with is passed on: https on the default
-// port, without credentials. Every name here resolves to a public address,
-// and that alone admits none.
+// port, without credentials. A name that would resolve to a public address
+// is not enough.
 func TestCalendarPushRegistersOnlyPushServiceEndpoints(t *testing.T) {
-	saved := lookupPushHost
-	lookupPushHost = func(context.Context, string) ([]net.IPAddr, error) {
-		return []net.IPAddr{{IP: net.ParseIP("142.250.74.10")}}, nil
-	}
-	t.Cleanup(func() { lookupPushHost = saved })
 	register := pushRegistration(t)
 	for _, test := range []struct {
 		endpoint string

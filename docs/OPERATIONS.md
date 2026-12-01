@@ -350,7 +350,7 @@ The same check, with the same ranges, guards two other kinds of connection whose
 - the CalDAV and CardDAV servers users enter in Settings, unless `[server] dav_allow_private_servers` is on ([CDAV.md](CDAV.md#personal-servers));
 - the IMAP servers the `multi` provider finds for a login through `template` or `autodiscover`, before connecting and again on the address each connection reaches ([CONFIGURATION.md](CONFIGURATION.md#providermulti)).
 
-The CalDAV server, not ALPS, connects to the Web Push endpoint a browser registers for live calendar updates. ALPS resolves the endpoint's host name first and passes the endpoint on only when every address passes the same check ([CDAV.md](CDAV.md#live-calendar-and-task-updates)).
+The CalDAV server, not ALPS, connects to the Web Push endpoint a browser registers for live calendar updates, and resolves its name itself, so this check cannot apply to it. ALPS passes the CalDAV server only an endpoint on one of the push services browsers subscribe with ([CDAV.md](CDAV.md#live-calendar-and-task-updates)).
 
 ### HTTP Proxies
 
