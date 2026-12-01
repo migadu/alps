@@ -1533,23 +1533,27 @@ func registerRoutes(p *plugin) {
 			return p.deleteEventOccurrence(ctx, c, path, options.Get("etag"), ids[0], hasFollowing, options.Get("notify") != "0", options.Get("lang"))
 		}
 
-		// Read first, for who removing it tells: see departure.
+		// Use the same strong version to decide what to send and what to remove.
 		var letters []letter
 		var from string
 		var header http.Header
 		var acct *schedulingAccount
+		var version string
 		if co, err := c.GetCalendarObject(ctx.Request.Context(), path); err == nil {
 			if co.ReadOnly {
 				return errCalendarReadOnly
 			}
+			if davsave.Strong(co.ETag) {
+				version = co.ETag
+			}
 			if itip.Master(co.Data) != nil {
 				acct = p.scheduling(ctx, c)
-				letters, from, header = departure(acct, co.Data, ctx.QueryParam("notify") != "0", time.Now())
+				letters, from, header = departure(ctx.Request.Context(), acct, co.Data, ctx.QueryParam("notify") != "0", time.Now())
 			}
 		}
 
 		// header is nil unless the delete needs scheduling headers.
-		err = p.deleteCalendarResource(ctx, path, "", header)
+		err = p.deleteCalendarResource(ctx, path, version, header)
 		if err != nil {
 			return deleteFailed("calendar object", err)
 		}
