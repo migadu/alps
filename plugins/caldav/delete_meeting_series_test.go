@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emersion/go-ical"
 	"github.com/migadu/alps/internal/itip"
@@ -125,5 +126,94 @@ func TestDeletingAMeetingSeriesTellsGuestsOfSingleOccurrences(t *testing.T) {
 	}
 	if status != "CANCELLED" || itip.Sequence(item) <= 4 || itip.Attendee(item, "charles@example.org") == nil {
 		t.Errorf("Charles's cancellation: status %q, sequence %d, lists him %v", status, itip.Sequence(item), itip.Attendee(item, "charles@example.org") != nil)
+	}
+}
+
+func TestDeletingAMeetingSeriesTellsGuestsOfActiveRanges(t *testing.T) {
+	rangeMeeting := strings.Replace(meetingWithOccurrenceGuests,
+		"RECURRENCE-ID;TZID=Europe/Berlin:20260907T090000",
+		"RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Europe/Berlin:20260907T090000", 1)
+	const nextRange = `BEGIN:VEVENT
+UID:planning@example.com
+SUMMARY:Planning
+DTSTAMP:20260908T000000Z
+RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Europe/Berlin:20260914T090000
+DTSTART;TZID=Europe/Berlin:20260914T090000
+DTEND;TZID=Europe/Berlin:20260914T100000
+SEQUENCE:5
+ORGANIZER:mailto:ada@example.com
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:grace@example.org
+END:VEVENT
+END:VCALENDAR
+`
+	shifted, _, _ := strings.Cut(rangeMeeting, "BEGIN:VEVENT\nUID:planning@example.com\nSUMMARY:Planning with Charles")
+	shifted = strings.Replace(shifted, "RRULE:FREQ=WEEKLY;COUNT=6", "RRULE:FREQ=WEEKLY;COUNT=2", 1)
+	shifted = strings.Replace(shifted, "RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Europe/Berlin:20260907T090000\n"+
+		"DTSTART;TZID=Europe/Berlin:20260907T090000\nDTEND;TZID=Europe/Berlin:20260907T100000",
+		"RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Europe/Berlin:20260907T090000\n"+
+			"DTSTART;TZID=Europe/Berlin:20260907T150000\nDTEND;TZID=Europe/Berlin:20260907T160000", 1) + "END:VCALENDAR\n"
+	for _, tc := range []struct {
+		name, fixture string
+		until         time.Time
+		slot          string
+	}{
+		{"passed anchor with future rule slots", rangeMeeting, testNow.AddDate(0, 1, 0), "20261005T090000"},
+		{"passed anchor with a distant extra date", strings.Replace(rangeMeeting,
+			"RRULE:FREQ=WEEKLY;COUNT=6", "RDATE;TZID=Europe/Berlin:20360908T090000", 1), testNow.AddDate(11, 0, 0), "20360908T090000"},
+		{"last rule slot shifted into the future", shifted, testNow.AddDate(0, 1, 0), "20260914T090000"},
+		{"superseded range without any future slots", strings.Replace(rangeMeeting, "END:VCALENDAR\n", nextRange, 1), testNow.AddDate(0, 1, 0), ""},
+		{"last future slot excluded", strings.Replace(rangeMeeting,
+			"RRULE:FREQ=WEEKLY;COUNT=6", "EXDATE;TZID=Europe/Berlin:20261005T090000\nRDATE;TZID=Europe/Berlin:20261005T090000", 1), testNow.AddDate(0, 1, 0), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mails, smtpURL := startMailRecorder(t)
+			h := startHarness(t, harnessOptions{smtp: smtpURL})
+			path := testCalendar + "planning.ics"
+			cal := parseICS(t, tc.fixture)
+			revision := 0
+			for _, item := range itip.Items(cal) {
+				revision = max(revision, itip.Sequence(item))
+			}
+			const recipient = "edsger@example.org"
+			next, err := occurrences(t.Context(), cal, itip.Master(cal), testNow, tc.until)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if future := slices.ContainsFunc(next, func(instance eventOccurrence) bool {
+				return itip.Attendee(instance.item, recipient) != nil
+			}); future != (tc.slot != "") {
+				t.Fatalf("fixture future instances for guest = %v, want %v", future, tc.slot != "")
+			}
+			h.dav.save(path, cal)
+
+			h.expect(h.do(http.MethodDelete, "/calendar/events/"+pathParam(path)+"?notify=1", nil), http.StatusOK)
+			count := 0
+			for _, mail := range mails.messages() {
+				if !slices.Contains(mail.to, recipient) {
+					continue
+				}
+				count++
+				method, cancellation, _ := calendarPart(t, mail)
+				items := itip.Items(cancellation)
+				if method != itip.MethodCancel || len(items) != 1 {
+					t.Fatalf("got %s with %d items, want one range cancellation", method, len(items))
+				}
+				id := items[0].Props.Get(ical.PropRecurrenceID)
+				if id == nil || id.Value != tc.slot || id.Params.Get(ical.ParamRange) != thisAndFuture ||
+					id.Params.Get(ical.ParamTimezoneID) != "Europe/Berlin" || itip.Sequence(items[0]) <= revision {
+					t.Errorf("cancellation recurrence = %v at revision %d, want range from %s at a newer revision", id, itip.Sequence(items[0]), tc.slot)
+				}
+				if _, end, _, ok := itemTimes(cancellation, items[0]); !ok || !end.After(testNow) {
+					t.Errorf("cancellation instance ends at %v, want its effective future time", end)
+				}
+			}
+			want := 0
+			if tc.slot != "" {
+				want = 1
+			}
+			if count != want {
+				t.Errorf("sent %d cancellations to the range guest, want %d", count, want)
+			}
+		})
 	}
 }
