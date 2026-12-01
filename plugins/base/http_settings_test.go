@@ -538,6 +538,55 @@ func TestHTTP_SettingsKeepHiddenCalendars(t *testing.T) {
 	}
 }
 
+// The calendar order kept for a CalDAV server that cannot store it is held to
+// the caps of the hidden calendars, 200 paths and 8 KiB, since the record is
+// one METADATA entry. A refused list leaves the one kept as it was, and the
+// next save of another setting goes through.
+func TestHTTP_SettingsCapTheCalendarOrder(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+
+	saved := func() []string {
+		t.Helper()
+		var got struct {
+			Settings struct {
+				UI struct {
+					CalendarOrder []string `json:"calendarOrder"`
+				} `json:"ui"`
+			}
+		}
+		r := s.do("GET", "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		return got.Settings.UI.CalendarOrder
+	}
+
+	paths := []string{"/calendar/work/", "/calendar/journeys/"}
+	save := func(paths []string) response {
+		t.Helper()
+		return s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"calendarOrder": paths}})
+	}
+	s.expect(save(paths), http.StatusOK)
+
+	many := make([]string, 201)
+	for i := range many {
+		many[i] = "/calendar/" + strconv.Itoa(i) + "/"
+	}
+	s.expect(save(many), http.StatusBadRequest)
+	s.expect(save([]string{strings.Repeat("a", 8<<10+1)}), http.StatusBadRequest)
+	s.expect(save([]string{paths[0], paths[0]}), http.StatusBadRequest)
+	s.expect(save([]string{""}), http.StatusBadRequest)
+	if got := saved(); !slices.Equal(got, paths) {
+		t.Fatalf("after refused saves: calendar order = %v, want %v", got, paths)
+	}
+	s.expect(s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"themeMode": "dark"}}), http.StatusOK)
+
+	s.expect(save([]string{}), http.StatusOK)
+	if got := saved(); len(got) != 0 {
+		t.Fatalf("an empty list kept %v", got)
+	}
+}
+
 // The other addresses the user sends from are kept with the account. A list
 // that is refused leaves the one kept as it was, the account's own address
 // among it too, and an empty list clears it.
