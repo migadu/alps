@@ -1,17 +1,22 @@
-// Native unsupported-server behavior, zero-limit warnings, and forced colors.
-// Supported quota answers are intercepted because the native stack lacks QUOTA.
+// An account with no storage limit, zero-limit warnings, and forced colors.
+// Answers with figures are intercepted: the test account has no limit, and a
+// sora without QUOTA keeps none at all.
 
 import type { Page } from "@playwright/test";
 import { expect, login, test } from "./fixtures";
 
 const menu = (page: Page) => page.locator("user-profile-menu");
 
-test("a mail server without quotas draws no storage, and logs no error", async ({ page }) => {
+test("an account without a storage limit draws no storage, and logs no error", async ({ page }) => {
   const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/quota");
   await login(page);
   const response = await answered;
   expect(response.status()).toBe(200);
-  expect(await response.json()).toEqual({ supported: false });
+  // A sora with QUOTA answers supported, and one without it unsupported;
+  // neither has figures for an account without a limit.
+  const answer = await response.json();
+  expect(answer).not.toHaveProperty("used");
+  expect(answer).not.toHaveProperty("limit");
 
   // Closed: the avatar has no badge, and the button's name says nothing more.
   await expect(menu(page).locator(".storage-badge")).toHaveCount(0);
