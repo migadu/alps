@@ -35,6 +35,7 @@ export default {
       submit: '가져오기',
       invalidFile: '유효한 iCalendar 파일을 선택하세요.',
       tooLarge: 'iCalendar 파일이 너무 큽니다.',
+      busy: '이 계정에서 다른 캘린더 가져오기가 아직 진행 중입니다. 완료된 후 다시 시도하세요.',
       failed: '가져오기를 완료할 수 없습니다. 같은 파일로 다시 시도할 수 있습니다.',
       invalid: '잘못된 일정 또는 반복 일정',
       unsupported: '지원되지 않는 캘린더 항목',
@@ -214,6 +215,10 @@ export default {
         otherKept: '이 일정의 다른 알림은 유지됩니다.',
         atStart: '시작할 때',
         presetBeforeStart: '시작 {duration} 전',
+        atEnd: '종료할 때',
+        offsetAfterStart: '시작 {duration} 후',
+        offsetBeforeEnd: '종료 {duration} 전',
+        offsetAfterEnd: '종료 {duration} 후',
         atDue: '기한 시점',
         presetBeforeDue: '기한 {duration} 전',
         beforeDue: '기한 전',
@@ -291,6 +296,24 @@ export default {
     repeatUntil: '지정 날짜에',
     repeatCount: '반복 횟수',
     repeatLastDate: '마지막 반복 날짜',
+    repeatEvery: {
+        DAILY: {
+            other: '{count}일마다',
+        },
+        WEEKLY: {
+            other: '{count}주마다',
+        },
+        MONTHLY: {
+            other: '{count}개월마다',
+        },
+        YEARLY: {
+            other: '{count}년마다',
+        },
+    },
+    repeatEndsAfter: {
+        other: '{count}회 후 종료',
+    },
+    repeatEndsOn: '{date}에 종료',
     repeatZone: '반복 날짜와 요일은 {zone} 시간대를 기준으로 합니다.',
     repeatInvalid: '반복 간격과 요일, 종료 조건을 확인하세요.',
     repeatChangeUnconfirmed: '캘린더 서버에서 반복 설정 변경을 확인하지 못했습니다. 다시 시도하기 전에 캘린더를 새로고침하세요.',

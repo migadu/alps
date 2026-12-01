@@ -35,6 +35,7 @@ export default {
       submit: '匯入',
       invalidFile: '請選擇有效的 iCalendar 檔案。',
       tooLarge: 'iCalendar 檔案過大。',
+      busy: '此帳戶仍有另一項行事曆匯入正在進行。請在完成後再試一次。',
       failed: '無法完成匯入。你可以用同一個檔案重試。',
       invalid: '無效的活動或重複活動',
       unsupported: '不支援的行事曆項目',
@@ -214,6 +215,10 @@ export default {
         otherKept: '此活動的其他提醒會保留。',
         atStart: '開始時',
         presetBeforeStart: '開始前 {duration}',
+        atEnd: '結束時',
+        offsetAfterStart: '開始後 {duration}',
+        offsetBeforeEnd: '結束前 {duration}',
+        offsetAfterEnd: '結束後 {duration}',
         atDue: '到期時',
         presetBeforeDue: '到期前 {duration}',
         beforeDue: '到期前',
@@ -291,6 +296,24 @@ export default {
     repeatUntil: '在指定日期',
     repeatCount: '重複次數',
     repeatLastDate: '最後一次重複日期',
+    repeatEvery: {
+        DAILY: {
+            other: '每 {count} 天',
+        },
+        WEEKLY: {
+            other: '每 {count} 週',
+        },
+        MONTHLY: {
+            other: '每 {count} 個月',
+        },
+        YEARLY: {
+            other: '每 {count} 年',
+        },
+    },
+    repeatEndsAfter: {
+        other: '重複 {count} 次後結束',
+    },
+    repeatEndsOn: '於 {date} 結束',
     repeatZone: '重複日期和星期採用 {zone} 時區。',
     repeatInvalid: '請檢查重複間隔、星期和結束條件。',
     repeatChangeUnconfirmed: '行事曆伺服器未確認重複設定的變更。請重新整理行事曆後再試。',

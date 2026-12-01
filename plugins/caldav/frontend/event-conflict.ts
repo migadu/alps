@@ -1,4 +1,6 @@
+import type { I18nStore } from '../../../frontend/src/store/i18n-store';
 import { addressOfPerson, isAllDayEvent, type EventData, type EventEditField, type EventInput, type EventResolution, type Reminder, type RepeatRule } from './calendar-service';
+import { reminderLabel } from './calendar-reminder-editor';
 
 export interface EventDifference {
     key: EventEditField;
@@ -6,6 +8,22 @@ export interface EventDifference {
     draft: string;
     latest: string;
 }
+
+/** What the review needs to name a repeat and reminders as the editor does. */
+export interface ReviewWording {
+    i18nStore?: Pick<I18nStore, 't' | 'getIntlLanguage'>;
+    /** The event the editor opened: a draft that keeps its repeat rule sends only the rule's text. */
+    opened?: Pick<EventData, 'rrule' | 'repeat'>;
+}
+
+const FREQUENCY_LABELS: Record<RepeatRule['frequency'], string> = {
+    DAILY: 'calendar.repeatDaily',
+    WEEKLY: 'calendar.repeatWeekly',
+    MONTHLY: 'calendar.repeatMonthly',
+    YEARLY: 'calendar.repeatYearly',
+};
+// calendar.days counts from Sunday.
+const WEEKDAY_NUMBERS: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 
 function daySpan(event: Pick<EventInput, 'start' | 'end' | 'allDay'>, locale?: string): string {
     const allDay = isAllDayEvent(event);
@@ -29,21 +47,44 @@ function sameRepeatRule(left?: RepeatRule, right?: RepeatRule): boolean {
         && (left.weekdays ?? []).join(',') === (right.weekdays ?? []).join(',');
 }
 
-function formatRepeatRule(rule?: RepeatRule): string {
-    if (!rule) return '';
-    const parts = [`FREQ=${rule.frequency}`];
-    if (rule.interval > 1) parts.push(`INTERVAL=${rule.interval}`);
-    if (rule.weekdays?.length) parts.push(`BYDAY=${rule.weekdays.join(',')}`);
-    if (rule.count) parts.push(`COUNT=${rule.count}`);
-    if (rule.untilDate) parts.push(`UNTIL=${rule.untilDate.replaceAll('-', '')}`);
-    return parts.join(';');
-}
-
-function formatReminders(reminders?: Reminder[]): string {
+/** Tells two lists of reminders apart, whatever their words. */
+function remindersKey(reminders?: Reminder[]): string {
     return (reminders ?? []).map(r => `${r.amount} ${r.unit} (${r.when})`).join(', ');
 }
 
-export function eventDifferences(draft: EventInput, latest: EventData, locale?: string, allDayLabel?: string): EventDifference[] {
+function describeReminders(reminders: Reminder[] | undefined, wording: ReviewWording): string {
+    const labels = (reminders ?? []).map(reminder => reminderLabel(reminder, wording.i18nStore));
+    return new Intl.ListFormat(wording.i18nStore?.getIntlLanguage?.(), { type: 'unit', style: 'short' }).format(labels);
+}
+
+/**
+ * A repeat in the words of the editor's repeat controls, or undefined for a
+ * rule they cannot show, which the editor calls Custom.
+ */
+function describeRepeat(rule: RepeatRule | undefined, rrule: string | undefined, wording: ReviewWording): string | undefined {
+    const store = wording.i18nStore;
+    const t = (key: string, params?: Record<string, unknown>) => store?.t(key, params) ?? key;
+    const locale = store?.getIntlLanguage?.();
+    const preset = (Object.keys(FREQUENCY_LABELS) as RepeatRule['frequency'][]).find(frequency => rrule === `FREQ=${frequency}`);
+    rule ??= preset && { frequency: preset, interval: 1 };
+    if (!rule) return rrule ? undefined : t('calendar.repeatNone');
+    const parts = [rule.interval > 1
+        ? t(`calendar.repeatEvery.${rule.frequency}`, { count: rule.interval })
+        : t(FREQUENCY_LABELS[rule.frequency])];
+    if (rule.weekdays?.length) {
+        parts.push(new Intl.ListFormat(locale, { type: 'conjunction' })
+            .format(rule.weekdays.map(day => t(`calendar.days.${WEEKDAY_NUMBERS[day]}`))));
+    }
+    if (rule.count) parts.push(t('calendar.repeatEndsAfter', { count: rule.count }));
+    if (rule.untilDate) {
+        const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${rule.untilDate}T00:00:00Z`));
+        parts.push(t('calendar.repeatEndsOn', { date }));
+    }
+    return parts.join(' · ');
+}
+
+export function eventDifferences(draft: EventInput, latest: EventData, locale?: string, allDayLabel?: string,
+    wording: ReviewWording = {}): EventDifference[] {
     const fields: EventDifference[] = [];
     const add = (key: EventEditField, label: string, left = '', right = '') => {
         if (left !== right) fields.push({ key, label, draft: left, latest: right });
@@ -74,30 +115,34 @@ export function eventDifferences(draft: EventInput, latest: EventData, locale?: 
     if (draft.classification !== undefined) {
         add('classification', 'calendar.classification', draft.classification, latest.classification);
     }
-    if (draft.reminders !== undefined) {
-        add('reminders', 'calendar.reminders.title', formatReminders(draft.reminders), formatReminders(latest.reminders));
+    if (draft.reminders !== undefined && remindersKey(draft.reminders) !== remindersKey(latest.reminders)) {
+        fields.push({
+            key: 'reminders',
+            label: 'calendar.reminders.title',
+            draft: describeReminders(draft.reminders, wording),
+            latest: describeReminders(latest.reminders, wording),
+        });
     }
     add('description', 'calendar.description', draft.description, latest.description);
+    const repeat = (draftRule: RepeatRule | undefined, draftText: string | undefined, saved: EventData) => {
+        const mine = describeRepeat(draftRule, draftText, wording);
+        const theirs = describeRepeat(saved.repeat, saved.rrule, wording);
+        const custom = wording.i18nStore?.t('calendar.repeatCustom') ?? 'calendar.repeatCustom';
+        // Two different rules the controls cannot show would both read
+        // Custom: tell them apart by the rules themselves, as the dates do
+        // in a repeated hour.
+        fields.push(mine === undefined && theirs === undefined
+            ? { key: 'rrule', label: 'calendar.repeat', draft: draftText ?? '', latest: saved.rrule ?? '' }
+            : { key: 'rrule', label: 'calendar.repeat', draft: mine ?? custom, latest: theirs ?? custom });
+    };
     if (draft.replaceRepeat) {
-        const series = latest.seriesMaster ?? latest;
-        fields.push({
-            key: 'rrule',
-            label: 'calendar.repeat',
-            draft: formatRepeatRule(draft.repeatDraft),
-            latest: series.rrule || formatRepeatRule(series.repeat),
-        });
+        repeat(draft.repeatDraft, undefined, latest.seriesMaster ?? latest);
     } else if (!draft.recurrenceId) {
         if (draft.repeatDraft) {
-            if (!sameRepeatRule(draft.repeatDraft, latest.repeat)) {
-                fields.push({
-                    key: 'rrule',
-                    label: 'calendar.repeat',
-                    draft: formatRepeatRule(draft.repeatDraft),
-                    latest: latest.rrule || formatRepeatRule(latest.repeat),
-                });
-            }
-        } else {
-            add('rrule', 'calendar.repeat', draft.rrule, latest.rrule);
+            if (!sameRepeatRule(draft.repeatDraft, latest.repeat)) repeat(draft.repeatDraft, undefined, latest);
+        } else if ((draft.rrule ?? '') !== (latest.rrule ?? '')) {
+            const kept = draft.rrule && draft.rrule === wording.opened?.rrule ? wording.opened.repeat : undefined;
+            repeat(kept, draft.rrule, latest);
         }
     }
     if (draft.attendees && isOrganizerOrPersonal) {

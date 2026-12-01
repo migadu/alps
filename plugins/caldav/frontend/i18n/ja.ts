@@ -35,6 +35,7 @@ export default {
       submit: 'インポート',
       invalidFile: '有効な iCalendar ファイルを選択してください。',
       tooLarge: 'iCalendar ファイルが大きすぎます。',
+      busy: 'このアカウントでは、別のカレンダーのインポートがまだ実行中です。完了してから再試行してください。',
       failed: 'インポートを完了できませんでした。同じファイルで再試行できます。',
       invalid: '無効な予定または繰り返し予定',
       unsupported: '対応していないカレンダー項目',
@@ -214,6 +215,10 @@ export default {
         otherKept: 'この予定のほかのリマインダーは保持されます。',
         atStart: '開始時',
         presetBeforeStart: '開始の{duration}前',
+        atEnd: '終了時',
+        offsetAfterStart: '開始の{duration}後',
+        offsetBeforeEnd: '終了の{duration}前',
+        offsetAfterEnd: '終了の{duration}後',
         atDue: '期限時刻',
         presetBeforeDue: '期限の{duration}前',
         beforeDue: '期限前',
@@ -291,6 +296,24 @@ export default {
     repeatUntil: '指定日で終了',
     repeatCount: '繰り返し回数',
     repeatLastDate: '最後の繰り返し日',
+    repeatEvery: {
+        DAILY: {
+            other: '{count}日ごと',
+        },
+        WEEKLY: {
+            other: '{count}週間ごと',
+        },
+        MONTHLY: {
+            other: '{count}か月ごと',
+        },
+        YEARLY: {
+            other: '{count}年ごと',
+        },
+    },
+    repeatEndsAfter: {
+        other: '{count}回で終了',
+    },
+    repeatEndsOn: '{date}に終了',
     repeatZone: '繰り返しの日付と曜日には {zone} を使用します。',
     repeatInvalid: '繰り返し間隔、曜日、終了条件を確認してください。',
     repeatChangeUnconfirmed: 'カレンダーサーバーは繰り返し設定の変更を確認できませんでした。カレンダーを更新してから再試行してください。',

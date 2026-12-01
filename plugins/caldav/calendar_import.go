@@ -79,6 +79,13 @@ func (p *plugin) importCalendar(ctx *alps.Context) error {
 	if err != nil {
 		return err
 	}
+	// An import keeps its file's events in memory, many times the size of
+	// the file, until its last write: an account runs one at a time.
+	account := ctx.Session.Username()
+	if _, running := p.calendarImports.LoadOrStore(account, true); running {
+		return alps.NewHTTPError(http.StatusTooManyRequests, "calendar_import_in_progress")
+	}
+	defer p.calendarImports.Delete(account)
 	body := http.MaxBytesReader(ctx.Response, ctx.Request.Body, maxCalendarImportBytes)
 	data, err := io.ReadAll(body)
 	var oversized *http.MaxBytesError
@@ -194,6 +201,9 @@ func (p *plugin) importCalendar(ctx *alps.Context) error {
 		if reason != "" {
 			result.addIssue(candidate.title, reason)
 		}
+		// A series written or skipped need not stay in memory while the rest
+		// of the file is.
+		series[i] = nil
 		processed++
 		if stream && processed < total && (i == 0 || (i+1)%progressEvery == 0) {
 			if err := send(false); err != nil {

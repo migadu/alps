@@ -35,6 +35,7 @@ export default {
       submit: 'Import',
       invalidFile: 'Choose a valid iCalendar file.',
       tooLarge: 'The iCalendar file is too large.',
+      busy: 'Another calendar import is still running for this account. Try again when it has finished.',
       failed: 'The import could not finish. You can try the same file again.',
       invalid: 'Invalid event or series',
       unsupported: 'Unsupported calendar item',
@@ -165,6 +166,10 @@ export default {
             otherKept: 'Other reminders are kept on this event.',
             atStart: 'At start',
             presetBeforeStart: '{duration} before start',
+            atEnd: 'At end',
+            offsetAfterStart: '{duration} after start',
+            offsetBeforeEnd: '{duration} before end',
+            offsetAfterEnd: '{duration} after end',
             atDue: 'At due time',
             presetBeforeDue: '{duration} before due',
             beforeDue: 'Before due',
@@ -242,6 +247,29 @@ export default {
         repeatUntil: 'On a date',
         repeatCount: 'Number of occurrences',
         repeatLastDate: 'Last repeat date',
+        repeatEvery: {
+            DAILY: {
+                one: 'Every day',
+                other: 'Every {count} days',
+            },
+            WEEKLY: {
+                one: 'Every week',
+                other: 'Every {count} weeks',
+            },
+            MONTHLY: {
+                one: 'Every month',
+                other: 'Every {count} months',
+            },
+            YEARLY: {
+                one: 'Every year',
+                other: 'Every {count} years',
+            },
+        },
+        repeatEndsAfter: {
+            one: 'Ends after {count} occurrence',
+            other: 'Ends after {count} occurrences',
+        },
+        repeatEndsOn: 'Ends on {date}',
         repeatZone: 'Repeat dates and weekdays use {zone}.',
         repeatInvalid: 'Check the repeat interval, weekdays and end condition.',
         repeatChangeUnconfirmed: 'The calendar server did not confirm the repeat change. Refresh the calendar before trying again.',
