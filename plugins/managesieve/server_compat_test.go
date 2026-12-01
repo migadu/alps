@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -94,4 +95,78 @@ func TestEverySessionEndsWithLogout(t *testing.T) {
 		t.Fatalf("validating: status %d: %s", status, message)
 	}
 	account.signedOut(t)
+}
+
+// eventually waits until done holds, and fails the test, saying what it
+// wanted, when that does not come.
+func eventually(t *testing.T, want string, done func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !done() {
+		if time.Now().After(deadline) {
+			t.Fatalf("still not %s", want)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// filtersStatus reads the filters as the page does, and answers the status.
+func filtersStatus(t *testing.T, client *http.Client, url string) int {
+	t.Helper()
+	res, err := client.Get(url + "/managesieve/script")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	return res.StatusCode
+}
+
+// LOGOUT holds up no answer: ALPS closes the connection without waiting for
+// the server's OK, as its client before go-managesieve did, so a server that
+// is slow to answer, or never does, costs the request nothing.
+func TestAnUnansweredLogoutHoldsUpNoAnswer(t *testing.T) {
+	account := &sieveAccount{silentLogout: true}
+	client, url := signedIn(t, account.listen(t))
+	client.Timeout = 3 * time.Second
+
+	readFilters(t, client, url)
+	eventually(t, "every session closed after its LOGOUT", func() bool {
+		account.mu.Lock()
+		defer account.mu.Unlock()
+		return account.sessions > 0 && account.logouts == account.sessions && account.hungUp == account.sessions
+	})
+}
+
+// A script listing is read only up to a size that a request can hold, though
+// each line, and the number of them, are within bounds: past it, ALPS stops
+// reading and closes the connection, rather than take in the rest.
+func TestAnOversizedScriptListingIsNotReadToTheEnd(t *testing.T) {
+	account := &sieveAccount{active: defaultScriptName, padListing: 512} // 32 MiB
+	account.store(defaultScriptName, invoiceRule)
+	client, url := signedIn(t, account.listen(t))
+
+	if status := filtersStatus(t, client, url); status != http.StatusInternalServerError {
+		t.Errorf("reading the filters after a 32 MiB listing answered %d, want %d", status, http.StatusInternalServerError)
+	}
+	eventually(t, "closed before the listing was all sent", func() bool {
+		account.mu.Lock()
+		defer account.mu.Unlock()
+		return account.listingCut
+	})
+}
+
+// So is a greeting, though each capability line, and the number of them,
+// are within bounds.
+func TestAnOversizedGreetingIsRefused(t *testing.T) {
+	account := &sieveAccount{active: defaultScriptName}
+	value := strings.Repeat("x", 8<<10)
+	for i := range 1000 { // 8 MiB
+		account.capabilities = append(account.capabilities, fmt.Sprintf("\"X-EXTENSION-%d\" %q", i, value))
+	}
+	account.store(defaultScriptName, invoiceRule)
+	client, url := signedIn(t, account.listen(t))
+
+	if status := filtersStatus(t, client, url); status != http.StatusInternalServerError {
+		t.Errorf("reading the filters after an 8 MiB greeting answered %d, want %d", status, http.StatusInternalServerError)
+	}
 }

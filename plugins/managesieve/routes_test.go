@@ -250,6 +250,10 @@ type sieveAccount struct {
 	capabilities      []string // more lines for the greeting, as they go on the wire
 	sessions          int      // connections the server has had
 	logouts           int      // LOGOUT commands it has had
+	silentLogout      bool     // take LOGOUT without answering, and read on
+	hungUp            int      // connections the client closed
+	padListing        int      // names of 64 KiB that LISTSCRIPTS sends first
+	listingCut        bool     // the client closed before a listing was sent
 	validationLiteral bool
 	validationCode    string
 	missingResponse   string
@@ -334,6 +338,9 @@ func (a *sieveAccount) serve(conn net.Conn) {
 	for {
 		line, err := r.ReadString('\n')
 		if err != nil {
+			a.mu.Lock()
+			a.hungUp++
+			a.mu.Unlock()
 			return
 		}
 		command, args, _ := strings.Cut(strings.TrimRight(line, "\r\n"), " ")
@@ -350,6 +357,13 @@ func (a *sieveAccount) serve(conn net.Conn) {
 		case "AUTHENTICATE":
 			fmt.Fprint(w, "OK \"signed in\"\r\n")
 		case "LISTSCRIPTS":
+			padding := strings.Repeat("x", 64<<10)
+			for i := range a.padListing {
+				if _, err := fmt.Fprintf(w, "\"%s-%d\"\r\n", padding, i); err != nil {
+					a.listingCut = true
+					break
+				}
+			}
 			for _, n := range a.names {
 				if n == a.active {
 					fmt.Fprintf(w, "%q ACTIVE\r\n", n)
@@ -405,6 +419,9 @@ func (a *sieveAccount) serve(conn net.Conn) {
 			}
 		case "LOGOUT":
 			a.logouts++
+			if a.silentLogout {
+				break
+			}
 			fmt.Fprint(w, "OK\r\n")
 			w.Flush()
 			a.mu.Unlock()
