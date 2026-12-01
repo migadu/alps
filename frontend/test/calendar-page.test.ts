@@ -189,7 +189,12 @@ describe('CalDAV storage', () => {
     expect(dialog.shadowRoot.querySelector('[role=status]')?.textContent).toContain('Loading event sizes');
     expect(signalSeen?.aborted).toBe(false);
 
-    (dialog.shadowRoot.querySelector('button.btn-cancel') as HTMLButtonElement)!.click();
+    expect(dialog.shadowRoot.querySelector('button.btn-cancel')).toBeNull();
+    const closeButton = dialog.shadowRoot.querySelector('alps-button[slot="actions"]') as (HTMLElement & { variant?: string; updateComplete?: Promise<unknown> }) | null;
+    expect(closeButton?.variant).toBe('normal');
+    expect(closeButton?.textContent?.trim()).toBe('Close');
+    await waitFor(() => closeButton?.shadowRoot?.activeElement?.tagName === 'BUTTON', 'Close button to receive initial focus');
+    closeButton!.click();
     await el.updateComplete;
     expect(el.shadowRoot.querySelector('calendar-storage-dialog')).toBeNull();
     expect(signalSeen?.aborted).toBe(true);
@@ -201,12 +206,147 @@ describe('CalDAV storage', () => {
     });
     const partialDialog = await openStorageFromMenu(el, '/calendar/work/');
     await waitFor(() => partialDialog.shadowRoot.querySelector('[role=status]')?.textContent?.includes('Only part of this calendar'), 'partial notice');
-    (partialDialog.shadowRoot.querySelector('button.btn-cancel') as HTMLButtonElement)!.click();
+    (partialDialog.shadowRoot.querySelector('alps-button[slot="actions"]') as HTMLElement)!.click();
     await el.updateComplete;
 
     vi.spyOn(calendarService, 'fetchStorageItems').mockRejectedValue(new Error('server error'));
     const failedDialog = await openStorageFromMenu(el, '/calendar/work/');
     await waitFor(() => failedDialog.shadowRoot.querySelector('[role=status]')?.textContent?.includes('could not be loaded'), 'failure notice');
+  });
+});
+
+describe('calendar kebab menu sections', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+  });
+
+  function menuLayout(row: Element) {
+    const popup = row.querySelector('.calendar-actions alps-popup')!;
+    return Array.from(popup.children)
+      .filter(child => child.getAttribute('slot') !== 'trigger')
+      .map(child => child.tagName === 'HR' && child.classList.contains('dropdown-divider')
+        ? '—'
+        : child.textContent?.trim() ?? '');
+  }
+
+  it('separates logical sections with hr dividers without leading, trailing, or adjacent dividers', async () => {
+    const store = Object.assign(new EventTarget(), {
+      getState: () => ({ defaultEventCalendar: '', calendarOrder: [] }),
+      updateSettings: vi.fn(),
+    });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [
+        { path: '/dav/default/', name: 'Default', description: '', color: '#2563eb' },
+        { path: '/dav/work/', name: 'Work', description: '', color: '#16a34a', includeInFreeBusy: true },
+        { path: '/dav/readonly/', name: 'Holidays', description: '', color: '#d97706', readOnly: true },
+        { path: '/dav/writer/', name: 'Team', description: '', color: '#9333ea', delegated: true },
+      ],
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(calendarService, 'fetchShareInvitations').mockResolvedValue([]);
+    vi.spyOn(calendarService, 'fetchCalendarSharing').mockResolvedValue({ available: true, sharees: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    await waitFor(() => el.calendars.length === 4, 'calendars to load');
+    await el.updateComplete;
+
+    const rows = Array.from(el.shadowRoot.querySelectorAll('.calendar-item:not(.tasks-toggle)')) as HTMLElement[];
+    const [defaultRow, workRow, readOnlyRow, delegatedWriterRow] = rows;
+
+    workRow.querySelector('.calendar-actions alps-popup')!.dispatchEvent(new CustomEvent('popup-open'));
+    await waitFor(() => menuLayout(workRow).includes('Share…'), 'sharing action to appear');
+
+    expect(menuLayout(workRow)).toEqual([
+      'Set as default for new events', 'Rename', 'Description', 'Color',
+      '—',
+      'Import events', 'Export calendar', 'Calendar storage',
+      '—',
+      'Move Up', 'Move Down',
+      '—',
+      'Include in free/busy', 'Share…',
+      '—',
+      'Delete',
+    ]);
+    expect(menuLayout(defaultRow)).toEqual([
+      'Set as default for new events', 'Rename', 'Description', 'Color',
+      '—',
+      'Import events', 'Export calendar', 'Calendar storage',
+      '—',
+      'Move Up', 'Move Down',
+    ]);
+    expect(menuLayout(readOnlyRow)).toEqual([
+      'Export calendar', 'Calendar storage',
+      '—',
+      'Move Up', 'Move Down',
+    ]);
+    expect(menuLayout(delegatedWriterRow)).toEqual([
+      'Set as default for new events',
+      '—',
+      'Import events', 'Export calendar', 'Calendar storage',
+      '—',
+      'Move Up', 'Move Down',
+    ]);
+  });
+
+  it('keeps the focused Delete action when the sharing section appears', async () => {
+    type Sharing = Awaited<ReturnType<typeof calendarService.fetchCalendarSharing>>;
+    let resolveSharing!: (value: Sharing) => void;
+    const availability = new Promise<Sharing>(resolve => { resolveSharing = resolve; });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [
+        { path: '/dav/default/', name: 'Default', description: '', color: '#2563eb' },
+        { path: '/dav/work/', name: 'Work', description: '', color: '#16a34a' },
+      ],
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(calendarService, 'fetchShareInvitations').mockResolvedValue([]);
+    vi.spyOn(calendarService, 'fetchCalendarSharing').mockReturnValue(availability);
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
+    await waitFor(() => el.calendars.length === 2, 'calendars to load');
+    await el.updateComplete;
+
+    const [, workRow] = Array.from(el.shadowRoot.querySelectorAll('.calendar-item:not(.tasks-toggle)')) as HTMLElement[];
+    const popup = workRow.querySelector('.calendar-actions alps-popup') as HTMLElement & { openState: boolean; updateComplete: Promise<unknown> };
+    const trigger = popup.querySelector('[slot="trigger"]')!.shadowRoot!.querySelector('button')!;
+    trigger.focus();
+    trigger.click();
+    await popup.updateComplete;
+    expect(popup.openState).toBe(true);
+    const remove = popup.querySelector<HTMLButtonElement>('.text-danger')!;
+    const items = Array.from(popup.querySelectorAll('button.dropdown-item:not([disabled])'));
+    let focused = trigger;
+    for (const _ of items.slice(0, items.indexOf(remove) + 1)) {
+      focused.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+      focused = el.shadowRoot.activeElement;
+    }
+    expect(el.shadowRoot.activeElement).toBe(remove);
+
+    resolveSharing({ available: true, sharees: [] });
+    await waitFor(() => Array.from(popup.querySelectorAll('button')).some(item => item.textContent?.includes('Share…')), 'sharing action to appear');
+    expect(el.shadowRoot.activeElement).toBe(remove);
+
+    remove.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, composed: true }));
+    expect(el.shadowRoot.activeElement?.textContent?.trim()).toBe('Share…');
+  });
+
+  it('omits separators when a calendar menu only has a single section', async () => {
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [{ path: '/dav/readonly/', name: 'Holidays', description: '', color: '#d97706', readOnly: true }],
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(calendarService, 'fetchShareInvitations').mockResolvedValue([]);
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
+    await waitFor(() => el.calendars.length === 1, 'calendar to load');
+    await el.updateComplete;
+
+    const row = el.shadowRoot.querySelector('.calendar-item:not(.tasks-toggle)') as HTMLElement;
+    expect(menuLayout(row)).toEqual(['Export calendar', 'Calendar storage']);
   });
 });
 
