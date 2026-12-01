@@ -260,7 +260,7 @@ Each largest-event item gives the resource size reported by the server and a lin
 
 ## 4. Frontend & Synchronization
 
-**Open event link** in a Calendar preview opens a URL that can be bookmarked, copied, or opened in a new tab. The URL keeps the current calendar view and can identify a specific occurrence by its original date or time, including an occurrence that has been rescheduled. Editing from the linked details keeps the event and edit mode in the URL for reload and Back navigation. Access follows the signed-in account. If the original resource path has changed, the link opens when there is one matching UID in the accessible calendars.
+**Open event link** in a Calendar preview opens a URL that can be bookmarked, copied, or opened in a new tab. The URL keeps the current calendar view and can identify a specific occurrence by its original date or time, including an occurrence that has been rescheduled. Editing from the linked details keeps the event and edit mode in the URL for reload and Back navigation. Access follows the signed-in account. If the original resource path has changed, the link opens when there is one matching UID in the accessible calendars. A link to a canceled occurrence shows that the event is no longer available.
 
 The UI components are Lit web components in `plugins/caldav/frontend` and `plugins/carddav/frontend`. The connection section both plugins add to Settings is `frontend/src/components/dav-connection-settings.ts`.
 
