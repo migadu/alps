@@ -20,16 +20,9 @@ const (
 	sieveCommandTimeout  = 15 * time.Second
 	sieveDownloadTimeout = 30 * time.Second
 
-	// What ALPS reads from the server in all: until it has signed in (the
-	// greeting, the TLS handshake and the capabilities after it, the answer
-	// to AUTHENTICATE), and then in the rest of the request. go-managesieve
-	// bounds each line, each string, and the number of scripts (1024) and of
-	// capability lines (64, with the OK), but not an answer as a whole, and a
-	// line may take 2 MiB here: within those bounds a listing could run past
-	// a gigabyte, and a greeting past 100 MiB. Go's TLS client takes a
-	// certificate message of up to 256 KiB; a request after sign-in reads a
-	// script listing and a few scripts of up to maxScriptBytes, each twice
-	// that when the server sends it quoted.
+	// The client also bounds each answer. These limits apply across all the
+	// exchanges in each phase, including the downloads used to choose a script
+	// name without overwriting inactive filters.
 	sieveSignInBytes  = 512 << 10
 	sieveRequestBytes = 16 << 20
 
@@ -37,12 +30,10 @@ const (
 	sieveLogoutTimeout = time.Second
 )
 
-// errSieveTooMuch ends a session whose server sent more than ALPS reads.
 var errSieveTooMuch = errors.New("the ManageSieve server sent more than ALPS reads in one request")
 
-// cappedConn lets the server send left more bytes, and fails any read past
-// them. signIn sets left for each stage. It sits under TLS, so it counts the
-// bytes on the wire, the handshake's included.
+// cappedConn counts bytes on the wire, including the TLS handshake. signIn
+// starts a fresh allowance for script commands after authentication.
 type cappedConn struct {
 	net.Conn
 	left int
@@ -60,8 +51,6 @@ func (c *cappedConn) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// dialSieve connects as managesieveclient.Dial does, over a cappedConn that
-// allows sieveSignInBytes.
 func dialSieve(ctx context.Context, addr string, opts managesieveclient.Options) (*managesieveclient.Client, *cappedConn, error) {
 	raw, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
 	if err != nil {
@@ -70,7 +59,7 @@ func dialSieve(ctx context.Context, addr string, opts managesieveclient.Options)
 	conn := &cappedConn{Conn: raw, left: sieveSignInBytes}
 	c, err := managesieveclient.NewClient(ctx, conn, opts)
 	if err != nil {
-		return nil, nil, err // NewClient has closed the connection.
+		return nil, nil, err // NewClient already closed the connection.
 	}
 	return c, conn, nil
 }
@@ -79,14 +68,14 @@ func dialSieve(ctx context.Context, addr string, opts managesieveclient.Options)
 // session immediately after login when credentials change (#982). Retry a
 // transport drop once, before a command could have changed server state.
 func (p *plugin) connectClient(ctx *alps.Context) (*managesieveclient.Client, error) {
-	c, err := p.signIn(ctx)
+	c, err := p.signIn(ctx, sieveRequestBytes)
 	if err != nil {
 		return nil, err
 	}
 	if err := sieveCommand(ctx.Request.Context(), c.Noop); err != nil {
 		if connerr.IsDropped(err) {
 			closeClient(c)
-			return p.signIn(ctx)
+			return p.signIn(ctx, sieveRequestBytes)
 		}
 		// Some servers predating RFC 5804 refuse NOOP but remain usable.
 		if sieveRefusal(err) == nil {
@@ -97,7 +86,7 @@ func (p *plugin) connectClient(ctx *alps.Context) (*managesieveclient.Client, er
 	return c, nil
 }
 
-func (p *plugin) signIn(ctx *alps.Context) (*managesieveclient.Client, error) {
+func (p *plugin) signIn(ctx *alps.Context, requestBytes int) (*managesieveclient.Client, error) {
 	username := ctx.Session.Username()
 	ep := p.endpointFor(username)
 	if ep.url == nil {
@@ -109,10 +98,12 @@ func (p *plugin) signIn(ctx *alps.Context) (*managesieveclient.Client, error) {
 		addr = net.JoinHostPort(ep.url.Hostname(), "4190")
 	}
 	requestCtx := ctx.Request.Context()
-	opts := managesieveclient.Options{
-		MaxStringSize: maxScriptBytes,
-		MaxLineLength: 2*maxScriptBytes + 2, // Two wire bytes per escaped script byte, plus quotes.
-	}
+	// go-managesieve bounds each line, each string the server sends (here
+	// to the largest script ALPS reads), the number of scripts and of
+	// capability lines, and all the server sends in answer to one command:
+	// by default twice the string bound and 64 KiB, room for the largest
+	// script sent as a quoted string with every character escaped.
+	opts := managesieveclient.Options{MaxStringSize: maxScriptBytes}
 	if ctx.Server.Options.Debug {
 		opts.Debug = debuglog.NewWriter(ctx.Server.Logger().Slog(), "managesieve")
 	}
@@ -145,22 +136,19 @@ func (p *plugin) signIn(ctx *alps.Context) (*managesieveclient.Client, error) {
 		closeClient(c)
 		return nil, fmt.Errorf("authentication failed: %w", err)
 	}
-	conn.left = sieveRequestBytes
+	conn.left = requestBytes
 	return c, nil
 }
 
 // closeClient ends the session with LOGOUT, as RFC 5804 §2.3 has a client do
 // when it is done, and closes the connection without waiting for the
-// server's OK, as the client ALPS had before go-managesieve did: the
-// request's work is done, and a server slow to answer would hold up the
-// answer to it. go-managesieve's Close sends nothing, and its Logout waits
-// for the OK, so the line goes on the connection itself. A connection the
-// library has closed already, after an error, refuses it.
+// server's OK: the request's work is done, and a server slow to answer would
+// hold up the answer to it. Quit does nothing on a session the client has
+// closed already, after an error.
 func closeClient(c *managesieveclient.Client) {
-	conn := c.Conn()
-	conn.SetWriteDeadline(time.Now().Add(sieveLogoutTimeout))
-	conn.Write([]byte("LOGOUT\r\n"))
-	c.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), sieveLogoutTimeout)
+	defer cancel()
+	c.Quit(ctx)
 }
 
 func sieveCommand(ctx context.Context, run func(context.Context) error) error {
