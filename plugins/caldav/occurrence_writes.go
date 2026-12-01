@@ -86,19 +86,6 @@ func othersMeetingSeries(cal *ical.Calendar, acct *schedulingAccount) *ical.Comp
 	return master
 }
 
-// overrideAt distinguishes a detached occurrence from a later recurrence
-// whose displayed values come from the same range component.
-func overrideAt(cal *ical.Calendar, item *ical.Component, key string) *ical.Prop {
-	id := item.Props.Get(ical.PropRecurrenceID)
-	if id != nil {
-		when, isDate, err := itip.Time(cal, id)
-		if err == nil && occurrenceKey(when, isDate, floatingTime(id)) == key {
-			return id
-		}
-	}
-	return nil
-}
-
 func selectOccurrence(ctx context.Context, co *caldav.CalendarObject, master *ical.Component, version, key string) (*ical.Component, eventOccurrence, *ical.Prop, error) {
 	var none eventOccurrence
 	if version == "" {
@@ -148,7 +135,7 @@ func eventOccurrenceAt(ctx context.Context, cal *ical.Calendar, master *ical.Com
 
 	// A detached occurrence can have moved completely outside the window
 	// around its original start. Look for that identity before expanding.
-	overrides, err := eventOverrides(cal, allDay)
+	overrides, err := eventOverrides(cal, allDay, floating)
 	if err != nil {
 		return none, noTime, errOccurrenceUnsupported
 	}
@@ -250,7 +237,7 @@ func (p *plugin) editEventOccurrence(ctx *alps.Context, client *caldav.Client, c
 	if err != nil {
 		return err
 	}
-	override := overrideAt(co.Data, selected.item, selected.key)
+	override := selected.override
 	rangeAnchor := override != nil && override.Params.Get(ical.ParamRange) != ""
 	event := ical.Event{Component: selected.item}
 	if acct != nil && req.edits("time") && req.AllDay != eventIsAllDay(&event) {
@@ -376,7 +363,7 @@ func storeDetachedOccurrence(cal *ical.Calendar, previous, item *ical.Component)
 
 func detachedOccurrenceAt(cal *ical.Calendar, selected eventOccurrence, id *ical.Prop) (*ical.Component, error) {
 	item := detachedOccurrence(selected.item, id)
-	if overrideAt(cal, selected.item, selected.key) == nil {
+	if selected.override == nil {
 		event := ical.Event{Component: item}
 		if err := setEventTimes(cal, &event, selected.start, selected.end, id.ValueType() == ical.ValueDate); err != nil {
 			return nil, err
@@ -425,7 +412,7 @@ func (p *plugin) deleteEventOccurrence(ctx *alps.Context, client *caldav.Client,
 		}
 		return p.saveOccurrence(ctx, client, co, nil, nil, "", "")
 	}
-	override := overrideAt(co.Data, selected.item, selected.key)
+	override := selected.override
 	if override != nil && override.Params.Get(ical.ParamRange) != "" {
 		return errOccurrenceUnsupported
 	}

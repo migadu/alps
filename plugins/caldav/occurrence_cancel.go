@@ -75,7 +75,7 @@ func firstLiveRangeSlots(ctx context.Context, cal *ical.Calendar, master *ical.C
 	}
 	allDay := eventIsAllDay(&ical.Event{Component: master})
 	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
-	overrides, err := eventOverrides(cal, allDay)
+	overrides, err := eventOverrides(cal, allDay, floating)
 	if err != nil {
 		return nil, err
 	}
