@@ -935,19 +935,18 @@ func recurrenceName(cal *ical.Calendar, comp *ical.Component, byDay bool, master
 }
 
 // OccurrenceDay reads prop, a RECURRENCE-ID or EXDATE value of cal that names
-// a day of the all-day series master, as that day at midnight UTC. A date, a
-// time in a named zone and a floating time keep their own date. A UTC time is
-// the local midnight of an app's zone, which east of UTC falls on the UTC
-// evening before the day it names (the Berlin 23rd is 20260922T220000Z) and
-// west of it on that day. Of the UTC date and the next day, the one the
-// series has is meant; where it has both or neither, the nearer midnight.
+// a day of the all-day series master, as that day at midnight UTC. A date,
+// a floating or zoned time, and exact UTC midnight keep their own date.
+// Other UTC times can represent midnight in the app's zone (the Berlin 23rd
+// is 20260922T220000Z). Prefer the day the series has, or the nearer midnight
+// when it has both the UTC date and the next day, or neither.
 func OccurrenceDay(cal *ical.Calendar, prop *ical.Prop, master *ical.Component) (time.Time, error) {
 	t, _, err := Time(cal, prop)
 	if err != nil {
 		return t, err
 	}
 	day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
-	if !strings.HasSuffix(strings.TrimSpace(prop.Value), "Z") {
+	if !strings.HasSuffix(strings.TrimSpace(prop.Value), "Z") || t.Equal(day) {
 		return day, nil
 	}
 	next := day.AddDate(0, 0, 1)
