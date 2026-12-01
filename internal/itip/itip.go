@@ -909,16 +909,8 @@ func zoneOffset(tz *ical.Component, at time.Time, instant bool) (time.Duration, 
 		if rule := obs.Props.Get(ical.PropRecurrenceRule); rule != nil {
 			if opt, err := rrule.StrToROption(rule.Value); err == nil {
 				opt.Dtstart = start
-				// The library otherwise stops an unbounded rule about 290 years
-				// after DTSTART. Keep its actual first onset to preserve count,
-				// interval and the wall date used by the yearly rule.
-				if opt.Freq == rrule.YEARLY && opt.Until.IsZero() {
-					opt.Until = through
-				}
-				if r, err := rrule.NewRRule(*opt); err == nil {
-					if t := r.Before(through, true); !t.IsZero() {
-						onsets = append(onsets, t)
-					}
+				if t := lastOnset(*opt, through); !t.IsZero() {
+					onsets = append(onsets, t)
 				}
 			}
 		}
@@ -943,6 +935,51 @@ func zoneOffset(tz *ical.Component, at time.Time, instant bool) (time.Duration, 
 		return earliestFrom, true
 	}
 	return 0, false
+}
+
+// lastOnset finds an observance rule's last onset at or before through, or
+// the zero time.
+func lastOnset(opt rrule.ROption, through time.Time) time.Time {
+	before := func(opt rrule.ROption) time.Time {
+		r, err := rrule.NewRRule(opt)
+		if err != nil {
+			return time.Time{}
+		}
+		return r.Before(through, true)
+	}
+	if opt.Freq != rrule.YEARLY {
+		return before(opt)
+	}
+	// The library otherwise stops an unbounded rule about 290 years after
+	// DTSTART.
+	if opt.Until.IsZero() {
+		opt.Until = through
+	}
+	// Zones are defined from long ago (Outlook's start in 1601), and walking
+	// every year since is slow. Without a COUNT, the rule started on the same
+	// month, day and time of a later year its interval reaches gives the same
+	// onsets from then on. It starts early enough that the next year it
+	// reaches is over before the year it is read up to. A rule that skips
+	// years may have no onset since; it is then read from DTSTART, as is a
+	// rule with a COUNT, which counts every onset from there.
+	if opt.Count == 0 {
+		end := through
+		if opt.Until.Before(end) {
+			end = opt.Until
+		}
+		interval := max(opt.Interval, 1)
+		if years := (end.Year() - 1 - interval - opt.Dtstart.Year()) / interval * interval; years > 0 {
+			later := opt
+			later.Dtstart = opt.Dtstart.AddDate(years, 0, 0)
+			// February 29 moves to March 1 in a common year.
+			if later.Dtstart.Month() == opt.Dtstart.Month() {
+				if t := before(later); !t.IsZero() {
+					return t
+				}
+			}
+		}
+	}
+	return before(opt)
 }
 
 // parseOffset reads a UTC-OFFSET value: +HHMM or +HHMMSS.
