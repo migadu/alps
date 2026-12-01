@@ -60,7 +60,7 @@ func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 		return false
 	}
 	var previous *ical.Component
-	if override := overrideAt(cal, selected.item, selected.key); override != nil {
+	if override := selected.override; override != nil {
 		// The earlier range must survive a message about just its first
 		// occurrence. A single component cannot store both at the same ID.
 		if scope == "" && override.Params.Get(ical.ParamRange) != "" {
