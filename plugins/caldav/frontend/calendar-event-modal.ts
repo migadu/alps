@@ -1,4 +1,4 @@
-import { browserCalendarZone, calendarZoneContext, nextCalendarDay } from '../../../frontend/src/utils/calendar-zone';
+import { browserCalendarZone, calendarZoneContext, nextCalendarDay, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import type { EventTimes } from './calendar-drag';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
@@ -57,6 +57,12 @@ interface ConflictReview {
     error?: string;
 }
 
+/** The instant as the server takes it, or the value itself if it names none. */
+function instant(value: string): string {
+    const date = new Date(value);
+    return Number.isNaN(+date) ? value : date.toISOString();
+}
+
 function strongVersion(etag?: string): etag is string {
     const version = etag?.replace(/^"|"$/g, '');
     return !!version && !version.startsWith('W/');
@@ -74,8 +80,8 @@ export class CalendarEventModal extends LitElement {
 
     @property({ type: Object }) event?: EventData;
     @property({ attribute: false }) proposedTimes?: EventTimes;
-    /** The time fields as the editor opened them; see formTimes. */
-    private openedTimeFields?: string;
+    /** The instants the time fields were last drawn from, and the fields as drawn; see formTimes. */
+    private drawn?: { fields: string; times: EventTimes };
     @property({ type: Boolean }) editingSeries = false;
     @property({ type: Boolean }) editingOccurrence = false;
     @property({ type: Boolean }) editingFollowing = false;
@@ -205,9 +211,12 @@ export class CalendarEventModal extends LitElement {
                 margin-block-end: 0;
                 min-block-size: 2rem;
             }
-            .repeat-zone {
+            .repeat-zone, .times-zone {
                 font-size: 0.875rem;
                 color: var(--text-secondary, #4b5563);
+            }
+            .times-zone {
+                margin-block: 0 16px;
             }
             alps-input {
                 width: 100%;
@@ -261,6 +270,20 @@ export class CalendarEventModal extends LitElement {
             .availability-guests li { margin-block: 4px; }
         `
     ];
+
+    willUpdate(changedProperties: Map<string, any>) {
+        const previous = changedProperties.get('displayZone') as CalendarZone | undefined;
+        // The display zone can change while the editor is open: it loads
+        // after an editor opened from a link. Draw the times again in it, as
+        // the instants they stood for, typed ones included, so that the
+        // fields, the zone they name and what is saved stay one.
+        if (previous && this.open && !changedProperties.has('open') && this.event && !this.isAllDay
+            && !this.event.floating && this.startDate && this.endDate) {
+            const times = this.formTimes(previous);
+            this.showTimes(times);
+            this.drawn = { fields: this.timeFields(), times };
+        }
+    }
 
     updated(changedProperties: Map<string, any>) {
         if (changedProperties.has('open') && this.open) {
@@ -317,19 +340,7 @@ export class CalendarEventModal extends LitElement {
                     this.endDate = dates.end.slice(0, 10);
                     this.endTime = dates.end.slice(11, 16);
                 } else {
-                    // In the display zone, as the grid, the preview and the
-                    // new-event editor show times, and as formTimes reads them.
-                    const zone = this.displayZone;
-                    const start = new Date(dates.start);
-                    const end = new Date(dates.end);
-                    this.startDate = localDateKey(zone.date(start));
-                    this.endDate = localDateKey(zone.date(end));
-                    const clock = (instant: Date) => {
-                        const minutes = zone.minutes(instant);
-                        return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
-                    };
-                    this.startTime = clock(start);
-                    this.endTime = clock(end);
+                    this.showTimes(dates);
                 }
             } else {
                 this.summary = '';
@@ -367,7 +378,10 @@ export class CalendarEventModal extends LitElement {
                     this.endTime = clock(end);
                 }
             }
-            this.openedTimeFields = this.timeFields();
+            const timed = !!this.event && !this.isAllDay && !this.event.floating;
+            const shown = this.proposedTimes
+                ?? (timed ? { start: instant(this.event!.start), end: instant(this.event!.end) } : undefined);
+            this.drawn = shown && { fields: this.timeFields(), times: shown };
         } else if (this.open && !this.event && (changedProperties.has('calendars') || changedProperties.has('defaultEventCalendar'))) {
             if (!this.calendarChosen || !this.canSaveToCalendar) {
                 this.calendarChosen = false;
@@ -395,6 +409,26 @@ export class CalendarEventModal extends LitElement {
     private handleCancel() {
         this.open = false;
         this.dispatchEvent(new CustomEvent('close'));
+    }
+
+    /**
+     * Draws a timed event's start and end in the display zone, as the grid,
+     * the preview and the new-event editor show times, and as formTimes
+     * reads them.
+     */
+    private showTimes(times: EventTimes) {
+        const pad = (n: number) => n.toString().padStart(2, '0');
+        const zone = this.displayZone;
+        const start = new Date(times.start);
+        const end = new Date(times.end);
+        this.startDate = localDateKey(zone.date(start));
+        this.endDate = localDateKey(zone.date(end));
+        const clock = (instant: Date) => {
+            const minutes = zone.minutes(instant);
+            return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+        };
+        this.startTime = clock(start);
+        this.endTime = clock(end);
     }
 
     private timeFields(): string {
@@ -471,14 +505,14 @@ export class CalendarEventModal extends LitElement {
             </div>`;
     }
 
-    /** The form's start and end, as the server takes them. */
-    private formTimes(): { start: string; end: string } {
-        // The time controls display minutes. Keep the exact proposed or
-        // stored times, duration and repeated-hour instance if the fields
-        // stay as shown.
-        const unchanged = this.openedTimeFields === this.timeFields();
-        if (this.proposedTimes && unchanged) {
-            return { start: this.proposedTimes.start, end: this.proposedTimes.end };
+    /** The form's start and end, as the server takes them, reading timed fields in `zone`. */
+    private formTimes(zone = this.displayZone): { start: string; end: string } {
+        // The time controls display minutes. Keep the exact instants the
+        // fields were drawn from (a proposed move, the stored times, or
+        // either drawn again in a new display zone), with their duration and
+        // repeated-hour instance, while the fields stay as drawn.
+        if (this.drawn && this.drawn.fields === this.timeFields()) {
+            return { start: this.drawn.times.start, end: this.drawn.times.end };
         }
         if (this.isAllDay) {
             const endD = new Date(`${this.endDate}T00:00:00.000Z`);
@@ -492,12 +526,9 @@ export class CalendarEventModal extends LitElement {
                 end: this.event.end.slice(0, 16) === end ? this.event.end : `${end}:00`,
             };
         }
-        if (this.event && !this.proposedTimes && unchanged) {
-            return { start: new Date(this.event.start).toISOString(), end: new Date(this.event.end).toISOString() };
-        }
         const inZone = (date: string, time: string) => {
             const [hour, minute] = (time || '00:00').split(':').map(Number);
-            return this.displayZone.atTime(new Date(`${date}T00:00:00`), hour, minute).toISOString();
+            return zone.atTime(new Date(`${date}T00:00:00`), hour, minute).toISOString();
         };
         return { start: inZone(this.startDate, this.startTime), end: inZone(this.endDate, this.endTime) };
     }
@@ -1225,6 +1256,13 @@ export class CalendarEventModal extends LitElement {
                         ? html`<span>${this.timeLabel(this.announcedTimeError)}</span> ${timeAnnouncement}`
                         : ''}
                 </div>
+
+                ${this.event && !this.isAllDay && !this.event.floating ? html`
+                    <!-- The zone the times are in, as a new event names its own; said again when it changes. -->
+                    <p class="times-zone" aria-live="polite">${isolatedSentence(this.i18nStore, 'calendar.timesZone', {
+                        zone: html`<bdi>${this.displayZone.name || this.browserZone}</bdi>`,
+                    })}</p>
+                ` : ''}
 
                 ${this.creatingTimedEvent ? html`
                     <div class="form-group">

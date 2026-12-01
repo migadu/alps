@@ -243,6 +243,7 @@ export default {
         repeatCount: 'Anzahl der Termine',
         repeatLastDate: 'Letztes Wiederholungsdatum',
         repeatZone: 'Wiederholungstage und -daten beziehen sich auf {zone}.',
+        timesZone: 'Beginn und Ende beziehen sich auf {zone}.',
         repeatInvalid: 'Überprüfen Sie das Intervall, die Wochentage und das Ende der Wiederholung.',
         repeatChangeUnconfirmed: 'Der Kalenderserver hat die Änderung der Wiederholung nicht bestätigt. Aktualisieren Sie den Kalender, bevor Sie es erneut versuchen.',
         convertSeriesZone: 'In Ortszeit umwandeln',

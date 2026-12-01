@@ -292,6 +292,7 @@ export default {
     repeatCount: '重複次數',
     repeatLastDate: '最後一次重複日期',
     repeatZone: '重複日期和星期採用 {zone} 時區。',
+    timesZone: '開始和結束時間採用 {zone} 時區。',
     repeatInvalid: '請檢查重複間隔、星期和結束條件。',
     repeatChangeUnconfirmed: '行事曆伺服器未確認重複設定的變更。請重新整理行事曆後再試。',
     convertSeriesZone: '轉換為當地時間',

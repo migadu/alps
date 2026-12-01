@@ -243,6 +243,7 @@ export default {
         repeatCount: 'Number of occurrences',
         repeatLastDate: 'Last repeat date',
         repeatZone: 'Repeat dates and weekdays use {zone}.',
+        timesZone: 'Start and end times are in {zone}.',
         repeatInvalid: 'Check the repeat interval, weekdays and end condition.',
         repeatChangeUnconfirmed: 'The calendar server did not confirm the repeat change. Refresh the calendar before trying again.',
         convertSeriesZone: 'Convert to local time',
