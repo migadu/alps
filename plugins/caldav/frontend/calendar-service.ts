@@ -89,6 +89,13 @@ export interface CalendarShareInvitation {
  * are such calendars). Listed on the calendar page they showed no events, and
  * an event saved into one was refused.
  */
+/**
+ * The server's refusal to send an update to the entire series: some guests
+ * attend only part of it, and the update would give them dates they do not
+ * have. Saved without sending, it changes only the organizer's copy.
+ */
+export const SERIES_NOTIFY_UNAVAILABLE = 'calendar_series_notify_unavailable';
+
 export function holdsEvents(calendar: Pick<CalendarData, 'components'>): boolean {
     return !calendar.components?.length || calendar.components.some(component => component.toUpperCase() === 'VEVENT');
 }
@@ -671,9 +678,10 @@ class CalendarService {
             body: JSON.stringify(event)
         });
         if (!response.ok) {
-            const body = event.replaceRepeat && response.status === 409 ? await response.json().catch(() => null) : null;
-            throw new HttpStatusError(response.status, body?.error === 'calendar_repeat_unconfirmed'
-                ? body.error : 'Failed to update event');
+            const body = response.status === 409 ? await response.json().catch(() => null) : null;
+            const reason = event.replaceRepeat && body?.error === 'calendar_repeat_unconfirmed'
+                || body?.error === SERIES_NOTIFY_UNAVAILABLE ? body.error : 'Failed to update event';
+            throw new HttpStatusError(response.status, reason);
         }
         return response.json();
     }

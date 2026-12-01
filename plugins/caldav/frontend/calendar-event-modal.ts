@@ -5,7 +5,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { calendarDisplayZone, calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
-import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, localDateKey, meetingWebHref, personFromAddress, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
+import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, localDateKey, meetingWebHref, personFromAddress, SERIES_NOTIFY_UNAVAILABLE, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
 import { announceCalendarMailSubmission, statusKey, type CalendarResourceType } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import type { AvailabilityInput, AvailabilityResult, EventData, CalendarData, DirectorySuggestion, EventEditField, EventInput, EventResolution, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
@@ -123,6 +123,8 @@ export class CalendarEventModal extends LitElement {
     @state() private resourceTypes = new Map<string, CalendarResourceType>();
     /** Asking whether to email the guests the changes. */
     @state() askNotify = false;
+    /** A save the server could not send to the guests, kept to retry without sending. */
+    @state() private notifyRefused?: { resolution?: EventResolution };
     private calendarChosen = false;
     @state() private conflict?: ConflictReview;
     private clock = new TimeFormatController(this);
@@ -265,6 +267,7 @@ export class CalendarEventModal extends LitElement {
             this.calendarChosen = false;
             
             this.askNotify = false;
+            this.notifyRefused = undefined;
             this.conversion = undefined;
             this.conflict = undefined;
             this.timeDrafts = {};
@@ -789,6 +792,12 @@ export class CalendarEventModal extends LitElement {
         };
     }
 
+    private saveWithoutSending() {
+        const resolution = this.notifyRefused?.resolution;
+        this.notifyRefused = undefined;
+        void this.save(false, resolution && { ...resolution, notify: false });
+    }
+
     private finishSave() {
         this.open = false;
         this.dispatchEvent(new CustomEvent('saved'));
@@ -814,6 +823,10 @@ export class CalendarEventModal extends LitElement {
             if (this.event?.path && draft && isVersionConflict(e)) {
                 this.conflict = { draft, choices: {} };
                 this.dispatchEvent(new CustomEvent('conflict'));
+                return;
+            }
+            if (e instanceof HttpStatusError && e.message === SERIES_NOTIFY_UNAVAILABLE) {
+                this.notifyRefused = { resolution };
                 return;
             }
             const gone = isGone(e);
@@ -1339,6 +1352,16 @@ export class CalendarEventModal extends LitElement {
                     @confirm=${() => this.save(true)}
                     @secondary=${() => this.save(false)}
                     @cancel=${() => { this.askNotify = false; }}
+                ></ui-confirm>
+            ` : ''}
+
+            ${this.notifyRefused ? html`
+                <ui-confirm
+                    heading=${this.i18nStore?.t('invitations.notifyUnavailableTitle')}
+                    message=${this.i18nStore?.t('invitations.notifyUnavailable')}
+                    confirmText=${this.i18nStore?.t('invitations.saveWithoutSending')}
+                    @confirm=${this.saveWithoutSending}
+                    @cancel=${() => { this.notifyRefused = undefined; }}
                 ></ui-confirm>
             ` : ''}
         `;
