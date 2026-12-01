@@ -5,10 +5,12 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/emersion/go-ical"
 	"github.com/migadu/alps/internal/itip"
+	"github.com/migadu/go-webdav/caldav"
 )
 
 // The inbox is a projection of pending mail and the authenticated user's
@@ -148,6 +150,76 @@ func TestInvitationInboxCombinesDAVAndMailWithoutDuplicateActions(t *testing.T) 
 	page = readInvitationInbox(t, h)
 	if len(page.Items) != 1 || page.Items[0].MessageUID != otherUID || len(mails.messages()) != 0 {
 		t.Fatalf("DAV RSVP did not settle just the one row without email: %+v", page.Items)
+	}
+}
+
+// Every Calendar page reads the inbox, which looks for each invitation's copy
+// in the calendars. What that costs the CalDAV server follows the calendars,
+// not the invitations: forty pending requests take no more DAV requests to
+// list than twenty, with a server that matches text and with one that cannot,
+// and the copies are still found wherever they are.
+func TestInvitationInboxRequestsDoNotGrowWithInvitations(t *testing.T) {
+	for _, matchesText := range []bool{true, false} {
+		t.Run(fmt.Sprintf("matchesText=%v", matchesText), func(t *testing.T) {
+			var requests atomic.Int64
+			h := startHarness(t, harnessOptions{wrap: func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					requests.Add(1)
+					if !matchesText && r.Method == "REPORT" {
+						data, _ := io.ReadAll(r.Body)
+						if strings.Contains(string(data), "text-match") {
+							http.Error(w, "text-match is not supported", http.StatusNotImplemented)
+							return
+						}
+						r.Body = io.NopCloser(strings.NewReader(string(data)))
+					}
+					next.ServeHTTP(w, r)
+				})
+			}})
+			for i := range 5 {
+				h.dav.calendars = append(h.dav.calendars, caldav.Calendar{Path: fmt.Sprintf("%scal%d/", testHome, i), Name: fmt.Sprint(i), SupportedComponentSet: []string{"VEVENT"}})
+			}
+			invite := func(i int) string {
+				return strings.NewReplacer("UID:review@example.org", fmt.Sprintf("UID:review-%d@example.org", i), "Compiler review", fmt.Sprintf("Review %d", i)).Replace(request)
+			}
+			store := func(p, ics string) {
+				cal, err := ical.NewDecoder(strings.NewReader(ics)).Decode()
+				if err != nil {
+					t.Fatal(err)
+				}
+				h.dav.save(p, itip.Stored(cal))
+			}
+			// Request 3 is answered in the fourth calendar; request 13 is
+			// filed in the last one and still waits for an answer.
+			store(testHome+"cal3/answered.ics", strings.Replace(invite(3), "PARTSTAT=NEEDS-ACTION", "PARTSTAT=ACCEPTED", 1))
+			store(testHome+"cal4/pending.ics", invite(13))
+
+			readInvitationInbox(t, h) // what the plugin learns about the server once
+			read := func(from, to int) int64 {
+				t.Helper()
+				for i := from; i < to; i++ {
+					h.deliver("grace@example.org", fmt.Sprintf("review-%d", i), invite(i))
+				}
+				before := requests.Load()
+				page := readInvitationInbox(t, h)
+				cost := requests.Load() - before
+				if len(page.Items) != to-1 {
+					t.Fatalf("listed %d of %d requests, want all but the answered one", len(page.Items), to)
+				}
+				for _, row := range page.Items {
+					if row.Summary == "Review 3" || !row.CanRespond {
+						t.Fatalf("row %+v", row)
+					}
+				}
+				return cost
+			}
+			read(0, 4)
+			twenty := read(4, 20)
+			forty := read(20, 40)
+			if forty > twenty {
+				t.Fatalf("listing 40 invitations took %d DAV requests, 20 took %d", forty, twenty)
+			}
+		})
 	}
 }
 
