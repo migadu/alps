@@ -3,7 +3,9 @@ package managesieve
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -17,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/fernet/fernet-go"
 
@@ -247,6 +250,13 @@ type sieveAccount struct {
 	validationLiteral bool
 	validationCode    string
 	missingResponse   string
+
+	// stall names a command whose answer the server holds back, once: it
+	// signals stalled when it has carried the command out, and answers when
+	// resume is closed. listen makes both channels.
+	stall   string
+	stalled chan struct{}
+	resume  chan struct{}
 }
 
 // store keeps a script as another client would upload it, switched off.
@@ -287,6 +297,10 @@ func (a *sieveAccount) listen(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ln.Close() })
+	if a.stall != "" {
+		a.stalled = make(chan struct{})
+		a.resume = make(chan struct{})
+	}
 	go func() {
 		for {
 			conn, err := ln.Accept()
@@ -319,6 +333,10 @@ func (a *sieveAccount) serve(conn net.Conn) {
 			name, _ = strconv.Unquote(quoted)
 		}
 		a.mu.Lock()
+		stall := a.stall != "" && strings.EqualFold(command, a.stall)
+		if stall {
+			a.stall = ""
+		}
 		switch strings.ToUpper(command) {
 		case "AUTHENTICATE":
 			fmt.Fprint(w, "OK \"signed in\"\r\n")
@@ -385,7 +403,28 @@ func (a *sieveAccount) serve(conn net.Conn) {
 			fmt.Fprint(w, "NO \"not scripted\"\r\n")
 		}
 		a.mu.Unlock()
+		if stall {
+			close(a.stalled)
+			<-a.resume
+		}
 		w.Flush()
+	}
+}
+
+// waitFor waits until the account holds what done accepts, and fails the
+// test, saying what it wanted, when that does not come.
+func (a *sieveAccount) waitFor(t *testing.T, want string, done func(scripts map[string]string, active string) bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		scripts, active := a.held()
+		if done(scripts, active) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the account holds %q with %q active; want %s", scripts, active, want)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -453,4 +492,70 @@ func TestSaveAfterRemovingEveryRuleReusesTheScript(t *testing.T) {
 	if len(scripts) != 1 || active != defaultScriptName || scripts[active] != receiptRule {
 		t.Errorf("after rules were saved again, the account holds %q with %q active; want only %s, active, holding them", scripts, active, defaultScriptName)
 	}
+}
+
+// abandonSave starts saving content as the Filters page does, and stops
+// waiting for the answer once the server has carried out the command it
+// stalls on, as a browser does when its tab is closed or its time limit
+// passes. The server answers that command once alps has seen the request end.
+func abandonSave(t *testing.T, client *http.Client, url string, account *sieveAccount, content string) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	body, _ := json.Marshal(ScriptPayload{Content: content})
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPut, url+"/managesieve/script", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", url)
+	answered := make(chan error, 1)
+	go func() {
+		res, err := client.Do(req)
+		if err == nil {
+			res.Body.Close()
+		}
+		answered <- err
+	}()
+	select {
+	case <-account.stalled:
+	case err := <-answered:
+		t.Fatalf("the save was answered (%v) before the server had the command it stalls on", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the server never had the command it stalls on")
+	}
+	cancel()
+	if err := <-answered; !errors.Is(err, context.Canceled) {
+		t.Fatalf("the abandoned save ended with %v, want it cancelled", err)
+	}
+	// The request ends at alps once it sees the connection close.
+	time.Sleep(200 * time.Millisecond)
+	close(account.resume)
+}
+
+// A save that has reached the server runs to the end when the browser stops
+// waiting for its answer. Stopped between two commands, the rules were stored
+// but not switched on, so the page showed none and the next save went to a
+// script of its own; or, with every rule removed, they were switched off but
+// left in the script, where the next save took them for rules paused
+// elsewhere.
+func TestAnAbandonedSaveRunsToTheEnd(t *testing.T) {
+	t.Run("rules saved", func(t *testing.T) {
+		account := &sieveAccount{stall: "PUTSCRIPT"}
+		client, url := signedIn(t, account.listen(t))
+
+		abandonSave(t, client, url, account, invoiceRule)
+
+		account.waitFor(t, "the rules saved in "+defaultScriptName+", switched on", func(scripts map[string]string, active string) bool {
+			return active == defaultScriptName && scripts[active] == invoiceRule
+		})
+	})
+	t.Run("every rule removed", func(t *testing.T) {
+		account := &sieveAccount{stall: "SETACTIVE", active: defaultScriptName}
+		account.store(defaultScriptName, invoiceRule)
+		client, url := signedIn(t, account.listen(t))
+
+		abandonSave(t, client, url, account, "")
+
+		account.waitFor(t, "nothing active, and nothing left in "+defaultScriptName, func(scripts map[string]string, active string) bool {
+			return active == "" && scripts[defaultScriptName] == ""
+		})
+	})
 }

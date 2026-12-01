@@ -119,14 +119,23 @@ func (p *plugin) handlePutScript(ctx *alps.Context) error {
 	defer c.Close()
 	requestCtx := ctx.Request.Context()
 
+	// From here the save runs to the end even when the browser stops waiting
+	// for the answer (the tab is closed, the page's time limit passes, a proxy
+	// drops the connection); each command is still bound by its own timeout.
+	// The client closes the session when its context ends, and a save stopped
+	// between two commands left the rules stored but not switched on, so the
+	// page showed none and the next save went to a new script, or switched
+	// off but not emptied.
+	saveCtx := context.WithoutCancel(requestCtx)
+
 	if strings.TrimSpace(payload.Content) == "" {
-		scripts, err := listScripts(requestCtx, c)
+		scripts, err := listScripts(saveCtx, c)
 		if err != nil {
 			return sieveError(ctx, "list scripts", err)
 		}
 		active := activeScript(scripts)
 		// Deactivate script if empty
-		if err := sieveCommand(requestCtx, func(opCtx context.Context) error {
+		if err := sieveCommand(saveCtx, func(opCtx context.Context) error {
 			return c.SetActive(opCtx, "")
 		}); err != nil {
 			return sieveError(ctx, "deactivate script", err)
@@ -137,7 +146,7 @@ func (p *plugin) handlePutScript(ctx *alps.Context) error {
 		// server that refuses the empty script only costs the next save a new
 		// name.
 		if active != "" {
-			if err := sieveCommand(requestCtx, func(opCtx context.Context) error {
+			if err := sieveCommand(saveCtx, func(opCtx context.Context) error {
 				return c.PutScript(opCtx, active, "")
 			}); err != nil {
 				ctx.Server.Logger().Printf("managesieve: failed to empty the deactivated script %q: %v", active, err)
@@ -155,26 +164,26 @@ func (p *plugin) handlePutScript(ctx *alps.Context) error {
 	// Edit the currently active script in place rather than creating a
 	// separate one. Only fall back to a name of alps's own when the account
 	// has no active script.
-	scripts, err := listScripts(requestCtx, c)
+	scripts, err := listScripts(saveCtx, c)
 	if err != nil {
 		return sieveError(ctx, "list scripts", err)
 	}
 	name := activeScript(scripts)
 	if name == "" {
-		if name, err = scriptNameToCreate(requestCtx, c, scripts); err != nil {
+		if name, err = scriptNameToCreate(saveCtx, c, scripts); err != nil {
 			return sieveError(ctx, "get script", err)
 		}
 	}
 
 	// Upload the script
-	if err := sieveCommand(requestCtx, func(opCtx context.Context) error {
+	if err := sieveCommand(saveCtx, func(opCtx context.Context) error {
 		return c.PutScript(opCtx, name, payload.Content)
 	}); err != nil {
 		return scriptValidationError(ctx, "upload script", err)
 	}
 
 	// Activate it
-	if err := sieveCommand(requestCtx, func(opCtx context.Context) error {
+	if err := sieveCommand(saveCtx, func(opCtx context.Context) error {
 		return c.SetActive(opCtx, name)
 	}); err != nil {
 		return sieveError(ctx, "activate script", err)
