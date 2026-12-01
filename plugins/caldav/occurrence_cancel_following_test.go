@@ -168,6 +168,7 @@ func TestOrganizerCancelsFollowingAfterMovingMeetings(t *testing.T) {
 	}{
 		{"before the range", "2026-10-18T07:00:00Z", "20261018T070000Z", "", 0},
 		{"at the range", "2026-10-25T07:00:00Z", "20261025T090000Z", "FREQ=WEEKLY;UNTIL=20261025T065959Z", 1},
+		{"on a detached slot", "2026-11-01T07:00:00Z", "20261101T110000Z", "FREQ=WEEKLY;UNTIL=20261101T065959Z", 2},
 		{"inside the range", "2026-11-08T07:00:00Z", "20261108T090000Z", "FREQ=WEEKLY;UNTIL=20261108T065959Z", 3},
 	} {
 		t.Run(cutoff.name, func(t *testing.T) {
@@ -186,6 +187,11 @@ func TestOrganizerCancelsFollowingAfterMovingMeetings(t *testing.T) {
 			moved.Props.Del(ical.PropAttendee)
 			moved.Props.SetText(ical.PropAttendee, "mailto:sam@example.org")
 			cal.Children = append(cal.Children, moved)
+			if cutoff.name == "on a detached slot" {
+				// Grace attends both the selected exception and the range
+				// after it. Her cancellation can cover both from this ID.
+				cal.Events()[1].Props.Add(itip.Attendee(itip.Master(cal), "grace@example.org"))
+			}
 			version := h.dav.save(path, cal)
 			endpoint := "/calendar/events/" + pathParam(path)
 			h.expect(h.do(http.MethodPost, endpoint+"/edit", map[string]any{
