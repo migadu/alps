@@ -71,6 +71,15 @@ export interface CalendarData {
     readOnly?: boolean;
 }
 
+export type CalendarShareAction = 'accept' | 'decline' | 'dismiss';
+
+export interface CalendarShareInvitation {
+    path: string;
+    name: string;
+    owner: string;
+    access: 'read' | 'read-write';
+}
+
 /**
  * Whether a calendar takes events.
  *
@@ -477,6 +486,23 @@ class CalendarService {
             reader.releaseLock();
         }
         throw new Error('Calendar import ended without a result');
+    }
+
+    async fetchShareInvitations(): Promise<CalendarShareInvitation[]> {
+        const response = await fetchWithTimeout('/calendar/share-invitations');
+        if (!response.ok) throw await davReadError(response, 'calendar_share_invitations_unavailable');
+        const body = await response.json();
+        return Array.isArray(body?.invitations) ? body.invitations : [];
+    }
+
+    async respondToShare(path: string, action: CalendarShareAction): Promise<{ calendarPath: string }> {
+        const response = await fetchWithTimeout(`/calendar/share-invitations/${encodePathParam(path)}/respond`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action }),
+        });
+        if (!response.ok) throw await davReadError(response, 'calendar_share_response_failed');
+        return response.json();
     }
 
     async fetchEvents(

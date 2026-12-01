@@ -1,5 +1,9 @@
 export default {
   calendar: {
+      shareInvitations: 'Приглашения к общему календарю',
+      shareFrom: 'От {owner}',
+      shareWriteAccess: 'Можно редактировать',
+      shareReplyFailed: 'Не удалось обновить приглашение к общему календарю.',
     storage: {
       title: 'Хранилище календаря',
       home: 'Корневая папка календаря',

@@ -1,5 +1,9 @@
 export default {
   calendar: {
+      shareInvitations: '行事曆共享邀請',
+      shareFrom: '來自 {owner}',
+      shareWriteAccess: '可以編輯',
+      shareReplyFailed: '無法更新行事曆共享邀請。',
     storage: {
       title: '行事曆儲存空間',
       home: '行事曆主目錄',

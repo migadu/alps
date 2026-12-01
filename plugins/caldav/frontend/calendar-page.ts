@@ -12,7 +12,7 @@ import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDis
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import { announceCalendarMailSubmission } from './invitation-service';
-import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarSharee, CalendarStorageResult, EventData } from './calendar-service';
+import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarShareAction, CalendarSharee, CalendarShareInvitation, CalendarStorageResult, EventData } from './calendar-service';
 import { eventLinkFrom, eventLinkHash, linkToEvent, type EventLink } from './event-links';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar';
@@ -235,6 +235,8 @@ export class CalendarPage extends LitElement {
     @state() private sidebarCollapsed = false;
     @state() private isMobile = window.innerWidth <= 768;
     @state() private mobileSidebarOpen = false;
+    @state() private shareInvitations: CalendarShareInvitation[] = [];
+    @state() private respondingToShare = false;
     @state() private promptOpen = false;
     @state() private jumpDateFields?: PromptField[];
     @state() private promptFields: PromptField[] = [];
@@ -519,6 +521,46 @@ export class CalendarPage extends LitElement {
             overflow: hidden;
             background-color: var(--bg-primary, #ffffff);
             justify-content: center;
+        }
+
+        .share-invitations {
+            flex: none;
+            max-block-size: min(38vh, 320px);
+            overflow: auto;
+            border-block-end: 1px solid var(--border-color, #e5e7eb);
+            padding: 12px 16px;
+        }
+
+        .share-invitations h2 {
+            font-size: 16px;
+            margin: 0;
+        }
+
+        .share-invitations ul {
+            list-style: none;
+            margin: 8px 0 0;
+            padding: 0;
+        }
+
+        .share-invitations li, .share-invitation-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .share-invitations li + li {
+            margin-block-start: 8px;
+        }
+
+        .share-invitation-details {
+            flex: 1;
+            min-inline-size: min(100%, 180px);
+            overflow-wrap: anywhere;
+        }
+
+        .share-invitation-details small + small {
+            margin-inline-start: 8px;
         }
 
         .toolbar {
@@ -1015,6 +1057,7 @@ export class CalendarPage extends LitElement {
         try {
             const calRes = await calendarService.fetchCalendars();
             if (seq !== this.fetchSeq) return;
+            void this.loadShareInvitations(seq);
             this.scheduling = calRes.scheduling === 'server' ? 'server' : 'email';
             
             let start, end;
@@ -1755,6 +1798,70 @@ export class CalendarPage extends LitElement {
         `;
     }
 
+    private async loadShareInvitations(seq: number) {
+        try {
+            const invitations = await calendarService.fetchShareInvitations();
+            if (seq === this.fetchSeq) this.shareInvitations = invitations;
+        } catch {
+            // An unavailable notification collection need not interrupt browsing events.
+        }
+    }
+
+    private async respondToCalendarShare(invite: CalendarShareInvitation, action: CalendarShareAction) {
+        if (this.respondingToShare) return;
+        this.respondingToShare = true;
+        try {
+            const { calendarPath } = await calendarService.respondToShare(invite.path, action);
+            this.shareInvitations = this.shareInvitations.filter(item => item.path !== invite.path);
+            await this.fetchData();
+            if (calendarPath && this.isConnected) await this.openSharedCalendar(calendarPath);
+        } catch (error) {
+            if (!this.isConnected) return;
+            if (!isGone(error)) this.reportFailure('calendar.shareReplyFailed');
+            await this.fetchData();
+        } finally {
+            this.respondingToShare = false;
+        }
+    }
+
+    private async openSharedCalendar(path: string) {
+        const comparable = path.replace(/\/+$/, '');
+        const calendar = this.calendars.find(item => item.path.replace(/\/+$/, '') === comparable);
+        if (!calendar) return;
+        if (this.hiddenCalendarPaths.has(calendar.path)) this.toggleCalendar(calendar.path);
+        this.sidebarCollapsed = false;
+        if (this.isMobile) this.mobileSidebarOpen = true;
+        await this.updateComplete;
+        const rows = this.renderRoot.querySelectorAll<HTMLElement>('.calendar-control[data-calendar-path]');
+        Array.from(rows).find(row => row.dataset.calendarPath === calendar.path)?.focus();
+    }
+
+    private renderShareInvitations() {
+        if (this.shareInvitations.length === 0) return '';
+        const t = (key: string, replacements?: Record<string, string>) => this.i18nStore?.t(key, replacements);
+        return html`
+            <section class="share-invitations" aria-labelledby="calendar-shares-heading" aria-busy=${this.respondingToShare}>
+                <h2 id="calendar-shares-heading">${t('calendar.shareInvitations')}</h2>
+                <ul>
+                    ${repeat(this.shareInvitations, invite => invite.path, invite => html`
+                        <li aria-label=${invite.name || t('invitations.calendar')}>
+                            <div class="share-invitation-details">
+                                <strong><bdi>${invite.name || t('invitations.calendar')}</bdi></strong><br>
+                                <small>${t(invite.access === 'read' ? 'calendar.readOnly' : 'calendar.shareWriteAccess')}</small>
+                                ${invite.owner ? html`<small><bdi>${t('calendar.shareFrom', { owner: invite.owner })}</bdi></small>` : ''}
+                            </div>
+                            <div class="share-invitation-actions">
+                                <alps-button variant="primary" ?disabled=${this.respondingToShare} @click=${() => this.respondToCalendarShare(invite, 'accept')}>${t('invitations.accept')}</alps-button>
+                                <alps-button ?disabled=${this.respondingToShare} @click=${() => this.respondToCalendarShare(invite, 'decline')}>${t('invitations.decline')}</alps-button>
+                                <alps-button variant="text" ?disabled=${this.respondingToShare} @click=${() => this.respondToCalendarShare(invite, 'dismiss')}>${t('toast.dismiss')}</alps-button>
+                            </div>
+                        </li>
+                    `)}
+                </ul>
+            </section>
+        `;
+    }
+
     private renderStorageScope(name: string, quota: CalendarQuota) {
         return html`
             <li>
@@ -2024,6 +2131,7 @@ export class CalendarPage extends LitElement {
                                             <div class="calendar-control"
                                                 role="checkbox"
                                                 tabindex="0"
+                                                data-calendar-path=${c.path}
                                                 aria-label=${c.name}
                                                 aria-describedby=${ifDefined(c.description ? `calendar-description-${index}` : undefined)}
                                                 aria-checked=${this.hiddenCalendarPaths.has(c.path) ? 'false' : 'true'}
@@ -2175,6 +2283,7 @@ export class CalendarPage extends LitElement {
                 <div class="main-content">
                     ${this.notConfigured ? html`<alps-banner role="status">${this.i18nStore?.t('calendar.notConfigured')}</alps-banner>` : ''}
                     ${this.renderImportStatus()}
+                    ${this.renderShareInvitations()}
                     <div class="toolbar">
                         <div class="toolbar-left">
                             <h2>${title} <span class="sub-title">${this.viewMode !== 'year' && !listRange ? year : ''}</span></h2>

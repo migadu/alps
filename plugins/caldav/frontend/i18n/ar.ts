@@ -1,5 +1,9 @@
 export default {
   calendar: {
+      shareInvitations: 'دعوات مشاركة التقويم',
+      shareFrom: 'من {owner}',
+      shareWriteAccess: 'يمكنه التعديل',
+      shareReplyFailed: 'تعذّر تحديث دعوة مشاركة التقويم.',
     storage: {
       title: 'مساحة تخزين التقويم',
       home: 'المجلد الرئيسي للتقويم',

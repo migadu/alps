@@ -1,5 +1,9 @@
 export default {
   calendar: {
+      shareInvitations: 'Takvim paylaşım davetleri',
+      shareFrom: 'Gönderen {owner}',
+      shareWriteAccess: 'Düzenleyebilir',
+      shareReplyFailed: 'Takvim paylaşım daveti güncellenemedi.',
     storage: {
       title: 'Takvim depolama alanı',
       home: 'Takvim ana klasörü',

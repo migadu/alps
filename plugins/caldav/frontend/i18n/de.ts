@@ -1,5 +1,9 @@
 export default {
     calendar: {
+      shareInvitations: 'Einladungen zur Kalenderfreigabe',
+      shareFrom: 'Von {owner}',
+      shareWriteAccess: 'Kann bearbeiten',
+      shareReplyFailed: 'Die Einladung zur Kalenderfreigabe konnte nicht aktualisiert werden.',
     storage: {
       title: 'Kalenderspeicher',
       home: 'Kalender-Stammordner',

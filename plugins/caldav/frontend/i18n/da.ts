@@ -1,5 +1,9 @@
 export default {
     calendar: {
+      shareInvitations: 'Invitationer til at dele kalendere',
+      shareFrom: 'Fra {owner}',
+      shareWriteAccess: 'Kan redigere',
+      shareReplyFailed: 'Kalenderens delingsinvitation kunne ikke opdateres.',
     storage: {
       title: 'Kalenderlager',
       home: 'Kalenderens rodmappe',

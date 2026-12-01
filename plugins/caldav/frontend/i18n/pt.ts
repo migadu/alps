@@ -1,5 +1,9 @@
 export default {
     calendar: {
+      shareInvitations: 'Convites de partilha de calendários',
+      shareFrom: 'De {owner}',
+      shareWriteAccess: 'Pode editar',
+      shareReplyFailed: 'Não foi possível atualizar o convite de partilha do calendário.',
     storage: {
       title: 'Armazenamento do calendário',
       home: 'Pasta principal do calendário',

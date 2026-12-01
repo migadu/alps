@@ -1,5 +1,9 @@
 export default {
   calendar: {
+      shareInvitations: 'कैलेंडर साझा करने के निमंत्रण',
+      shareFrom: '{owner} की ओर से',
+      shareWriteAccess: 'संपादित कर सकते हैं',
+      shareReplyFailed: 'कैलेंडर साझा करने का निमंत्रण अपडेट नहीं हो सका।',
     storage: {
       title: 'कैलेंडर का संग्रहण',
       home: 'कैलेंडर का मुख्य फ़ोल्डर',

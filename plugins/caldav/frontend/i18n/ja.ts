@@ -1,5 +1,9 @@
 export default {
   calendar: {
+      shareInvitations: 'カレンダーの共有への招待',
+      shareFrom: '{owner} さんから',
+      shareWriteAccess: '編集可能',
+      shareReplyFailed: 'カレンダーの共有への招待を更新できませんでした。',
     storage: {
       title: 'カレンダーのストレージ',
       home: 'カレンダーホーム',
