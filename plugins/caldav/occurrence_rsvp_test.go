@@ -126,6 +126,58 @@ func TestOrganizerRecordsAReplyWithATimeForAnAllDayOccurrence(t *testing.T) {
 	}
 }
 
+func TestOrganizerKeepsTheDateOfAnAllDayReplyAtUTCMidnight(t *testing.T) {
+	meeting := strings.NewReplacer(
+		"ORGANIZER;CN=Grace Hopper:mailto:grace@example.org", "ORGANIZER;CN=Ada:mailto:ada@example.com",
+		"ATTENDEE;CN=Grace Hopper;PARTSTAT=ACCEPTED", "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION",
+		"DTSTART:20260916T080000Z", "DTSTART;VALUE=DATE:20260916",
+		"DTEND:20260916T090000Z", "DTEND;VALUE=DATE:20260917",
+	).Replace(request)
+	series := strings.Replace(meeting, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=3\nSUMMARY:", 1)
+
+	for _, tc := range []struct {
+		name, recurrenceID, start, end string
+		wantApply                      bool
+	}{
+		{"missing Tuesday at UTC midnight", "20260922T000000Z", "20260922", "20260923", false},
+		{"Wednesday at UTC midnight", "20260923T000000Z", "20260923", "20260924", true},
+		{"Wednesday at Berlin midnight in UTC", "20260922T220000Z", "20260923", "20260924", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.dav.returnWholeObjects = true
+			path := testCalendar + "all-day-wednesdays.ics"
+			version := h.dav.save(path, itip.Stored(parseICS(t, series)))
+
+			reply := strings.NewReplacer(
+				"DTSTART;VALUE=DATE:20260916", "RECURRENCE-ID:"+tc.recurrenceID+"\nDTSTART;VALUE=DATE:"+tc.start,
+				"DTEND;VALUE=DATE:20260917", "DTEND;VALUE=DATE:"+tc.end,
+				"ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", "ATTENDEE;CN=Grace Hopper;PARTSTAT=TENTATIVE",
+				"ATTENDEE;CN=Ada;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ada@example.com\n", "",
+			).Replace(withMethod(meeting, "REPLY"))
+			uid := h.deliver("grace@example.org", "Tentative", reply)
+			if view := h.invitation(uid); (view.State == invReply) != tc.wantApply || view.AutoApply != tc.wantApply {
+				t.Errorf("reply state %q (auto-apply %v), want recordable %v", view.State, view.AutoApply, tc.wantApply)
+			}
+
+			r := h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid})
+			after := h.dav.get(t, path)
+			if !tc.wantApply {
+				if r.status != http.StatusConflict || after.ETag != version {
+					t.Fatalf("reply for a missing occurrence changed the calendar: HTTP %d, ETag %q, want %q", r.status, after.ETag, version)
+				}
+				return
+			}
+			h.expect(r, http.StatusOK)
+			items := itip.Items(after.Data)
+			if len(items) != 2 || valueIn(items[1], ical.PropRecurrenceID) != tc.start ||
+				itip.PartyOf(itip.Attendee(items[1], "grace@example.org")).Status != itip.Tentative {
+				t.Fatalf("reply should record a tentative answer on %s, got %+v", tc.start, items)
+			}
+		})
+	}
+}
+
 // A copy can hold only some occurrences of an all-day series, without the
 // series itself, so ALPS cannot address the series by slot. A guest's app can
 // still name an occurrence it holds with a time in its own zone, and that is
