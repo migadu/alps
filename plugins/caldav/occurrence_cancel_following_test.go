@@ -400,6 +400,15 @@ END:VEVENT
 		t.Fatalf("listed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 
+	h.expect(h.do(http.MethodGet, linkedEventPath(path, "offsite", "2026-09-23"), nil), http.StatusNotFound)
+	r = h.do(http.MethodGet, linkedEventPath(path, "offsite", "2026-09-30"), nil)
+	h.expect(r, http.StatusOK)
+	var linked struct{ Event EventData }
+	h.decode(r, &linked)
+	if linked.Event.RecurrenceID != "2026-09-30" || linked.Event.Summary != "Offsite at the new venue" {
+		t.Fatalf("the link to the 30th opened %+v", linked.Event)
+	}
+
 	// A search finds the next day at the new venue, not the cancelled one.
 	r = h.do("GET", "/calendar/events?query=venue&search_all=1&instances=1", nil)
 	h.expect(r, http.StatusOK)
