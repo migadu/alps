@@ -3,6 +3,7 @@ package alpscaldav
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -51,10 +52,17 @@ func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Co
 	var ranges []eventOverride
 	var earliestShift time.Duration
 	blocked := make(map[string]bool, len(overrides))
+	excluded := make(map[string]bool)
+	if master.Props.Get(ical.PropRecurrenceID) == nil {
+		if err := eachExclusion(cal, master, func(when time.Time) { excluded[occurrenceKey(when, allDay, floating)] = true }); err != nil {
+			return eventOccurrence{}, err
+		}
+	}
 	ruleMatches := match(master)
 	for _, override := range overrides {
 		blocked[override.key] = true
-		if !override.cancelled {
+		// As in a listing, an excluded first day of a range stays excluded.
+		if !override.cancelled && !(override.thisAndFuture && excluded[override.key]) {
 			consider(override.eventOccurrence)
 		}
 		if override.thisAndFuture {
@@ -67,9 +75,7 @@ func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Co
 	}
 
 	if master.Props.Get(ical.PropRecurrenceID) == nil && ruleMatches {
-		if err := eachExclusion(cal, master, func(when time.Time) { blocked[occurrenceKey(when, allDay, floating)] = true }); err != nil {
-			return eventOccurrence{}, err
-		}
+		maps.Copy(blocked, excluded)
 		add := func(start, end time.Time) {
 			key := occurrenceKey(start, allDay, floating)
 			if !blocked[key] {
