@@ -180,8 +180,8 @@ func matchesMovedCalendar(stored *caldav.CalendarObject, planned []byte) bool {
 // the split as written: the same events by UID and RECURRENCE-ID, with the
 // same times, recurrence, status and revision. A server may add properties or
 // write a time in another form; an edit made elsewhere moves the revision
-// (RFC 5545 §3.8.7.2-4).
-func sameSplitCopy(stored, planned *ical.Calendar) bool {
+// (RFC 5545 §3.8.7.2-4). The copy must also yield the same occurrences.
+func sameSplitCopy(ctx context.Context, stored, planned *ical.Calendar) bool {
 	if mark, _ := stored.Props.Text(seriesSplitProperty); mark != "" {
 		if want, _ := planned.Props.Text(seriesSplitProperty); mark != want {
 			return false
@@ -202,7 +202,155 @@ func sameSplitCopy(stored, planned *ical.Calendar) bool {
 			return false
 		}
 	}
+	return sameSplitOccurrences(ctx, stored, planned)
+}
+
+// splitCheckYears is how far ahead a stored copy's occurrences are compared
+// with those written.
+const splitCheckYears = 10
+
+// sameSplitOccurrences reports whether a stored copy yields the occurrences
+// written. A copy can keep every DTSTART and rule and still move its later
+// occurrences, with another time zone or another definition of one. So the
+// occurrences must fall on the same instants as ALPS expands them, and each
+// zone they use must give the same UTC offsets as programs that read the
+// copy's own VTIMEZONE first find them. Past the years compared, only the
+// same zone definitions can be trusted to agree.
+func sameSplitOccurrences(ctx context.Context, stored, planned *ical.Calendar) bool {
+	have, want := itip.Master(stored), itip.Master(planned)
+	if have == nil || want == nil {
+		return false
+	}
+	var from time.Time
+	for _, event := range planned.Events() {
+		start, _, _, ok := itemTimes(planned, event.Component)
+		if !ok {
+			return false
+		}
+		if from.IsZero() || start.Before(from) {
+			from = start
+		}
+	}
+	from = from.Add(-48 * time.Hour)
+	until := from.AddDate(splitCheckYears, 0, 0)
+	got, err := occurrences(ctx, stored, have, from, until)
+	if err != nil {
+		return false
+	}
+	written, err := occurrences(ctx, planned, want, from, until)
+	if err != nil || len(got) != len(written) {
+		return false
+	}
+	type offsets struct {
+		stored, planned func(time.Time) (time.Duration, bool)
+	}
+	var zones []offsets
+	for _, tzid := range splitCopyZones(stored, planned) {
+		storedFacts, storedDefines := splitZoneFacts(stored, tzid)
+		plannedFacts, plannedDefines := splitZoneFacts(planned, tzid)
+		if storedDefines && plannedDefines && storedFacts != plannedFacts {
+			return false
+		}
+		if storedDefines != plannedDefines && recursPast(ctx, planned, until) {
+			return false
+		}
+		zone := offsets{itip.ZoneOffsets(stored, tzid), itip.ZoneOffsets(planned, tzid)}
+		if zone.stored == nil || zone.planned == nil {
+			return false
+		}
+		zones = append(zones, zone)
+	}
+	for i, occurrence := range written {
+		if got[i].key != occurrence.key || !got[i].start.Equal(occurrence.start) || !got[i].end.Equal(occurrence.end) {
+			return false
+		}
+		for _, zone := range zones {
+			for _, at := range []time.Time{occurrence.start, occurrence.end} {
+				a, ok := zone.stored(at)
+				b, ok2 := zone.planned(at)
+				if !ok || !ok2 || a != b {
+					return false
+				}
+			}
+		}
+	}
 	return true
+}
+
+// recursPast reports whether a rule of the copy goes on after until.
+func recursPast(ctx context.Context, cal *ical.Calendar, until time.Time) bool {
+	for _, event := range cal.Events() {
+		for _, rule := range event.Props[ical.PropRecurrenceRule] {
+			past := false
+			err := expandRule(ctx, cal, event.Component, rule.Value, until, lastRecurrenceDate, func(time.Time) bool {
+				past = true
+				return false
+			})
+			if past || err != nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// splitCopyZones lists the TZIDs the events of either copy use.
+func splitCopyZones(cals ...*ical.Calendar) []string {
+	var zones []string
+	for _, cal := range cals {
+		for _, event := range cal.Events() {
+			for _, props := range event.Props {
+				for _, prop := range props {
+					if tzid := prop.Params.Get(ical.ParamTimezoneID); tzid != "" && !slices.Contains(zones, tzid) {
+						zones = append(zones, tzid)
+					}
+				}
+			}
+		}
+	}
+	slices.Sort(zones)
+	return zones
+}
+
+// splitZoneFacts writes down a VTIMEZONE's observances, whatever order and
+// extra properties a server writes them with, and whether cal defines tzid.
+func splitZoneFacts(cal *ical.Calendar, tzid string) (string, bool) {
+	for _, child := range cal.Children {
+		if child.Name != ical.CompTimezone {
+			continue
+		}
+		if id, _ := child.Props.Text(ical.PropTimezoneID); id != tzid {
+			continue
+		}
+		var observances []string
+		for _, observance := range child.Children {
+			facts := []string{observance.Name}
+			for _, name := range []string{ical.PropDateTimeStart, ical.PropTimezoneOffsetFrom, ical.PropTimezoneOffsetTo} {
+				value := ""
+				if prop := observance.Props.Get(name); prop != nil {
+					value = strings.TrimSpace(prop.Value)
+				}
+				facts = append(facts, value)
+			}
+			var rules, dates []string
+			for _, rule := range observance.Props[ical.PropRecurrenceRule] {
+				parts := strings.Split(strings.ToUpper(strings.TrimSpace(rule.Value)), ";")
+				slices.Sort(parts)
+				rules = append(rules, strings.Join(parts, ";"))
+			}
+			for _, date := range observance.Props[ical.PropRecurrenceDates] {
+				for _, value := range strings.Split(date.Value, ",") {
+					dates = append(dates, strings.TrimSpace(value))
+				}
+			}
+			slices.Sort(rules)
+			slices.Sort(dates)
+			observances = append(observances, strings.Join(append(facts, strings.Join(rules, "|"), strings.Join(dates, ",")), " "))
+		}
+		slices.Sort(observances)
+		return strings.Join(observances, "\n"), true
+	}
+	return "", false
 }
 
 func splitCopyEvents(cal *ical.Calendar) map[string]*ical.Component {
@@ -329,7 +477,7 @@ func (p *plugin) writePersonalSeriesSplit(ctx *alps.Context, client *caldav.Clie
 			// occurrences and revision written, and the split goes on at the
 			// version read. A copy another client has changed meanwhile is
 			// neither split over nor removed: both objects stay.
-			if !sameSplitCopy(created.Data, future) {
+			if !sameSplitCopy(operation, created.Data, future) {
 				return Saved{}, errSplitCopyChanged
 			}
 		}
