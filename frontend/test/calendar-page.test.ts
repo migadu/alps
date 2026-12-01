@@ -844,3 +844,57 @@ describe('calendar sidebar ordering', () => {
     expect(confirm.heading).toBe('Delete entire series');
   });
 });
+
+describe('delegated calendars', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+    window.location.hash = '';
+  });
+
+  it('identifies both proxy grants and keeps collection management on owned calendars', async () => {
+    const updateSettings = vi.fn().mockResolvedValue(undefined);
+    const store = Object.assign(new EventTarget(), {
+      recordRead: true,
+      state: { sidebarCollapsed: false, hiddenCalendars: [], weekStart: 1, checkMailInterval: 0 },
+      getState() { return this.state; },
+      updateSettings,
+    });
+    const calendars = [
+      { path: '/dav/own/', name: 'Work', description: '', color: '#2563eb' },
+      { path: '/dav/reader/', name: 'Team', description: '', color: '#11440a', delegated: true, readOnly: true },
+      { path: '/dav/writer/', name: 'Project', description: '', color: '#640a44', delegated: true },
+    ];
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    const saveOrder = vi.spyOn(calendarService, 'reorderCalendars').mockResolvedValue({ persisted: true });
+    history.replaceState(null, '', '#/calendar/month/2026-09');
+
+    const el = await mount<Page>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    const rows = () => Array.from(el.shadowRoot!.querySelectorAll('.calendar-item:not(.tasks-toggle)'));
+    await waitFor(() => rows().length === 3, 'owned and delegated calendars to load');
+    const [owned, reader, writer] = rows();
+    expect(owned.querySelector('.calendar-actions')).not.toBeNull();
+    expect(owned.querySelector('.text-danger')).toBeNull();
+    for (const row of [reader, writer]) {
+      const statusID = row.querySelector('[role="checkbox"]')!.getAttribute('aria-describedby');
+      expect(row.querySelector(`[id="${statusID}"]`)?.textContent ?? '').toContain('Delegated calendar');
+      const actions = Array.from(row.querySelectorAll('.dropdown-item'), button => button.textContent?.trim());
+      expect(actions).toEqual(['Move Up', 'Move Down']);
+    }
+    expect(reader.querySelector('[aria-label="Read-only"]')).not.toBeNull();
+    expect(writer.querySelector('[aria-label="Read-only"]')).toBeNull();
+
+    const sharingProbe = vi.spyOn(calendarService, 'fetchCalendarSharing').mockResolvedValue({ available: true, sharees: [] });
+    writer.querySelector('.calendar-actions alps-popup')!.dispatchEvent(new CustomEvent('popup-open'));
+    await el.updateComplete;
+    expect(sharingProbe).not.toHaveBeenCalled();
+    expect(writer.textContent).not.toContain('Share…');
+
+    writer.querySelector<HTMLButtonElement>('.dropdown-item')!.click();
+    await waitFor(() => updateSettings.mock.calls.length === 1, 'the local sidebar order to save');
+    expect(updateSettings).toHaveBeenCalledWith({ calendarOrder: ['/dav/own/', '/dav/writer/', '/dav/reader/'] });
+    expect(saveOrder).not.toHaveBeenCalled();
+  });
+});
