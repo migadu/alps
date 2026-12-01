@@ -328,9 +328,9 @@ func TestInvitationInboxListsEveryInvitationWhenTheServerLimitsListings(t *testi
 	}
 }
 
-// On a server that limits its listings, the UIDs asked about one at a time
-// are bounded too. A calendar left unasked is taken as holding no copy, so
-// the invitations are still listed, awaiting an answer.
+// A limited read can show confirmed pending invitations and report that
+// others could not be checked. Exhausting the budget is no evidence that
+// an invitation has never been answered.
 func TestInvitationInboxBoundsQueriesWhenTheServerLimitsListings(t *testing.T) {
 	var requests atomic.Int64
 	limit := limitListings(false)
@@ -348,13 +348,22 @@ func TestInvitationInboxBoundsQueriesWhenTheServerLimitsListings(t *testing.T) {
 	for i := range 40 {
 		h.deliver("grace@example.org", fmt.Sprintf("review-%d", i), strings.ReplaceAll(request, "review@example.org", fmt.Sprintf("review-%d@example.org", i)))
 	}
+	answered := strings.NewReplacer(
+		"UID:review@example.org", "UID:review-0@example.org",
+		"PARTSTAT=NEEDS-ACTION", "PARTSTAT=ACCEPTED",
+	).Replace(request)
+	cal, err := ical.NewDecoder(strings.NewReader(answered)).Decode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.dav.save(testHome+"cal4/answered.ics", itip.Stored(cal))
 	before := requests.Load()
 	page := readInvitationInbox(t, h)
 	if cost := requests.Load() - before; cost > uidQueryBudget+3*int64(len(h.dav.calendars)) {
 		t.Fatalf("listing 40 invitations took %d DAV requests", cost)
 	}
-	if len(page.Items) != 40 {
-		t.Fatalf("listed %d of 40 invitations", len(page.Items))
+	if !page.CalendarError || len(page.Items) == 0 || len(page.Items) >= 39 {
+		t.Fatalf("expected a partial listing of confirmed requests, got %d rows, calendarError=%v", len(page.Items), page.CalendarError)
 	}
 	for _, row := range page.Items {
 		if row.Method != "request" || !row.CanRespond {
@@ -372,7 +381,10 @@ type invitationInboxTestItem struct {
 	CanRespond bool
 }
 
-func readInvitationInbox(t *testing.T, h *harness) (page struct{ Items []invitationInboxTestItem }) {
+func readInvitationInbox(t *testing.T, h *harness) (page struct {
+	Items         []invitationInboxTestItem
+	CalendarError bool
+}) {
 	t.Helper()
 	r := h.do("GET", "/calendar/invitation-inbox", nil)
 	h.expect(r, http.StatusOK)
