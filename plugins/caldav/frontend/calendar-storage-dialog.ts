@@ -128,7 +128,9 @@ export class CalendarStorageDialog extends LitElement {
         super.disconnectedCallback();
     }
 
-    updated() {
+    // Before rendering, so the first render for another calendar already shows
+    // it loading rather than the previous calendar's events.
+    willUpdate() {
         if (this.calendar?.path && this.calendar.path !== this.loadedPath) {
             void this.loadItems();
         }
