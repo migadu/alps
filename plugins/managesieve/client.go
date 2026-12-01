@@ -19,11 +19,50 @@ import (
 const (
 	sieveCommandTimeout  = 15 * time.Second
 	sieveDownloadTimeout = 30 * time.Second
-	sieveRequestBytes    = 16 << 20
+
+	// The client also bounds each answer. These limits apply across all the
+	// exchanges in each phase, including the downloads used to choose a script
+	// name without overwriting inactive filters.
+	sieveSignInBytes  = 512 << 10
+	sieveRequestBytes = 16 << 20
 
 	// The longest ALPS waits to hand LOGOUT to the connection.
 	sieveLogoutTimeout = time.Second
 )
+
+var errSieveTooMuch = errors.New("the ManageSieve server sent more than ALPS reads in one request")
+
+// cappedConn counts bytes on the wire, including the TLS handshake. signIn
+// starts a fresh allowance for script commands after authentication.
+type cappedConn struct {
+	net.Conn
+	left int
+}
+
+func (c *cappedConn) Read(p []byte) (int, error) {
+	if c.left <= 0 {
+		return 0, errSieveTooMuch
+	}
+	if len(p) > c.left {
+		p = p[:c.left]
+	}
+	n, err := c.Conn.Read(p)
+	c.left -= n
+	return n, err
+}
+
+func dialSieve(ctx context.Context, addr string, opts managesieveclient.Options) (*managesieveclient.Client, *cappedConn, error) {
+	raw, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, nil, err
+	}
+	conn := &cappedConn{Conn: raw, left: sieveSignInBytes}
+	c, err := managesieveclient.NewClient(ctx, conn, opts)
+	if err != nil {
+		return nil, nil, err // NewClient already closed the connection.
+	}
+	return c, conn, nil
+}
 
 // connectClient probes the session before any script command. Sora can close a
 // session immediately after login when credentials change (#982). Retry a
@@ -69,7 +108,7 @@ func (p *plugin) signIn(ctx *alps.Context, requestBytes int) (*managesieveclient
 		opts.Debug = debuglog.NewWriter(ctx.Server.Logger().Slog(), "managesieve")
 	}
 	dialCtx, cancel := context.WithTimeout(requestCtx, sieveCommandTimeout)
-	c, err := managesieveclient.Dial(dialCtx, addr, opts)
+	c, conn, err := dialSieve(dialCtx, addr, opts)
 	cancel()
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to ManageSieve server: %w", err)
@@ -97,6 +136,7 @@ func (p *plugin) signIn(ctx *alps.Context, requestBytes int) (*managesieveclient
 		closeClient(c)
 		return nil, fmt.Errorf("authentication failed: %w", err)
 	}
+	conn.left = requestBytes
 	return c, nil
 }
 
