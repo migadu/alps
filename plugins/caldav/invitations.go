@@ -424,8 +424,7 @@ const uidQueriesPerCalendar = 4
 // uidQueryBudget is how many UIDs one search for copies asks about one at a
 // time, in all, in calendars that refused the listing of their UIDs or cut
 // it short, as a server that limits how many objects a query may return does
-// (RFC 4791 section 7.8). A UID beyond it is taken as having no copy in that
-// calendar, so its invitation is still listed, as the message reads alone.
+// (RFC 4791 section 7.8).
 const uidQueryBudget = 100
 
 // queryEachUID asks a calendar about each UID in turn.
@@ -477,20 +476,24 @@ func objectsByListing(ctx context.Context, c *caldav.Client, calendarPath, kind 
 // cannot match text, by a listing of the calendar's UIDs. When the server
 // refuses that listing or cuts it short, it is asked about each UID instead,
 // in the order given, while the budget lasts. Callers compare UIDs exactly.
-func calendarObjectsByUIDs(ctx context.Context, c *caldav.Client, calendarPath, kind string, uids []string, budget *int) ([]caldav.CalendarObject, error) {
+func calendarObjectsByUIDs(ctx context.Context, c *caldav.Client, calendarPath, kind string, uids []string, budget *int, remainingCalendars int) ([]caldav.CalendarObject, []string, error) {
 	if len(uids) <= uidQueriesPerCalendar {
 		if objects, err := queryEachUID(ctx, c, calendarPath, kind, uids); err == nil {
-			return objects, nil
+			return objects, nil, nil
 		}
 		// A server that cannot match text is asked for its listing instead.
-		return objectsByListing(ctx, c, calendarPath, kind, uids)
+		objects, err := objectsByListing(ctx, c, calendarPath, kind, uids)
+		return objects, nil, err
 	}
 	if objects, err := objectsByListing(ctx, c, calendarPath, kind, uids); err == nil {
-		return objects, nil
+		return objects, nil, nil
 	}
-	asked := uids[:min(len(uids), max(*budget, 0))]
-	*budget -= len(asked)
-	return queryEachUID(ctx, c, calendarPath, kind, asked)
+	// Reserve a share for each remaining calendar so some invitations
+	// can be checked across all of them.
+	count := min(len(uids), *budget/remainingCalendars)
+	*budget -= count
+	objects, err := queryEachUID(ctx, c, calendarPath, kind, uids[:count])
+	return objects, uids[count:], err
 }
 
 // findCopies returns, by UID, the objects in the user's calendars holding the
@@ -500,7 +503,16 @@ func calendarObjectsByUIDs(ctx context.Context, c *caldav.Client, calendarPath, 
 func findCopies(ctx context.Context, c *caldav.Client, calendars []caldav.Calendar, kind string, uids []string, budget *int) (found map[string]*caldav.CalendarObject, unread map[string]bool) {
 	found = make(map[string]*caldav.CalendarObject)
 	unread = make(map[string]bool)
+	remaining := 0
 	for _, calendar := range calendars {
+		if holdsComponent(calendar, kind) {
+			remaining++
+		}
+	}
+	for _, calendar := range calendars {
+		if !holdsComponent(calendar, kind) {
+			continue
+		}
 		var missing []string
 		for _, uid := range uids {
 			if found[uid] == nil {
@@ -510,15 +522,13 @@ func findCopies(ctx context.Context, c *caldav.Client, calendars []caldav.Calend
 		if len(missing) == 0 {
 			break
 		}
-		if !holdsComponent(calendar, kind) {
-			continue
-		}
-		objects, err := calendarObjectsByUIDs(ctx, c, calendar.Path, kind, missing, budget)
+		objects, skipped, err := calendarObjectsByUIDs(ctx, c, calendar.Path, kind, missing, budget, remaining)
+		remaining--
 		if err != nil {
-			for _, uid := range missing {
-				unread[uid] = true
-			}
-			continue
+			skipped = missing
+		}
+		for _, uid := range skipped {
+			unread[uid] = true
 		}
 		for i := range objects {
 			item := itip.Master(objects[i].Data)
