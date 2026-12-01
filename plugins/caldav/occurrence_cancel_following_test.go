@@ -417,3 +417,96 @@ END:VEVENT
 		t.Fatalf("searching found %+v, want the 30th", listed.Events)
 	}
 }
+
+// offsite is one VEVENT of an attendee's weekly all-day offsite; the tests
+// below rewrite it into the series, its changes and the organizer's messages.
+const offsite = `BEGIN:VEVENT
+UID:offsite
+DTSTAMP:20260901T000000Z
+SEQUENCE:1
+DTSTART;VALUE=DATE:20260916
+DTEND;VALUE=DATE:20260917
+ORGANIZER:mailto:grace@example.org
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:grace@example.org
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:ada@example.com
+SUMMARY:Offsite
+END:VEVENT
+`
+
+// offsiteOn23rd is offsite moved to the 23rd under recurrenceID, with summary.
+func offsiteOn23rd(recurrenceID, summary string) string {
+	return strings.NewReplacer("DTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917",
+		"RECURRENCE-ID"+recurrenceID+"\nDTSTART;VALUE=DATE:20260923\nDTEND;VALUE=DATE:20260924",
+		"SUMMARY:Offsite", "SUMMARY:"+summary).Replace(offsite)
+}
+
+// listedOffsite lists the five weeks of the offsite as "day summary".
+func listedOffsite(t *testing.T, h *harness) []string {
+	t.Helper()
+	r := h.do("GET", "/calendar/events?start=2026-09-14T00:00:00Z&end=2026-10-20T00:00:00Z&instances=1", nil)
+	h.expect(r, http.StatusOK)
+	var listed struct{ Events []EventData }
+	h.decode(r, &listed)
+	var got []string
+	for _, event := range listed.Events {
+		got = append(got, event.RecurrenceID+" "+event.Summary)
+	}
+	return got
+}
+
+// The attendee's copy holds the 23rd on its own, as a date. The organizer
+// cancels the series from the 23rd on and names that day with a Berlin time.
+// Nothing from the 23rd on is left.
+func TestApplyingARangeCancellationNamedWithATimeRemovesTheDaysFromIt(t *testing.T) {
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	series := strings.Replace(offsite, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=5\nSUMMARY:", 1)
+	h.dav.save(testCalendar+"offsite.ics", parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+
+		series+offsiteOn23rd(";VALUE=DATE:20260923", "Offsite moved room")+"END:VCALENDAR\n"))
+
+	cancel := strings.NewReplacer("DTSTAMP:20260901T000000Z\nSEQUENCE:1\nDTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917",
+		"DTSTAMP:20260914T000000Z\nSEQUENCE:2\nRECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Europe/Berlin:20260923T000000\n"+
+			"DTSTART;VALUE=DATE:20260923\nSTATUS:CANCELLED").Replace(offsite)
+	uid := h.deliver("grace@example.org", "Offsite cancelled from the 23rd",
+		"BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:CANCEL\n"+cancel+"END:VCALENDAR\n")
+	if view := h.invitation(uid); view.State != invCancel {
+		t.Fatalf("the cancellation from the 23rd on is %q", view.State)
+	}
+	h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+	if got := listedOffsite(t, h); strings.Join(got, "\n") != "2026-09-16 Offsite" {
+		t.Fatalf("listed\n%s\nwant only the 16th", strings.Join(got, "\n"))
+	}
+}
+
+// The attendee's copy holds a change from the 23rd on. The organizer's app
+// sends an update of just the 23rd. One RECURRENCE-ID names one component, so
+// that day cannot be stored apart from the change: the update is shown as one
+// ALPS cannot apply, and the change keeps governing the 23rd and later days.
+func TestAnUpdateOfARangeFirstDayAloneIsNotApplied(t *testing.T) {
+	for name, id := range map[string]string{
+		"named as a date":          ";VALUE=DATE:20260923",
+		"named with a Berlin time": ";TZID=Europe/Berlin:20260923T000000",
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			h.dav.returnWholeObjects = true
+			series := strings.Replace(offsite, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=5\nSUMMARY:", 1)
+			h.dav.save(testCalendar+"offsite.ics", parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+
+				series+offsiteOn23rd(";RANGE=THISANDFUTURE;VALUE=DATE:20260923", "Offsite at the new venue")+"END:VCALENDAR\n"))
+			want := listedOffsite(t, h)
+
+			update := strings.NewReplacer("DTSTAMP:20260901T000000Z", "DTSTAMP:20260914T000000Z", "SEQUENCE:1", "SEQUENCE:2").
+				Replace(offsiteOn23rd(id, "Offsite in room 4"))
+			uid := h.deliver("grace@example.org", "Offsite on the 23rd changed",
+				"BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:REQUEST\n"+update+"END:VCALENDAR\n")
+			if view := h.invitation(uid); view.State != invUnsupported {
+				t.Fatalf("the update of the 23rd alone is %q", view.State)
+			}
+			h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusConflict)
+			if got := listedOffsite(t, h); strings.Join(got, "\n") != strings.Join(want, "\n") || len(got) != 5 ||
+				got[1] != "2026-09-23 Offsite at the new venue" {
+				t.Fatalf("listed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+			}
+		})
+	}
+}
