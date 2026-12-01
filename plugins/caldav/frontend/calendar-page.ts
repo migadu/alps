@@ -14,7 +14,7 @@ import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDis
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import { announceCalendarMailSubmission } from './invitation-service';
-import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarShareAction, CalendarSharee, CalendarShareInvitation, CalendarStorageResult, EventData } from './calendar-service';
+import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarShareAction, CalendarSharee, CalendarShareInvitation, EventData } from './calendar-service';
 import { eventLinkFrom, eventLinkHash, linkToEvent, type EventLink } from './event-links';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar';
@@ -28,6 +28,7 @@ import '../../../frontend/src/components/alps-create-button';
 import './calendar-event-modal';
 import './calendar-event-preview';
 import './calendar-share-dialog';
+import './calendar-storage-dialog';
 import { renderImportCounts, renderImportProgress } from './calendar-import-modal';
 import '../../../frontend/src/components/alps-select';
 import './task-modal';
@@ -46,7 +47,7 @@ import type { PromptField } from '../../../frontend/src/components/ui-prompt';
 import '../../../frontend/src/components/ui-confirm';
 import { HttpStatusError, isGone, isVersionConflict, outcomeUnknown } from '../../../frontend/src/utils/fetch-utils';
 import { AlpsPopup, popupStyles } from '../../../frontend/src/components/alps-popup';
-import { formatSize, renderIcon } from '../../../frontend/src/utils/ui';
+import { renderIcon } from '../../../frontend/src/utils/ui';
 import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
 import { motionStyles } from '../../../frontend/src/utils/motion';
@@ -184,10 +185,8 @@ export class CalendarPage extends LitElement {
 
     @state() calendars: CalendarData[] = [];
     @state() private calendarHomeQuota?: CalendarQuota;
-    @state() private storageOpen = false;
-    @state() private storageItems?: CalendarStorageResult;
-    @state() private storageItemsFailed = false;
-    private storageRead?: AbortController;
+    @state() private storageDialogCalendarPath?: string;
+    private storageDialogTrigger?: HTMLButtonElement;
     @state() private savingCalendarOrder = false;
     @state() private savingCalendarFreeBusy = false;
     @state() private calendarOrderAnnouncement = '';
@@ -322,58 +321,6 @@ export class CalendarPage extends LitElement {
         .calendars-list {
             flex: 1;
             overflow-y: auto;
-        }
-
-        .calendar-storage {
-            margin-block-start: 12px;
-            padding-inline: 8px;
-            color: var(--text-secondary);
-            font-size: 0.8125rem;
-            overflow-wrap: anywhere;
-        }
-
-        .calendar-storage summary {
-            cursor: pointer;
-            color: var(--text-primary);
-            font-weight: 500;
-        }
-
-        .calendar-storage ul,
-        .calendar-storage ol {
-            list-style: none;
-            margin-block: 8px 0;
-            padding: 0;
-        }
-
-        .calendar-storage p {
-            margin-block: 8px 0;
-        }
-
-        .calendar-storage a {
-            color: var(--text-primary);
-        }
-
-        .storage-calendar {
-            display: block;
-        }
-
-        .calendar-storage li + li {
-            margin-block-start: 8px;
-        }
-
-        .calendar-storage dl {
-            margin-block: 2px 0;
-        }
-
-        .calendar-storage dl > div {
-            display: flex;
-            justify-content: space-between;
-            column-gap: 4px;
-        }
-
-        .calendar-storage dd {
-            margin: 0;
-            white-space: nowrap;
         }
 
         .calendar-item {
@@ -520,7 +467,8 @@ export class CalendarPage extends LitElement {
             display: flex;
         }
         .calendar-actions:focus-within,
-        .calendar-actions.popup-open {
+        .calendar-actions.popup-open,
+        .calendar-actions.storage-open {
             display: flex;
         }
 
@@ -832,9 +780,8 @@ export class CalendarPage extends LitElement {
         super.disconnectedCallback();
         this.linkedRead?.abort();
         this.eventLink = undefined;
-        this.storageRead?.abort();
-        this.storageRead = undefined;
-        this.storageOpen = false;
+        this.storageDialogCalendarPath = undefined;
+        this.storageDialogTrigger = undefined;
         this.shareInvitationsRead?.abort();
         this.shareInvitationsRead = undefined;
         this.sharingProbe++;
@@ -1926,90 +1873,6 @@ export class CalendarPage extends LitElement {
         `;
     }
 
-    private renderStorageScope(name: string, quota: CalendarQuota) {
-        return html`
-            <li>
-                <bdi>${name}</bdi>
-                <dl>
-                    ${quota.usedBytes !== undefined ? html`
-                        <div>
-                            <dt>${this.i18nStore?.t('calendar.storage.used')}</dt>
-                            <dd><bdi>${formatSize(quota.usedBytes, this.i18nStore)}</bdi></dd>
-                        </div>
-                    ` : ''}
-                    ${quota.availableBytes !== undefined ? html`
-                        <div>
-                            <dt>${this.i18nStore?.t('calendar.storage.available')}</dt>
-                            <dd><bdi>${formatSize(quota.availableBytes, this.i18nStore)}</bdi></dd>
-                        </div>
-                    ` : ''}
-                </dl>
-            </li>
-        `;
-    }
-
-    private async toggleCalendarStorage(event: Event) {
-        this.storageOpen = (event.currentTarget as HTMLDetailsElement).open;
-        if (!this.storageOpen || this.storageRead || !this.calendars.some(holdsEvents)) return;
-        const request = new AbortController();
-        this.storageRead = request;
-        this.storageItems = undefined;
-        this.storageItemsFailed = false;
-        try {
-            const items = await calendarService.fetchStorageItems(request.signal);
-            if (!request.signal.aborted) this.storageItems = items;
-        } catch {
-            if (!request.signal.aborted) this.storageItemsFailed = true;
-        } finally {
-            if (this.storageRead === request) this.storageRead = undefined;
-        }
-    }
-
-    private renderStorageItems() {
-        const t = (key: string) => this.i18nStore?.t(key) ?? '';
-        const listing = this.storageItems;
-        const base = this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope);
-        const status = this.storageItemsFailed ? 'failed' : !listing ? 'loading'
-            : listing.partial ? 'partial' : listing.items.length ? undefined : 'unavailable';
-        return html`
-            <p><strong>${t('calendar.storage.largest')}</strong></p>
-            <div role="status">${status ? html`<p>${t(`calendar.storage.${status}`)}</p>` : ''}</div>
-            ${listing?.items.length ? html`
-                <ol role="list">
-                    ${listing.items.map(item => html`
-                        <li>
-                            <a href=${eventLinkHash(base, { path: item.path, uid: item.uid, edit: false })}>
-                                <bdi>${item.summary || t('tasks.untitled')}</bdi>
-                            </a>
-                            <span class="storage-calendar">
-                                <bdi>${item.calendar}</bdi> · <bdi>${formatSize(item.bytes, this.i18nStore)}</bdi>
-                            </span>
-                        </li>
-                    `)}
-                </ol>
-            ` : ''}
-        `;
-    }
-
-    private renderCalendarStorage(calendars: CalendarData[]) {
-        const scopes = calendars.flatMap(c => c.quota ? [this.renderStorageScope(c.name, c.quota)] : []);
-        const hasQuota = this.calendarHomeQuota || scopes.length;
-        const hasEventCalendars = calendars.some(holdsEvents);
-        if (!hasQuota && !hasEventCalendars) return '';
-        return html`
-            <details class="calendar-storage" ?open=${this.storageOpen} @toggle=${this.toggleCalendarStorage}>
-                <summary>${this.i18nStore?.t('calendar.storage.title')}</summary>
-                ${hasQuota ? html`
-                    <ul role="list">
-                        ${this.calendarHomeQuota ? this.renderStorageScope(this.i18nStore?.t('calendar.storage.home') ?? '', this.calendarHomeQuota) : ''}
-                        ${scopes}
-                    </ul>
-                ` : ''}
-                ${this.storageOpen && hasEventCalendars ? this.renderStorageItems() : ''}
-            </details>
-        `;
-    }
-
     get username() {
         return this.settingsStore?.getState().loginUsername || '';
     }
@@ -2064,6 +1927,21 @@ export class CalendarPage extends LitElement {
         const target = this.sharingMenu;
         (event.currentTarget as HTMLElement).closest<AlpsPopup>('alps-popup')?.close();
         this.sharingDialog = target;
+    }
+
+    private openCalendarStorage(event: Event, calendar: CalendarData) {
+        const popup = (event.currentTarget as HTMLButtonElement).closest<AlpsPopup>('alps-popup');
+        // The command disappears with its menu. Remember the row's persistent trigger.
+        this.storageDialogTrigger = popup?.querySelector('[slot="trigger"]')?.shadowRoot?.querySelector('button') ?? undefined;
+        this.storageDialogCalendarPath = calendar.path;
+        popup?.close();
+    }
+
+    private closeCalendarStorage() {
+        // The open dialog keeps this row's trigger visible until focus is restored.
+        this.storageDialogTrigger?.focus({ preventScroll: true });
+        this.storageDialogTrigger = undefined;
+        this.storageDialogCalendarPath = undefined;
     }
 
     render() {
@@ -2227,7 +2105,7 @@ export class CalendarPage extends LitElement {
                                                     ${renderIcon('starFourFill')}
                                                 </span>
                                             ` : ''}
-                                            <div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
+                                            <div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''} ${this.storageDialogCalendarPath === c.path ? 'storage-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
                                                 <alps-popup 
                                                     align="end" 
                                                     position="bottom"
@@ -2296,6 +2174,9 @@ export class CalendarPage extends LitElement {
                                                     }}>
                                                         ${renderIcon('downloadSimple')} <span class="item-text">${this.i18nStore?.t('calendar.exportCalendar')}</span>
                                                     </button>
+                                                    <button type="button" class="dropdown-item" @click=${(e: Event) => this.openCalendarStorage(e, c)}>
+                                                        ${renderIcon('archiveBox')} <span class="item-text">${this.i18nStore?.t('calendar.storage.title')}</span>
+                                                    </button>
                                                     ${orderedCalendars.length > 1 ? html`
                                                         <button class="dropdown-item" ?disabled=${this.savingCalendarOrder || index === 0}
                                                             @click=${(event: MouseEvent) => this.moveCalendar(event, c, -1)}>
@@ -2336,7 +2217,6 @@ export class CalendarPage extends LitElement {
                                             <span>${this.i18nStore?.t('tasks.title')}</span>
                                         </div>
                                     </div>
-                                    ${this.renderCalendarStorage(orderedCalendars)}
                                 </div>
 
                                 <alps-sidebar-calendar
@@ -2586,6 +2466,21 @@ export class CalendarPage extends LitElement {
                     @close-calendar-sharing=${() => { this.sharingDialog = undefined; }}
                 ></calendar-share-dialog>
             ` : ''}
+
+            ${(() => {
+                const storageCalendar = this.storageDialogCalendarPath
+                    ? this.calendars.find(calendar => calendar.path === this.storageDialogCalendarPath)
+                    : undefined;
+                return storageCalendar ? html`
+                    <calendar-storage-dialog
+                        .i18nStore=${this.i18nStore}
+                        .calendar=${storageCalendar}
+                        .homeQuota=${this.calendarHomeQuota}
+                        .baseHash=${this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope)}
+                        @close-calendar-storage=${this.closeCalendarStorage}
+                    ></calendar-storage-dialog>
+                ` : '';
+            })()}
 
             ${this.promptOpen ? html`
                 <ui-prompt 

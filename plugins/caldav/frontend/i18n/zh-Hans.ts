@@ -19,7 +19,7 @@ export default {
       largest: '占用空间最大的日程',
       loading: '正在加载日程大小…',
       unavailable: '服务器未报告任何日程的大小。',
-      partial: '无法检查部分日历。',
+      partial: '仅能检查此日历的部分内容。',
       failed: '无法加载日程大小。',
     },
     includeInFreeBusy: '纳入忙闲信息',

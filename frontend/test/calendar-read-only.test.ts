@@ -54,7 +54,7 @@ describe('read-only calendar actions', () => {
         await waitFor(() => !el.loading, 'the calendar listing');
         expect(shadow(el, '.calendar-item .calendar-control').getAttribute('aria-checked')).toBe('true');
         const actions = shadowAll<HTMLButtonElement>(el, '.calendar-item:not(.tasks-toggle) alps-popup .dropdown-item');
-        expect(actions.map(button => button.textContent?.trim())).toEqual(['calendar.exportCalendar']);
+        expect(actions.map(button => button.textContent?.trim())).toEqual(['calendar.exportCalendar', 'calendar.storage.title']);
         expect(shadow<El>(el, 'alps-create-button').disabled).toBe(true);
 
         shadow(el, 'calendar-month-view').dispatchEvent(new CustomEvent('delete-event', {

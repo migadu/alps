@@ -18,6 +18,7 @@ import (
 	"github.com/migadu/alps"
 	"github.com/migadu/alps/internal/davsave"
 	"github.com/migadu/alps/internal/itip"
+	"github.com/migadu/go-webdav/caldav"
 )
 
 // The reported length describes the whole resource. Ask for only the
@@ -70,9 +71,19 @@ type calendarStorageResponse struct {
 func (p *plugin) largestCalendarItems(ctx *alps.Context) error {
 	request, cancel := context.WithTimeout(ctx.Request.Context(), calendarStorageTimeout)
 	defer cancel()
-	_, calendars, err := p.clientWithCalendars(request, ctx.Session)
+	_, calendars, _, err := p.clientWithAccessibleCalendars(request, ctx.Session)
 	if err != nil {
 		return err
+	}
+	if selected := ctx.QueryParam("calendar"); selected != "" {
+		cleaned, err := requireReadableCalendarPath(selected, calendars)
+		if err != nil {
+			return err
+		}
+		index := slices.IndexFunc(calendars, func(c caldav.Calendar) bool {
+			return normalizeDAVPath(c.Path) == cleaned
+		})
+		calendars = calendars[index : index+1]
 	}
 	result := calendarStorageResult{Items: make([]calendarStorageItem, 0, calendarStorageCount+1)}
 	conn := p.requestConnection(ctx)

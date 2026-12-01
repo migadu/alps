@@ -19,7 +19,7 @@ export default {
       largest: 'Größte Termine',
       loading: 'Termingrößen werden geladen…',
       unavailable: 'Der Server meldet keine Termingrößen.',
-      partial: 'Einige Kalender konnten nicht geprüft werden.',
+      partial: 'Nur ein Teil dieses Kalenders konnte geprüft werden.',
       failed: 'Die Termingrößen konnten nicht geladen werden.',
     },
     includeInFreeBusy: 'In Frei/Gebucht einbeziehen',

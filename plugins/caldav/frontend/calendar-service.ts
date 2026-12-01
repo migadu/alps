@@ -438,8 +438,9 @@ class CalendarService {
         return response.json();
     }
 
-    async fetchStorageItems(signal: AbortSignal): Promise<CalendarStorageResult> {
-        const response = await fetchWithTimeout('/calendar/storage/items', { signal, cache: 'no-store' });
+    async fetchStorageItems(signal: AbortSignal, calendarPath?: string): Promise<CalendarStorageResult> {
+        const query = calendarPath ? `?${new URLSearchParams({ calendar: calendarPath })}` : '';
+        const response = await fetchWithTimeout(`/calendar/storage/items${query}`, { signal, cache: 'no-store' });
         if (!response.ok) throw new HttpStatusError(response.status, 'Failed to read calendar storage');
         return response.json();
     }

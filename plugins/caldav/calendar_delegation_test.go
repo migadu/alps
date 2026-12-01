@@ -196,7 +196,11 @@ func delegationDAV(t *testing.T, advertised bool, metadataReads, reports, writes
 					ics := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ALPS//EN\r\n" + component + "END:VCALENDAR\r\n"
 					var encoded bytes.Buffer
 					_ = xml.EscapeText(&encoded, []byte(ics))
-					delegationMultiStatus(w, delegationProperties(proxyReader+file, `<D:getetag>"1"</D:getetag><C:calendar-data>`+encoded.String()+`</C:calendar-data>`))
+					sizeProp := ""
+					if bytes.Contains(data, []byte("getcontentlength")) {
+						sizeProp = `<D:getcontentlength>8192</D:getcontentlength>`
+					}
+					delegationMultiStatus(w, delegationProperties(proxyReader+file, `<D:getetag>"1"</D:getetag>`+sizeProp+`<C:calendar-data>`+encoded.String()+`</C:calendar-data>`))
 				} else {
 					delegationMultiStatus(w)
 				}

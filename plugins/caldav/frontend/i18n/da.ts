@@ -19,7 +19,7 @@ export default {
       largest: 'Største begivenheder',
       loading: 'Indlæser begivenhedsstørrelser…',
       unavailable: 'Serveren rapporterer ingen begivenhedsstørrelser.',
-      partial: 'Nogle kalendere kunne ikke kontrolleres.',
+      partial: 'Kun en del af denne kalender kunne kontrolleres.',
       failed: 'Begivenhedsstørrelserne kunne ikke indlæses.',
     },
     includeInFreeBusy: 'Medtag i ledig/optaget',
