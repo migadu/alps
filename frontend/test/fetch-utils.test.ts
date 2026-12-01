@@ -243,6 +243,54 @@ describe('fetchWithTimeout', () => {
       expect(networkErrors).toHaveLength(0);
     });
 
+    it('cancels before entering the backoff for a settled 503', async () => {
+      fetchMock.mockResolvedValue(answer(503));
+      const caller = new AbortController();
+      const reason = Error('replaced by a newer read');
+      const rejected = vi.fn();
+      const outcome = fetchWithTimeout('/calendar/storage/items', { signal: caller.signal }).catch(rejected);
+      // Fetch has settled, and its result has not reached the wrapper yet.
+      caller.abort(reason);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(rejected).toHaveBeenCalledExactlyOnceWith(reason);
+      await outcome;
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(networkErrors).toHaveLength(0);
+    });
+
+    it('suppresses the offline notice when a caller abandons a settled final response', async () => {
+      fetchMock.mockResolvedValue(answer(503));
+      const caller = new AbortController();
+      const reason = Error('editor closed');
+      const outcome = fetchWithTimeout('/calendar/availability', { method: 'POST', signal: caller.signal });
+      caller.abort(reason);
+      await expect(outcome).rejects.toBe(reason);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(networkErrors).toHaveLength(0);
+    });
+
+    it('uses the caller reason when cancellation overtakes a fetch rejection', async () => {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+      const caller = new AbortController();
+      const reason = Error('replaced by a newer read');
+      const outcome = fetchWithTimeout('/calendar/storage/items', { signal: caller.signal });
+      caller.abort(reason);
+      await expect(outcome).rejects.toBe(reason);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(networkErrors).toHaveLength(0);
+    });
+
+    it('lets an explicit null override an aborted Request signal', async () => {
+      fetchMock.mockResolvedValue(answer(200));
+      const caller = new AbortController();
+      const request = new Request(new URL('/calendar/storage/items', window.location.href), { signal: caller.signal });
+      caller.abort();
+      await expect(fetchWithTimeout(request)).rejects.toBe(caller.signal.reason);
+      expect(fetchMock).not.toHaveBeenCalled();
+      await expect(fetchWithTimeout(request, { signal: null })).resolves.toMatchObject({ status: 200 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
     it('still cancels the body read once the headers are in', async () => {
       fetchMock.mockImplementation(answerUnlessAborted(200));
       const caller = new AbortController();
