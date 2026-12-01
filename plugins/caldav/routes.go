@@ -445,8 +445,9 @@ func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar calda
 	}
 	event.Ended = isEnded
 	event.UTCRepeat = utcRepeat(item)
-	event.SeriesDetailsOnly = !event.ReadOnly && event.Role == "organizer" && item.Props.Get(ical.PropRecurrenceID) == nil &&
-		davsave.Strong(co.ETag) && len(co.Data.Events()) > 1 && !hasNativeRange(co.Data) && item == ownedMeetingSeries(co.Data, acct)
+	event.SeriesDetailsOnly = !event.ReadOnly && item.Props.Get(ical.PropRecurrenceID) == nil && len(co.Data.Events()) > 1 &&
+		(event.Role == "organizer" && davsave.Strong(co.ETag) && !hasNativeRange(co.Data) && item == ownedMeetingSeries(co.Data, acct) ||
+			item == othersMeetingSeries(co.Data, acct))
 	return event
 }
 
@@ -1335,6 +1336,13 @@ func registerRoutes(p *plugin) {
 					if meeting := ownedMeetingSeries(co.Data, acct); meeting != nil {
 						return p.editOrganizerSeriesDetails(ctx, c, co, meeting, req, acct)
 					}
+					// Its guests are the organizer's: a guest list sent for it
+					// is set aside, as for a single invitation.
+					if master = othersMeetingSeries(co.Data, acct); master != nil {
+						req.Attendees = nil
+					}
+				}
+				if master == nil {
 					return fmt.Errorf("expected exactly one event, got %d", len(events))
 				}
 				event = &ical.Event{Component: master}

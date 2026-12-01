@@ -71,6 +71,21 @@ func personalSeries(cal *ical.Calendar) *ical.Component {
 	return occurrenceSeries(cal)
 }
 
+// othersMeetingSeries returns the master of a meeting someone else organizes:
+// an invitation, or a colleague's meeting in a calendar shared with the user.
+// The user's copy of it takes their own details for the entire series; its
+// times, repeat rule and guests stay the organizer's.
+func othersMeetingSeries(cal *ical.Calendar, acct *schedulingAccount) *ical.Component {
+	master := occurrenceSeries(cal)
+	if master == nil {
+		return nil
+	}
+	if m := meetingOf(master, acct); m.organizer == nil || m.role == "organizer" {
+		return nil
+	}
+	return master
+}
+
 // overrideAt distinguishes a detached occurrence from a later recurrence
 // whose displayed values come from the same range component.
 func overrideAt(cal *ical.Calendar, item *ical.Component, key string) *ical.Prop {
