@@ -8,7 +8,12 @@ test("a task reminder follows the due date and survives a reload", async ({ page
   const summary = `E2E Task Reminder ${Date.now()}`;
   await login(page);
   await page.goto("/#/tasks/all");
-  await page.locator("tasks-page alps-create-button").click();
+  // Add Task stays disabled until the task lists have loaded, and a click
+  // before then opens nothing. The click on its host element does not wait
+  // for that, so the button inside is waited for.
+  const addTask = page.locator("tasks-page").getByRole("button", { name: "Add Task", exact: true });
+  await expect(addTask).toBeEnabled();
+  await addTask.click();
 
   const modal = page.locator("tasks-page task-modal");
   const editor = modal.locator("calendar-reminder-editor");
