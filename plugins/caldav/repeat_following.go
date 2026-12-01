@@ -62,6 +62,17 @@ func (p *plugin) changeFollowingRepeat(ctx *alps.Context, client *caldav.Client,
 			return alps.NewHTTPError(http.StatusBadRequest, err)
 		}
 	}
+	if req.RepeatDraft != nil && len(item.Props[ical.PropExceptionDates]) != 0 {
+		// The excluded dates left after the cut name deleted occurrences by
+		// their original start. A new rule from the selected occurrence's own
+		// start keeps that time of day, so they stay excluded. From another
+		// start it would bring each one back at the new time: Edit entire
+		// series refuses that change for the same reason.
+		moved, _, err := itip.Time(future, item.Props.Get(ical.PropDateTimeStart))
+		if err != nil || !moved.Equal(selected.start) {
+			return errSeriesExceptions
+		}
+	}
 	if req.RepeatDraft != nil {
 		rule, err := req.RepeatDraft.encode(future, item.Props.Get(ical.PropDateTimeStart), master)
 		if err != nil {

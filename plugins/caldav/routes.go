@@ -662,10 +662,15 @@ func checkSeriesAnchor(cal *ical.Calendar, event *ical.Event, start, end time.Ti
 	// guests can change: its excluded dates reach them unchanged.
 	newGuests := req.edits("attendees") && len(req.Attendees) != 0 && personalSeries(cal) != nil
 	if changedTime || changedRule || newGuests {
-		return alps.NewHTTPError(http.StatusConflict, "the series has individual occurrences whose times or guests would change")
+		return errSeriesExceptions
 	}
 	return nil
 }
+
+// errSeriesExceptions refuses a change to a series' times, rule or guests
+// that its exceptions, which name occurrences by their original start,
+// would no longer follow.
+var errSeriesExceptions = alps.NewHTTPError(http.StatusConflict, "the series has individual occurrences whose times or guests would change")
 
 func sameRecurringTimes(cal *ical.Calendar, event *ical.Event, start, end time.Time, req eventRequest) bool {
 	original := event.Props.Get(ical.PropRecurrenceRule)
@@ -771,12 +776,14 @@ func registerRoutes(p *plugin) {
 		}
 
 		conn := p.requestConnection(ctx)
-		lock := p.calendarOrderLock(conn)
-		lock.Lock()
+		release, err := p.calendarOrderLocks.lock(ctx.Request.Context(), conn.cacheKey)
+		if err != nil {
+			return err
+		}
 		properties, _ := readCalendarProperties(ctx.Request.Context(), conn, home.path)
-		lock.Unlock()
+		release()
 		orderListedCalendars(calendars, properties.ranks)
-		calendars, delegated := p.appendDelegatedCalendars(ctx.Request.Context(), conn, c, home, calendars)
+		calendars, delegated, complete := p.appendDelegatedCalendars(ctx.Request.Context(), conn, c, home, calendars)
 
 		// An empty home is listed as [], not null, which the page cannot filter.
 		calDatas := []CalendarData{}
@@ -799,6 +806,11 @@ func registerRoutes(p *plugin) {
 		homePath := normalizeDAVPath(resolveDAVPath(conn.url, home.path))
 		if quota := properties.quotas[homePath]; quota != nil {
 			response["quota"] = quota
+		}
+		if !complete {
+			// Some delegated calendars may be missing. The page forgets a
+			// hidden calendar that is not listed, and must not on this read.
+			response["partial"] = true
 		}
 		return ctx.JSON(http.StatusOK, response)
 	})

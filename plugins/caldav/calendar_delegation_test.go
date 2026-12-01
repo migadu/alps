@@ -32,10 +32,13 @@ func TestCalendarDelegationDiscoversDistinctCalendarsAndHonorsProxyAccess(t *tes
 		CalendarData
 		Delegated bool `json:"delegated"`
 	}
-	var listing struct{ Calendars []item }
+	var listing struct {
+		Calendars []item
+		Partial   bool
+	}
 	h.decode(r, &listing)
-	if len(listing.Calendars) != 3 {
-		t.Fatalf("expected one owned and two delegated calendars: %s", r.body)
+	if len(listing.Calendars) != 3 || listing.Partial {
+		t.Fatalf("expected one owned and two delegated calendars, all of them: %s", r.body)
 	}
 	byPath := make(map[string]item)
 	for _, cal := range listing.Calendars {
@@ -90,13 +93,72 @@ func TestCalendarDelegationSkipsProxyDiscoveryWhenTheServerDoesNotAdvertiseIt(t 
 	h := startHarness(t, harnessOptions{wrap: delegationDAV(t, false, &metadataReads, &reports, &writes)})
 	r := h.do(http.MethodGet, "/calendar/calendars", nil)
 	h.expect(r, http.StatusOK)
-	var listing struct{ Calendars []CalendarData }
+	var listing struct {
+		Calendars []CalendarData
+		Partial   bool
+	}
 	h.decode(r, &listing)
-	if len(listing.Calendars) != 1 || listing.Calendars[0].Path != testCalendar {
+	if len(listing.Calendars) != 1 || listing.Calendars[0].Path != testCalendar || listing.Partial {
 		t.Fatalf("ordinary calendar listing: %s", r.body)
 	}
 	if metadataReads.Load() != 0 {
 		t.Fatal("asked a server without calendar-proxy for proxy properties")
+	}
+}
+
+// The page forgets a hidden calendar that a listing leaves out. The delegated
+// calendars are looked up at the end, briefly, and a lookup that fails leaves
+// them out of the listing, which then says it is partial.
+func TestCalendarDelegationListingSaysWhenItMayLackDelegatedCalendars(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		fails func(r *http.Request, body []byte) bool
+	}{
+		{"the server's features", func(r *http.Request, _ []byte) bool {
+			return r.Method == http.MethodOptions && r.URL.Path == "/ada/"
+		}},
+		{"the account's delegations", func(r *http.Request, body []byte) bool {
+			return r.Method == "PROPFIND" && bytes.Contains(body, []byte("calendar-proxy-read-for"))
+		}},
+		{"a delegating account's calendar home", func(r *http.Request, _ []byte) bool {
+			return r.Method == "PROPFIND" && r.URL.Path == writerPrincipal
+		}},
+		{"the calendars in a delegated home", func(r *http.Request, _ []byte) bool {
+			return r.Method == "PROPFIND" && r.URL.Path == writerHome
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var metadataReads, reports, writes atomic.Int64
+			dav := delegationDAV(t, true, &metadataReads, &reports, &writes)
+			h := startHarness(t, harnessOptions{wrap: func(next http.Handler) http.Handler {
+				server := dav(next)
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					body, err := io.ReadAll(r.Body)
+					if err != nil {
+						t.Error(err)
+					}
+					r.Body = io.NopCloser(bytes.NewReader(body))
+					if tc.fails(r, body) {
+						w.WriteHeader(http.StatusServiceUnavailable)
+						return
+					}
+					server.ServeHTTP(w, r)
+				})
+			}})
+			r := h.do(http.MethodGet, "/calendar/calendars", nil)
+			h.expect(r, http.StatusOK)
+			var listing struct {
+				Calendars []CalendarData
+				Partial   bool
+			}
+			h.decode(r, &listing)
+			if len(listing.Calendars) == 0 || listing.Calendars[0].Path != testCalendar {
+				t.Fatalf("the owned calendar was not listed: %s", r.body)
+			}
+			if len(listing.Calendars) == 3 || !listing.Partial {
+				t.Fatalf("a listing that may lack delegated calendars was not marked partial: %s", r.body)
+			}
+		})
 	}
 }
 
