@@ -243,6 +243,9 @@ e2estack ───┼─► sora (IMAP, ManageSieve, admin API) ─┐
   complete IMAP server with METADATA (where ALPS keeps its settings), ManageSieve, Sieve filtering
   on delivery, shared folders under `Shared/` (IMAP ACL), and an admin API the tests use to create
   accounts and deliver mail. The tests therefore exercise ALPS's IMAP provider, not a stand-in.
+  Accounts are created without a storage limit. A sora with QUOTA (migadu/sora#2136) reports a
+  limit set through its admin API: `e2e/storage-quota.spec.ts` sets one on a throwaway account,
+  and skips that test on an older sora.
   Its `sora.toml` is set for a test run:
   - `bcrypt_cost = 10`;
   - the lookup cache off on the IMAP and ManageSieve servers, so a deleted account or a changed
