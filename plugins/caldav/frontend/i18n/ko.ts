@@ -253,6 +253,7 @@ export default {
     chooseMoveCalendar: '대상 캘린더 선택',
     moveConflict: '일정이 다른 곳에서 변경되었거나 대상의 해당 위치에 이미 일정이 있습니다.',
     moveUnconfirmed: '캘린더 서버가 이동을 확인하지 못했습니다. 다시 시도하기 전에 두 캘린더를 새로 고치세요.',
+    splitCopyChanged: '이 변경이 완료되기 전에 새 일정이 다른 곳에서 변경되어 원래 반복 일정에도 같은 일정이 남아 있습니다. 캘린더를 새로고침하고 필요 없는 사본을 삭제하세요.',
     moveUnsupported: '캘린더 서버에서 이 이동을 지원하지 않습니다.',
     moveFailed: '일정을 이동할 수 없습니다.',
     deleteEventConfirm: '이 일정을 삭제할까요?',

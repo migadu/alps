@@ -96,6 +96,13 @@ export interface CalendarShareInvitation {
  */
 export const SERIES_NOTIFY_UNAVAILABLE = 'calendar_series_notify_unavailable';
 
+/**
+ * A split of a series (moving or changing the repeat of this and following
+ * occurrences) whose new event was changed elsewhere before the server could
+ * confirm it. The original series and the new event both remain.
+ */
+export const SPLIT_COPY_CHANGED = 'calendar_split_copy_changed';
+
 export function holdsEvents(calendar: Pick<CalendarData, 'components'>): boolean {
     return !calendar.components?.length || calendar.components.some(component => component.toUpperCase() === 'VEVENT');
 }
@@ -685,7 +692,7 @@ class CalendarService {
         if (!response.ok) {
             const body = response.status === 409 ? await response.json().catch(() => null) : null;
             const reason = event.replaceRepeat && body?.error === 'calendar_repeat_unconfirmed'
-                || body?.error === SERIES_NOTIFY_UNAVAILABLE ? body.error : 'Failed to update event';
+                || body?.error === SERIES_NOTIFY_UNAVAILABLE || body?.error === SPLIT_COPY_CHANGED ? body.error : 'Failed to update event';
             throw new HttpStatusError(response.status, reason);
         }
         return response.json();
@@ -716,8 +723,8 @@ class CalendarService {
         });
         if (!response.ok) {
             const body = response.status === 409 ? await response.json().catch(() => null) : null;
-            throw new HttpStatusError(response.status, body?.error === 'calendar_move_unconfirmed'
-                ? 'calendar_move_unconfirmed' : 'Failed to move the event');
+            throw new HttpStatusError(response.status, body?.error === 'calendar_move_unconfirmed' || body?.error === SPLIT_COPY_CHANGED
+                ? body.error : 'Failed to move the event');
         }
     }
 

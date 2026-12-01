@@ -253,6 +253,7 @@ export default {
     chooseMoveCalendar: 'Pilih kalender tujuan',
     moveConflict: 'Acara berubah di tempat lain atau sudah ada acara di lokasi tersebut pada kalender tujuan.',
     moveUnconfirmed: 'Server kalender tidak mengonfirmasi pemindahan. Muat ulang kedua kalender sebelum mencoba lagi.',
+    splitCopyChanged: 'Acara baru diubah di tempat lain sebelum perubahan ini selesai, sehingga rangkaian asli masih memiliki kejadian yang sama. Muat ulang kalender dan hapus salinan yang tidak Anda perlukan.',
     moveUnsupported: 'Server kalender Anda tidak mendukung pemindahan ini.',
     moveFailed: 'Acara tidak dapat dipindahkan.',
     deleteEventConfirm: 'Yakin ingin menghapus acara ini?',

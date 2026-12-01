@@ -11,7 +11,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { consume, provide } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
-import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
+import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, SPLIT_COPY_CHANGED, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import { announceCalendarMailSubmission } from './invitation-service';
 import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarShareAction, CalendarSharee, CalendarShareInvitation, EventData } from './calendar-service';
@@ -1300,6 +1300,9 @@ export class CalendarPage extends LitElement {
                 void this.fetchData();
             } else if (error instanceof HttpStatusError && error.status === 409 && error.message === 'calendar_move_unconfirmed') {
                 this.moveError = 'calendar.moveUnconfirmed';
+                void this.fetchData();
+            } else if (error instanceof HttpStatusError && error.status === 409 && error.message === SPLIT_COPY_CHANGED) {
+                this.moveError = 'calendar.splitCopyChanged';
                 void this.fetchData();
             } else if (error instanceof HttpStatusError && error.status === 501) {
                 this.moveError = 'calendar.moveUnsupported';

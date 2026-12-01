@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -25,6 +26,9 @@ var (
 	errMoveFollowingUnsupported = alps.NewHTTPError(http.StatusUnprocessableEntity, "this series cannot move selected occurrences")
 	errMoveUnconfirmed          = alps.NewHTTPError(http.StatusConflict, "calendar_move_unconfirmed")
 	errSeriesSplitUnconfirmed   = errors.New("calendar split could not be confirmed")
+	// errSplitCopyChanged answers a split whose new event was changed
+	// elsewhere before it could be confirmed: both objects stay.
+	errSplitCopyChanged = alps.NewHTTPError(http.StatusConflict, "calendar_split_copy_changed")
 )
 
 func movablePersonalSeries(cal *ical.Calendar) *ical.Component {
@@ -173,6 +177,138 @@ func matchesMovedCalendar(stored *caldav.CalendarObject, planned []byte) bool {
 	return err == nil && bytes.Equal(body, planned)
 }
 
+// sameSplitCopy allows metadata added by the server and reordering of rule
+// fields. The written event properties, alarms and referenced time zone
+// definitions must still agree. Comparing the inputs covers the entire
+// recurrence, including additional dates beyond the rule.
+func sameSplitCopy(ctx context.Context, stored, planned *ical.Calendar) bool {
+	if mark, _ := stored.Props.Text(seriesSplitProperty); mark != "" {
+		if want, _ := planned.Props.Text(seriesSplitProperty); mark != want {
+			return false
+		}
+	}
+	got, want := splitCopyEvents(stored), splitCopyEvents(planned)
+	if got == nil || len(want) == 0 || len(got) != len(want) {
+		return false
+	}
+	zones := make(map[string]bool)
+	for key, item := range want {
+		if ctx.Err() != nil || !sameSplitComponent(got[key], item, true) {
+			return false
+		}
+		collectSplitZones(item, zones)
+	}
+	for tzid := range zones {
+		have, unique := splitZone(stored, tzid)
+		written, plannedUnique := splitZone(planned, tzid)
+		if !unique || !plannedUnique || !sameSplitComponent(have, written, false) {
+			return false
+		}
+	}
+	return true
+}
+
+func sameSplitComponent(stored, planned *ical.Component, allowServerMetadata bool) bool {
+	if stored == nil || planned == nil {
+		return stored == planned
+	}
+	if stored.Name != planned.Name {
+		return false
+	}
+	for name, props := range planned.Props {
+		if !slices.EqualFunc(stored.Props[name], props, sameSplitProperty) {
+			return false
+		}
+	}
+	for name, props := range stored.Props {
+		if _, written := planned.Props[name]; written || len(props) == 0 {
+			continue
+		}
+		if !allowServerMetadata || (name != ical.PropLastModified && !strings.HasPrefix(name, "X-")) {
+			return false
+		}
+	}
+	return slices.EqualFunc(stored.Children, planned.Children, func(have, want *ical.Component) bool {
+		return sameSplitComponent(have, want, false)
+	})
+}
+
+func sameSplitProperty(stored, planned ical.Prop) bool {
+	if stored.Name != planned.Name || !maps.EqualFunc(stored.Params, planned.Params, slices.Equal[[]string]) {
+		return false
+	}
+	if stored.Value == planned.Value {
+		return true
+	}
+	if planned.Name != ical.PropRecurrenceRule {
+		return false
+	}
+	have, want := splitRuleFields(stored.Value), splitRuleFields(planned.Value)
+	return have != nil && want != nil && maps.Equal(have, want)
+}
+
+// Rule field order may change, but duplicate fields are ambiguous.
+func splitRuleFields(value string) map[string]string {
+	fields := make(map[string]string)
+	for _, part := range strings.Split(value, ";") {
+		name, val, ok := strings.Cut(part, "=")
+		if !ok || name == "" || val == "" || fields[name] != "" {
+			return nil
+		}
+		fields[name] = val
+	}
+	return fields
+}
+
+func collectSplitZones(item *ical.Component, zones map[string]bool) {
+	for _, props := range item.Props {
+		for _, prop := range props {
+			if tzid := prop.Params.Get(ical.ParamTimezoneID); tzid != "" {
+				zones[tzid] = true
+			}
+		}
+	}
+	for _, child := range item.Children {
+		collectSplitZones(child, zones)
+	}
+}
+
+// A referenced TZID must not have competing VTIMEZONE definitions.
+func splitZone(cal *ical.Calendar, tzid string) (*ical.Component, bool) {
+	var zone *ical.Component
+	for _, child := range cal.Children {
+		if child.Name != ical.CompTimezone {
+			continue
+		}
+		if id, _ := child.Props.Text(ical.PropTimezoneID); id == tzid {
+			if zone != nil {
+				return nil, false
+			}
+			zone = child
+		}
+	}
+	return zone, true
+}
+
+func splitCopyEvents(cal *ical.Calendar) map[string]*ical.Component {
+	events := make(map[string]*ical.Component)
+	for _, event := range cal.Events() {
+		key := itip.UID(event.Component)
+		if id := event.Props.Get(ical.PropRecurrenceID); id != nil {
+			at, _, err := itip.Time(cal, id)
+			if err != nil {
+				return nil
+			}
+			key += "\x00" + at.UTC().Format(time.RFC3339) + "\x00" + strings.ToUpper(id.Params.Get(ical.ParamRange))
+		}
+		if _, ok := events[key]; ok {
+			return nil
+		}
+		events[key] = event.Component
+	}
+	return events
+}
+
 func definiteDAVRefusal(err error) bool {
 	var refusal *davsave.StatusError
 	return errors.Is(err, davsave.ErrConflict) || (errors.As(err, &refusal) && refusal.Code/100 == 4)
@@ -208,7 +344,8 @@ func (p *plugin) writePersonalSeriesSplit(ctx *alps.Context, client *caldav.Clie
 	destURL := davsave.URL(conn.url, destination)
 	defer p.reports.invalidate(conn.cacheKey, source)
 	defer p.reports.invalidate(conn.cacheKey, destination)
-	destVersion, createErr := davsave.Create(operation, conn.client, destURL, ical.MIMEType, futureBytes)
+	createdVersion, createErr := davsave.Create(operation, conn.client, destURL, ical.MIMEType, futureBytes)
+	destVersion := createdVersion
 	if createErr != nil && !errors.Is(createErr, davsave.ErrConflict) && definiteDAVRefusal(createErr) {
 		return Saved{}, createErr
 	}
@@ -220,13 +357,21 @@ func (p *plugin) writePersonalSeriesSplit(ctx *alps.Context, client *caldav.Clie
 			if errors.Is(createErr, davsave.ErrConflict) {
 				return Saved{}, createErr
 			}
-			return Saved{}, errSeriesSplitUnconfirmed
+			if createErr != nil || created == nil || created.Data == nil {
+				return Saved{}, errSeriesSplitUnconfirmed
+			}
+			// The server created the copy but stored it changed, without an
+			// ETag (RFC 4791 §5.3.4). Read back the stored version and
+			// continue only if it still holds the event as written.
+			if !sameSplitCopy(operation, created.Data, future) {
+				return Saved{}, errSplitCopyChanged
+			}
 		}
 		destVersion = created.ETag
 	}
 	if created == nil || !davsave.Strong(destVersion) || !davsave.Same(created.ETag, destVersion) {
-		if createErr == nil && davsave.Strong(destVersion) {
-			_ = davsave.Delete(operation, conn.client, destURL, destVersion, nil)
+		if createErr == nil && davsave.Strong(createdVersion) {
+			_ = davsave.Delete(operation, conn.client, destURL, createdVersion, nil)
 		}
 		return Saved{}, errSeriesSplitUnconfirmed
 	}
@@ -236,17 +381,19 @@ func (p *plugin) writePersonalSeriesSplit(ctx *alps.Context, client *caldav.Clie
 	sourceMoved := matchesMovedCalendar(storedSource, pastBytes) ||
 		(writeErr == nil && davsave.Strong(newSourceVersion) && storedSource != nil && davsave.Same(storedSource.ETag, newSourceVersion))
 	destPresent := storedDest != nil && davsave.Same(storedDest.ETag, destVersion)
-	if sourceMoved && destPresent {
-		return Saved{Path: destination, ETag: destVersion}, nil
+	if destPresent {
+		// A successful source PUT that normalized the event can also omit
+		// its ETag. Readback can confirm success without authorizing a restore.
+		sourceConfirmed := sourceMoved || (writeErr == nil && !davsave.Strong(newSourceVersion) &&
+			storedSource != nil && storedSource.Data != nil && sameSplitCopy(operation, storedSource.Data, past))
+		if sourceConfirmed {
+			return Saved{Path: destination, ETag: destVersion}, nil
+		}
 	}
-	var destinationMark string
-	if storedDest != nil && storedDest.Data != nil {
-		destinationMark, _ = storedDest.Data.Props.Text(seriesSplitProperty)
-	}
-	destGone := notFound(destReadErr) || (storedDest != nil && destinationMark != mark)
-	if sourceMoved && destGone && davsave.Strong(storedSource.ETag) {
-		// The destination can disappear or be replaced during the source
-		// update. Restore the original only over our verified source split.
+	destinationChanged := storedDest != nil && !destPresent || notFound(destReadErr)
+	if sourceMoved && destinationChanged && davsave.Strong(storedSource.ETag) {
+		// The destination no longer holds the verified tail. Restore the
+		// original only over our verified source split.
 		_, _ = davsave.Put(operation, conn.client, sourceURL, ical.MIMEType, before, storedSource.ETag)
 		return Saved{}, errSeriesSplitUnconfirmed
 	}
@@ -260,9 +407,13 @@ func (p *plugin) writePersonalSeriesSplit(ctx *alps.Context, client *caldav.Clie
 	if writeErr == nil {
 		return Saved{}, errSeriesSplitUnconfirmed
 	}
-	// A conditional rollback can never delete a copy that another client
-	// changed. Check for an already-completed deletion if its reply is lost.
-	if err := davsave.Delete(operation, conn.client, destURL, destVersion, nil); err != nil {
+	// Only a strong ETag from the successful creation identifies the
+	// version we wrote. A GET after creation may see another client's edit.
+	if createErr != nil || !davsave.Strong(createdVersion) {
+		return Saved{}, errSeriesSplitUnconfirmed
+	}
+	// Check for an already-completed deletion if its reply is lost.
+	if err := davsave.Delete(operation, conn.client, destURL, createdVersion, nil); err != nil {
 		if _, readErr := client.GetCalendarObject(operation, destination); !notFound(readErr) {
 			return Saved{}, errSeriesSplitUnconfirmed
 		}
