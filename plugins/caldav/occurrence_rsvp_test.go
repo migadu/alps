@@ -126,6 +126,38 @@ func TestOrganizerRecordsAReplyWithATimeForAnAllDayOccurrence(t *testing.T) {
 	}
 }
 
+// A copy can hold only some occurrences of an all-day series, without the
+// series itself, so ALPS cannot address the series by slot. A guest's app can
+// still name an occurrence it holds with a time in its own zone, and that is
+// the occurrence of that day, as itip.ApplyReply reads it.
+func TestOrganizerRecordsAReplyWithATimeForAnAllDayOccurrenceItHolds(t *testing.T) {
+	h := newHarness(t)
+	path := testCalendar + "all-day-occurrence.ics"
+	mine := strings.Replace(request, "ORGANIZER;CN=Grace Hopper:mailto:grace@example.org", "ORGANIZER;CN=Ada:mailto:ada@example.com", 1)
+	mine = strings.Replace(mine, "ATTENDEE;CN=Grace Hopper;PARTSTAT=ACCEPTED", "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", 1)
+	mine = strings.NewReplacer("DTSTART:20260916T080000Z", "DTSTART;VALUE=DATE:20260916", "DTEND:20260916T090000Z", "DTEND;VALUE=DATE:20260917").Replace(mine)
+	h.dav.save(path, itip.Stored(parseICS(t, strings.NewReplacer("DTSTART;VALUE=DATE:20260916", "RECURRENCE-ID;VALUE=DATE:20260923\nDTSTART;VALUE=DATE:20260923",
+		"DTEND;VALUE=DATE:20260917", "DTEND;VALUE=DATE:20260924").Replace(mine))))
+
+	reply := strings.NewReplacer("DTSTART;VALUE=DATE:20260916", "RECURRENCE-ID;TZID=Europe/Berlin:20260923T000000\nDTSTART;VALUE=DATE:20260923",
+		"DTEND;VALUE=DATE:20260917", "DTEND;VALUE=DATE:20260924").Replace(withMethod(mine, "REPLY"))
+	reply = strings.Replace(reply, "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", "ATTENDEE;CN=Grace Hopper;PARTSTAT=TENTATIVE", 1)
+	reply = strings.Replace(reply, "ATTENDEE;CN=Ada;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ada@example.com\n", "", 1)
+	uid := h.deliver("grace@example.org", "Tentative", reply)
+	if item, ok := inboxItem(t, h, uid); !ok || item.State != invReply {
+		t.Fatalf("the inbox lists Grace's answer as %+v (listed: %v), want a reply to record", item, ok)
+	}
+	if view := h.invitation(uid); view.State != invReply || !view.AutoApply {
+		t.Fatalf("a reply with a time for an all-day occurrence the copy holds reads as %q", view.State)
+	}
+	h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+	items := itip.Items(h.dav.get(t, path).Data)
+	if len(items) != 1 || valueIn(items[0], ical.PropRecurrenceID) != "20260923" ||
+		itip.PartyOf(itip.Attendee(items[0], "grace@example.org")).Status != itip.Tentative {
+		t.Fatalf("reply should be recorded on the occurrence of that day, got %+v", items)
+	}
+}
+
 func TestOrganizerRecordsAnOccurrenceReplyWithoutAnExistingOverride(t *testing.T) {
 	h := newHarness(t)
 	path := testCalendar + "organizers-series.ics"
