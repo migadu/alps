@@ -4537,6 +4537,8 @@ const (
 	maxUnsubscribedFoldersBytes = 16 << 10
 	maxHiddenCalendars          = 200
 	maxHiddenCalendarBytes      = 8 << 10
+	maxCalendarOrder            = 200
+	maxCalendarOrderBytes       = 8 << 10
 )
 
 // The largest UID list a single flag/delete/move/copy request may carry. The
@@ -4817,20 +4819,32 @@ func checkUnsubscribedFolders(names []string) error {
 }
 
 func checkHiddenCalendars(paths []string) error {
-	if len(paths) > maxHiddenCalendars {
-		return fmt.Errorf("hidden calendars: at most %d paths", maxHiddenCalendars)
+	return checkCalendarPaths("hidden calendars", paths, maxHiddenCalendars, maxHiddenCalendarBytes)
+}
+
+// checkCalendarOrder holds the order the frontend keeps for a CalDAV server
+// that cannot store it, every listed calendar's path, to its caps.
+func checkCalendarOrder(paths []string) error {
+	return checkCalendarPaths("calendar order", paths, maxCalendarOrder, maxCalendarOrderBytes)
+}
+
+// checkCalendarPaths holds a list of calendar paths to at most maxPaths
+// nonempty and unique paths, taking at most maxBytes together.
+func checkCalendarPaths(what string, paths []string, maxPaths, maxBytes int) error {
+	if len(paths) > maxPaths {
+		return fmt.Errorf("%s: at most %d paths", what, maxPaths)
 	}
 	seen := make(map[string]bool, len(paths))
 	size := 0
 	for _, path := range paths {
 		if path == "" || seen[path] {
-			return errors.New("hidden calendars: paths must be nonempty and unique")
+			return fmt.Errorf("%s: paths must be nonempty and unique", what)
 		}
 		seen[path] = true
 		size += len(path)
 	}
-	if size > maxHiddenCalendarBytes {
-		return fmt.Errorf("hidden calendars: paths take at most %d bytes", maxHiddenCalendarBytes)
+	if size > maxBytes {
+		return fmt.Errorf("%s: paths take at most %d bytes", what, maxBytes)
 	}
 	return nil
 }
@@ -4959,7 +4973,13 @@ func handleSettings(ctx *alps.Context) error {
 				if req.UI.CustomMailboxOrder != nil {
 					settings.UI.CustomMailboxOrder = req.UI.CustomMailboxOrder
 				}
+				// Held to its caps only when the list is written, so that a
+				// record saved before them still loads and takes a change to
+				// any other setting.
 				if req.UI.CalendarOrder != nil {
+					if err := checkCalendarOrder(req.UI.CalendarOrder); err != nil {
+						return alps.NewHTTPError(http.StatusBadRequest, err)
+					}
 					settings.UI.CalendarOrder = req.UI.CalendarOrder
 				}
 				// An empty list is a list: the last folder subscribed to again.
