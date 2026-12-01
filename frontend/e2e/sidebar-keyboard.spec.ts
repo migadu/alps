@@ -245,9 +245,12 @@ test("the collapsed sidebar is reached from the keyboard on every page, and a ch
   try {
     for (const entry of STRIP) {
       await page.goto(entry.route);
-      const { sidebar, expand } = stripOf(page);
+      const { sidebar, create, expand } = stripOf(page);
       const row = entry.row(page);
       await expect(row).toBeAttached();
+      // On Calendar and Tasks, Create stays disabled until the page's lists
+      // have loaded, and Tab passes over a disabled button.
+      await expect(create).toBeEnabled();
       await expect(sidebar).not.toHaveAttribute("peeking");
 
       await tabIntoStrip(page);

@@ -25,6 +25,11 @@ test('calendar shortcuts control the view and respect focused fields, dialogs an
   await page.keyboard.press('a');
   await expect(page).toHaveURL(/#\/calendar\/agenda\/2026-09-08$/);
 
+  // `c`, like Add Event, does nothing until the calendar list has loaded.
+  // Waited for here, so that the `c` typed into the search below opens
+  // nothing because the field has the focus, not because nothing could open
+  // yet, and the `c` after it opens the editor.
+  await expect(page.locator('calendar-page').getByRole('button', { name: 'Add Event', exact: true })).toBeEnabled();
   const query = page.getByRole('textbox', { name: 'Calendar' });
   await page.keyboard.press('/');
   await expect(query).toBeFocused();
