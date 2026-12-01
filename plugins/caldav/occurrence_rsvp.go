@@ -2,6 +2,7 @@ package alpscaldav
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/emersion/go-ical"
@@ -52,9 +53,16 @@ func (p *plugin) respondToOccurrence(ctx *alps.Context, client *caldav.Client, c
 	return ctx.JSON(http.StatusOK, saved)
 }
 
+// errReplyUnrecordable refuses an answer to one occurrence that the
+// organizer's copy cannot hold apart from other occurrences. It is shown as
+// such, not taken as already recorded.
+var errReplyUnrecordable = errors.New("this answer cannot be recorded for its occurrence alone")
+
 // applyInvitationReply uses the organizer's dates when an attendee answers a
-// generated occurrence. The same attendee and revision checks apply to that
-// occurrence as to a reply where the organizer already has an override.
+// generated occurrence, including one a range generates: that occurrence's
+// own override takes the answer, so the series and the range keep theirs. The
+// same attendee and revision checks apply to that occurrence as to a reply
+// where the organizer already has an override.
 func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bool, error) {
 	items := itip.Items(reply)
 	if len(items) != 1 || items[0].Name != ical.CompEvent {
@@ -66,6 +74,11 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 	}
 	master := occurrenceSeries(stored)
 	if master == nil {
+		// Without a series ALPS can address by slot, only an occurrence the
+		// copy already holds can take the answer.
+		if !holdsRecurrence(stored, reply, rid) {
+			return false, errReplyUnrecordable
+		}
 		return itip.ApplyReply(stored, reply)
 	}
 	start, date, err := itip.Time(reply, rid)
@@ -76,7 +89,12 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 	if err != nil {
 		return false, err
 	}
-	if selected.item != master {
+	if override := overrideAt(stored, selected.item, selected.key); override != nil {
+		// A range's first occurrence is the range itself, which answers for
+		// every occurrence it covers.
+		if override.Params.Get(ical.ParamRange) != "" && rid.Params.Get(ical.ParamRange) == "" {
+			return false, errReplyUnrecordable
+		}
 		return itip.ApplyReply(stored, reply)
 	}
 	item, err := detachForReply(stored, selected, id)
@@ -88,6 +106,23 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 		stored.Children = append(stored.Children, item)
 	}
 	return changed, err
+}
+
+// holdsRecurrence reports whether the copy has a component for the
+// occurrence a reply's RECURRENCE-ID names.
+func holdsRecurrence(stored, reply *ical.Calendar, rid *ical.Prop) bool {
+	want, _, err := itip.Time(reply, rid)
+	if err != nil {
+		return false
+	}
+	for _, item := range itip.Items(stored) {
+		if id := item.Props.Get(ical.PropRecurrenceID); id != nil {
+			if at, _, err := itip.Time(stored, id); err == nil && at.Equal(want) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func detachForReply(cal *ical.Calendar, selected eventOccurrence, id *ical.Prop) (*ical.Component, error) {

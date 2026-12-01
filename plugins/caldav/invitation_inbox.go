@@ -203,6 +203,12 @@ func inboxItemFor(inv *invitation, messageUID string) (invitationInboxItem, bool
 			}
 		}
 	case invUpdate, invCancel, invReply:
+	case invUnsupported:
+		// A guest's answer the user's meeting cannot record is listed as
+		// such, not dropped. A scheduling server records answers itself.
+		if inv.method != itip.MethodReply || messageUID == "" {
+			return row, false
+		}
 	case invCancelled, invReplied:
 		// The scheduling server can already have processed the message by
 		// the time it leaves a notification in its inbox.
