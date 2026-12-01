@@ -1,4 +1,4 @@
-import { allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedEvent, test } from './fixtures';
+import { allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedEvent, test, toast } from './fixtures';
 
 test.use({ timezoneId: 'America/New_York' });
 
@@ -102,7 +102,7 @@ test('new timed events start in the saved calendar zone and let the author choos
     const rejected = page.waitForResponse(res => res.request().method() === 'POST' && new URL(res.url()).pathname === '/calendar/events');
     await editor.getByRole('button', { name: 'Save', exact: true }).click();
     expect((await rejected).status()).toBe(400);
-    await expect(page.getByText('Choose start and end times that occur once in the selected time zone.')).toBeVisible();
+    await expect(toast(page, 'Choose start and end times that occur once in the selected time zone.')).toBeVisible();
     await expect(start).toHaveValue('2:00 AM');
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
 
