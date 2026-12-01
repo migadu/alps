@@ -203,6 +203,7 @@ export default {
         chooseMoveCalendar: '选择目标日历',
         moveConflict: '日程已在其他位置更改，或目标日历的该位置已有日程。',
         moveUnconfirmed: '日历服务器未确认移动。请刷新两个日历后重试。',
+        splitCopyChanged: '此更改完成前，新活动已在其他地方被修改，因此原系列中仍有相同的活动。请刷新日历并删除不需要的副本。',
         moveUnsupported: '你的日历服务器不支持此次移动。',
         moveFailed: '无法移动日程。',
         deleteEventConfirm: '您确定要删除此活动吗？',

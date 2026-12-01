@@ -25,6 +25,9 @@ var (
 	errMoveFollowingUnsupported = alps.NewHTTPError(http.StatusUnprocessableEntity, "this series cannot move selected occurrences")
 	errMoveUnconfirmed          = alps.NewHTTPError(http.StatusConflict, "calendar_move_unconfirmed")
 	errSeriesSplitUnconfirmed   = errors.New("calendar split could not be confirmed")
+	// errSplitCopyChanged answers a split whose new event was changed
+	// elsewhere before it could be confirmed: both objects stay.
+	errSplitCopyChanged = alps.NewHTTPError(http.StatusConflict, "calendar_split_copy_changed")
 )
 
 func movablePersonalSeries(cal *ical.Calendar) *ical.Component {
@@ -173,6 +176,104 @@ func matchesMovedCalendar(stored *caldav.CalendarObject, planned []byte) bool {
 	return err == nil && bytes.Equal(body, planned)
 }
 
+// sameSplitCopy reports whether a copy the server stored changed still holds
+// the split as written: the same events by UID and RECURRENCE-ID, with the
+// same times, recurrence, status and revision. A server may add properties or
+// write a time in another form; an edit made elsewhere moves the revision
+// (RFC 5545 §3.8.7.2-4).
+func sameSplitCopy(stored, planned *ical.Calendar) bool {
+	if mark, _ := stored.Props.Text(seriesSplitProperty); mark != "" {
+		if want, _ := planned.Props.Text(seriesSplitProperty); mark != want {
+			return false
+		}
+	}
+	got, want := splitCopyEvents(stored), splitCopyEvents(planned)
+	if got == nil || want == nil || len(got) != len(want) {
+		return false
+	}
+	for key, item := range want {
+		other, ok := got[key]
+		if !ok {
+			return false
+		}
+		have, ok := splitCopyFacts(stored, other, item)
+		written, ok2 := splitCopyFacts(planned, item, item)
+		if !ok || !ok2 || have != written {
+			return false
+		}
+	}
+	return true
+}
+
+func splitCopyEvents(cal *ical.Calendar) map[string]*ical.Component {
+	events := make(map[string]*ical.Component)
+	for _, event := range cal.Events() {
+		key := itip.UID(event.Component)
+		if id := event.Props.Get(ical.PropRecurrenceID); id != nil {
+			at, _, err := itip.Time(cal, id)
+			if err != nil {
+				return nil
+			}
+			key += "\x00" + at.UTC().Format(time.RFC3339) + "\x00" + strings.ToUpper(id.Params.Get(ical.ParamRange))
+		}
+		if _, ok := events[key]; ok {
+			return nil
+		}
+		events[key] = event.Component
+	}
+	return events
+}
+
+// splitCopyFacts writes down what defines an event's occurrences and its
+// revision, with times as instants. A revision property counts where the
+// split wrote one (shape): a server can add LAST-MODIFIED of its own.
+func splitCopyFacts(cal *ical.Calendar, item, shape *ical.Component) (string, bool) {
+	start, end, allDay, ok := itemTimes(cal, item)
+	if !ok {
+		return "", false
+	}
+	facts := []string{start.UTC().Format(time.RFC3339), end.UTC().Format(time.RFC3339), strconv.FormatBool(allDay)}
+	var rules []string
+	for _, rule := range item.Props[ical.PropRecurrenceRule] {
+		parts := strings.Split(strings.ToUpper(strings.TrimSpace(rule.Value)), ";")
+		slices.Sort(parts)
+		rules = append(rules, strings.Join(parts, ";"))
+	}
+	slices.Sort(rules)
+	facts = append(facts, strings.Join(rules, "|"))
+	for _, name := range []string{ical.PropRecurrenceDates, ical.PropExceptionDates} {
+		var dates []string
+		for _, prop := range item.Props[name] {
+			for _, value := range strings.Split(prop.Value, ",") {
+				at, until, err := dateOccurrence(cal, &prop, strings.TrimSpace(value), 0)
+				if err != nil {
+					return "", false
+				}
+				dates = append(dates, at.UTC().Format(time.RFC3339)+"/"+until.UTC().Format(time.RFC3339))
+			}
+		}
+		slices.Sort(dates)
+		facts = append(facts, strings.Join(dates, ","))
+	}
+	status, _ := item.Props.Text(ical.PropStatus)
+	facts = append(facts, strings.ToUpper(status), strconv.Itoa(itip.Sequence(item)))
+	for _, name := range []string{ical.PropDateTimeStamp, ical.PropLastModified} {
+		if shape.Props.Get(name) == nil {
+			continue
+		}
+		prop := item.Props.Get(name)
+		if prop == nil {
+			return "", false
+		}
+		at, _, err := itip.Time(cal, prop)
+		if err != nil {
+			return "", false
+		}
+		facts = append(facts, at.UTC().Format(time.RFC3339))
+	}
+	return strings.Join(facts, "\n"), true
+}
+
 func definiteDAVRefusal(err error) bool {
 	var refusal *davsave.StatusError
 	return errors.Is(err, davsave.ErrConflict) || (errors.As(err, &refusal) && refusal.Code/100 == 4)
@@ -220,16 +321,17 @@ func (p *plugin) writePersonalSeriesSplit(ctx *alps.Context, client *caldav.Clie
 			if errors.Is(createErr, davsave.ErrConflict) {
 				return Saved{}, createErr
 			}
-			if createErr == nil && created != nil && created.Data != nil && davsave.Strong(created.ETag) &&
-				itip.UID(itip.Master(created.Data)) == itip.UID(itip.Master(future)) {
-				// The server created the copy but stored it modified, without
-				// an ETag (RFC 4791 §5.3.4). Whether it still holds every later
-				// occurrence is unknown, so the source is not shortened. Remove
-				// the copy at the version read, or the later occurrences would
-				// stay in both calendars and a retry would find it occupied.
-				_ = davsave.Delete(operation, conn.client, destURL, created.ETag, nil)
+			if createErr != nil || created == nil || created.Data == nil {
+				return Saved{}, errSeriesSplitUnconfirmed
 			}
-			return Saved{}, errSeriesSplitUnconfirmed
+			// The server created the copy but stored it changed, without an
+			// ETag (RFC 4791 §5.3.4). It is the split's own while it holds the
+			// occurrences and revision written, and the split goes on at the
+			// version read. A copy another client has changed meanwhile is
+			// neither split over nor removed: both objects stay.
+			if !sameSplitCopy(created.Data, future) {
+				return Saved{}, errSplitCopyChanged
+			}
 		}
 		destVersion = created.ETag
 	}
