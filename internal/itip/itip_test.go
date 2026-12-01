@@ -145,6 +145,88 @@ func TestTimeUsesAKnownZoneAndReadsTheRestAsUTC(t *testing.T) {
 	}
 }
 
+// Outlook and Exchange define their zones from 1601. Reading a time in one is
+// about as much work as in the same zone defined from the year before.
+// Allocations measure that work independently of the machine's speed.
+func TestTimeReadsAZoneFrom1601WithoutWalkingTheCenturies(t *testing.T) {
+	work := func(text string) float64 {
+		cal := parse(t, text)
+		start := Master(cal).Props.Get(ical.PropDateTimeStart)
+		return testing.AllocsPerRun(10, func() {
+			if _, _, err := Time(cal, start); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	from1601 := work(outlookRequest)
+	from2025 := work(strings.ReplaceAll(outlookRequest, "DTSTART:1601", "DTSTART:2025"))
+	if from1601 > 2*from2025 {
+		t.Fatalf("a time in a zone from 1601 took %v allocations, from 2025 %v", from1601, from2025)
+	}
+}
+
+func TestTimeKeepsTheYearsAndDatesOfAZoneRule(t *testing.T) {
+	const october = `BEGIN:STANDARD
+DTSTART:16010101T030000
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10
+END:STANDARD
+`
+	for name, test := range map[string]struct {
+		observances string
+		offsets     map[string]string
+	}{
+		"summer time every other year": {october + `BEGIN:DAYLIGHT
+DTSTART:16010101T020000
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+RRULE:FREQ=YEARLY;INTERVAL=2;BYDAY=-1SU;BYMONTH=3
+END:DAYLIGHT
+`, map[string]string{"20250701T120000": "+0200", "20260701T120000": "+0100", "20270701T120000": "+0200"}},
+		"three summers": {october + `BEGIN:DAYLIGHT
+DTSTART:16010101T020000
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+RRULE:FREQ=YEARLY;COUNT=3;BYDAY=-1SU;BYMONTH=3
+END:DAYLIGHT
+`, map[string]string{"16030701T120000": "+0200", "16040701T120000": "+0100", "20260701T120000": "+0100"}},
+		"rules from late in their first year": {`BEGIN:STANDARD
+DTSTART:19961027T030000
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19810329T020000
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3
+END:DAYLIGHT
+`, map[string]string{"20260118T090000": "+0100", "20260705T090000": "+0200", "20261231T090000": "+0100"}},
+		"summer time from each leap day": {october + `BEGIN:DAYLIGHT
+DTSTART:16040229T020000
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+RRULE:FREQ=YEARLY
+END:DAYLIGHT
+`, map[string]string{"20240701T120000": "+0200", "20250701T120000": "+0100", "20260701T120000": "+0100", "20280701T120000": "+0200"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cal := parse(t, "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:test\nBEGIN:VTIMEZONE\nTZID:Test Zone\n"+
+				test.observances+"END:VTIMEZONE\nEND:VCALENDAR\n")
+			for wall, want := range test.offsets {
+				prop := ical.NewProp(ical.PropDateTimeStart)
+				prop.Value = wall
+				prop.Params.Set(ical.ParamTimezoneID, "Test Zone")
+				if got, _, err := Time(cal, prop); err != nil || got.Format("-0700") != want {
+					t.Errorf("%s read as %v (%v), want offset %s", wall, got, err, want)
+				}
+			}
+		})
+	}
+}
+
 func TestReplyNamesOnlyTheAttendeeWithoutAlarms(t *testing.T) {
 	cal := Stored(parse(t, googleRequest))
 	if !Answer(cal, "ada@example.com", Accepted) {
