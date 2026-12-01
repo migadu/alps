@@ -1107,8 +1107,10 @@ export class CalendarPage extends LitElement {
             // A newly listed calendar starts visible. Forget one that is no
             // longer listed so it also comes back visible if it is recreated.
             // Wait for the account's settings so a stale local copy cannot
-            // overwrite them while the first read is still in flight.
-            if (!this.settingsStore || this.settingsStore.recordRead) {
+            // overwrite them while the first read is still in flight. A
+            // partial listing may lack delegated calendars that still exist,
+            // so it forgets none.
+            if ((!this.settingsStore || this.settingsStore.recordRead) && !calRes.partial) {
                 const kept = [...this.hiddenCalendarPaths].filter(path => this.listedCalendarPaths.has(path));
                 if (kept.length < this.hiddenCalendarPaths.size) this.saveHiddenCalendars(kept);
             }

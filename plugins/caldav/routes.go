@@ -776,7 +776,7 @@ func registerRoutes(p *plugin) {
 		properties, _ := readCalendarProperties(ctx.Request.Context(), conn, home.path)
 		lock.Unlock()
 		orderListedCalendars(calendars, properties.ranks)
-		calendars, delegated := p.appendDelegatedCalendars(ctx.Request.Context(), conn, c, home, calendars)
+		calendars, delegated, complete := p.appendDelegatedCalendars(ctx.Request.Context(), conn, c, home, calendars)
 
 		// An empty home is listed as [], not null, which the page cannot filter.
 		calDatas := []CalendarData{}
@@ -799,6 +799,11 @@ func registerRoutes(p *plugin) {
 		homePath := normalizeDAVPath(resolveDAVPath(conn.url, home.path))
 		if quota := properties.quotas[homePath]; quota != nil {
 			response["quota"] = quota
+		}
+		if !complete {
+			// Some delegated calendars may be missing. The page forgets a
+			// hidden calendar that is not listed, and must not on this read.
+			response["partial"] = true
 		}
 		return ctx.JSON(http.StatusOK, response)
 	})

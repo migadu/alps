@@ -56,7 +56,7 @@ const calendarBoxes = '.calendar-item:not(.tasks-toggle) .calendar-control';
 /** Each calendar in the sidebar by its name, and whether its box is checked. */
 function boxes(el: El): Record<string, boolean> {
   return Object.fromEntries(shadowAll(el, calendarBoxes).map((box) => [
-    box.textContent!.trim(),
+    box.getAttribute('aria-label'),
     box.getAttribute('aria-checked') === 'true',
   ]));
 }
@@ -217,6 +217,27 @@ describe('the calendars checked in the sidebar', () => {
     listed.push(trips);
     await refresh();
     expect(boxes(el)).toEqual({ Work: false, Trips: true });
+  });
+
+  it('keeps a delegated calendar unchecked through a read that could not list it', async () => {
+    const boss: CalendarData = { name: 'Boss', description: '', path: '/cal/boss/', delegated: true };
+    const listed: CalendarData[] = [work, boss];
+    const { el, reads } = await calendarPage(listed);
+    const refresh = async () => {
+      const asked = reads();
+      shadow(el, 'alps-icon-btn[icon="arrowsClockwise"]').click();
+      await readAgain(el, reads, asked);
+    };
+    await click(shadow(el, `${calendarBoxes}[aria-label="Boss"]`), el);
+    expect(boxes(el)).toEqual({ Work: true, Boss: false });
+
+    // The delegated calendars were not all looked up in time on this read.
+    const partial = { calendars: [work], partial: true };
+    vi.mocked(calendarService.fetchCalendars).mockResolvedValueOnce(partial);
+    await refresh();
+    expect(boxes(el)).toEqual({ Work: true });
+    await refresh();
+    expect(boxes(el)).toEqual({ Work: true, Boss: false });
   });
 
   it('checks every calendar listed after every calendar was deleted', async () => {
