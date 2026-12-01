@@ -1,4 +1,5 @@
 import type { I18nStore } from '../../../frontend/src/store/i18n-store';
+import { browserCalendarZone, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { addressOfPerson, isAllDayEvent, type EventData, type EventEditField, type EventInput, type EventResolution, type Reminder, type RepeatRule } from './calendar-service';
 import { reminderLabel } from './calendar-reminder-editor';
 
@@ -9,8 +10,9 @@ export interface EventDifference {
     latest: string;
 }
 
-/** What the review needs to name a repeat and reminders as the editor does. */
+/** The display zone and wording the editor uses for the review. */
 export interface ReviewWording {
+    zone?: CalendarZone;
     i18nStore?: Pick<I18nStore, 't' | 'getIntlLanguage'>;
     /** The event the editor opened: a draft that keeps its repeat rule sends only the rule's text. */
     opened?: Pick<EventData, 'rrule' | 'repeat'>;
@@ -25,13 +27,14 @@ const FREQUENCY_LABELS: Record<RepeatRule['frequency'], string> = {
 // calendar.days counts from Sunday.
 const WEEKDAY_NUMBERS: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 
-function daySpan(event: Pick<EventInput, 'start' | 'end' | 'allDay'>, locale?: string): string {
+/** The dates, and times in the display zone as the editor shows them. */
+function daySpan(event: Pick<EventInput, 'start' | 'end' | 'allDay'>, floating: boolean, zone: CalendarZone, locale?: string): string {
     const allDay = isAllDayEvent(event);
     const date = new Intl.DateTimeFormat(locale, allDay
         ? { dateStyle: 'medium', timeZone: 'UTC' }
-        : { dateStyle: 'medium', timeStyle: 'medium' });
-    const start = new Date(event.start);
-    const end = new Date(event.end);
+        : { dateStyle: 'medium', timeStyle: 'medium', timeZone: zone.name });
+    const start = allDay ? new Date(event.start) : zone.parseEventTime(event.start, floating);
+    const end = allDay ? new Date(event.end) : zone.parseEventTime(event.end, floating);
     if (allDay && end > start) end.setUTCDate(end.getUTCDate() - 1);
     const first = date.format(start);
     const last = date.format(end);
@@ -94,7 +97,8 @@ export function eventDifferences(draft: EventInput, latest: EventData, locale?: 
     if (Date.parse(draft.start) !== Date.parse(latest.start) || Date.parse(draft.end) !== Date.parse(latest.end)
         || isAllDayEvent(draft) !== isAllDayEvent(latest)) {
         const describe = (event: typeof draft | typeof latest) => {
-            const span = daySpan(event, locale);
+            // An edit keeps an event floating or not; the draft does not say.
+            const span = daySpan(event, !!latest.floating, wording.zone ?? browserCalendarZone, locale);
             return isAllDayEvent(event) && allDayLabel ? `${allDayLabel} · ${span}` : span;
         };
         const local = describe(draft);
