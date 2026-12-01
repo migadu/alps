@@ -423,7 +423,7 @@ A message with a calendar part (`text/calendar`, `application/ics` or an `.ics` 
 - An invitation or cancellation for a meeting the user organizes changes nothing and sends nothing.
 - When the message comes from the organizer (an update or cancellation) or from the attendee (a reply to the user's meeting), and the receiving mail server's authentication checks did not fail it, it is applied as soon as it is opened, unless the event has ended. With a server that schedules on its own, replies are left to the server. Set `authserv_ids` in `[provider.imap]` (or in each IMAP backend under `multi`) so that ALPS reads your own mail server's verdict (see [CONFIGURATION.md](CONFIGURATION.md)).
 - Anything else, including a published (`PUBLISH`) event, waits for the user.
-- A cancellation or update names an occurrence of an all-day series by its day, whether the organizer's app wrote it as a date or with a time. A cancellation of just the first day of a change that applies from that day on removes that day. The change still applies to the later occurrences.
+- For a full-series update or the cancellation of one occurrence in an all-day series, ALPS matches the occurrence by date, including when the organizer’s app wrote the recurrence ID with a time. An attendee’s response and local reminders stay with the occurrence or range they were set for. Canceling only the first day of a range removes that day, and the range change still applies to later occurrences.
 
 ### Tasks
 Tasks are the VTODOs in the same calendars, served at `GET`/`POST /calendar/tasks`, `POST /calendar/tasks/{path}/edit`, `/complete` and `/respond`, and `DELETE /calendar/tasks/{path}`. Without the caldav plugin there are no tasks.
