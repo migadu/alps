@@ -87,12 +87,15 @@ func othersMeetingSeries(cal *ical.Calendar, acct *schedulingAccount) *ical.Comp
 }
 
 // overrideAt distinguishes a detached occurrence from a later recurrence
-// whose displayed values come from the same range component.
+// whose displayed values come from the same range component. Like
+// eventOverrides, it names a day in an all-day series even when the
+// RECURRENCE-ID carries a time.
 func overrideAt(cal *ical.Calendar, item *ical.Component, key string) *ical.Prop {
 	id := item.Props.Get(ical.PropRecurrenceID)
-	if id != nil {
+	if master := itip.Master(cal); id != nil && master != nil {
 		when, isDate, err := itip.Time(cal, id)
-		if err == nil && occurrenceKey(when, isDate, floatingTime(id)) == key {
+		allDay := isDate || eventIsAllDay(&ical.Event{Component: master})
+		if err == nil && occurrenceKey(when, allDay, floatingTime(id)) == key {
 			return id
 		}
 	}
