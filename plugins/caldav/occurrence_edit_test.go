@@ -174,6 +174,80 @@ func assertRecurringMeetingEdit(t *testing.T, cal *ical.Calendar) {
 	assertMovedMeetingOccurrence(t, cal.Events()[2].Component)
 }
 
+// The organizer's app names one day of an all-day series with a Berlin time
+// in an update of that day, or of that day and the following ones. ALPS
+// applies it to the day it names, stores it as a date, the series' own form,
+// and keeps the attendee's answer and reminder.
+func TestApplyingAnAllDayOccurrenceUpdateNamedWithATime(t *testing.T) {
+	const item = `BEGIN:VEVENT
+UID:offsite
+DTSTAMP:20260901T000000Z
+SEQUENCE:1
+DTSTART;VALUE=DATE:20260916
+DTEND;VALUE=DATE:20260917
+ORGANIZER:mailto:grace@example.org
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:grace@example.org
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:ada@example.com
+SUMMARY:Offsite
+END:VEVENT
+`
+	const alarm = "BEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:Offsite\nTRIGGER:-PT15M\nEND:VALARM\n"
+	for name, test := range map[string]struct {
+		scope string
+		want  []string
+	}{
+		"that day": {"", []string{"2026-09-16 Offsite", "2026-09-23 Offsite in room 4", "2026-09-30 Offsite"}},
+		"that day and the following ones": {";RANGE=THISANDFUTURE",
+			[]string{"2026-09-16 Offsite", "2026-09-23 Offsite in room 4", "2026-09-30 Offsite in room 4"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			h.dav.returnWholeObjects = true
+			path := testCalendar + "offsite.ics"
+			series := strings.Replace(item, "SUMMARY:Offsite\n", "RRULE:FREQ=WEEKLY;COUNT=3\nSUMMARY:Offsite\n"+alarm, 1)
+			h.dav.save(path, parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+series+"END:VCALENDAR\n"))
+
+			update := strings.NewReplacer(
+				"DTSTAMP:20260901T000000Z\nSEQUENCE:1\nDTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917",
+				"DTSTAMP:20260914T000000Z\nSEQUENCE:2\nRECURRENCE-ID"+test.scope+";TZID=Europe/Berlin:20260923T000000\n"+
+					"DTSTART;VALUE=DATE:20260923\nDTEND;VALUE=DATE:20260924",
+				"ATTENDEE;PARTSTAT=ACCEPTED:mailto:ada@example.com", "ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:ada@example.com",
+				"SUMMARY:Offsite", "SUMMARY:Offsite in room 4").Replace(item)
+			uid := h.deliver("grace@example.org", "Offsite on the 23rd changed",
+				"BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:REQUEST\n"+update+"END:VCALENDAR\n")
+			if view := h.invitation(uid); view.State != invUpdate {
+				t.Fatalf("the update of the 23rd is %q", view.State)
+			}
+			h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+
+			r := h.do("GET", "/calendar/events?start=2026-09-14T00:00:00Z&end=2026-10-05T00:00:00Z&instances=1", nil)
+			h.expect(r, http.StatusOK)
+			var listed struct{ Events []EventData }
+			h.decode(r, &listed)
+			var got []string
+			for _, event := range listed.Events {
+				got = append(got, event.RecurrenceID+" "+event.Summary)
+			}
+			if strings.Join(got, "\n") != strings.Join(test.want, "\n") {
+				t.Fatalf("listed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(test.want, "\n"))
+			}
+			items := h.dav.get(t, path).Data.Events()
+			if len(items) != 2 {
+				t.Fatalf("stored %d components, want the series and the 23rd", len(items))
+			}
+			changed := items[1].Component
+			id := changed.Props.Get(ical.PropRecurrenceID)
+			if id == nil || id.Value != "20260923" || id.Params.Get(ical.ParamValue) != string(ical.ValueDate) ||
+				id.Params.Get(ical.ParamRange) != strings.TrimPrefix(test.scope, ";RANGE=") {
+				t.Fatalf("the 23rd is stored under %+v, want a date", id)
+			}
+			if itip.PartyOf(itip.Attendee(changed, "ada@example.com")).Status != itip.Accepted || len(changed.Children) != 1 {
+				t.Fatalf("the 23rd lost Ada's answer or reminder: %+v", changed)
+			}
+		})
+	}
+}
+
 func TestEventLinkOrganizerMeetingOccurrenceCanEdit(t *testing.T) {
 	h := newHarness(t)
 	h.dav.returnWholeObjects = true
