@@ -74,7 +74,8 @@ export class CalendarEventModal extends LitElement {
 
     @property({ type: Object }) event?: EventData;
     @property({ attribute: false }) proposedTimes?: EventTimes;
-    private proposedTimeFields?: string;
+    /** The time fields as the editor opened them; see formTimes. */
+    private openedTimeFields?: string;
     @property({ type: Boolean }) editingSeries = false;
     @property({ type: Boolean }) editingOccurrence = false;
     @property({ type: Boolean }) editingFollowing = false;
@@ -316,7 +317,9 @@ export class CalendarEventModal extends LitElement {
                     this.endDate = dates.end.slice(0, 10);
                     this.endTime = dates.end.slice(11, 16);
                 } else {
-                    const zone = this.proposedTimes ? this.displayZone : browserCalendarZone;
+                    // In the display zone, as the grid, the preview and the
+                    // new-event editor show times, and as formTimes reads them.
+                    const zone = this.displayZone;
                     const start = new Date(dates.start);
                     const end = new Date(dates.end);
                     this.startDate = localDateKey(zone.date(start));
@@ -364,7 +367,7 @@ export class CalendarEventModal extends LitElement {
                     this.endTime = clock(end);
                 }
             }
-            this.proposedTimeFields = this.proposedTimes ? this.timeFields() : undefined;
+            this.openedTimeFields = this.timeFields();
         } else if (this.open && !this.event && (changedProperties.has('calendars') || changedProperties.has('defaultEventCalendar'))) {
             if (!this.calendarChosen || !this.canSaveToCalendar) {
                 this.calendarChosen = false;
@@ -470,9 +473,11 @@ export class CalendarEventModal extends LitElement {
 
     /** The form's start and end, as the server takes them. */
     private formTimes(): { start: string; end: string } {
-        // The time controls display minutes. Keep the exact proposed
-        // duration and repeated-hour instance if the fields stay as shown.
-        if (this.proposedTimes && this.proposedTimeFields === this.timeFields()) {
+        // The time controls display minutes. Keep the exact proposed or
+        // stored times, duration and repeated-hour instance if the fields
+        // stay as shown.
+        const unchanged = this.openedTimeFields === this.timeFields();
+        if (this.proposedTimes && unchanged) {
             return { start: this.proposedTimes.start, end: this.proposedTimes.end };
         }
         if (this.isAllDay) {
@@ -487,17 +492,14 @@ export class CalendarEventModal extends LitElement {
                 end: this.event.end.slice(0, 16) === end ? this.event.end : `${end}:00`,
             };
         }
-        if (this.proposedTimes && this.displayZone.name) {
-            const inZone = (date: string, time: string) => {
-                const [hour, minute] = (time || '00:00').split(':').map(Number);
-                return this.displayZone.atTime(new Date(`${date}T00:00:00`), hour, minute).toISOString();
-            };
-            return { start: inZone(this.startDate, this.startTime), end: inZone(this.endDate, this.endTime) };
+        if (this.event && !this.proposedTimes && unchanged) {
+            return { start: new Date(this.event.start).toISOString(), end: new Date(this.event.end).toISOString() };
         }
-        return {
-            start: new Date(`${this.startDate}T${this.startTime || '00:00'}`).toISOString(),
-            end: new Date(`${this.endDate}T${this.endTime || '00:00'}`).toISOString(),
+        const inZone = (date: string, time: string) => {
+            const [hour, minute] = (time || '00:00').split(':').map(Number);
+            return this.displayZone.atTime(new Date(`${date}T00:00:00`), hour, minute).toISOString();
         };
+        return { start: inZone(this.startDate, this.startTime), end: inZone(this.endDate, this.endTime) };
     }
 
     /**
@@ -1042,7 +1044,7 @@ export class CalendarEventModal extends LitElement {
 
     private differences(conflict: ConflictReview) {
         return conflict.latest ? eventDifferences(conflict.draft, conflict.latest,
-            this.i18nStore?.getIntlLanguage?.(), this.i18nStore?.t('calendar.allDay')) : [];
+            this.i18nStore?.getIntlLanguage?.(), this.i18nStore?.t('calendar.allDay'), this.displayZone) : [];
     }
 
     private async saveResolution() {

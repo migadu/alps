@@ -1,3 +1,4 @@
+import { browserCalendarZone, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { addressOfPerson, isAllDayEvent, type EventData, type EventEditField, type EventInput, type EventResolution, type Reminder, type RepeatRule } from './calendar-service';
 
 export interface EventDifference {
@@ -7,13 +8,14 @@ export interface EventDifference {
     latest: string;
 }
 
-function daySpan(event: Pick<EventInput, 'start' | 'end' | 'allDay'>, locale?: string): string {
+/** The dates, and times in the display zone as the editor shows them. */
+function daySpan(event: Pick<EventInput, 'start' | 'end' | 'allDay'>, floating: boolean, zone: CalendarZone, locale?: string): string {
     const allDay = isAllDayEvent(event);
     const date = new Intl.DateTimeFormat(locale, allDay
         ? { dateStyle: 'medium', timeZone: 'UTC' }
-        : { dateStyle: 'medium', timeStyle: 'medium' });
-    const start = new Date(event.start);
-    const end = new Date(event.end);
+        : { dateStyle: 'medium', timeStyle: 'medium', timeZone: zone.name });
+    const start = allDay ? new Date(event.start) : zone.parseEventTime(event.start, floating);
+    const end = allDay ? new Date(event.end) : zone.parseEventTime(event.end, floating);
     if (allDay && end > start) end.setUTCDate(end.getUTCDate() - 1);
     const first = date.format(start);
     const last = date.format(end);
@@ -43,7 +45,8 @@ function formatReminders(reminders?: Reminder[]): string {
     return (reminders ?? []).map(r => `${r.amount} ${r.unit} (${r.when})`).join(', ');
 }
 
-export function eventDifferences(draft: EventInput, latest: EventData, locale?: string, allDayLabel?: string): EventDifference[] {
+export function eventDifferences(draft: EventInput, latest: EventData, locale?: string, allDayLabel?: string,
+    zone: CalendarZone = browserCalendarZone): EventDifference[] {
     const fields: EventDifference[] = [];
     const add = (key: EventEditField, label: string, left = '', right = '') => {
         if (left !== right) fields.push({ key, label, draft: left, latest: right });
@@ -53,7 +56,8 @@ export function eventDifferences(draft: EventInput, latest: EventData, locale?: 
     if (Date.parse(draft.start) !== Date.parse(latest.start) || Date.parse(draft.end) !== Date.parse(latest.end)
         || isAllDayEvent(draft) !== isAllDayEvent(latest)) {
         const describe = (event: typeof draft | typeof latest) => {
-            const span = daySpan(event, locale);
+            // An edit keeps an event floating or not; the draft does not say.
+            const span = daySpan(event, !!latest.floating, zone, locale);
             return isAllDayEvent(event) && allDayLabel ? `${allDayLabel} · ${span}` : span;
         };
         const local = describe(draft);
