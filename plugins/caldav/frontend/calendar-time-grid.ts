@@ -6,6 +6,7 @@ import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
 import { calendarRangeFilter, isAllDayEvent, textOnCalendarColor } from './calendar-service';
+import { pushHighlightStyles } from './calendar-push-highlight';
 import '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/alps-icon-btn';
 import './calendar-event-preview';
@@ -425,7 +426,7 @@ export class CalendarTimeGrid extends LitElement {
             border-radius: 50%;
             background-color: var(--error, #ef4444);
         }
-    `];
+    `, pushHighlightStyles];
 
     private getEventsForDate(date: Date, includeAllDay: boolean) {
         const overlaps = calendarRangeFilter(date, nextCalendarDay(date), this.displayZone);
@@ -572,6 +573,7 @@ export class CalendarTimeGrid extends LitElement {
                                                         class="event-chip ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"
                                                         draggable=${canDragEvent(e) ? 'true' : 'false'}
                                                         @dragstart=${(event: DragEvent) => startEventDrag(event, e)} @dragend=${stopEventDrag}
+                                                        ?data-push-updated=${e.pushUpdated}
                                                         style=${e.task ? `border-color: ${e.color}` : e.color ? `background-color: ${e.color}; color: ${textOnCalendarColor(e.color)}` : ''}
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                                         ${e.task ? renderIcon('checkCircle') : html`
@@ -638,6 +640,7 @@ export class CalendarTimeGrid extends LitElement {
                                                         draggable=${canDragEvent(e) ? 'true' : 'false'}
                                                         @dragstart=${(event: DragEvent) => startEventDrag(event, e, this.pointerMinutes(event))}
                                                         @dragend=${stopEventDrag}
+                                                        ?data-push-updated=${e.pushUpdated}
                                                         style="${e.color ? `background-color: ${e.color}; border-color: ${e.color}; color: ${textOnCalendarColor(e.color)};` : ''}"
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                                         <span class="time-event-title">

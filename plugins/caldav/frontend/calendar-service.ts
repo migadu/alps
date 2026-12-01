@@ -152,6 +152,8 @@ export interface EventData {
     canRespondOccurrence?: boolean;
     /** This series edit keeps its schedule and attendee list. */
     seriesDetailsOnly?: boolean;
+    /** Brief view emphasis after this event changes on a live refresh. */
+    pushUpdated?: boolean;
     /** The master read with this occurrence. The editor opens the series. */
     seriesMaster?: EventData;
     /** Editable display alarms and whether the event also holds another kind. */
@@ -220,7 +222,7 @@ export interface AvailabilityResult {
 }
 
 /** What the event editor sends. */
-export type EventInput = Omit<EventData, 'uid' | 'path' | 'canEditOccurrence' | 'canEditFollowing' | 'canMoveFollowing' | 'canCancelOccurrence' | 'canCancelFollowing' | 'canRespondOccurrence' | 'seriesDetailsOnly' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone' | 'canMove'> & {
+export type EventInput = Omit<EventData, 'uid' | 'path' | 'pushUpdated' | 'canEditOccurrence' | 'canEditFollowing' | 'canMoveFollowing' | 'canCancelOccurrence' | 'canCancelFollowing' | 'canRespondOccurrence' | 'seriesDetailsOnly' | 'utcRepeat' | 'seriesMaster' | 'eventUrl' | 'otherReminders' | 'repeat' | 'repeatZone' | 'canMove'> & {
     following?: boolean;
     replaceRepeat?: boolean;
     repeatDraft?: RepeatRule;

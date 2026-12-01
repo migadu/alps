@@ -1,5 +1,6 @@
 import { canDragEvent, movedEventTimes, stopEventDrag, type CalendarMove, type EventTimes, type RescheduleEvent } from './calendar-drag';
 import { CalendarPushController } from './calendar-push';
+import { changedPushEvents, pushEventKey } from './calendar-push-highlight';
 import { isCalDAVNotConfigured } from './dav-state';
 import { invitationService, pendingInvitationCount } from './invitation-service';
 import '../../../frontend/src/components/alps-banner';
@@ -173,7 +174,7 @@ type DeletableEvent = Pick<EventData, 'path' | 'readOnly' | 'etag' | 'task' | 's
 
 @customElement('calendar-page')
 export class CalendarPage extends LitElement {
-    private push = new CalendarPushController(this, () => void this.fetchData(), key => this.i18nStore?.t(key));
+    private push = new CalendarPushController(this, paths => void this.fetchData(paths), key => this.i18nStore?.t(key));
 
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
@@ -200,6 +201,9 @@ export class CalendarPage extends LitElement {
     private initialBrowserDate = false;
     @state() private invitationCount?: number;
     private invitationCountSeq = 0;
+    @state() private pushUpdatedEvents = new Set<string>();
+    private pushHighlightTimer?: ReturnType<typeof setTimeout>;
+    private loadedEventWindow?: string;
     @state() currentDate: Date = new Date();
     @state() viewMode: ViewMode = 'month';
     @state() loading = true;
@@ -854,6 +858,8 @@ export class CalendarPage extends LitElement {
         this.fetchSeq++;
         this.invitationCountSeq++;
         this.invitationCount = undefined;
+        this.loadedEventWindow = undefined;
+        this.clearPushHighlights();
     }
 
     private async refreshInvitationCount(useRecent = true) {
@@ -1047,7 +1053,7 @@ export class CalendarPage extends LitElement {
 
     @state() private notConfigured = false;
 
-    private async fetchData() {
+    private async fetchData(pushPaths?: ReadonlySet<string>) {
         // A page not on screen reads nothing. A save or delete that finishes
         // after the user has left still asks for a read, and that read's
         // failure was put over Mail or Settings. Coming back reads afresh
@@ -1115,6 +1121,7 @@ export class CalendarPage extends LitElement {
             const allDatesZone = this.searchScope === 'all'
                 ? this.displayZone.name ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
                 : undefined;
+            const eventWindow = JSON.stringify([this.viewMode, rangeStart, rangeEnd, this.searchQuery, this.searchScope, searchWindow, allDatesZone]);
             const evRes = await calendarService.fetchEvents(rangeStart, rangeEnd, this.searchQuery, { searchWindow, wallWindow, allDatesZone });
             if (seq !== this.fetchSeq) return;
             if ((evRes.failedCalendars ?? 0) > 0) this.reportFailure('calendar.someCalendarsFailed');
@@ -1123,7 +1130,7 @@ export class CalendarPage extends LitElement {
             // Every calendar listed, the task lists among them: a task's chip
             // is drawn in its list's colour.
             const colorOf = calendarColors(calRes.calendars);
-            this.events = [...(evRes.events ?? []), ...taskChips(tasks)].map(event => {
+            const events = [...(evRes.events ?? []), ...taskChips(tasks)].map(event => {
                 const seriesMaster = evRes.series?.[event.path];
                 const source = seriesMaster ?? event;
                 const version = source.etag?.replace(/^"|"$/g, '');
@@ -1135,6 +1142,13 @@ export class CalendarPage extends LitElement {
                         && eventMoveTargets(source, calRes.calendars).length > 0,
                 };
             });
+            if (this.loadedEventWindow !== eventWindow || evRes.failedCalendars) {
+                this.clearPushHighlights();
+            } else if (pushPaths) {
+                this.highlightPushChanges(events, pushPaths);
+            }
+            this.loadedEventWindow = evRes.failedCalendars ? undefined : eventWindow;
+            this.events = events;
 
             this.calendars = calRes.calendars.filter(holdsEvents).map((c: any) => ({
                 ...c,
@@ -1161,6 +1175,8 @@ export class CalendarPage extends LitElement {
                 if (seq === this.fetchSeq) {
                     this.notConfigured = true;
                     this.events = [];
+                    this.loadedEventWindow = undefined;
+                    this.clearPushHighlights();
                     this.calendars = [];
                     this.listedCalendarPaths = new Set();
                     this.calendarHomeQuota = undefined;
@@ -1174,6 +1190,20 @@ export class CalendarPage extends LitElement {
         } finally {
             if (seq === this.fetchSeq) this.loading = false;
         }
+    }
+
+    private highlightPushChanges(events: EventData[], pushPaths: ReadonlySet<string>): void {
+        const changed = changedPushEvents(this.events, events.filter(event => this.isShown(event)), pushPaths);
+        if (!changed.size) return;
+        this.pushUpdatedEvents = changed;
+        clearTimeout(this.pushHighlightTimer);
+        this.pushHighlightTimer = setTimeout(() => this.clearPushHighlights(), 1500);
+    }
+
+    private clearPushHighlights(): void {
+        clearTimeout(this.pushHighlightTimer);
+        this.pushHighlightTimer = undefined;
+        if (this.pushUpdatedEvents.size) this.pushUpdatedEvents = new Set();
     }
 
     private handleSpinIteration = () => {
@@ -2088,7 +2118,8 @@ export class CalendarPage extends LitElement {
         }
 
         const withinList = listRange && calendarRangeFilter(listRange.start, listRange.end, this.displayZone);
-        const visibleEvents = this.events.filter(e => this.isShown(e) && (!withinList || withinList(e)));
+        const visibleEvents = this.events.filter(e => this.isShown(e) && (!withinList || withinList(e)))
+            .map(event => this.pushUpdatedEvents.has(pushEventKey(event)) ? { ...event, pushUpdated: true } : event);
         const dateWindow = this.currentSearchWindow();
         const defaultEventCalendar = this.settingsStore?.getState()?.defaultEventCalendar ?? '';
         const defaultCalendarLabel = this.i18nStore?.t('calendar.defaultForNewEvents');
@@ -2459,7 +2490,7 @@ export class CalendarPage extends LitElement {
                 .scheduling=${this.scheduling}
                 @close=${this.closeTaskModal}
                 @saved=${() => { this.closeTaskModal(); void this.fetchData(); }}
-                @conflict=${this.fetchData}
+                @conflict=${() => void this.fetchData()}
                 @delete=${(e: CustomEvent) => {
                     this.closeTaskModal();
                     const task = e.detail.task as TaskData;
@@ -2482,7 +2513,7 @@ export class CalendarPage extends LitElement {
                 .scheduling=${this.scheduling}
                 @close=${this.handleModalClose}
                 @saved=${this.handleModalSaved}
-                @conflict=${this.fetchData}
+                @conflict=${() => void this.fetchData()}
             ></calendar-event-modal>
 
             ${this.eventToMove ? this.renderMoveDialog(this.eventToMove) : ''}
