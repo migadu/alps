@@ -290,6 +290,49 @@ describe('calendar kebab menu sections', () => {
     ]);
   });
 
+  it('keeps the focused Delete action when the sharing section appears', async () => {
+    type Sharing = Awaited<ReturnType<typeof calendarService.fetchCalendarSharing>>;
+    let resolveSharing!: (value: Sharing) => void;
+    const availability = new Promise<Sharing>(resolve => { resolveSharing = resolve; });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: [
+        { path: '/dav/default/', name: 'Default', description: '', color: '#2563eb' },
+        { path: '/dav/work/', name: 'Work', description: '', color: '#16a34a' },
+      ],
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(calendarService, 'fetchShareInvitations').mockResolvedValue([]);
+    vi.spyOn(calendarService, 'fetchCalendarSharing').mockReturnValue(availability);
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
+    await waitFor(() => el.calendars.length === 2, 'calendars to load');
+    await el.updateComplete;
+
+    const [, workRow] = Array.from(el.shadowRoot.querySelectorAll('.calendar-item:not(.tasks-toggle)')) as HTMLElement[];
+    const popup = workRow.querySelector('.calendar-actions alps-popup') as HTMLElement & { openState: boolean; updateComplete: Promise<unknown> };
+    const trigger = popup.querySelector('[slot="trigger"]')!.shadowRoot!.querySelector('button')!;
+    trigger.focus();
+    trigger.click();
+    await popup.updateComplete;
+    expect(popup.openState).toBe(true);
+    const remove = popup.querySelector<HTMLButtonElement>('.text-danger')!;
+    const items = Array.from(popup.querySelectorAll('button.dropdown-item:not([disabled])'));
+    let focused = trigger;
+    for (const _ of items.slice(0, items.indexOf(remove) + 1)) {
+      focused.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+      focused = el.shadowRoot.activeElement;
+    }
+    expect(el.shadowRoot.activeElement).toBe(remove);
+
+    resolveSharing({ available: true, sharees: [] });
+    await waitFor(() => Array.from(popup.querySelectorAll('button')).some(item => item.textContent?.includes('Share…')), 'sharing action to appear');
+    expect(el.shadowRoot.activeElement).toBe(remove);
+
+    remove.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, composed: true }));
+    expect(el.shadowRoot.activeElement?.textContent?.trim()).toBe('Share…');
+  });
+
   it('omits separators when a calendar menu only has a single section', async () => {
     vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
       calendars: [{ path: '/dav/readonly/', name: 'Holidays', description: '', color: '#d97706', readOnly: true }],
