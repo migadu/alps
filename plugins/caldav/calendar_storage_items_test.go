@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -201,5 +202,29 @@ func TestCalendarStorageSupportsDelegatedCalendar(t *testing.T) {
 	}
 	if reports.Load() != 1 {
 		t.Fatalf("delegated reports = %d, want 1", reports.Load())
+	}
+}
+
+func TestCalendarStorageWithoutACalendarScansOnlyTheUsersOwn(t *testing.T) {
+	var metadataReads, reports, writes atomic.Int64
+	h := startHarness(t, harnessOptions{wrap: delegationDAV(t, true, &metadataReads, &reports, &writes)})
+
+	res := h.do(http.MethodGet, "/calendar/storage/items", nil)
+	h.expect(res, http.StatusOK)
+	var got struct {
+		Items []struct{ Path string }
+	}
+	h.decode(res, &got)
+	for _, item := range got.Items {
+		if strings.HasPrefix(item.Path, readerHome) || strings.HasPrefix(item.Path, writerHome) {
+			t.Errorf("the listing of the user's own calendars includes delegated %s", item.Path)
+		}
+	}
+	// Delegated calendars are scanned one at a time, when the request names one.
+	if n := metadataReads.Load(); n != 0 {
+		t.Errorf("delegations looked up %d times, want none", n)
+	}
+	if n := reports.Load(); n != 0 {
+		t.Errorf("delegated calendars scanned %d times, want none", n)
 	}
 }

@@ -71,11 +71,20 @@ type calendarStorageResponse struct {
 func (p *plugin) largestCalendarItems(ctx *alps.Context) error {
 	request, cancel := context.WithTimeout(ctx.Request.Context(), calendarStorageTimeout)
 	defer cancel()
-	_, calendars, _, err := p.clientWithAccessibleCalendars(request, ctx.Session)
+	// Without a calendar, the listing covers the user's own calendars. A
+	// delegated calendar is scanned only when the request names it.
+	selected := ctx.QueryParam("calendar")
+	var calendars []caldav.Calendar
+	var err error
+	if selected == "" {
+		_, calendars, err = p.clientWithCalendars(request, ctx.Session)
+	} else {
+		_, calendars, _, err = p.clientWithAccessibleCalendars(request, ctx.Session)
+	}
 	if err != nil {
 		return err
 	}
-	if selected := ctx.QueryParam("calendar"); selected != "" {
+	if selected != "" {
 		cleaned, err := requireReadableCalendarPath(selected, calendars)
 		if err != nil {
 			return err

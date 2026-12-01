@@ -151,6 +151,28 @@ describe('CalDAV storage', () => {
     expect(dialog.shadowRoot.textContent).not.toContain('Calendar home');
   });
 
+  it('never shows one calendar\'s events under another calendar', async () => {
+    vi.spyOn(calendarService, 'fetchStorageItems').mockImplementation(async (_signal, path) => ({
+      items: [{ path: `${path}big.ics`, uid: 'big', summary: 'Big', calendar: '', bytes: 4096 }],
+      partial: false,
+    }));
+    const dialog = await mount<any>('calendar-storage-dialog', {
+      i18nStore: new I18nStore(),
+      calendar: { name: 'Work', description: '', path: '/calendar/work/' },
+    });
+    await waitFor(() => dialog.shadowRoot.querySelectorAll('ol li').length === 1, 'Work sizes to load');
+
+    const rendered: string[][] = [];
+    const render = dialog.render.bind(dialog);
+    vi.spyOn(dialog, 'render').mockImplementation(() => {
+      rendered.push((dialog.items?.items ?? []).map((item: { path: string }) => item.path));
+      return render();
+    });
+    dialog.calendar = { name: 'Personal', description: '', path: '/calendar/personal/' };
+    await waitFor(() => dialog.shadowRoot.querySelector('ol li a')?.getAttribute('href')?.includes('personal'), 'Personal sizes to load');
+    expect(rendered.flat().filter(path => !path.startsWith('/calendar/personal/'))).toEqual([]);
+  });
+
   it('reports partial or failed scans and aborts an in-flight read when closed', async () => {
     let signalSeen: AbortSignal | undefined;
     let rejectPending: (err: Error) => void = () => {};
