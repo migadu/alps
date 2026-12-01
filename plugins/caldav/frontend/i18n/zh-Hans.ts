@@ -33,6 +33,13 @@ export default {
         other: '已导入 {count} 项日程',
       },
     },
+      sharing: {
+        readWrite: '可以编辑',
+        refused: '日历服务器拒绝了此更改。',
+        unconfirmed: '无法确认更改。请重新打开此对话框查看。',
+        invalid: '无法送达邀请',
+        updated: '共享设置已更新。',
+      },
       someCalendarsFailed: "无法读取部分日历，这些日历的活动未显示。",
       readOnly: '只读',
       defaultForNewEvents: '新日程的默认日历',

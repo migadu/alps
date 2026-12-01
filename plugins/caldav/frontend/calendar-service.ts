@@ -38,6 +38,26 @@ export interface CalendarImportResult extends CalendarImportCounts {
     issues: Array<{ title: string; reason: 'invalid' | 'unsupported' | 'duplicate' | 'saveFailed' }>;
 }
 
+export type CalendarShareAccess = 'read' | 'read-write';
+
+export interface CalendarSharee {
+    href: string;
+    name?: string;
+    access: CalendarShareAccess;
+    status?: 'accepted' | 'declined' | 'pending' | 'invalid';
+}
+
+export interface CalendarSharing {
+    available: boolean;
+    sharees: CalendarSharee[];
+}
+
+export interface CalendarShareChange {
+    email?: string;
+    href?: string;
+    access: CalendarShareAccess | 'no-access';
+}
+
 export interface CalendarData {
     name: string;
     description: string;
@@ -374,6 +394,27 @@ class CalendarService {
         if (!response.ok) return [];
         const { people } = await response.json();
         return Array.isArray(people) ? people : [];
+    }
+
+    async fetchCalendarSharing(path: string): Promise<CalendarSharing> {
+        const response = await fetchWithTimeout(`/calendar/calendars/${encodePathParam(path)}/sharing`,
+            { cache: 'no-store' }, undefined, { background: true });
+        if (!response.ok) {
+            throw new HttpStatusError(response.status, 'Calendar sharing is unavailable');
+        }
+        return response.json();
+    }
+
+    async changeCalendarSharing(path: string, change: CalendarShareChange): Promise<CalendarSharing> {
+        const response = await fetchWithTimeout(`/calendar/calendars/${encodePathParam(path)}/sharing`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(change)
+        });
+        if (!response.ok) {
+            throw new HttpStatusError(response.status, 'Calendar sharing change failed');
+        }
+        return response.json();
     }
 
     async fetchCalendars(): Promise<CalendarListing> {

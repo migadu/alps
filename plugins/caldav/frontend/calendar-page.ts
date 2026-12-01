@@ -12,7 +12,7 @@ import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDis
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import { announceCalendarMailSubmission } from './invitation-service';
-import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarStorageResult, EventData } from './calendar-service';
+import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarSharee, CalendarStorageResult, EventData } from './calendar-service';
 import { eventLinkFrom, eventLinkHash, linkToEvent, type EventLink } from './event-links';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN, sidebarLayoutStyles } from '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar';
@@ -25,6 +25,7 @@ import '../../../frontend/src/components/alps-toolbar';
 import '../../../frontend/src/components/alps-create-button';
 import './calendar-event-modal';
 import './calendar-event-preview';
+import './calendar-share-dialog';
 import { renderImportCounts, renderImportProgress } from './calendar-import-modal';
 import '../../../frontend/src/components/alps-select';
 import './task-modal';
@@ -52,6 +53,7 @@ import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../fron
 import { isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
 
 type EditableCalendarProperty = 'description' | 'color';
+type CalendarSharingTarget = { calendar: CalendarData; sharees: CalendarSharee[] };
 const VIEW_MODES = [...CALENDAR_VIEW_CHOICES, 'agenda'] as const;
 type ViewMode = typeof VIEW_MODES[number];
 const AGENDA_DAYS = 7;
@@ -256,6 +258,9 @@ export class CalendarPage extends LitElement {
     /** Who tells guests about changes, as the calendar listing says: the server, or alps by email. */
     @state() private scheduling: 'server' | 'email' = 'email';
     @state() private activeKebabMenu: string | null = null;
+    @state() private sharingMenu?: CalendarSharingTarget;
+    @state() private sharingDialog?: CalendarSharingTarget;
+    private sharingProbe = 0;
     @state() private isSidebarDragging = false;
 
     static styles = [
@@ -776,6 +781,8 @@ export class CalendarPage extends LitElement {
         this.storageRead?.abort();
         this.storageRead = undefined;
         this.storageOpen = false;
+        this.sharingProbe++;
+        this.sharingMenu = undefined;
         window.removeEventListener('resize', this.handleResize);
         window.removeEventListener('hashchange', this.handleHashChange);
         document.removeEventListener('keydown', this.handleShortcut);
@@ -1859,6 +1866,35 @@ export class CalendarPage extends LitElement {
         return searchWindow(this.searchScope ?? defaultSearchDates());
     }
 
+    private async openCalendarActions(calendar: CalendarData) {
+        this.activeKebabMenu = calendar.path;
+        this.sharingMenu = undefined;
+        const probe = ++this.sharingProbe;
+        if (calendar.readOnly) return;
+        try {
+            const state = await calendarService.fetchCalendarSharing(calendar.path);
+            if (state.available && probe === this.sharingProbe) {
+                this.sharingMenu = { calendar, sharees: state.sharees };
+            }
+        } catch {
+            // A failed capability read leaves the sharing action out of the menu.
+        }
+    }
+
+    private closeCalendarActions(calendar: CalendarData) {
+        if (this.activeKebabMenu === calendar.path) {
+            this.activeKebabMenu = null;
+            this.sharingProbe++;
+            this.sharingMenu = undefined;
+        }
+    }
+
+    private openCalendarSharing(event: Event) {
+        const target = this.sharingMenu;
+        (event.currentTarget as HTMLElement).closest<AlpsPopup>('alps-popup')?.close();
+        this.sharingDialog = target;
+    }
+
     render() {
         const orderedCalendars = this.orderedCalendars;
         const choice = this.scopeChoice;
@@ -2018,8 +2054,8 @@ export class CalendarPage extends LitElement {
                                                 <alps-popup 
                                                     align="end" 
                                                     position="bottom"
-                                                    @popup-open=${() => { this.activeKebabMenu = c.path; }}
-                                                    @popup-close=${() => { if (this.activeKebabMenu === c.path) this.activeKebabMenu = null; }}
+                                                    @popup-open=${() => this.openCalendarActions(c)}
+                                                    @popup-close=${() => this.closeCalendarActions(c)}
                                                 >
                                                     <alps-icon-btn slot="trigger" class="kebab-btn" icon="dotsThreeCircleVertical" title=${this.i18nStore?.t('general.moreOptions')}></alps-icon-btn>
                                                     ${c.readOnly ? '' : html`
@@ -2097,6 +2133,11 @@ export class CalendarPage extends LitElement {
                                                             @click=${(event: MouseEvent) => this.toggleCalendarFreeBusy(event, c)}>
                                                             ${renderIcon(c.includeInFreeBusy ? 'check' : 'minus')}
                                                             <span class="item-text">${this.i18nStore?.t('calendar.includeInFreeBusy')}</span>
+                                                        </button>
+                                                    ` : ''}
+                                                    ${!c.readOnly && this.sharingMenu?.calendar.path === c.path ? html`
+                                                        <button type="button" class="dropdown-item" @click=${this.openCalendarSharing}>
+                                                            ${renderIcon('userPlus')} <span class="item-text">${this.i18nStore?.t('folderList.share')}</span>
                                                         </button>
                                                     ` : ''}
                                                 </alps-popup>
@@ -2357,6 +2398,12 @@ export class CalendarPage extends LitElement {
                     @close-import=${() => { this.importTarget = undefined; }}
                     @start-import=${this.startImport}
                 ></calendar-import-modal>
+            ` : ''}
+
+            ${this.sharingDialog ? html`
+                <calendar-share-dialog .calendar=${this.sharingDialog.calendar} .sharees=${this.sharingDialog.sharees}
+                    @close-calendar-sharing=${() => { this.sharingDialog = undefined; }}
+                ></calendar-share-dialog>
             ` : ''}
 
             ${this.promptOpen ? html`

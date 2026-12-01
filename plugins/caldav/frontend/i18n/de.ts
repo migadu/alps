@@ -34,6 +34,13 @@ export default {
         other: '{count} Einträge importiert',
       },
     },
+      sharing: {
+        readWrite: 'Kann bearbeiten',
+        refused: 'Der Kalenderserver hat die Änderung abgelehnt.',
+        unconfirmed: 'Die Änderung konnte nicht bestätigt werden. Öffne den Dialog erneut, um sie zu prüfen.',
+        invalid: 'Die Einladung konnte nicht zugestellt werden',
+        updated: 'Freigabe aktualisiert.',
+      },
       someCalendarsFailed: "Einige Kalender konnten nicht gelesen werden. Deren Termine fehlen.",
       readOnly: 'Schreibgeschützt',
       defaultForNewEvents: 'Standard für neue Termine',

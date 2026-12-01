@@ -35,6 +35,13 @@ export default {
         other: '{count} eventos importados',
       },
     },
+      sharing: {
+        readWrite: 'Puede editar',
+        refused: 'El servidor de calendarios rechazó el cambio.',
+        unconfirmed: 'No se pudo confirmar el cambio. Vuelve a abrir este cuadro de diálogo para comprobarlo.',
+        invalid: 'No se pudo entregar la invitación',
+        updated: 'Se actualizó el acceso.',
+      },
       someCalendarsFailed: "No se pudieron leer algunos calendarios. Faltan sus eventos.",
       readOnly: 'Solo lectura',
       defaultForNewEvents: 'Predeterminado para eventos nuevos',

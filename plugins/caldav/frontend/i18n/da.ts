@@ -34,6 +34,13 @@ export default {
         other: '{count} begivenheder importeret',
       },
     },
+      sharing: {
+        readWrite: 'Kan redigere',
+        refused: 'Kalenderserveren afviste ændringen.',
+        unconfirmed: 'Ændringen kunne ikke bekræftes. Åbn dialogen igen for at kontrollere.',
+        invalid: 'Invitationen kunne ikke leveres',
+        updated: 'Delingen er opdateret.',
+      },
       someCalendarsFailed: "Nogle kalendere kunne ikke læses. Deres begivenheder mangler.",
       readOnly: 'Skrivebeskyttet',
       defaultForNewEvents: 'Standard for nye begivenheder',

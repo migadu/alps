@@ -736,6 +736,8 @@ func (p *plugin) deleteCalendarResource(ctx *alps.Context, href, etag string, he
 func registerRoutes(p *plugin) {
 	p.addRoute(http.MethodGet, "/calendar/calendars/{path}/export", p.exportCalendar)
 	p.addRoute(http.MethodPost, "/calendar/calendars/{path}/import", p.importCalendar)
+	p.addRoute(http.MethodGet, "/calendar/calendars/{path}/sharing", p.calendarSharing)
+	p.addRoute(http.MethodPut, "/calendar/calendars/{path}/sharing", p.calendarSharing)
 	p.addRoute(http.MethodGet, "/calendar/linked-event", p.linkedEvent)
 	p.addRoute(http.MethodGet, "/calendar/storage/items", p.largestCalendarItems)
 	p.addRoute(http.MethodPost, "/calendar/availability", p.guestAvailability)

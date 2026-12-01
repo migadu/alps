@@ -33,6 +33,13 @@ export default {
         other: '已匯入 {count} 項活動',
       },
     },
+      sharing: {
+        readWrite: '可以編輯',
+        refused: '行事曆伺服器拒絕了這項變更。',
+        unconfirmed: '無法確認變更。請重新開啟此對話框查看。',
+        invalid: '無法送達邀請',
+        updated: '共享設定已更新。',
+      },
       someCalendarsFailed: "無法讀取部分行事曆，這些行事曆的活動未顯示。",
       readOnly: '唯讀',
       defaultForNewEvents: '新行程的預設日曆',

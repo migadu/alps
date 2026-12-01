@@ -34,6 +34,13 @@ export default {
         other: '{count} events imported',
       },
     },
+      sharing: {
+        readWrite: 'Can edit',
+        refused: 'The calendar server refused this change.',
+        unconfirmed: 'Could not confirm the change. Reopen this dialog to check.',
+        invalid: 'Invitation could not be delivered',
+        updated: 'Sharing updated.',
+      },
       someCalendarsFailed: "Some calendars could not be read. Events from those calendars are missing.",
       readOnly: 'Read-only',
       defaultForNewEvents: 'Default for new events',

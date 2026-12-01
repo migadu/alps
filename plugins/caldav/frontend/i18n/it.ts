@@ -35,6 +35,13 @@ export default {
         other: '{count} eventi importati',
       },
     },
+      sharing: {
+        readWrite: 'Può modificare',
+        refused: 'Il server del calendario ha rifiutato la modifica.',
+        unconfirmed: 'Impossibile confermare la modifica. Riapri questa finestra per verificare.',
+        invalid: 'Impossibile recapitare l’invito',
+        updated: 'Condivisione aggiornata.',
+      },
       someCalendarsFailed: "Impossibile leggere alcuni calendari. I loro eventi non sono visualizzati.",
       readOnly: 'Sola lettura',
       defaultForNewEvents: 'Predefinito per i nuovi eventi',

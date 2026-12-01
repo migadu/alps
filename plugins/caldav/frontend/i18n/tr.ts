@@ -34,6 +34,13 @@ export default {
         other: '{count} etkinlik içe aktarıldı',
       },
     },
+      sharing: {
+        readWrite: 'Düzenleyebilir',
+        refused: 'Takvim sunucusu bu değişikliği reddetti.',
+        unconfirmed: 'Değişiklik doğrulanamadı. Kontrol etmek için bu pencereyi yeniden açın.',
+        invalid: 'Davet teslim edilemedi',
+        updated: 'Paylaşım güncellendi.',
+      },
       someCalendarsFailed: "Bazı takvimler okunamadı. Bu takvimlerin etkinlikleri eksik.",
       readOnly: 'Salt okunur',
       defaultForNewEvents: 'Yeni etkinlikler için varsayılan',

@@ -33,6 +33,13 @@ export default {
         other: '{count} 件の予定をインポートしました',
       },
     },
+      sharing: {
+        readWrite: '編集可能',
+        refused: 'カレンダーサーバーがこの変更を拒否しました。',
+        unconfirmed: '変更を確認できませんでした。このダイアログを開き直して確認してください。',
+        invalid: '招待を配信できませんでした',
+        updated: '共有設定を更新しました。',
+      },
       someCalendarsFailed: "一部のカレンダーを読み取れませんでした。それらの予定は表示されていません。",
       readOnly: '読み取り専用',
       defaultForNewEvents: '新しい予定の既定のカレンダー',

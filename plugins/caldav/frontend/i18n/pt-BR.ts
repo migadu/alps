@@ -35,6 +35,13 @@ export default {
         other: '{count} eventos importados',
       },
     },
+      sharing: {
+        readWrite: 'Pode editar',
+        refused: 'O servidor de calendário recusou esta alteração.',
+        unconfirmed: 'Não foi possível confirmar a alteração. Reabra esta janela para verificar.',
+        invalid: 'Não foi possível entregar o convite',
+        updated: 'Compartilhamento atualizado.',
+      },
       someCalendarsFailed: "Não foi possível ler alguns calendários. Os eventos deles não são exibidos.",
       readOnly: 'Somente leitura',
       defaultForNewEvents: 'Padrão para novos eventos',

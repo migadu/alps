@@ -33,6 +33,13 @@ export default {
         other: '일정 {count}개를 가져왔습니다',
       },
     },
+      sharing: {
+        readWrite: '편집 가능',
+        refused: '캘린더 서버가 이 변경을 거부했습니다.',
+        unconfirmed: '변경을 확인할 수 없습니다. 이 대화 상자를 다시 열어 확인하세요.',
+        invalid: '초대장을 전달할 수 없었습니다',
+        updated: '공유 설정을 업데이트했습니다.',
+      },
       someCalendarsFailed: "일부 캘린더를 읽지 못했습니다. 해당 일정이 표시되지 않습니다.",
       readOnly: '읽기 전용',
       defaultForNewEvents: '새 일정의 기본 캘린더',

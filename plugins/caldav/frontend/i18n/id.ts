@@ -33,6 +33,13 @@ export default {
         other: '{count} acara diimpor',
       },
     },
+      sharing: {
+        readWrite: 'Dapat mengedit',
+        refused: 'Server kalender menolak perubahan ini.',
+        unconfirmed: 'Perubahan tidak dapat dikonfirmasi. Buka kembali dialog ini untuk memeriksa.',
+        invalid: 'Undangan tidak dapat dikirimkan',
+        updated: 'Setelan berbagi diperbarui.',
+      },
       someCalendarsFailed: "Beberapa kalender tidak dapat dibaca. Acaranya tidak ditampilkan.",
       readOnly: 'Hanya baca',
       defaultForNewEvents: 'Kalender bawaan untuk acara baru',
