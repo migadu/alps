@@ -64,6 +64,21 @@ func TestCalendarFreeBusyReportsSupportedStateAndKeepsOtherProperties(t *testing
 	}
 }
 
+// A CalDAV server that turns the account's DAV credentials down for the
+// free/busy setting refuses the change. The answer is never a 401, which
+// tells the browser that its ALPS session has ended and signs the user out.
+func TestCalendarFreeBusyRefusedCredentialsAreARefusal(t *testing.T) {
+	for _, code := range []int{http.StatusUnauthorized, http.StatusProxyAuthRequired} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			h := startHarness(t, harnessOptions{wrap: func(next http.Handler) http.Handler {
+				return refuseMethod("PROPPATCH", code, freeBusyDAV(t, "")(next))
+			}})
+			route := "/calendar/calendars/" + pathParam(testCalendar) + "/free-busy"
+			h.expect(h.do("PUT", route, map[string]bool{"includeInFreeBusy": false}), http.StatusForbidden)
+		})
+	}
+}
+
 func freeBusyDAV(t *testing.T, protected string) func(http.Handler) http.Handler {
 	t.Helper()
 	var lock sync.Mutex
