@@ -247,6 +247,9 @@ type sieveAccount struct {
 	checkedScript     string
 	uploaded          int
 	legacy            bool
+	capabilities      []string // more lines for the greeting, as they go on the wire
+	sessions          int      // connections the server has had
+	logouts           int      // LOGOUT commands it has had
 	validationLiteral bool
 	validationCode    string
 	missingResponse   string
@@ -315,10 +318,16 @@ func (a *sieveAccount) listen(t *testing.T) string {
 
 func (a *sieveAccount) serve(conn net.Conn) {
 	defer conn.Close()
+	a.mu.Lock()
+	a.sessions++
+	a.mu.Unlock()
 	r, w := bufio.NewReader(conn), bufio.NewWriter(conn)
 	fmt.Fprint(w, "\"IMPLEMENTATION\" \"fake\"\r\n\"SASL\" \"PLAIN\"\r\n\"SIEVE\" \"fileinto include\"\r\n")
 	if !a.legacy {
 		fmt.Fprint(w, "\"VERSION\" \"1.0\"\r\n")
+	}
+	for _, capability := range a.capabilities {
+		fmt.Fprint(w, capability+"\r\n")
 	}
 	fmt.Fprint(w, "OK \"ready\"\r\n")
 	w.Flush()
@@ -395,6 +404,7 @@ func (a *sieveAccount) serve(conn net.Conn) {
 				fmt.Fprint(w, "NO (NONEXISTENT) \"no such script\"\r\n")
 			}
 		case "LOGOUT":
+			a.logouts++
 			fmt.Fprint(w, "OK\r\n")
 			w.Flush()
 			a.mu.Unlock()
