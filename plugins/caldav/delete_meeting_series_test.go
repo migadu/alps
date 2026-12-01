@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/emersion/go-ical"
+	"github.com/migadu/alps/internal/davsave"
 	"github.com/migadu/alps/internal/itip"
 )
 
@@ -126,6 +127,52 @@ func TestDeletingAMeetingSeriesTellsGuestsOfSingleOccurrences(t *testing.T) {
 	}
 	if status != "CANCELLED" || itip.Sequence(item) <= 4 || itip.Attendee(item, "charles@example.org") == nil {
 		t.Errorf("Charles's cancellation: status %q, sequence %d, lists him %v", status, itip.Sequence(item), itip.Attendee(item, "charles@example.org") != nil)
+	}
+}
+
+func TestDeletingAMeetingSeriesRefusesConcurrentOrganizerUpdate(t *testing.T) {
+	mails, smtpURL := startMailRecorder(t)
+	path := testCalendar + "planning.ics"
+	meeting := parseICS(t, meetingWithOccurrenceGuests)
+	updated := itip.Clone(meeting)
+	master := itip.Master(updated)
+	itip.SetSequence(master, 8)
+	guest := ical.NewProp(ical.PropAttendee)
+	guest.Value = "mailto:new-guest@example.org"
+	master.Props.Add(guest)
+
+	var h *harness
+	var originalVersion string
+	h = startHarness(t, harnessOptions{smtp: smtpURL, wrap: func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodDelete && r.URL.Path == path {
+				// A different client saves after ALPS reads the meeting and
+				// before the DAV server checks the DELETE's precondition.
+				version := h.dav.save(path, updated)
+				if match := r.Header.Get("If-Match"); match != "" {
+					if !davsave.Same(match, originalVersion) {
+						t.Errorf("DELETE guarded version %q, want the inspected %q", match, originalVersion)
+					}
+					if !davsave.Same(match, version) {
+						w.WriteHeader(http.StatusPreconditionFailed)
+						return
+					}
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}})
+	originalVersion = h.dav.save(path, meeting)
+	response := h.do(http.MethodDelete, "/calendar/events/"+pathParam(path)+"?notify=1", nil)
+	if response.status != http.StatusPreconditionFailed {
+		t.Errorf("DELETE status %d, want 412: %s", response.status, response.body)
+	}
+	if sent := mails.messages(); len(sent) != 0 {
+		t.Errorf("sent %d cancellations from a stale version", len(sent))
+	}
+	stored := itip.Master(h.dav.get(t, path).Data)
+	if itip.Sequence(stored) != 8 || itip.Attendee(stored, "new-guest@example.org") == nil {
+		t.Error("concurrent meeting version and new guest were not preserved")
 	}
 }
 
