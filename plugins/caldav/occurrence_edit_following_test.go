@@ -213,7 +213,7 @@ END:VCALENDAR
 	var anchor struct{ Event map[string]any }
 	h.decode(r, &anchor)
 	if anchor.Event["canEditOccurrence"] == true || anchor.Event["canEditFollowing"] != true ||
-		anchor.Event["canCancelOccurrence"] == true || anchor.Event["canCancelFollowing"] == true {
+		anchor.Event["canCancelOccurrence"] == true || anchor.Event["canCancelFollowing"] != true {
 		t.Fatalf("meeting range anchor link permissions = %+v", anchor.Event)
 	}
 	later := h.do(http.MethodGet, linkedEventPath(path, "meeting-range", "2026-11-01T07:00:00Z"), nil)
@@ -221,7 +221,7 @@ END:VCALENDAR
 	var shifted struct{ Event map[string]any }
 	h.decode(later, &shifted)
 	if shifted.Event["canEditOccurrence"] != true || shifted.Event["canEditFollowing"] != true ||
-		shifted.Event["canCancelOccurrence"] != true || shifted.Event["canCancelFollowing"] == true {
+		shifted.Event["canCancelOccurrence"] != true || shifted.Event["canCancelFollowing"] != true {
 		t.Fatalf("meeting shifted occurrence link permissions = %+v", shifted.Event)
 	}
 }

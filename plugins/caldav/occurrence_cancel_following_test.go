@@ -158,6 +158,141 @@ func TestOrganizerCancelsFollowingOfAnOpenMeeting(t *testing.T) {
 	}
 }
 
+func TestOrganizerCancelsFollowingAfterMovingMeetings(t *testing.T) {
+	previousClock := clock
+	clock = func() time.Time { return time.Date(2026, time.October, 1, 0, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { clock = previousClock })
+	for _, cutoff := range []struct {
+		name, id, start, until string
+		remaining              int
+	}{
+		{"before the range", "2026-10-18T07:00:00Z", "20261018T070000Z", "", 0},
+		{"at the range", "2026-10-25T07:00:00Z", "20261025T090000Z", "FREQ=WEEKLY;UNTIL=20261025T065959Z", 1},
+		{"on a detached slot", "2026-11-01T07:00:00Z", "20261101T110000Z", "FREQ=WEEKLY;UNTIL=20261101T065959Z", 2},
+		{"inside the range", "2026-11-08T07:00:00Z", "20261108T090000Z", "FREQ=WEEKLY;UNTIL=20261108T065959Z", 3},
+	} {
+		t.Run(cutoff.name, func(t *testing.T) {
+			mails, smtpURL := startMailRecorder(t)
+			h := startHarness(t, harnessOptions{smtp: smtpURL})
+			h.dav.returnWholeObjects = true
+			path := testCalendar + "moved-meeting-tail.ics"
+			cal := parseICS(t, strings.Replace(meetingToEdit, ";COUNT=4", "", 1))
+			// This guest attends only a later original slot, moved into
+			// October. That slot is in the tail regardless of its new time.
+			moved := itip.CloneComponent(cal.Events()[1].Component)
+			moved.Props.Get(ical.PropRecurrenceID).Value = "20261115T070000Z"
+			moved.Props.Get(ical.PropDateTimeStart).Value = "20261024T130000Z"
+			moved.Props.Get(ical.PropDateTimeEnd).Value = "20261024T140000Z"
+			itip.SetSequence(moved, 8)
+			moved.Props.Del(ical.PropAttendee)
+			moved.Props.SetText(ical.PropAttendee, "mailto:sam@example.org")
+			cal.Children = append(cal.Children, moved)
+			if cutoff.name == "on a detached slot" {
+				// Grace attends both the selected exception and the range
+				// after it. Her cancellation can cover both from this ID.
+				cal.Events()[1].Props.Add(itip.Attendee(itip.Master(cal), "grace@example.org"))
+			}
+			version := h.dav.save(path, cal)
+			endpoint := "/calendar/events/" + pathParam(path)
+			h.expect(h.do(http.MethodPost, endpoint+"/edit", map[string]any{
+				"etag": version, "recurrenceId": "2026-10-25T07:00:00Z", "following": true,
+				"summary": "Revised weekly meeting", "start": "2026-10-25T09:00:00Z", "end": "2026-10-25T10:00:00Z",
+				"notify": false,
+			}), http.StatusOK)
+			before := h.dav.get(t, path)
+			query := url.Values{"etag": {before.ETag}, "recurrenceId": {cutoff.id}, "following": {"1"}}
+			h.dav.beforePut = func() { h.dav.save(path, before.Data) }
+			h.expect(h.do(http.MethodDelete, endpoint+"?"+query.Encode(), nil), http.StatusPreconditionFailed)
+			h.dav.beforePut = nil
+			if len(mails.messages()) != 0 {
+				t.Fatal("an update that won the CalDAV race was followed by a cancellation email")
+			}
+			h.dav.ifMatch = nil
+			query.Set("etag", h.dav.get(t, path).ETag)
+			h.expect(h.do(http.MethodDelete, endpoint+"?"+query.Encode(), nil), http.StatusOK)
+			if got := h.dav.ifMatch; len(got) != 1 || got[0] != `"`+query.Get("etag")+`"` {
+				t.Fatalf("wrong conditional write: %v", got)
+			}
+
+			stored := h.dav.get(t, path).Data
+			master := itip.Master(stored)
+			if valueIn(master, ical.PropRecurrenceRule) != cutoff.until || itip.Sequence(master) != 9 ||
+				valueIn(master, ical.PropDateTimeStart) != "20261018T070000Z" ||
+				itip.PartyOf(itip.Attendee(master, "grace@example.org")).Status != itip.Accepted {
+				t.Fatalf("wrong series after cancellation: %+v", master.Props)
+			}
+			r := h.do(http.MethodGet, "/calendar/events?start=2026-10-17T00:00:00Z&end=2026-12-15T00:00:00Z&instances=1", nil)
+			h.expect(r, http.StatusOK)
+			var listed struct{ Events []EventData }
+			h.decode(r, &listed)
+			if len(listed.Events) != cutoff.remaining {
+				t.Fatalf("wrong occurrences after cancellation: %+v", listed.Events)
+			}
+			if cutoff.remaining == 3 {
+				if !listed.Events[1].CanCancelFollowing || listed.Events[1].Start != "2026-10-25T09:00:00Z" ||
+					listed.Events[2].Summary != "Detached sibling" || len(stored.Events()) != 3 {
+					t.Fatalf("earlier range or detached occurrence changed: %+v", listed.Events)
+				}
+			}
+
+			expected := map[string]string{"grace@example.org": cutoff.start, "sam@example.org": "20261024T130000Z"}
+			if cutoff.remaining != 3 {
+				expected["charles@example.org"] = "20261101T110000Z"
+			}
+			for _, mail := range mails.messages() {
+				recipient := recipients(mail)
+				method, message, _ := calendarPart(t, mail)
+				item := itip.Master(message)
+				id := item.Props.Get(ical.PropRecurrenceID)
+				date, err := time.Parse(time.RFC3339, cutoff.id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				wantedID, wantedRange := date.Format("20060102T150405Z"), thisAndFuture
+				switch recipient {
+				case "charles@example.org":
+					wantedID, wantedRange = "20261101T070000Z", ""
+				case "sam@example.org":
+					wantedID, wantedRange = "20261115T070000Z", ""
+				}
+				if method != "CANCEL" || len(message.Events()) != 1 || id == nil ||
+					id.Value != wantedID || id.Params.Get(ical.ParamRange) != wantedRange ||
+					valueIn(item, ical.PropDateTimeStart) != expected[recipient] || itip.Sequence(item) != 9 {
+					t.Fatalf("wrong cancellation sent to %s: %s %+v", recipient, method, item.Props)
+				}
+				delete(expected, recipient)
+			}
+			if len(expected) != 0 {
+				t.Fatalf("missing cancellations for %v", expected)
+			}
+		})
+	}
+}
+
+func TestOrganizerCancelsAnAdditionalDateAfterTheFiniteRange(t *testing.T) {
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "finite-meeting-tail.ics"
+	cal := parseICS(t, strings.Replace(meetingToEdit, "COUNT=4", "COUNT=3\nRDATE:20261122T070000Z", 1))
+	version := h.dav.save(path, cal)
+	endpoint := "/calendar/events/" + pathParam(path)
+	h.expect(h.do(http.MethodPost, endpoint+"/edit", map[string]any{
+		"etag": version, "recurrenceId": "2026-10-25T07:00:00Z", "following": true, "notify": false,
+		"summary": "Revised weekly meeting", "start": "2026-10-25T09:00:00Z", "end": "2026-10-25T10:00:00Z",
+	}), http.StatusOK)
+	query := url.Values{"etag": {h.dav.get(t, path).ETag}, "recurrenceId": {"2026-11-22T07:00:00Z"}, "following": {"1"}, "notify": {"0"}}
+	h.expect(h.do(http.MethodDelete, endpoint+"?"+query.Encode(), nil), http.StatusOK)
+
+	r := h.do(http.MethodGet, "/calendar/events?start=2026-10-17T00:00:00Z&end=2026-12-15T00:00:00Z&instances=1", nil)
+	h.expect(r, http.StatusOK)
+	var listed struct{ Events []EventData }
+	h.decode(r, &listed)
+	if len(listed.Events) != 3 || listed.Events[1].Start != "2026-10-25T09:00:00Z" ||
+		listed.Events[2].RecurrenceID != "2026-11-01T07:00:00Z" {
+		t.Fatalf("cancelling the later date changed the original recurrence: %+v", listed.Events)
+	}
+}
+
 func TestApplyingARangeCancellationKeepsEarlierAndNewerOccurrences(t *testing.T) {
 	previousClock := clock
 	clock = func() time.Time { return time.Date(2026, time.October, 1, 0, 0, 0, 0, time.UTC) }

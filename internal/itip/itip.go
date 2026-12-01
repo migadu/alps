@@ -12,6 +12,7 @@ package itip
 import (
 	"errors"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -514,7 +515,8 @@ func Cancel(cal *ical.Calendar, attendees []string, now time.Time) *ical.Calenda
 // Update returns the copy an organizer's newer REQUEST makes of the one
 // stored: the request itself, keeping from the stored copy what is the
 // attendee's own. That is their answer, unless the item has been moved in time
-// since they gave it, and the alarms they set.
+// since they gave it, and the alarms they set. An unchanged recurrence also
+// keeps newer range revisions delivered separately.
 func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	updated := Stored(request)
 	previous := map[string]*ical.Component{}
@@ -539,7 +541,87 @@ func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 			}
 		}
 	}
+	preserveRangeRevisions(stored, updated)
 	return updated
+}
+
+func rangeID(item *ical.Component) *ical.Prop {
+	id := item.Props.Get(ical.PropRecurrenceID)
+	if item.Name == ical.CompEvent && id != nil && strings.EqualFold(id.Params.Get(ical.ParamRange), "THISANDFUTURE") {
+		return id
+	}
+	return nil
+}
+
+func preserveRangeRevisions(stored, updated *ical.Calendar) {
+	before, after := Master(stored), Master(updated)
+	if before == nil || after == nil || before.Name != ical.CompEvent || after.Name != ical.CompEvent ||
+		before.Props.Get(ical.PropRecurrenceID) != nil || after.Props.Get(ical.PropRecurrenceID) != nil ||
+		UID(before) != UID(after) || Rescheduled(before, after) {
+		return
+	}
+	incoming := make(map[string]*ical.Component)
+	hasRange := false
+	for _, item := range Items(updated) {
+		if item.Name == ical.CompEvent && UID(item) == UID(after) && item.Props.Get(ical.PropRecurrenceID) != nil {
+			incoming[recurrenceKey(updated, item)] = item
+			hasRange = hasRange || rangeID(item) != nil
+		}
+	}
+	if !hasRange {
+		return
+	}
+
+	masterStamp, masterStampErr := stamp(after)
+	var keep []*ical.Component
+	remove := make(map[*ical.Component]bool)
+	for _, item := range Items(stored) {
+		id := rangeID(item)
+		if id == nil || UID(item) != UID(before) {
+			continue
+		}
+		if replacement := incoming[recurrenceKey(stored, item)]; replacement != nil {
+			if !Newer(item, replacement) {
+				continue
+			}
+			remove[replacement] = true
+		} else {
+			// An omitted range may have arrived after the master was sent.
+			// Its sequence is independent of the master's sequence.
+			rangeStamp, err := stamp(item)
+			if err != nil || masterStampErr != nil || !rangeStamp.After(masterStamp) {
+				continue
+			}
+		}
+		keep = append(keep, item)
+		if status, _ := item.Props.Text(ical.PropStatus); strings.EqualFold(status, "CANCELLED") {
+			cutoff, isDate, err := Time(stored, id)
+			if err != nil {
+				continue
+			}
+			for _, replacement := range incoming {
+				original, date, err := Time(updated, replacement.Props.Get(ical.PropRecurrenceID))
+				if err == nil && date == isDate && !original.Before(cutoff) && !Newer(replacement, item) {
+					remove[replacement] = true
+				}
+			}
+		}
+	}
+	updated.Children = slices.DeleteFunc(updated.Children, func(item *ical.Component) bool { return remove[item] })
+	for _, item := range keep {
+		updated.Children = append(updated.Children, CloneComponent(item))
+		for _, name := range []string{ical.PropRecurrenceID, ical.PropDateTimeStart, ical.PropDateTimeEnd} {
+			prop := item.Props.Get(name)
+			if prop == nil {
+				continue
+			}
+			if tzid := prop.Params.Get(ical.ParamTimezoneID); tzid != "" && calendarZone(updated, tzid) == nil {
+				if zone := calendarZone(stored, tzid); zone != nil {
+					updated.Children = append(updated.Children, CloneComponent(zone))
+				}
+			}
+		}
+	}
 }
 
 func hasAlarm(comp *ical.Component) bool {
@@ -568,7 +650,7 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 		if rid == nil {
 			return true
 		}
-		if item.Name == ical.CompEvent && strings.EqualFold(rid.Params.Get(ical.ParamRange), "THISANDFUTURE") {
+		if rangeID(item) != nil {
 			applyRangeCancel(stored, cancel, item, rid)
 			continue
 		}

@@ -62,23 +62,22 @@ func occurrenceCancellation(cal *ical.Calendar, master *ical.Component, selected
 	return []letter{{to: guests, cal: cancel}}, itip.Organizer(item).Address, nil
 }
 
-// futureSlotsForPastRanges finds the first original slot still to come for
-// each range whose anchor ended. That slot starts the cancellation, leaving
-// history alone. A later range, an exclusion, or a detached event can take
-// a slot away from the range it would otherwise come from.
-func futureSlotsForPastRanges(ctx context.Context, cal *ical.Calendar, master *ical.Component, at time.Time) map[*ical.Component]eventOccurrence {
+// firstLiveRangeSlots finds the first affected slot still to come for each
+// range and for the master before the first range. An exclusion or detached
+// event can take a slot away from the range it would otherwise come from.
+func firstLiveRangeSlots(ctx context.Context, cal *ical.Calendar, master *ical.Component, cutoff, at time.Time) (map[*ical.Component]eventOccurrence, error) {
 	if master.Name != ical.CompEvent || master.Props.Get(ical.PropRecurrenceID) != nil || !hasNativeRange(cal) {
-		return nil
+		return nil, nil
 	}
 	start, end, _, ok := itemTimes(cal, master)
 	if !ok {
-		return nil
+		return nil, errOccurrenceUnsupported
 	}
 	allDay := eventIsAllDay(&ical.Event{Component: master})
 	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
 	overrides, err := eventOverrides(cal, allDay)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var ranges []eventOverride
 	excluded := make(map[string]bool, len(overrides))
@@ -89,24 +88,43 @@ func futureSlotsForPastRanges(ctx context.Context, cal *ical.Calendar, master *i
 		}
 	}
 
-	lastDate := time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
-	firstSlot, lastSlot := lastDate, time.Time{}
+	firstSlot, lastSlot := lastRecurrenceDate, time.Time{}
 	pending := make(map[*ical.Component]bool)
-	for i, r := range ranges {
-		if r.cancelled || r.end.After(at) {
-			continue
+	future := make(map[*ical.Component]eventOccurrence)
+	firstRange := 0
+	includeMaster := !cutoff.IsZero() && (len(ranges) == 0 || cutoff.Before(ranges[0].slot))
+	if includeMaster {
+		firstRange = -1
+	}
+	for i := firstRange; i < len(ranges); i++ {
+		item, slot, effectiveEnd := master, start, end
+		if i >= 0 {
+			r := ranges[i]
+			if r.cancelled {
+				continue
+			}
+			if !r.slot.Before(cutoff) && r.end.After(at) {
+				future[r.item] = r.eventOccurrence
+				continue
+			}
+			item, slot, effectiveEnd = r.item, r.slot, r.end
 		}
-		// Convert the current time to the original slot scale using the
-		// interval from the anchor's recurrence ID to its effective end.
-		from := at.Add(-r.end.Sub(r.slot))
-		until := lastDate
+		// Compare the effective end to now on the original slot's scale.
+		from := at.Add(-effectiveEnd.Sub(slot))
+		if cutoff.After(from) {
+			from = cutoff
+		}
+		if slot.After(from) {
+			from = slot
+		}
+		until := lastRecurrenceDate
 		if i+1 < len(ranges) {
 			until = ranges[i+1].slot
 		}
 		if !until.After(from) {
 			continue
 		}
-		pending[r.item] = true
+		pending[item] = true
 		if from.Before(firstSlot) {
 			firstSlot = from
 		}
@@ -114,44 +132,52 @@ func futureSlotsForPastRanges(ctx context.Context, cal *ical.Calendar, master *i
 			lastSlot = until
 		}
 	}
-	if len(pending) == 0 {
-		return nil
+	if len(pending) == 0 && !includeMaster {
+		return future, nil
 	}
 	if err := eachExclusion(cal, master, func(when time.Time) {
 		excluded[occurrenceKey(when, allDay, floating)] = true
 	}); err != nil {
-		return nil
+		return future, err
 	}
 
-	future := make(map[*ical.Component]eventOccurrence, len(pending))
+	found := 0
 	consider := func(slot, end time.Time) {
+		if slot.Before(cutoff) {
+			return
+		}
 		key := occurrenceKey(slot, allDay, floating)
 		if excluded[key] {
 			return
 		}
 		occ := occurrenceInRange(master, key, slot, end, ranges)
-		if !pending[occ.item] || !occ.end.After(at) {
+		if !(pending[occ.item] || includeMaster && occ.item == master) || !occ.end.After(at) {
 			return
 		}
-		if previous, ok := future[occ.item]; !ok || slot.Before(previous.original) {
+		previous, ok := future[occ.item]
+		if !ok && pending[occ.item] {
+			found++
+		}
+		if !ok || slot.Before(previous.original) {
 			future[occ.item] = occ
 		}
 	}
 	length := end.Sub(start)
-	if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
-		// A malformed or unexpandable rule does not prevent deletion or
-		// stop confirmed instances, including explicit dates, being told.
-		_ = expandRule(ctx, cal, master, rule.Value, firstSlot, lastSlot, func(slot time.Time) bool {
+	if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil && len(pending) != 0 {
+		err = expandRule(ctx, cal, master, rule.Value, firstSlot, lastSlot, func(slot time.Time) bool {
 			if !slot.Before(lastSlot) {
 				return false
 			}
 			consider(slot, slot.Add(length))
-			return len(future) < len(pending)
+			return found < len(pending)
 		})
 	}
 	consider(start, end)
-	_ = explicitOccurrenceDates(cal, master, length, consider)
-	return future
+	dateErr := explicitOccurrenceDates(cal, master, length, consider)
+	if err != nil {
+		return future, err
+	}
+	return future, dateErr
 }
 
 func filterOccurrenceGuests(item *ical.Component, acct *schedulingAccount) {

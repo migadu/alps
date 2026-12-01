@@ -19,9 +19,6 @@ func (p *plugin) editOrganizerSeriesDetails(ctx *alps.Context, client *caldav.Cl
 	if !davsave.Strong(co.ETag) || !davsave.Same(req.ETag, co.ETag) {
 		return errChangedElsewhere
 	}
-	if hasNativeRange(co.Data) {
-		return errOccurrenceUnsupported
-	}
 	for _, item := range co.Data.Events() {
 		if item.Component != master && item.Props.Get(ical.PropRecurrenceID) == nil {
 			return errOccurrenceUnsupported
@@ -42,7 +39,8 @@ func (p *plugin) editOrganizerSeriesDetails(ctx *alps.Context, client *caldav.Cl
 		return alps.NewHTTPError(http.StatusConflict, "a detail edit keeps the series times, repeat rule, and guests")
 	}
 	before := itip.CloneComponent(master)
-	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
+	now := clock()
+	event.Props.SetDateTime(ical.PropDateTimeStamp, now.UTC())
 	if err := applyEventDetails(event, req); err != nil {
 		return err
 	}
@@ -52,8 +50,7 @@ func (p *plugin) editOrganizerSeriesDetails(ctx *alps.Context, client *caldav.Cl
 		}
 	}
 	var letters []letter
-	now := clock()
-	if itip.Revised(before, master) && !ended(co.Data, now) {
+	if itip.Revised(before, master) && !eventSeriesEnded(ctx.Request.Context(), co.Data, master, now) {
 		itip.SetSequence(master, itip.Sequence(before)+1)
 		if !acct.server && (req.Notify == nil || *req.Notify) {
 			letters, err = organizerSeriesLetters(co.Data, master, acct, now)
@@ -65,9 +62,9 @@ func (p *plugin) editOrganizerSeriesDetails(ctx *alps.Context, client *caldav.Cl
 	return p.saveOccurrence(ctx, client, co, acct, letters, itip.Organizer(master).Address, req.Lang)
 }
 
-// Each guest receives the updated master and only their own detached
-// occurrences. An exception they do not attend excludes that original
-// date in their copy (RFC 6638 §3.2.6).
+// Each master guest receives their own exceptions along with the new master.
+// A standalone exception they do not attend excludes its original date
+// (RFC 6638 §3.2.6).
 func organizerSeriesLetters(cal *ical.Calendar, master *ical.Component, acct *schedulingAccount, now time.Time) ([]letter, error) {
 	series := itip.CloneComponent(master)
 	filterOccurrenceGuests(series, acct)
@@ -87,22 +84,38 @@ func organizerSeriesLetters(cal *ical.Calendar, master *ical.Component, acct *sc
 			if event.Component == master {
 				continue
 			}
-			attendee := itip.Attendee(event.Component, guest.Address)
+			item := itip.CloneComponent(event.Component)
+			filterOccurrenceGuests(item, acct)
+			rid := event.Props.Get(ical.PropRecurrenceID)
 			status, _ := event.Props.Text(ical.PropStatus)
-			if attendee == nil || strings.EqualFold(status, "CANCELLED") {
-				if err := excludeGuestOccurrence(cal, root, event.Props.Get(ical.PropRecurrenceID)); err != nil {
+			if itip.Attendee(item, guest.Address) == nil || strings.EqualFold(status, "CANCELLED") {
+				// An EXDATE would exclude just the anchor and re-invite the
+				// guest to the rest of this range in the replacement copy.
+				if rid.Params.Get(ical.ParamRange) != "" {
+					return nil, alps.NewHTTPError(http.StatusConflict, "save without notifying to keep this meeting's range guest scope")
+				}
+				if err := excludeGuestOccurrence(cal, root, rid); err != nil {
 					return nil, err
 				}
 				continue
 			}
-			item := itip.CloneComponent(event.Component)
-			filterOccurrenceGuests(item, acct)
 			if err := includeOccurrenceTimezones(scoped, item); err != nil {
 				return nil, err
 			}
 			scoped.Children = append(scoped.Children, item)
 		}
-		letters = append(letters, letter{to: []itip.Party{guest}, cal: itip.Message(scoped, itip.MethodRequest, now)})
+		message := itip.Message(scoped, itip.MethodRequest, now)
+		items := message.Events()
+		for i, item := range scoped.Events() {
+			id := item.Props.Get(ical.PropRecurrenceID)
+			stamp := item.Props.Get(ical.PropDateTimeStamp)
+			if id != nil && id.Params.Get(ical.ParamRange) != "" && stamp != nil {
+				// Keep the range's revision so updating the master does not
+				// reorder separately sent range updates.
+				items[i].Props.Set(stamp)
+			}
+		}
+		letters = append(letters, letter{to: []itip.Party{guest}, cal: message})
 	}
 	return letters, nil
 }

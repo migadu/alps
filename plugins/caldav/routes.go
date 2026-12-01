@@ -446,7 +446,7 @@ func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar calda
 	event.Ended = isEnded
 	event.UTCRepeat = utcRepeat(item)
 	event.SeriesDetailsOnly = !event.ReadOnly && item.Props.Get(ical.PropRecurrenceID) == nil && len(co.Data.Events()) > 1 &&
-		(event.Role == "organizer" && davsave.Strong(co.ETag) && !hasNativeRange(co.Data) && item == ownedMeetingSeries(co.Data, acct) ||
+		(event.Role == "organizer" && davsave.Strong(co.ETag) && item == ownedMeetingSeries(co.Data, acct) ||
 			item == othersMeetingSeries(co.Data, acct))
 	return event
 }
@@ -1119,7 +1119,7 @@ func registerRoutes(p *plugin) {
 				if master == nil || master.Name != ical.CompEvent {
 					continue
 				}
-				isEnded := ended(co.Data, listedAt)
+				isEnded := eventSeriesEnded(ctx.Request.Context(), co.Data, master, listedAt)
 				event := listedEvent(&co, master, calendar, acct, isEnded)
 				from, until := start, end
 				if event.Floating || event.AllDay {
@@ -1165,7 +1165,6 @@ func registerRoutes(p *plugin) {
 				canEditOccurrence := writable && personalSeries(co.Data) != nil
 				canMoveFollowing := canEditOccurrence && movablePersonalSeries(co.Data) != nil
 				canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
-				canCancelFollowing := canCancelOccurrence && !hasNativeRange(co.Data)
 				serverRange := canCancelOccurrence && acct.server && serverRangeAvailable(ctx.Request.Context(), co.Data, master, instances)
 				canRespondOccurrence := writable && event.Role == "attendee" && occurrenceSeries(co.Data) != nil
 				for _, instance := range instances {
@@ -1183,7 +1182,7 @@ func registerRoutes(p *plugin) {
 					visible.CanEditFollowing = (canEditOccurrence || (canCancelOccurrence && !acct.server)) && (override == nil || rangeAnchor) ||
 						serverRange && (instance.item == master || explicitRange(instance.item) != "")
 					visible.CanCancelOccurrence = canCancelOccurrence && !rangeAnchor
-					visible.CanCancelFollowing = canCancelFollowing
+					visible.CanCancelFollowing = canCancelOccurrence
 					if canCancelOccurrence {
 						visible.Ended = !instance.end.After(listedAt)
 					}
@@ -1249,7 +1248,7 @@ func registerRoutes(p *plugin) {
 			}
 		}
 		acct := p.scheduling(ctx, c)
-		isEnded := ended(co.Data, clock())
+		isEnded := eventSeriesEnded(ctx.Request.Context(), co.Data, item, clock())
 		if key := ctx.Request.URL.Query().Get("recurrenceId"); key != "" {
 			master, occurrence, _, err := selectOccurrence(ctx.Request.Context(), co, occurrenceSeries(co.Data), co.ETag, key)
 			if err != nil {
@@ -1267,7 +1266,7 @@ func registerRoutes(p *plugin) {
 			return ctx.JSON(http.StatusOK, event)
 		}
 		if len(co.Data.Events()) != 1 && personalSeries(co.Data) == nil && othersMeetingSeries(co.Data, acct) == nil &&
-			(hasNativeRange(co.Data) || ownedMeetingSeries(co.Data, acct) == nil) {
+			ownedMeetingSeries(co.Data, acct) == nil {
 			return alps.NewHTTPError(http.StatusConflict, "the calendar object contains multiple events")
 		}
 		event := listedEvent(co, item, calendar, acct, isEnded)

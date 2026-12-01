@@ -10,6 +10,141 @@ import (
 	"github.com/migadu/alps/internal/itip"
 )
 
+func TestShiftedLastOccurrenceKeepsSeriesNotificationsAvailable(t *testing.T) {
+	previousNow := testNow
+	testNow = time.Date(2026, time.November, 8, 8, 30, 0, 0, time.UTC)
+	t.Cleanup(func() { testNow = previousNow })
+	mails, smtpURL := startMailRecorder(t)
+	h := startHarness(t, harnessOptions{smtp: smtpURL})
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "live-shifted-tail.ics"
+	endpoint := "/calendar/events/" + pathParam(path)
+	data := parseICS(t, meetingToEdit)
+	version := h.dav.save(path, data)
+	anchor := "2026-10-25T07:00:00Z"
+	h.expect(h.do(http.MethodPost, endpoint+"/edit", map[string]any{
+		"etag": version, "recurrenceId": anchor, "following": true, "notify": false,
+		"summary": "Later weekly meeting", "start": "2026-10-25T09:00:00Z", "end": "2026-10-25T10:00:00Z",
+	}), http.StatusOK)
+
+	r := h.do(http.MethodGet, "/calendar/events?start=2026-10-25T00:00:00Z&end=2026-11-09T00:00:00Z&instances=1", nil)
+	h.expect(r, http.StatusOK)
+	var listed struct {
+		Events []EventData
+		Series map[string]EventData
+	}
+	h.decode(r, &listed)
+	if len(listed.Events) != 3 || !listed.Events[0].Ended || listed.Events[2].Ended || listed.Events[2].Start != "2026-11-08T09:00:00Z" {
+		t.Fatalf("expected a past range anchor and an upcoming shifted occurrence: %+v", listed.Events)
+	}
+	if listed.Series[path].Ended {
+		t.Error("the calendar list reported the series ended before the shifted occurrence")
+	}
+	r = h.do(http.MethodGet, linkedEventPath(path, itip.UID(itip.Master(data)), anchor), nil)
+	h.expect(r, http.StatusOK)
+	var link struct {
+		Event        EventData
+		SeriesMaster *EventData
+	}
+	h.decode(r, &link)
+	if !link.Event.Ended || link.SeriesMaster == nil || link.SeriesMaster.Ended {
+		t.Errorf("the linked event did not distinguish the ended anchor and live series: %+v", link)
+	}
+	var master EventData
+	r = h.do(http.MethodGet, endpoint, nil)
+	h.expect(r, http.StatusOK)
+	h.decode(r, &master)
+	if master.Ended {
+		t.Error("the master returned for conflict review was marked ended before the shifted occurrence")
+	}
+	h.expect(h.do(http.MethodPost, endpoint+"/edit", map[string]any{
+		"etag": master.ETag, "resolveFields": []string{"summary"}, "summary": "Revised master title", "notify": true,
+	}), http.StatusOK)
+	if messages := mails.messages(); len(messages) != 1 || recipients(messages[0]) != "grace@example.org" {
+		t.Fatalf("the confirmed series update did not notify its guest, got %d messages", len(messages))
+	}
+}
+
+func TestOrganizerEditsMasterAfterNativeRange(t *testing.T) {
+	now := time.Date(2026, time.October, 26, 10, 0, 0, 0, time.UTC)
+	previousClock := clock
+	clock = func() time.Time { return now }
+	t.Cleanup(func() { clock = previousClock })
+	for _, mode := range []string{"email", "caldav"} {
+		t.Run(mode, func(t *testing.T) {
+			mails, smtpURL := startMailRecorder(t)
+			h := startHarness(t, harnessOptions{smtp: smtpURL, wrap: (&davFront{autoSchedule: mode == "caldav"}).wrap})
+			h.dav.returnWholeObjects = true
+			path := testCalendar + "series-range-title.ics"
+			data := parseICS(t, meetingToEdit)
+			master := itip.Master(data)
+			originalRange := data.Events()[1].Component
+			originalRange.Props.Get(ical.PropRecurrenceID).Params.Set(ical.ParamRange, thisAndFuture)
+			originalRange.Props.Get(ical.PropAttendee).Value = "mailto:grace@example.org"
+			originalRange.Props.SetText(ical.PropSummary, "Previously edited tail")
+			itip.SetSequence(originalRange, 42)
+			version := h.dav.save(path, data)
+			endpoint := "/calendar/events/" + pathParam(path)
+			link := linkedEventPath(path, itip.UID(master), "2026-11-08T07:00:00Z")
+			for _, target := range []struct {
+				path string
+				get  func(map[string]any) map[string]any
+			}{
+				{endpoint, func(data map[string]any) map[string]any { return data }},
+				{"/calendar/events?start=2026-10-17T00:00:00Z&end=2026-11-15T00:00:00Z&instances=1", func(data map[string]any) map[string]any {
+					return data["series"].(map[string]any)[path].(map[string]any)
+				}},
+				{link, func(data map[string]any) map[string]any { return data["seriesMaster"].(map[string]any) }},
+			} {
+				r := h.do(http.MethodGet, target.path, nil)
+				h.expect(r, http.StatusOK)
+				var payload map[string]any
+				h.decode(r, &payload)
+				series := target.get(payload)
+				if series["seriesDetailsOnly"] != true || series["start"] != "2026-10-18T07:00:00Z" {
+					t.Fatalf("%s did not offer a detail edit at the original anchor: %+v", target.path, series)
+				}
+			}
+			body := eventRequest{EventData: EventData{
+				ETag: version, Summary: "New master title", Start: "2026-10-18T07:00:00Z", End: "2026-10-18T08:00:00Z", RRule: "FREQ=WEEKLY;COUNT=4",
+			}}
+			r := h.do(http.MethodPost, endpoint+"/edit", body)
+			h.expect(r, http.StatusOK)
+			stored := h.dav.get(t, path).Data
+			if newMaster := itip.Master(stored); valueIn(newMaster, ical.PropSummary) != body.Summary || itip.Sequence(newMaster) != 6 {
+				t.Fatalf("master title or sequence lost: %+v", newMaster.Props)
+			}
+			for _, key := range []string{ical.PropDateTimeStart, ical.PropDateTimeEnd, ical.PropRecurrenceRule} {
+				if !reflect.DeepEqual(itip.Master(stored).Props[key], master.Props[key]) {
+					t.Errorf("changed recurrence property %s", key)
+				}
+			}
+			if events := stored.Events(); len(events) != 2 || !reflect.DeepEqual(events[1].Component, originalRange) {
+				t.Fatalf("the saved range changed: %+v", events)
+			}
+			messages := mails.messages()
+			if mode == "caldav" {
+				if len(messages) != 0 {
+					t.Fatal("a server-mode edit also sent an email")
+				}
+				return
+			}
+			if len(messages) != 1 || recipients(messages[0]) != "grace@example.org" {
+				t.Fatalf("expected a master update to the existing guest, got %d messages", len(messages))
+			}
+			method, request, _ := calendarPart(t, messages[0])
+			if method != itip.MethodRequest || valueIn(itip.Master(request), ical.PropSummary) != body.Summary ||
+				!itip.Newer(itip.Master(request), master) {
+				t.Fatalf("incorrect master update: %+v", request.Events())
+			}
+			copy := itip.Update(data, request, "grace@example.org")
+			if events := copy.Events(); len(events) != 2 || !reflect.DeepEqual(events[1].Component, originalRange) {
+				t.Fatalf("applying the master update changed the guest's range: %+v", events)
+			}
+		})
+	}
+}
+
 func TestOrganizerEditsSeriesDetailsWithoutChangingDetachedOccurrences(t *testing.T) {
 	previousClock := clock
 	clock = func() time.Time { return time.Date(2026, time.October, 1, 0, 0, 0, 0, time.UTC) }
@@ -160,8 +295,12 @@ func TestOrganizerSeriesDetailsConflictReviewAndResolution(t *testing.T) {
 	}
 }
 
-func TestOrganizerSeriesDetailsRejectsNativeRange(t *testing.T) {
-	h := newHarness(t)
+func TestOrganizerEditsMasterWithoutNotifyingDifferentRangeGuests(t *testing.T) {
+	previousClock := clock
+	clock = func() time.Time { return time.Date(2026, time.October, 20, 0, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { clock = previousClock })
+	mails, smtpURL := startMailRecorder(t)
+	h := startHarness(t, harnessOptions{smtp: smtpURL})
 	h.dav.returnWholeObjects = true
 	path := testCalendar + "series-with-range.ics"
 	version := h.dav.save(path, parseICS(t, `BEGIN:VCALENDAR
@@ -197,11 +336,23 @@ END:VCALENDAR
 		Series map[string]map[string]any `json:"series"`
 	}
 	h.decode(r, &listed)
-	if listed.Series[path]["seriesDetailsOnly"] == true {
-		t.Fatalf("series with THISANDFUTURE range advertised seriesDetailsOnly: %+v", listed.Series[path])
+	if listed.Series[path]["seriesDetailsOnly"] != true {
+		t.Fatalf("series with different range guests did not offer a master edit: %+v", listed.Series[path])
 	}
 	body := eventRequest{EventData: EventData{
-		ETag: version, Summary: "Should refuse", Start: "2026-10-18T07:00:00Z", End: "2026-10-18T08:00:00Z", RRule: "FREQ=WEEKLY;COUNT=4",
+		ETag: version, Summary: "Updated master", Start: "2026-10-18T07:00:00Z", End: "2026-10-18T08:00:00Z", RRule: "FREQ=WEEKLY;COUNT=4",
 	}}
-	h.expect(h.do(http.MethodPost, "/calendar/events/"+pathParam(path)+"/edit", body), http.StatusConflict)
+	endpoint := "/calendar/events/" + pathParam(path) + "/edit"
+	h.expect(h.do(http.MethodPost, endpoint, body), http.StatusConflict)
+	if len(h.dav.ifMatch) != 0 || len(mails.messages()) != 0 {
+		t.Fatal("a master update that cannot preserve recipient scope wrote or notified")
+	}
+	quiet := false
+	body.Notify = &quiet
+	h.expect(h.do(http.MethodPost, endpoint, body), http.StatusOK)
+	stored := h.dav.get(t, path).Data
+	if len(mails.messages()) != 0 || valueIn(itip.Master(stored), ical.PropSummary) != body.Summary ||
+		itip.Attendee(stored.Events()[1].Component, "sam@example.org") == nil {
+		t.Fatalf("the local master edit changed the range or sent email: %+v", stored.Events())
+	}
 }

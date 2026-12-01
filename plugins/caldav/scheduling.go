@@ -95,6 +95,16 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 	return true
 }
 
+// A range can move the last occurrence past both the master's original end
+// and the range anchor's end.
+func eventSeriesEnded(ctx context.Context, cal *ical.Calendar, master *ical.Component, now time.Time) bool {
+	if !ended(cal, now) {
+		return false
+	}
+	liveRanges, _ := firstLiveRangeSlots(ctx, cal, master, time.Time{}, now)
+	return len(liveRanges) == 0
+}
+
 // How long what a server says about scheduling is believed before asking
 // again.
 const schedulingTTL = 10 * time.Minute
@@ -618,7 +628,9 @@ func departure(ctx context.Context, acct *schedulingAccount, cal *ical.Calendar,
 // detached occurrences' included.
 func meetingCancellation(ctx context.Context, acct *schedulingAccount, cal *ical.Calendar, at, now time.Time, over bool) []letter {
 	master := itip.Master(cal)
-	futureRanges := futureSlotsForPastRanges(ctx, cal, master, at)
+	// An unexpandable rule should not prevent whole-series deletion or
+	// stop confirmed instances from being told.
+	futureRanges, _ := firstLiveRangeSlots(ctx, cal, master, time.Time{}, at)
 	if over && len(futureRanges) == 0 {
 		return nil
 	}
