@@ -42,8 +42,14 @@ func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 	// update path if both messages name the same single slot.
 	if existing := inv.copyItem.Props.Get(ical.PropRecurrenceID); existing != nil {
 		at, allDay, err := itip.Time(cal, existing)
-		if allDay && !date {
-			slot, date = occurrenceDay(slot), true
+		if allDay && !date && err == nil {
+			// The copy holds only this occurrence, so its day is the one the
+			// series is known to have.
+			occurrence := ical.NewComponent(ical.CompEvent)
+			occurrence.Props.SetDate(ical.PropDateTimeStart, at)
+			if day, dayErr := itip.OccurrenceDay(inv.msg.cal, incoming, occurrence); dayErr == nil {
+				slot, date = day, true
+			}
 		}
 		return scope == "" && existing.Params.Get(ical.ParamRange) == "" && len(itip.Items(cal)) == 1 &&
 			err == nil && date == allDay && (allDay || floatingTime(incoming) == floatingTime(existing)) && at.Equal(slot)
@@ -57,7 +63,11 @@ func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 	updated := ical.Event{Component: inv.item}
 	allDay := eventIsAllDay(&event)
 	if allDay && !date {
-		slot, date = occurrenceDay(slot), true
+		day, err := itip.OccurrenceDay(inv.msg.cal, incoming, master)
+		if err != nil {
+			return false
+		}
+		slot, date = day, true
 	}
 	if date != allDay || date != eventIsAllDay(&updated) ||
 		(!allDay && floatingTime(incoming) != floatingTime(master.Props.Get(ical.PropDateTimeStart))) {
@@ -90,15 +100,6 @@ func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 	inv.copyItem = current
 	inv.occurrence = &receivedOccurrence{selected: previous, id: id}
 	return true
-}
-
-// occurrenceDay reads a RECURRENCE-ID written with a time as the day it
-// names, in the zone it is written in. An all-day series names its
-// occurrences by day, and some organizers' apps write that day with a time;
-// itip reads such a value as a day for updates and cancellations as well.
-// The stored occurrence keeps the series' own DATE form.
-func occurrenceDay(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 
 // updatedOccurrenceCopy merges or answers the invitation in its original

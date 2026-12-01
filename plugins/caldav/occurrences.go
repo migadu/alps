@@ -233,8 +233,9 @@ func explicitOccurrenceDates(cal *ical.Calendar, master *ical.Component, length 
 func eventOverrides(cal *ical.Calendar, allDay, floating bool) ([]eventOverride, error) {
 	var overrides []eventOverride
 	var seriesStart *ical.Prop
-	if master := itip.Master(cal); master != nil && master.Props.Get(ical.PropRecurrenceID) == nil {
-		seriesStart = master.Props.Get(ical.PropDateTimeStart)
+	series := itip.Master(cal)
+	if series != nil && series.Props.Get(ical.PropRecurrenceID) == nil {
+		seriesStart = series.Props.Get(ical.PropDateTimeStart)
 	}
 	for _, item := range cal.Events() {
 		id := item.Props.Get(ical.PropRecurrenceID)
@@ -242,6 +243,10 @@ func eventOverrides(cal *ical.Calendar, allDay, floating bool) ([]eventOverride,
 			continue
 		}
 		original, isDate, err := itip.Time(cal, id)
+		if err == nil && allDay && !isDate {
+			// Another app can name a day of an all-day series with a time.
+			original, err = itip.OccurrenceDay(cal, id, series)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("RECURRENCE-ID: %w", err)
 		}
@@ -281,11 +286,16 @@ func recurrenceSlots(ctx context.Context, cal *ical.Calendar, master *ical.Compo
 }
 
 func eachExclusion(cal *ical.Calendar, master *ical.Component, visit func(time.Time)) error {
+	allDay := eventIsAllDay(&ical.Event{Component: master})
 	for _, property := range master.Props[ical.PropExceptionDates] {
 		for _, value := range strings.Split(property.Value, ",") {
 			point := property
 			point.Value = strings.TrimSpace(value)
-			when, _, err := itip.Time(cal, &point)
+			when, isDate, err := itip.Time(cal, &point)
+			if err == nil && allDay && !isDate {
+				// Another app can exclude a day of an all-day series with a time.
+				when, err = itip.OccurrenceDay(cal, &point, master)
+			}
 			if err != nil {
 				return fmt.Errorf("EXDATE: %w", err)
 			}

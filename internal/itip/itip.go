@@ -520,7 +520,7 @@ func recurrenceNamer(stored *ical.Calendar) (name func(*ical.Calendar, *ical.Com
 	if master := Master(stored); master != nil {
 		if start := master.Props.Get(ical.PropDateTimeStart); start != nil {
 			if _, allDay, err := Time(stored, start); err == nil && allDay {
-				return recurrenceDay, true
+				return func(cal *ical.Calendar, comp *ical.Component) string { return recurrenceDay(cal, comp, master) }, true
 			}
 		}
 	}
@@ -632,7 +632,7 @@ func preserveRangeRevisions(stored, updated *ical.Calendar) {
 		keep = append(keep, item)
 		if status, _ := item.Props.Text(ical.PropStatus); strings.EqualFold(status, "CANCELLED") {
 			for _, replacement := range incoming {
-				if from, _ := fromCutoff(allDay, updated, replacement.Props.Get(ical.PropRecurrenceID), stored, id); from && !Newer(replacement, item) {
+				if from, _ := fromCutoff(before, allDay, updated, replacement.Props.Get(ical.PropRecurrenceID), stored, id); from && !Newer(replacement, item) {
 					remove[replacement] = true
 				}
 			}
@@ -725,7 +725,7 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 	for _, child := range stored.Children {
 		if child.Name == item.Name {
 			if original := child.Props.Get(ical.PropRecurrenceID); original != nil {
-				if from, at := fromCutoff(allDay, stored, original, cancel, rid); from {
+				if from, at := fromCutoff(master, allDay, stored, original, cancel, rid); from {
 					if !Newer(child, item) {
 						continue
 					}
@@ -746,7 +746,7 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 	marker.Props.Del(ical.PropDateTimeEnd)
 	marker.Props.Del(ical.PropDuration)
 	marker.Props.SetText(ical.PropStatus, "CANCELLED")
-	if day := recurrenceDay(cancel, item); allDay && len(day) == len("20060102") {
+	if day := recurrenceDay(cancel, item, master); allDay && len(day) == len("20060102") {
 		// In the series' own form, however the cancellation names the day.
 		id := ical.NewProp(ical.PropRecurrenceID)
 		id.Value = day
@@ -769,17 +769,19 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 
 // fromCutoff reports whether the occurrence prop of cal names is at or after
 // the one cutoff of from names, and whether it is that one. In an all-day
-// series both are read as days, whichever form each is written in.
-func fromCutoff(allDay bool, cal *ical.Calendar, prop *ical.Prop, from *ical.Calendar, cutoff *ical.Prop) (after, at bool) {
+// series master, both are read as days, whichever form each is written in.
+func fromCutoff(master *ical.Component, allDay bool, cal *ical.Calendar, prop *ical.Prop, from *ical.Calendar, cutoff *ical.Prop) (after, at bool) {
+	if allDay {
+		day, err := OccurrenceDay(cal, prop, master)
+		first, firstErr := OccurrenceDay(from, cutoff, master)
+		if err != nil || firstErr != nil {
+			return false, false
+		}
+		return !day.Before(first), day.Equal(first)
+	}
 	when, date, err := Time(cal, prop)
 	limit, isDate, limitErr := Time(from, cutoff)
-	switch {
-	case err != nil || limitErr != nil:
-		return false, false
-	case allDay:
-		day, first := when.Format("20060102"), limit.Format("20060102")
-		return day >= first, day == first
-	case date != isDate:
+	if err != nil || limitErr != nil || date != isDate {
 		return false, false
 	}
 	return !when.Before(limit), when.Equal(limit)
@@ -839,18 +841,87 @@ func recurrenceKey(cal *ical.Calendar, comp *ical.Component) string {
 	return t.UTC().Format("20060102T150405Z")
 }
 
-// recurrenceDay names an occurrence of an all-day series by the day of its
-// RECURRENCE-ID, read in the zone that value is written in.
-func recurrenceDay(cal *ical.Calendar, comp *ical.Component) string {
+// recurrenceDay names an occurrence of the all-day series master by the day
+// of its RECURRENCE-ID, as OccurrenceDay reads it.
+func recurrenceDay(cal *ical.Calendar, comp *ical.Component, master *ical.Component) string {
 	prop := comp.Props.Get(ical.PropRecurrenceID)
 	if prop == nil {
 		return ""
 	}
-	t, _, err := Time(cal, prop)
+	day, err := OccurrenceDay(cal, prop, master)
 	if err != nil {
 		return prop.Value
 	}
-	return t.Format("20060102")
+	return day.Format("20060102")
+}
+
+// OccurrenceDay reads prop, a RECURRENCE-ID or EXDATE value of cal that names
+// a day of the all-day series master, as that day at midnight UTC. A date, a
+// time in a named zone and a floating time keep their own date. A UTC time is
+// the local midnight of an app's zone, which east of UTC falls on the UTC
+// evening before the day it names (the Berlin 23rd is 20260922T220000Z) and
+// west of it on that day. Of the UTC date and the next day, the one the
+// series has is meant; where it has both or neither, the nearer midnight.
+func OccurrenceDay(cal *ical.Calendar, prop *ical.Prop, master *ical.Component) (time.Time, error) {
+	t, _, err := Time(cal, prop)
+	if err != nil {
+		return t, err
+	}
+	day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	if !strings.HasSuffix(strings.TrimSpace(prop.Value), "Z") {
+		return day, nil
+	}
+	next := day.AddDate(0, 0, 1)
+	if has, hasNext := seriesHasDay(master, day), seriesHasDay(master, next); has != hasNext {
+		if hasNext {
+			return next, nil
+		}
+		return day, nil
+	}
+	if t.Hour() >= 12 {
+		return next, nil
+	}
+	return day, nil
+}
+
+// seriesHasDay reports whether the all-day series master has an occurrence on
+// day: its DTSTART, an RDATE, or a day its RRULE reaches. EXDATEs do not
+// matter here: an excluded day is still one the series names.
+func seriesHasDay(master *ical.Component, day time.Time) bool {
+	if master == nil {
+		return false
+	}
+	start := master.Props.Get(ical.PropDateTimeStart)
+	if start == nil {
+		return false
+	}
+	first, isDate, err := Time(nil, start)
+	if err != nil || !isDate {
+		return false
+	}
+	if first.Equal(day) {
+		return true
+	}
+	for _, property := range master.Props[ical.PropRecurrenceDates] {
+		for _, value := range strings.Split(property.Value, ",") {
+			point := property
+			point.Value = strings.TrimSpace(value)
+			if t, _, err := Time(nil, &point); err == nil && t.Format("20060102") == day.Format("20060102") {
+				return true
+			}
+		}
+	}
+	rule := master.Props.Get(ical.PropRecurrenceRule)
+	if rule == nil || day.Before(first) {
+		return false
+	}
+	opt, err := rrule.StrToROption(rule.Value)
+	if err != nil {
+		return false
+	}
+	opt.Dtstart = first
+	r, err := rrule.NewRRule(*opt)
+	return err == nil && r.After(day, true).Equal(day)
 }
 
 // Time reads a DATE or DATE-TIME property of an item in cal, and whether it
