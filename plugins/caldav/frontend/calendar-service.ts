@@ -488,11 +488,25 @@ class CalendarService {
         throw new Error('Calendar import ended without a result');
     }
 
-    async fetchShareInvitations(): Promise<CalendarShareInvitation[]> {
-        const response = await fetchWithTimeout('/calendar/share-invitations');
-        if (!response.ok) throw await davReadError(response, 'calendar_share_invitations_unavailable');
-        const body = await response.json();
-        return Array.isArray(body?.invitations) ? body.invitations : [];
+    async fetchShareInvitations(signal?: AbortSignal): Promise<CalendarShareInvitation[]> {
+        const controller = new AbortController();
+        const onAbort = () => controller.abort();
+        signal?.addEventListener('abort', onAbort, { once: true });
+        if (signal?.aborted) controller.abort();
+        const timer = setTimeout(() => controller.abort(), 25_000);
+        try {
+            const response = await fetch('/calendar/share-invitations', {
+                cache: 'no-store',
+                headers: { 'X-Alps-Background': '1' },
+                signal: controller.signal,
+            });
+            if (!response.ok) throw await davReadError(response, 'calendar_share_invitations_unavailable');
+            const body = await response.json();
+            return Array.isArray(body?.invitations) ? body.invitations : [];
+        } finally {
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', onAbort);
+        }
     }
 
     async respondToShare(path: string, action: CalendarShareAction): Promise<{ calendarPath: string }> {

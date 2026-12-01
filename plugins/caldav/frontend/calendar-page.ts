@@ -237,6 +237,7 @@ export class CalendarPage extends LitElement {
     @state() private mobileSidebarOpen = false;
     @state() private shareInvitations: CalendarShareInvitation[] = [];
     @state() private respondingToShare = false;
+    private shareInvitationsRead?: AbortController;
     @state() private promptOpen = false;
     @state() private jumpDateFields?: PromptField[];
     @state() private promptFields: PromptField[] = [];
@@ -823,6 +824,8 @@ export class CalendarPage extends LitElement {
         this.storageRead?.abort();
         this.storageRead = undefined;
         this.storageOpen = false;
+        this.shareInvitationsRead?.abort();
+        this.shareInvitationsRead = undefined;
         this.sharingProbe++;
         this.sharingMenu = undefined;
         window.removeEventListener('resize', this.handleResize);
@@ -1799,11 +1802,16 @@ export class CalendarPage extends LitElement {
     }
 
     private async loadShareInvitations(seq: number) {
+        this.shareInvitationsRead?.abort();
+        const request = new AbortController();
+        this.shareInvitationsRead = request;
         try {
-            const invitations = await calendarService.fetchShareInvitations();
-            if (seq === this.fetchSeq) this.shareInvitations = invitations;
+            const invitations = await calendarService.fetchShareInvitations(request.signal);
+            if (seq === this.fetchSeq && !request.signal.aborted) this.shareInvitations = invitations;
         } catch {
             // An unavailable notification collection need not interrupt browsing events.
+        } finally {
+            if (this.shareInvitationsRead === request) this.shareInvitationsRead = undefined;
         }
     }
 
