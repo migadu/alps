@@ -220,6 +220,15 @@ func (p *plugin) writePersonalSeriesSplit(ctx *alps.Context, client *caldav.Clie
 			if errors.Is(createErr, davsave.ErrConflict) {
 				return Saved{}, createErr
 			}
+			if createErr == nil && created != nil && created.Data != nil && davsave.Strong(created.ETag) &&
+				itip.UID(itip.Master(created.Data)) == itip.UID(itip.Master(future)) {
+				// The server created the copy but stored it modified, without
+				// an ETag (RFC 4791 §5.3.4). Whether it still holds every later
+				// occurrence is unknown, so the source is not shortened. Remove
+				// the copy at the version read, or the later occurrences would
+				// stay in both calendars and a retry would find it occupied.
+				_ = davsave.Delete(operation, conn.client, destURL, created.ETag, nil)
+			}
 			return Saved{}, errSeriesSplitUnconfirmed
 		}
 		destVersion = created.ETag
