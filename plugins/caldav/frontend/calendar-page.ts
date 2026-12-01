@@ -4,7 +4,7 @@ import { changedPushEvents, pushEventKey } from './calendar-push-highlight';
 import { isCalDAVNotConfigured } from './dav-state';
 import { invitationService, pendingInvitationCount } from './invitation-service';
 import '../../../frontend/src/components/alps-banner';
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -2098,12 +2098,17 @@ export class CalendarPage extends LitElement {
                     </button>
                 `,
             ] : [],
-        ].map(section => section.filter(Boolean)).filter(section => section.length > 0);
+        ];
 
-        return sections.map((section, sectionIndex) => html`
-            ${sectionIndex > 0 ? html`<hr class="dropdown-divider">` : ''}
-            ${section}
-        `);
+        // Keep section and item positions stable as sharing options load so
+        // Lit keeps the focused button in the menu.
+        let hasPreviousSection = false;
+        return sections.map(section => {
+            if (!section.some(Boolean)) return nothing;
+            const divider = hasPreviousSection ? html`<hr class="dropdown-divider">` : nothing;
+            hasPreviousSection = true;
+            return html`${divider}${section}`;
+        });
     }
 
     render() {
