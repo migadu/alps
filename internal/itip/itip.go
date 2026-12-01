@@ -787,8 +787,19 @@ func replyTargets(stored *ical.Calendar) func(reply *ical.Calendar, item *ical.C
 		if err != nil {
 			return nil, false
 		}
-		target, ok := byKey[name]
-		return target, ok
+		target := byKey[name]
+		if target == nil {
+			return nil, false
+		}
+		// An answer for a single occurrence cannot update the component
+		// that supplies the response for a whole range.
+		if id := target.Props.Get(ical.PropRecurrenceID); id != nil && id.Params.Get(ical.ParamRange) != "" {
+			replyID := item.Props.Get(ical.PropRecurrenceID)
+			if replyID == nil || !strings.EqualFold(id.Params.Get(ical.ParamRange), replyID.Params.Get(ical.ParamRange)) {
+				return nil, false
+			}
+		}
+		return target, true
 	}
 }
 
