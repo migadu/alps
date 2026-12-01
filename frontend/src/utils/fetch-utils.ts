@@ -103,6 +103,7 @@ const RETRY_DELAYS_MS = [250, 1000];
  */
 function backOff(ms: number, caller: AbortSignal | null): Promise<void> {
   return new Promise((resolve, reject) => {
+    caller?.throwIfAborted();
     const stop = () => {
       clearTimeout(id);
       reject(caller!.reason);
@@ -182,7 +183,7 @@ async function fetchAttempts(url: RequestInfo | URL, options: RequestInit, timeo
   // The caller's own signal: a page that closed, or a newer read that replaced
   // this one. Each attempt sends a signal of its own, for the deadline, and
   // that signal follows the caller's, which it would otherwise replace.
-  const caller = options.signal ?? (url instanceof Request ? url.signal : null);
+  const caller = options.signal === undefined && url instanceof Request ? url.signal : options.signal ?? null;
 
   let response!: Response;
   let controller!: AbortController;
@@ -197,10 +198,12 @@ async function fetchAttempts(url: RequestInfo | URL, options: RequestInit, timeo
     const id = setTimeout(() => current.abort(), timeoutMs);
     try {
       response = await fetch(url, { ...options, signal: current.signal });
+      // A settled fetch can still be abandoned before we handle its result.
+      caller?.throwIfAborted();
     } catch (error) {
       unfollow();
       // The caller let go: nothing failed, so nothing is replayed or announced.
-      if (caller?.aborted) throw error;
+      caller?.throwIfAborted();
       // A dropped connection is retried; a timeout is NOT, because the caller
       // has already waited the whole budget and a replay would multiply it.
       if (error instanceof TypeError && !isLast) {
