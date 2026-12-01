@@ -144,7 +144,7 @@ func TestAnUnansweredLogoutHoldsUpNoAnswer(t *testing.T) {
 	})
 }
 
-// A script listing is read only up to a size that a request can hold, though
+// A script listing is read only up to a size that one answer can hold, though
 // each line, and the number of them, are within bounds: past it, ALPS stops
 // reading and closes the connection, rather than take in the rest.
 func TestAnOversizedScriptListingIsNotReadToTheEnd(t *testing.T) {
