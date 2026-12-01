@@ -285,6 +285,15 @@ In an open Calendar view, newly visible events and events whose details change i
 
 ALPS requests short-lived subscriptions and renews them while Calendar or Tasks is open, including after reconnecting. **Disable live calendar updates** removes this account's browser subscriptions. Polling continues when push is unavailable or disabled, including for browsers without Web Push, connections without a secure context, and CalDAV servers without the extension. Contacts continues to poll.
 
+The CalDAV server, not ALPS, sends the notifications to the endpoint the browser's push service issued. ALPS registers only an endpoint such a service would issue, and answers 400 to any other:
+
+- an `https` URL on the default port (443), without a user name or password;
+- a DNS name of two labels or more, not an IP address, whose top-level label starts with a letter;
+- a name outside `localhost`, `local`, `internal`, `home.arpa`, `test`, `invalid`, `example`, `onion`, `alt`, `lan`, `home`, `corp` and `localdomain`, and outside the names under them;
+- a name that ALPS's resolver answers within 5 seconds, with public addresses only. Any address that [The Address Check](OPERATIONS.md#the-address-check) refuses (loopback, private, link-local and the other reserved ranges) refuses the endpoint, whatever `dav_allow_private_servers` says.
+
+The CalDAV server receives the endpoint with its host name in lower case and without `:443`. When the endpoint is refused, live updates are unavailable for that browser and polling continues.
+
 Day and Week open near the current time when they include today. Refreshing the same dates keeps the current scroll position.
 
 ### Address Suggestions and Saved Recipients

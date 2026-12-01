@@ -1,6 +1,7 @@
 package alpscaldav
 
 import (
+	"context"
 	"crypto/ecdh"
 	"crypto/sha256"
 	"encoding/base64"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/migadu/alps"
 	"github.com/migadu/alps/internal/davsave"
+	"github.com/migadu/alps/internal/netguard"
 	"github.com/migadu/go-webdav/caldav"
 )
 
@@ -39,6 +41,61 @@ type pushSubscription struct {
 	Endpoint string `json:"endpoint"`
 	P256DH   string `json:"p256dh"`
 	Auth     string `json:"auth"`
+	// host is the endpoint's host name, once valid has accepted it.
+	host string
+}
+
+// localNames are the names that RFC 6761, RFC 6762, RFC 7686, RFC 8375 and
+// RFC 9476 set aside, that ICANN keeps for private use (internal), and that
+// private networks commonly use. No public push service is under one.
+var localNames = []string{"localhost", "local", "internal", "home.arpa", "test", "invalid", "example", "onion", "alt",
+	"lan", "home", "corp", "localdomain"}
+
+// pushServiceName reports whether a lower-case host can be the name of a
+// public push service: two labels or more of letters, digits and hyphens,
+// with a top level that begins with a letter, which no IP address has,
+// written in full or in numeric shorthand.
+func pushServiceName(host string) bool {
+	labels := strings.Split(host, ".")
+	if len(host) > 253 || len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' ||
+			strings.IndexFunc(label, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' }) >= 0 {
+			return false
+		}
+	}
+	if top := labels[len(labels)-1]; top[0] < 'a' || top[0] > 'z' {
+		return false
+	}
+	for _, name := range localNames {
+		if host == name || strings.HasSuffix(host, "."+name) {
+			return false
+		}
+	}
+	return true
+}
+
+const pushLookupTimeout = 5 * time.Second
+
+// publicPushHost reports whether a push service's name resolves, and only to
+// public addresses. The CalDAV server, not alps, connects to the endpoint,
+// so alps cannot hold that connection to public addresses as it does its
+// own: it passes on only a name that leads to them.
+func publicPushHost(ctx context.Context, host string) bool {
+	ctx, cancel := context.WithTimeout(ctx, pushLookupTimeout)
+	defer cancel()
+	addresses, err := lookupPushHost(ctx, host)
+	if err != nil || len(addresses) == 0 {
+		return false
+	}
+	for _, address := range addresses {
+		if netguard.IsDisallowedIP(address.IP) {
+			return false
+		}
+	}
+	return true
 }
 
 type pushProperties struct {
@@ -175,11 +232,22 @@ func (p *plugin) calendarPushSupport(ctx *alps.Context) error {
 	})
 }
 
+// valid reports whether the subscription has what a browser's push service
+// hands out: an https endpoint on the default port, without credentials, on
+// the DNS name of a public service.
 func (s *pushSubscription) valid() bool {
 	endpoint, err := url.Parse(s.Endpoint)
-	if err != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.Fragment != "" {
+	if err != nil || endpoint.Scheme != "https" || endpoint.User != nil || endpoint.Fragment != "" || endpoint.Opaque != "" ||
+		(endpoint.Port() != "" && endpoint.Port() != "443") {
 		return false
 	}
+	s.host = strings.ToLower(endpoint.Hostname())
+	if !pushServiceName(s.host) {
+		return false
+	}
+	// The CalDAV server is given the endpoint as checked.
+	endpoint.Host = s.host
+	s.Endpoint = endpoint.String()
 	s.VAPIDKey = pushKey(s.VAPIDKey)
 	s.P256DH = pushKey(s.P256DH)
 	auth, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(s.Auth, "="))
@@ -209,6 +277,9 @@ func (p *plugin) registerCalendarPush(ctx *alps.Context) error {
 	conn := p.requestConnection(ctx)
 	if subscription.Scope != calendarPushScope(ctx, conn) {
 		return alps.NewHTTPError(http.StatusConflict, "calendar push account changed")
+	}
+	if !publicPushHost(ctx.Request.Context(), subscription.host) {
+		return alps.NewHTTPError(http.StatusBadRequest, "invalid Web Push subscription")
 	}
 	_, home, calendars, err := p.clientWithHomeSet(ctx.Request.Context(), ctx.Session)
 	if err != nil {

@@ -19,6 +19,11 @@ import (
 )
 
 func TestCalendarPushDiscoversAndRegistersOnlySupportedCollections(t *testing.T) {
+	saved := lookupPushHost
+	lookupPushHost = func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("142.250.74.10")}}, nil
+	}
+	t.Cleanup(func() { lookupPushHost = saved })
 	private, err := ecdh.P256().NewPrivateKey(bytes.Repeat([]byte{1}, 32))
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +61,7 @@ func TestCalendarPushDiscoversAndRegistersOnlySupportedCollections(t *testing.T)
 				}
 				data, _ := io.ReadAll(r.Body)
 				for _, fragment := range []string{"push-register", "https://bitfire.at/webdav-push",
-					"https://push.example.test/subscription", "aes128gcm", "p256dh", key, secret, "<D:depth>1</D:depth>"} {
+					"https://push.example.net/subscription", "aes128gcm", "p256dh", key, secret, "<D:depth>1</D:depth>"} {
 					if !strings.Contains(string(data), fragment) {
 						t.Errorf("registration omitted %q", fragment)
 					}
@@ -83,7 +88,7 @@ func TestCalendarPushDiscoversAndRegistersOnlySupportedCollections(t *testing.T)
 		t.Fatalf("discovery %+v", support.Collections)
 	}
 
-	request := map[string]any{"vapidKey": key, "endpoint": "https://push.example.test/subscription", "p256dh": key, "auth": secret}
+	request := map[string]any{"vapidKey": key, "endpoint": "https://push.example.net/subscription", "p256dh": key, "auth": secret}
 	request["scope"] = "previous-calendar-account"
 	h.expect(h.do(http.MethodPost, "/calendar/push", request), http.StatusConflict)
 	if registered.Load() != 0 {
@@ -104,7 +109,7 @@ func TestCalendarPushDiscoversAndRegistersOnlySupportedCollections(t *testing.T)
 		t.Fatalf("registration expires at %s, want %s", result.Expires, expires)
 	}
 
-	request["endpoint"] = "http://push.example.test/subscription"
+	request["endpoint"] = "http://push.example.net/subscription"
 	h.expect(h.do(http.MethodPost, "/calendar/push", request), http.StatusBadRequest)
 	if registered.Load() != 1 {
 		t.Fatal("an invalid subscription reached the upstream server")
@@ -232,5 +237,17 @@ func TestCalendarPushRegistersOnlyPublicPushServiceEndpoints(t *testing.T) {
 		case !test.accepted && (response.status != http.StatusBadRequest || len(sent) != 0):
 			t.Errorf("%s: status %d, passed to the CalDAV server as %q, want it refused", test.endpoint, response.status, sent)
 		}
+	}
+
+	// The CalDAV server is given the endpoint as it was checked.
+	mu.Lock()
+	registered = nil
+	mu.Unlock()
+	request := map[string]any{"scope": support.Scope, "vapidKey": key, "endpoint": "https://Web.Push.Apple.com:443/QGuQ?v=1", "p256dh": key, "auth": secret}
+	h.expect(h.do(http.MethodPost, "/calendar/push", request), http.StatusOK)
+	mu.Lock()
+	defer mu.Unlock()
+	if !slices.Equal(registered, []string{"https://web.push.apple.com/QGuQ?v=1"}) {
+		t.Fatalf("registered %q", registered)
 	}
 }
