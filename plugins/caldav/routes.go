@@ -1341,7 +1341,11 @@ func registerRoutes(p *plugin) {
 				keepSeriesAnchor = true
 			} else {
 				event = &events[0]
-				keepSeriesAnchor = len(event.Props[ical.PropExceptionDates]) != 0 && personalSeries(co.Data) != nil
+				// Excluded dates name occurrences by their original start. A
+				// series moved or given another rule no longer matches them,
+				// and an occurrence deleted or cancelled returns: for a
+				// meeting, in the update its guests receive as well.
+				keepSeriesAnchor = len(event.Props[ical.PropExceptionDates]) != 0 && occurrenceSeries(co.Data) != nil
 			}
 		} else {
 			event = ical.NewEvent()
@@ -1360,7 +1364,9 @@ func registerRoutes(p *plugin) {
 			}
 			changedTime := req.edits("time") && (!start.Equal(oldStart) || !end.Equal(oldEnd) || req.AllDay != eventIsAllDay(event))
 			changedRule := req.edits("rrule") && (req.RRule != oldRule || req.RepeatDraft != nil)
-			newGuests := req.edits("attendees") && len(req.Attendees) != 0
+			// Guests would make a personal series a meeting. A meeting's own
+			// guests can change: its excluded dates reach them unchanged.
+			newGuests := req.edits("attendees") && len(req.Attendees) != 0 && personalSeries(co.Data) != nil
 			if changedTime || changedRule || newGuests {
 				return alps.NewHTTPError(http.StatusConflict, "the series has individual occurrences whose times or guests would change")
 			}
