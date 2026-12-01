@@ -446,7 +446,7 @@ func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar calda
 	event.Ended = isEnded
 	event.UTCRepeat = utcRepeat(item)
 	event.SeriesDetailsOnly = !event.ReadOnly && item.Props.Get(ical.PropRecurrenceID) == nil && len(co.Data.Events()) > 1 &&
-		(event.Role == "organizer" && davsave.Strong(co.ETag) && !hasNativeRange(co.Data) && item == ownedMeetingSeries(co.Data, acct) ||
+		(event.Role == "organizer" && davsave.Strong(co.ETag) && item == ownedMeetingSeries(co.Data, acct) ||
 			item == othersMeetingSeries(co.Data, acct))
 	return event
 }
@@ -1266,7 +1266,7 @@ func registerRoutes(p *plugin) {
 			return ctx.JSON(http.StatusOK, event)
 		}
 		if len(co.Data.Events()) != 1 && personalSeries(co.Data) == nil && othersMeetingSeries(co.Data, acct) == nil &&
-			(hasNativeRange(co.Data) || ownedMeetingSeries(co.Data, acct) == nil) {
+			ownedMeetingSeries(co.Data, acct) == nil {
 			return alps.NewHTTPError(http.StatusConflict, "the calendar object contains multiple events")
 		}
 		event := listedEvent(co, item, calendar, acct, isEnded)
