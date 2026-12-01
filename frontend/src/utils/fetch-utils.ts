@@ -97,7 +97,34 @@ const RETRY_STATUSES = new Set([502, 503, 504]);
  * fast rather than leaving the UI spinning. */
 const RETRY_DELAYS_MS = [250, 1000];
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+/**
+ * Waits out the backoff before a retry, or rejects with the caller's reason the
+ * moment the caller gives up.
+ */
+function backOff(ms: number, caller: AbortSignal | null): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(id);
+      reject(caller!.reason);
+    };
+    const id = setTimeout(() => {
+      caller?.removeEventListener('abort', stop);
+      resolve();
+    }, ms);
+    caller?.addEventListener('abort', stop, { once: true });
+  });
+}
+
+/**
+ * Aborts an attempt, with the caller's reason, when the caller's signal aborts.
+ * Returns what stops it following.
+ */
+function follow(caller: AbortSignal | null, attempt: AbortController): () => void {
+  if (!caller) return () => {};
+  const abort = () => attempt.abort(caller.reason);
+  caller.addEventListener('abort', abort, { once: true });
+  return () => caller.removeEventListener('abort', abort);
+}
 
 /**
  * How many requests made without `background` are open: the ones somebody is
@@ -152,21 +179,32 @@ async function fetchAttempts(url: RequestInfo | URL, options: RequestInit, timeo
   // replayed POST could send a message or apply a move twice.
   const method = (options.method ?? (url instanceof Request ? url.method : 'GET')).toUpperCase();
   const attempts = method === 'GET' ? RETRY_DELAYS_MS.length + 1 : 1;
+  // The caller's own signal: a page that closed, or a newer read that replaced
+  // this one. Each attempt sends a signal of its own, for the deadline, and
+  // that signal follows the caller's, which it would otherwise replace.
+  const caller = options.signal ?? (url instanceof Request ? url.signal : null);
 
   let response!: Response;
   let controller!: AbortController;
+  let unfollow = () => {};
   for (let attempt = 0; attempt < attempts; attempt++) {
     const isLast = attempt === attempts - 1;
+    // Rejects with the caller's reason, as fetch does, and sends nothing.
+    caller?.throwIfAborted();
     const current = new AbortController();
     controller = current;
+    unfollow = follow(caller, current);
     const id = setTimeout(() => current.abort(), timeoutMs);
     try {
       response = await fetch(url, { ...options, signal: current.signal });
     } catch (error) {
+      unfollow();
+      // The caller let go: nothing failed, so nothing is replayed or announced.
+      if (caller?.aborted) throw error;
       // A dropped connection is retried; a timeout is NOT, because the caller
       // has already waited the whole budget and a replay would multiply it.
       if (error instanceof TypeError && !isLast) {
-        await sleep(RETRY_DELAYS_MS[attempt]);
+        await backOff(RETRY_DELAYS_MS[attempt], caller);
         continue;
       }
       if (error instanceof TypeError || (error as Error).name === 'AbortError') {
@@ -179,8 +217,9 @@ async function fetchAttempts(url: RequestInfo | URL, options: RequestInit, timeo
 
     if (RETRY_STATUSES.has(response.status) && !isLast) {
       // Nothing will read the refused attempt's body; release its connection.
+      unfollow();
       current.abort();
-      await sleep(RETRY_DELAYS_MS[attempt]);
+      await backOff(RETRY_DELAYS_MS[attempt], caller);
       continue;
     }
     break;
@@ -192,9 +231,14 @@ async function fetchAttempts(url: RequestInfo | URL, options: RequestInit, timeo
   // stalled hung that call forever, spinner up. A fresh budget rather than what
   // was left of the first, so a slow answer that took most of it to START is not
   // cut off while it streams. Aborting once the body has been read is a no-op,
-  // so nothing needs to clear this.
+  // so nothing needs to clear this. The caller's signal cancels the body read
+  // until then.
   const bodyController = controller;
-  setTimeout(() => bodyController.abort(), timeoutMs);
+  const stopFollowing = unfollow;
+  setTimeout(() => {
+    bodyController.abort();
+    stopFollowing();
+  }, timeoutMs);
 
   if (RETRY_STATUSES.has(response.status)) {
     // Announced only once the retries are spent, so a blip that healed itself
