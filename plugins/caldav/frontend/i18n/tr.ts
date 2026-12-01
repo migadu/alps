@@ -254,6 +254,7 @@ export default {
     chooseMoveCalendar: 'Hedef takvimi seçin',
     moveConflict: 'Etkinlik başka bir yerde değiştirildi veya hedefte bu konumda zaten bir etkinlik var.',
     moveUnconfirmed: 'Takvim sunucusu taşımayı onaylamadı. Tekrar denemeden önce iki takvimi de yenileyin.',
+    splitCopyChanged: 'Bu değişiklik tamamlanmadan önce yeni etkinlik başka bir yerde değiştirildi, bu nedenle özgün seri hâlâ aynı tekrarları içeriyor. Takvimleri yenileyin ve ihtiyacınız olmayan kopyayı silin.',
     moveUnsupported: 'Takvim sunucunuz bu taşımayı desteklemiyor.',
     moveFailed: 'Etkinlik taşınamadı.',
     deleteEventConfirm: 'Bu etkinliği silmek istediğinize emin misiniz?',
