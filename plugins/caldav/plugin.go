@@ -299,6 +299,7 @@ func newPlugin(srv *alps.Server) (alps.Plugin, error) {
 	}
 
 	registerRoutes(p)
+	p.registerShareInvitationRoutes()
 
 	return &davPlugin{Plugin: p.Plugin(), plugin: p}, nil
 }

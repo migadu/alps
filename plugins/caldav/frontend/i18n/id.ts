@@ -1,5 +1,9 @@
 export default {
   calendar: {
+      shareInvitations: 'Undangan berbagi kalender',
+      shareFrom: 'Dari {owner}',
+      shareWriteAccess: 'Dapat mengedit',
+      shareReplyFailed: 'Undangan berbagi kalender tidak dapat diperbarui.',
     storage: {
       title: 'Penyimpanan kalender',
       home: 'Folder utama kalender',

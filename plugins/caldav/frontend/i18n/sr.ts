@@ -1,5 +1,9 @@
 export default {
     calendar: {
+      shareInvitations: 'Pozivi za deljenje kalendara',
+      shareFrom: 'Šalje {owner}',
+      shareWriteAccess: 'Može da uređuje',
+      shareReplyFailed: 'Poziv za deljenje kalendara nije mogao da se ažurira.',
     storage: {
       title: 'Skladište kalendara',
       home: 'Početna fascikla kalendara',

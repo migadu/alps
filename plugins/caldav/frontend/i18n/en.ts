@@ -1,5 +1,9 @@
 export default {
     calendar: {
+      shareInvitations: 'Calendar share invitations',
+      shareFrom: 'From {owner}',
+      shareWriteAccess: 'Can edit',
+      shareReplyFailed: 'The calendar share invitation could not be updated.',
     storage: {
       title: 'Calendar storage',
       home: 'Calendar home',

@@ -88,7 +88,8 @@ describe('calendar sharing', () => {
     });
     vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
     vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
-    const lookup = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ available, sharees: [] }));
+    const lookup = vi.spyOn(globalThis, 'fetch').mockImplementation(async href =>
+      String(href).endsWith('/sharing') ? Response.json({ available, sharees: [] }) : Response.json({ invitations: [] }));
     const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
     await waitFor(() => el.calendars.length === 1, 'the calendars to load');
     const menu = shadow(el, '.calendar-actions alps-popup');

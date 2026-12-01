@@ -1,5 +1,9 @@
 export default {
     calendar: {
+      shareInvitations: 'Invitations à partager des calendriers',
+      shareFrom: 'De {owner}',
+      shareWriteAccess: 'Peut modifier',
+      shareReplyFailed: 'L’invitation de partage du calendrier n’a pas pu être mise à jour.',
     storage: {
       title: 'Stockage du calendrier',
       home: 'Racine du calendrier',
