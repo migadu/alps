@@ -67,7 +67,7 @@ func followingMoveHarness(t *testing.T, fault string) (*harness, *[]followingWri
 					return
 				}
 			}
-			if resource == followingDestination && (fault == "destination stored modified" || fault == "destination edited after creation" ||
+			if fault == "both writes normalised" || resource == followingDestination && (fault == "destination stored modified" || fault == "destination edited after creation" ||
 				fault == "destination zone renamed" || fault == "destination zone rules changed" || fault == "destination edited during split" ||
 				fault == "destination edited before source refusal" || fault == "normalised destination before source refusal") {
 				// A server that stores a modified copy must not return an
@@ -317,6 +317,21 @@ func TestMoveFollowingConfirmsANormalisedCopyByItsContents(t *testing.T) {
 	if valueIn(destination, ical.PropRecurrenceRule) != "FREQ=WEEKLY;COUNT=6;BYDAY=SU" || valueIn(destination, "X-SERVER-STAMP") != "1" {
 		t.Fatalf("the destination is not the server's copy of the later occurrences: %+v", destination.Props)
 	}
+}
+
+func TestMoveFollowingConfirmsBothNormalisedWrites(t *testing.T) {
+	h, writes, version := followingMoveHarness(t, "both writes normalised")
+	r := requestFollowingMove(h, version)
+	source := itip.Master(h.dav.get(t, followingSource).Data)
+	destination := itip.Master(h.dav.get(t, followingDestination).Data)
+	if valueIn(source, ical.PropRecurrenceRule) != "FREQ=WEEKLY;BYDAY=SU;COUNT=1" ||
+		valueIn(destination, ical.PropRecurrenceRule) != "FREQ=WEEKLY;COUNT=6;BYDAY=SU" {
+		t.Fatalf("the split did not complete: source %+v, destination %+v", source.Props, destination.Props)
+	}
+	if len(*writes) != 2 {
+		t.Fatalf("writes = %+v, want only two PUTs", *writes)
+	}
+	h.expect(r, http.StatusOK)
 }
 
 // A copy another client changed before the split could read it back is not
