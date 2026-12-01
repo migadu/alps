@@ -35,6 +35,7 @@ export default {
       submit: 'Impor',
       invalidFile: 'Pilih file iCalendar yang valid.',
       tooLarge: 'File iCalendar terlalu besar.',
+      busy: 'Impor kalender lain masih berjalan untuk akun ini. Coba lagi setelah impor tersebut selesai.',
       failed: 'Impor tidak dapat diselesaikan. Anda dapat mencoba kembali dengan file yang sama.',
       invalid: 'Acara atau rangkaian tidak valid',
       unsupported: 'Item kalender tidak didukung',

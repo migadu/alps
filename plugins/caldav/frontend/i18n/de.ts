@@ -35,6 +35,7 @@ export default {
       submit: 'Importieren',
       invalidFile: 'Wähle eine gültige iCalendar-Datei aus.',
       tooLarge: 'Die iCalendar-Datei ist zu groß.',
+      busy: 'Für dieses Konto läuft noch ein anderer Kalenderimport. Versuche es erneut, wenn er abgeschlossen ist.',
       failed: 'Der Import konnte nicht abgeschlossen werden. Du kannst dieselbe Datei erneut auswählen.',
       invalid: 'Ungültiger Eintrag oder ungültige Serie',
       unsupported: 'Nicht unterstützter Kalendereintrag',

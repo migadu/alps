@@ -35,6 +35,7 @@ export default {
       submit: '匯入',
       invalidFile: '請選擇有效的 iCalendar 檔案。',
       tooLarge: 'iCalendar 檔案過大。',
+      busy: '此帳戶仍有另一項行事曆匯入正在進行。請在完成後再試一次。',
       failed: '無法完成匯入。你可以用同一個檔案重試。',
       invalid: '無效的活動或重複活動',
       unsupported: '不支援的行事曆項目',

@@ -35,6 +35,7 @@ export default {
       submit: 'Uvezi',
       invalidFile: 'Izaberite važeću datoteku kalendara.',
       tooLarge: 'Datoteka kalendara je prevelika.',
+      busy: 'Za ovaj nalog još traje drugi uvoz kalendara. Pokušajte ponovo kada se završi.',
       failed: 'Uvoz nije dovršen. Možete ponovo pokušati sa istom datotekom.',
       invalid: 'Nevažeći događaj ili serija',
       unsupported: 'Nepodržana stavka kalendara',

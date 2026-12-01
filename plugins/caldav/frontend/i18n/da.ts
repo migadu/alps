@@ -35,6 +35,7 @@ export default {
       submit: 'Importér',
       invalidFile: 'Vælg en gyldig iCalendar-fil.',
       tooLarge: 'iCalendar-filen er for stor.',
+      busy: 'En anden kalenderimport kører stadig for denne konto. Prøv igen, når den er færdig.',
       failed: 'Importen kunne ikke fuldføres. Du kan prøve den samme fil igen.',
       invalid: 'Ugyldig begivenhed eller serie',
       unsupported: 'Kalenderelementet understøttes ikke',

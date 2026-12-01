@@ -35,6 +35,7 @@ export default {
       submit: '导入',
       invalidFile: '请选择有效的 iCalendar 文件。',
       tooLarge: 'iCalendar 文件过大。',
+      busy: '此账户仍有另一项日历导入正在进行。请在其完成后重试。',
       failed: '无法完成导入。你可以使用同一文件重试。',
       invalid: '无效的日程或重复日程',
       unsupported: '不支持的日历项目',
