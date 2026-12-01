@@ -534,7 +534,7 @@ func recurrenceNamer(stored *ical.Calendar) (name func(*ical.Calendar, *ical.Com
 // keeps newer range revisions delivered separately.
 func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	updated := Stored(request)
-	name, _ := recurrenceNamer(stored)
+	name, allDay := recurrenceNamer(stored)
 	type occurrenceScope struct{ name, scope string }
 	keyFor := func(cal *ical.Calendar, item *ical.Component) occurrenceScope {
 		key := occurrenceScope{name: name(cal, item)}
@@ -552,6 +552,9 @@ func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 		if !ok {
 			continue
 		}
+		if allDay {
+			keepDateID(stored, old, item)
+		}
 		if !Rescheduled(old, item) {
 			if was, now := Attendee(old, attendee), Attendee(item, attendee); was != nil && now != nil {
 				now.Params.Set(ical.ParamParticipationStatus, partyOf(was).Status)
@@ -567,6 +570,33 @@ func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	}
 	preserveRangeRevisions(stored, updated)
 	return updated
+}
+
+// keepDateID keeps the copy's name of an all-day occurrence: when the copy
+// names it by a date and the update with a time, the updated item takes the
+// copy's date, so that a later message finds it in either form.
+func keepDateID(stored *ical.Calendar, old, item *ical.Component) {
+	was, now, start := old.Props.Get(ical.PropRecurrenceID), item.Props.Get(ical.PropRecurrenceID), item.Props.Get(ical.PropDateTimeStart)
+	if was == nil || now == nil || start == nil {
+		return
+	}
+	_, wasDate, err := Time(stored, was)
+	if err != nil || !wasDate {
+		return
+	}
+	if _, nowDate, err := Time(nil, now); err == nil && nowDate {
+		return
+	}
+	if _, allDay, err := Time(nil, start); err != nil || !allDay {
+		return
+	}
+	id := ical.NewProp(ical.PropRecurrenceID)
+	id.Value = strings.TrimSpace(was.Value)
+	id.Params.Set(ical.ParamValue, string(ical.ValueDate))
+	if scope := now.Params.Get(ical.ParamRange); scope != "" {
+		id.Params.Set(ical.ParamRange, scope)
+	}
+	item.Props.Set(id)
 }
 
 func rangeID(item *ical.Component) *ical.Prop {
