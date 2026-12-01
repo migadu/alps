@@ -191,9 +191,6 @@ func occurrenceRangeLetters(cal *ical.Calendar, master *ical.Component, ranges, 
 		if err != nil {
 			return err
 		}
-		if following {
-			original.Params.Set(ical.ParamRange, thisAndFuture)
-		}
 		item, err := detachedOccurrenceAt(cal, slot, original)
 		if err != nil {
 			return err
@@ -205,19 +202,24 @@ func occurrenceRangeLetters(cal *ical.Calendar, master *ical.Component, ranges, 
 			if (covered && !slot.original.Before(first)) || seen[guest.Address] {
 				continue
 			}
-			if following {
-				rangeStarts[guest.Address] = slot.original
-			}
 			seen[guest.Address] = true
 			index, exists := byRecipient[guest.Address]
 			only := itip.CloneComponent(item)
 			only.Props[ical.PropAttendee] = []ical.Prop{*itip.Attendee(only, guest.Address)}
 			itip.SetSequence(only, revision)
 			only.Props.SetText(ical.PropStatus, "CANCELLED")
+			// A guest can attend a detached slot before their first
+			// ordinary slot in the tail. Start their range there too.
+			if following || covered {
+				only.Props.Get(ical.PropRecurrenceID).Params.Set(ical.ParamRange, thisAndFuture)
+				rangeStarts[guest.Address] = slot.original
+			}
 			if !exists {
 				index = len(sequence)
 				byRecipient[guest.Address] = index
 				sequence = append(sequence, letter{to: []itip.Party{guest}, cal: calendarWithOccurrence(cal, only)})
+			} else if covered {
+				sequence[index].cal = calendarWithOccurrence(cal, only)
 			} else {
 				sequence[index].cal.Children = append(sequence[index].cal.Children, only)
 			}
