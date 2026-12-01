@@ -328,6 +328,41 @@ func TestInvitationInboxListsEveryInvitationWhenTheServerLimitsListings(t *testi
 	}
 }
 
+// On a server that limits its listings, the UIDs asked about one at a time
+// are bounded too. A calendar left unasked is taken as holding no copy, so
+// the invitations are still listed, awaiting an answer.
+func TestInvitationInboxBoundsQueriesWhenTheServerLimitsListings(t *testing.T) {
+	var requests atomic.Int64
+	limit := limitListings(false)
+	h := startHarness(t, harnessOptions{wrap: func(next http.Handler) http.Handler {
+		next = limit(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			next.ServeHTTP(w, r)
+		})
+	}})
+	for i := range 5 {
+		h.dav.calendars = append(h.dav.calendars, caldav.Calendar{Path: fmt.Sprintf("%scal%d/", testHome, i), Name: fmt.Sprint(i), SupportedComponentSet: []string{"VEVENT"}})
+	}
+	readInvitationInbox(t, h)
+	for i := range 40 {
+		h.deliver("grace@example.org", fmt.Sprintf("review-%d", i), strings.ReplaceAll(request, "review@example.org", fmt.Sprintf("review-%d@example.org", i)))
+	}
+	before := requests.Load()
+	page := readInvitationInbox(t, h)
+	if cost := requests.Load() - before; cost > uidQueryBudget+3*int64(len(h.dav.calendars)) {
+		t.Fatalf("listing 40 invitations took %d DAV requests", cost)
+	}
+	if len(page.Items) != 40 {
+		t.Fatalf("listed %d of 40 invitations", len(page.Items))
+	}
+	for _, row := range page.Items {
+		if row.Method != "request" || !row.CanRespond {
+			t.Fatalf("row %+v", row)
+		}
+	}
+}
+
 type invitationInboxTestItem struct {
 	Summary    string
 	Method     string

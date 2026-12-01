@@ -182,8 +182,9 @@ func (p *plugin) invitationInbox(ctx *alps.Context) error {
 	}
 	copies := make(map[copyKey]*caldav.CalendarObject)
 	unread := make(map[copyKey]bool)
+	budget := uidQueryBudget
 	for _, kind := range slices.Sorted(maps.Keys(wanted)) {
-		found, notRead := findCopies(ctx.Request.Context(), c, calendars, kind, wanted[kind])
+		found, notRead := findCopies(ctx.Request.Context(), c, calendars, kind, wanted[kind], &budget)
 		for uid, copy := range found {
 			copies[copyKey{kind, uid}] = copy
 		}
