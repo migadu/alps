@@ -783,15 +783,8 @@ func fromCutoff(allDay bool, cal *ical.Calendar, prop *ical.Prop, from *ical.Cal
 // organizer has since replaced: it accepted a time that no longer stands.
 func ApplyReply(stored, reply *ical.Calendar) (changed bool, err error) {
 	// A guest's app can name an occurrence of an all-day series with a time.
-	// The series names it by its day.
-	key := recurrenceKey
-	if master := Master(stored); master != nil {
-		if start := master.Props.Get(ical.PropDateTimeStart); start != nil {
-			if _, allDay, err := Time(stored, start); err == nil && allDay {
-				key = recurrenceDay
-			}
-		}
-	}
+	// The series names it by its day, as Update and ApplyCancel do.
+	key, _ := recurrenceNamer(stored)
 	byKey := map[string]*ical.Component{}
 	for _, item := range Items(stored) {
 		byKey[key(stored, item)] = item
