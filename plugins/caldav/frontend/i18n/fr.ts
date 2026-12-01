@@ -19,7 +19,7 @@ export default {
       largest: 'Événements les plus volumineux',
       loading: 'Chargement de la taille des événements…',
       unavailable: 'Le serveur n’a indiqué la taille d’aucun événement.',
-      partial: 'Certains calendriers n’ont pas pu être vérifiés.',
+      partial: 'Seule une partie de ce calendrier a pu être vérifiée.',
       failed: 'Impossible de charger la taille des événements.',
     },
     includeInFreeBusy: 'Inclure dans les informations de disponibilité',

@@ -19,7 +19,7 @@ export default {
       largest: 'Najveći događaji',
       loading: 'Učitavanje veličine događaja…',
       unavailable: 'Server nije prijavio veličinu nijednog događaja.',
-      partial: 'Neki kalendari nisu mogli da se provere.',
+      partial: 'Samo deo ovog kalendara mogao je da se proveri.',
       failed: 'Veličina događaja nije mogla da se učita.',
     },
     includeInFreeBusy: 'Uključi u podatke o dostupnosti',

@@ -19,7 +19,7 @@ export default {
       largest: 'En büyük etkinlikler',
       loading: 'Etkinlik boyutları yükleniyor…',
       unavailable: 'Sunucu hiçbir etkinliğin boyutunu bildirmedi.',
-      partial: 'Bazı takvimler denetlenemedi.',
+      partial: 'Bu takvimin yalnızca bir bölümü denetlenebildi.',
       failed: 'Etkinlik boyutları yüklenemedi.',
     },
     includeInFreeBusy: 'Uygunluk bilgilerine dahil et',

@@ -19,7 +19,7 @@ export default {
       largest: 'Eventos de maior tamanho',
       loading: 'A carregar o tamanho dos eventos…',
       unavailable: 'O servidor não indicou o tamanho de nenhum evento.',
-      partial: 'Não foi possível verificar alguns calendários.',
+      partial: 'Só foi possível verificar uma parte deste calendário.',
       failed: 'Não foi possível carregar o tamanho dos eventos.',
     },
     includeInFreeBusy: 'Incluir nas informações de disponibilidade',

@@ -19,7 +19,7 @@ export default {
       largest: 'Largest events',
       loading: 'Loading event sizes…',
       unavailable: 'The server did not report any event sizes.',
-      partial: 'Some calendars could not be checked.',
+      partial: 'Only part of this calendar could be checked.',
       failed: 'Event sizes could not be loaded.',
     },
     includeInFreeBusy: 'Include in free/busy',

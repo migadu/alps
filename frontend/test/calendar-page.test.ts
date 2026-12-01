@@ -40,39 +40,150 @@ describe('CalDAV storage', () => {
       { name: 'Work', description: '', path: '/calendar/work/', quota: { usedBytes: 4096, availableBytes: 2048 } },
       { name: 'Personal', description: '', path: '/calendar/personal/', quota: { availableBytes: 512 } },
       { name: 'Unknown', description: '', path: '/calendar/unknown/' },
+      { name: 'Shared Team', description: '', path: '/calendar/delegated/', delegated: true, readOnly: true },
     ],
     quota: { usedBytes: 1048576, availableBytes: 0 },
   };
 
-  async function load(listing: { calendars: typeof reports.calendars; quota?: typeof reports.quota } = reports) {
+  async function mountPage(
+    listing: { calendars: typeof reports.calendars; quota?: typeof reports.quota } = reports,
+    storageItems: () => Promise<{ items: Array<{ path: string; uid: string; summary: string; calendar: string; bytes: number }>; partial: boolean }> =
+      async () => ({ items: [], partial: false }),
+  ) {
     vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue(listing);
     vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(calendarService, 'fetchShareInvitations').mockResolvedValue([]);
     vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    const fetchStorage = vi.spyOn(calendarService, 'fetchStorageItems').mockImplementation(storageItems);
     const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
     await waitFor(() => el.calendars.length === listing.calendars.length, 'to finish loading');
     await el.updateComplete;
-    return el.shadowRoot.querySelector('details.calendar-storage') as HTMLDetailsElement | null;
+    return { el, fetchStorage };
   }
 
-  it('shows separate reported scopes in byte units, including zero available', async () => {
-    const storage = await load();
-    expect(storage?.querySelector('summary')?.textContent?.trim()).toBe('Calendar storage');
-    const scopes = Array.from(storage?.querySelectorAll('li') ?? [], item => ({
+  async function openStorageFromMenu(el: any, calendarPath: string) {
+    const row = Array.from(el.shadowRoot.querySelectorAll('.calendar-item') as NodeListOf<HTMLElement>)
+      .find(item => item.querySelector(`.calendar-control[data-calendar-path="${calendarPath}"]`));
+    expect(row).toBeTruthy();
+    const button = Array.from(row!.querySelectorAll<HTMLButtonElement>('.calendar-actions .dropdown-item'))
+      .find(item => item.textContent?.includes('Calendar storage'));
+    expect(button).toBeTruthy();
+    button!.click();
+    await el.updateComplete;
+    const dialog = el.shadowRoot.querySelector('calendar-storage-dialog') as any;
+    expect(dialog).toBeTruthy();
+    await dialog.updateComplete;
+    return dialog;
+  }
+
+  it('does not show a storage section in the Calendar sidebar', async () => {
+    const { el } = await mountPage();
+    expect(el.shadowRoot.querySelector('details.calendar-storage')).toBeNull();
+  });
+
+  it('opens a calendar storage dialog from the calendar kebab menu with that calendar scope, home quota, and largest events', async () => {
+    const { el, fetchStorage } = await mountPage(reports, async () => ({
+      items: [
+        { path: '/calendar/work/big.ics', uid: 'big-1', summary: 'Quarterly deck', calendar: 'Work', bytes: 16384 },
+        { path: '/calendar/work/small.ics', uid: 'small-1', summary: 'Quick sync', calendar: 'Work', bytes: 512 },
+      ],
+      partial: false,
+    }));
+
+    const dialog = await openStorageFromMenu(el, '/calendar/work/');
+    expect(fetchStorage).toHaveBeenCalledWith(expect.any(AbortSignal), '/calendar/work/');
+    await waitFor(() => dialog.shadowRoot.querySelectorAll('ol li').length === 2, 'largest events to load');
+
+    const scopes = Array.from(dialog.shadowRoot.querySelectorAll('ul.storage-scopes li') as NodeListOf<HTMLElement>, item => ({
       scope: item.querySelector('bdi')?.textContent,
       amounts: Array.from(item.querySelectorAll('dd'), dd => dd.textContent?.trim()),
     }));
     expect(scopes).toEqual([
-      { scope: 'Calendar home', amounts: ['1 MB', '0 B'] },
       { scope: 'Work', amounts: ['4 KB', '2 KB'] },
-      { scope: 'Personal', amounts: ['512 B'] },
+      { scope: 'Calendar home', amounts: ['1 MB', '0 B'] },
     ]);
+
+    const items = Array.from(dialog.shadowRoot.querySelectorAll('ol li') as NodeListOf<HTMLElement>, item => ({
+      summary: item.querySelector('a')?.textContent?.trim(),
+      size: item.querySelector('.storage-size')?.textContent?.trim(),
+      href: item.querySelector('a')?.getAttribute('href'),
+    }));
+    expect(items).toEqual([
+      { summary: 'Quarterly deck', size: '16 KB', href: expect.stringContaining('eventUID=big-1') },
+      { summary: 'Quick sync', size: '512 B', href: expect.stringContaining('eventUID=small-1') },
+    ]);
+
+    // Clicking an event link closes the storage dialog so Event details opens cleanly.
+    dialog.shadowRoot.querySelector('ol li a')!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot.querySelector('calendar-storage-dialog')).toBeNull();
   });
 
-  it('offers item sizes without showing missing quota figures', async () => {
-    const listing = { calendars: reports.calendars.map(({ quota, ...calendar }) => calendar), quota: undefined };
-    const storage = await load(listing);
-    expect(storage?.querySelector('summary')?.textContent?.trim()).toBe('Calendar storage');
-    expect(storage?.querySelector('dl')).toBeNull();
+  it('shows only reported quota figures for the chosen calendar and omits missing quotas', async () => {
+    const { el } = await mountPage();
+    const personal = await openStorageFromMenu(el, '/calendar/personal/');
+    const scopes = Array.from(personal.shadowRoot.querySelectorAll('ul.storage-scopes li') as NodeListOf<HTMLElement>, item => ({
+      scope: item.querySelector('bdi')?.textContent,
+      amounts: Array.from(item.querySelectorAll('dd'), dd => dd.textContent?.trim()),
+    }));
+    expect(scopes).toEqual([
+      { scope: 'Personal', amounts: ['512 B'] },
+      { scope: 'Calendar home', amounts: ['1 MB', '0 B'] },
+    ]);
+    cleanup();
+
+    const noQuotaListing = { calendars: reports.calendars.map(({ quota, ...calendar }) => calendar), quota: undefined };
+    const { el: elNoQuota } = await mountPage(noQuotaListing);
+    const unknown = await openStorageFromMenu(elNoQuota, '/calendar/unknown/');
+    await waitFor(() => unknown.shadowRoot.querySelector('[role=status]')?.textContent?.includes('did not report any event sizes'), 'empty status');
+    expect(unknown.shadowRoot.querySelector('dl')).toBeNull();
+  });
+
+  it('omits Calendar home quota for delegated calendars while loading that calendar’s event sizes', async () => {
+    const { el, fetchStorage } = await mountPage(reports, async () => ({
+      items: [{ path: '/calendar/delegated/a.ics', uid: 'del-1', summary: 'Team offsite', calendar: 'Shared Team', bytes: 8192 }],
+      partial: false,
+    }));
+    const dialog = await openStorageFromMenu(el, '/calendar/delegated/');
+    expect(fetchStorage).toHaveBeenCalledWith(expect.any(AbortSignal), '/calendar/delegated/');
+    await waitFor(() => dialog.shadowRoot.querySelectorAll('ol li').length === 1, 'delegated item to load');
+    expect(dialog.shadowRoot.querySelector('dl')).toBeNull();
+    expect(dialog.shadowRoot.textContent).not.toContain('Calendar home');
+  });
+
+  it('reports partial or failed scans and aborts an in-flight read when closed', async () => {
+    let signalSeen: AbortSignal | undefined;
+    let rejectPending: (err: Error) => void = () => {};
+    const { el } = await mountPage(reports, () => new Promise((_, reject) => {
+      rejectPending = reject;
+    }));
+    vi.spyOn(calendarService, 'fetchStorageItems').mockImplementation((signal) => {
+      signalSeen = signal;
+      return new Promise((_, reject) => { rejectPending = reject; });
+    });
+
+    const dialog = await openStorageFromMenu(el, '/calendar/work/');
+    expect(dialog.shadowRoot.querySelector('[role=status]')?.textContent).toContain('Loading event sizes');
+    expect(signalSeen?.aborted).toBe(false);
+
+    (dialog.shadowRoot.querySelector('button.btn-cancel') as HTMLButtonElement)!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot.querySelector('calendar-storage-dialog')).toBeNull();
+    expect(signalSeen?.aborted).toBe(true);
+    rejectPending(new Error('aborted'));
+
+    vi.spyOn(calendarService, 'fetchStorageItems').mockResolvedValue({
+      items: [{ path: '/calendar/work/part.ics', uid: 'part-1', summary: 'Large agenda', calendar: 'Work', bytes: 2048 }],
+      partial: true,
+    });
+    const partialDialog = await openStorageFromMenu(el, '/calendar/work/');
+    await waitFor(() => partialDialog.shadowRoot.querySelector('[role=status]')?.textContent?.includes('Only part of this calendar'), 'partial notice');
+    (partialDialog.shadowRoot.querySelector('button.btn-cancel') as HTMLButtonElement)!.click();
+    await el.updateComplete;
+
+    vi.spyOn(calendarService, 'fetchStorageItems').mockRejectedValue(new Error('server error'));
+    const failedDialog = await openStorageFromMenu(el, '/calendar/work/');
+    await waitFor(() => failedDialog.shadowRoot.querySelector('[role=status]')?.textContent?.includes('could not be loaded'), 'failure notice');
   });
 });
 
@@ -757,7 +868,7 @@ describe('calendar sidebar ordering', () => {
     expect(rows).toHaveLength(2);
     const readOnlyRow = rows[1];
     const buttons = Array.from(readOnlyRow.querySelectorAll('button.dropdown-item')) as HTMLButtonElement[];
-    expect(buttons.map(b => b.textContent?.trim())).toEqual(['Export calendar', 'Move Up', 'Move Down']);
+    expect(buttons.map(b => b.textContent?.trim())).toEqual(['Export calendar', 'Calendar storage', 'Move Up', 'Move Down']);
 
     buttons.find(b => b.textContent?.trim() === 'Move Up')!.click();
     await waitFor(() => updateSettings.mock.calls.length === 1, 'calendarOrder fallback saved');
@@ -883,7 +994,7 @@ describe('delegated calendars', () => {
       const actions = Array.from(row.querySelectorAll('.dropdown-item'), button => button.textContent?.trim());
       expect(actions).toEqual([
         ...(row === writer ? ['Set as default for new events', 'Import events'] : []),
-        'Export calendar', 'Move Up', 'Move Down',
+        'Export calendar', 'Calendar storage', 'Move Up', 'Move Down',
       ]);
     }
     expect(reader.querySelector('[aria-label="Read-only"]')).not.toBeNull();

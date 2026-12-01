@@ -39,7 +39,7 @@ test("Calendar and Tasks still open read-only items without offering writes", as
   await row.hover();
   await row.getByRole("button", { name: "More options" }).click();
   await expect(row.getByRole("button", { name: "Include in free/busy" })).toHaveCount(0);
-  await expect(row.locator("button.dropdown-item")).toHaveText(["Export calendar"]);
+  await expect(row.locator("button.dropdown-item")).toHaveText(["Export calendar", "Calendar storage"]);
   await page.keyboard.press("Escape");
   await expect(calendar.getByRole("button", { name: "Add Event", exact: true })).toBeDisabled();
   await expect(calendar.getByRole("button", { name: /^Add event (?:on|at) /i })).toHaveCount(0);

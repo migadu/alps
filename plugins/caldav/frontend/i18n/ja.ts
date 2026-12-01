@@ -19,7 +19,7 @@ export default {
       largest: '容量の大きい予定',
       loading: '予定の容量を読み込み中…',
       unavailable: 'サーバーから予定の容量が報告されませんでした。',
-      partial: '一部のカレンダーを確認できませんでした。',
+      partial: 'このカレンダーの一部のみ確認できました。',
       failed: '予定の容量を読み込めませんでした。',
     },
     includeInFreeBusy: '空き時間情報に含める',
