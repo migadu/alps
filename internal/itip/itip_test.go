@@ -513,6 +513,70 @@ func TestUpdateKeepsAnAllDayRangeCancelledInTheOtherForm(t *testing.T) {
 	}
 }
 
+// An organizer's app east of UTC that writes an all-day occurrence in UTC
+// names that day's local midnight, which falls on the UTC evening before: the
+// Berlin 23rd is 20260922T220000Z, the Auckland one 20260922T110000Z, the New
+// York one 20260923T040000Z. Of the UTC date and the next day, the one that is
+// a day of the series is meant; where both are, the nearer midnight.
+func TestApplyCancelReadsAnAllDayOccurrenceInUTCAsItsLocalDay(t *testing.T) {
+	for name, test := range map[string]struct{ rule, sent string }{
+		"weekly, from Berlin":                     {"FREQ=WEEKLY;COUNT=3", "20260922T220000Z"},
+		"weekly, from Auckland":                   {"FREQ=WEEKLY;COUNT=3", "20260922T110000Z"},
+		"weekly, from New York":                   {"FREQ=WEEKLY;COUNT=3", "20260923T040000Z"},
+		"daily, from Berlin, the nearer midnight": {"FREQ=DAILY;COUNT=10", "20260922T220000Z"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			copy := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+			Master(copy).Props.Get(ical.PropRecurrenceRule).Value = test.rule
+			cancel := allDaySeries(t, "METHOD:CANCEL\n", "RECURRENCE-ID:"+test.sent)
+			cancel.Children = Items(cancel)[1:]
+			if ApplyCancel(copy, cancel) {
+				t.Fatal("cancelling the 23rd removed the series")
+			}
+			if len(Items(copy)) != 1 {
+				t.Errorf("the 23rd is still stored on its own: %s", encode(t, copy))
+			}
+			exdates := Master(copy).Props[ical.PropExceptionDates]
+			if len(exdates) != 1 || exdates[0].Value != "20260923" || exdates[0].Params.Get(ical.ParamValue) != string(ical.ValueDate) {
+				t.Errorf("excluded %+v, want the 23rd as a date", exdates)
+			}
+		})
+	}
+}
+
+// A daily series cancelled from the Berlin 23rd on, named in UTC, keeps the
+// 22nd, and the cancellation is stored from the 23rd on as a date.
+func TestApplyRangeCancelReadsAnAllDayCutoffInUTCAsItsLocalDay(t *testing.T) {
+	copy := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260922")
+	Master(copy).Props.Get(ical.PropRecurrenceRule).Value = "FREQ=DAILY;COUNT=10"
+	cancel := allDaySeries(t, "METHOD:CANCEL\n", "RECURRENCE-ID;RANGE=THISANDFUTURE:20260922T220000Z")
+	cancel.Children = Items(cancel)[1:]
+	if ApplyCancel(copy, cancel) {
+		t.Fatal("cancelling from the 23rd on removed the series")
+	}
+	items := Items(copy)
+	if len(items) != 3 || items[1].Props.Get(ical.PropRecurrenceID).Value != "20260922" {
+		t.Fatalf("the 22nd went with the days from the 23rd on: %s", encode(t, copy))
+	}
+	if id := rangeID(items[2]); id == nil || id.Value != "20260923" || id.Params.Get(ical.ParamValue) != string(ical.ValueDate) {
+		t.Fatalf("the cancellation is not stored from the 23rd on as a date: %s", encode(t, copy))
+	}
+}
+
+// A guest's app in Berlin answers the 23rd of an all-day series in UTC.
+func TestApplyReplyReadsAnAllDayOccurrenceInUTCAsItsLocalDay(t *testing.T) {
+	stored := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+	reply := allDaySeries(t, "METHOD:REPLY\n", "RECURRENCE-ID:20260922T220000Z")
+	reply.Children = Items(reply)[1:]
+	Attendee(Items(reply)[0], "ada@example.com").Params.Set(ical.ParamParticipationStatus, Tentative)
+	if changed, err := ApplyReply(stored, reply); err != nil || !changed {
+		t.Fatalf("changed %v, err %v", changed, err)
+	}
+	if partyOf(Attendee(Items(stored)[1], "ada@example.com")).Status != Tentative {
+		t.Fatalf("the answer did not reach the 23rd: %s", encode(t, stored))
+	}
+}
+
 func TestApplyCancelOfAWholeSeriesAndOfOneOccurrence(t *testing.T) {
 	stored := Stored(parse(t, outlookRequest))
 	whole := parse(t, strings.Replace(outlookRequest, "METHOD:REQUEST", "METHOD:CANCEL", 1))

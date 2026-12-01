@@ -1,8 +1,10 @@
 package alpscaldav
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -508,5 +510,92 @@ func TestAnUpdateOfARangeFirstDayAloneIsNotApplied(t *testing.T) {
 				t.Fatalf("listed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 			}
 		})
+	}
+}
+
+// days lists every day from the 16th of September through the last, as
+// listedOffsite names them, with summaries.
+func days(last int, summaries map[int]string, skip ...int) []string {
+	var out []string
+	for day := 16; day <= last; day++ {
+		if slices.Contains(skip, day) {
+			continue
+		}
+		summary := "Offsite"
+		if s, ok := summaries[day]; ok {
+			summary = s
+		}
+		out = append(out, fmt.Sprintf("2026-09-%02d %s", day, summary))
+	}
+	return out
+}
+
+// Another app east of UTC stored an excluded day and a changed day of a daily
+// all-day series in UTC: 20260917T220000Z is the Berlin 18th, and
+// 20260918T220000Z the Berlin 19th. They are read as those days.
+func TestAllDayValuesStoredInUTCAreReadAsTheirLocalDays(t *testing.T) {
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	series := strings.Replace(offsite, "SUMMARY:", "RRULE:FREQ=DAILY;COUNT=10\nEXDATE:20260917T220000Z\nSUMMARY:", 1)
+	changed := strings.NewReplacer("DTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917",
+		"RECURRENCE-ID:20260918T220000Z\nDTSTART;VALUE=DATE:20260919\nDTEND;VALUE=DATE:20260920",
+		"SUMMARY:Offsite", "SUMMARY:Offsite moved room").Replace(offsite)
+	h.dav.save(testCalendar+"offsite.ics", parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+series+changed+"END:VCALENDAR\n"))
+	want := days(25, map[int]string{19: "Offsite moved room"}, 18)
+	if got := listedOffsite(t, h); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("listed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// The organizer's app in Berlin names the 23rd of a daily all-day series in
+// UTC, 20260922T220000Z, to cancel that day or that day and the following
+// ones. The cancellation starts at the 23rd, not the 22nd.
+func TestApplyingAnAllDayCancellationInUTCStartsAtItsLocalDay(t *testing.T) {
+	for name, test := range map[string]struct {
+		id   string
+		want []string
+	}{
+		"the 23rd":                        {":20260922T220000Z", days(25, nil, 23)},
+		"the 23rd and the following days": {";RANGE=THISANDFUTURE:20260922T220000Z", days(22, nil)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			h.dav.returnWholeObjects = true
+			series := strings.Replace(offsite, "SUMMARY:", "RRULE:FREQ=DAILY;COUNT=10\nSUMMARY:", 1)
+			h.dav.save(testCalendar+"offsite.ics", parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+series+"END:VCALENDAR\n"))
+			cancel := strings.NewReplacer("DTSTAMP:20260901T000000Z\nSEQUENCE:1\nDTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917",
+				"DTSTAMP:20260914T000000Z\nSEQUENCE:2\nRECURRENCE-ID"+test.id+"\nDTSTART;VALUE=DATE:20260923\nSTATUS:CANCELLED").Replace(offsite)
+			uid := h.deliver("grace@example.org", "Offsite cancelled",
+				"BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:CANCEL\n"+cancel+"END:VCALENDAR\n")
+			h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+			if got := listedOffsite(t, h); strings.Join(got, "\n") != strings.Join(test.want, "\n") {
+				t.Fatalf("listed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(test.want, "\n"))
+			}
+		})
+	}
+}
+
+// The organizer's app in Berlin names the 23rd of a weekly all-day series in
+// UTC in an update of that day. It applies to the 23rd, stored as a date.
+func TestApplyingAnAllDayOccurrenceUpdateInUTCChangesItsLocalDay(t *testing.T) {
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "offsite.ics"
+	series := strings.Replace(offsite, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=5\nSUMMARY:", 1)
+	h.dav.save(path, parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+series+"END:VCALENDAR\n"))
+	update := strings.NewReplacer("DTSTAMP:20260901T000000Z", "DTSTAMP:20260914T000000Z", "SEQUENCE:1", "SEQUENCE:2").
+		Replace(offsiteOn23rd(":20260922T220000Z", "Offsite in room 4"))
+	uid := h.deliver("grace@example.org", "Offsite on the 23rd changed",
+		"BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:REQUEST\n"+update+"END:VCALENDAR\n")
+	if view := h.invitation(uid); view.State != invUpdate {
+		t.Fatalf("the update of the 23rd is %q", view.State)
+	}
+	h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+	want := []string{"2026-09-16 Offsite", "2026-09-23 Offsite in room 4", "2026-09-30 Offsite", "2026-10-07 Offsite", "2026-10-14 Offsite"}
+	if got := listedOffsite(t, h); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("listed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if items := h.dav.get(t, path).Data.Events(); len(items) != 2 || valueIn(items[1].Component, ical.PropRecurrenceID) != "20260923" {
+		t.Fatalf("the 23rd is not stored on its own as a date: %+v", items)
 	}
 }
