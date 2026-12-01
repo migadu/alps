@@ -62,7 +62,11 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 	if master == nil {
 		return itip.ApplyReply(stored, reply)
 	}
-	start, date, err := itip.Time(reply, rid)
+	// A guest's app can name an occurrence of an all-day series with a time.
+	// The series names it by its day, as itip.ApplyReply then does.
+	allDay := eventIsAllDay(&ical.Event{Component: master})
+	start, isDate, err := itip.Time(reply, rid)
+	date := isDate || allDay
 	if err != nil {
 		return false, err
 	}
