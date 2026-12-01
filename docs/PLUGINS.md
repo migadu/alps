@@ -354,6 +354,7 @@ export class MyPluginSettings extends LitElement {
 - answers an expired session (401) by signing the user out to the login screen with a "session expired" notice;
 - applies a timeout, 25 s by default, that covers the body too;
 - retries a `GET` after a dropped connection or a 502, 503 or 504;
+- honours a `signal` you pass: aborting it cancels the request, the body read and any retry still to come, and rejects with the signal's reason, without the offline banner;
 - raises the offline banner when the server cannot be reached;
 - notices when a new frontend build is being served.
 
