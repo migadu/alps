@@ -1213,7 +1213,7 @@ func registerRoutes(p *plugin) {
 						visible.Ended = !instance.end.After(listedAt)
 					}
 					visible.CanMoveFollowing = canMoveFollowing
-					visible.CanRespondOccurrence = canRespondOccurrence && visible.Role == "attendee"
+					visible.CanRespondOccurrence = canRespondOccurrence && visible.Role == "attendee" && !rangeAnchor
 					visible.Start = eventTimeString(instance.start, visible.Floating)
 					visible.End = eventTimeString(instance.end, visible.Floating)
 					visible.RRule = ""

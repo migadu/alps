@@ -14,7 +14,7 @@ import (
 // server scheduling mode the PUT is the server's signal to send the reply
 // (RFC 6638 §3.2.2). For email, send just that VEVENT (RFC 5546 §3.2.3).
 func (p *plugin) respondToOccurrence(ctx *alps.Context, client *caldav.Client, co *caldav.CalendarObject, version, key, status, lang string) error {
-	master, selected, id, err := selectOccurrence(ctx.Request.Context(), co, occurrenceSeries(co.Data), version, key)
+	_, selected, id, err := selectOccurrence(ctx.Request.Context(), co, occurrenceSeries(co.Data), version, key)
 	if err != nil {
 		return err
 	}
@@ -28,12 +28,18 @@ func (p *plugin) respondToOccurrence(ctx *alps.Context, client *caldav.Client, c
 	}
 
 	item := selected.item
-	if item == master {
+	if override := overrideAt(co.Data, item, selected.key); override == nil {
+		// The master or a range generates this slot. Its own override takes
+		// the answer, so the series and the range keep theirs.
 		item, err = detachForReply(co.Data, selected, id)
 		if err != nil {
 			return err
 		}
 		co.Data.Children = append(co.Data.Children, item)
+	} else if override.Params.Get(ical.ParamRange) != "" {
+		// A range's first occurrence is the range itself: answering it would
+		// answer every occurrence the range covers.
+		return errOccurrenceUnsupported
 	}
 	itip.Attendee(item, m.me).Params.Set(ical.ParamParticipationStatus, status)
 	etag, err := p.putCalendar(ctx, client, co.Path, co.Data, co.ETag)
@@ -86,13 +92,23 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 
 func detachForReply(cal *ical.Calendar, selected eventOccurrence, id *ical.Prop) (*ical.Component, error) {
 	item := detachedOccurrence(selected.item, id)
-	// The selected recurrence ID supplies the exact start of a generated
-	// slot. Retain DURATION or an implicit end and move any explicit end.
-	start := *id
-	start.Name = ical.PropDateTimeStart
-	item.Props.Set(&start)
+	date := id.ValueType() == ical.ValueDate
+	if selected.item.Props.Get(ical.PropRecurrenceID) == nil {
+		// The selected recurrence ID supplies the exact start of a slot the
+		// master generates.
+		start := *id
+		start.Name = ical.PropDateTimeStart
+		item.Props.Set(&start)
+	} else if date {
+		// A range moves the slots after its own. Write the moved start in
+		// the range's form.
+		item.Props.SetDate(ical.PropDateTimeStart, selected.start.UTC())
+	} else if err := setEventTime(cal, item.Props, ical.PropDateTimeStart, selected.start); err != nil {
+		return nil, err
+	}
+	// Retain DURATION or an implicit end and move any explicit end.
 	if item.Props.Get(ical.PropDateTimeEnd) != nil {
-		if start.ValueType() == ical.ValueDate {
+		if date {
 			item.Props.SetDate(ical.PropDateTimeEnd, selected.end.UTC())
 		} else if err := setEventTime(cal, item.Props, ical.PropDateTimeEnd, selected.end); err != nil {
 			return nil, err

@@ -113,9 +113,9 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 		canMoveFollowing := canEditOccurrence && movablePersonalSeries(co.Data) != nil
 		canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
 		serverRange := canCancelOccurrence && acct.server && serverRangeAvailable(request, co.Data, master, []eventOccurrence{occurrence})
+		override := overrideAt(co.Data, occurrence.item, occurrence.key)
+		rangeAnchor := override != nil && override.Params.Get(ical.ParamRange) != ""
 		if canEditOccurrence || canCancelOccurrence {
-			override := overrideAt(co.Data, occurrence.item, occurrence.key)
-			rangeAnchor := override != nil && override.Params.Get(ical.ParamRange) != ""
 			result.Event.CanEditOccurrence = !rangeAnchor
 			result.Event.CanEditFollowing = (canEditOccurrence || !acct.server) && (override == nil || rangeAnchor) ||
 				serverRange && (occurrence.item == master || explicitRange(occurrence.item) != "")
@@ -127,7 +127,7 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 			}
 		}
 		if writable && event.Role == "attendee" && occurrenceSeries(co.Data) != nil {
-			result.Event.CanRespondOccurrence = result.Event.Role == "attendee"
+			result.Event.CanRespondOccurrence = result.Event.Role == "attendee" && !rangeAnchor
 		}
 		if master.Props.Get(ical.PropRecurrenceID) == nil {
 			result.SeriesMaster = &event
