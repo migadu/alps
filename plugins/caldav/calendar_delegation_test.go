@@ -210,6 +210,12 @@ func delegationDAV(t *testing.T, advertised bool, metadataReads, reports, writes
 				_, _ = io.WriteString(w, ics)
 				return
 			}
+			if r.Method == "MOVE" && strings.Contains(r.Header.Get("Destination"), proxyWriter) {
+				writes.Add(1)
+				w.Header().Set("ETag", `"moved"`)
+				w.WriteHeader(http.StatusCreated)
+				return
+			}
 			if r.Method == http.MethodPut && (strings.HasPrefix(location, proxyReader) || strings.HasPrefix(location, proxyWriter)) {
 				writes.Add(1)
 				w.Header().Set("ETag", `"created"`)

@@ -4,6 +4,7 @@ export default {
       shareFrom: '{owner} さんから',
       shareWriteAccess: '編集可能',
       shareReplyFailed: 'カレンダーの共有への招待を更新できませんでした。',
+      delegated: '委任されたカレンダー',
     storage: {
       title: 'カレンダーのストレージ',
       home: 'カレンダーホーム',

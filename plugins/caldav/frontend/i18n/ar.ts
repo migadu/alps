@@ -4,6 +4,7 @@ export default {
       shareFrom: 'من {owner}',
       shareWriteAccess: 'يمكنه التعديل',
       shareReplyFailed: 'تعذّر تحديث دعوة مشاركة التقويم.',
+      delegated: 'تقويم مفوَّض',
     storage: {
       title: 'مساحة تخزين التقويم',
       home: 'المجلد الرئيسي للتقويم',

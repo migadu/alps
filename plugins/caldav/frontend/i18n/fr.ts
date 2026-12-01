@@ -4,6 +4,7 @@ export default {
       shareFrom: 'De {owner}',
       shareWriteAccess: 'Peut modifier',
       shareReplyFailed: 'L’invitation de partage du calendrier n’a pas pu être mise à jour.',
+      delegated: 'Calendrier délégué',
     storage: {
       title: 'Stockage du calendrier',
       home: 'Racine du calendrier',

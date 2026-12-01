@@ -174,6 +174,13 @@ export class TasksPage extends LitElement {
                 font-size: 12px;
                 color: var(--text-muted, #6b7280);
             }
+            .task-list .list-delegation {
+                display: block;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                font-size: 12px;
+                color: var(--text-secondary, #4b5563);
+            }
             .task-list-row {
                 display: flex;
                 align-items: center;
@@ -698,12 +705,15 @@ export class TasksPage extends LitElement {
                                                         @click=${() => this.selectCalendar(list.path)}
                                                     >
                                                         <span class="list-dot" style="background: ${list.color}"></span>
-                                                        <span class="label"><bdi>${list.name}</bdi></span>
+                                                        <span class="label">
+                                                            <bdi>${list.name}</bdi>
+                                                            ${list.delegated ? html`<span class="list-delegation">${t('calendar.delegated')}</span>` : nothing}
+                                                        </span>
                                                         ${list.readOnly ? html`
                                                             <span role="img" aria-label=${t('calendar.readOnly')} title=${t('calendar.readOnly')}>${renderIcon('lock')}</span>
                                                         ` : nothing}
                                                     </button>
-                                                    ${list.readOnly ? nothing : html`
+                                                    ${list.readOnly || list.delegated ? nothing : html`
                                                         <alps-popup align="end" position="bottom">
                                                             <alps-icon-btn slot="trigger" icon="dotsThreeCircleVertical" title=${t('general.moreOptions')}></alps-icon-btn>
                                                             <button type="button" class="dropdown-item" @click=${(e: Event) => {

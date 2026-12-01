@@ -4,6 +4,7 @@ export default {
       shareFrom: '{owner} 님이 보냄',
       shareWriteAccess: '편집 가능',
       shareReplyFailed: '캘린더 공유 초대를 업데이트할 수 없습니다.',
+      delegated: '위임된 캘린더',
     storage: {
       title: '캘린더 저장 공간',
       home: '캘린더 홈',

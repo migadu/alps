@@ -187,47 +187,51 @@ func (p *plugin) clientWithCalendars(ctx context.Context, session *alps.Session)
 // homeSetCache instead, it could be gone: another request may have cleared the
 // cache meanwhile.
 func (p *plugin) clientWithHomeSet(ctx context.Context, session *alps.Session) (*caldav.Client, string, []caldav.Calendar, error) {
+	c, home, calendars, err := p.clientWithHomeEntry(ctx, session)
+	return c, home.path, calendars, err
+}
+
+func (p *plugin) clientWithHomeEntry(ctx context.Context, session *alps.Session) (*caldav.Client, homeSetEntry, []caldav.Calendar, error) {
 	conn, err := p.connection(ctx, session)
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("failed to create CalDAV client: %w", err)
+		return nil, homeSetEntry{}, nil, fmt.Errorf("failed to create CalDAV client: %w", err)
 	}
 	c, err := newClient(conn.url, conn.client)
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("failed to create CalDAV client: %w", err)
+		return nil, homeSetEntry{}, nil, fmt.Errorf("failed to create CalDAV client: %w", err)
 	}
 
 	p.cacheMutex.RLock()
 	cached, ok := p.homeSetCache[conn.cacheKey]
 	p.cacheMutex.RUnlock()
-	homeSet := cached.path
-
 	if !ok || homeSetClock().Sub(cached.fetched) >= homeSetTTL {
 		principal, err := c.FindCurrentUserPrincipal(ctx)
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to query CalDAV principal: %v", err)
+			return nil, homeSetEntry{}, nil, fmt.Errorf("failed to query CalDAV principal: %v", err)
 		}
 
-		homeSet, err = c.FindCalendarHomeSet(ctx, principal)
+		homeSet, err := c.FindCalendarHomeSet(ctx, principal)
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to query CalDAV calendar home set: %v", err)
+			return nil, homeSetEntry{}, nil, fmt.Errorf("failed to query CalDAV calendar home set: %v", err)
 		}
 
+		cached = homeSetEntry{path: homeSet, principal: principal, fetched: homeSetClock()}
 		p.cacheMutex.Lock()
 		if len(p.homeSetCache) > 1000 {
 			// Clear cache to prevent unbounded growth
 			p.homeSetCache = make(map[string]homeSetEntry)
 		}
-		p.homeSetCache[conn.cacheKey] = homeSetEntry{path: homeSet, fetched: homeSetClock()}
+		p.homeSetCache[conn.cacheKey] = cached
 		p.cacheMutex.Unlock()
 	}
 
-	calendars, err := c.FindCalendars(ctx, homeSet)
+	calendars, err := c.FindCalendars(ctx, cached.path)
 	if err != nil {
-		p.forgetHomeSet(conn.cacheKey, homeSet)
-		return nil, "", nil, fmt.Errorf("failed to query CalDAV calendars: %v", err)
+		p.forgetHomeSet(conn.cacheKey, cached.path)
+		return nil, homeSetEntry{}, nil, fmt.Errorf("failed to query CalDAV calendars: %v", err)
 	}
 
-	return c, homeSet, calendars, nil
+	return c, cached, calendars, nil
 }
 
 // forgetHomeSet drops a connection's cached home set after listing from it failed,

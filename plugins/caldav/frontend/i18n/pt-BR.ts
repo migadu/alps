@@ -4,6 +4,7 @@ export default {
       shareFrom: 'De {owner}',
       shareWriteAccess: 'Pode editar',
       shareReplyFailed: 'Não foi possível atualizar o convite de compartilhamento do calendário.',
+      delegated: 'Calendário delegado',
     storage: {
       title: 'Armazenamento do calendário',
       home: 'Pasta principal do calendário',

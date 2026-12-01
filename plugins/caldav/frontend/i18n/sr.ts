@@ -4,6 +4,7 @@ export default {
       shareFrom: 'Šalje {owner}',
       shareWriteAccess: 'Može da uređuje',
       shareReplyFailed: 'Poziv za deljenje kalendara nije mogao da se ažurira.',
+      delegated: 'Delegirani kalendar',
     storage: {
       title: 'Skladište kalendara',
       home: 'Početna fascikla kalendara',

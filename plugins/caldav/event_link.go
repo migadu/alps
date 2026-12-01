@@ -78,7 +78,7 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 		return alps.NewHTTPError(http.StatusBadRequest, "an event link needs the event path and UID")
 	}
 	request := ctx.Request.Context()
-	c, calendars, err := p.clientWithCalendars(request, ctx.Session)
+	c, calendars, _, err := p.clientWithAccessibleCalendars(request, ctx.Session)
 	if err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ export default {
       shareFrom: 'Fra {owner}',
       shareWriteAccess: 'Kan redigere',
       shareReplyFailed: 'Kalenderens delingsinvitation kunne ikke opdateres.',
+      delegated: 'Delegeret kalender',
     storage: {
       title: 'Kalenderlager',
       home: 'Kalenderens rodmappe',

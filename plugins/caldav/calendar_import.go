@@ -99,7 +99,7 @@ func (p *plugin) importCalendar(ctx *alps.Context) error {
 	// Leave time to send counts if the upload runs out of time during writes.
 	controller := http.NewResponseController(ctx.Response)
 	_ = controller.SetWriteDeadline(deadline.Add(5 * time.Second))
-	client, calendars, err := p.clientWithCalendars(request, ctx.Session)
+	client, calendars, _, err := p.clientWithAccessibleCalendars(request, ctx.Session)
 	if err != nil {
 		return err
 	}

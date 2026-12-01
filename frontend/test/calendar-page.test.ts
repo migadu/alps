@@ -881,18 +881,26 @@ describe('delegated calendars', () => {
       const statusID = row.querySelector('[role="checkbox"]')!.getAttribute('aria-describedby');
       expect(row.querySelector(`[id="${statusID}"]`)?.textContent ?? '').toContain('Delegated calendar');
       const actions = Array.from(row.querySelectorAll('.dropdown-item'), button => button.textContent?.trim());
-      expect(actions).toEqual(['Move Up', 'Move Down']);
+      expect(actions).toEqual([
+        ...(row === writer ? ['Set as default for new events', 'Import events'] : []),
+        'Export calendar', 'Move Up', 'Move Down',
+      ]);
     }
     expect(reader.querySelector('[aria-label="Read-only"]')).not.toBeNull();
     expect(writer.querySelector('[aria-label="Read-only"]')).toBeNull();
 
     const sharingProbe = vi.spyOn(calendarService, 'fetchCalendarSharing').mockResolvedValue({ available: true, sharees: [] });
     writer.querySelector('.calendar-actions alps-popup')!.dispatchEvent(new CustomEvent('popup-open'));
-    await el.updateComplete;
+    await (el as any).updateComplete;
     expect(sharingProbe).not.toHaveBeenCalled();
     expect(writer.textContent).not.toContain('Share…');
 
-    writer.querySelector<HTMLButtonElement>('.dropdown-item')!.click();
+    const writerButtons = Array.from(writer.querySelectorAll<HTMLButtonElement>('.dropdown-item'));
+    writerButtons.find(button => button.textContent?.trim() === 'Set as default for new events')!.click();
+    expect(updateSettings).toHaveBeenLastCalledWith({ defaultEventCalendar: '/dav/writer/' });
+    updateSettings.mockClear();
+
+    writerButtons.find(button => button.textContent?.trim() === 'Move Up')!.click();
     await waitFor(() => updateSettings.mock.calls.length === 1, 'the local sidebar order to save');
     expect(updateSettings).toHaveBeenCalledWith({ calendarOrder: ['/dav/own/', '/dav/writer/', '/dav/reader/'] });
     expect(saveOrder).not.toHaveBeenCalled();

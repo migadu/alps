@@ -94,7 +94,7 @@ func (p *plugin) resendInvitation(ctx *alps.Context) error {
 		return err
 	}
 	request := ctx.Request.Context()
-	client, calendars, err := p.clientWithCalendars(request, ctx.Session)
+	client, calendars, _, err := p.clientWithAccessibleCalendars(request, ctx.Session)
 	if err != nil {
 		return err
 	}

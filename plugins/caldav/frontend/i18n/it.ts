@@ -4,6 +4,7 @@ export default {
       shareFrom: 'Da {owner}',
       shareWriteAccess: 'Può modificare',
       shareReplyFailed: 'Impossibile aggiornare l’invito alla condivisione del calendario.',
+      delegated: 'Calendario delegato',
     storage: {
       title: 'Spazio del calendario',
       home: 'Cartella principale del calendario',
