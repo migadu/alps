@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-event-modal';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
-import { loadCalendarZone } from '../src/utils/calendar-zone';
+import { browserCalendarZone, loadCalendarZone, type CalendarZone } from '../src/utils/calendar-zone';
 import { HttpStatusError } from '../src/utils/fetch-utils';
 import { cleanup, mount, record, shadow, shadowAll, waitFor } from './helpers/dom';
 
@@ -214,11 +214,11 @@ describe('the event editor', () => {
             process.env.TZ = browserZone;
         });
 
-        async function editor(event: Record<string, unknown>) {
+        async function editor(event: Record<string, unknown>, zone?: CalendarZone) {
             process.env.TZ = 'Europe/Berlin';
             return mount<El>('calendar-event-modal', {
                 i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
-                displayZone: await loadCalendarZone('America/New_York'),
+                displayZone: zone ?? await loadCalendarZone('America/New_York'),
                 calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
                 event: { uid: 'standup', summary: 'Standup', path, calendarPath: '/cal/work/', etag: '"v1"', ...event },
                 open: true,
@@ -248,6 +248,33 @@ describe('the event editor', () => {
             await el.handleSave();
             expect(update).toHaveBeenCalledWith(path, expect.objectContaining({
                 summary: 'Late standup', start: '2026-11-01T06:30:00.000Z', end: '2026-11-01T07:00:00.000Z',
+            }));
+        });
+
+        it('keeps open time fields in the zone in which they were shown', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const el = await editor({ start: '2026-12-10T14:00:00Z', end: '2026-12-10T15:00:00Z' }, browserCalendarZone);
+            expect([el.startTime, el.endTime]).toEqual(['15:00', '16:00']);
+
+            // The polyfill can finish loading after the calendar opened the editor.
+            el.displayZone = await loadCalendarZone('America/New_York');
+            await el.updateComplete;
+            await type(el, 'end', 'time', '4:30 PM');
+            await el.handleSave();
+            expect(update).toHaveBeenCalledWith(path, expect.objectContaining({
+                start: '2026-12-10T14:00:00.000Z', end: '2026-12-10T15:30:00.000Z',
+            }));
+        });
+
+        it('keeps the second occurrence of an unchanged start when only the end changes', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const el = await editor({ start: '2026-11-01T06:30:00Z', end: '2026-11-01T07:00:00Z' });
+            expect([el.startTime, el.endTime]).toEqual(['01:30', '02:00']);
+
+            await type(el, 'end', 'time', '2:30 AM');
+            await el.handleSave();
+            expect(update).toHaveBeenCalledWith(path, expect.objectContaining({
+                start: '2026-11-01T06:30:00.000Z', end: '2026-11-01T07:30:00.000Z',
             }));
         });
 
