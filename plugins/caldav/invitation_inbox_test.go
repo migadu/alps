@@ -223,6 +223,34 @@ func TestInvitationInboxRequestsDoNotGrowWithInvitations(t *testing.T) {
 	}
 }
 
+// A request or a cancellation for an event that has ended is not listed,
+// and no calendar is asked for its copy.
+func TestInvitationInboxLooksForNoCopyOfWhatHasEnded(t *testing.T) {
+	var requests atomic.Int64
+	h := startHarness(t, harnessOptions{wrap: func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			next.ServeHTTP(w, r)
+		})
+	}})
+	read := func() int64 {
+		t.Helper()
+		before := requests.Load()
+		if page := readInvitationInbox(t, h); len(page.Items) != 0 {
+			t.Fatalf("listed %+v", page.Items)
+		}
+		return requests.Load() - before
+	}
+	read()
+	empty := read()
+	past := strings.NewReplacer("20260916T08", "20260910T08", "20260916T09", "20260910T09").Replace(request)
+	h.deliver("grace@example.org", "past-request", strings.ReplaceAll(past, "review@example.org", "past@example.org"))
+	h.deliver("grace@example.org", "past-cancel", withMethod(strings.ReplaceAll(past, "review@example.org", "gone@example.org"), "CANCEL"))
+	if cost := read(); cost != empty {
+		t.Fatalf("listing what has ended took %d DAV requests, an empty inbox %d", cost, empty)
+	}
+}
+
 type invitationInboxTestItem struct {
 	Summary    string
 	Method     string

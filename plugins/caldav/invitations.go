@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -218,9 +220,7 @@ func (p *plugin) inspectInvitation(ctx *alps.Context, mailbox, uid string) (*inv
 		return nil, err
 	}
 	inv.acct = p.scheduling(ctx, inv.c)
-	if inv.copy, err = p.findCopy(ctx, inv.c, inv.calendars, inv.item.Name, itip.UID(inv.item), false); err != nil {
-		return nil, err
-	}
+	inv.copy = findCopy(ctx.Request.Context(), inv.c, inv.calendars, inv.item.Name, itip.UID(inv.item))
 	inv.inspectCopy(ctx.Request.Context())
 	return inv, nil
 }
@@ -388,53 +388,126 @@ func (inv *invitation) autoApply() bool {
 	return inv.state == invUpdate || inv.state == invCancel || inv.state == invReply
 }
 
-// calendarObjectsByUID asks for candidates. Callers compare UIDs exactly
-// because CalDAV's text match can also return substring matches.
-func calendarObjectsByUID(ctx context.Context, c *caldav.Client, calendarPath, kind, uid string) ([]caldav.CalendarObject, error) {
-	request := caldav.CalendarCompRequest{Name: "VCALENDAR", AllProps: true, AllComps: true}
-	byUID := caldav.CalendarQuery{
-		CompRequest: request,
+var wholeObjects = caldav.CalendarCompRequest{Name: "VCALENDAR", AllProps: true, AllComps: true}
+
+// byUID asks for the objects holding an item of this kind whose UID matches.
+func byUID(kind, uid string) *caldav.CalendarQuery {
+	return &caldav.CalendarQuery{
+		CompRequest: wholeObjects,
 		CompFilter: caldav.CompFilter{Name: "VCALENDAR", Comps: []caldav.CompFilter{{
 			Name:  kind,
 			Props: []caldav.PropFilter{{Name: ical.PropUID, TextMatch: &caldav.TextMatch{Text: uid}}},
 		}}},
 	}
-	objects, err := c.QueryCalendar(ctx, calendarPath, &byUID)
+}
+
+// calendarObjectsByUID asks for candidates. Callers compare UIDs exactly
+// because CalDAV's text match can also return substring matches.
+func calendarObjectsByUID(ctx context.Context, c *caldav.Client, calendarPath, kind, uid string) ([]caldav.CalendarObject, error) {
+	objects, err := c.QueryCalendar(ctx, calendarPath, byUID(kind, uid))
 	if err == nil {
 		return objects, nil
 	}
 	// A server that cannot match text is asked for everything of the kind.
 	all := caldav.CalendarQuery{
-		CompRequest: request,
+		CompRequest: wholeObjects,
 		CompFilter:  caldav.CompFilter{Name: "VCALENDAR", Comps: []caldav.CompFilter{{Name: kind}}},
 	}
 	return c.QueryCalendar(ctx, calendarPath, &all)
 }
 
-// findCopy returns the object in the user's calendars holding the item with
-// this UID, or nil. The inbox only infers that a copy is missing when all
-// relevant collections answered.
-func (p *plugin) findCopy(ctx *alps.Context, c *caldav.Client, calendars []caldav.Calendar, kind, uid string, requireComplete bool) (*caldav.CalendarObject, error) {
-	var lookupErr error
+// uidQueriesPerCalendar is how many UIDs a calendar is asked about one at a
+// time. For more, the UIDs it holds are listed once instead, so that finding
+// the copies of many invitations, as the inbox does for every Calendar page,
+// takes a few requests per calendar however many invitations there are.
+const uidQueriesPerCalendar = 4
+
+// calendarObjectsByUIDs asks one calendar for candidates holding items with
+// these UIDs: by each UID while they are few, otherwise, or when the server
+// cannot match text, by a listing of the calendar's UIDs and one read of the
+// objects it names. Callers compare UIDs exactly.
+func calendarObjectsByUIDs(ctx context.Context, c *caldav.Client, calendarPath, kind string, uids map[string]bool) ([]caldav.CalendarObject, error) {
+	if len(uids) <= uidQueriesPerCalendar {
+		var objects []caldav.CalendarObject
+		var err error
+		for _, uid := range slices.Sorted(maps.Keys(uids)) {
+			var matched []caldav.CalendarObject
+			if matched, err = c.QueryCalendar(ctx, calendarPath, byUID(kind, uid)); err != nil {
+				break
+			}
+			objects = append(objects, matched...)
+		}
+		if err == nil {
+			return objects, nil
+		}
+	}
+	listing := caldav.CalendarQuery{
+		CompRequest: caldav.CalendarCompRequest{
+			Name: "VCALENDAR", Props: []string{ical.PropVersion, ical.PropProductID},
+			Comps: []caldav.CalendarCompRequest{{Name: kind, Props: []string{ical.PropUID, ical.PropRecurrenceID}}},
+		},
+		CompFilter: caldav.CompFilter{Name: "VCALENDAR", Comps: []caldav.CompFilter{{Name: kind}}},
+	}
+	listed, err := c.QueryCalendar(ctx, calendarPath, &listing)
+	if err != nil {
+		return nil, err
+	}
+	var hrefs []string
+	for _, object := range listed {
+		if item := itip.Master(object.Data); item != nil && uids[itip.UID(item)] {
+			hrefs = append(hrefs, object.Path)
+		}
+	}
+	if len(hrefs) == 0 {
+		return nil, nil
+	}
+	return c.MultiGetCalendar(ctx, calendarPath, &caldav.CalendarMultiGet{CompRequest: wholeObjects, Paths: hrefs})
+}
+
+// findCopies returns, by UID, the objects in the user's calendars holding the
+// items of this kind with these UIDs. unread holds the UIDs with no copy
+// found that may yet have one in a calendar that could not be read.
+func findCopies(ctx context.Context, c *caldav.Client, calendars []caldav.Calendar, kind string, uids []string) (found map[string]*caldav.CalendarObject, unread map[string]bool) {
+	found = make(map[string]*caldav.CalendarObject)
+	unread = make(map[string]bool)
 	for _, calendar := range calendars {
+		missing := make(map[string]bool)
+		for _, uid := range uids {
+			if found[uid] == nil {
+				missing[uid] = true
+			}
+		}
+		if len(missing) == 0 {
+			break
+		}
 		if !holdsComponent(calendar, kind) {
 			continue
 		}
-		objects, err := calendarObjectsByUID(ctx.Request.Context(), c, calendar.Path, kind, uid)
+		objects, err := calendarObjectsByUIDs(ctx, c, calendar.Path, kind, missing)
 		if err != nil {
-			if requireComplete {
-				lookupErr = err
-			}
+			maps.Copy(unread, missing)
 			continue
 		}
 		for i := range objects {
-			if item := itip.Master(objects[i].Data); item != nil && item.Name == kind && itip.UID(item) == uid {
-				objects[i].ReadOnly = objects[i].ReadOnly || calendar.ReadOnly
-				return &objects[i], nil
+			item := itip.Master(objects[i].Data)
+			if item == nil || item.Name != kind || !missing[itip.UID(item)] || found[itip.UID(item)] != nil {
+				continue
 			}
+			objects[i].ReadOnly = objects[i].ReadOnly || calendar.ReadOnly
+			found[itip.UID(item)] = &objects[i]
 		}
 	}
-	return nil, lookupErr
+	for uid := range found {
+		delete(unread, uid)
+	}
+	return found, unread
+}
+
+// findCopy returns the object in the user's calendars holding the item with
+// this UID, or nil.
+func findCopy(ctx context.Context, c *caldav.Client, calendars []caldav.Calendar, kind, uid string) *caldav.CalendarObject {
+	found, _ := findCopies(ctx, c, calendars, kind, []string{uid})
+	return found[uid]
 }
 
 // itemTimes returns when an item starts and ends, and whether it is all-day.
