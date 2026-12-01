@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { modalButtonStyles } from '../../../frontend/src/components/ui-modal';
+import { modalButtonStyles, type UIModal } from '../../../frontend/src/components/ui-modal';
 import '../../../frontend/src/components/ui-modal';
 import { formatSize } from '../../../frontend/src/utils/ui';
 import { motionStyles } from '../../../frontend/src/utils/motion';
@@ -21,6 +21,7 @@ export class CalendarStorageDialog extends LitElement {
     @state() private failed = false;
     private read?: AbortController;
     private loadedPath?: string;
+    private closing = false;
 
     static styles = [motionStyles, modalButtonStyles, css`
         .storage-content {
@@ -155,6 +156,9 @@ export class CalendarStorageDialog extends LitElement {
     }
 
     private close() {
+        if (this.closing) return;
+        this.closing = true;
+        this.renderRoot.querySelector<UIModal>('ui-modal')?.close();
         this.dispatchEvent(new CustomEvent('close-calendar-storage', { bubbles: true, composed: true }));
     }
 

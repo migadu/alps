@@ -186,6 +186,7 @@ export class CalendarPage extends LitElement {
     @state() calendars: CalendarData[] = [];
     @state() private calendarHomeQuota?: CalendarQuota;
     @state() private storageDialogCalendarPath?: string;
+    private storageDialogTrigger?: HTMLButtonElement;
     @state() private savingCalendarOrder = false;
     @state() private savingCalendarFreeBusy = false;
     @state() private calendarOrderAnnouncement = '';
@@ -466,7 +467,8 @@ export class CalendarPage extends LitElement {
             display: flex;
         }
         .calendar-actions:focus-within,
-        .calendar-actions.popup-open {
+        .calendar-actions.popup-open,
+        .calendar-actions.storage-open {
             display: flex;
         }
 
@@ -779,6 +781,7 @@ export class CalendarPage extends LitElement {
         this.linkedRead?.abort();
         this.eventLink = undefined;
         this.storageDialogCalendarPath = undefined;
+        this.storageDialogTrigger = undefined;
         this.shareInvitationsRead?.abort();
         this.shareInvitationsRead = undefined;
         this.sharingProbe++;
@@ -1926,6 +1929,21 @@ export class CalendarPage extends LitElement {
         this.sharingDialog = target;
     }
 
+    private openCalendarStorage(event: Event, calendar: CalendarData) {
+        const popup = (event.currentTarget as HTMLButtonElement).closest<AlpsPopup>('alps-popup');
+        // The command disappears with its menu. Remember the row's persistent trigger.
+        this.storageDialogTrigger = popup?.querySelector('[slot="trigger"]')?.shadowRoot?.querySelector('button') ?? undefined;
+        this.storageDialogCalendarPath = calendar.path;
+        popup?.close();
+    }
+
+    private closeCalendarStorage() {
+        // The open dialog keeps this row's trigger visible until focus is restored.
+        this.storageDialogTrigger?.focus({ preventScroll: true });
+        this.storageDialogTrigger = undefined;
+        this.storageDialogCalendarPath = undefined;
+    }
+
     render() {
         const orderedCalendars = this.orderedCalendars;
         const ownCalendarCount = orderedCalendars.filter(calendar => !calendar.delegated).length;
@@ -2087,7 +2105,7 @@ export class CalendarPage extends LitElement {
                                                     ${renderIcon('starFourFill')}
                                                 </span>
                                             ` : ''}
-                                            <div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
+                                            <div class="calendar-actions ${this.activeKebabMenu === c.path ? 'popup-open' : ''} ${this.storageDialogCalendarPath === c.path ? 'storage-open' : ''}" @click=${(e: Event) => e.stopPropagation()}>
                                                 <alps-popup 
                                                     align="end" 
                                                     position="bottom"
@@ -2156,10 +2174,7 @@ export class CalendarPage extends LitElement {
                                                     }}>
                                                         ${renderIcon('downloadSimple')} <span class="item-text">${this.i18nStore?.t('calendar.exportCalendar')}</span>
                                                     </button>
-                                                    <button type="button" class="dropdown-item" @click=${(e: Event) => {
-                                                        (e.currentTarget as HTMLElement).closest<AlpsPopup>('alps-popup')?.close();
-                                                        this.storageDialogCalendarPath = c.path;
-                                                    }}>
+                                                    <button type="button" class="dropdown-item" @click=${(e: Event) => this.openCalendarStorage(e, c)}>
                                                         ${renderIcon('archiveBox')} <span class="item-text">${this.i18nStore?.t('calendar.storage.title')}</span>
                                                     </button>
                                                     ${orderedCalendars.length > 1 ? html`
@@ -2462,7 +2477,7 @@ export class CalendarPage extends LitElement {
                         .calendar=${storageCalendar}
                         .homeQuota=${this.calendarHomeQuota}
                         .baseHash=${this.hashFor(this.viewMode, this.currentDate, this.searchQuery, this.searchScope)}
-                        @close-calendar-storage=${() => { this.storageDialogCalendarPath = undefined; }}
+                        @close-calendar-storage=${this.closeCalendarStorage}
                     ></calendar-storage-dialog>
                 ` : '';
             })()}

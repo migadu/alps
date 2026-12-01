@@ -250,6 +250,8 @@ When acceptance supplies a collection location, Calendar adds it to the address 
 
 Open **Calendar storage** in a calendar's menu to see reported quotas for that calendar (and, for calendars in your own home, the calendar home) alongside up to ten of the calendar's largest event resources. Each quota scope shows only the figures reported for it, including zero available space; the server can report overlapping quotas, so the figures are never added together. [WebDAV quota properties](https://datatracker.ietf.org/doc/html/rfc4331#section-2)
 
+Choose **Close** or press Escape to return focus to that calendar's menu button.
+
 Each largest-event item gives the resource size reported by the server and a link to review the event or recurring series. The list is available when the server reports item sizes, even without quota figures. When the scan reaches its time or response limit, or the collection fails, the dialog identifies the list as incomplete. [WebDAV resource length](https://www.rfc-editor.org/rfc/rfc4918.html#section-15.4)
 
 ---
