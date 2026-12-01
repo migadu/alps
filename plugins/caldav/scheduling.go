@@ -618,7 +618,9 @@ func departure(ctx context.Context, acct *schedulingAccount, cal *ical.Calendar,
 // detached occurrences' included.
 func meetingCancellation(ctx context.Context, acct *schedulingAccount, cal *ical.Calendar, at, now time.Time, over bool) []letter {
 	master := itip.Master(cal)
-	futureRanges := futureSlotsForPastRanges(ctx, cal, master, at)
+	// An unexpandable rule should not prevent whole-series deletion or
+	// stop confirmed instances from being told.
+	futureRanges, _ := firstLiveRangeSlots(ctx, cal, master, time.Time{}, at)
 	if over && len(futureRanges) == 0 {
 		return nil
 	}

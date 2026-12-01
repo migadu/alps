@@ -111,7 +111,6 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 		canEditOccurrence := writable && personalSeries(co.Data) != nil
 		canMoveFollowing := canEditOccurrence && movablePersonalSeries(co.Data) != nil
 		canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
-		canCancelFollowing := canCancelOccurrence && !hasNativeRange(co.Data)
 		serverRange := canCancelOccurrence && acct.server && serverRangeAvailable(request, co.Data, master, []eventOccurrence{occurrence})
 		if canEditOccurrence || canCancelOccurrence {
 			override := overrideAt(co.Data, occurrence.item, occurrence.key)
@@ -121,7 +120,7 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 				serverRange && (occurrence.item == master || explicitRange(occurrence.item) != "")
 			result.Event.CanMoveFollowing = canMoveFollowing
 			result.Event.CanCancelOccurrence = canCancelOccurrence && !rangeAnchor
-			result.Event.CanCancelFollowing = canCancelFollowing
+			result.Event.CanCancelFollowing = canCancelOccurrence
 			if canCancelOccurrence {
 				result.Event.Ended = !occurrence.end.After(clock())
 			}

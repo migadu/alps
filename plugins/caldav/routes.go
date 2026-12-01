@@ -1165,7 +1165,6 @@ func registerRoutes(p *plugin) {
 				canEditOccurrence := writable && personalSeries(co.Data) != nil
 				canMoveFollowing := canEditOccurrence && movablePersonalSeries(co.Data) != nil
 				canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
-				canCancelFollowing := canCancelOccurrence && !hasNativeRange(co.Data)
 				serverRange := canCancelOccurrence && acct.server && serverRangeAvailable(ctx.Request.Context(), co.Data, master, instances)
 				canRespondOccurrence := writable && event.Role == "attendee" && occurrenceSeries(co.Data) != nil
 				for _, instance := range instances {
@@ -1183,7 +1182,7 @@ func registerRoutes(p *plugin) {
 					visible.CanEditFollowing = (canEditOccurrence || (canCancelOccurrence && !acct.server)) && (override == nil || rangeAnchor) ||
 						serverRange && (instance.item == master || explicitRange(instance.item) != "")
 					visible.CanCancelOccurrence = canCancelOccurrence && !rangeAnchor
-					visible.CanCancelFollowing = canCancelFollowing
+					visible.CanCancelFollowing = canCancelOccurrence
 					if canCancelOccurrence {
 						visible.Ended = !instance.end.After(listedAt)
 					}
