@@ -45,3 +45,21 @@ it('shows pending calendar shares and opens the new collection after acceptance'
   expect(page.shadowRoot!.querySelector('.share-invitations')).toBeNull();
   expect(calendars).toHaveBeenCalledTimes(2);
 });
+
+it('does not retry optional share-invitation reads or raise a network error after failure', async () => {
+  vi.useFakeTimers();
+  const networkErrors = vi.fn();
+  window.addEventListener('network-error', networkErrors);
+  try {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+    const pending = calendarService.fetchShareInvitations().then(() => null, err => err);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await pending).toBeInstanceOf(TypeError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(networkErrors).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener('network-error', networkErrors);
+    vi.useRealTimers();
+  }
+});
