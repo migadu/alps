@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emersion/go-smtp"
 	"github.com/migadu/alps/provider"
+	"github.com/migadu/go-smtp"
 )
 
 // stallingSMTP is an SMTP server that records a message, and then holds its

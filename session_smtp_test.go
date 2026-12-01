@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emersion/go-smtp"
+	"github.com/migadu/go-smtp"
 )
 
 // listenSMTP serves an SMTP server that lets anyone in and answers every

@@ -3,10 +3,10 @@ package alpsbase
 import (
 	"context"
 	"fmt"
-	"github.com/emersion/go-smtp"
 	"github.com/migadu/alps"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
+	"github.com/migadu/go-smtp"
 	"io"
 	"net"
 	"net/http"

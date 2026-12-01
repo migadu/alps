@@ -85,11 +85,11 @@ under `frontend/src` or `plugins/*/frontend` is finished only when the dist is r
 
 ## Dependencies
 
-- go-imap, go-webdav and go-sieve are `github.com/migadu/…` modules with their own module paths
-  and tags. Bump one with `go get github.com/migadu/<module>@<tag>`.
-- go-smtp and go-message are imported by their `github.com/emersion/…` paths and pinned in
-  `go.mod` with `replace` to tagged forks under `github.com/migadu/`. A change to one goes into its
-  fork first, released as a tag. Then repin with `go mod edit -replace …@<tag>` and `go mod tidy`.
+- go-imap, go-smtp, go-webdav and go-sieve are `github.com/migadu/…` modules with their own module
+  paths and tags. Bump one with `go get github.com/migadu/<module>@<tag>`.
+- go-message is imported by its `github.com/emersion/…` path and pinned in `go.mod` with `replace`
+  to a tagged fork under `github.com/migadu/`. A change to it goes into the fork first, released as
+  a tag. Then repin with `go mod edit -replace …@<tag>` and `go mod tidy`.
 - After a bump, run the Go tests and the browser suite (`E2E_SKIP_BUILD=1` when the frontend did
   not change).
 

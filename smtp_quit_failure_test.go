@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emersion/go-smtp"
+	"github.com/migadu/go-smtp"
 )
 
 func smtpRefusalSession(t *testing.T, failure string, quietQuit bool) (*Session, <-chan []string) {

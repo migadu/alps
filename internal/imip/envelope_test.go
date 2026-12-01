@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/emersion/go-message/mail"
-	"github.com/emersion/go-smtp"
+	"github.com/migadu/go-smtp"
 )
 
 type envelopeRecorder struct {

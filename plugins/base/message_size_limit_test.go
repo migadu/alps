@@ -1,9 +1,9 @@
 package alpsbase
 
 import (
-	"github.com/emersion/go-smtp"
 	"github.com/migadu/alps"
 	"github.com/migadu/alps/provider"
+	"github.com/migadu/go-smtp"
 	"net"
 	"net/http"
 	"testing"

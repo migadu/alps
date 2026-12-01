@@ -20,10 +20,10 @@ import (
 	"time"
 
 	"github.com/emersion/go-sasl"
-	"github.com/emersion/go-smtp"
 	"github.com/fernet/fernet-go"
 	"github.com/google/uuid"
 	"github.com/migadu/alps/provider"
+	"github.com/migadu/go-smtp"
 )
 
 const defaultSessionDuration = 30 * time.Minute

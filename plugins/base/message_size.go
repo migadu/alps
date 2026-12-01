@@ -2,9 +2,9 @@ package alpsbase
 
 import (
 	"errors"
-	"github.com/emersion/go-smtp"
 	"github.com/migadu/alps"
 	"github.com/migadu/go-imap"
+	"github.com/migadu/go-smtp"
 	"net/http"
 )
 

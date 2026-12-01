@@ -17,7 +17,7 @@ import (
 	"github.com/emersion/go-ical"
 	"github.com/emersion/go-message"
 	"github.com/emersion/go-message/mail"
-	"github.com/emersion/go-smtp"
+	"github.com/migadu/go-smtp"
 )
 
 // Message is one scheduling message to one or more recipients.

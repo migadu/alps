@@ -12,7 +12,7 @@ import (
 
 	"github.com/emersion/go-ical"
 	"github.com/emersion/go-message/mail"
-	"github.com/emersion/go-smtp"
+	"github.com/migadu/go-smtp"
 )
 
 func calendar(method string) *ical.Calendar {
