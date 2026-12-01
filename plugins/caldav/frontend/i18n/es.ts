@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: 'Puede editar',
       shareReplyFailed: 'No se pudo actualizar la invitación para compartir el calendario.',
       delegated: 'Calendario delegado',
+    push: {
+      enable: "Activar las actualizaciones del calendario en directo",
+      disable: "Desactivar las actualizaciones del calendario en directo",
+      updated: "Calendario actualizado",
+      failed: "No se pudieron activar las actualizaciones del calendario en directo.",
+    },
     storage: {
       title: 'Almacenamiento del calendario',
       home: 'Carpeta raíz del calendario',

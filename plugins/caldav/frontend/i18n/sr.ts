@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: 'Može da uređuje',
       shareReplyFailed: 'Poziv za deljenje kalendara nije mogao da se ažurira.',
       delegated: 'Delegirani kalendar',
+    push: {
+      enable: "Uključi ažuriranja kalendara uživo",
+      disable: "Isključi ažuriranja kalendara uživo",
+      updated: "Kalendar je ažuriran",
+      failed: "Ažuriranja kalendara uživo nisu mogla da se uključe.",
+    },
     storage: {
       title: 'Skladište kalendara',
       home: 'Početna fascikla kalendara',

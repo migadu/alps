@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: 'Peut modifier',
       shareReplyFailed: 'L’invitation de partage du calendrier n’a pas pu être mise à jour.',
       delegated: 'Calendrier délégué',
+    push: {
+      enable: "Activer les mises à jour du calendrier en direct",
+      disable: "Désactiver les mises à jour du calendrier en direct",
+      updated: "Calendrier mis à jour",
+      failed: "Impossible d’activer les mises à jour du calendrier en direct.",
+    },
     storage: {
       title: 'Stockage du calendrier',
       home: 'Racine du calendrier',

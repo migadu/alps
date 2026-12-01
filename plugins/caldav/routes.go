@@ -744,6 +744,8 @@ func registerRoutes(p *plugin) {
 	p.addRoute(http.MethodGet, "/calendar/storage/items", p.largestCalendarItems)
 	p.addRoute(http.MethodPost, "/calendar/availability", p.guestAvailability)
 	p.addRoute(http.MethodGet, "/calendar/directory", p.searchGuestDirectory)
+	p.addRoute(http.MethodGet, "/calendar/push", p.calendarPushSupport)
+	p.addRoute(http.MethodPost, "/calendar/push", p.registerCalendarPush)
 	p.addRoute(http.MethodGet, "/calendar/calendars", func(ctx *alps.Context) error {
 		c, home, calendars, err := p.clientWithHomeEntry(ctx.Request.Context(), ctx.Session)
 		if err != nil {

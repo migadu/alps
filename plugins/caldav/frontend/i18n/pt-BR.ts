@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: 'Pode editar',
       shareReplyFailed: 'Não foi possível atualizar o convite de compartilhamento do calendário.',
       delegated: 'Calendário delegado',
+    push: {
+      enable: "Ativar atualizações do calendário em tempo real",
+      disable: "Desativar atualizações do calendário em tempo real",
+      updated: "Calendário atualizado",
+      failed: "Não foi possível ativar as atualizações do calendário em tempo real.",
+    },
     storage: {
       title: 'Armazenamento do calendário',
       home: 'Pasta principal do calendário',

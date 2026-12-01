@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: 'Kann bearbeiten',
       shareReplyFailed: 'Die Einladung zur Kalenderfreigabe konnte nicht aktualisiert werden.',
       delegated: 'Delegierter Kalender',
+    push: {
+      enable: "Kalender-Liveupdates aktivieren",
+      disable: "Kalender-Liveupdates deaktivieren",
+      updated: "Kalender aktualisiert",
+      failed: "Kalender-Liveupdates konnten nicht aktiviert werden.",
+    },
     storage: {
       title: 'Kalenderspeicher',
       home: 'Kalender-Stammordner',
