@@ -310,4 +310,14 @@ describe('the review of a changed repeat and reminders', () => {
 
         expect(compared(modal, 'rrule')).toEqual(['Every 2 weeks · Monday', 'Custom']);
     });
+
+    it('tells apart two rules the editor calls Custom by the rules themselves', async () => {
+        const custom = { ...event, repeat: undefined, rrule: 'FREQ=MONTHLY;BYDAY=2TU' };
+        const modal = await mount<El>('calendar-event-modal', { i18nStore: new I18nStore(), event: custom, open: true });
+        modal.summary = 'Sprint planning';
+        await modal.updateComplete;
+        await review(modal, { repeat: undefined, rrule: 'FREQ=MONTHLY;BYDAY=3TU' });
+
+        expect(compared(modal, 'rrule')).toEqual(['FREQ=MONTHLY;BYDAY=2TU', 'FREQ=MONTHLY;BYDAY=3TU']);
+    });
 });
