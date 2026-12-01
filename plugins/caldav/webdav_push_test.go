@@ -128,33 +128,12 @@ func TestCalendarPushUnavailableDoesNotChangePolling(t *testing.T) {
 	h.expect(h.do(http.MethodGet, "/calendar/events?start=2026-09-01T00:00:00Z&end=2026-10-01T00:00:00Z", nil), http.StatusOK)
 }
 
-// A push endpoint is where the CalDAV server, not alps, sends notifications.
-// Only one a browser's push service hands out is passed on: an https URL on
-// the default port, without credentials, on a DNS name outside those kept for
-// local networks, which resolves only to public addresses.
-func TestCalendarPushRegistersOnlyPublicPushServiceEndpoints(t *testing.T) {
-	addresses := map[string][]string{
-		"fcm.googleapis.com":             {"142.250.74.10", "2a00:1450:4001:82b::200a"},
-		"wns2-par02p.notify.windows.com": {"20.199.120.85"},
-		"web.push.apple.com":             {"17.188.143.24"},
-		"push.example.com":               {"10.0.0.5"},
-		"loopback.example.com":           {"127.0.0.1"},
-		"mixed.example.com":              {"142.250.74.10", "169.254.169.254"},
-		"carrier.example.com":            {"100.64.0.1"},
-	}
-	saved := lookupPushHost
-	lookupPushHost = func(_ context.Context, host string) ([]net.IPAddr, error) {
-		var found []net.IPAddr
-		for _, address := range addresses[host] {
-			found = append(found, net.IPAddr{IP: net.ParseIP(address)})
-		}
-		if len(found) == 0 {
-			return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
-		}
-		return found, nil
-	}
-	t.Cleanup(func() { lookupPushHost = saved })
-
+// pushRegistration starts a CalDAV server that offers WebDAV-Push on the
+// work calendar. Its function registers an endpoint as the browser does, and
+// gives the status of the answer and the endpoints the CalDAV server was
+// given.
+func pushRegistration(t *testing.T) func(endpoint string) (int, []string) {
+	t.Helper()
 	private, err := ecdh.P256().NewPrivateKey(bytes.Repeat([]byte{1}, 32))
 	if err != nil {
 		t.Fatal(err)
@@ -196,58 +175,69 @@ func TestCalendarPushRegistersOnlyPublicPushServiceEndpoints(t *testing.T) {
 	h.expect(response, http.StatusOK)
 	var support struct{ Scope string }
 	h.decode(response, &support)
+	return func(endpoint string) (int, []string) {
+		mu.Lock()
+		registered = nil
+		mu.Unlock()
+		request := map[string]any{"scope": support.Scope, "vapidKey": key, "endpoint": endpoint, "p256dh": key, "auth": secret}
+		response := h.do(http.MethodPost, "/calendar/push", request)
+		mu.Lock()
+		defer mu.Unlock()
+		return response.status, slices.Clone(registered)
+	}
+}
 
+// A push endpoint is where the CalDAV server, not alps, sends notifications,
+// to whatever address its name has by then. Only an endpoint on a push
+// service that browsers subscribe with is passed on: https on the default
+// port, without credentials. Every name here resolves to a public address,
+// and that alone admits none.
+func TestCalendarPushRegistersOnlyPushServiceEndpoints(t *testing.T) {
+	saved := lookupPushHost
+	lookupPushHost = func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("142.250.74.10")}}, nil
+	}
+	t.Cleanup(func() { lookupPushHost = saved })
+	register := pushRegistration(t)
 	for _, test := range []struct {
 		endpoint string
 		accepted bool
 	}{
 		{"https://fcm.googleapis.com/fcm/send/dGVzdA:APA91b", true},
+		{"https://updates.push.services.mozilla.com/wpush/v2/gAAAAABk", true},
+		{"https://web.push.apple.com/QGuQ", true},
+		{"https://api.push.apple.com/QGuQ", true},
 		{"https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB", true},
+		{"https://db5.notify.windows.com/w/?token=BQYAAAB", true},
 		{"https://web.push.apple.com:443/QGuQ", true},
-		{"https://127.0.0.1/push", false},
-		{"https://[::1]/push", false},
-		{"https://142.250.74.10/push", false},
-		{"https://2130706433/push", false},
-		{"https://0x7f.1/push", false},
+		{"http://fcm.googleapis.com/fcm/send/dGVzdA", false},
+		{"https://fcm.googleapis.com:8443/fcm/send/dGVzdA", false},
+		{"https://user:secret@fcm.googleapis.com/fcm/send/dGVzdA", false},
+		{"https://142.250.74.10/fcm/send/dGVzdA", false},
+		{"https://[2a00:1450:4001:82b::200a]/fcm/send/dGVzdA", false},
 		{"https://localhost/push", false},
-		{"https://push.localhost/push", false},
-		{"https://printer.local/push", false},
-		{"https://push.corp.internal/push", false},
-		{"https://push.home.arpa/push", false},
-		{"https://intranet/push", false},
-		{"https://fcm.googleapis.com:8443/push", false},
-		{"https://user:secret@fcm.googleapis.com/push", false},
-		{"https://push.example.com/push", false},
-		{"https://loopback.example.com/push", false},
-		{"https://mixed.example.com/push", false},
-		{"https://carrier.example.com/push", false},
-		{"https://unknown.example.com/push", false},
+		{"https://push.example.net/push", false},
+		{"https://fcm.googleapis.com.example.net/fcm/send/dGVzdA", false},
+		{"https://xfcm.googleapis.com/fcm/send/dGVzdA", false},
+		{"https://googleapis.com/fcm/send/dGVzdA", false},
+		{"https://push.services.mozilla.com/wpush/v2/gAAAAABk", false},
+		{"https://push.apple.com/QGuQ", false},
+		{"https://webpush.apple.com/QGuQ", false},
+		{"https://web.push.apple.com.example.net/QGuQ", false},
+		{"https://notify.windows.com/w/?token=BQYAAAB", false},
+		{"https://wns2-par02p.notify.windows.com.example.net/w/?token=BQYAAAB", false},
 	} {
-		mu.Lock()
-		registered = nil
-		mu.Unlock()
-		request := map[string]any{"scope": support.Scope, "vapidKey": key, "endpoint": test.endpoint, "p256dh": key, "auth": secret}
-		response := h.do(http.MethodPost, "/calendar/push", request)
-		mu.Lock()
-		sent := slices.Clone(registered)
-		mu.Unlock()
+		status, sent := register(test.endpoint)
 		switch {
-		case test.accepted && (response.status != http.StatusOK || len(sent) != 1):
-			t.Errorf("%s: status %d, %d registrations, want it registered", test.endpoint, response.status, len(sent))
-		case !test.accepted && (response.status != http.StatusBadRequest || len(sent) != 0):
-			t.Errorf("%s: status %d, passed to the CalDAV server as %q, want it refused", test.endpoint, response.status, sent)
+		case test.accepted && (status != http.StatusOK || len(sent) != 1):
+			t.Errorf("%s: status %d, %d registrations, want it registered", test.endpoint, status, len(sent))
+		case !test.accepted && (status != http.StatusBadRequest || len(sent) != 0):
+			t.Errorf("%s: status %d, passed to the CalDAV server as %q, want it refused", test.endpoint, status, sent)
 		}
 	}
 
 	// The CalDAV server is given the endpoint as it was checked.
-	mu.Lock()
-	registered = nil
-	mu.Unlock()
-	request := map[string]any{"scope": support.Scope, "vapidKey": key, "endpoint": "https://Web.Push.Apple.com:443/QGuQ?v=1", "p256dh": key, "auth": secret}
-	h.expect(h.do(http.MethodPost, "/calendar/push", request), http.StatusOK)
-	mu.Lock()
-	defer mu.Unlock()
-	if !slices.Equal(registered, []string{"https://web.push.apple.com/QGuQ?v=1"}) {
-		t.Fatalf("registered %q", registered)
+	if status, sent := register("https://Web.Push.Apple.com:443/QGuQ?v=1"); status != http.StatusOK || !slices.Equal(sent, []string{"https://web.push.apple.com/QGuQ?v=1"}) {
+		t.Fatalf("status %d, registered %q", status, sent)
 	}
 }
