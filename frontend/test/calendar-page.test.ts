@@ -10,6 +10,7 @@ import '../../plugins/caldav/frontend/calendar-page';
 import { calendarService, type EventData } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
 import { I18nStore } from '../src/store/i18n-store';
+import { HttpStatusError } from '../src/utils/fetch-utils';
 import { cleanup, mount, record, shadow, waitFor } from './helpers/dom';
 
 type Page = HTMLElement & { currentDate: Date; viewMode: string; searchQuery: string };
@@ -1092,5 +1093,34 @@ describe('delegated calendars', () => {
     await waitFor(() => updateSettings.mock.calls.length === 1, 'the local sidebar order to save');
     expect(updateSettings).toHaveBeenCalledWith({ calendarOrder: ['/dav/own/', '/dav/writer/', '/dav/reader/'] });
     expect(saveOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe('Calendar import', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+  });
+
+  it('says that another import for the account is still running when the server refuses one', async () => {
+    const calendars = [{ path: '/dav/work/', name: 'Work', description: '' }];
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(calendarService, 'fetchShareInvitations').mockResolvedValue([]);
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    vi.spyOn(calendarService, 'importCalendar').mockRejectedValue(new HttpStatusError(429, 'Calendar import failed'));
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore() });
+    await waitFor(() => el.calendars.length === 1, 'to finish loading');
+
+    el.importTarget = el.calendars[0];
+    await el.updateComplete;
+    const file = new File(['BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'], 'events.ics', { type: 'text/calendar' });
+    el.shadowRoot.querySelector('calendar-import-modal')!
+      .dispatchEvent(new CustomEvent('start-import', { detail: file, bubbles: true, composed: true }));
+    await waitFor(() => !!el.importJob?.errorKey, 'the import to be refused');
+    await el.updateComplete;
+
+    const status = el.shadowRoot.querySelector('alps-banner [role="status"]')?.textContent?.trim();
+    expect(status).toBe('Another calendar import is still running for this account. Try again when it has finished.');
   });
 });
