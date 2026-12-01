@@ -535,12 +535,20 @@ func recurrenceNamer(stored *ical.Calendar) (name func(*ical.Calendar, *ical.Com
 func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	updated := Stored(request)
 	name, _ := recurrenceNamer(stored)
-	previous := map[string]*ical.Component{}
+	type occurrenceScope struct{ name, scope string }
+	keyFor := func(cal *ical.Calendar, item *ical.Component) occurrenceScope {
+		key := occurrenceScope{name: name(cal, item)}
+		if id := item.Props.Get(ical.PropRecurrenceID); id != nil {
+			key.scope = strings.ToUpper(id.Params.Get(ical.ParamRange))
+		}
+		return key
+	}
+	previous := map[occurrenceScope]*ical.Component{}
 	for _, item := range Items(stored) {
-		previous[name(stored, item)] = item
+		previous[keyFor(stored, item)] = item
 	}
 	for _, item := range Items(updated) {
-		old, ok := previous[name(updated, item)]
+		old, ok := previous[keyFor(updated, item)]
 		if !ok {
 			continue
 		}

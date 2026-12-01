@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/emersion/go-ical"
 	"github.com/migadu/alps"
@@ -103,6 +104,21 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 		if err != nil {
 			return err
 		}
+		override := occurrence.override
+		if override != nil && strings.EqualFold(override.Params.Get(ical.ParamRange), thisAndFuture) &&
+			master.Props.Get(ical.PropRecurrenceID) == nil {
+			// The range remains available to later occurrences even when
+			// its first instance was cancelled.
+			excluded := false
+			if err := eachExclusion(co.Data, master, func(when time.Time) {
+				excluded = excluded || occurrenceKey(when, event.AllDay, event.Floating) == key
+			}); err != nil {
+				return fmt.Errorf("failed to read linked event exclusions: %w", err)
+			}
+			if excluded {
+				return errGone
+			}
+		}
 		result.Event = listedEvent(co, occurrence.item, *calendar, acct, isEnded)
 		result.Event.RecurrenceID = occurrence.key
 		result.Event.Start = eventTimeString(occurrence.start, result.Event.Floating)
@@ -113,7 +129,6 @@ func (p *plugin) linkedEvent(ctx *alps.Context) error {
 		canMoveFollowing := canEditOccurrence && movablePersonalSeries(co.Data) != nil
 		canCancelOccurrence := writable && !canEditOccurrence && ownedMeetingSeries(co.Data, acct) != nil
 		serverRange := canCancelOccurrence && acct.server && serverRangeAvailable(request, co.Data, master, []eventOccurrence{occurrence})
-		override := occurrence.override
 		rangeAnchor := override != nil && override.Params.Get(ical.ParamRange) != ""
 		if canEditOccurrence || canCancelOccurrence {
 			result.Event.CanEditOccurrence = !rangeAnchor

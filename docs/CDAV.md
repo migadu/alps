@@ -260,7 +260,7 @@ Each largest-event item gives the resource size reported by the server and a lin
 
 ## 4. Frontend & Synchronization
 
-**Open event link** in a Calendar preview opens a URL that can be bookmarked, copied, or opened in a new tab. The URL keeps the current calendar view and can identify a specific occurrence by its original date or time, including an occurrence that has been rescheduled. Editing from the linked details keeps the event and edit mode in the URL for reload and Back navigation. Access follows the signed-in account. If the original resource path has changed, the link opens when there is one matching UID in the accessible calendars.
+**Open event link** in a Calendar preview opens a URL that can be bookmarked, copied, or opened in a new tab. The URL keeps the current calendar view and can identify a specific occurrence by its original date or time, including an occurrence that has been rescheduled. Editing from the linked details keeps the event and edit mode in the URL for reload and Back navigation. Access follows the signed-in account. If the original resource path has changed, the link opens when there is one matching UID in the accessible calendars. A link to a canceled occurrence shows that the event is no longer available.
 
 The UI components are Lit web components in `plugins/caldav/frontend` and `plugins/carddav/frontend`. The connection section both plugins add to Settings is `frontend/src/components/dav-connection-settings.ts`.
 
@@ -423,7 +423,7 @@ A message with a calendar part (`text/calendar`, `application/ics` or an `.ics` 
 - An invitation or cancellation for a meeting the user organizes changes nothing and sends nothing.
 - When the message comes from the organizer (an update or cancellation) or from the attendee (a reply to the user's meeting), and the receiving mail server's authentication checks did not fail it, it is applied as soon as it is opened, unless the event has ended. With a server that schedules on its own, replies are left to the server. Set `authserv_ids` in `[provider.imap]` (or in each IMAP backend under `multi`) so that ALPS reads your own mail server's verdict (see [CONFIGURATION.md](CONFIGURATION.md)).
 - Anything else, including a published (`PUBLISH`) event, waits for the user.
-- A cancellation or update names an occurrence of an all-day series by its day, whether the organizer's app wrote it as a date or with a time. That includes a cancellation of a day and the following ones, which ALPS keeps as a date. A cancellation of just the first day of a change that applies from that day on removes that day. The change still applies to the later occurrences.
+- For a full-series update or the cancellation of one occurrence in an all-day series, ALPS matches the occurrence by date, including when the organizer’s app wrote the recurrence ID with a time. So does the cancellation of a day and the following ones, which ALPS stores as a date. An attendee’s response and local reminders stay with the occurrence or range they were set for. Canceling only the first day of a range removes that day, and the range change still applies to later occurrences.
 
 ### Tasks
 Tasks are the VTODOs in the same calendars, served at `GET`/`POST /calendar/tasks`, `POST /calendar/tasks/{path}/edit`, `/complete` and `/respond`, and `DELETE /calendar/tasks/{path}`. Without the caldav plugin there are no tasks.
