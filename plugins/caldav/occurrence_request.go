@@ -17,6 +17,11 @@ type receivedOccurrence struct {
 	id       *ical.Prop
 }
 
+func (scope *receivedOccurrence) replacesSingleWithRange() bool {
+	return scope != nil && scope.selected != nil && scope.id.Params.Get(ical.ParamRange) == thisAndFuture &&
+		scope.selected.Props.Get(ical.PropRecurrenceID).Params.Get(ical.ParamRange) == ""
+}
+
 // matchOccurrenceRequest resolves the slot in the attendee's copy. It lets
 // the ordinary invitation policy compare revisions and verify the organizer
 // against the selected occurrence, including one synthesized from the master.

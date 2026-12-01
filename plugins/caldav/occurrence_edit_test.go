@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emersion/go-ical"
 	"github.com/migadu/alps/internal/itip"
@@ -345,6 +346,52 @@ func TestARangeUpdateDoesNotTakeOneDaysAnswer(t *testing.T) {
 			}
 			if status := itip.PartyOf(itip.Attendee(changed, "ada@example.com")).Status; status != itip.Accepted || len(changed.Children) != 0 {
 				t.Fatalf("the change from the 23rd on took that day's answer %s or its %d reminders", status, len(changed.Children))
+			}
+		})
+	}
+}
+
+func TestADelayedRangeUpdateKeepsNewerOccurrences(t *testing.T) {
+	previousClock := clock
+	clock = func() time.Time { return time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { clock = previousClock })
+
+	const header = "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"
+	const date = ";VALUE=DATE:20260923"
+	const rangeDate = ";RANGE=THISANDFUTURE;VALUE=DATE:20260923"
+	const originalDates = "DTSTART;VALUE=DATE:20260923\nDTEND;VALUE=DATE:20260924"
+	const earlierDates = "DTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917"
+	series := strings.NewReplacer("RECURRENCE-ID"+date+"\n", "", originalDates, earlierDates+"\nRRULE:FREQ=WEEKLY;COUNT=3").
+		Replace(offsiteDay(1, date, "Offsite", itip.Accepted))
+	earlierRange := strings.Replace(offsiteDay(3, ";RANGE=THISANDFUTURE;VALUE=DATE:20260916", "Newer range", itip.Accepted),
+		originalDates, earlierDates, 1)
+
+	for _, test := range []struct {
+		name, ranges string
+		single       int
+	}{
+		{"newer one-off", "", 3},
+		{"newer governing range", earlierRange, 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.dav.returnWholeObjects = true
+			path := testCalendar + "offsite.ics"
+			stored := series + test.ranges + offsiteDay(test.single, date, "Single change", itip.Tentative)
+			version := h.dav.save(path, parseICS(t, header+stored+"END:VCALENDAR\n"))
+			uid := h.deliver("grace@example.org", "Delayed range update", header+"METHOD:REQUEST\n"+
+				offsiteDay(2, rangeDate, "Delayed range", itip.NeedsAction)+"END:VCALENDAR\n")
+			if view := h.invitation(uid); view.State != invOutdated || view.AutoApply || view.Me != "" {
+				t.Errorf("the delayed range update should be outdated with no actions, got %+v", view)
+			}
+			req := invitationRequest{Mailbox: "INBOX", UID: uid, Status: "accepted"}
+			for _, action := range []string{"apply", "respond"} {
+				if r := h.do(http.MethodPost, "/calendar/invitation/"+action, req); r.status != http.StatusConflict {
+					t.Errorf("%s on a delayed range update returned HTTP %d, want 409", action, r.status)
+				}
+				if saved := h.dav.get(t, path); saved.ETag != version {
+					t.Fatalf("%s rewrote the calendar copy from %s to %s", action, version, saved.ETag)
+				}
 			}
 		})
 	}

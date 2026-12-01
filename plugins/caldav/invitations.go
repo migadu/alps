@@ -311,10 +311,11 @@ func (inv *invitation) decide(ctx context.Context) {
 		// names, is who may change the copy.
 		inv.verified = inv.vouches(itip.Organizer(inv.copyItem))
 		switch {
+		case itip.Newer(inv.copyItem, inv.item),
+			inv.occurrence.replacesSingleWithRange() && itip.Newer(inv.occurrence.selected, inv.item):
+			inv.state = invOutdated
 		case itip.Newer(inv.item, inv.copyItem):
 			inv.state = invUpdate
-		case itip.Newer(inv.copyItem, inv.item):
-			inv.state = invOutdated
 		default:
 			inv.state = invAnswer
 		}
@@ -376,6 +377,21 @@ func (inv *invitation) decide(ctx context.Context) {
 
 	default:
 		inv.state = invUnsupported
+	}
+}
+
+func (inv *invitation) canAnswer() bool {
+	if inv.method != itip.MethodRequest {
+		return false
+	}
+	switch inv.state {
+	case invUpdate:
+		return true
+	case invAnswer, invOutdated:
+		// A range must be installed before it can receive an answer.
+		return !inv.occurrence.replacesSingleWithRange()
+	default:
+		return false
 	}
 }
 
@@ -755,6 +771,9 @@ func (p *plugin) invitationView(ctx *alps.Context, inv *invitation) InvitationVi
 		Clashes:        []Clash{},
 		Calendars:      []CalendarData{},
 	}
+	if inv.occurrence.replacesSingleWithRange() && !inv.canAnswer() {
+		view.Me = ""
+	}
 	view.Summary, _ = inv.item.Props.Text(ical.PropSummary)
 	view.Description, _ = inv.item.Props.Text(ical.PropDescription)
 	view.Location, _ = inv.item.Props.Text(ical.PropLocation)
@@ -909,7 +928,7 @@ func registerInvitationRoutes(p *plugin) {
 		if err != nil {
 			return err
 		}
-		if inv.method != itip.MethodRequest || (inv.state != invAnswer && inv.state != invUpdate && inv.state != invOutdated) {
+		if !inv.canAnswer() {
 			return alps.NewHTTPError(http.StatusConflict, "this is not an invitation you can answer")
 		}
 		if inv.ended {
