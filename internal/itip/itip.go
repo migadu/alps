@@ -513,18 +513,18 @@ func Cancel(cal *ical.Calendar, attendees []string, now time.Time) *ical.Calenda
 }
 
 // recurrenceNamer returns how the occurrences of stored's series are named
-// across copies: by their day in an all-day series, since one app can write
-// the RECURRENCE-ID of an all-day occurrence with a time and another as a
-// date, and otherwise by the instant.
-func recurrenceNamer(stored *ical.Calendar) func(*ical.Calendar, *ical.Component) string {
+// across copies, and whether the series is all-day: by their day in an
+// all-day series, since one app can write the RECURRENCE-ID of an all-day
+// occurrence with a time and another as a date, and otherwise by the instant.
+func recurrenceNamer(stored *ical.Calendar) (name func(*ical.Calendar, *ical.Component) string, allDay bool) {
 	if master := Master(stored); master != nil {
 		if start := master.Props.Get(ical.PropDateTimeStart); start != nil {
 			if _, allDay, err := Time(stored, start); err == nil && allDay {
-				return recurrenceDay
+				return recurrenceDay, true
 			}
 		}
 	}
-	return recurrenceKey
+	return recurrenceKey, false
 }
 
 // Update returns the copy an organizer's newer REQUEST makes of the one
@@ -534,7 +534,7 @@ func recurrenceNamer(stored *ical.Calendar) func(*ical.Calendar, *ical.Component
 // keeps newer range revisions delivered separately.
 func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	updated := Stored(request)
-	name := recurrenceNamer(stored)
+	name, _ := recurrenceNamer(stored)
 	previous := map[string]*ical.Component{}
 	for _, item := range Items(stored) {
 		previous[name(stored, item)] = item
@@ -577,11 +577,19 @@ func preserveRangeRevisions(stored, updated *ical.Calendar) {
 		return
 	}
 	incoming := make(map[string]*ical.Component)
+	// The changes from a day on by the series' own names, which in an
+	// all-day series find a change the update names in the other form. A
+	// single occurrence is never taken for one that way.
+	name, _ := recurrenceNamer(stored)
+	ranges := make(map[string]*ical.Component)
 	hasRange := false
 	for _, item := range Items(updated) {
 		if item.Name == ical.CompEvent && UID(item) == UID(after) && item.Props.Get(ical.PropRecurrenceID) != nil {
 			incoming[recurrenceKey(updated, item)] = item
 			hasRange = hasRange || rangeID(item) != nil
+			if rangeID(item) != nil {
+				ranges[name(updated, item)] = item
+			}
 		}
 	}
 	if !hasRange {
@@ -596,7 +604,11 @@ func preserveRangeRevisions(stored, updated *ical.Calendar) {
 		if id == nil || UID(item) != UID(before) {
 			continue
 		}
-		if replacement := incoming[recurrenceKey(stored, item)]; replacement != nil {
+		replacement := incoming[recurrenceKey(stored, item)]
+		if replacement == nil {
+			replacement = ranges[name(stored, item)]
+		}
+		if replacement != nil {
 			if !Newer(item, replacement) {
 				continue
 			}
@@ -652,13 +664,15 @@ func hasAlarm(comp *ical.Component) bool {
 // ApplyCancel removes from a stored copy what a CANCEL cancels, and reports
 // whether nothing is left of it, in which case the object is to be deleted.
 // A cancelled occurrence is excluded from its series, and its override, if
-// the copy has one, goes. A range cancellation keeps its own revision.
+// the copy has one, goes. A change from that day on (RANGE=THISANDFUTURE)
+// stays, to govern the later occurrences. A range cancellation keeps its own
+// revision.
 func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 	master := Master(stored)
 	if master == nil {
 		return true
 	}
-	name := recurrenceNamer(stored)
+	name, allDay := recurrenceNamer(stored)
 	for _, item := range Items(cancel) {
 		if item.Name != master.Name || UID(item) != UID(master) {
 			continue
@@ -674,7 +688,7 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 		key := name(cancel, item)
 		var children []*ical.Component
 		for _, child := range stored.Children {
-			if isItem(child) && child.Props.Get(ical.PropRecurrenceID) != nil && name(stored, child) == key {
+			if isItem(child) && child.Props.Get(ical.PropRecurrenceID) != nil && rangeID(child) == nil && name(stored, child) == key {
 				continue
 			}
 			children = append(children, child)
@@ -683,6 +697,11 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 		if master := Master(stored); master != nil && master.Props.Get(ical.PropRecurrenceID) == nil {
 			exdate := ical.Prop{Name: ical.PropExceptionDates, Value: rid.Value, Params: cloneParams(rid.Params)}
 			exdate.Params.Del(ical.ParamRange)
+			if allDay && len(key) == len("20060102") {
+				// In the series' own form, however the cancellation names the day.
+				exdate = ical.Prop{Name: ical.PropExceptionDates, Value: key, Params: ical.Params{}}
+				exdate.Params.Set(ical.ParamValue, string(ical.ValueDate))
+			}
 			master.Props.Add(&exdate)
 		}
 	}

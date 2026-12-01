@@ -158,6 +158,7 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 		}
 	}
 	slots := make(map[string]eventOccurrence)
+	excluded := make(map[string]bool)
 	if master.Props.Get(ical.PropRecurrenceID) == nil {
 		add := func(start, end time.Time) {
 			occ := occurrenceInRange(master, occurrenceKey(start, allDay, floating), start, end, ranges)
@@ -168,14 +169,21 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 		if err := recurrenceSlots(ctx, cal, master, baseStart, baseEnd, earliest, latest, add); err != nil {
 			return nil, err
 		}
-		if err := eachExclusion(cal, master, func(when time.Time) { delete(slots, occurrenceKey(when, allDay, floating)) }); err != nil {
+		if err := eachExclusion(cal, master, func(when time.Time) {
+			key := occurrenceKey(when, allDay, floating)
+			excluded[key] = true
+			delete(slots, key)
+		}); err != nil {
 			return nil, err
 		}
 	}
 
 	for _, override := range overrides {
 		delete(slots, override.key)
-		if !override.cancelled && eventOverlaps(override.start, override.end, from, until) {
+		// The first day of a change from a day on can be cancelled on its own.
+		// The change still governs the later occurrences.
+		if !override.cancelled && !(override.thisAndFuture && excluded[override.key]) &&
+			eventOverlaps(override.start, override.end, from, until) {
 			slots[override.key] = override.eventOccurrence
 		}
 	}
