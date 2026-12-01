@@ -726,22 +726,9 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 // someone the copy does not list is refused, as is one to a revision the
 // organizer has since replaced: it accepted a time that no longer stands.
 func ApplyReply(stored, reply *ical.Calendar) (changed bool, err error) {
-	// A guest's app can name an occurrence of an all-day series with a time.
-	// The series names it by its day.
-	key := recurrenceKey
-	if master := Master(stored); master != nil {
-		if start := master.Props.Get(ical.PropDateTimeStart); start != nil {
-			if _, allDay, err := Time(stored, start); err == nil && allDay {
-				key = recurrenceDay
-			}
-		}
-	}
-	byKey := map[string]*ical.Component{}
-	for _, item := range Items(stored) {
-		byKey[key(stored, item)] = item
-	}
+	answered := replyTargets(stored)
 	for _, item := range Items(reply) {
-		target, ok := byKey[key(reply, item)]
+		target, ok := answered(reply, item)
 		if !ok {
 			// An answer for a single occurrence the copy has no override for.
 			// Recording it would mean inventing that override; it is left.
@@ -762,6 +749,42 @@ func ApplyReply(stored, reply *ical.Calendar) (changed bool, err error) {
 		}
 	}
 	return changed, nil
+}
+
+// HoldsReply reports whether the stored copy has the component each item of
+// a reply answers. ApplyReply leaves an item without one unrecorded; both
+// match items through replyTargets, so they cannot disagree.
+func HoldsReply(stored, reply *ical.Calendar) bool {
+	answered := replyTargets(stored)
+	for _, item := range Items(reply) {
+		if _, ok := answered(reply, item); !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// replyTargets finds the component of the stored copy that an item of a
+// reply answers.
+func replyTargets(stored *ical.Calendar) func(reply *ical.Calendar, item *ical.Component) (*ical.Component, bool) {
+	// A guest's app can name an occurrence of an all-day series with a time.
+	// The series names it by its day.
+	key := recurrenceKey
+	if master := Master(stored); master != nil {
+		if start := master.Props.Get(ical.PropDateTimeStart); start != nil {
+			if _, allDay, err := Time(stored, start); err == nil && allDay {
+				key = recurrenceDay
+			}
+		}
+	}
+	byKey := map[string]*ical.Component{}
+	for _, item := range Items(stored) {
+		byKey[key(stored, item)] = item
+	}
+	return func(reply *ical.Calendar, item *ical.Component) (*ical.Component, bool) {
+		target, ok := byKey[key(reply, item)]
+		return target, ok
+	}
 }
 
 // recurrenceKey names which occurrence an item is: "" for a master, or the
