@@ -35,6 +35,7 @@ export default {
       submit: '导入',
       invalidFile: '请选择有效的 iCalendar 文件。',
       tooLarge: 'iCalendar 文件过大。',
+      busy: '此账户仍有另一项日历导入正在进行。请在其完成后重试。',
       failed: '无法完成导入。你可以使用同一文件重试。',
       invalid: '无效的日程或重复日程',
       unsupported: '不支持的日历项目',
@@ -164,6 +165,10 @@ export default {
             otherKept: '此日程的其他提醒会保留。',
             atStart: '开始时',
             presetBeforeStart: '开始前 {duration}',
+            atEnd: '结束时',
+            offsetAfterStart: '开始后 {duration}',
+            offsetBeforeEnd: '结束前 {duration}',
+            offsetAfterEnd: '结束后 {duration}',
             atDue: '到期时',
             presetBeforeDue: '到期前 {duration}',
             beforeDue: '到期前',
@@ -241,6 +246,24 @@ export default {
         repeatUntil: '在指定日期',
         repeatCount: '重复次数',
         repeatLastDate: '最后一次重复日期',
+        repeatEvery: {
+            DAILY: {
+                other: '每 {count} 天',
+            },
+            WEEKLY: {
+                other: '每 {count} 周',
+            },
+            MONTHLY: {
+                other: '每 {count} 个月',
+            },
+            YEARLY: {
+                other: '每 {count} 年',
+            },
+        },
+        repeatEndsAfter: {
+            other: '重复 {count} 次后结束',
+        },
+        repeatEndsOn: '于 {date} 结束',
         repeatZone: '重复日期和星期使用 {zone} 时区。',
         timesZone: '开始和结束时间使用 {zone} 时区。',
         repeatInvalid: '请检查重复间隔、星期和结束条件。',

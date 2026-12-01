@@ -35,6 +35,7 @@ export default {
       submit: 'Importieren',
       invalidFile: 'Wähle eine gültige iCalendar-Datei aus.',
       tooLarge: 'Die iCalendar-Datei ist zu groß.',
+      busy: 'Für dieses Konto läuft noch ein anderer Kalenderimport. Versuche es erneut, wenn er abgeschlossen ist.',
       failed: 'Der Import konnte nicht abgeschlossen werden. Du kannst dieselbe Datei erneut auswählen.',
       invalid: 'Ungültiger Eintrag oder ungültige Serie',
       unsupported: 'Nicht unterstützter Kalendereintrag',
@@ -165,6 +166,10 @@ export default {
             otherKept: 'Andere Erinnerungen bleiben für diesen Termin erhalten.',
             atStart: 'Zum Beginn',
             presetBeforeStart: '{duration} vor Beginn',
+            atEnd: 'Zum Ende',
+            offsetAfterStart: '{duration} nach Beginn',
+            offsetBeforeEnd: '{duration} vor Ende',
+            offsetAfterEnd: '{duration} nach Ende',
             atDue: 'Bei Fälligkeit',
             presetBeforeDue: '{duration} vor Fälligkeit',
             beforeDue: 'Vor Fälligkeit',
@@ -242,6 +247,29 @@ export default {
         repeatUntil: 'An einem Datum',
         repeatCount: 'Anzahl der Termine',
         repeatLastDate: 'Letztes Wiederholungsdatum',
+        repeatEvery: {
+            DAILY: {
+                one: 'Jeden Tag',
+                other: 'Alle {count} Tage',
+            },
+            WEEKLY: {
+                one: 'Jede Woche',
+                other: 'Alle {count} Wochen',
+            },
+            MONTHLY: {
+                one: 'Jeden Monat',
+                other: 'Alle {count} Monate',
+            },
+            YEARLY: {
+                one: 'Jedes Jahr',
+                other: 'Alle {count} Jahre',
+            },
+        },
+        repeatEndsAfter: {
+            one: 'Endet nach {count} Termin',
+            other: 'Endet nach {count} Terminen',
+        },
+        repeatEndsOn: 'Endet am {date}',
         repeatZone: 'Wiederholungstage und -daten beziehen sich auf {zone}.',
         timesZone: 'Beginn und Ende beziehen sich auf {zone}.',
         repeatInvalid: 'Überprüfen Sie das Intervall, die Wochentage und das Ende der Wiederholung.',

@@ -170,6 +170,7 @@ export class CalendarInvitationsPage extends LitElement {
                             : html`<bdi>${title}</bdi>`}</h2>
                         <p class="meta">${t(`invitations.kinds.${kind}`)}${item.person ? html` · ${isolatedCaption(item.person.name, item.person.email)}` : ''}</p>
                         ${item.source === 'server' ? html`<p class="meta">${t('invitations.inboxServerItem')}</p>` : ''}
+                        ${item.state === 'unsupported' ? html`<p class="meta">${t('invitations.states.unsupported')}</p>` : ''}
                     </div>
                     ${item.source === 'server' && item.canRespond && item.copy ? html`<div class="actions">
                         ${answer('accepted', 'invitations.accept')}

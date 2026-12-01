@@ -6,6 +6,7 @@ import '../../plugins/caldav/frontend/index';
 import '../../plugins/caldav/frontend/calendar-invitation-banner';
 import '../../plugins/caldav/frontend/calendar-event-preview';
 import '../../plugins/caldav/frontend/calendar-page';
+import '../../plugins/caldav/frontend/calendar-invitations-page';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
 import { registry } from '../src/plugin-registry';
 import { hasCalendarPart, invitationService, type InvitationView, type SavedInvitation } from '../../plugins/caldav/frontend/invitation-service';
@@ -105,6 +106,21 @@ describe('the invitation service', () => {
         await expect(invitationService.fetchInvitation('INBOX', '42')).resolves.toBeNull();
         await expect(invitationService.fetchInvitation('INBOX', '42')).rejects.toMatchObject({ status: 403 });
         expect(String(fetchMock.mock.calls[0][0])).toBe('/calendar/invitation?mailbox=INBOX&uid=42');
+    });
+});
+
+describe('the invitation inbox', () => {
+    it('says which answers cannot be acted on', async () => {
+        const answer = { summary: 'Weekly review', kind: 'event' as const, method: 'reply' as const, source: 'email' as const, person: { email: 'grace@example.org', name: 'Grace Hopper' } };
+        vi.spyOn(invitationService, 'fetchInbox').mockResolvedValue({ items: [
+            { ...answer, state: 'unsupported', messageUid: '7' },
+            { ...answer, state: 'reply', messageUid: '8' },
+        ] });
+        const el = await mount<El>('calendar-invitations-page', { i18nStore });
+        await waitFor(() => shadowAll(el, 'li').length === 2, 'the inbox to list both answers');
+        const [unrecordable, pending] = shadowAll(el, 'li');
+        expect(unrecordable.textContent).toContain('invitations.states.unsupported');
+        expect(pending.textContent).not.toContain('invitations.states.unsupported');
     });
 });
 

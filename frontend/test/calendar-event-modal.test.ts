@@ -252,6 +252,34 @@ describe('the event editor', () => {
             }));
         });
 
+        it('keeps a time entered before the display zone loads', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const el = await editor({ start: '2026-12-10T14:00:00Z', end: '2026-12-10T15:00:00Z' }, { zone: browserCalendarZone });
+            expect([el.startTime, el.endTime]).toEqual(['15:00', '16:00']);
+
+            await type(el, 'end', 'time', '4:30 PM');
+            // The polyfill can finish loading after time is entered.
+            el.displayZone = await loadCalendarZone('America/New_York');
+            await el.updateComplete;
+            expect([el.startTime, el.endTime]).toEqual(['09:00', '10:30']);
+            await el.handleSave();
+            expect(update).toHaveBeenCalledWith(path, expect.objectContaining({
+                start: '2026-12-10T14:00:00.000Z', end: '2026-12-10T15:30:00.000Z',
+            }));
+        });
+
+        it('keeps the second occurrence of an unchanged start when only the end changes', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const el = await editor({ start: '2026-11-01T06:30:00Z', end: '2026-11-01T07:00:00Z' });
+            expect([el.startTime, el.endTime]).toEqual(['01:30', '02:00']);
+
+            await type(el, 'end', 'time', '2:30 AM');
+            await el.handleSave();
+            expect(update).toHaveBeenCalledWith(path, expect.objectContaining({
+                start: '2026-11-01T06:30:00.000Z', end: '2026-11-01T07:30:00.000Z',
+            }));
+        });
+
         it('leaves floating and all-day events at their own clock and dates', async () => {
             const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
             const floating = await editor({ start: '2026-12-10T09:00:00', end: '2026-12-10T10:00:00', floating: true });

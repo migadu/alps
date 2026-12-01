@@ -35,6 +35,7 @@ export default {
       submit: 'Impor',
       invalidFile: 'Pilih file iCalendar yang valid.',
       tooLarge: 'File iCalendar terlalu besar.',
+      busy: 'Impor kalender lain masih berjalan untuk akun ini. Coba lagi setelah impor tersebut selesai.',
       failed: 'Impor tidak dapat diselesaikan. Anda dapat mencoba kembali dengan file yang sama.',
       invalid: 'Acara atau rangkaian tidak valid',
       unsupported: 'Item kalender tidak didukung',
@@ -214,6 +215,10 @@ export default {
         otherKept: 'Pengingat lain tetap tersimpan pada acara ini.',
         atStart: 'Saat mulai',
         presetBeforeStart: '{duration} sebelum mulai',
+        atEnd: 'Saat selesai',
+        offsetAfterStart: '{duration} setelah mulai',
+        offsetBeforeEnd: '{duration} sebelum selesai',
+        offsetAfterEnd: '{duration} setelah selesai',
         atDue: 'Saat jatuh tempo',
         presetBeforeDue: '{duration} sebelum jatuh tempo',
         beforeDue: 'Sebelum jatuh tempo',
@@ -291,6 +296,24 @@ export default {
     repeatUntil: 'Pada tanggal tertentu',
     repeatCount: 'Jumlah pengulangan',
     repeatLastDate: 'Tanggal pengulangan terakhir',
+    repeatEvery: {
+        DAILY: {
+            other: 'Setiap {count} hari',
+        },
+        WEEKLY: {
+            other: 'Setiap {count} minggu',
+        },
+        MONTHLY: {
+            other: 'Setiap {count} bulan',
+        },
+        YEARLY: {
+            other: 'Setiap {count} tahun',
+        },
+    },
+    repeatEndsAfter: {
+        other: 'Berakhir setelah {count} pengulangan',
+    },
+    repeatEndsOn: 'Berakhir pada {date}',
     repeatZone: 'Tanggal dan hari pengulangan menggunakan zona waktu {zone}.',
     timesZone: 'Waktu mulai dan selesai menggunakan zona waktu {zone}.',
     repeatInvalid: 'Periksa jarak pengulangan, hari, dan ketentuan berakhirnya.',

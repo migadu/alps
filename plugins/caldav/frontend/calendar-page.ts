@@ -51,7 +51,7 @@ import { renderIcon } from '../../../frontend/src/utils/ui';
 import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
 import { motionStyles } from '../../../frontend/src/utils/motion';
-import { browserCalendarZone, calendarZoneContext, loadCalendarZone } from '../../../frontend/src/utils/calendar-zone';
+import { browserCalendarZone, calendarZoneContext, loadCalendarZone, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
 import { isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
 
@@ -196,7 +196,11 @@ export class CalendarPage extends LitElement {
     @state() events: EventData[] = [];
     @provide({ context: calendarZoneContext })
     @state() private displayZone = browserCalendarZone;
+    /** The display zone drawn, or being loaded to be drawn. */
     private requestedDisplayZone = '';
+    /** The display zone drawn, by the name the settings give it. */
+    private appliedDisplayZone = '';
+    private displayZoneLoad = 0;
     private initialBrowserDate = false;
     @state() private invitationCount?: number;
     private invitationCountSeq = 0;
@@ -686,9 +690,24 @@ export class CalendarPage extends LitElement {
     private async applyDisplayZone(name: string) {
         if (name === this.requestedDisplayZone) return;
         this.requestedDisplayZone = name;
-        const selected = await loadCalendarZone(name);
-        if (!this.isConnected || name !== this.requestedDisplayZone) return;
+        const load = ++this.displayZoneLoad;
+        let selected: CalendarZone;
+        try {
+            // Without a native Temporal, this fetches the zone's code.
+            selected = await loadCalendarZone(name);
+        } catch (e) {
+            if (load !== this.displayZoneLoad) return;
+            // The calendar stays in the zone it is drawn in, and the next
+            // change of settings or return to the page asks again.
+            this.requestedDisplayZone = this.appliedDisplayZone;
+            console.error('Failed to load the calendar display time zone', e);
+            this.reportFailure('calendar.loadFailed');
+            return;
+        }
+        // Leaving the page ends the load (disconnectedCallback).
+        if (load !== this.displayZoneLoad) return;
         this.displayZone = selected;
+        this.appliedDisplayZone = name;
         if (this.initialBrowserDate) {
             this.currentDate = selected.date(new Date());
             this.initialBrowserDate = false;
@@ -802,6 +821,10 @@ export class CalendarPage extends LitElement {
         // coming back starts a read of its own (connectedCallback), which ends
         // the loading this one leaves set.
         this.awaitingDefaultView = false;
+        // A display zone still loading is not drawn into a page off screen.
+        // Coming back asks for it again.
+        this.displayZoneLoad++;
+        this.requestedDisplayZone = this.appliedDisplayZone;
         this.fetchSeq++;
         this.invitationCountSeq++;
         this.invitationCount = undefined;
@@ -1779,7 +1802,8 @@ export class CalendarPage extends LitElement {
         } catch (error) {
             const status = error instanceof HttpStatusError ? error.status : 0;
             const errorKey = status === 400 ? 'calendar.import.invalidFile'
-                : status === 413 ? 'calendar.import.tooLarge' : 'calendar.import.failed';
+                : status === 413 ? 'calendar.import.tooLarge'
+                : status === 429 ? 'calendar.import.busy' : 'calendar.import.failed';
             this.importJob = { calendar, progress: this.importJob?.progress, errorKey };
             if (this.isConnected && outcomeUnknown(error)) void this.fetchData();
         }

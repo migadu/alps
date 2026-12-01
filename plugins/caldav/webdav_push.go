@@ -37,6 +37,33 @@ type pushSubscription struct {
 	Auth     string `json:"auth"`
 }
 
+// pushServices are the push services browsers subscribe with: Firebase Cloud
+// Messaging for Chrome and the other Chromium browsers, Mozilla's for
+// Firefox, Apple's for Safari, and the Windows Push Notification Services
+// for Edge. A name that begins with a dot stands for the names under it, as
+// Apple (*.push.apple.com) and Microsoft (*.notify.windows.com) publish
+// theirs.
+var pushServices = []string{"fcm.googleapis.com", "updates.push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"}
+
+// pushService reports whether a lower-case host is the name of a push service
+// browsers subscribe with. The CalDAV server, not alps, sends to the endpoint,
+// and resolves its name when it does, so no address alps could check would
+// hold then: alps passes on only an endpoint on one of these services.
+func pushService(host string) bool {
+	for _, label := range strings.Split(host, ".") {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' ||
+			strings.IndexFunc(label, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' }) >= 0 {
+			return false
+		}
+	}
+	for _, service := range pushServices {
+		if host == service || (strings.HasPrefix(service, ".") && strings.HasSuffix(host, service)) {
+			return true
+		}
+	}
+	return false
+}
+
 type pushProperties struct {
 	Topic      string `xml:"https://bitfire.at/webdav-push topic"`
 	Transports struct {
@@ -171,11 +198,22 @@ func (p *plugin) calendarPushSupport(ctx *alps.Context) error {
 	})
 }
 
+// valid reports whether the subscription has what a browser's push service
+// hands out: an https endpoint on the default port, without credentials, on
+// one of pushServices.
 func (s *pushSubscription) valid() bool {
 	endpoint, err := url.Parse(s.Endpoint)
-	if err != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.Fragment != "" {
+	if err != nil || endpoint.Scheme != "https" || endpoint.User != nil || endpoint.Fragment != "" || endpoint.Opaque != "" ||
+		(endpoint.Port() != "" && endpoint.Port() != "443") {
 		return false
 	}
+	host := strings.ToLower(endpoint.Hostname())
+	if !pushService(host) {
+		return false
+	}
+	// The CalDAV server is given the endpoint as checked.
+	endpoint.Host = host
+	s.Endpoint = endpoint.String()
 	s.VAPIDKey = pushKey(s.VAPIDKey)
 	s.P256DH = pushKey(s.P256DH)
 	auth, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(s.Auth, "="))

@@ -2,6 +2,7 @@ package alpscaldav
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -231,4 +232,69 @@ func assertMovedMeetingOccurrence(t *testing.T, item *ical.Component) {
 		itip.Sequence(item) != 6 || item.Props.Get(ical.PropRecurrenceRule) != nil {
 		t.Fatalf("the moved occurrence has the wrong identity or details: %+v", item.Props)
 	}
+}
+
+// A moved occurrence of an all-day series can name its day with a time, as
+// some apps write it. It is the detached occurrence of that day all the same.
+func TestAllDaySeriesTakesAnOccurrenceMovedUnderATimeAsDetached(t *testing.T) {
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "retreat.ics"
+	h.dav.save(path, parseICS(t, `BEGIN:VCALENDAR
+PRODID:-//test//EN
+VERSION:2.0
+BEGIN:VEVENT
+UID:retreat
+SUMMARY:Retreat
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20260914
+DTEND;VALUE=DATE:20260915
+RRULE:FREQ=DAILY;COUNT=3
+END:VEVENT
+BEGIN:VEVENT
+UID:retreat
+SUMMARY:Moved retreat
+DTSTAMP:20260901T000000Z
+RECURRENCE-ID:20260915T000000Z
+DTSTART;VALUE=DATE:20260918
+DTEND;VALUE=DATE:20260919
+END:VEVENT
+END:VCALENDAR
+`))
+	list := func(want ...string) []EventData {
+		t.Helper()
+		r := h.do(http.MethodGet, "/calendar/events?start=2026-09-14T00:00:00Z&end=2026-09-21T00:00:00Z&instances=1", nil)
+		h.expect(r, http.StatusOK)
+		var listing struct{ Events []EventData }
+		h.decode(r, &listing)
+		var got []string
+		for _, event := range listing.Events {
+			got = append(got, event.RecurrenceID+" "+event.Start+" "+event.Summary)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("listed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+		return listing.Events
+	}
+	moved := list(
+		"2026-09-14 2026-09-14T00:00:00Z Retreat",
+		"2026-09-16 2026-09-16T00:00:00Z Retreat",
+		"2026-09-15 2026-09-18T00:00:00Z Moved retreat",
+	)[2]
+	if !moved.CanEditOccurrence || moved.CanEditFollowing {
+		t.Fatalf("the moved occurrence is not offered as a detached one: %+v", moved)
+	}
+
+	// An edit changes that occurrence rather than detaching the day again.
+	edit := map[string]any{"etag": moved.ETag, "recurrenceId": moved.RecurrenceID, "summary": "Later retreat", "allDay": true,
+		"start": "2026-09-19T00:00:00Z", "end": "2026-09-20T00:00:00Z"}
+	h.expect(h.do(http.MethodPost, "/calendar/events/"+pathParam(path)+"/edit", edit), http.StatusOK)
+	if events := h.dav.get(t, path).Data.Events(); len(events) != 2 {
+		t.Fatalf("the edit stored %d components, want the series and its one moved occurrence", len(events))
+	}
+	list(
+		"2026-09-14 2026-09-14T00:00:00Z Retreat",
+		"2026-09-16 2026-09-16T00:00:00Z Retreat",
+		"2026-09-15 2026-09-19T00:00:00Z Later retreat",
+	)
 }

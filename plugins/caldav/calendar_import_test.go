@@ -6,12 +6,16 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/emersion/go-ical"
+	"github.com/migadu/alps/provider/maildir"
 	"github.com/migadu/go-webdav/caldav"
 )
 
@@ -286,6 +290,122 @@ func TestCalendarImportStreamsProcessedObjectsBeforeAllWritesFinish(t *testing.T
 		message.Result.counts != (counts{Imported: 2, Skipped: 1, Failed: 3}) || len(message.Result.Issues) != 4 {
 		t.Fatalf("final import progress = %+v, result = %+v", message, message.Result)
 	}
+}
+
+// An import keeps the events of its file in memory until its last write, so
+// an account runs one import at a time. While one runs, a second import for
+// the same account is refused with 429 and writes nothing. Another account
+// imports meanwhile, and the first account imports again once its import is
+// done.
+func TestCalendarImportRunsOneImportPerAccountAtATime(t *testing.T) {
+	reached := make(chan struct{})
+	release := make(chan struct{})
+	reach := sync.OnceFunc(func() { close(reached) })
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
+	h := startHarness(t, harnessOptions{wrap: func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPut {
+				data, err := io.ReadAll(r.Body)
+				if err != nil {
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				if bytes.Contains(data, []byte("UID:held")) {
+					reach()
+					select {
+					case <-release:
+					case <-r.Context().Done():
+						return
+					}
+				}
+				r.Body = io.NopCloser(bytes.NewReader(data))
+			}
+			next.ServeHTTP(w, r)
+		})
+	}})
+	other := signInAnotherAccount(t, h, "grace@example.com")
+	file := func(uid string) string {
+		return "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//ALPS tests//EN\nBEGIN:VEVENT\nUID:" + uid +
+			"\nDTSTAMP:20260901T080000Z\nDTSTART:20260914T090000Z\nSUMMARY:" + uid + "\nEND:VEVENT\nEND:VCALENDAR\n"
+	}
+	stored := func(uid string) bool {
+		h.dav.mu.Lock()
+		defer h.dav.mu.Unlock()
+		for _, object := range h.dav.objects {
+			for _, event := range object.Data.Events() {
+				if got, _ := event.Props.Text(ical.PropUID); got == uid {
+					return true
+				}
+			}
+		}
+		return false
+	}
+
+	first := make(chan int, 1)
+	go func() {
+		req, err := http.NewRequest(http.MethodPost, h.url+"/calendar/calendars/"+pathParam(testCalendar)+"/import", strings.NewReader(file("held")))
+		if err != nil {
+			first <- 0
+			return
+		}
+		req.Header.Set("Content-Type", ical.MIMEType)
+		req.Header.Set("Origin", h.url)
+		res, err := h.client.Do(req)
+		if err != nil {
+			first <- 0
+			return
+		}
+		_, _ = io.Copy(io.Discard, res.Body)
+		_ = res.Body.Close()
+		first <- res.StatusCode
+	}()
+	select {
+	case <-reached:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first import did not reach its write")
+	}
+
+	if r := h.importCalendar(testCalendar, file("second")); r.status != http.StatusTooManyRequests || stored("second") {
+		t.Fatalf("a second import while the first runs: status %d, stored %v, want 429 and nothing stored", r.status, stored("second"))
+	}
+	other.expect(other.importCalendar(testCalendar, file("other")), http.StatusOK)
+	if !stored("other") {
+		t.Fatal("another account's import was not stored")
+	}
+
+	unblock()
+	if status := <-first; status != http.StatusOK {
+		t.Fatalf("the first import ended with %d", status)
+	}
+	h.expect(h.importCalendar(testCalendar, file("second")), http.StatusOK)
+	if !stored("held") || !stored("second") {
+		t.Fatal("the account's imports were not stored")
+	}
+}
+
+// signInAnotherAccount adds a mail account to the harness's server, signs it
+// in from a browser of its own, and returns a harness for that browser.
+func signInAnotherAccount(t *testing.T, h *harness, user string) *harness {
+	t.Helper()
+	file, err := os.OpenFile(h.passwd, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString(user + ":{PLAIN}" + testPassword + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := maildir.NewProvider(filepath.Join(filepath.Dir(h.passwd), strings.Split(user, "@")[0]), user).CreateMailbox("INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	jar, _ := cookiejar.New(nil)
+	other := *h
+	other.client = &http.Client{Jar: jar}
+	other.expect(other.do("POST", "/session", map[string]string{"username": user, "password": testPassword}), http.StatusOK)
+	return &other
 }
 
 func (h *harness) importCalendar(path, data string) response {

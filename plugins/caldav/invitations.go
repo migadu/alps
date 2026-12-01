@@ -353,6 +353,8 @@ func (inv *invitation) decide(ctx context.Context) {
 		switch {
 		case errors.Is(err, itip.ErrOutdated):
 			inv.state = invOutdated
+		case errors.Is(err, errReplyUnrecordable):
+			inv.state = invUnsupported
 		case err != nil:
 			inv.state = invUnknown
 		case changed && !inv.acct.server:

@@ -35,6 +35,7 @@ export default {
       submit: 'आयात करें',
       invalidFile: 'मान्य iCalendar फ़ाइल चुनें।',
       tooLarge: 'iCalendar फ़ाइल बहुत बड़ी है।',
+      busy: 'इस खाते के लिए कैलेंडर का एक अन्य आयात अभी चल रहा है। उसके पूरा होने पर फिर से कोशिश करें।',
       failed: 'आयात पूरा नहीं हो सका। आप उसी फ़ाइल को फिर से आज़मा सकते हैं।',
       invalid: 'अमान्य इवेंट या शृंखला',
       unsupported: 'असमर्थित कैलेंडर आइटम',
@@ -215,6 +216,10 @@ export default {
         otherKept: 'इस इवेंट के अन्य रिमाइंडर बने रहेंगे।',
         atStart: 'शुरू होते समय',
         presetBeforeStart: 'शुरू होने से {duration} पहले',
+        atEnd: 'ख़त्म होते समय',
+        offsetAfterStart: 'शुरू होने के {duration} बाद',
+        offsetBeforeEnd: 'ख़त्म होने से {duration} पहले',
+        offsetAfterEnd: 'ख़त्म होने के {duration} बाद',
         atDue: 'समय सीमा पर',
         presetBeforeDue: 'समय सीमा से {duration} पहले',
         beforeDue: 'समय सीमा से पहले',
@@ -292,6 +297,29 @@ export default {
     repeatUntil: 'तय तारीख पर',
     repeatCount: 'दोहराव की संख्या',
     repeatLastDate: 'दोहराव की आखिरी तारीख',
+    repeatEvery: {
+        DAILY: {
+            one: 'हर दिन',
+            other: 'हर {count} दिन में',
+        },
+        WEEKLY: {
+            one: 'हर सप्ताह',
+            other: 'हर {count} सप्ताह में',
+        },
+        MONTHLY: {
+            one: 'हर महीने',
+            other: 'हर {count} महीने में',
+        },
+        YEARLY: {
+            one: 'हर वर्ष',
+            other: 'हर {count} वर्ष में',
+        },
+    },
+    repeatEndsAfter: {
+        one: '{count} दोहराव के बाद ख़त्म',
+        other: '{count} दोहराव के बाद ख़त्म',
+    },
+    repeatEndsOn: '{date} को ख़त्म',
     repeatZone: 'दोहराव की तारीखों और दिनों के लिए {zone} समय क्षेत्र इस्तेमाल होता है।',
     timesZone: 'शुरू और ख़त्म होने के समय के लिए {zone} समय क्षेत्र इस्तेमाल होता है।',
     repeatInvalid: 'दोहराव का अंतराल, दिन और समाप्ति की शर्त जाँचें।',
