@@ -252,3 +252,92 @@ func TestOrganizerServerMeetingRangeResolvesConflictWithoutSendingTime(t *testin
 		}
 	}
 }
+
+// saturdayMeeting is at 09:00 in Berlin, whose clocks go back an hour early
+// on Sunday 25 October 2026.
+const saturdayMeeting = `BEGIN:VCALENDAR
+PRODID:-//fixture//EN
+VERSION:2.0
+BEGIN:VEVENT
+UID:saturday
+SUMMARY:Weekly meeting
+DTSTAMP:20260901T000000Z
+DTSTART;TZID=Europe/Berlin:20261017T090000
+DTEND;TZID=Europe/Berlin:20261017T100000
+RRULE:FREQ=WEEKLY;COUNT=4
+ORGANIZER:mailto:ada@example.com
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:grace@example.org
+SEQUENCE:1
+END:VEVENT
+END:VCALENDAR
+`
+
+func TestServerRangeMovesEveryOccurrenceToTheSameLocalTime(t *testing.T) {
+	h := startHarness(t, harnessOptions{wrap: (&davFront{autoSchedule: true}).wrap})
+	path := testCalendar + "saturday.ics"
+	version := h.dav.save(path, parseICS(t, saturdayMeeting))
+	// Saturday 09:00 to Sunday 09:00, both still in summer time.
+	h.expect(h.do("POST", "/calendar/events/"+pathParam(path)+"/edit", map[string]any{
+		"etag": version, "recurrenceId": "2026-10-17T07:00:00Z", "following": true,
+		"summary": "Weekly meeting", "start": "2026-10-18T07:00:00Z", "end": "2026-10-18T08:00:00Z",
+	}), http.StatusOK)
+
+	starts := map[string]string{}
+	for _, event := range h.dav.get(t, path).Data.Events() {
+		if id := event.Props.Get(ical.PropRecurrenceID); id != nil {
+			starts[id.Value] = valueIn(event.Component, ical.PropDateTimeStart) + "-" + valueIn(event.Component, ical.PropDateTimeEnd)
+		}
+	}
+	for slot, want := range map[string]string{
+		"20261017T090000": "20261018T090000-20261018T100000",
+		"20261024T090000": "20261025T090000-20261025T100000",
+		"20261031T090000": "20261101T090000-20261101T100000",
+		"20261107T090000": "20261108T090000-20261108T100000",
+	} {
+		if starts[slot] != want {
+			t.Errorf("Saturday %s moved to %q, want %q in Berlin", slot, starts[slot], want)
+		}
+	}
+}
+
+func TestRangeMovesLaterOccurrencesToTheSameLocalTime(t *testing.T) {
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "saturday.ics"
+	// The organizer moved the meeting from Saturday to Sunday from the first
+	// occurrence on, as email scheduling stores it.
+	h.dav.save(path, parseICS(t, strings.Replace(saturdayMeeting, "END:VEVENT\nEND:VCALENDAR", `END:VEVENT
+BEGIN:VEVENT
+UID:saturday
+SUMMARY:Weekly meeting
+DTSTAMP:20260902T000000Z
+RECURRENCE-ID;TZID=Europe/Berlin;RANGE=THISANDFUTURE:20261017T090000
+DTSTART;TZID=Europe/Berlin:20261018T090000
+DTEND;TZID=Europe/Berlin:20261018T100000
+ORGANIZER:mailto:ada@example.com
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:grace@example.org
+SEQUENCE:2
+END:VEVENT
+END:VCALENDAR`, 1)))
+
+	r := h.do("GET", "/calendar/events?start=2026-10-12T00:00:00Z&end=2026-11-16T00:00:00Z&instances=1", nil)
+	h.expect(r, http.StatusOK)
+	var listed struct{ Events []EventData }
+	h.decode(r, &listed)
+	want := []string{"2026-10-18T07:00:00Z", "2026-10-25T08:00:00Z", "2026-11-01T08:00:00Z", "2026-11-08T08:00:00Z"}
+	var got []string
+	for _, event := range listed.Events {
+		got = append(got, event.Start)
+	}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("listed Sunday occurrences at %v, want 09:00 in Berlin: %v", got, want)
+	}
+
+	linked := h.do(http.MethodGet, linkedEventPath(path, "saturday", "2026-10-24T07:00:00Z"), nil)
+	h.expect(linked, http.StatusOK)
+	var opened struct{ Event EventData }
+	h.decode(linked, &opened)
+	if opened.Event.Start != "2026-10-25T08:00:00Z" || opened.Event.End != "2026-10-25T09:00:00Z" {
+		t.Errorf("the linked occurrence opened at %s-%s, want 09:00 in Berlin", opened.Event.Start, opened.Event.End)
+	}
+}
