@@ -260,3 +260,119 @@ func TestTheFirstOccurrenceOfARangeIsAnsweredWithTheSeries(t *testing.T) {
 		t.Fatal("a refused occurrence answer changed the calendar or sent mail")
 	}
 }
+
+// exchangeRoles turns Grace's meeting with Ada as a guest into Ada's meeting
+// with Grace as a guest: every test signs in as Ada.
+func exchangeRoles(t *testing.T, cal *ical.Calendar) string {
+	t.Helper()
+	var text strings.Builder
+	if err := ical.NewEncoder(&text).Encode(cal); err != nil {
+		t.Fatal(err)
+	}
+	return strings.NewReplacer(
+		"\r\n", "\n",
+		"mailto:ada@example.com", "mailto:grace@example.org",
+		"mailto:grace@example.org", "mailto:ada@example.com",
+		"CN=Ada", "CN=Grace Hopper",
+		"CN=Grace Hopper", "CN=Ada",
+	).Replace(text.String())
+}
+
+// rangedReplyRoundTrip has the guest's calendar answer the occurrence of
+// 30 September in a ranged meeting, and gives the organizer's copy of that
+// meeting and the reply the organizer receives.
+func rangedReplyRoundTrip(t *testing.T) (organizerCopy, reply string) {
+	t.Helper()
+	mails, smtpURL := startMailRecorder(t)
+	guest := startHarness(t, harnessOptions{smtp: smtpURL})
+	guest.dav.returnWholeObjects = true
+	path := testCalendar + "ranged-invitation.ics"
+	storeRangedInvitation(t, guest, path)
+	object := guest.dav.get(t, path)
+	guest.expect(guest.do("POST", "/calendar/events/"+pathParam(path)+"/respond", map[string]string{
+		"status": "declined", "etag": object.ETag, "recurrenceId": "2026-09-30T08:00:00Z",
+	}), http.StatusOK)
+	sent := mails.messages()
+	if len(sent) != 1 {
+		t.Fatalf("the guest's calendar sent %d replies", len(sent))
+	}
+	_, answer, _ := calendarPart(t, sent[0])
+	return exchangeRoles(t, object.Data), exchangeRoles(t, answer)
+}
+
+func inboxItem(t *testing.T, h *harness, messageUID string) (invitationInboxItem, bool) {
+	t.Helper()
+	r := h.do("GET", "/calendar/invitation-inbox", nil)
+	h.expect(r, http.StatusOK)
+	var page struct{ Items []invitationInboxItem }
+	h.decode(r, &page)
+	for _, item := range page.Items {
+		if item.MessageUID == messageUID {
+			return item, true
+		}
+	}
+	return invitationInboxItem{}, false
+}
+
+func TestOrganizerRecordsAnAnswerToOneOccurrenceInARange(t *testing.T) {
+	organizerCopy, reply := rangedReplyRoundTrip(t)
+	h := newHarness(t)
+	path := testCalendar + "ranged-meeting.ics"
+	h.dav.save(path, parseICS(t, organizerCopy))
+	uid := h.deliver("Grace Hopper <grace@example.org>", "Declined 30 September", reply)
+
+	if item, ok := inboxItem(t, h, uid); !ok || item.State != invReply {
+		t.Fatalf("the inbox lists Grace's answer as %+v (listed: %v), want a reply to record", item, ok)
+	}
+	if view := h.invitation(uid); view.State != invReply || !view.AutoApply {
+		t.Fatalf("Grace's answer reads as %q", view.State)
+	}
+	h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+
+	bySlot := map[string]*ical.Component{}
+	for _, item := range itip.Items(h.dav.get(t, path).Data) {
+		bySlot[valueIn(item, ical.PropRecurrenceID)] = item
+	}
+	const answered = "20260930T080000Z"
+	for id, want := range map[string]string{"": itip.NeedsAction, "20260923T080000Z": itip.NeedsAction, answered: itip.Declined} {
+		if bySlot[id] == nil {
+			t.Errorf("slot %q is missing", id)
+		} else if got := itip.PartyOf(itip.Attendee(bySlot[id], "grace@example.org")).Status; got != want {
+			t.Errorf("Grace's answer for slot %q is %q, want %q", id, got, want)
+		}
+	}
+	if t.Failed() {
+		t.FailNow()
+	}
+	if single := bySlot[answered]; len(bySlot) != 3 || single.Props.Get(ical.PropRecurrenceID).Params.Get(ical.ParamRange) != "" ||
+		valueIn(single, ical.PropDateTimeStart) != "20260930T090000Z" || valueIn(single, ical.PropLocation) != "Room 9" {
+		t.Fatalf("the answer should be recorded on that occurrence alone, at the range's time and place: %+v", bySlot)
+	}
+	if view := h.invitation(uid); view.State != invReplied {
+		t.Fatalf("a recorded answer reads as %q", view.State)
+	}
+}
+
+// Another calendar program can answer the first occurrence of a range on its
+// own. That occurrence is the range's component, which answers for every
+// occurrence the range covers, so the answer cannot be recorded for it alone.
+// The inbox lists it as one that cannot be acted on, and nothing changes.
+func TestOrganizerInboxListsAnAnswerItCannotRecord(t *testing.T) {
+	organizerCopy, reply := rangedReplyRoundTrip(t)
+	firstOfRange := strings.ReplaceAll(reply, "20260930T", "20260923T")
+	h := newHarness(t)
+	path := testCalendar + "ranged-meeting.ics"
+	version := h.dav.save(path, parseICS(t, organizerCopy))
+	uid := h.deliver("Grace Hopper <grace@example.org>", "Declined 23 September", firstOfRange)
+
+	if item, ok := inboxItem(t, h, uid); !ok || item.State != invUnsupported {
+		t.Fatalf("the inbox lists Grace's answer as %+v (listed: %v), want one that cannot be acted on", item, ok)
+	}
+	if view := h.invitation(uid); view.State != invUnsupported || view.AutoApply {
+		t.Fatalf("Grace's answer reads as %q (applied on opening: %v)", view.State, view.AutoApply)
+	}
+	h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusConflict)
+	if h.dav.get(t, path).ETag != version {
+		t.Fatal("an answer that cannot be recorded changed the meeting")
+	}
+}
