@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: '可以編輯',
       shareReplyFailed: '無法更新行事曆共享邀請。',
       delegated: '委派行事曆',
+    push: {
+      enable: "啟用行事曆即時更新",
+      disable: "關閉行事曆即時更新",
+      updated: "行事曆已更新",
+      failed: "無法啟用行事曆即時更新。",
+    },
     storage: {
       title: '行事曆儲存空間',
       home: '行事曆主目錄',

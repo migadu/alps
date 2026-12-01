@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: 'Dapat mengedit',
       shareReplyFailed: 'Undangan berbagi kalender tidak dapat diperbarui.',
       delegated: 'Kalender yang didelegasikan',
+    push: {
+      enable: "Aktifkan pembaruan kalender langsung",
+      disable: "Nonaktifkan pembaruan kalender langsung",
+      updated: "Kalender diperbarui",
+      failed: "Pembaruan kalender langsung tidak dapat diaktifkan.",
+    },
     storage: {
       title: 'Penyimpanan kalender',
       home: 'Folder utama kalender',

@@ -1,4 +1,5 @@
 import { canDragEvent, movedEventTimes, stopEventDrag, type CalendarMove, type EventTimes, type RescheduleEvent } from './calendar-drag';
+import { CalendarPushController } from './calendar-push';
 import { isCalDAVNotConfigured } from './dav-state';
 import { invitationService, pendingInvitationCount } from './invitation-service';
 import '../../../frontend/src/components/alps-banner';
@@ -172,6 +173,8 @@ type DeletableEvent = Pick<EventData, 'path' | 'readOnly' | 'etag' | 'task' | 's
 
 @customElement('calendar-page')
 export class CalendarPage extends LitElement {
+    private push = new CalendarPushController(this, () => void this.fetchData(), key => this.i18nStore?.t(key));
+
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
 
@@ -2346,6 +2349,7 @@ export class CalendarPage extends LitElement {
                             ${this.invitationCount === undefined ? '' : html`
                                 <span hidden id="invitation-count-description">${this.i18nStore?.t('invitations.inboxPending', { count: this.invitationCount })}</span>
                             `}
+                            ${this.push.render()}
                             <alps-icon-btn icon="calendarBlank" title=${this.i18nStore?.t('calendar.jumpToDate')} @click=${this.openJumpDate}></alps-icon-btn>
                             <alps-icon-btn 
                                 icon="arrowsClockwise" 

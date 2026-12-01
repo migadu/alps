@@ -1,3 +1,4 @@
+import { CalendarPushController } from './calendar-push';
 import { isCalDAVNotConfigured } from './dav-state';
 import '../../../frontend/src/components/alps-banner';
 import { LitElement, html, css, nothing } from 'lit';
@@ -49,6 +50,8 @@ const SMART_LISTS: Array<{ id: SmartList; icon: string; label: string }> = [
  */
 @customElement('tasks-page')
 export class TasksPage extends LitElement {
+    private push = new CalendarPushController(this, () => void this.fetchTasks(), key => this.i18nStore?.t(key));
+
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
 
@@ -228,6 +231,12 @@ export class TasksPage extends LitElement {
                 box-sizing: border-box;
                 border-bottom: 1px solid var(--border-color, #e5e7eb);
             }
+            .toolbar-actions {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
             .toolbar h2 {
                 margin: 0;
                 overflow: hidden;
@@ -754,13 +763,16 @@ export class TasksPage extends LitElement {
                                 ${this.searchQuery ? t('tasks.searchResults') : t(current.label)}
                                 ${calendarName ? html`<span class="sub-title"><bdi>${calendarName}</bdi></span>` : ''}
                             </h2>
-                            <alps-icon-btn
-                                icon="arrowsClockwise"
-                                title=${t('mailboxPage.refresh')}
-                                ?spinning=${this.isSpinning}
-                                @animationiteration=${() => { if (!this.loading) this.isSpinning = false; }}
-                                @click=${() => void this.fetchTasks()}
-                            ></alps-icon-btn>
+                            <div class="toolbar-actions">
+                                ${this.push.render()}
+                                <alps-icon-btn
+                                    icon="arrowsClockwise"
+                                    title=${t('mailboxPage.refresh')}
+                                    ?spinning=${this.isSpinning}
+                                    @animationiteration=${() => { if (!this.loading) this.isSpinning = false; }}
+                                    @click=${() => void this.fetchTasks()}
+                                ></alps-icon-btn>
+                            </div>
                         </div>
                         <tasks-list
                             .tasks=${this.visibleTasks}

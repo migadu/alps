@@ -108,6 +108,7 @@ type requestConnection struct {
 	url      *url.URL
 	client   *http.Client
 	cacheKey string
+	username string
 }
 
 func (p *plugin) connection(ctx context.Context, session *alps.Session) (*requestConnection, error) {
@@ -138,7 +139,7 @@ func (p *plugin) connection(ctx context.Context, session *alps.Session) (*reques
 		return nil, err
 	}
 	hc.Transport = &authRoundTripper{server: hc.Transport, debug: p.debug, debugWriter: debuglog.NewHTTPWriter(p.srv.Logger().Slog(), "caldav")}
-	return &requestConnection{url: u, client: hc, cacheKey: resolved.CacheKey}, nil
+	return &requestConnection{url: u, client: hc, cacheKey: resolved.CacheKey, username: resolved.Username}, nil
 }
 
 // addRoute keeps each request on its resolved account and returns expected

@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: 'Can edit',
       shareReplyFailed: 'The calendar share invitation could not be updated.',
       delegated: 'Delegated calendar',
+    push: {
+      enable: "Enable live calendar updates",
+      disable: "Disable live calendar updates",
+      updated: "Calendar updated",
+      failed: "Live calendar updates could not be enabled.",
+    },
     storage: {
       title: 'Calendar storage',
       home: 'Calendar home',

@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: 'Düzenleyebilir',
       shareReplyFailed: 'Takvim paylaşım daveti güncellenemedi.',
       delegated: 'Yetki devredilen takvim',
+    push: {
+      enable: "Canlı takvim güncellemelerini etkinleştir",
+      disable: "Canlı takvim güncellemelerini kapat",
+      updated: "Takvim güncellendi",
+      failed: "Canlı takvim güncellemeleri etkinleştirilemedi.",
+    },
     storage: {
       title: 'Takvim depolama alanı',
       home: 'Takvim ana klasörü',

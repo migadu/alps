@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: 'Può modificare',
       shareReplyFailed: 'Impossibile aggiornare l’invito alla condivisione del calendario.',
       delegated: 'Calendario delegato',
+    push: {
+      enable: "Attiva gli aggiornamenti del calendario in tempo reale",
+      disable: "Disattiva gli aggiornamenti del calendario in tempo reale",
+      updated: "Calendario aggiornato",
+      failed: "Impossibile attivare gli aggiornamenti del calendario in tempo reale.",
+    },
     storage: {
       title: 'Spazio del calendario',
       home: 'Cartella principale del calendario',

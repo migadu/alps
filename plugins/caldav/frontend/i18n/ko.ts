@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: '편집 가능',
       shareReplyFailed: '캘린더 공유 초대를 업데이트할 수 없습니다.',
       delegated: '위임된 캘린더',
+    push: {
+      enable: "캘린더 실시간 업데이트 켜기",
+      disable: "캘린더 실시간 업데이트 끄기",
+      updated: "캘린더가 업데이트됨",
+      failed: "캘린더 실시간 업데이트를 켤 수 없습니다.",
+    },
     storage: {
       title: '캘린더 저장 공간',
       home: '캘린더 홈',

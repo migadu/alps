@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: '編集可能',
       shareReplyFailed: 'カレンダーの共有への招待を更新できませんでした。',
       delegated: '委任されたカレンダー',
+    push: {
+      enable: "カレンダーのリアルタイム更新を有効にする",
+      disable: "カレンダーのリアルタイム更新を無効にする",
+      updated: "カレンダーが更新されました",
+      failed: "カレンダーのリアルタイム更新を有効にできませんでした。",
+    },
     storage: {
       title: 'カレンダーのストレージ',
       home: 'カレンダーホーム',

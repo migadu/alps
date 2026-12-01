@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: 'Kan redigere',
       shareReplyFailed: 'Kalenderens delingsinvitation kunne ikke opdateres.',
       delegated: 'Delegeret kalender',
+    push: {
+      enable: "Aktivér løbende kalenderopdateringer",
+      disable: "Slå løbende kalenderopdateringer fra",
+      updated: "Kalender opdateret",
+      failed: "Løbende kalenderopdateringer kunne ikke aktiveres.",
+    },
     storage: {
       title: 'Kalenderlager',
       home: 'Kalenderens rodmappe',

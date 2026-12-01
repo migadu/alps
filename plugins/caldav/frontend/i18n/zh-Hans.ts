@@ -5,6 +5,12 @@ export default {
       shareWriteAccess: '可以编辑',
       shareReplyFailed: '无法更新日历共享邀请。',
       delegated: '委托日历',
+    push: {
+      enable: "启用日历实时更新",
+      disable: "关闭日历实时更新",
+      updated: "日历已更新",
+      failed: "无法启用日历实时更新。",
+    },
     storage: {
       title: '日历存储空间',
       home: '日历主目录',
