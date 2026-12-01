@@ -6,6 +6,7 @@ import '../../plugins/caldav/frontend/calendar-event-modal';
 import '../../plugins/caldav/frontend/calendar-page';
 import { addressOfPerson, calendarService, personFromAddress, tellsSomeone } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
+import { HttpStatusError } from '../src/utils/fetch-utils';
 import { cleanup, flush, mount, record, shadow, shadowAll, text, waitFor } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
@@ -206,6 +207,64 @@ describe('the event editor\'s guests', () => {
         el.summary = 'Review';
         await el.handleSave();
         expect(toasts.map(t => t.detail.message)).toEqual(['invitations.mailSubmissionUnconfirmed']);
+    });
+});
+
+describe('saving a meeting series whose update cannot be sent', () => {
+    // Some guests attend only part of the series: an update to the entire
+    // series would give them back dates they do not have.
+    const refusal = 'calendar_series_notify_unavailable';
+    const series = { ...meeting, rrule: 'FREQ=WEEKLY;COUNT=4', seriesDetailsOnly: true };
+    const seriesEditor = () => editor({ event: series, editingSeries: true, editingOccurrence: false, scheduling: 'email' });
+
+    async function sendUpdate(el: El) {
+        await el.handleSave();
+        await el.updateComplete;
+        shadow(el, 'ui-confirm').dispatchEvent(new CustomEvent('confirm'));
+    }
+
+    it('reads the reason the server gives', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error: refusal }, { status: 409 }));
+        await expect(calendarService.updateEvent(meeting.path, { ...series, notify: true }))
+            .rejects.toMatchObject({ status: 409, message: refusal });
+    });
+
+    it('says why, and saves without sending when asked', async () => {
+        const update = vi.spyOn(calendarService, 'updateEvent')
+            .mockRejectedValueOnce(new HttpStatusError(409, refusal))
+            .mockResolvedValue({ ok: 'true', path: meeting.path });
+        const errors = vi.spyOn(console, 'error');
+        const toasts = record(window, 'show-toast');
+        const el = await seriesEditor();
+        const saved = record(el, 'saved');
+        await sendUpdate(el);
+        await waitFor(() => el.shadowRoot?.querySelector('ui-confirm')?.getAttribute('heading') === 'invitations.notifyUnavailableTitle', 'the reason');
+
+        const explain = shadow<El>(el, 'ui-confirm');
+        expect(explain.getAttribute('message')).toBe('invitations.notifyUnavailable');
+        expect(explain.getAttribute('confirmText')).toBe('invitations.saveWithoutSending');
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(update.mock.calls[0][1]).toEqual(expect.objectContaining({ notify: true }));
+        expect(toasts).toHaveLength(0);
+        expect(errors).not.toHaveBeenCalled();
+
+        explain.dispatchEvent(new CustomEvent('confirm'));
+        await waitFor(() => saved.length === 1, 'the save without sending');
+        expect(update).toHaveBeenCalledTimes(2);
+        expect(update.mock.calls[1][1]).toEqual(expect.objectContaining({ notify: false, summary: 'Review', etag: 'v1' }));
+    });
+
+    it('keeps the editor open when the user would rather not save', async () => {
+        const update = vi.spyOn(calendarService, 'updateEvent').mockRejectedValueOnce(new HttpStatusError(409, refusal));
+        const el = await seriesEditor();
+        await sendUpdate(el);
+        await waitFor(() => el.shadowRoot?.querySelector('ui-confirm')?.getAttribute('heading') === 'invitations.notifyUnavailableTitle', 'the reason');
+
+        shadow(el, 'ui-confirm').dispatchEvent(new CustomEvent('cancel'));
+        await el.updateComplete;
+        expect(shadowAll(el, 'ui-confirm')).toHaveLength(0);
+        expect(el.open).toBe(true);
+        expect(update).toHaveBeenCalledTimes(1);
     });
 });
 

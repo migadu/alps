@@ -343,7 +343,14 @@ END:VCALENDAR
 		ETag: version, Summary: "Updated master", Start: "2026-10-18T07:00:00Z", End: "2026-10-18T08:00:00Z", RRule: "FREQ=WEEKLY;COUNT=4",
 	}}
 	endpoint := "/calendar/events/" + pathParam(path) + "/edit"
-	h.expect(h.do(http.MethodPost, endpoint, body), http.StatusConflict)
+	refused := h.do(http.MethodPost, endpoint, body)
+	h.expect(refused, http.StatusConflict)
+	// The editor recognizes the reason, and offers to save without notifying.
+	var reason struct{ Error string }
+	h.decode(refused, &reason)
+	if reason.Error != "calendar_series_notify_unavailable" {
+		t.Fatalf("refused with %q, want calendar_series_notify_unavailable", reason.Error)
+	}
 	if len(h.dav.ifMatch) != 0 || len(mails.messages()) != 0 {
 		t.Fatal("a master update that cannot preserve recipient scope wrote or notified")
 	}

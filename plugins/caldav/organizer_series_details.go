@@ -12,6 +12,11 @@ import (
 	"github.com/migadu/go-webdav/caldav"
 )
 
+// errSeriesNotifyUnavailable refuses an email update to the entire series
+// that would give a guest dates they do not attend. The editor offers to save
+// the change without sending.
+var errSeriesNotifyUnavailable = alps.NewHTTPError(http.StatusConflict, "calendar_series_notify_unavailable")
+
 func (p *plugin) editOrganizerSeriesDetails(ctx *alps.Context, client *caldav.Client, co *caldav.CalendarObject, master *ical.Component, req eventRequest, acct *schedulingAccount) error {
 	if req.ETag == "" {
 		return alps.NewHTTPError(http.StatusBadRequest, "a series edit needs the current version")
@@ -92,7 +97,7 @@ func organizerSeriesLetters(cal *ical.Calendar, master *ical.Component, acct *sc
 				// An EXDATE would exclude just the anchor and re-invite the
 				// guest to the rest of this range in the replacement copy.
 				if rid.Params.Get(ical.ParamRange) != "" {
-					return nil, alps.NewHTTPError(http.StatusConflict, "save without notifying to keep this meeting's range guest scope")
+					return nil, errSeriesNotifyUnavailable
 				}
 				if err := excludeGuestOccurrence(cal, root, rid); err != nil {
 					return nil, err
