@@ -50,7 +50,7 @@ Every request to the plugin opens a new connection. When the request is done, AL
 
 A connection reset by the server is treated as a dropped connection on Unix and Windows, and so is one Windows reports as aborted. Each script-changing command is sent only once.
 
-With `[server] debug = true`, ALPS logs the ManageSieve exchange through `[logging]`, as `protocol trace` lines at debug level (`protocol` `managesieve`), so only while `[logging] level` is debug. The `AUTHENTICATE` argument is written as `[REDACTED]`, but script contents can appear in full: a script ALPS uploads is always written out. The closing `LOGOUT` is not in the trace, as ALPS writes it on the connection itself.
+With `[server] debug = true`, ALPS logs the ManageSieve exchange through `[logging]`, as `protocol trace` lines at debug level (`protocol` `managesieve`), so only while `[logging] level` is debug. The `AUTHENTICATE` argument is written as `[REDACTED]`, but script contents can appear in full: a script ALPS uploads is always written out.
 
 ### Per-Domain Servers (multi)
 
@@ -193,7 +193,9 @@ Size limits:
 
 - The request body of both routes is capped at 1 MiB. A larger body, or one that is not JSON, is answered with 400 and `{"error": "Invalid request payload"}`.
 - ALPS reads a stored script of at most 1 MiB. A larger one cannot be read, and the page shows that it could not load.
-- ALPS reads a capability list of at most 64 lines, its closing `OK` included, each time the server sends one (in its greeting, and again after STARTTLS), and a script list of at most 1,024 scripts. It also reads at most 512 KiB from the server until it has signed in (the greeting, the TLS handshake and the capabilities after it, and the answer to `AUTHENTICATE`), and at most 16 MiB in the rest of the request, which leaves room for a full script list and for several scripts of 1 MiB, each taking twice that when the server sends it as a quoted string. Past any of these, ALPS stops reading and closes the connection, and the route answers `sieve_unavailable` (see [Routes](#8-routes)).
+- ALPS reads a capability list of at most 64 lines, its closing `OK` included, each time the server sends one (in its greeting, after STARTTLS, and before the `OK` that ends signing in), and a script list of at most 1,024 scripts. Each line the server sends may be up to 8 KiB, apart from the strings in it, and each string up to 1 MiB, the largest script ALPS reads. One answer (including the greeting and each of the STARTTLS reply and post-TLS capabilities) can take up to 2 MiB and 64 KiB, which leaves room for a 1 MiB script sent as a quoted string with every character escaped.
+- On each connection ALPS reads at most 512 KiB from the server during sign-in, including the TLS handshake, and up to 16 MiB across all commands after sign-in. Past any of these limits, ALPS stops reading and closes the connection, and the route answers `sieve_unavailable` (see [Routes](#8-routes)).
+- ALPS also reads servers that end lines with LF alone, list a capability as a string for each item (`"NOTIFY" "mailto" "xmpp"`, read as `mailto xmpp`), quote words in the text after an `OK`'s string, or send their capabilities again before the `OK` that ends signing in.
 - The server applies its own limits, such as a maximum script size, when ALPS uploads. A script the server refuses there is answered 400 with the server's message, as above.
 
 The check for two `vacation` actions (see [The Auto-Reply Block](#the-auto-reply-block)) runs in the browser, before the upload.

@@ -205,6 +205,7 @@ export default {
         chooseMoveCalendar: 'Izaberite odredišni kalendar',
         moveConflict: 'Događaj je izmenjen na drugom mestu ili na odredištu već postoji događaj na istoj lokaciji.',
         moveUnconfirmed: 'Server kalendara nije potvrdio premeštanje. Osvežite oba kalendara pre ponovnog pokušaja.',
+        splitCopyChanged: 'Novi događaj je izmenjen na drugom mestu pre nego što je ova izmena završena, pa prvobitna serija i dalje ima ista ponavljanja. Osvežite kalendare i obrišite kopiju koja vam nije potrebna.',
         moveUnsupported: 'Server kalendara ne podržava ovo premeštanje.',
         moveFailed: 'Događaj nije moguće premestiti.',
         deleteEventConfirm: 'Da li ste sigurni da želite da obrišete ovaj događaj?',

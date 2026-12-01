@@ -258,6 +258,9 @@ type sieveAccount struct {
 	validationLiteral bool
 	validationCode    string
 	missingResponse   string
+	greeting          string   // the greeting's status line, when not OK "ready"
+	signInLines       []string // capability lines sent before AUTHENTICATE's OK
+	bareLF            bool     // end every line with LF alone
 
 	// stall names a command whose answer the server holds back, once: it
 	// signals stalled when it has carried the command out, and answers when
@@ -326,7 +329,12 @@ func (a *sieveAccount) serve(conn net.Conn) {
 	a.mu.Lock()
 	a.sessions++
 	a.mu.Unlock()
-	r, w := bufio.NewReader(conn), bufio.NewWriter(conn)
+	r := bufio.NewReader(conn)
+	var out io.Writer = conn
+	if a.bareLF {
+		out = &lfWriter{w: conn}
+	}
+	w := bufio.NewWriter(out)
 	fmt.Fprint(w, "\"IMPLEMENTATION\" \"fake\"\r\n\"SASL\" \"PLAIN\"\r\n\"SIEVE\" \"fileinto include\"\r\n")
 	if !a.legacy {
 		fmt.Fprint(w, "\"VERSION\" \"1.0\"\r\n")
@@ -334,7 +342,11 @@ func (a *sieveAccount) serve(conn net.Conn) {
 	for _, capability := range a.capabilities {
 		fmt.Fprint(w, capability+"\r\n")
 	}
-	fmt.Fprint(w, "OK \"ready\"\r\n")
+	if a.greeting != "" {
+		fmt.Fprint(w, a.greeting+"\r\n")
+	} else {
+		fmt.Fprint(w, "OK \"ready\"\r\n")
+	}
 	w.Flush()
 	for {
 		line, err := r.ReadString('\n')
@@ -356,6 +368,9 @@ func (a *sieveAccount) serve(conn net.Conn) {
 		}
 		switch strings.ToUpper(command) {
 		case "AUTHENTICATE":
+			for _, capability := range a.signInLines {
+				fmt.Fprint(w, capability+"\r\n")
+			}
 			fmt.Fprint(w, "OK \"signed in\"\r\n")
 		case "LISTSCRIPTS":
 			padding := strings.Repeat("x", 64<<10)

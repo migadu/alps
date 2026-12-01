@@ -253,6 +253,7 @@ export default {
     chooseMoveCalendar: '選擇目的地日曆',
     moveConflict: '行程已在其他地方變更，或目的地日曆的該位置已有行程。',
     moveUnconfirmed: '行事曆伺服器未確認移動。請重新整理兩個行事曆再試一次。',
+    splitCopyChanged: '此變更完成前，新行程已在其他地方被修改，因此原系列中仍有相同的行程。請重新整理行事曆並刪除不需要的副本。',
     moveUnsupported: '你的日曆伺服器不支援這次移動。',
     moveFailed: '無法移動行程。',
     deleteEventConfirm: '確定要刪除此行程嗎？',
