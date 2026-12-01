@@ -3,6 +3,8 @@ package alpscaldav
 import (
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/emersion/go-ical"
@@ -93,4 +95,70 @@ END:VCALENDAR
 	if latest.Start != "2026-06-08T00:30:00" || latest.End != "2026-06-08T01:00:00" {
 		t.Fatalf("conflict read of floating occurrence returned %+v", latest)
 	}
+}
+
+// A moved occurrence of a floating series can name its slot in UTC, as an
+// EXDATE can. It takes the place of that slot all the same.
+func TestFloatingSeriesListsAnOccurrenceMovedUnderAUTCIDOnce(t *testing.T) {
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "standup.ics"
+	h.dav.save(path, parseICS(t, `BEGIN:VCALENDAR
+PRODID:-//test//EN
+VERSION:2.0
+BEGIN:VEVENT
+UID:standup
+SUMMARY:Standup
+DTSTAMP:20260901T000000Z
+DTSTART:20260914T100000
+DTEND:20260914T110000
+RRULE:FREQ=DAILY;COUNT=3
+END:VEVENT
+BEGIN:VEVENT
+UID:standup
+SUMMARY:Moved standup
+DTSTAMP:20260901T000000Z
+RECURRENCE-ID:20260915T100000Z
+DTSTART:20260915T140000
+DTEND:20260915T150000
+END:VEVENT
+END:VCALENDAR
+`))
+	list := func(want ...string) []EventData {
+		t.Helper()
+		r := h.do(http.MethodGet, "/calendar/events?start=2026-09-14T00:00:00Z&end=2026-09-17T00:00:00Z&instances=1"+
+			"&wall_start=2026-09-14T00:00:00&wall_end=2026-09-17T00:00:00", nil)
+		h.expect(r, http.StatusOK)
+		var listing struct{ Events []EventData }
+		h.decode(r, &listing)
+		var got []string
+		for _, event := range listing.Events {
+			got = append(got, event.RecurrenceID+" "+event.Start+" "+event.Summary)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("listed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+		return listing.Events
+	}
+	moved := list(
+		"2026-09-14T10:00:00 2026-09-14T10:00:00 Standup",
+		"2026-09-15T10:00:00 2026-09-15T14:00:00 Moved standup",
+		"2026-09-16T10:00:00 2026-09-16T10:00:00 Standup",
+	)[1]
+	if !moved.CanEditOccurrence || moved.CanEditFollowing {
+		t.Fatalf("the moved occurrence is not offered as a detached one: %+v", moved)
+	}
+
+	// An edit changes that occurrence rather than detaching the slot again.
+	edit := map[string]any{"etag": moved.ETag, "recurrenceId": moved.RecurrenceID, "summary": "Later standup",
+		"start": "2026-09-15T15:00:00", "end": "2026-09-15T16:00:00"}
+	h.expect(h.do(http.MethodPost, "/calendar/events/"+pathParam(path)+"/edit", edit), http.StatusOK)
+	if events := h.dav.get(t, path).Data.Events(); len(events) != 2 {
+		t.Fatalf("the edit stored %d components, want the series and its one moved occurrence", len(events))
+	}
+	list(
+		"2026-09-14T10:00:00 2026-09-14T10:00:00 Standup",
+		"2026-09-15T10:00:00 2026-09-15T15:00:00 Later standup",
+		"2026-09-16T10:00:00 2026-09-16T10:00:00 Standup",
+	)
 }

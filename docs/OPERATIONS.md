@@ -350,6 +350,8 @@ The same check, with the same ranges, guards two other kinds of connection whose
 - the CalDAV and CardDAV servers users enter in Settings, unless `[server] dav_allow_private_servers` is on ([CDAV.md](CDAV.md#personal-servers));
 - the IMAP servers the `multi` provider finds for a login through `template` or `autodiscover`, before connecting and again on the address each connection reaches ([CONFIGURATION.md](CONFIGURATION.md#providermulti)).
 
+The CalDAV server, not ALPS, connects to the Web Push endpoint a browser registers for live calendar updates, and resolves its name itself, so this check cannot apply to it. ALPS passes the CalDAV server only an endpoint on one of the push services browsers subscribe with ([CDAV.md](CDAV.md#live-calendar-and-task-updates)).
+
 ### HTTP Proxies
 
 The proxy and the BIMI fetch use no HTTP proxy: `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` are ignored for them. Nor do the requests to the CalDAV and CardDAV servers users enter in Settings, while `dav_allow_private_servers` is off. They resolve names through the host's resolver and connect directly. A host whose outbound web traffic has to pass an HTTP proxy cannot load remote content or BIMI logos, nor reach such servers. It needs direct outbound HTTP and HTTPS, and DNS.

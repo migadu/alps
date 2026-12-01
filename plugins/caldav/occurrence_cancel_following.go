@@ -32,7 +32,7 @@ func (p *plugin) cancelMeetingFollowing(ctx *alps.Context, client *caldav.Client
 			return err
 		}
 	}
-	overrides, err := eventOverrides(cal, allDay)
+	overrides, err := eventOverrides(cal, allDay, floatingTime(master.Props.Get(ical.PropDateTimeStart)))
 	if err != nil {
 		return errOccurrenceUnsupported
 	}

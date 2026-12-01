@@ -358,7 +358,7 @@ export class CalendarMonthView extends LitElement {
                                         <button type="button" slot="trigger"
                                             class="event-chip ${isAllDayEvent(e) ? 'all-day' : ''} ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"
                                             draggable=${canDragEvent(e) ? 'true' : 'false'}
-                                            @dragstart=${(event: DragEvent) => startEventDrag(event, e)} @dragend=${stopEventDrag}
+                                            @dragstart=${(event: DragEvent) => startEventDrag(event, e, d)} @dragend=${stopEventDrag}
                                             ?data-push-updated=${e.pushUpdated}
                                             style=${e.task ? `border-color: ${e.color}` : e.color ? `background-color: ${e.color}; color: ${textOnCalendarColor(e.color)}` : ''}
                                             title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">

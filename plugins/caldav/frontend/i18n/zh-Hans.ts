@@ -165,6 +165,10 @@ export default {
             otherKept: '此日程的其他提醒会保留。',
             atStart: '开始时',
             presetBeforeStart: '开始前 {duration}',
+            atEnd: '结束时',
+            offsetAfterStart: '开始后 {duration}',
+            offsetBeforeEnd: '结束前 {duration}',
+            offsetAfterEnd: '结束后 {duration}',
             atDue: '到期时',
             presetBeforeDue: '到期前 {duration}',
             beforeDue: '到期前',
@@ -242,6 +246,24 @@ export default {
         repeatUntil: '在指定日期',
         repeatCount: '重复次数',
         repeatLastDate: '最后一次重复日期',
+        repeatEvery: {
+            DAILY: {
+                other: '每 {count} 天',
+            },
+            WEEKLY: {
+                other: '每 {count} 周',
+            },
+            MONTHLY: {
+                other: '每 {count} 个月',
+            },
+            YEARLY: {
+                other: '每 {count} 年',
+            },
+        },
+        repeatEndsAfter: {
+            other: '重复 {count} 次后结束',
+        },
+        repeatEndsOn: '于 {date} 结束',
         repeatZone: '重复日期和星期使用 {zone} 时区。',
         repeatInvalid: '请检查重复间隔、星期和结束条件。',
         repeatChangeUnconfirmed: '日历服务器未确认重复设置的更改。请刷新日历后再试。',

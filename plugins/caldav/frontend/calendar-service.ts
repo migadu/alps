@@ -458,7 +458,7 @@ class CalendarService {
     }
 
     async exportCalendar(path: string): Promise<Blob> {
-        const response = await fetchWithTimeout(`/calendar/calendars/${encodeURIComponent(path)}/export`);
+        const response = await fetchWithTimeout(`/calendar/calendars/${encodePathParam(path)}/export`);
         if (!response.ok) throw await davReadError(response, 'calendar_export_failed');
         return response.blob();
     }

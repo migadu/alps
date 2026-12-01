@@ -166,6 +166,10 @@ export default {
             otherKept: 'Andere Erinnerungen bleiben für diesen Termin erhalten.',
             atStart: 'Zum Beginn',
             presetBeforeStart: '{duration} vor Beginn',
+            atEnd: 'Zum Ende',
+            offsetAfterStart: '{duration} nach Beginn',
+            offsetBeforeEnd: '{duration} vor Ende',
+            offsetAfterEnd: '{duration} nach Ende',
             atDue: 'Bei Fälligkeit',
             presetBeforeDue: '{duration} vor Fälligkeit',
             beforeDue: 'Vor Fälligkeit',
@@ -243,6 +247,29 @@ export default {
         repeatUntil: 'An einem Datum',
         repeatCount: 'Anzahl der Termine',
         repeatLastDate: 'Letztes Wiederholungsdatum',
+        repeatEvery: {
+            DAILY: {
+                one: 'Jeden Tag',
+                other: 'Alle {count} Tage',
+            },
+            WEEKLY: {
+                one: 'Jede Woche',
+                other: 'Alle {count} Wochen',
+            },
+            MONTHLY: {
+                one: 'Jeden Monat',
+                other: 'Alle {count} Monate',
+            },
+            YEARLY: {
+                one: 'Jedes Jahr',
+                other: 'Alle {count} Jahre',
+            },
+        },
+        repeatEndsAfter: {
+            one: 'Endet nach {count} Termin',
+            other: 'Endet nach {count} Terminen',
+        },
+        repeatEndsOn: 'Endet am {date}',
         repeatZone: 'Wiederholungstage und -daten beziehen sich auf {zone}.',
         repeatInvalid: 'Überprüfen Sie das Intervall, die Wochentage und das Ende der Wiederholung.',
         repeatChangeUnconfirmed: 'Der Kalenderserver hat die Änderung der Wiederholung nicht bestätigt. Aktualisieren Sie den Kalender, bevor Sie es erneut versuchen.',

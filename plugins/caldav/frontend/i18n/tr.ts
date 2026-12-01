@@ -216,6 +216,10 @@ export default {
         otherKept: 'Bu etkinliğin diğer hatırlatıcıları korunur.',
         atStart: 'Başlangıçta',
         presetBeforeStart: 'Başlangıçtan {duration} önce',
+        atEnd: 'Bitişte',
+        offsetAfterStart: 'Başlangıçtan {duration} sonra',
+        offsetBeforeEnd: 'Bitişten {duration} önce',
+        offsetAfterEnd: 'Bitişten {duration} sonra',
         atDue: 'Son tarihte',
         presetBeforeDue: 'Son tarihten {duration} önce',
         beforeDue: 'Son tarihten önce',
@@ -293,6 +297,29 @@ export default {
     repeatUntil: 'Belirli bir tarihte',
     repeatCount: 'Tekrar sayısı',
     repeatLastDate: 'Son tekrar tarihi',
+    repeatEvery: {
+        DAILY: {
+            one: 'Her gün',
+            other: '{count} günde bir',
+        },
+        WEEKLY: {
+            one: 'Her hafta',
+            other: '{count} haftada bir',
+        },
+        MONTHLY: {
+            one: 'Her ay',
+            other: '{count} ayda bir',
+        },
+        YEARLY: {
+            one: 'Her yıl',
+            other: '{count} yılda bir',
+        },
+    },
+    repeatEndsAfter: {
+        one: '{count} tekrardan sonra biter',
+        other: '{count} tekrardan sonra biter',
+    },
+    repeatEndsOn: '{date} tarihinde biter',
     repeatZone: 'Tekrar tarihleri ve günleri {zone} saat dilimini kullanır.',
     repeatInvalid: 'Tekrarlama aralığını, günlerini ve bitiş koşulunu kontrol edin.',
     repeatChangeUnconfirmed: 'Takvim sunucusu tekrarlama değişikliğini onaylamadı. Yeniden denemeden önce takvimi yenileyin.',

@@ -166,6 +166,10 @@ export default {
             otherKept: 'Andre påmindelser bevares på denne begivenhed.',
             atStart: 'Ved start',
             presetBeforeStart: '{duration} før start',
+            atEnd: 'Ved slut',
+            offsetAfterStart: '{duration} efter start',
+            offsetBeforeEnd: '{duration} før slut',
+            offsetAfterEnd: '{duration} efter slut',
             atDue: 'Ved forfald',
             presetBeforeDue: '{duration} før forfald',
             beforeDue: 'Før forfald',
@@ -243,6 +247,29 @@ export default {
         repeatUntil: 'På en dato',
         repeatCount: 'Antal forekomster',
         repeatLastDate: 'Sidste gentagelsesdato',
+        repeatEvery: {
+            DAILY: {
+                one: 'Hver dag',
+                other: 'Hver {count}. dag',
+            },
+            WEEKLY: {
+                one: 'Hver uge',
+                other: 'Hver {count}. uge',
+            },
+            MONTHLY: {
+                one: 'Hver måned',
+                other: 'Hver {count}. måned',
+            },
+            YEARLY: {
+                one: 'Hvert år',
+                other: 'Hvert {count}. år',
+            },
+        },
+        repeatEndsAfter: {
+            one: 'Slutter efter {count} forekomst',
+            other: 'Slutter efter {count} forekomster',
+        },
+        repeatEndsOn: 'Slutter {date}',
         repeatZone: 'Gentagelsesdatoer og ugedage bruger {zone}.',
         repeatInvalid: 'Kontrollér gentagelsesintervallet, ugedagene og afslutningen.',
         repeatChangeUnconfirmed: 'Kalenderserveren bekræftede ikke ændringen af gentagelsen. Opdater kalenderen, før du prøver igen.',
