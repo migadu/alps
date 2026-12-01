@@ -512,6 +512,21 @@ func Cancel(cal *ical.Calendar, attendees []string, now time.Time) *ical.Calenda
 	return msg
 }
 
+// recurrenceNamer returns how the occurrences of stored's series are named
+// across copies: by their day in an all-day series, since one app can write
+// the RECURRENCE-ID of an all-day occurrence with a time and another as a
+// date, and otherwise by the instant.
+func recurrenceNamer(stored *ical.Calendar) func(*ical.Calendar, *ical.Component) string {
+	if master := Master(stored); master != nil {
+		if start := master.Props.Get(ical.PropDateTimeStart); start != nil {
+			if _, allDay, err := Time(stored, start); err == nil && allDay {
+				return recurrenceDay
+			}
+		}
+	}
+	return recurrenceKey
+}
+
 // Update returns the copy an organizer's newer REQUEST makes of the one
 // stored: the request itself, keeping from the stored copy what is the
 // attendee's own. That is their answer, unless the item has been moved in time
@@ -519,12 +534,13 @@ func Cancel(cal *ical.Calendar, attendees []string, now time.Time) *ical.Calenda
 // keeps newer range revisions delivered separately.
 func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	updated := Stored(request)
+	name := recurrenceNamer(stored)
 	previous := map[string]*ical.Component{}
 	for _, item := range Items(stored) {
-		previous[recurrenceKey(stored, item)] = item
+		previous[name(stored, item)] = item
 	}
 	for _, item := range Items(updated) {
-		old, ok := previous[recurrenceKey(updated, item)]
+		old, ok := previous[name(updated, item)]
 		if !ok {
 			continue
 		}
@@ -642,6 +658,7 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 	if master == nil {
 		return true
 	}
+	name := recurrenceNamer(stored)
 	for _, item := range Items(cancel) {
 		if item.Name != master.Name || UID(item) != UID(master) {
 			continue
@@ -654,10 +671,10 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 			applyRangeCancel(stored, cancel, item, rid)
 			continue
 		}
-		key := recurrenceKey(cancel, item)
+		key := name(cancel, item)
 		var children []*ical.Component
 		for _, child := range stored.Children {
-			if isItem(child) && child.Props.Get(ical.PropRecurrenceID) != nil && recurrenceKey(stored, child) == key {
+			if isItem(child) && child.Props.Get(ical.PropRecurrenceID) != nil && name(stored, child) == key {
 				continue
 			}
 			children = append(children, child)
