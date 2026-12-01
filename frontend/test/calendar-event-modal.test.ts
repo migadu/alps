@@ -4,6 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-event-modal';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
+import { loadCalendarZone } from '../src/utils/calendar-zone';
+import { HttpStatusError } from '../src/utils/fetch-utils';
 import { cleanup, mount, record, shadow, shadowAll, waitFor } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
@@ -197,6 +199,95 @@ describe('the event editor', () => {
         expect(create).not.toHaveBeenCalled();
         expect(toasts.map(t => t.detail.message)).toEqual(['calendar.endBeforeStart', 'calendar.endBeforeStart']);
         expect(el.open).toBe(true);
+    });
+
+    describe('in a display time zone other than the browser\'s', () => {
+        // The grid, the preview and a new event's editor show timed events in
+        // the saved display zone; the editor of an existing event agrees.
+        const browserZone = process.env.TZ;
+        const path = '/cal/work/standup.ics';
+        const inNewYork = (instant: string) => new Intl.DateTimeFormat('en-US', {
+            dateStyle: 'medium', timeStyle: 'medium', timeZone: 'America/New_York',
+        }).format(new Date(instant));
+
+        afterEach(() => {
+            process.env.TZ = browserZone;
+        });
+
+        async function editor(event: Record<string, unknown>) {
+            process.env.TZ = 'Europe/Berlin';
+            return mount<El>('calendar-event-modal', {
+                i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
+                displayZone: await loadCalendarZone('America/New_York'),
+                calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
+                event: { uid: 'standup', summary: 'Standup', path, calendarPath: '/cal/work/', etag: '"v1"', ...event },
+                open: true,
+            });
+        }
+
+        it('opens a timed event at its display-zone time and saves a change typed there', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const el = await editor({ start: '2026-12-10T14:00:00Z', end: '2026-12-10T15:00:00Z' });
+            expect([el.startDate, el.startTime, el.endDate, el.endTime]).toEqual(['2026-12-10', '09:00', '2026-12-10', '10:00']);
+
+            await type(el, 'start', 'time', '9:30 AM');
+            await type(el, 'end', 'time', '10:30 AM');
+            await el.handleSave();
+            expect(update).toHaveBeenCalledWith(path, expect.objectContaining({
+                start: '2026-12-10T14:30:00.000Z', end: '2026-12-10T15:30:00.000Z',
+            }));
+        });
+
+        it('saves an unchanged event at exactly its stored times, also in a repeated hour', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            // 01:30 the second time round, the night New York's clocks go back.
+            const el = await editor({ start: '2026-11-01T06:30:00Z', end: '2026-11-01T07:00:00Z' });
+            expect([el.startDate, el.startTime, el.endTime]).toEqual(['2026-11-01', '01:30', '02:00']);
+
+            el.summary = 'Late standup';
+            await el.handleSave();
+            expect(update).toHaveBeenCalledWith(path, expect.objectContaining({
+                summary: 'Late standup', start: '2026-11-01T06:30:00.000Z', end: '2026-11-01T07:00:00.000Z',
+            }));
+        });
+
+        it('leaves floating and all-day events at their own clock and dates', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const floating = await editor({ start: '2026-12-10T09:00:00', end: '2026-12-10T10:00:00', floating: true });
+            expect([floating.startDate, floating.startTime, floating.endTime]).toEqual(['2026-12-10', '09:00', '10:00']);
+            await floating.handleSave();
+            expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({
+                start: '2026-12-10T09:00:00', end: '2026-12-10T10:00:00',
+            }));
+            cleanup();
+
+            const allDay = await editor({ start: '2026-12-10T00:00:00Z', end: '2026-12-11T00:00:00Z', allDay: true });
+            expect([allDay.startDate, allDay.endDate]).toEqual(['2026-12-10', '2026-12-10']);
+            await allDay.handleSave();
+            expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({
+                start: '2026-12-10T00:00:00.000Z', end: '2026-12-11T00:00:00.000Z', allDay: true,
+            }));
+        });
+
+        it('compares the times of a conflicting change in the display zone', async () => {
+            vi.spyOn(calendarService, 'updateEvent').mockRejectedValueOnce(new HttpStatusError(412, 'Changed elsewhere'));
+            const el = await editor({ start: '2026-12-10T14:00:00Z', end: '2026-12-10T15:00:00Z' });
+            vi.spyOn(calendarService, 'fetchEvent').mockResolvedValue({
+                ...el.event, start: '2026-12-10T16:00:00Z', end: '2026-12-10T17:00:00Z', etag: '"v2"',
+            });
+            await type(el, 'start', 'time', '9:30 AM');
+            await type(el, 'end', 'time', '10:30 AM');
+            await el.handleSave();
+            await el.updateComplete;
+            shadow(el, '.review-latest').click();
+            await waitFor(() => !!el.shadowRoot?.querySelector('.conflict-save'), 'the comparison of draft and latest');
+
+            const times = shadowAll(el, '.conflict-field dd').map(value => value.textContent);
+            expect(times).toEqual([
+                `${inNewYork('2026-12-10T14:30:00Z')} – ${inNewYork('2026-12-10T15:30:00Z')}`,
+                `${inNewYork('2026-12-10T16:00:00Z')} – ${inNewYork('2026-12-10T17:00:00Z')}`,
+            ]);
+        });
     });
 
     it('opens an all-day event written with no length as its one day', async () => {
