@@ -25,6 +25,9 @@ type eventOccurrence struct {
 	key        string
 	original   time.Time
 	start, end time.Time
+	// override is item's RECURRENCE-ID when this is the occurrence that item
+	// detaches, and nil for one the series or a range of it generates.
+	override *ical.Prop
 }
 
 type eventOverride struct {
@@ -171,7 +174,7 @@ func eventOverrides(cal *ical.Calendar, allDay bool) ([]eventOverride, error) {
 		cancelled := strings.EqualFold(status, "CANCELLED")
 		if ok || cancelled {
 			overrides = append(overrides, eventOverride{
-				eventOccurrence: eventOccurrence{item: item.Component, key: key, original: original, start: start, end: end},
+				eventOccurrence: eventOccurrence{item: item.Component, key: key, original: original, start: start, end: end, override: id},
 				slot:            original,
 				cancelled:       cancelled,
 				thisAndFuture:   strings.EqualFold(id.Params.Get(ical.ParamRange), "THISANDFUTURE"),
