@@ -373,6 +373,81 @@ func TestUpdateAndCancelNameAnAllDayOccurrenceByItsDay(t *testing.T) {
 	}
 }
 
+// The attendee's copy holds a change from the 23rd on (RANGE=THISANDFUTURE).
+// The organizer cancels just the 23rd, in either form. That day goes, and the
+// change still governs the 30th.
+func TestApplyCancelOfARangeFirstOccurrenceKeepsTheRange(t *testing.T) {
+	const midnight = "TZID=Europe/Berlin:20260923T000000"
+	for name, test := range map[string]struct {
+		stored, sent string
+		timed        bool
+		exdate       string
+	}{
+		"all-day, stored as a date, sent with a time": {"VALUE=DATE:20260923", midnight, false, "VALUE=DATE:20260923"},
+		"all-day, stored with a time, sent as a date": {midnight, "VALUE=DATE:20260923", false, "VALUE=DATE:20260923"},
+		"all-day, both as a date":                     {"VALUE=DATE:20260923", "VALUE=DATE:20260923", false, "VALUE=DATE:20260923"},
+		"timed, both in UTC":                          {"VALUE=DATE-TIME:20260923T080000Z", "VALUE=DATE-TIME:20260923T080000Z", true, "VALUE=DATE-TIME:20260923T080000Z"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			series := func(method, id string) *ical.Calendar {
+				cal := allDaySeries(t, method, "RECURRENCE-ID;"+id)
+				if test.timed {
+					for _, item := range Items(cal) {
+						for _, prop := range []*ical.Prop{item.Props.Get(ical.PropDateTimeStart), item.Props.Get(ical.PropDateTimeEnd)} {
+							prop.Params.Del(ical.ParamValue)
+							prop.Value += "T080000Z"
+						}
+					}
+				}
+				return cal
+			}
+			copy := series("", test.stored)
+			changed := Items(copy)[1]
+			changed.Props.Get(ical.PropRecurrenceID).Params.Set(ical.ParamRange, "THISANDFUTURE")
+			changed.Props.SetText(ical.PropSummary, "Offsite, new venue")
+			cancel := series("METHOD:CANCEL\n", test.sent)
+			cancel.Children = Items(cancel)[1:]
+			if ApplyCancel(copy, cancel) {
+				t.Fatal("cancelling the 23rd removed the series")
+			}
+			items := Items(copy)
+			if len(items) != 2 || rangeID(items[1]) == nil {
+				t.Fatalf("cancelling the 23rd took the change for the 30th with it: %s", encode(t, copy))
+			}
+			exdates := Master(copy).Props[ical.PropExceptionDates]
+			want := strings.SplitN(test.exdate, ":", 2)
+			valueType := strings.TrimPrefix(want[0], "VALUE=")
+			if len(exdates) != 1 || exdates[0].Value != want[1] || (exdates[0].Params.Get(ical.ParamValue) != valueType &&
+				!(valueType == "DATE-TIME" && exdates[0].Params.Get(ical.ParamValue) == "")) {
+				t.Fatalf("the 23rd is not excluded as %s in the series' own form: %+v", test.exdate, exdates)
+			}
+		})
+	}
+}
+
+// The attendee's copy holds a change from the 23rd on, and the organizer's
+// update names it in the other form. It stays one change from the 23rd on.
+func TestUpdateKeepsARangeNamedInTheOtherForm(t *testing.T) {
+	const date, midnight = "RECURRENCE-ID;RANGE=THISANDFUTURE;VALUE=DATE:20260923", "RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Europe/Berlin:20260923T000000"
+	for name, ids := range map[string][2]string{
+		"stored as a date, sent with a time": {date, midnight},
+		"stored with a time, sent as a date": {midnight, date},
+	} {
+		stored, sent := ids[0], ids[1]
+		t.Run(name, func(t *testing.T) {
+			copy := allDaySeries(t, "", stored)
+			Attendee(Items(copy)[1], "ada@example.com").Params.Set(ical.ParamParticipationStatus, Accepted)
+			// The change reached the attendee after the series was last sent.
+			Items(copy)[1].Props.SetDateTime(ical.PropDateTimeStamp, time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC))
+			updated := Update(copy, allDaySeries(t, "METHOD:REQUEST\n", sent), "ada@example.com")
+			items := Items(updated)
+			if len(items) != 2 || rangeID(items[1]) == nil || partyOf(Attendee(items[1], "ada@example.com")).Status != Accepted {
+				t.Fatalf("the update did not keep one change from the 23rd with the answer: %s", encode(t, updated))
+			}
+		})
+	}
+}
+
 func TestApplyCancelOfAWholeSeriesAndOfOneOccurrence(t *testing.T) {
 	stored := Stored(parse(t, outlookRequest))
 	whole := parse(t, strings.Replace(outlookRequest, "METHOD:REQUEST", "METHOD:CANCEL", 1))

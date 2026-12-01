@@ -353,3 +353,58 @@ END:VCALENDAR
 		t.Fatalf("cancelled slots remained or an earlier/newer instance was lost: %+v", listed.Events)
 	}
 }
+
+// The attendee's copy holds the organizer's change from the 23rd on. A
+// cancellation of just the 23rd, which the organizer's app names with a time,
+// removes that day and leaves the change on the 30th.
+func TestApplyingACancellationOfARangeFirstDayKeepsTheRange(t *testing.T) {
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "offsite.ics"
+	const item = `BEGIN:VEVENT
+UID:offsite
+DTSTAMP:20260901T000000Z
+SEQUENCE:1
+DTSTART;VALUE=DATE:20260916
+DTEND;VALUE=DATE:20260917
+ORGANIZER:mailto:grace@example.org
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:grace@example.org
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:ada@example.com
+SUMMARY:Offsite
+END:VEVENT
+`
+	series := strings.Replace(item, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=3\nSUMMARY:", 1)
+	changed := strings.NewReplacer("DTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917",
+		"RECURRENCE-ID;RANGE=THISANDFUTURE;VALUE=DATE:20260923\nDTSTART;VALUE=DATE:20260923\nDTEND;VALUE=DATE:20260924",
+		"SUMMARY:Offsite", "SUMMARY:Offsite at the new venue").Replace(item)
+	h.dav.save(path, parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+series+changed+"END:VCALENDAR\n"))
+
+	cancel := strings.NewReplacer("DTSTAMP:20260901T000000Z\nSEQUENCE:1\nDTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917",
+		"DTSTAMP:20260914T000000Z\nSEQUENCE:2\nRECURRENCE-ID;TZID=Europe/Berlin:20260923T000000\nDTSTART;VALUE=DATE:20260923\nSTATUS:CANCELLED").Replace(item)
+	uid := h.deliver("grace@example.org", "Offsite on the 23rd cancelled",
+		"BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:CANCEL\n"+cancel+"END:VCALENDAR\n")
+	if view := h.invitation(uid); view.State != invCancel {
+		t.Fatalf("the cancellation of the 23rd is %q", view.State)
+	}
+	h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+
+	r := h.do("GET", "/calendar/events?start=2026-09-14T00:00:00Z&end=2026-10-05T00:00:00Z&instances=1", nil)
+	h.expect(r, http.StatusOK)
+	var listed struct{ Events []EventData }
+	h.decode(r, &listed)
+	var got []string
+	for _, event := range listed.Events {
+		got = append(got, event.RecurrenceID+" "+event.Summary)
+	}
+	if want := []string{"2026-09-16 Offsite", "2026-09-30 Offsite at the new venue"}; strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("listed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+
+	// A search finds the next day at the new venue, not the cancelled one.
+	r = h.do("GET", "/calendar/events?query=venue&search_all=1&instances=1", nil)
+	h.expect(r, http.StatusOK)
+	h.decode(r, &listed)
+	if len(listed.Events) != 1 || listed.Events[0].RecurrenceID != "2026-09-30" {
+		t.Fatalf("searching found %+v, want the 30th", listed.Events)
+	}
+}
