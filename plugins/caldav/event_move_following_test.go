@@ -55,7 +55,8 @@ func followingMoveHarness(t *testing.T, fault string) (*harness, *[]followingWri
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
-			if resource == followingSource && (fault == "source refused" || fault == "destination changed") {
+			if resource == followingSource && (fault == "source refused" || fault == "destination changed" ||
+				fault == "destination edited before source refusal" || fault == "normalised destination before source refusal") {
 				w.WriteHeader(http.StatusPreconditionFailed)
 				return
 			}
@@ -67,7 +68,8 @@ func followingMoveHarness(t *testing.T, fault string) (*harness, *[]followingWri
 				}
 			}
 			if resource == followingDestination && (fault == "destination stored modified" || fault == "destination edited after creation" ||
-				fault == "destination zone renamed" || fault == "destination zone rules changed") {
+				fault == "destination zone renamed" || fault == "destination zone rules changed" || fault == "destination edited during split" ||
+				fault == "destination edited before source refusal" || fault == "normalised destination before source refusal") {
 				// A server that stores a modified copy must not return an
 				// ETag for it (RFC 4791 §5.3.4).
 				body, err := io.ReadAll(r.Body)
@@ -88,12 +90,14 @@ func followingMoveHarness(t *testing.T, fault string) (*harness, *[]followingWri
 				r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
 				recorded := httptest.NewRecorder()
 				next.ServeHTTP(recorded, r)
-				if fault == "destination edited after creation" {
+				if fault == "destination edited after creation" || fault == "destination edited before source refusal" {
 					// Another client edits the new copy before ALPS reads it.
 					edited := h.dav.get(t, resource).Data
 					master := itip.Master(edited)
 					master.Props.SetText(ical.PropSummary, "Edited on a phone")
-					master.Props.SetDateTime(ical.PropDateTimeStamp, time.Date(2026, 9, 14, 12, 5, 0, 0, time.UTC))
+					if fault == "destination edited after creation" {
+						master.Props.SetDateTime(ical.PropDateTimeStamp, time.Date(2026, 9, 14, 12, 5, 0, 0, time.UTC))
+					}
 					h.dav.save(resource, edited)
 				}
 				w.WriteHeader(recorded.Code)
@@ -118,6 +122,11 @@ func followingMoveHarness(t *testing.T, fault string) (*harness, *[]followingWri
 				h.dav.mu.Lock()
 				delete(h.dav.objects, followingDestination)
 				h.dav.mu.Unlock()
+			}
+			if resource == followingSource && fault == "destination edited during split" && len(writes) == 2 {
+				edited := h.dav.get(t, followingDestination).Data
+				itip.Master(edited).Props.Get(ical.PropRecurrenceRule).Value = "FREQ=WEEKLY;COUNT=3;BYDAY=SU"
+				h.dav.save(followingDestination, edited)
 			}
 		})
 	}})
@@ -271,6 +280,23 @@ func TestMoveFollowingRestoresSourceWhenDestinationDisappears(t *testing.T) {
 	}
 }
 
+func TestMoveFollowingRestoresSourceWhenDestinationChangesDuringSplit(t *testing.T) {
+	h, writes, version := followingMoveHarness(t, "destination edited during split")
+	before := h.dav.get(t, followingSource).Data
+	h.expect(requestFollowingMove(h, version), http.StatusConflict)
+	if got := h.dav.get(t, followingSource).Data; !reflect.DeepEqual(got, before) {
+		t.Fatalf("the source lost part of its recurrence set: %+v", itip.Master(got).Props)
+	}
+	destination := h.dav.get(t, followingDestination).Data
+	if got := valueIn(itip.Master(destination), ical.PropRecurrenceRule); got != "FREQ=WEEKLY;COUNT=3;BYDAY=SU" {
+		t.Fatalf("the newer destination rule has changed: %s", got)
+	}
+	if len(*writes) != 3 || (*writes)[2].method != http.MethodPut || (*writes)[2].resource != followingSource ||
+		(*writes)[2].ifMatch == "" || (*writes)[2].ifMatch == (*writes)[1].ifMatch {
+		t.Fatalf("the original must be restored over the exact split: %+v", *writes)
+	}
+}
+
 // A server may store a normalised copy and withhold its ETag. A copy that
 // still holds every occurrence and the revision the split wrote is its own,
 // so the split completes: the source keeps only the earlier occurrences.
@@ -296,23 +322,44 @@ func TestMoveFollowingConfirmsANormalisedCopyByItsContents(t *testing.T) {
 // A copy another client changed before the split could read it back is not
 // the split's to complete or remove. Both objects stay for the user.
 func TestMoveFollowingKeepsACopyChangedElsewhere(t *testing.T) {
-	h, writes, version := followingMoveHarness(t, "destination edited after creation")
+	for _, fault := range []string{"destination edited after creation", "destination edited before source refusal"} {
+		t.Run(fault, func(t *testing.T) {
+			h, writes, version := followingMoveHarness(t, fault)
+			r := requestFollowingMove(h, version)
+			if _, err := h.dav.GetCalendarObject(t.Context(), followingDestination, nil); err != nil {
+				t.Fatalf("the copy changed elsewhere was removed (%d %s): %v", r.status, r.body, err)
+			}
+			if valueIn(itip.Master(h.dav.get(t, followingDestination).Data), ical.PropSummary) != "Edited on a phone" {
+				t.Fatal("the change made elsewhere was lost")
+			}
+			h.expect(r, http.StatusConflict)
+			if !bytes.Contains(r.body, []byte("calendar_split_copy_changed")) {
+				t.Fatalf("answered %s", r.body)
+			}
+			if got := h.dav.get(t, followingSource); got.ETag != version {
+				t.Fatal("the source was shortened against a copy it could not confirm")
+			}
+			if len(*writes) != 1 {
+				t.Fatalf("writes = %+v, want only the creation", *writes)
+			}
+		})
+	}
+}
+
+// A GET after a normalising PUT does not provide the version written by the
+// PUT. If the source refuses its update, leave the destination for review.
+func TestMoveFollowingKeepsANormalisedCopyOnSourceRefusal(t *testing.T) {
+	h, writes, version := followingMoveHarness(t, "normalised destination before source refusal")
 	r := requestFollowingMove(h, version)
 	if _, err := h.dav.GetCalendarObject(t.Context(), followingDestination, nil); err != nil {
-		t.Fatalf("the copy changed elsewhere was removed (%d %s): %v", r.status, r.body, err)
-	}
-	if valueIn(itip.Master(h.dav.get(t, followingDestination).Data), ical.PropSummary) != "Edited on a phone" {
-		t.Fatal("the change made elsewhere was lost")
+		t.Fatalf("the unverified destination disappeared (%d %s): %v", r.status, r.body, err)
 	}
 	h.expect(r, http.StatusConflict)
-	if !bytes.Contains(r.body, []byte("calendar_split_copy_changed")) {
-		t.Fatalf("answered %s", r.body)
+	if got := h.dav.get(t, followingSource).ETag; got != version {
+		t.Fatalf("the source changed: ETag %q, want %q", got, version)
 	}
-	if got := h.dav.get(t, followingSource); got.ETag != version {
-		t.Fatal("the source was shortened against a copy it could not confirm")
-	}
-	if len(*writes) != 1 {
-		t.Fatalf("writes = %+v, want only the creation", *writes)
+	if len(*writes) != 2 || (*writes)[1].resource != followingSource || (*writes)[1].method != http.MethodPut {
+		t.Fatalf("writes = %+v, want only two PUTs", *writes)
 	}
 }
 
@@ -368,5 +415,55 @@ func TestEventLinkPersonalSeriesCanMoveFollowing(t *testing.T) {
 	h.decode(r, &linked)
 	if linked.Event["canMoveFollowing"] != true {
 		t.Fatalf("event link for personal occurrence omitted canMoveFollowing: %+v", linked.Event)
+	}
+}
+
+func TestSplitCopyChecksTheZoneOfADistantAdditionalDate(t *testing.T) {
+	const original = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//test//EN
+BEGIN:VEVENT
+UID:following
+DTSTAMP:20260901T000000Z
+DTSTART;TZID=Africa/Lagos:20261025T090000
+RRULE:FREQ=WEEKLY;COUNT=2
+RDATE;TZID=Africa/Lagos:20400205T090000
+END:VEVENT
+END:VCALENDAR
+`
+	const changedZone = `BEGIN:VTIMEZONE
+TZID:Africa/Lagos
+BEGIN:STANDARD
+DTSTART:20390101T000000
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+END:STANDARD
+END:VTIMEZONE
+`
+	planned := parseICS(t, original)
+	stored := parseICS(t, strings.Replace(original, "BEGIN:VEVENT", changedZone+"BEGIN:VEVENT", 1))
+	if sameSplitCopy(t.Context(), stored, planned) {
+		t.Fatal("confirmed a copy whose additional date has a different UTC offset")
+	}
+}
+
+func TestSplitCopyChecksTheZoneOfAnOngoingRule(t *testing.T) {
+	const original = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//test//EN
+BEGIN:VEVENT
+UID:following
+DTSTAMP:20260901T000000Z
+DTSTART;TZID=Europe/Berlin:19520701T090000
+RRULE:FREQ=YEARLY
+END:VEVENT
+END:VCALENDAR
+`
+	// Berlin and Rome agreed through the first ten years of this rule, but
+	// observed different local offsets when Rome resumed DST in 1966.
+	planned := parseICS(t, original)
+	stored := parseICS(t, strings.Replace(original, "Europe/Berlin", "Europe/Rome", 1))
+	if sameSplitCopy(t.Context(), stored, planned) {
+		t.Fatal("confirmed a copy whose yearly rule runs in another time zone")
 	}
 }
