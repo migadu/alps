@@ -19,6 +19,13 @@ import (
 const (
 	sieveCommandTimeout  = 15 * time.Second
 	sieveDownloadTimeout = 30 * time.Second
+
+	// Unless told otherwise, go-managesieve reads at most 63 capability lines
+	// in a greeting and lists at most 1024 scripts, and fails the command on
+	// more. ALPS read any number before, so a server or an account past those
+	// had its filters read until then. These keep a bound, far above both.
+	sieveMaxCapabilityLines = 1024
+	sieveMaxScripts         = 1 << 16
 )
 
 // connectClient probes the session before any script command. Sora can close a
@@ -31,12 +38,12 @@ func (p *plugin) connectClient(ctx *alps.Context) (*managesieveclient.Client, er
 	}
 	if err := sieveCommand(ctx.Request.Context(), c.Noop); err != nil {
 		if connerr.IsDropped(err) {
-			c.Close()
+			closeClient(c)
 			return p.signIn(ctx)
 		}
 		// Some servers predating RFC 5804 refuse NOOP but remain usable.
 		if sieveRefusal(err) == nil {
-			c.Close()
+			closeClient(c)
 			return nil, err
 		}
 	}
@@ -56,8 +63,10 @@ func (p *plugin) signIn(ctx *alps.Context) (*managesieveclient.Client, error) {
 	}
 	requestCtx := ctx.Request.Context()
 	opts := managesieveclient.Options{
-		MaxStringSize: maxScriptBytes,
-		MaxLineLength: 2*maxScriptBytes + 2, // Two wire bytes per escaped script byte, plus quotes.
+		MaxStringSize:      maxScriptBytes,
+		MaxLineLength:      2*maxScriptBytes + 2, // Two wire bytes per escaped script byte, plus quotes.
+		MaxCapabilityLines: sieveMaxCapabilityLines,
+		MaxScripts:         sieveMaxScripts,
 	}
 	if ctx.Server.Options.Debug {
 		opts.Debug = debuglog.NewWriter(ctx.Server.Logger().Slog(), "managesieve")
@@ -75,11 +84,11 @@ func (p *plugin) signIn(ctx *alps.Context) (*managesieveclient.Client, error) {
 		if err := sieveCommand(requestCtx, func(opCtx context.Context) error {
 			return c.StartTLS(opCtx, &tls.Config{ServerName: ep.url.Hostname()})
 		}); err != nil {
-			c.Close()
+			closeClient(c)
 			return nil, fmt.Errorf("STARTTLS failed: %w", err)
 		}
 	} else if !ep.insecure {
-		c.Close()
+		closeClient(c)
 		return nil, errors.New("ManageSieve server does not offer STARTTLS; refusing to send credentials over an unencrypted connection (use the managesieve+insecure:// scheme to override)")
 	} else {
 		ctx.Server.Logger().Printf("WARNING: ManageSieve connecting without TLS (insecure scheme); credentials are sent in cleartext")
@@ -88,10 +97,21 @@ func (p *plugin) signIn(ctx *alps.Context) (*managesieveclient.Client, error) {
 	if err := sieveCommand(requestCtx, func(opCtx context.Context) error {
 		return c.AuthenticatePlain(opCtx, "", username, ctx.Session.Password())
 	}); err != nil {
-		c.Close()
+		closeClient(c)
 		return nil, fmt.Errorf("authentication failed: %w", err)
 	}
 	return c, nil
+}
+
+// closeClient ends the session with LOGOUT, as RFC 5804 §2.3 has a client do
+// when it is done, and closes the connection. go-managesieve's Close only
+// closes it; the client ALPS had before sent LOGOUT first. A session the
+// library has already closed, after an error, is sent nothing.
+func closeClient(c *managesieveclient.Client) {
+	ctx, cancel := context.WithTimeout(context.Background(), sieveCommandTimeout)
+	defer cancel()
+	c.Logout(ctx)
+	c.Close()
 }
 
 func sieveCommand(ctx context.Context, run func(context.Context) error) error {

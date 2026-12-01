@@ -46,7 +46,7 @@ Use a `+insecure` scheme only for a server on the same host or a trusted local n
 
 ALPS signs in with SASL PLAIN, using the username and password of the signed-in account (see [SESSIONS.md](SESSIONS.md)). The ManageSieve server must accept the login and password the user signed in to ALPS with. There is no separate set of credentials for filters.
 
-Every request to the plugin opens a new connection and closes it when the request is done. After signing in, ALPS sends `NOOP` before any other command. If the server has closed the connection by then, ALPS opens a new one and signs in once more; if that fails too, the route answers `sieve_unavailable` (see [Routes](#8-routes)). sora closes every login in progress on a node whenever it ends any one account's sessions, accepting the login first and saying nothing. The connection attempt times out after 15 seconds, and so does each command ALPS writes and each line it waits for from the server. A script the server sends as a literal has 30 seconds to arrive.
+Every request to the plugin opens a new connection. When the request is done, ALPS ends the session with `LOGOUT` and closes the connection. After signing in, ALPS sends `NOOP` before any other command. If the server has closed the connection by then, ALPS opens a new one and signs in once more; if that fails too, the route answers `sieve_unavailable` (see [Routes](#8-routes)). sora closes every login in progress on a node whenever it ends any one account's sessions, accepting the login first and saying nothing. The connection attempt times out after 15 seconds, and so does each command ALPS writes and each line it waits for from the server. A script the server sends as a literal has 30 seconds to arrive.
 
 A connection reset by the server is treated as a dropped connection on Unix and Windows, and so is one Windows reports as aborted. Each script-changing command is sent only once.
 
@@ -193,6 +193,7 @@ Size limits:
 
 - The request body of both routes is capped at 1 MiB. A larger body, or one that is not JSON, is answered with 400 and `{"error": "Invalid request payload"}`.
 - ALPS reads a stored script of at most 1 MiB. A larger one cannot be read, and the page shows that it could not load.
+- ALPS reads a capability list of at most 1,024 lines, its closing `OK` included, each time the server sends one (in its greeting, and again after STARTTLS), and a script list of at most 65,536 scripts. A server or an account past either cannot be read, and the route answers `sieve_unavailable` (see [Routes](#8-routes)).
 - The server applies its own limits, such as a maximum script size, when ALPS uploads. A script the server refuses there is answered 400 with the server's message, as above.
 
 The check for two `vacation` actions (see [The Auto-Reply Block](#the-auto-reply-block)) runs in the browser, before the upload.
