@@ -10,6 +10,61 @@ import (
 	"github.com/migadu/alps/internal/itip"
 )
 
+func TestShiftedLastOccurrenceKeepsSeriesNotificationsAvailable(t *testing.T) {
+	previousNow := testNow
+	testNow = time.Date(2026, time.November, 8, 8, 30, 0, 0, time.UTC)
+	t.Cleanup(func() { testNow = previousNow })
+	mails, smtpURL := startMailRecorder(t)
+	h := startHarness(t, harnessOptions{smtp: smtpURL})
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "live-shifted-tail.ics"
+	endpoint := "/calendar/events/" + pathParam(path)
+	data := parseICS(t, meetingToEdit)
+	version := h.dav.save(path, data)
+	anchor := "2026-10-25T07:00:00Z"
+	h.expect(h.do(http.MethodPost, endpoint+"/edit", map[string]any{
+		"etag": version, "recurrenceId": anchor, "following": true, "notify": false,
+		"summary": "Later weekly meeting", "start": "2026-10-25T09:00:00Z", "end": "2026-10-25T10:00:00Z",
+	}), http.StatusOK)
+
+	r := h.do(http.MethodGet, "/calendar/events?start=2026-10-25T00:00:00Z&end=2026-11-09T00:00:00Z&instances=1", nil)
+	h.expect(r, http.StatusOK)
+	var listed struct {
+		Events []EventData
+		Series map[string]EventData
+	}
+	h.decode(r, &listed)
+	if len(listed.Events) != 3 || !listed.Events[0].Ended || listed.Events[2].Ended || listed.Events[2].Start != "2026-11-08T09:00:00Z" {
+		t.Fatalf("expected a past range anchor and an upcoming shifted occurrence: %+v", listed.Events)
+	}
+	if listed.Series[path].Ended {
+		t.Error("the calendar list reported the series ended before the shifted occurrence")
+	}
+	r = h.do(http.MethodGet, linkedEventPath(path, itip.UID(itip.Master(data)), anchor), nil)
+	h.expect(r, http.StatusOK)
+	var link struct {
+		Event        EventData
+		SeriesMaster *EventData
+	}
+	h.decode(r, &link)
+	if !link.Event.Ended || link.SeriesMaster == nil || link.SeriesMaster.Ended {
+		t.Errorf("the linked event did not distinguish the ended anchor and live series: %+v", link)
+	}
+	var master EventData
+	r = h.do(http.MethodGet, endpoint, nil)
+	h.expect(r, http.StatusOK)
+	h.decode(r, &master)
+	if master.Ended {
+		t.Error("the master returned for conflict review was marked ended before the shifted occurrence")
+	}
+	h.expect(h.do(http.MethodPost, endpoint+"/edit", map[string]any{
+		"etag": master.ETag, "resolveFields": []string{"summary"}, "summary": "Revised master title", "notify": true,
+	}), http.StatusOK)
+	if messages := mails.messages(); len(messages) != 1 || recipients(messages[0]) != "grace@example.org" {
+		t.Fatalf("the confirmed series update did not notify its guest, got %d messages", len(messages))
+	}
+}
+
 func TestOrganizerEditsMasterAfterNativeRange(t *testing.T) {
 	now := time.Date(2026, time.October, 26, 10, 0, 0, 0, time.UTC)
 	previousClock := clock
