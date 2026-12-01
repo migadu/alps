@@ -168,6 +168,103 @@ describe('fetchWithTimeout', () => {
     expect(signal!.aborted).toBe(true);
   });
 
+  describe("the caller's own signal", () => {
+    // As fetch itself does: an aborted signal rejects with its reason.
+    const answerUnlessAborted = (status: number) => (_url: string, init: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        if (init.signal!.aborted) return reject(init.signal!.reason);
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+        resolve(answer(status));
+      });
+    const hangUntilAborted = (_url: string, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+      });
+
+    // A request left open would hold foregroundSettled for the tests after;
+    // its deadline ends it.
+    afterEach(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    it('cancels the request in flight, with the reason the caller gave', async () => {
+      // A calendar page that closed, or a newer read that replaced this one.
+      fetchMock.mockImplementation(hangUntilAborted);
+      const caller = new AbortController();
+      const outcome = fetchWithTimeout('/calendar/linked-event', { signal: caller.signal }).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(0);
+      const reason = new DOMException('replaced by a newer read', 'AbortError');
+      caller.abort(reason);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+      expect(await outcome).toBe(reason);
+      // The caller let go of it: nothing went wrong with the connection.
+      expect(networkErrors).toHaveLength(0);
+    });
+
+    it('cancels a POST in flight', async () => {
+      fetchMock.mockImplementation(hangUntilAborted);
+      const caller = new AbortController();
+      const outcome = fetchWithTimeout('/calendar/availability', { method: 'POST', signal: caller.signal }).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(0);
+      caller.abort();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+      expect(await outcome).toMatchObject({ name: 'AbortError' });
+      expect(networkErrors).toHaveLength(0);
+    });
+
+    it('sends nothing for a caller that has already given up', async () => {
+      fetchMock.mockImplementation(answerUnlessAborted(200));
+      const caller = new AbortController();
+      caller.abort();
+      const outcome = fetchWithTimeout('/calendar/storage/items', { signal: caller.signal }).catch((error: unknown) => error);
+      await vi.runAllTimersAsync();
+      expect(await outcome).toMatchObject({ name: 'AbortError' });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(networkErrors).toHaveLength(0);
+    });
+
+    it.each([
+      ['a 503', () => Promise.resolve(answer(503))],
+      ['a dropped connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ])('stops retrying at once when the caller gives up after %s', async (_name, firstAttempt) => {
+      fetchMock.mockImplementationOnce(firstAttempt).mockImplementation(answerUnlessAborted(200));
+      const caller = new AbortController();
+      const outcome = fetchWithTimeout('/calendar/storage/items', { signal: caller.signal }).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      // Inside the backoff before the second attempt.
+      caller.abort();
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.runAllTimersAsync();
+      expect(await outcome).toMatchObject({ name: 'AbortError' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(networkErrors).toHaveLength(0);
+    });
+
+    it('still cancels the body read once the headers are in', async () => {
+      fetchMock.mockImplementation(answerUnlessAborted(200));
+      const caller = new AbortController();
+      await fetchWithTimeout('/calendar/storage/items', { signal: caller.signal });
+      const signal: AbortSignal = fetchMock.mock.calls[0][1].signal;
+      expect(signal.aborted).toBe(false);
+      caller.abort();
+      expect(signal.aborted).toBe(true);
+    });
+
+    it('keeps its own deadline when the caller has a signal of its own', async () => {
+      fetchMock.mockImplementation(hangUntilAborted);
+      const caller = new AbortController();
+      const outcome = fetchWithTimeout('/slow', { signal: caller.signal }, 1000).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await outcome).toMatchObject({ name: 'AbortError' });
+      expect(caller.signal.aborted).toBe(false);
+      // A deadline that passed is the network's fault, and is announced.
+      expect(networkErrors).toHaveLength(1);
+    });
+  });
+
   it('says when no request somebody waits on is open, whatever is open in the background', async () => {
     let answerForeground!: () => void;
     fetchMock.mockImplementation((url: string) => url === '/open'
