@@ -837,23 +837,6 @@ func Time(cal *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) {
 	return wall, false, nil
 }
 
-// ZoneOffsets reads a TZID's UTC offset at an instant as a calendar program
-// that takes the calendar's own VTIMEZONE first does: from that definition
-// when cal has one, else from the zone database. It is nil for a TZID that
-// neither defines.
-func ZoneOffsets(cal *ical.Calendar, tzid string) func(time.Time) (time.Duration, bool) {
-	if zone := calendarZone(cal, tzid); zone != nil {
-		return func(at time.Time) (time.Duration, bool) { return zoneOffset(zone, at.UTC(), true) }
-	}
-	if loc, err := time.LoadLocation(tzid); err == nil {
-		return func(at time.Time) (time.Duration, bool) {
-			_, seconds := at.In(loc).Zone()
-			return time.Duration(seconds) * time.Second, true
-		}
-	}
-	return nil
-}
-
 // ZonedTime finds the local time of an instant in a TZID ALPS can resolve.
 func ZonedTime(cal *ical.Calendar, instant time.Time, tzid string) (time.Time, bool) {
 	if loc, err := time.LoadLocation(tzid); err == nil {
