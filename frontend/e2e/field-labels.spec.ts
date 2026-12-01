@@ -80,7 +80,12 @@ test("a click on a label in the event and task editors focuses its field, and Ta
   await login(page);
 
   await page.goto("/#/calendar");
-  await page.locator("calendar-page alps-create-button").filter({ hasText: "Add Event" }).click();
+  // Add Event and Add Task stay disabled until their lists have loaded, and a
+  // click before then opens nothing. A click on the alps-create-button host
+  // does not wait for that, so the button inside is waited for.
+  const addEvent = page.locator("calendar-page").getByRole("button", { name: "Add Event", exact: true });
+  await expect(addEvent).toBeEnabled();
+  await addEvent.click();
   const event = page.locator("calendar-event-modal");
   const row = (label: string) => event.locator(".form-group").filter({ has: page.locator(`label:text-is("${label}")`) }).first();
   await expect(row("Summary").locator("alps-input input")).toBeVisible();
@@ -101,7 +106,9 @@ test("a click on a label in the event and task editors focuses its field, and Ta
   await expect(event.locator("dialog")).toHaveCount(0);
 
   await page.goto("/#/tasks");
-  await page.locator("tasks-page alps-create-button").first().click();
+  const addTask = page.locator("tasks-page").getByRole("button", { name: "Add Task", exact: true });
+  await expect(addTask).toBeEnabled();
+  await addTask.click();
   const task = page.locator("task-modal");
   await expect(task.locator("alps-input.title-input input")).toBeVisible();
   const taskWrites = await writesDuring(page, async () => {
