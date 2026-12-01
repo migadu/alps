@@ -303,7 +303,7 @@ func postCalendarSharing(ctx context.Context, client *http.Client, target *url.U
 	case resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusNoContent:
 		return nil
 	case resp.StatusCode/100 == 4:
-		return alps.NewHTTPError(resp.StatusCode, "calendar_sharing_refused")
+		return alps.NewHTTPError(refusalStatus(resp.StatusCode), "calendar_sharing_refused")
 	default:
 		return fmt.Errorf("CalDAV sharing did not confirm the change: %s", resp.Status)
 	}
