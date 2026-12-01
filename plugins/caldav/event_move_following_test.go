@@ -1,6 +1,8 @@
 package alpscaldav
 
 import (
+	"bytes"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -63,6 +65,20 @@ func followingMoveHarness(t *testing.T, fault string) (*harness, *[]followingWri
 					w.WriteHeader(http.StatusPreconditionFailed)
 					return
 				}
+			}
+			if resource == followingDestination && fault == "destination stored modified" {
+				// A server that stores a modified copy must not return an
+				// ETag for it (RFC 4791 §5.3.4).
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Error(err)
+				}
+				body = bytes.Replace(body, []byte("BEGIN:VEVENT\r\n"), []byte("BEGIN:VEVENT\r\nX-SERVER-STAMP:1\r\n"), 1)
+				r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
+				recorded := httptest.NewRecorder()
+				next.ServeHTTP(recorded, r)
+				w.WriteHeader(recorded.Code)
+				return
 			}
 			if (resource == followingSource && fault == "source reply lost") || (resource == followingDestination && fault == "destination reply lost") {
 				recorded := httptest.NewRecorder()
@@ -233,6 +249,30 @@ func TestMoveFollowingRestoresSourceWhenDestinationDisappears(t *testing.T) {
 	if len(*writes) != 3 || (*writes)[2].method != http.MethodPut || (*writes)[2].resource != followingSource ||
 		(*writes)[2].ifMatch == "" || (*writes)[2].ifMatch == (*writes)[1].ifMatch {
 		t.Fatalf("the original must be restored only over the exact split: %+v", *writes)
+	}
+}
+
+// A split that cannot confirm the copy it created leaves no copy behind: the
+// later occurrences stay only in the source, and the move can be tried again.
+func TestMoveFollowingRemovesACopyItCannotConfirm(t *testing.T) {
+	h, writes, version := followingMoveHarness(t, "destination stored modified")
+	for attempt := 1; attempt <= 2; attempt++ {
+		r := requestFollowingMove(h, version)
+		if _, err := h.dav.GetCalendarObject(t.Context(), followingDestination, nil); !notFound(err) {
+			t.Fatalf("attempt %d left the later occurrences in both calendars (%d %s)", attempt, r.status, r.body)
+		}
+		h.expect(r, http.StatusConflict)
+		if !bytes.Contains(r.body, []byte("calendar_move_unconfirmed")) {
+			t.Fatalf("attempt %d answered %s", attempt, r.body)
+		}
+		if got := h.dav.get(t, followingSource); got.ETag != version {
+			t.Fatalf("attempt %d changed the source", attempt)
+		}
+	}
+	for i, write := range *writes {
+		if write.method == http.MethodDelete && (write.resource != followingDestination || write.ifMatch == "") {
+			t.Fatalf("write %d removed the copy without its version: %+v", i, *writes)
+		}
 	}
 }
 
