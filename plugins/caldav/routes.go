@@ -614,11 +614,11 @@ func applyEventEdit(cal *ical.Calendar, event *ical.Event, start, end time.Time,
 			}
 		}
 	}
+	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
 	return applyEventDetails(event, req)
 }
 
 func applyEventDetails(event *ical.Event, req eventRequest) error {
-	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
 	if req.edits("summary") {
 		event.Props.SetText(ical.PropSummary, req.Summary)
 	}
@@ -646,6 +646,23 @@ func applyEventDetails(event *ical.Event, req eventRequest) error {
 			}
 			event.Props.SetText(ical.PropClass, standard)
 		}
+	}
+	return nil
+}
+
+func checkSeriesAnchor(cal *ical.Calendar, event *ical.Event, start, end time.Time, req eventRequest) error {
+	oldStart, oldEnd, _, _ := itemTimes(cal, event.Component)
+	var oldRule string
+	if rule := event.Props.Get(ical.PropRecurrenceRule); rule != nil {
+		oldRule = rule.Value
+	}
+	changedTime := req.edits("time") && (!start.Equal(oldStart) || !end.Equal(oldEnd) || req.AllDay != eventIsAllDay(event))
+	changedRule := req.edits("rrule") && (req.RRule != oldRule || req.RepeatDraft != nil)
+	// Guests would make a personal series a meeting. A meeting's own
+	// guests can change: its excluded dates reach them unchanged.
+	newGuests := req.edits("attendees") && len(req.Attendees) != 0 && personalSeries(cal) != nil
+	if changedTime || changedRule || newGuests {
+		return alps.NewHTTPError(http.StatusConflict, "the series has individual occurrences whose times or guests would change")
 	}
 	return nil
 }
@@ -1249,7 +1266,7 @@ func registerRoutes(p *plugin) {
 			}
 			return ctx.JSON(http.StatusOK, event)
 		}
-		if len(co.Data.Events()) != 1 && personalSeries(co.Data) == nil &&
+		if len(co.Data.Events()) != 1 && personalSeries(co.Data) == nil && othersMeetingSeries(co.Data, acct) == nil &&
 			(hasNativeRange(co.Data) || ownedMeetingSeries(co.Data, acct) == nil) {
 			return alps.NewHTTPError(http.StatusConflict, "the calendar object contains multiple events")
 		}
@@ -1336,13 +1353,9 @@ func registerRoutes(p *plugin) {
 					if meeting := ownedMeetingSeries(co.Data, acct); meeting != nil {
 						return p.editOrganizerSeriesDetails(ctx, c, co, meeting, req, acct)
 					}
-					// Its guests are the organizer's: a guest list sent for it
-					// is set aside, as for a single invitation.
-					if master = othersMeetingSeries(co.Data, acct); master != nil {
-						req.Attendees = nil
+					if meeting := othersMeetingSeries(co.Data, acct); meeting != nil {
+						return p.editInvitedSeriesDetails(ctx, c, co, meeting, req, acct)
 					}
-				}
-				if master == nil {
 					return fmt.Errorf("expected exactly one event, got %d", len(events))
 				}
 				event = &ical.Event{Component: master}
@@ -1365,18 +1378,8 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 		if keepSeriesAnchor {
-			oldStart, oldEnd, _, _ := itemTimes(co.Data, event.Component)
-			var oldRule string
-			if rule := event.Props.Get(ical.PropRecurrenceRule); rule != nil {
-				oldRule = rule.Value
-			}
-			changedTime := req.edits("time") && (!start.Equal(oldStart) || !end.Equal(oldEnd) || req.AllDay != eventIsAllDay(event))
-			changedRule := req.edits("rrule") && (req.RRule != oldRule || req.RepeatDraft != nil)
-			// Guests would make a personal series a meeting. A meeting's own
-			// guests can change: its excluded dates reach them unchanged.
-			newGuests := req.edits("attendees") && len(req.Attendees) != 0 && personalSeries(co.Data) != nil
-			if changedTime || changedRule || newGuests {
-				return alps.NewHTTPError(http.StatusConflict, "the series has individual occurrences whose times or guests would change")
+			if err := checkSeriesAnchor(co.Data, event, start, end, req); err != nil {
+				return err
 			}
 		}
 		if err := applyEventEdit(before, event, start, end, req); err != nil {

@@ -337,7 +337,7 @@ The conversion keeps supported personal exceptions with their original recurrenc
 
 An attendee opening an invitation in Calendar can answer this occurrence or the entire series. For a single occurrence, ALPS changes the attendee’s response only on that instance and sends an instance-specific reply when ALPS handles scheduling. If the CalDAV server handles scheduling, the saved response goes through that server. The occurrence choice requires a strong calendar version and an unambiguous original occurrence key. When only the series can be answered, the dialog names that scope. An organizer who receives a reply for a generated occurrence can record it on that instance.
 
-On an invitation or a colleague's meeting with individual exceptions, such as an occurrence answered on its own, **Edit entire series** saves the title, location, description and other details in your copy of the main series. The times, repeat settings and guests stay the organizer's, and the exceptions keep their own details and answers. ALPS sends nothing for these changes.
+On an invitation or a colleague's meeting with individual exceptions, such as an occurrence answered on its own, **Edit entire series** saves the title, location, description and other details in the main series when the CalDAV server allows those edits. The saved meeting keeps the organizer's times, repeat settings, guests and revision timestamp. Individual exceptions keep their details and answers. ALPS sends nothing for these changes. [CalDAV attendee changes](https://www.rfc-editor.org/rfc/rfc6638.html#section-3.2.2.1)
 
 ### Event Classification
 

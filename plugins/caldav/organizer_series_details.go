@@ -42,6 +42,7 @@ func (p *plugin) editOrganizerSeriesDetails(ctx *alps.Context, client *caldav.Cl
 		return alps.NewHTTPError(http.StatusConflict, "a detail edit keeps the series times, repeat rule, and guests")
 	}
 	before := itip.CloneComponent(master)
+	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
 	if err := applyEventDetails(event, req); err != nil {
 		return err
 	}
