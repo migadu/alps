@@ -1,6 +1,7 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-event-modal';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
+import { I18nStore } from '../src/store/i18n-store';
 import { encodePathParam, HttpStatusError } from '../src/utils/fetch-utils';
 import { cleanup, mount, shadow, waitFor } from './helpers/dom';
 
@@ -251,4 +252,62 @@ it('saves a resolved series without sending when its update cannot be sent', asy
     expect(save.mock.calls[2][1]).toEqual(expect.objectContaining({
         etag: 'v2', resolveFields: ['summary'], summary: 'My draft title', notify: false,
     }));
+});
+
+describe('the review of a changed repeat and reminders', () => {
+    const path = '/cal/work/planning.ics';
+    const event = {
+        uid: 'planning', summary: 'Planning', start: '2026-09-14T08:00:00Z', end: '2026-09-14T09:00:00Z',
+        reminders: [{ index: 0, amount: 15, unit: 'minute' as const, when: 'before-start' as const }],
+        repeat: { frequency: 'WEEKLY' as const, interval: 2, weekdays: ['MO'] },
+        rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO',
+        path, calendarPath: '/cal/work/', etag: 'v1',
+    };
+
+    /** Saves the draft into a conflict with `latest` and opens the comparison. */
+    async function review(modal: El, latest: Record<string, unknown>) {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ ...event, ...latest, etag: 'v2' })));
+        vi.spyOn(calendarService, 'updateEvent').mockRejectedValueOnce(new HttpStatusError(412, 'Changed elsewhere'));
+        await modal.handleSave();
+        await modal.updateComplete;
+        shadow(modal, '.review-latest').click();
+        await waitFor(() => !!modal.shadowRoot?.querySelector('.conflict-save'), 'the comparison of draft and latest');
+    }
+
+    /** The draft's and the latest version's value of one field, as the review shows them. */
+    function compared(modal: El, key: string) {
+        const field = shadow(modal, `alps-select[data-conflict-field="${key}"]`).closest('.conflict-field')!;
+        return [...field.querySelectorAll('dd')].map(value => value.textContent);
+    }
+
+    it('says them as the editor does', async () => {
+        const modal = await mount<El>('calendar-event-modal', { i18nStore: new I18nStore(), event, open: true });
+        modal.repeatInterval = '3';
+        modal.repeatEnd = 'until';
+        modal.repeatUntil = '2026-12-31';
+        modal.reminders = [{ index: 0, amount: 30, unit: 'minute', when: 'after-start' }];
+        modal.remindersChanged = true;
+        await modal.updateComplete;
+        await review(modal, {
+            repeat: { frequency: 'MONTHLY', interval: 1, count: 6 }, rrule: 'FREQ=MONTHLY;COUNT=6',
+            reminders: [
+                { index: 0, amount: 1, unit: 'hour', when: 'before-end' },
+                { index: 1, amount: 0, unit: 'minute', when: 'before-start' },
+            ],
+        });
+
+        expect({ rrule: compared(modal, 'rrule'), reminders: compared(modal, 'reminders') }).toEqual({
+            rrule: ['Every 3 weeks · Monday · Ends on Dec 31, 2026', 'Monthly · Ends after 6 occurrences'],
+            reminders: ['30 minutes after start', '1 hour before end, At start'],
+        });
+    });
+
+    it('names the repeat a draft keeps from the version it opened', async () => {
+        const modal = await mount<El>('calendar-event-modal', { i18nStore: new I18nStore(), event, open: true });
+        modal.summary = 'Sprint planning';
+        await modal.updateComplete;
+        await review(modal, { repeat: undefined, rrule: 'FREQ=MONTHLY;BYDAY=2TU' });
+
+        expect(compared(modal, 'rrule')).toEqual(['Every 2 weeks · Monday', 'Custom']);
+    });
 });
