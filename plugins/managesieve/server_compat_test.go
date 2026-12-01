@@ -170,3 +170,16 @@ func TestAnOversizedGreetingIsRefused(t *testing.T) {
 		t.Errorf("reading the filters after an 8 MiB greeting answered %d, want %d", status, http.StatusInternalServerError)
 	}
 }
+
+// The bound leaves room for the largest script ALPS reads, sent as a quoted
+// string with every character escaped: twice its size on the wire.
+func TestAScriptAtTheSizeLimitIsReadWhenSentQuoted(t *testing.T) {
+	script := strings.Repeat(`"`, maxScriptBytes)
+	account := &sieveAccount{active: defaultScriptName, quotedScripts: true}
+	account.store(defaultScriptName, script)
+	client, url := signedIn(t, account.listen(t))
+
+	if got := readFilters(t, client, url); got != script {
+		t.Errorf("the filters read %d bytes, want the %d of the script", len(got), len(script))
+	}
+}

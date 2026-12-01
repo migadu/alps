@@ -254,6 +254,7 @@ type sieveAccount struct {
 	hungUp            int      // connections the client closed
 	padListing        int      // names of 64 KiB that LISTSCRIPTS sends first
 	listingCut        bool     // the client closed before a listing was sent
+	quotedScripts     bool     // GETSCRIPT sends a quoted string, not a literal
 	validationLiteral bool
 	validationCode    string
 	missingResponse   string
@@ -373,7 +374,9 @@ func (a *sieveAccount) serve(conn net.Conn) {
 			}
 			fmt.Fprint(w, "OK\r\n")
 		case "GETSCRIPT":
-			if content, ok := a.scripts[name]; ok {
+			if content, ok := a.scripts[name]; ok && a.quotedScripts {
+				fmt.Fprintf(w, "\"%s\"\r\nOK\r\n", strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(content))
+			} else if ok {
 				fmt.Fprintf(w, "{%d}\r\n%s\r\nOK\r\n", len(content), content)
 			} else if a.missingResponse != "" {
 				fmt.Fprint(w, a.missingResponse)

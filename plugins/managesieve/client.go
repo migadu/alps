@@ -26,7 +26,60 @@ const (
 	// had its filters read until then. These keep a bound, far above both.
 	sieveMaxCapabilityLines = 1024
 	sieveMaxScripts         = 1 << 16
+
+	// What ALPS reads from the server in all: until it has signed in (the
+	// greeting, the TLS handshake and the capabilities after it, the answer
+	// to AUTHENTICATE), and then in the rest of the request. go-managesieve
+	// bounds each line, each string, and the number of scripts and of
+	// capability lines, but not an answer as a whole, and a line may take
+	// 2 MiB here: a listing or a greeting within those bounds could run to
+	// gigabytes. Go's TLS client takes a certificate message of up to 256 KiB;
+	// a request after sign-in reads a script listing and a few scripts of up
+	// to maxScriptBytes, each twice that when the server sends it quoted.
+	sieveSignInBytes  = 512 << 10
+	sieveRequestBytes = 16 << 20
+
+	// The longest ALPS waits to hand LOGOUT to the connection.
+	sieveLogoutTimeout = time.Second
 )
+
+// errSieveTooMuch ends a session whose server sent more than ALPS reads.
+var errSieveTooMuch = errors.New("the ManageSieve server sent more than ALPS reads in one request")
+
+// cappedConn lets the server send left more bytes, and fails any read past
+// them. signIn sets left for each stage. It sits under TLS, so it counts the
+// bytes on the wire, the handshake's included.
+type cappedConn struct {
+	net.Conn
+	left int
+}
+
+func (c *cappedConn) Read(p []byte) (int, error) {
+	if c.left <= 0 {
+		return 0, errSieveTooMuch
+	}
+	if len(p) > c.left {
+		p = p[:c.left]
+	}
+	n, err := c.Conn.Read(p)
+	c.left -= n
+	return n, err
+}
+
+// dialSieve connects as managesieveclient.Dial does, over a cappedConn that
+// allows sieveSignInBytes.
+func dialSieve(ctx context.Context, addr string, opts managesieveclient.Options) (*managesieveclient.Client, *cappedConn, error) {
+	raw, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, nil, err
+	}
+	conn := &cappedConn{Conn: raw, left: sieveSignInBytes}
+	c, err := managesieveclient.NewClient(ctx, conn, opts)
+	if err != nil {
+		return nil, nil, err // NewClient has closed the connection.
+	}
+	return c, conn, nil
+}
 
 // connectClient probes the session before any script command. Sora can close a
 // session immediately after login when credentials change (#982). Retry a
@@ -72,7 +125,7 @@ func (p *plugin) signIn(ctx *alps.Context) (*managesieveclient.Client, error) {
 		opts.Debug = debuglog.NewWriter(ctx.Server.Logger().Slog(), "managesieve")
 	}
 	dialCtx, cancel := context.WithTimeout(requestCtx, sieveCommandTimeout)
-	c, err := managesieveclient.Dial(dialCtx, addr, opts)
+	c, conn, err := dialSieve(dialCtx, addr, opts)
 	cancel()
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to ManageSieve server: %w", err)
@@ -100,17 +153,21 @@ func (p *plugin) signIn(ctx *alps.Context) (*managesieveclient.Client, error) {
 		closeClient(c)
 		return nil, fmt.Errorf("authentication failed: %w", err)
 	}
+	conn.left = sieveRequestBytes
 	return c, nil
 }
 
 // closeClient ends the session with LOGOUT, as RFC 5804 §2.3 has a client do
-// when it is done, and closes the connection. go-managesieve's Close only
-// closes it; the client ALPS had before sent LOGOUT first. A session the
-// library has already closed, after an error, is sent nothing.
+// when it is done, and closes the connection without waiting for the
+// server's OK, as the client ALPS had before go-managesieve did: the
+// request's work is done, and a server slow to answer would hold up the
+// answer to it. go-managesieve's Close sends nothing, and its Logout waits
+// for the OK, so the line goes on the connection itself. A connection the
+// library has closed already, after an error, refuses it.
 func closeClient(c *managesieveclient.Client) {
-	ctx, cancel := context.WithTimeout(context.Background(), sieveCommandTimeout)
-	defer cancel()
-	c.Logout(ctx)
+	conn := c.Conn()
+	conn.SetWriteDeadline(time.Now().Add(sieveLogoutTimeout))
+	conn.Write([]byte("LOGOUT\r\n"))
 	c.Close()
 }
 
