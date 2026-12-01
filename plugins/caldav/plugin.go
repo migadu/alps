@@ -60,6 +60,9 @@ type plugin struct {
 	// does the listing's read of the order. Concurrent orders for one account
 	// cannot interleave, and a listing never shows one half written.
 	calendarOrderLocks accountLocks
+	// calendarImports holds the accounts, by mail login, with an import
+	// running on this node; see importCalendar.
+	calendarImports sync.Map
 }
 
 // urlFor resolves the CalDAV endpoint for a session. A provider that routes

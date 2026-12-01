@@ -35,6 +35,7 @@ export default {
       submit: '가져오기',
       invalidFile: '유효한 iCalendar 파일을 선택하세요.',
       tooLarge: 'iCalendar 파일이 너무 큽니다.',
+      busy: '이 계정에서 다른 캘린더 가져오기가 아직 진행 중입니다. 완료된 후 다시 시도하세요.',
       failed: '가져오기를 완료할 수 없습니다. 같은 파일로 다시 시도할 수 있습니다.',
       invalid: '잘못된 일정 또는 반복 일정',
       unsupported: '지원되지 않는 캘린더 항목',

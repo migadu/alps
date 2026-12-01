@@ -35,6 +35,7 @@ export default {
       submit: 'インポート',
       invalidFile: '有効な iCalendar ファイルを選択してください。',
       tooLarge: 'iCalendar ファイルが大きすぎます。',
+      busy: 'このアカウントでは、別のカレンダーのインポートがまだ実行中です。完了してから再試行してください。',
       failed: 'インポートを完了できませんでした。同じファイルで再試行できます。',
       invalid: '無効な予定または繰り返し予定',
       unsupported: '対応していないカレンダー項目',

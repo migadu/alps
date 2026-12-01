@@ -35,6 +35,7 @@ export default {
       submit: 'İçe aktar',
       invalidFile: 'Geçerli bir iCalendar dosyası seçin.',
       tooLarge: 'iCalendar dosyası çok büyük.',
+      busy: 'Bu hesap için başka bir takvim içe aktarma işlemi hâlâ sürüyor. Tamamlandığında yeniden deneyin.',
       failed: 'İçe aktarma tamamlanamadı. Aynı dosyayla yeniden deneyebilirsiniz.',
       invalid: 'Geçersiz etkinlik veya seri',
       unsupported: 'Desteklenmeyen takvim öğesi',

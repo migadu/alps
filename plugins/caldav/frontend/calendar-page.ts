@@ -1779,7 +1779,8 @@ export class CalendarPage extends LitElement {
         } catch (error) {
             const status = error instanceof HttpStatusError ? error.status : 0;
             const errorKey = status === 400 ? 'calendar.import.invalidFile'
-                : status === 413 ? 'calendar.import.tooLarge' : 'calendar.import.failed';
+                : status === 413 ? 'calendar.import.tooLarge'
+                : status === 429 ? 'calendar.import.busy' : 'calendar.import.failed';
             this.importJob = { calendar, progress: this.importJob?.progress, errorKey };
             if (this.isConnected && outcomeUnknown(error)) void this.fetchData();
         }
