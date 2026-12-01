@@ -207,3 +207,48 @@ it('preserves following scope when resolving a range edit conflict', async () =>
         summary: 'Revised course',
     }));
 });
+
+it('saves a resolved series without sending when its update cannot be sent', async () => {
+    const path = '/cal/work/review.ics';
+    const event = {
+        uid: 'review', summary: 'Original title', start: '2026-09-16T08:00:00Z', end: '2026-09-16T09:00:00Z',
+        rrule: 'FREQ=WEEKLY;COUNT=4', seriesDetailsOnly: true, path, calendarPath: '/cal/work/', etag: 'v1',
+        role: 'organizer', organizer: { email: 'ada@example.com' }, attendees: [{ email: 'grace@example.org', status: 'accepted' }],
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ ...event, location: 'Room B', etag: 'v2' })));
+    const save = vi.spyOn(calendarService, 'updateEvent')
+        .mockRejectedValueOnce(new HttpStatusError(412, 'Changed elsewhere'))
+        .mockRejectedValueOnce(new HttpStatusError(409, 'calendar_series_notify_unavailable'))
+        .mockResolvedValueOnce({ ok: 'true', path });
+    const modal = await mount<El>('calendar-event-modal', {
+        i18nStore: { t: (key: string) => key }, event, editingSeries: true, editingOccurrence: false, scheduling: 'email', open: true,
+    });
+    await modal.updateComplete;
+    const title = shadow<El>(modal, '#event-summary');
+    title.value = 'My draft title';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await modal.handleSave();
+    await modal.updateComplete;
+    shadow(modal, 'ui-confirm').dispatchEvent(new CustomEvent('confirm'));
+    await waitFor(() => !!modal.shadowRoot?.querySelector('.review-latest'), 'the conflict');
+
+    shadow(modal, '.review-latest').click();
+    await waitFor(() => !!modal.shadowRoot?.querySelector('.conflict-save'), 'the comparison of draft and latest');
+    for (const [key, value] of [['summary', 'draft'], ['location', 'latest']]) {
+        const picker = shadow<El>(modal, `alps-select[data-conflict-field="${key}"]`);
+        await picker.updateComplete;
+        const field = shadow<HTMLSelectElement>(picker, 'select');
+        field.value = value;
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+        await modal.updateComplete;
+    }
+    shadow(modal, '.conflict-save').click();
+    await waitFor(() => modal.shadowRoot?.querySelector('ui-confirm')?.getAttribute('heading') === 'invitations.notifyUnavailableTitle', 'the reason');
+    expect(save.mock.calls[1][1]).toEqual(expect.objectContaining({ etag: 'v2', resolveFields: ['summary'], notify: true }));
+
+    shadow(modal, 'ui-confirm').dispatchEvent(new CustomEvent('confirm'));
+    await waitFor(() => !modal.open, 'the resolved save without sending');
+    expect(save.mock.calls[2][1]).toEqual(expect.objectContaining({
+        etag: 'v2', resolveFields: ['summary'], summary: 'My draft title', notify: false,
+    }));
+});
