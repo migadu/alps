@@ -50,10 +50,11 @@ func (p *plugin) editServerMeetingRange(ctx *alps.Context, client *caldav.Client
 	if err != nil {
 		return alps.NewHTTPError(http.StatusConflict, "server scheduling needs a bounded recurrence without range overrides")
 	}
-	var shift, duration time.Duration
+	var shift slotShift
+	var duration time.Duration
 	var resize bool
 	if req.edits("time") {
-		shift = start.Sub(selected.start)
+		shift = newSlotShift(co.Data, master.Props.Get(ical.PropDateTimeStart), selected.start, start)
 		duration = end.Sub(start)
 		resize = duration != selected.end.Sub(selected.start)
 	}
@@ -74,7 +75,9 @@ func (p *plugin) editServerMeetingRange(ctx *alps.Context, client *caldav.Client
 			return err
 		}
 		event := ical.Event{Component: detachedOccurrence(before, id)}
-		slotStart, slotEnd := slot.start.Add(shift), slot.end.Add(shift)
+		// Each occurrence keeps its local time and its own length.
+		slotStart := shift.apply(slot.start)
+		slotEnd := slotStart.Add(slot.end.Sub(slot.start))
 		if resize {
 			slotEnd = slotStart.Add(duration)
 		}

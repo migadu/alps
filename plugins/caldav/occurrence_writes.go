@@ -159,7 +159,7 @@ func eventOccurrenceAt(ctx context.Context, cal *ical.Calendar, master *ical.Com
 			if priorRange.cancelled {
 				return none, noTime, errGone
 			}
-			displayed = slot.Add(priorRange.start.Sub(priorRange.slot))
+			displayed = priorRange.shift.apply(slot)
 		}
 		listed, err := occurrences(ctx, cal, master, displayed, displayed.Add(time.Second))
 		if err != nil {

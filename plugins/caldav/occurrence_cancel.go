@@ -109,8 +109,9 @@ func firstLiveRangeSlots(ctx context.Context, cal *ical.Calendar, master *ical.C
 			}
 			item, slot, effectiveEnd = r.item, r.slot, r.end
 		}
-		// Compare the effective end to now on the original slot's scale.
-		from := at.Add(-effectiveEnd.Sub(slot))
+		// Compare the effective end to now on the original slot's scale. A
+		// range's later occurrences can move by a little more than its own.
+		from := at.Add(-effectiveEnd.Sub(slot)).Add(-shiftLeeway)
 		if cutoff.After(from) {
 			from = cutoff
 		}

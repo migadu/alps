@@ -35,7 +35,69 @@ type eventOverride struct {
 	slot          time.Time
 	cancelled     bool
 	thisAndFuture bool
+	// shift moves the later occurrences of a range as it moved its own.
+	shift slotShift
 }
+
+// slotShift moves occurrences by the calendar days and clock time one of them
+// moved in the series' time zone. A zoned rule repeats at the same local time
+// across a change of UTC offset (RFC 5545 §3.8.5.3), so the occurrences a
+// range moves keep their local time too: a Saturday 09:00 series moved to
+// Sunday stays at 09:00 on the Sunday the clocks change. Floating, UTC and
+// all-day times have no offset to change, and move by the exact difference.
+type slotShift struct {
+	cal   *ical.Calendar
+	zone  *ical.Prop
+	days  int
+	clock time.Duration
+	exact time.Duration
+}
+
+// newSlotShift measures the move from one start to another in the zone of
+// the series' DTSTART.
+func newSlotShift(cal *ical.Calendar, seriesStart *ical.Prop, from, to time.Time) slotShift {
+	shift := slotShift{exact: to.Sub(from)}
+	if seriesStart == nil || seriesStart.Params.Get(ical.ParamTimezoneID) == "" || len(strings.TrimSpace(seriesStart.Value)) != len(eventWallTime) {
+		return shift
+	}
+	before, ok := wallClock(cal, seriesStart, from)
+	after, ok2 := wallClock(cal, seriesStart, to)
+	if !ok || !ok2 {
+		return shift
+	}
+	shift.cal, shift.zone = cal, seriesStart
+	shift.days = int(dateOf(after).Sub(dateOf(before)) / (24 * time.Hour))
+	shift.clock = after.Sub(dateOf(after)) - before.Sub(dateOf(before))
+	return shift
+}
+
+func (s slotShift) apply(at time.Time) time.Time {
+	if s.zone == nil || s.days == 0 && s.clock == 0 {
+		return at.Add(s.exact)
+	}
+	if wall, ok := wallClock(s.cal, s.zone, at); ok {
+		point := *s.zone
+		point.Value = wall.AddDate(0, 0, s.days).Add(s.clock).Format(eventWallTime)
+		if moved, _, err := itip.Time(s.cal, &point); err == nil {
+			return moved
+		}
+	}
+	return at.Add(s.exact)
+}
+
+// wallClock reads an instant as the clock time in a property's zone, with
+// that clock time's fields in UTC.
+func wallClock(cal *ical.Calendar, zone *ical.Prop, at time.Time) (time.Time, bool) {
+	local, ok := itip.ZonedTime(cal, at, zone.Params.Get(ical.ParamTimezoneID))
+	if !ok {
+		return time.Time{}, false
+	}
+	return time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), local.Second(), 0, time.UTC), true
+}
+
+// shiftLeeway bounds how far a shift kept in local time can differ from the
+// exact one, a change of UTC offset, where a window is estimated from it.
+const shiftLeeway = 24 * time.Hour
 
 // occurrenceKey is the original slot within a calendar object. It stays the
 // same if this occurrence is moved. DATE and floating values have no offset.
@@ -86,11 +148,11 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 		}
 		ranges = append(ranges, override)
 		if !override.cancelled {
-			shift := override.start.Sub(override.slot)
-			if first := from.Add(-shift).Add(-override.end.Sub(override.start)); first.Before(earliest) {
+			shift := override.shift.exact
+			if first := from.Add(-shift).Add(-override.end.Sub(override.start)).Add(-shiftLeeway); first.Before(earliest) {
 				earliest = first
 			}
-			if last := until.Add(-shift); last.After(latest) {
+			if last := until.Add(-shift).Add(shiftLeeway); last.After(latest) {
 				latest = last
 			}
 		}
@@ -140,7 +202,7 @@ func occurrenceInRange(master *ical.Component, key string, start, end time.Time,
 	if o.cancelled {
 		return eventOccurrence{}
 	}
-	moved := start.Add(o.start.Sub(o.slot))
+	moved := o.shift.apply(start)
 	return eventOccurrence{item: o.item, key: key, original: start, start: moved, end: moved.Add(o.end.Sub(o.start))}
 }
 
@@ -162,6 +224,10 @@ func explicitOccurrenceDates(cal *ical.Calendar, master *ical.Component, length 
 // under a UTC slot takes the place of that slot.
 func eventOverrides(cal *ical.Calendar, allDay, floating bool) ([]eventOverride, error) {
 	var overrides []eventOverride
+	var seriesStart *ical.Prop
+	if master := itip.Master(cal); master != nil && master.Props.Get(ical.PropRecurrenceID) == nil {
+		seriesStart = master.Props.Get(ical.PropDateTimeStart)
+	}
 	for _, item := range cal.Events() {
 		id := item.Props.Get(ical.PropRecurrenceID)
 		if id == nil {
@@ -176,12 +242,16 @@ func eventOverrides(cal *ical.Calendar, allDay, floating bool) ([]eventOverride,
 		start, end, _, ok := itemTimes(cal, item.Component)
 		cancelled := strings.EqualFold(status, "CANCELLED")
 		if ok || cancelled {
-			overrides = append(overrides, eventOverride{
+			override := eventOverride{
 				eventOccurrence: eventOccurrence{item: item.Component, key: key, original: original, start: start, end: end, override: id},
 				slot:            original,
 				cancelled:       cancelled,
 				thisAndFuture:   strings.EqualFold(id.Params.Get(ical.ParamRange), "THISANDFUTURE"),
-			})
+			}
+			if override.thisAndFuture && ok {
+				override.shift = newSlotShift(cal, seriesStart, original, start)
+			}
+			overrides = append(overrides, override)
 		}
 	}
 	slices.SortStableFunc(overrides, func(a, b eventOverride) int { return a.slot.Compare(b.slot) })
