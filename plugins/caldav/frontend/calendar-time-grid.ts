@@ -572,7 +572,7 @@ export class CalendarTimeGrid extends LitElement {
                                                     <button type="button" slot="trigger"
                                                         class="event-chip ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"
                                                         draggable=${canDragEvent(e) ? 'true' : 'false'}
-                                                        @dragstart=${(event: DragEvent) => startEventDrag(event, e)} @dragend=${stopEventDrag}
+                                                        @dragstart=${(event: DragEvent) => startEventDrag(event, e, d)} @dragend=${stopEventDrag}
                                                         ?data-push-updated=${e.pushUpdated}
                                                         style=${e.task ? `border-color: ${e.color}` : e.color ? `background-color: ${e.color}; color: ${textOnCalendarColor(e.color)}` : ''}
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
@@ -638,7 +638,7 @@ export class CalendarTimeGrid extends LitElement {
                                                     <button type="button" slot="trigger"
                                                         class="time-event ${e.status === 'declined' ? 'declined' : ''}"
                                                         draggable=${canDragEvent(e) ? 'true' : 'false'}
-                                                        @dragstart=${(event: DragEvent) => startEventDrag(event, e, this.pointerMinutes(event))}
+                                                        @dragstart=${(event: DragEvent) => startEventDrag(event, e, d, this.pointerMinutes(event))}
                                                         @dragend=${stopEventDrag}
                                                         ?data-push-updated=${e.pushUpdated}
                                                         style="${e.color ? `background-color: ${e.color}; border-color: ${e.color}; color: ${textOnCalendarColor(e.color)};` : ''}"
