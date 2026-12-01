@@ -124,3 +124,139 @@ func TestOrganizerRecordsAnOccurrenceReplyWithoutAnExistingOverride(t *testing.T
 		t.Fatalf("already recorded reply has state %q", view.State)
 	}
 }
+
+// storeRangedInvitation keeps a weekly invitation whose organizer moved the
+// occurrences from 23 September on to 09:00 in Room 9, as email scheduling
+// delivers it: one RECURRENCE-ID;RANGE=THISANDFUTURE override.
+func storeRangedInvitation(t *testing.T, h *harness, path string) {
+	t.Helper()
+	series := itip.Stored(parseICS(t, strings.Replace(request, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=6\nSUMMARY:", 1)))
+	later := itip.CloneComponent(itip.Master(series))
+	later.Props.Del(ical.PropRecurrenceRule)
+	id := ical.NewProp(ical.PropRecurrenceID)
+	id.SetDateTime(time.Date(2026, time.September, 23, 8, 0, 0, 0, time.UTC))
+	id.Params.Set(ical.ParamRange, thisAndFuture)
+	later.Props.Set(id)
+	start := time.Date(2026, time.September, 23, 9, 0, 0, 0, time.UTC)
+	later.Props.SetDateTime(ical.PropDateTimeStart, start)
+	later.Props.SetDateTime(ical.PropDateTimeEnd, start.Add(time.Hour))
+	later.Props.SetText(ical.PropLocation, "Room 9")
+	series.Children = append(series.Children, later)
+	h.dav.save(path, series)
+}
+
+func TestAnsweringAnOccurrenceInARangeAnswersOnlyThatOccurrence(t *testing.T) {
+	for _, server := range []bool{false, true} {
+		mode := "smtp"
+		if server {
+			mode = "caldav"
+		}
+		t.Run(mode, func(t *testing.T) {
+			mails, smtpURL := startMailRecorder(t)
+			front := &davFront{autoSchedule: server}
+			h := startHarness(t, harnessOptions{smtp: smtpURL, wrap: front.wrap})
+			h.dav.returnWholeObjects = true
+			path := testCalendar + "ranged-invitation.ics"
+			storeRangedInvitation(t, h, path)
+			object := h.dav.get(t, path)
+
+			h.expect(h.do("POST", "/calendar/events/"+pathParam(path)+"/respond", map[string]string{
+				"status": "declined", "etag": object.ETag, "recurrenceId": "2026-09-30T08:00:00Z",
+			}), http.StatusOK)
+
+			updated := h.dav.get(t, path)
+			bySlot := map[string]*ical.Component{}
+			for _, item := range itip.Items(updated.Data) {
+				bySlot[valueIn(item, ical.PropRecurrenceID)] = item
+			}
+			const answered = "20260930T080000Z"
+			for id, want := range map[string]string{"": itip.NeedsAction, "20260923T080000Z": itip.NeedsAction, answered: itip.Declined} {
+				if bySlot[id] == nil {
+					t.Errorf("slot %q is missing", id)
+				} else if got := itip.PartyOf(itip.Attendee(bySlot[id], testUser)).Status; got != want {
+					t.Errorf("slot %q has status %q, want %q", id, got, want)
+				}
+			}
+			if t.Failed() {
+				t.FailNow()
+			}
+			ranged, single := bySlot["20260923T080000Z"], bySlot[answered]
+			if len(bySlot) != 3 || ranged.Props.Get(ical.PropRecurrenceID).Params.Get(ical.ParamRange) != thisAndFuture ||
+				single.Props.Get(ical.PropRecurrenceID).Params.Get(ical.ParamRange) != "" {
+				t.Fatalf("the range must stay a range and the answer a single occurrence: %+v", bySlot)
+			}
+			// The answered occurrence keeps the range's time and place.
+			if valueIn(single, ical.PropDateTimeStart) != "20260930T090000Z" || valueIn(single, ical.PropDateTimeEnd) != "20260930T100000Z" ||
+				valueIn(single, ical.PropLocation) != "Room 9" {
+				t.Fatalf("the answered occurrence lost the range's details: %+v", single.Props)
+			}
+
+			sent := mails.messages()
+			if server {
+				if len(sent) != 0 {
+					t.Fatalf("server scheduling produced %d emails", len(sent))
+				}
+				return
+			}
+			if len(sent) != 1 {
+				t.Fatalf("expected one reply to the organizer, got %d emails", len(sent))
+			}
+			method, reply, _ := calendarPart(t, sent[0])
+			items := itip.Items(reply)
+			if method != "REPLY" || len(items) != 1 {
+				t.Fatalf("wrong reply: method %s, items %+v", method, items)
+			}
+			id := items[0].Props.Get(ical.PropRecurrenceID)
+			if id == nil || id.Value != answered || id.Params.Get(ical.ParamRange) != "" {
+				t.Fatalf("the reply must name only the answered occurrence, got %+v", id)
+			}
+			if attendees := itip.Attendees(items[0]); len(attendees) != 1 || attendees[0].Status != itip.Declined {
+				t.Fatalf("reply has the wrong attendee or status: %+v", attendees)
+			}
+		})
+	}
+}
+
+// The first occurrence of a range is the range's own component, so it cannot
+// be answered apart from the occurrences after it. It is answered with the
+// entire series instead.
+func TestTheFirstOccurrenceOfARangeIsAnsweredWithTheSeries(t *testing.T) {
+	mails, smtpURL := startMailRecorder(t)
+	h := startHarness(t, harnessOptions{smtp: smtpURL})
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "ranged-invitation.ics"
+	storeRangedInvitation(t, h, path)
+	object := h.dav.get(t, path)
+
+	r := h.do("GET", "/calendar/events?start=2026-09-01T00:00:00Z&end=2026-10-01T00:00:00Z&instances=1", nil)
+	h.expect(r, http.StatusOK)
+	var page struct{ Events []EventData }
+	h.decode(r, &page)
+	offered := map[string]bool{}
+	for _, event := range page.Events {
+		offered[event.RecurrenceID] = event.CanRespondOccurrence
+	}
+	want := map[string]bool{"2026-09-16T08:00:00Z": true, "2026-09-23T08:00:00Z": false, "2026-09-30T08:00:00Z": true}
+	if len(offered) != len(want) {
+		t.Fatalf("listed occurrences %+v, want %+v", offered, want)
+	}
+	for id, can := range want {
+		if offered[id] != can {
+			t.Errorf("occurrence %s offers an answer of its own: %v, want %v", id, offered[id], can)
+		}
+	}
+	linked := h.do(http.MethodGet, linkedEventPath(path, "review@example.org", "2026-09-23T08:00:00Z"), nil)
+	h.expect(linked, http.StatusOK)
+	var anchor struct{ Event EventData }
+	h.decode(linked, &anchor)
+	if anchor.Event.CanRespondOccurrence {
+		t.Error("the linked first occurrence of a range offers an answer of its own")
+	}
+
+	h.expect(h.do("POST", "/calendar/events/"+pathParam(path)+"/respond", map[string]string{
+		"status": "declined", "etag": object.ETag, "recurrenceId": "2026-09-23T08:00:00Z",
+	}), http.StatusConflict)
+	if after := h.dav.get(t, path); after.ETag != object.ETag || len(mails.messages()) != 0 {
+		t.Fatal("a refused occurrence answer changed the calendar or sent mail")
+	}
+}
