@@ -1,0 +1,14 @@
+import{S as e,b as t}from"./lit-C1JpwTAY.js";import{c as n}from"./alps-button-BJ0lyYNB.js";import{C as r,T as i,v as a,w as o}from"./settings-store-pWMnnhOF.js";var s=/\p{Bidi_Control}/gu;function c(e){let t=[];/\p{Bidi_Control}/u.test(e)&&t.push(`directional-control`);let n=e.lastIndexOf(`@`);if(n<0)return t;i(e.slice(0,n).replace(s,``))||t.push(`mixed-script-local`);let r=o(e.slice(n+1).replace(s,``)).warning;return r&&t.push(r),t}function l(e){let t=c(e)[0]??null,n=e.lastIndexOf(`@`);if(n<0)return{text:e,ascii:e,warning:t};let r=e.slice(0,n),i=o(e.slice(n+1));return{text:`${r}@${i.text}`,ascii:`${r}@${i.ascii}`,warning:t}}function u(e){let t=e.trim();if(t.endsWith(`>`)){let e=t.lastIndexOf(`<`);if(e!==-1){let n=t.slice(e+1,-1).trim(),r=t.slice(0,e).trim();return r=/^".*"$/s.test(r)?r.slice(1,-1).replace(/\\(.)/gs,`$1`).trim():r.replace(/^"|"$/g,``).trim(),{name:r,email:n}}}return{name:``,email:t}}var d=/[()<>[\]:;@\\,."]|=\?/;function f(e,t){return e?d.test(e)?`"${e.replace(/["\\]/g,`\\$&`)}" <${t}>`:`${e} <${t}>`:t}function p(e){let t=e.trim(),n=t.endsWith(`>`)?t.lastIndexOf(`<`):-1,i=n===-1?t:t.slice(n+1,-1).trim(),a=r(i);return a===null||a===i?t:n===-1?a:`${t.slice(0,n+1)}${a}>`}function m(e){let n=l(e),r=n.text.lastIndexOf(`@`);if(!c(e).includes(`mixed-script-local`))return a(n.text);let i=Array.from(n.text.slice(0,r),e=>/[^\x00-\x7f]/.test(e)&&!/\p{Bidi_Control}/u.test(e)?t`<mark class="mixed-script">${e}</mark>`:e);return a(t`${i}${n.text.slice(r)}`)}var h=e`
+  .address-warning {
+    unicode-bidi: isolate;
+    margin-inline-start: .35em;
+    font-size: .85em;
+    white-space: nowrap;
+  }
+  mark.mixed-script {
+    background: color-mix(in srgb, var(--warning, #f59e0b) 25%, var(--bg-primary, #ffffff));
+    color: inherit;
+    text-decoration: underline;
+  }
+`;function g(e,t){return e.replace(/\{(\w+)\}/g,(e,n)=>t[n]??e)}function _(e,t){switch(e){case`directional-control`:return{label:t?.t(`address.directionalControl`)??n.address.directionalControl,tooltip:t?.t(`address.directionalControlTooltip`)??n.address.directionalControlTooltip};case`mixed-script-local`:case`mixed-script-domain`:return{label:t?.t(`address.mixedScript`)??n.address.mixedScript,tooltip:t?.t(`address.mixedScriptTooltip`)??n.address.mixedScriptTooltip};case`unusual-domain`:return{label:t?.t(`address.unusualDomain`)??n.address.unusualDomain,tooltip:t?.t(`address.unusualDomainTooltip`)??n.address.unusualDomainTooltip}}}function v(e,r){let i=c(e);if(!i.length)return``;let a=_(i[0],r).label,l=[...new Set(i.map(e=>_(e,r).tooltip))],u=e.slice(e.lastIndexOf(`@`)+1).replace(s,``),d=o(u);if(d.warning===`mixed-script-domain`&&u.toLowerCase()!==d.ascii){let e={domain:u,ascii:d.ascii};l.push(r?.t(`address.mixedScriptAscii`,e)??g(n.address.mixedScriptAscii,e))}return t`<span class="address-warning" title=${l.join(`
+`)}>⚠ ${a}</span>`}export{h as a,l as i,v as n,u as o,p as r,f as s,m as t};
