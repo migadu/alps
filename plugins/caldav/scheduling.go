@@ -590,8 +590,8 @@ func departure(acct *schedulingAccount, cal *ical.Calendar, notify bool, now tim
 	}
 	switch m.role {
 	case "organizer":
-		if len(m.attendees) > 0 {
-			return []letter{{to: m.attendees, cal: itip.Cancel(cal, nil, now)}}, m.organizer.Address, header
+		if letters := meetingCancellation(acct, cal, now); len(letters) > 0 {
+			return letters, m.organizer.Address, header
 		}
 	case "attendee":
 		if m.organizer == nil || cancelled || m.status() == itip.Declined || !m.rsvp() {
@@ -604,4 +604,67 @@ func departure(acct *schedulingAccount, cal *ical.Calendar, notify bool, now tim
 		}
 	}
 	return nil, "", header
+}
+
+// meetingCancellation is what removing a meeting tells its guests. The
+// series' guests receive the cancellation of the series. A guest invited only
+// to detached occurrences still to come receives the cancellation of those,
+// which are what their copy holds (RFC 5546 §3.2.5); one already cancelled
+// was told then. Every cancellation is a revision newer than any stored, the
+// detached occurrences' included.
+func meetingCancellation(acct *schedulingAccount, cal *ical.Calendar, now time.Time) []letter {
+	revision := 0
+	for _, item := range itip.Items(cal) {
+		revision = max(revision, itip.Sequence(item))
+	}
+	revision++
+
+	var letters []letter
+	told := make(map[string]bool)
+	if master := itip.Master(cal); master != nil && master.Props.Get(ical.PropRecurrenceID) == nil {
+		if guests := itip.Attendees(master); len(guests) > 0 {
+			cancel := itip.Cancel(cal, nil, now)
+			itip.SetSequence(itip.Master(cancel), revision)
+			letters = append(letters, letter{to: guests, cal: cancel})
+			for _, guest := range guests {
+				told[guest.Address] = true
+			}
+		}
+	}
+	byGuest := make(map[string]int)
+	for _, item := range itip.Items(cal) {
+		if item.Props.Get(ical.PropRecurrenceID) == nil {
+			continue
+		}
+		status, _ := item.Props.Text(ical.PropStatus)
+		if _, end, _, ok := itemTimes(cal, item); strings.EqualFold(status, "CANCELLED") || ok && !end.After(clock()) {
+			continue
+		}
+		occurrence := itip.CloneComponent(item)
+		filterOccurrenceGuests(occurrence, acct)
+		for _, guest := range itip.Attendees(occurrence) {
+			if told[guest.Address] {
+				continue
+			}
+			only := itip.CloneComponent(occurrence)
+			only.Props[ical.PropAttendee] = []ical.Prop{*itip.Attendee(only, guest.Address)}
+			only.Props.SetText(ical.PropStatus, "CANCELLED")
+			itip.SetSequence(only, revision)
+			index, ok := byGuest[guest.Address]
+			if !ok {
+				index = len(letters)
+				byGuest[guest.Address] = index
+				letters = append(letters, letter{to: []itip.Party{guest}, cal: calendarWithOccurrence(cal, only)})
+			} else {
+				letters[index].cal.Children = append(letters[index].cal.Children, only)
+			}
+			// A zone the stored object names without defining it, and that
+			// is not a known one, stays undefined in the message as well.
+			_ = includeOccurrenceTimezones(letters[index].cal, only)
+		}
+	}
+	for _, index := range byGuest {
+		letters[index].cal = itip.Message(letters[index].cal, itip.MethodCancel, now)
+	}
+	return letters
 }
