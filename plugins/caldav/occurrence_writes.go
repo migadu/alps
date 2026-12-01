@@ -87,12 +87,14 @@ func othersMeetingSeries(cal *ical.Calendar, acct *schedulingAccount) *ical.Comp
 }
 
 // overrideAt distinguishes a detached occurrence from a later recurrence
-// whose displayed values come from the same range component.
+// whose displayed values come from the same range component. Like
+// eventOverrides, it names the RECURRENCE-ID in the series' own form.
 func overrideAt(cal *ical.Calendar, item *ical.Component, key string) *ical.Prop {
 	id := item.Props.Get(ical.PropRecurrenceID)
-	if id != nil {
+	if master := itip.Master(cal); id != nil && master != nil {
 		when, isDate, err := itip.Time(cal, id)
-		if err == nil && occurrenceKey(when, isDate, floatingTime(id)) == key {
+		floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
+		if err == nil && occurrenceKey(when, isDate, floating) == key {
 			return id
 		}
 	}
@@ -148,7 +150,7 @@ func eventOccurrenceAt(ctx context.Context, cal *ical.Calendar, master *ical.Com
 
 	// A detached occurrence can have moved completely outside the window
 	// around its original start. Look for that identity before expanding.
-	overrides, err := eventOverrides(cal, allDay)
+	overrides, err := eventOverrides(cal, allDay, floating)
 	if err != nil {
 		return none, noTime, errOccurrenceUnsupported
 	}

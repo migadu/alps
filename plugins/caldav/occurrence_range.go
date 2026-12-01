@@ -56,7 +56,7 @@ func boundedFollowing(ctx context.Context, cal *ical.Calendar, master *ical.Comp
 	if err := eachExclusion(cal, master, func(when time.Time) { delete(slots, occurrenceKey(when, allDay, floating)) }); err != nil {
 		return nil, err
 	}
-	overrides, err := eventOverrides(cal, allDay)
+	overrides, err := eventOverrides(cal, allDay, floating)
 	if err != nil {
 		return nil, err
 	}

@@ -71,7 +71,7 @@ func occurrences(ctx context.Context, cal *ical.Calendar, master *ical.Component
 	allDay := eventIsAllDay(&event)
 	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
 	length := baseEnd.Sub(baseStart)
-	overrides, err := eventOverrides(cal, allDay)
+	overrides, err := eventOverrides(cal, allDay, floating)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,10 @@ func explicitOccurrenceDates(cal *ical.Calendar, master *ical.Component, length 
 	return nil
 }
 
-func eventOverrides(cal *ical.Calendar, allDay bool) ([]eventOverride, error) {
+// eventOverrides keys each RECURRENCE-ID in the series' own form, as an EXDATE
+// is keyed, so that an occurrence of a floating series that another app moved
+// under a UTC slot takes the place of that slot.
+func eventOverrides(cal *ical.Calendar, allDay, floating bool) ([]eventOverride, error) {
 	var overrides []eventOverride
 	for _, item := range cal.Events() {
 		id := item.Props.Get(ical.PropRecurrenceID)
@@ -165,7 +168,7 @@ func eventOverrides(cal *ical.Calendar, allDay bool) ([]eventOverride, error) {
 		if err != nil {
 			return nil, fmt.Errorf("RECURRENCE-ID: %w", err)
 		}
-		key := occurrenceKey(original, isDate || allDay, floatingTime(id))
+		key := occurrenceKey(original, isDate || allDay, floating)
 		status, _ := item.Props.Text(ical.PropStatus)
 		start, end, _, ok := itemTimes(cal, item.Component)
 		cancelled := strings.EqualFold(status, "CANCELLED")
