@@ -5,7 +5,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { calendarDisplayZone, calendarEventDuration, settingsContext, type SettingsStore } from '../../../frontend/src/store/settings-store';
-import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, localDateKey, meetingWebHref, personFromAddress, SERIES_NOTIFY_UNAVAILABLE, SeriesZoneUnsupported, tellsSomeone, writableCalendars } from './calendar-service';
+import { addressOfPerson, calendarService, EVENT_CLASSIFICATIONS, EventWallTimeError, holdsEvents, isAllDayEvent, localDateKey, meetingWebHref, personFromAddress, SERIES_NOTIFY_UNAVAILABLE, SeriesZoneUnsupported, SPLIT_COPY_CHANGED, tellsSomeone, writableCalendars } from './calendar-service';
 import { announceCalendarMailSubmission, statusKey, type CalendarResourceType } from './invitation-service';
 import { HttpStatusError, isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
 import type { AvailabilityInput, AvailabilityResult, EventData, CalendarData, DirectorySuggestion, EventEditField, EventInput, EventResolution, Reminder, RepeatRule, SeriesZoneOccurrence, SeriesZonePreview } from './calendar-service';
@@ -867,15 +867,17 @@ export class CalendarEventModal extends LitElement {
             const gone = isGone(e);
             const badWallTime = e instanceof EventWallTimeError;
             const repeatUnconfirmed = e instanceof HttpStatusError && e.message === 'calendar_repeat_unconfirmed';
+            const copyChanged = e instanceof HttpStatusError && e.message === SPLIT_COPY_CHANGED;
             const invalidRepeat = Boolean((resolution ?? draft)?.repeatDraft) && e instanceof HttpStatusError && e.status === 400;
-            if (!gone && !badWallTime && !invalidRepeat && !repeatUnconfirmed) console.error('Failed to save event', e);
-            if (gone || repeatUnconfirmed) {
+            if (!gone && !badWallTime && !invalidRepeat && !repeatUnconfirmed && !copyChanged) console.error('Failed to save event', e);
+            if (gone || repeatUnconfirmed || copyChanged) {
                 this.conflict = undefined;
                 this.dispatchEvent(new CustomEvent('conflict'));
             }
             const key = gone ? 'calendar.deletedElsewhere'
                 : badWallTime ? 'calendar.eventWallTimeInvalid'
                 : repeatUnconfirmed ? 'calendar.repeatChangeUnconfirmed'
+                : copyChanged ? 'calendar.splitCopyChanged'
                 : invalidRepeat ? 'calendar.repeatInvalid' : 'calendar.saveEventFailed';
             window.dispatchEvent(new CustomEvent('show-toast', {
                 detail: { message: this.i18nStore?.t(key), type: 'error', duration: 8000 }

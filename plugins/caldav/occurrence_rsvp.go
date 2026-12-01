@@ -75,8 +75,8 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 	master := occurrenceSeries(stored)
 	if master == nil {
 		// Without a series ALPS can address by slot, only an occurrence the
-		// copy already holds can take the answer.
-		if !holdsRecurrence(stored, reply, rid) {
+		// copy already holds can take the answer, found as ApplyReply finds it.
+		if !itip.HoldsReply(stored, reply) {
 			return false, errReplyUnrecordable
 		}
 		return itip.ApplyReply(stored, reply)
@@ -116,23 +116,6 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 		stored.Children = append(stored.Children, item)
 	}
 	return changed, err
-}
-
-// holdsRecurrence reports whether the copy has a component for the
-// occurrence a reply's RECURRENCE-ID names.
-func holdsRecurrence(stored, reply *ical.Calendar, rid *ical.Prop) bool {
-	want, _, err := itip.Time(reply, rid)
-	if err != nil {
-		return false
-	}
-	for _, item := range itip.Items(stored) {
-		if id := item.Props.Get(ical.PropRecurrenceID); id != nil {
-			if at, _, err := itip.Time(stored, id); err == nil && at.Equal(want) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func detachForReply(cal *ical.Calendar, selected eventOccurrence, id *ical.Prop) (*ical.Component, error) {

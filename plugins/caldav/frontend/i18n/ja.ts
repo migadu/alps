@@ -253,6 +253,7 @@ export default {
     chooseMoveCalendar: '移動先のカレンダーを選択',
     moveConflict: '予定が別の場所で変更されたか、移動先の同じ場所に別の予定があります。',
     moveUnconfirmed: 'カレンダーサーバーが移動を確認できませんでした。再試行する前に両方のカレンダーを更新してください。',
+    splitCopyChanged: 'この変更が完了する前に新しい予定が別の場所で変更されたため、元の繰り返しにも同じ予定が残っています。カレンダーを更新し、不要なほうを削除してください。',
     moveUnsupported: 'カレンダーサーバーはこの移動に対応していません。',
     moveFailed: '予定を移動できませんでした。',
     deleteEventConfirm: 'この予定を削除しますか？',

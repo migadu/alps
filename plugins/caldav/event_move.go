@@ -91,6 +91,9 @@ func (p *plugin) moveEvent(ctx *alps.Context) error {
 			if errors.Is(err, errSeriesSplitUnconfirmed) {
 				return errMoveUnconfirmed
 			}
+			if errors.Is(err, errSplitCopyChanged) {
+				return err
+			}
 			if err != nil {
 				return moveRequestError(err)
 			}

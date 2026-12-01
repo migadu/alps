@@ -204,6 +204,7 @@ export default {
         chooseMoveCalendar: 'Choose a destination calendar',
         moveConflict: 'The event changed elsewhere or the destination already has an event at that location.',
         moveUnconfirmed: 'The calendar server did not confirm the move. Refresh both calendars before trying again.',
+        splitCopyChanged: 'The new event was changed elsewhere before this change finished, so the original series still has the same occurrences. Refresh the calendars and delete the copy you do not need.',
         moveUnsupported: 'Your calendar server does not support this move.',
         moveFailed: 'The event could not be moved.',
         deleteEventConfirm: 'Are you sure you want to delete this event?',

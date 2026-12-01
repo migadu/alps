@@ -204,6 +204,7 @@ export default {
         chooseMoveCalendar: 'Zielkalender auswählen',
         moveConflict: 'Der Termin wurde an anderer Stelle geändert oder an dieser Position im Zielkalender befindet sich bereits ein Termin.',
         moveUnconfirmed: 'Der Kalenderserver hat das Verschieben nicht bestätigt. Aktualisieren Sie beide Kalender, bevor Sie es erneut versuchen.',
+        splitCopyChanged: 'Der neue Termin wurde an anderer Stelle geändert, bevor diese Änderung abgeschlossen war. Die ursprüngliche Serie enthält daher weiterhin dieselben Termine. Aktualisieren Sie die Kalender und löschen Sie die Kopie, die Sie nicht benötigen.',
         moveUnsupported: 'Ihr Kalenderserver unterstützt diese Verschiebung nicht.',
         moveFailed: 'Der Termin konnte nicht verschoben werden.',
         deleteEventConfirm: 'Möchten Sie dieses Ereignis wirklich löschen?',

@@ -204,6 +204,7 @@ export default {
         chooseMoveCalendar: 'Vælg en destinationskalender',
         moveConflict: 'Begivenheden er ændret et andet sted, eller destinationen har allerede en begivenhed på den placering.',
         moveUnconfirmed: 'Kalenderserveren bekræftede ikke flytningen. Opdater begge kalendere, før du prøver igen.',
+        splitCopyChanged: 'Den nye begivenhed blev ændret et andet sted, før denne ændring var færdig, så den oprindelige serie har stadig de samme forekomster. Opdater kalenderne, og slet den kopi, du ikke har brug for.',
         moveUnsupported: 'Kalenderserveren understøtter ikke denne flytning.',
         moveFailed: 'Begivenheden kunne ikke flyttes.',
         deleteEventConfirm: 'Er du sikker på, at du vil slette denne begivenhed?',
