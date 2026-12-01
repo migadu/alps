@@ -381,8 +381,14 @@ func (p *plugin) writePersonalSeriesSplit(ctx *alps.Context, client *caldav.Clie
 	sourceMoved := matchesMovedCalendar(storedSource, pastBytes) ||
 		(writeErr == nil && davsave.Strong(newSourceVersion) && storedSource != nil && davsave.Same(storedSource.ETag, newSourceVersion))
 	destPresent := storedDest != nil && davsave.Same(storedDest.ETag, destVersion)
-	if sourceMoved && destPresent {
-		return Saved{Path: destination, ETag: destVersion}, nil
+	if destPresent {
+		// A successful source PUT that normalized the event can also omit
+		// its ETag. Readback can confirm success without authorizing a restore.
+		sourceConfirmed := sourceMoved || (writeErr == nil && !davsave.Strong(newSourceVersion) &&
+			storedSource != nil && storedSource.Data != nil && sameSplitCopy(operation, storedSource.Data, past))
+		if sourceConfirmed {
+			return Saved{Path: destination, ETag: destVersion}, nil
+		}
 	}
 	destinationChanged := storedDest != nil && !destPresent || notFound(destReadErr)
 	if sourceMoved && destinationChanged && davsave.Strong(storedSource.ETag) {
