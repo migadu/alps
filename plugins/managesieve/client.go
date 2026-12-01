@@ -19,6 +19,7 @@ import (
 const (
 	sieveCommandTimeout  = 15 * time.Second
 	sieveDownloadTimeout = 30 * time.Second
+	sieveRequestBytes    = 16 << 20
 
 	// The longest ALPS waits to hand LOGOUT to the connection.
 	sieveLogoutTimeout = time.Second
@@ -28,14 +29,14 @@ const (
 // session immediately after login when credentials change (#982). Retry a
 // transport drop once, before a command could have changed server state.
 func (p *plugin) connectClient(ctx *alps.Context) (*managesieveclient.Client, error) {
-	c, err := p.signIn(ctx)
+	c, err := p.signIn(ctx, sieveRequestBytes)
 	if err != nil {
 		return nil, err
 	}
 	if err := sieveCommand(ctx.Request.Context(), c.Noop); err != nil {
 		if connerr.IsDropped(err) {
 			closeClient(c)
-			return p.signIn(ctx)
+			return p.signIn(ctx, sieveRequestBytes)
 		}
 		// Some servers predating RFC 5804 refuse NOOP but remain usable.
 		if sieveRefusal(err) == nil {
@@ -46,7 +47,7 @@ func (p *plugin) connectClient(ctx *alps.Context) (*managesieveclient.Client, er
 	return c, nil
 }
 
-func (p *plugin) signIn(ctx *alps.Context) (*managesieveclient.Client, error) {
+func (p *plugin) signIn(ctx *alps.Context, requestBytes int) (*managesieveclient.Client, error) {
 	username := ctx.Session.Username()
 	ep := p.endpointFor(username)
 	if ep.url == nil {

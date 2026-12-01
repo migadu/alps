@@ -114,7 +114,7 @@ func TestStartTLSVerifiesTheCertificateOnEveryScheme(t *testing.T) {
 			}
 			p := &plugin{srv: server, url: endpoint.url, insecure: endpoint.insecure}
 			req := httptest.NewRequestWithContext(t.Context(), "GET", "/managesieve/script", nil)
-			c, err := p.signIn(&alps.Context{Server: server, Session: session, Request: req})
+			c, err := p.signIn(&alps.Context{Server: server, Session: session, Request: req}, sieveRequestBytes)
 			if err == nil {
 				c.Close()
 				t.Fatal("signed in over a TLS connection whose certificate is not trusted")
