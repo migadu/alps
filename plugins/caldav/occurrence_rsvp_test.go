@@ -126,6 +126,89 @@ func TestOrganizerRecordsAReplyWithATimeForAnAllDayOccurrence(t *testing.T) {
 	}
 }
 
+// A copy can hold only some occurrences of an all-day series, without the
+// series itself, so ALPS cannot address the series by slot. A guest's app can
+// still name an occurrence it holds with a time in its own zone, and that is
+// the occurrence of that day, as itip.ApplyReply reads it.
+func TestOrganizerRecordsAReplyWithATimeForAnAllDayOccurrenceItHolds(t *testing.T) {
+	const recurrenceRange = ";RANGE=THISANDFUTURE"
+	for _, tc := range []struct {
+		name, storedRange, replyRange string
+		wantState                     string
+	}{
+		{name: "single occurrence", wantState: invReply},
+		{name: "range", storedRange: recurrenceRange, replyRange: recurrenceRange, wantState: invReply},
+		{name: "single occurrence of a range", storedRange: recurrenceRange, wantState: invUnsupported},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			path := testCalendar + "all-day-occurrence.ics"
+			mine := strings.Replace(request, "ORGANIZER;CN=Grace Hopper:mailto:grace@example.org", "ORGANIZER;CN=Ada:mailto:ada@example.com", 1)
+			mine = strings.Replace(mine, "ATTENDEE;CN=Grace Hopper;PARTSTAT=ACCEPTED", "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", 1)
+			mine = strings.NewReplacer("DTSTART:20260916T080000Z", "DTSTART;VALUE=DATE:20260916", "DTEND:20260916T090000Z", "DTEND;VALUE=DATE:20260917").Replace(mine)
+			stored := strings.NewReplacer("DTSTART;VALUE=DATE:20260916", "RECURRENCE-ID"+tc.storedRange+";VALUE=DATE:20260923\nDTSTART;VALUE=DATE:20260923",
+				"DTEND;VALUE=DATE:20260917", "DTEND;VALUE=DATE:20260924").Replace(mine)
+			version := h.dav.save(path, itip.Stored(parseICS(t, stored)))
+
+			reply := strings.NewReplacer("DTSTART;VALUE=DATE:20260916", "RECURRENCE-ID"+tc.replyRange+";TZID=Europe/Berlin:20260923T000000\nDTSTART;VALUE=DATE:20260923",
+				"DTEND;VALUE=DATE:20260917", "DTEND;VALUE=DATE:20260924").Replace(withMethod(mine, "REPLY"))
+			reply = strings.Replace(reply, "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", "ATTENDEE;CN=Grace Hopper;PARTSTAT=TENTATIVE", 1)
+			reply = strings.Replace(reply, "ATTENDEE;CN=Ada;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ada@example.com\n", "", 1)
+			uid := h.deliver("grace@example.org", "Tentative", reply)
+			if item, ok := inboxItem(t, h, uid); !ok || item.State != tc.wantState {
+				t.Errorf("the inbox lists Grace's answer as %+v (listed: %v), want %q", item, ok, tc.wantState)
+			}
+			if view := h.invitation(uid); view.State != tc.wantState || view.AutoApply != (tc.wantState == invReply) {
+				t.Errorf("Grace's answer reads as %q (applied on opening: %v), want %q", view.State, view.AutoApply, tc.wantState)
+			}
+			r := h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid})
+			obj := h.dav.get(t, path)
+			if tc.wantState == invUnsupported {
+				if r.status != http.StatusConflict || obj.ETag != version {
+					t.Fatalf("a single-occurrence reply changed the range: HTTP %d, body %s", r.status, r.body)
+				}
+				return
+			}
+			h.expect(r, http.StatusOK)
+			items := itip.Items(obj.Data)
+			if len(items) != 1 || valueIn(items[0], ical.PropRecurrenceID) != "20260923" ||
+				itip.PartyOf(itip.Attendee(items[0], "grace@example.org")).Status != itip.Tentative {
+				t.Fatalf("reply should be recorded on the occurrence of that day, got %+v", items)
+			}
+		})
+	}
+}
+
+func TestOrganizerLeavesRepliesWithInvalidRecurrenceIDsUnapplied(t *testing.T) {
+	for _, tc := range []struct {
+		name, storedID, replyID string
+	}{
+		{name: "empty ID against a non-recurring event", replyID: "RECURRENCE-ID:\n"},
+		{name: "unparseable ID in both copies", storedID: "RECURRENCE-ID:unknown\n", replyID: "RECURRENCE-ID:unknown\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			path := testCalendar + "organizer-meeting.ics"
+			mine := strings.Replace(request, "ORGANIZER;CN=Grace Hopper:mailto:grace@example.org", "ORGANIZER;CN=Ada:mailto:ada@example.com", 1)
+			mine = strings.Replace(mine, "ATTENDEE;CN=Grace Hopper;PARTSTAT=ACCEPTED", "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", 1)
+			stored := strings.Replace(mine, "DTSTART:", tc.storedID+"DTSTART:", 1)
+			version := h.dav.save(path, itip.Stored(parseICS(t, stored)))
+
+			reply := strings.Replace(withMethod(mine, "REPLY"), "DTSTART:", tc.replyID+"DTSTART:", 1)
+			reply = strings.Replace(reply, "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", "ATTENDEE;CN=Grace Hopper;PARTSTAT=TENTATIVE", 1)
+			reply = strings.Replace(reply, "ATTENDEE;CN=Ada;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ada@example.com\n", "", 1)
+			uid := h.deliver("grace@example.org", "Tentative", reply)
+			if view := h.invitation(uid); view.State != invUnsupported || view.AutoApply {
+				t.Errorf("reply with invalid recurrence ID is %q (auto-apply %v), want unsupported", view.State, view.AutoApply)
+			}
+			r := h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid})
+			if r.status != http.StatusConflict || h.dav.get(t, path).ETag != version {
+				t.Fatalf("applying changed the event: HTTP %d, body %s", r.status, r.body)
+			}
+		})
+	}
+}
+
 func TestOrganizerRecordsAnOccurrenceReplyWithoutAnExistingOverride(t *testing.T) {
 	h := newHarness(t)
 	path := testCalendar + "organizers-series.ics"
