@@ -215,6 +215,10 @@ export default {
         otherKept: 'इस इवेंट के अन्य रिमाइंडर बने रहेंगे।',
         atStart: 'शुरू होते समय',
         presetBeforeStart: 'शुरू होने से {duration} पहले',
+        atEnd: 'ख़त्म होते समय',
+        offsetAfterStart: 'शुरू होने के {duration} बाद',
+        offsetBeforeEnd: 'ख़त्म होने से {duration} पहले',
+        offsetAfterEnd: 'ख़त्म होने के {duration} बाद',
         atDue: 'समय सीमा पर',
         presetBeforeDue: 'समय सीमा से {duration} पहले',
         beforeDue: 'समय सीमा से पहले',
@@ -292,6 +296,29 @@ export default {
     repeatUntil: 'तय तारीख पर',
     repeatCount: 'दोहराव की संख्या',
     repeatLastDate: 'दोहराव की आखिरी तारीख',
+    repeatEvery: {
+        DAILY: {
+            one: 'हर दिन',
+            other: 'हर {count} दिन में',
+        },
+        WEEKLY: {
+            one: 'हर सप्ताह',
+            other: 'हर {count} सप्ताह में',
+        },
+        MONTHLY: {
+            one: 'हर महीने',
+            other: 'हर {count} महीने में',
+        },
+        YEARLY: {
+            one: 'हर वर्ष',
+            other: 'हर {count} वर्ष में',
+        },
+    },
+    repeatEndsAfter: {
+        one: '{count} दोहराव के बाद ख़त्म',
+        other: '{count} दोहराव के बाद ख़त्म',
+    },
+    repeatEndsOn: '{date} को ख़त्म',
     repeatZone: 'दोहराव की तारीखों और दिनों के लिए {zone} समय क्षेत्र इस्तेमाल होता है।',
     repeatInvalid: 'दोहराव का अंतराल, दिन और समाप्ति की शर्त जाँचें।',
     repeatChangeUnconfirmed: 'कैलेंडर सर्वर ने दोहराव में बदलाव की पुष्टि नहीं की। दोबारा कोशिश करने से पहले कैलेंडर रीफ़्रेश करें।',
