@@ -875,3 +875,53 @@ func TestAnsweringFromTheCalendarAgainstAnOldVersion(t *testing.T) {
 		t.Fatal("answered a version that was not the one shown")
 	}
 }
+
+func TestFloatingCancellationMatchesExclusionsByClockTime(t *testing.T) {
+	series := strings.NewReplacer(
+		"DTSTART:20260916T080000Z", "DTSTART:20260916T060000",
+		"DTEND:20260916T090000Z", "DTEND:20260916T070000",
+		"SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=3\nRDATE:20260923T080000\nEXDATE;TZID=Europe/Berlin:20260923T080000\nSUMMARY:",
+	).Replace(request)
+	cancel := strings.NewReplacer(
+		"DTSTART:20260916T080000Z", "RECURRENCE-ID:20260923T060000Z\nDTSTART:20260923T060000",
+		"DTEND:20260916T090000Z", "DTEND:20260923T070000",
+		"SEQUENCE:0", "SEQUENCE:1",
+	).Replace(withMethod(request, "CANCEL"))
+
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "floating-series.ics"
+	version := h.dav.save(path, itip.Stored(parseICS(t, series)))
+	list := func() []string {
+		r := h.do(http.MethodGet, "/calendar/events?start=2026-09-22T00:00:00Z&end=2026-09-25T00:00:00Z&instances=1", nil)
+		h.expect(r, http.StatusOK)
+		var out struct{ Events []EventData }
+		h.decode(r, &out)
+		var keys []string
+		for _, e := range out.Events {
+			keys = append(keys, e.RecurrenceID)
+		}
+		return keys
+	}
+	const target, excluded = "2026-09-23T06:00:00", "2026-09-23T08:00:00"
+	if keys := list(); !slices.Contains(keys, target) || slices.Contains(keys, excluded) {
+		t.Fatalf("fixture should only list 06:00 on Sep 23, got %v", keys)
+	}
+	uid := h.deliver("grace@example.org", "Cancel the 06:00", cancel)
+	if view := h.invitation(uid); view.State != invCancel || !view.AutoApply {
+		t.Errorf("cancellation of visible 06:00 occurrence reads as %q (auto-apply %v)", view.State, view.AutoApply)
+	}
+	req := invitationRequest{Mailbox: "INBOX", UID: uid}
+	r := h.do(http.MethodPost, "/calendar/invitation/apply", req)
+	applied := h.dav.get(t, path)
+	if keys := list(); r.status != http.StatusOK || slices.Contains(keys, target) || applied.ETag == version {
+		t.Fatalf("cancel answered HTTP %d and left %v on the calendar", r.status, keys)
+	}
+	if view := h.invitation(uid); view.State != invCancelled || view.AutoApply {
+		t.Errorf("applied cancellation reads as %q (auto-apply %v)", view.State, view.AutoApply)
+	}
+	h.expect(h.do(http.MethodPost, "/calendar/invitation/apply", req), http.StatusConflict)
+	if after := h.dav.get(t, path); after.ETag != applied.ETag {
+		t.Fatal("reapplying the cancellation rewrote the already excluded occurrence")
+	}
+}
