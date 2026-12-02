@@ -152,16 +152,6 @@ Swiss State Secretariat for Education, Research and Innovation (SERI).
   </a>
 </p>
 
-## AI Assistance Policy
-
-In compliance with NLnet's policies and our own project standards, the use of Generative AI (GenAI) in this project is strictly **assistive**.
-
-- **Permitted Uses**: GenAI tools may be used to assist with boilerplate code generation, writing tests, formatting documentation, or explaining logic.
-- **Prohibited Uses**: GenAI should not be used in a generative capacity for high-level architecture decisions or core code quality design. Purely AI-generated outputs without substantial human intellectual contribution are not accepted.
-- **Accountability**: Human contributors remain fully accountable for the accuracy, originality, security, and FLOSS license compatibility of all submitted work.
-- **Contributor Expectations**: We expect contributors to adhere to these same principles. When submitting patches or pull requests, please disclose any substantive use of GenAI that materially affected the output (e.g., in your commit messages or PR descriptions).
-
-
 ## Contributing
 
 Send patches and/or GitHub Pull Requests, report bugs on the issue tracker.
