@@ -2,6 +2,7 @@ package itip
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -142,6 +143,65 @@ func TestTimeUsesAKnownZoneAndReadsTheRestAsUTC(t *testing.T) {
 	date.Value = "20260916"
 	if got, isDate, _ := Time(nil, date); !isDate || got.Format("20060102") != "20260916" {
 		t.Fatalf("a date read as %v, %v", got, isDate)
+	}
+}
+
+// A listing reads the series' zone for each occurrence it generates, and a
+// range that moves the later ones reads it again for each. The zone is read
+// from the system once: reading a time in it again allocates nothing.
+func TestZonedTimesReadTheirZoneOnce(t *testing.T) {
+	prop := ical.NewProp(ical.PropDateTimeStart)
+	prop.Value = "20261025T020000"
+	prop.Params.Set(ical.ParamTimezoneID, "Europe/Berlin")
+	instant := time.Date(2026, 10, 25, 1, 30, 0, 0, time.UTC)
+	reads := map[string]func(){
+		"Time": func() {
+			if got, _, err := Time(nil, prop); err != nil || !got.Equal(time.Date(2026, 10, 25, 0, 0, 0, 0, time.UTC)) {
+				t.Fatalf("Berlin at 02:00 on October 25 read as %v, %v", got.UTC(), err)
+			}
+		},
+		"ZonedTime": func() {
+			local, ok := ZonedTime(nil, instant, "Europe/Berlin")
+			if _, offset := local.Zone(); !ok || local.Hour() != 2 || offset != 3600 {
+				t.Fatalf("01:30 UTC on October 25 in Berlin is %v, %v", local, ok)
+			}
+		},
+	}
+	for name, read := range reads {
+		read()
+		if allocations := testing.AllocsPerRun(10, read); allocations != 0 {
+			t.Errorf("%s allocated %v times for a zone it had read", name, allocations)
+		}
+	}
+}
+
+// A calendar can name any zone. The names kept stay within their bound, and
+// a name beyond it, known or not, is still read.
+func TestZoneNamesKeptStayWithinTheirBound(t *testing.T) {
+	keptZones.Lock()
+	before := keptZones.byName
+	keptZones.byName = make(map[string]*time.Location)
+	keptZones.Unlock()
+	t.Cleanup(func() {
+		keptZones.Lock()
+		keptZones.byName = before
+		keptZones.Unlock()
+	})
+	for i := range 2 * maxKeptZones {
+		if _, ok := loadLocation(fmt.Sprintf("Nowhere/Zone %d", i)); ok {
+			t.Fatalf("an unknown zone %d was found", i)
+		}
+	}
+	if _, ok := loadLocation("Europe/Berlin"); !ok {
+		t.Fatal("Europe/Berlin was not found once the names kept were full")
+	}
+	keptZones.RLock()
+	defer keptZones.RUnlock()
+	if keptZones.byName["Europe/Berlin"] == nil {
+		t.Error("unknown TZIDs prevented a valid system zone from being cached")
+	}
+	if kept := len(keptZones.byName); kept > maxKeptZones {
+		t.Fatalf("kept %d zone names, more than %d", kept, maxKeptZones)
 	}
 }
 
