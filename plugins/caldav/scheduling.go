@@ -78,13 +78,12 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 				if strings.Contains(value, "/") {
 					return false // A PERIOD: not worth reading for this.
 				}
-				one := ical.Prop{Name: rdate.Name, Value: strings.TrimSpace(value), Params: rdate.Params}
-				t, _, err := itip.Time(cal, &one)
+				_, over, err := dateOccurrence(cal, &rdate, strings.TrimSpace(value), length, eventIsAllDay(&ical.Event{Component: item}))
 				if err != nil {
 					return false
 				}
-				if t.Add(length).After(last) {
-					last = t.Add(length)
+				if over.After(last) {
+					last = over
 				}
 			}
 		}

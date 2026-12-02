@@ -124,11 +124,12 @@ func (p *plugin) changeFollowingRepeat(ctx *alps.Context, client *caldav.Client,
 }
 
 func removeRDateAt(cal *ical.Calendar, master *ical.Component, cut time.Time) error {
+	allDay := eventIsAllDay(&ical.Event{Component: master})
 	var kept []ical.Prop
 	for _, prop := range master.Props[ical.PropRecurrenceDates] {
 		var values []string
 		for _, value := range strings.Split(prop.Value, ",") {
-			at, _, err := dateOccurrence(cal, &prop, strings.TrimSpace(value), 0)
+			at, _, err := dateOccurrence(cal, &prop, strings.TrimSpace(value), 0, allDay)
 			if err != nil {
 				return errOccurrenceUnsupported
 			}

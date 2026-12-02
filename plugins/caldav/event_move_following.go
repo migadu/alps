@@ -146,13 +146,14 @@ func normalizeSplitExceptions(cal *ical.Calendar, original *ical.Component) erro
 }
 
 func separateSeriesExceptions(cal *ical.Calendar, master *ical.Component, cut time.Time, keepEarlier bool) (bool, error) {
+	allDay := eventIsAllDay(&ical.Event{Component: master})
 	hasDates := false
 	for _, name := range []string{ical.PropRecurrenceDates, ical.PropExceptionDates} {
 		var selected []ical.Prop
 		for _, prop := range master.Props[name] {
 			var values []string
 			for _, value := range strings.Split(prop.Value, ",") {
-				at, _, err := dateOccurrence(cal, &prop, strings.TrimSpace(value), 0)
+				at, _, err := dateOccurrence(cal, &prop, strings.TrimSpace(value), 0, allDay)
 				if err != nil {
 					return false, errMoveFollowingUnsupported
 				}

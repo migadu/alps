@@ -161,7 +161,7 @@ func shortenMeetingRule(ctx context.Context, cal *ical.Calendar, master *ical.Co
 	for _, property := range master.Props[ical.PropRecurrenceDates] {
 		var kept []string
 		for _, raw := range strings.Split(property.Value, ",") {
-			when, _, err := dateOccurrence(cal, &property, strings.TrimSpace(raw), end.Sub(start))
+			when, _, err := dateOccurrence(cal, &property, strings.TrimSpace(raw), end.Sub(start), allDay)
 			if err != nil {
 				return errOccurrenceUnsupported
 			}
