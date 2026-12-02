@@ -1,40 +1,48 @@
 package itip
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
 
-// maxKeptZones bounds the zone names kept. A system has a few hundred zones,
-// more names reach them, and a calendar can name any zone, known or not.
-const maxKeptZones = 1024
+// Bound both the number of cached zones and the bytes retained per name.
+const (
+	maxKeptZones         = 1024
+	maxKeptZoneNameBytes = 256
+)
 
-// keptZones holds what time.LoadLocation answered for each TZID, nil for a
-// name it does not know. LoadLocation reads and parses the zone's file on
-// every call, and a listing resolves the series' zone for each occurrence it
-// generates, twice more for one a range moves. A zone changed on disk is read
-// again when ALPS restarts.
+// keptZones holds successfully loaded system zones. LoadLocation reads and
+// parses each zone's file, and recurrence expansion can ask for the same zone
+// several times per occurrence. A cached zone is read again after restart.
 var keptZones = struct {
 	sync.RWMutex
 	byName map[string]*time.Location
 }{byName: make(map[string]*time.Location)}
 
-// loadLocation is time.LoadLocation for a TZID, reading each zone once.
+// loadLocation reuses a system zone without caching unknown calendar TZIDs.
 func loadLocation(tzid string) (*time.Location, bool) {
 	keptZones.RLock()
-	loc, kept := keptZones.byName[tzid]
+	loc := keptZones.byName[tzid]
 	keptZones.RUnlock()
-	if kept {
-		return loc, loc != nil
+	if loc != nil {
+		return loc, true
 	}
-	loc, err := time.LoadLocation(tzid)
+	if len(tzid) > maxKeptZoneNameBytes {
+		loc, err := time.LoadLocation(tzid)
+		return loc, err == nil
+	}
+	// The location can retain its name. Copy it before loading so a cached
+	// zone owns only its name even when the input is part of a larger string.
+	name := strings.Clone(tzid)
+	loc, err := time.LoadLocation(name)
 	if err != nil {
-		loc = nil
+		return nil, false
 	}
 	keptZones.Lock()
 	if len(keptZones.byName) < maxKeptZones {
-		keptZones.byName[tzid] = loc
+		keptZones.byName[name] = loc
 	}
 	keptZones.Unlock()
-	return loc, loc != nil
+	return loc, true
 }
