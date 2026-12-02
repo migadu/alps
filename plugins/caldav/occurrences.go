@@ -349,8 +349,8 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 		}
 		options.Count = 0
 	}
-	limit := until
-	firstWall := from
+	limit := until.UTC()
+	firstWall := from.UTC()
 	if tzid != "" {
 		limit = limit.Add(24 * time.Hour)
 		firstWall = firstWall.Add(-24 * time.Hour)
@@ -371,7 +371,11 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 	if options.Dtstart.After(latest) {
 		latest = options.Dtstart
 	}
-	years := max(lastRecurrenceDate.Year()-latest.Year(), 0) / calendarCycle * calendarCycle
+	years := 0
+	// Easter dates use the actual year, across Gregorian calendar cycles.
+	if len(options.Byeaster) == 0 {
+		years = max(lastRecurrenceDate.Year()-latest.Year(), 0) / calendarCycle * calendarCycle
+	}
 	options.Dtstart = options.Dtstart.AddDate(years, 0, 0)
 	if options.Until.IsZero() {
 		options.Until = lastRecurrenceDate
