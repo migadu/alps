@@ -436,7 +436,11 @@ func listedEvent(co *caldav.CalendarObject, item *ical.Component, calendar calda
 	event.Organizer, event.Attendees, event.Role, event.Status = meetingOf(item, acct).people()
 	if event.Role == "organizer" && acct.server {
 		addGuestSchedulingStatuses(item, acct, event.Attendees)
-		if !event.ReadOnly && !isEnded && davsave.Strong(co.ETag) && resendMaster(co.Data) == item {
+		// Only an event on its own can be sent again, never one occurrence.
+		// resendMaster reads every component of the object, and a listing
+		// lists each occurrence an override or a range supplies, so only an
+		// event without a RECURRENCE-ID asks: once per object.
+		if !event.ReadOnly && !isEnded && davsave.Strong(co.ETag) && item.Props.Get(ical.PropRecurrenceID) == nil && resendMaster(co.Data) == item {
 			guests := resendGuests(item, acct)
 			for i := range event.Attendees {
 				event.Attendees[i].CanResend = guests[event.Attendees[i].Email] != nil
