@@ -598,7 +598,20 @@ func TestStandaloneAllDayUpdateInUTCKeepsItsAnswerAndAlarm(t *testing.T) {
 	if status := itip.PartyOf(itip.Attendee(item, "ada@example.com")).Status; status != itip.Accepted || len(item.Children) != 1 {
 		t.Fatalf("the update lost the attendee's answer or alarm: status %s, alarms %d", status, len(item.Children))
 	}
-	if id := valueIn(item, ical.PropRecurrenceID); id != "20260929T110000Z" {
-		t.Fatalf("updated occurrence ID %q does not keep the request's form", id)
+	if id := item.Props.Get(ical.PropRecurrenceID); id.Value != "20260930" || id.Params.Get(ical.ParamValue) != string(ical.ValueDate) {
+		t.Errorf("the confirmed original date was stored as %+v", id)
+	}
+
+	const finalSummary = "Offsite in room 7"
+	next := onSeptember30.Replace(offsiteDay(3, ";VALUE=DATE:20260923", finalSummary, itip.NeedsAction))
+	uid = h.deliver("grace@example.org", finalSummary, header+"METHOD:REQUEST\n"+next+"END:VCALENDAR\n")
+	if view := h.invitation(uid); view.State != invUpdate || !view.AutoApply {
+		t.Fatalf("the next date-named update reads as %q, auto-apply %v", view.State, view.AutoApply)
+	}
+	h.expect(h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+	item = itip.Master(h.dav.get(t, path).Data)
+	if valueIn(item, ical.PropSummary) != finalSummary ||
+		itip.PartyOf(itip.Attendee(item, "ada@example.com")).Status != itip.Accepted || len(item.Children) != 1 {
+		t.Fatalf("the second update did not keep the occurrence, answer, and alarm: %+v", item)
 	}
 }
