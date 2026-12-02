@@ -21,12 +21,16 @@ var endOfCalendar = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
 
 // boundedIterator gives the results of a rule from its DTSTART. The library
 // looks for a rule's next result up to the year 9999, however far that is,
-// so the rule is read whole calendar cycles later, between one and two
-// cycles before the year 9999, and each result moved back. A rule that has
-// no further result is given up within two cycles, and one without UNTIL
-// is not ended 292 years after its start, as the library would.
+// so a rule that follows Gregorian calendar cycles runs closer to year
+// 9999 and each result moves back by the same number of cycles. Rules
+// without UNTIL use the calendar's endpoint in place of the library's
+// default duration of about 292 years.
 func boundedIterator(options rrule.ROption) (func() (time.Time, bool), error) {
-	years := max(endOfCalendar.Year()-calendarCycle-options.Dtstart.Year(), 0) / calendarCycle * calendarCycle
+	years := 0
+	// Easter dates use the actual year, across Gregorian calendar cycles.
+	if len(options.Byeaster) == 0 {
+		years = max(endOfCalendar.Year()-calendarCycle-options.Dtstart.Year(), 0) / calendarCycle * calendarCycle
+	}
 	options.Dtstart = options.Dtstart.AddDate(years, 0, 0)
 	if options.Until.IsZero() {
 		options.Until = endOfCalendar
@@ -52,12 +56,14 @@ func boundedIterator(options rrule.ROption) (func() (time.Time, bool), error) {
 // started and however many RDATEs it has. It does not see later changes to
 // the master.
 type seriesDays struct {
-	master *ical.Component
-	read   bool
-	first  time.Time
-	dates  map[time.Time]bool
-	rule   *rrule.ROption
-	known  map[time.Time]bool
+	master      *ical.Component
+	read        bool
+	first       time.Time
+	dates       map[time.Time]bool
+	rule        *rrule.ROption
+	known       map[time.Time]bool
+	countedNext func() (time.Time, bool)
+	countedDays []int64
 }
 
 func newSeriesDays(master *ical.Component) *seriesDays {
@@ -83,12 +89,34 @@ func (s *seriesDays) has(day time.Time) bool {
 	if s.rule == nil || day.Before(s.first) {
 		return false
 	}
+	if s.rule.Count != 0 {
+		return s.countedRuleHas(day)
+	}
 	has, ok := s.known[day]
 	if !ok {
 		has = occurrenceRuleHasDay(*s.rule, s.first, day)
 		s.known[day] = has
 	}
 	return has
+}
+
+// A COUNT counts from DTSTART. Read only as far as the furthest day asked
+// about and remember the results so earlier questions do not restart the rule.
+func (s *seriesDays) countedRuleHas(day time.Time) bool {
+	stamp := day.Unix()
+	for s.countedNext != nil && (len(s.countedDays) == 0 || s.countedDays[len(s.countedDays)-1] < stamp) {
+		at, ok := s.countedNext()
+		if !ok {
+			s.countedNext = nil
+			break
+		}
+		s.countedDays = append(s.countedDays, at.Unix())
+		if len(s.countedDays) == maxOccurrenceDayRuleSteps {
+			s.countedNext = nil
+		}
+	}
+	_, found := slices.BinarySearch(s.countedDays, stamp)
+	return found
 }
 
 func (s *seriesDays) readMaster() {
@@ -116,13 +144,19 @@ func (s *seriesDays) readMaster() {
 	}
 	if rule := s.master.Props.Get(ical.PropRecurrenceRule); rule != nil {
 		s.rule = dateRule(rule.Value, first)
-		s.known = make(map[time.Time]bool)
+		if s.rule == nil {
+			return
+		}
+		if s.rule.Count != 0 {
+			s.countedNext, _ = boundedIterator(*s.rule)
+		} else {
+			s.known = make(map[time.Time]bool)
+		}
 	}
 }
 
-// dateRule reads the RRULE of an all-day series from first, or nil when it
-// reaches no day. The options it returns have no COUNT, so that a question
-// about a day can start the rule near that day.
+// dateRule reads the RRULE of an all-day series from first. Rules without a
+// count can be restarted near a question once they are known to reach a day.
 func dateRule(value string, first time.Time) *rrule.ROption {
 	options, err := rrule.StrToROption(value)
 	if err != nil {
@@ -170,35 +204,15 @@ func dateRule(value string, first time.Time) *rrule.ROption {
 		}
 	}
 	options.Dtstart = first
+	if options.Count != 0 {
+		return options
+	}
 	next, err := boundedIterator(*options)
 	if err != nil {
 		return nil
 	}
-	if options.Count == 0 {
-		// A rule with no result within the calendar's cycles has none, and
-		// is not asked again for each day.
-		if _, ok := next(); !ok {
-			return nil
-		}
-		return options
-	}
-	// A count is of the results from DTSTART on. Walk them once, within the
-	// limit, and end the rule at the last one instead: the results up to it
-	// are the same, and a later start does not change them.
-	var last time.Time
-	for range maxOccurrenceDayRuleSteps {
-		at, ok := next()
-		if !ok {
-			break
-		}
-		last = at
-	}
-	if last.IsZero() {
+	if _, ok := next(); !ok {
 		return nil
-	}
-	options.Count = 0
-	if options.Until.IsZero() || last.Before(options.Until) {
-		options.Until = last
 	}
 	return options
 }
