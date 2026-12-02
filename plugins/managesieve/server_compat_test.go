@@ -179,6 +179,48 @@ func TestAnOversizedGreetingIsRefused(t *testing.T) {
 	refusedAndClosed(t, account, client, url)
 }
 
+// Signing in reads at most 512 KiB from the server: the greeting, the TLS
+// handshake and the capabilities sent before AUTHENTICATE's OK, together.
+// That is less than one answer may take, 2 MiB and 64 KiB, so a greeting of
+// 600 KiB is refused though its lines, their count and the answer are all
+// within bounds, and so is one that fits until AUTHENTICATE's capabilities
+// take the sign-in past the budget.
+func TestSigningInReadsAtMost512KiB(t *testing.T) {
+	// lines are 50 capabilities whose values take kib KiB together.
+	lines := func(kib int) []string {
+		value := strings.Repeat("x", kib<<10/50)
+		out := make([]string, 50)
+		for i := range out {
+			out[i] = fmt.Sprintf("\"X-EXTENSION-%d\" %q", i, value)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name             string
+		greeting, signIn int // KiB
+		refused          bool
+	}{
+		{"a greeting of 400 KiB is read", 400, 0, false},
+		{"a greeting of 600 KiB is refused", 600, 0, true},
+		{"a greeting of 300 KiB and 300 KiB of capabilities before AUTHENTICATE's OK are refused", 300, 300, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			account := &sieveAccount{active: defaultScriptName, capabilities: lines(tc.greeting)}
+			if tc.signIn > 0 {
+				account.signInLines = append([]string{`"IMPLEMENTATION" "fake"`, `"SIEVE" "fileinto include"`, `"VERSION" "1.0"`}, lines(tc.signIn)...)
+			}
+			account.store(defaultScriptName, invoiceRule)
+			client, url := signedIn(t, account.listen(t))
+
+			if tc.refused {
+				refusedAndClosed(t, account, client, url)
+			} else if got := readFilters(t, client, url); got != invoiceRule {
+				t.Errorf("the filters read %q, want %q", got, invoiceRule)
+			}
+		})
+	}
+}
+
 // The bound leaves room for the largest script ALPS reads, sent as a quoted
 // string with every character escaped: twice its size on the wire.
 func TestAScriptAtTheSizeLimitIsReadWhenSentQuoted(t *testing.T) {
