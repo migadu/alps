@@ -13,10 +13,12 @@ func TestOccurrenceDayLimitsRuleExpansion(t *testing.T) {
 	master := Master(series)
 	const denseRule = "FREQ=SECONDLY;INTERVAL=7"
 
+	// A rule that repeats within a day gives times, not days: it is not
+	// asked, and the nearer midnight decides unless an RDATE names a day.
 	for _, test := range []struct{ name, rule, value, rdate, want string }{
-		{"rule within budget", denseRule, "20260922T110000Z", "", "20260923"},
-		{"rule beyond budget", denseRule, "20261013T110000Z", "", "20261013"},
-		{"explicit date beyond budget", denseRule, "20261013T110000Z", "20261014", "20261014"},
+		{"rule repeating within a day", denseRule, "20260922T110000Z", "", "20260922"},
+		{"rule repeating within a day, later", denseRule, "20261013T110000Z", "", "20261013"},
+		{"explicit date beside such a rule", denseRule, "20261013T110000Z", "20261014", "20261014"},
 		{"date rule ignores clock selectors", "FREQ=WEEKLY;BYHOUR=9", "20260922T110000Z", "", "20260923"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -123,8 +125,6 @@ func TestSeriesHasDayFollowsTheRuleFromItsStart(t *testing.T) {
 		"FREQ=YEARLY;INTERVAL=3;BYMONTH=1,7;BYDAY=2TU",
 		"FREQ=YEARLY;BYMONTH=3;COUNT=40",
 		"FREQ=YEARLY;WKST=SU;BYWEEKNO=-1,53;BYDAY=SA",
-		"FREQ=HOURLY;INTERVAL=6",
-		"FREQ=MINUTELY;INTERVAL=2880;COUNT=300",
 	}
 	last := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
 	for _, start := range []string{"20240131", "20240229", "20230105"} {
@@ -156,5 +156,57 @@ func TestSeriesHasDayFollowsTheRuleFromItsStart(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Reading the day of a value between 10:00 and 12:00 UTC asks the series
+// about two days. However its rule is written, the work stays within a fixed
+// bound. A rule that repeats within a day gives times, not days, and is not
+// walked; a count is walked once, within the expansion limit; and a rule
+// that reaches no day is given up within two 400-year cycles of the
+// calendar, after which the calendar repeats. Allocations count the work.
+func TestOccurrenceDayStaysWithinAFixedBound(t *testing.T) {
+	read := func(rule string) float64 {
+		cal := allDayRuleSeries(t, "20260916", rule)
+		master := Master(cal)
+		rid := ical.NewProp(ical.PropRecurrenceID)
+		rid.Value = "20260922T110000Z"
+		return testing.AllocsPerRun(1, func() {
+			if _, err := OccurrenceDay(cal, rid, master); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	weekly := read("FREQ=WEEKLY")
+	for _, rule := range []string{
+		"FREQ=MINUTELY;COUNT=400000",
+		"FREQ=SECONDLY",
+		"FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30",
+		"FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30;BYDAY=1MO",
+	} {
+		if allocations := read(rule); allocations > 2*weekly {
+			t.Errorf("%s: reading the day took %.0f allocations, %.0f for a weekly series", rule, allocations, weekly)
+		}
+	}
+
+	// The first Monday of a February that is its 30th never comes. Walking
+	// that rule for two cycles is the most the day may cost.
+	const never = "FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30;BYDAY=1MO"
+	options, err := rrule.StrToROption(never)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.Dtstart = time.Date(9199, 1, 1, 0, 0, 0, 0, time.UTC)
+	cycles := testing.AllocsPerRun(1, func() {
+		recurrence, err := rrule.NewRRule(*options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if at, ok := recurrence.Iterator()(); ok {
+			t.Fatalf("the rule reached %v", at)
+		}
+	})
+	if allocations := read(never); allocations > cycles {
+		t.Errorf("%s: reading the day took %.0f allocations, walking the rule for two cycles %.0f", never, allocations, cycles)
 	}
 }
