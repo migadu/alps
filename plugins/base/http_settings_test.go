@@ -660,6 +660,18 @@ func TestHTTP_SettingsCapTheFolderOrder(t *testing.T) {
 		t.Fatalf("an order at the caps read as %d names, want %d", len(got), len(deep))
 	}
 
+	// The JSON stored in IMAP escapes ampersands. These names fit in
+	// 20 KiB as text but their encoded order exceeds the entry budget.
+	escaped := make([]string, 500)
+	for i := range escaped {
+		escaped[i] = fmt.Sprintf("Projects/%s%05d", strings.Repeat("&", 25), i)
+	}
+	s.expect(save(escaped), http.StatusBadRequest)
+	if got := saved(); !slices.Equal(got, deep) {
+		t.Fatalf("after a refused encoded order: %d names, want the prior %d names", len(got), len(deep))
+	}
+	s.expect(s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"themeMode": "dark"}}), http.StatusOK)
+
 	s.expect(save([]string{}), http.StatusOK)
 	if got := saved(); len(got) != 0 {
 		t.Fatalf("an empty list kept %v", got)
