@@ -228,9 +228,10 @@ func occurrenceInRange(master *ical.Component, key string, start, end time.Time,
 }
 
 func explicitOccurrenceDates(cal *ical.Calendar, master *ical.Component, length time.Duration, add func(time.Time, time.Time)) error {
+	allDay := eventIsAllDay(&ical.Event{Component: master})
 	for _, property := range master.Props[ical.PropRecurrenceDates] {
 		for _, value := range strings.Split(property.Value, ",") {
-			start, end, err := dateOccurrence(cal, &property, strings.TrimSpace(value), length)
+			start, end, err := dateOccurrence(cal, &property, strings.TrimSpace(value), length, allDay)
 			if err != nil {
 				return fmt.Errorf("RDATE: %w", err)
 			}
@@ -398,7 +399,12 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 	return fmt.Errorf("recurrence exceeds %d rule steps in the requested range", maxRuleSteps)
 }
 
-func dateOccurrence(cal *ical.Calendar, property *ical.Prop, value string, length time.Duration) (start, end time.Time, err error) {
+// dateOccurrence reads one RDATE value. Another app can add a day to an
+// all-day series as a time, the midnight of that day in its zone. In an
+// all-day series the occurrence then starts on the day itip.RecurrenceDateDay
+// reads, as an EXDATE or RECURRENCE-ID that names the day does, and a period
+// keeps its length.
+func dateOccurrence(cal *ical.Calendar, property *ical.Prop, value string, length time.Duration, allDay bool) (start, end time.Time, err error) {
 	point := *property
 	first, last, period := strings.Cut(value, "/")
 	if period {
@@ -406,9 +412,18 @@ func dateOccurrence(cal *ical.Calendar, property *ical.Prop, value string, lengt
 		point.Params.Del(ical.ParamValue)
 	}
 	point.Value = first
-	start, _, err = itip.Time(cal, &point)
+	var isDate bool
+	start, isDate, err = itip.Time(cal, &point)
 	if err != nil {
 		return start, end, err
+	}
+	var moved time.Duration
+	if allDay && !isDate {
+		day, err := itip.RecurrenceDateDay(cal, &point)
+		if err != nil {
+			return start, end, err
+		}
+		moved, start = day.Sub(start), day
 	}
 	if !period {
 		return start, start.Add(length), nil
@@ -421,5 +436,5 @@ func dateOccurrence(cal *ical.Calendar, property *ical.Prop, value string, lengt
 		return start, start.Add(d), err
 	}
 	end, _, err = itip.Time(cal, &point)
-	return start, end, err
+	return start, end.Add(moved), err
 }

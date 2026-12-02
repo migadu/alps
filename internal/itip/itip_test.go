@@ -704,6 +704,38 @@ func TestOccurrenceDayOfAUTCTimeFollowsTheOffsetsThatReachIt(t *testing.T) {
 	}
 }
 
+// An extra date of an all-day series written as a UTC time adds the day the
+// offsets that reach that time give it, and the nearer midnight between 10:00
+// and 12:00, where the series cannot be asked about its own extra date. A
+// value between 10:00 and 12:00 then finds that day: Wednesdays, with Tuesday
+// the 22nd added as the Berlin midnight and Saturday the 26th as 11:00 UTC on
+// the 26th.
+func TestOccurrenceDayFindsAnAllDayExtraDateWrittenInUTC(t *testing.T) {
+	for _, test := range []struct{ rdate, sent, want string }{
+		{"20260921T220000Z", "20260921T110000Z", "20260922"},
+		{"20260921T220000Z", "20260922T110000Z", "20260922"},
+		{"20260926T110000Z", "20260925T110000Z", "20260926"},
+		{"20260926T110000Z", "20260926T110000Z", "20260926"},
+	} {
+		t.Run(test.rdate+" "+test.sent, func(t *testing.T) {
+			series := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+			master := Master(series)
+			rdate := ical.NewProp(ical.PropRecurrenceDates)
+			rdate.Value = test.rdate
+			master.Props.Set(rdate)
+			prop := ical.NewProp(ical.PropRecurrenceID)
+			prop.Value = test.sent
+			day, err := OccurrenceDay(series, prop, master)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := day.Format("20060102"); got != test.want {
+				t.Errorf("%s read as %s, want %s", test.sent, got, test.want)
+			}
+		})
+	}
+}
+
 // A daily series cancelled from the Berlin 23rd on, named in UTC, keeps the
 // 22nd, and the cancellation is stored from the 23rd on as a date.
 func TestApplyRangeCancelReadsAnAllDayCutoffInUTCAsItsLocalDay(t *testing.T) {
