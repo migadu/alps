@@ -2,8 +2,11 @@ package alps
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
+
+	"github.com/migadu/alps/internal/connerr"
 )
 
 // accessRecord collects who made a request, for the line logged once it has
@@ -40,10 +43,10 @@ type accessWriter struct {
 }
 
 func (w *accessWriter) WriteHeader(code int) {
-	if w.status == 0 && code >= 200 {
+	w.ResponseWriter.WriteHeader(code)
+	if w.status == 0 && finalResponseStatus(code) {
 		w.status = code
 	}
-	w.ResponseWriter.WriteHeader(code)
 }
 
 func (w *accessWriter) Write(b []byte) (int, error) {
@@ -61,29 +64,47 @@ func (w *accessWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
-// committedWriter notes whether an answer has begun: once a status line or
-// a byte of the body has gone out, an error is too late to be answered. It
-// also notes a write the client did not take, which means it went away.
+// committedWriter tracks when a final response starts and whether a write
+// to the client reported that its connection had closed.
 type committedWriter struct {
 	http.ResponseWriter
-	committed   bool
-	writeFailed bool
+	committed    bool
+	disconnected bool
+}
+
+// 101 switches protocols and ends the HTTP response. Other 1xx codes leave
+// room for the final status.
+func finalResponseStatus(code int) bool {
+	return code == http.StatusSwitchingProtocols || code >= 200
 }
 
 func (w *committedWriter) WriteHeader(code int) {
-	if code >= 200 {
+	// The underlying writer may reject an invalid status before committing.
+	w.ResponseWriter.WriteHeader(code)
+	if finalResponseStatus(code) {
 		w.committed = true
 	}
-	w.ResponseWriter.WriteHeader(code)
 }
 
 func (w *committedWriter) Write(b []byte) (int, error) {
-	w.committed = true
 	n, err := w.ResponseWriter.Write(b)
-	if err != nil {
-		w.writeFailed = true
+	w.committed = true
+	if err != nil && connerr.IsDropped(err) {
+		w.disconnected = true
 	}
 	return n, err
+}
+
+func (w *committedWriter) FlushError() error {
+	err := http.NewResponseController(w.ResponseWriter).Flush()
+	// A supported flush sends the headers first, even if the write fails.
+	if !errors.Is(err, http.ErrNotSupported) {
+		w.committed = true
+		if err != nil && connerr.IsDropped(err) {
+			w.disconnected = true
+		}
+	}
+	return err
 }
 
 // Unwrap lets http.ResponseController reach the connection's own writer.

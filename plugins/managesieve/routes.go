@@ -105,7 +105,7 @@ func (p *plugin) handleGetScript(ctx *alps.Context) error {
 const maxScriptBytes = 1 << 20
 
 func (p *plugin) handlePutScript(ctx *alps.Context) error {
-	ctx.Request.Body = http.MaxBytesReader(ctx.Response, ctx.Request.Body, maxScriptBytes)
+	ctx.Request.Body = ctx.MaxBytesReader(maxScriptBytes)
 
 	var payload ScriptPayload
 	if err := json.NewDecoder(ctx.Request.Body).Decode(&payload); err != nil {
@@ -226,7 +226,7 @@ func scriptNameToCreate(ctx context.Context, c *managesieveclient.Client, script
 }
 
 func (p *plugin) handleValidate(ctx *alps.Context) error {
-	ctx.Request.Body = http.MaxBytesReader(ctx.Response, ctx.Request.Body, maxScriptBytes)
+	ctx.Request.Body = ctx.MaxBytesReader(maxScriptBytes)
 
 	var payload ScriptPayload
 	if err := json.NewDecoder(ctx.Request.Body).Decode(&payload); err != nil {

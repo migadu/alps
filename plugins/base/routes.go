@@ -2976,7 +2976,7 @@ func forgetAppendOutcome(cache *alps.Cache, mailbox string, attempted bool, draf
 
 func handleComposeNew(ctx *alps.Context) error {
 	// Before the first FormValue, which is what triggers parsing.
-	ctx.Request.Body = http.MaxBytesReader(ctx.Response, ctx.Request.Body, maxComposeBodyBytes)
+	ctx.Request.Body = ctx.MaxBytesReader(maxComposeBodyBytes)
 
 	saveAsDraft := ctx.FormValue("save_as_draft") != ""
 	// A draft is saved as the user types, several megabytes of it with its
@@ -3662,7 +3662,7 @@ func handleComposeAttachment(ctx *alps.Context) error {
 	// files for a composer that is still empty. MaxBytesReader makes the read
 	// itself fail once the body passes it.
 	limit := ctx.Session.KnownAttachmentSizeLimit() + (1 << 20)
-	ctx.Request.Body = http.MaxBytesReader(ctx.Response, ctx.Request.Body, limit)
+	ctx.Request.Body = ctx.MaxBytesReader(limit)
 
 	reader, err := ctx.Request.MultipartReader()
 	if err != nil {

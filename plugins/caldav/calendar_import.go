@@ -86,7 +86,7 @@ func (p *plugin) importCalendar(ctx *alps.Context) error {
 		return alps.NewHTTPError(http.StatusTooManyRequests, "calendar_import_in_progress")
 	}
 	defer p.calendarImports.Delete(account)
-	body := http.MaxBytesReader(ctx.Response, ctx.Request.Body, maxCalendarImportBytes)
+	body := ctx.MaxBytesReader(maxCalendarImportBytes)
 	data, err := io.ReadAll(body)
 	var oversized *http.MaxBytesError
 	if errors.As(err, &oversized) {
