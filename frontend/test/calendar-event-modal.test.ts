@@ -348,6 +348,34 @@ describe('the event editor', () => {
             }));
         });
 
+        it('offers the same times for an all-day event made timed after the display zone changed', async () => {
+            const allDay = { start: '2026-12-10T00:00:00Z', end: '2026-12-11T00:00:00Z', allDay: true };
+            const tokyo = await loadCalendarZone('Asia/Tokyo');
+            const untickAllDay = async (el: El) => {
+                const box = shadow<HTMLInputElement>(el, '#allday-checkbox');
+                box.checked = false;
+                box.dispatchEvent(new Event('change', { bubbles: true }));
+                await el.updateComplete;
+                await el.updateComplete;
+            };
+
+            // The zone loads after an editor opened from a link.
+            const el = await editor(allDay, { i18nStore: new I18nStore() });
+            el.displayZone = tokyo;
+            await el.updateComplete;
+            await el.updateComplete;
+            expect([el.startDate, el.endDate]).toEqual(['2026-12-10', '2026-12-10']);
+            await untickAllDay(el);
+            const times = [el.startDate, el.startTime, el.endDate, el.endTime];
+            expect(text(el)).toContain('Start and end times are in Asia/Tokyo.');
+            cleanup();
+
+            const openedInTokyo = await editor(allDay, { zone: tokyo });
+            await untickAllDay(openedInTokyo);
+            expect(times).toEqual([openedInTokyo.startDate, openedInTokyo.startTime, openedInTokyo.endDate, openedInTokyo.endTime]);
+            expect(times).toEqual(['2026-12-10', '00:00', '2026-12-10', '00:00']);
+        });
+
         it('keeps an untouched repeated-hour start when only end is edited before a zone change', async () => {
             const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
             const el = await editor({ start: '2026-11-01T06:30:17Z', end: '2026-11-01T07:00:00Z' });
