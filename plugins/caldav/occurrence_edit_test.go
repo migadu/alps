@@ -575,3 +575,30 @@ END:VCALENDAR
 		"2026-09-15 2026-09-19T00:00:00Z Later retreat",
 	)
 }
+
+func TestStandaloneAllDayUpdateInUTCKeepsItsAnswerAndAlarm(t *testing.T) {
+	const header = "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"
+	const alarm = "BEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:Reminder\nTRIGGER:-PT15M\nEND:VALARM\n"
+	onSeptember30 := strings.NewReplacer("20260923", "20260930", "20260924", "20261001")
+	stored := onSeptember30.Replace(offsiteDay(1, ";TZID=Europe/Berlin:20260923T000000", "Offsite", itip.Accepted))
+	stored = strings.Replace(stored, "END:VEVENT", alarm+"END:VEVENT", 1)
+	// The same day, named in UTC by a client in Auckland during summer time.
+	update := onSeptember30.Replace(offsiteDay(2, ":20260929T110000Z", "Offsite in room 4", itip.NeedsAction))
+
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "offsite.ics"
+	h.dav.save(path, parseICS(t, header+stored+"END:VCALENDAR\n"))
+	uid := h.deliver("grace@example.org", "Offsite in room 4", header+"METHOD:REQUEST\n"+update+"END:VCALENDAR\n")
+	if view := h.invitation(uid); view.State != invUpdate || !view.AutoApply {
+		t.Fatalf("same-day update reads as %q, auto-apply %v", view.State, view.AutoApply)
+	}
+	h.expect(h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+	item := itip.Master(h.dav.get(t, path).Data)
+	if status := itip.PartyOf(itip.Attendee(item, "ada@example.com")).Status; status != itip.Accepted || len(item.Children) != 1 {
+		t.Fatalf("the update lost the attendee's answer or alarm: status %s, alarms %d", status, len(item.Children))
+	}
+	if id := valueIn(item, ical.PropRecurrenceID); id != "20260929T110000Z" {
+		t.Fatalf("updated occurrence ID %q does not keep the request's form", id)
+	}
+}
