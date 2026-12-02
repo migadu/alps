@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/migadu/alps/internal/itip"
+	"github.com/teambition/rrule-go"
 )
 
 // Each listed occurrence of a series costs the same however many detached
@@ -131,4 +132,64 @@ func allocatedBytes(f func()) uint64 {
 	f()
 	runtime.ReadMemStats(&after)
 	return after.TotalAlloc - before.TotalAlloc
+}
+
+// Listing December 2026 costs the same for a series that started in 1800 as
+// for one that started in 2016, which follows the same calendar: the rule
+// is not walked from its start on every listing. Allocations count that
+// work: these rules allocate for each month or year they pass.
+func TestListingCostDoesNotGrowWithTheSeriesAge(t *testing.T) {
+	from, until := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, rule := range []string{"FREQ=MONTHLY;BYDAY=1TU", "FREQ=YEARLY;BYMONTH=12;BYDAY=1TU"} {
+		for _, kind := range seriesKinds {
+			listing := func(year int) float64 {
+				cal := repeatingSeries(t, kind, time.Date(year, 1, 5, 9, 0, 0, 0, time.UTC), rule, "", "")
+				master := itip.Master(cal)
+				return testing.AllocsPerRun(3, func() {
+					if listed, err := occurrences(t.Context(), cal, master, from, until); err != nil || len(listed) != 1 {
+						t.Fatalf("%s, %s from %d: listed %d occurrences in December 2026, %v", rule, kind.name, year, len(listed), err)
+					}
+				})
+			}
+			recent, old := listing(2016), listing(1800)
+			if old > 2*recent {
+				t.Errorf("%s, %s: listing took %.0f allocations from 1800, %.0f from 2016", rule, kind.name, old, recent)
+			}
+		}
+	}
+}
+
+// A rule that reaches no date at all, here the first Monday of a February
+// when it is the 30th, costs a listing no more than walking that rule for
+// 500 years, not the walk to the year 9999 where the rule library stops
+// looking.
+func TestListingARuleThatReachesNoDateIsBounded(t *testing.T) {
+	const rule = "FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30;BYDAY=1MO"
+	options, err := rrule.StrToROption(rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.Dtstart = time.Date(9500, 1, 1, 9, 0, 0, 0, time.UTC)
+	centuries := testing.AllocsPerRun(1, func() {
+		recurrence, err := rrule.NewRRule(*options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if at, ok := recurrence.Iterator()(); ok {
+			t.Fatalf("the rule reached %v", at)
+		}
+	})
+	from, until := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, kind := range seriesKinds {
+		cal := repeatingSeries(t, kind, time.Date(2016, 1, 5, 9, 0, 0, 0, time.UTC), rule, "", "")
+		master := itip.Master(cal)
+		listing := testing.AllocsPerRun(1, func() {
+			if listed, err := occurrences(t.Context(), cal, master, from, until); err != nil || len(listed) != 0 {
+				t.Fatalf("%s: listed %d occurrences in December 2026, %v", kind.name, len(listed), err)
+			}
+		})
+		if listing > centuries {
+			t.Errorf("%s: listing took %.0f allocations, walking the rule for 500 years %.0f", kind.name, listing, centuries)
+		}
+	}
 }
