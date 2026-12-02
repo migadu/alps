@@ -1297,6 +1297,19 @@ describe('delegated calendars', () => {
     });
     expect(saveOrder).not.toHaveBeenCalled();
   });
+
+  it('leaves out the last unlisted calendars when the kept order would not fit the settings record', async () => {
+    const unlisted = Array.from({ length: 199 }, (_, i) => `/dav/delegated-${i}/`);
+    const { updateSettings, button } = await partialSidebar(
+      ['/dav/work/', ...unlisted],
+      [{ path: '/dav/work/', name: 'Work' }, { path: '/dav/home/', name: 'Home' }],
+    );
+
+    button('/dav/home/', 'Move Up').click();
+    await waitFor(() => updateSettings.mock.calls.length === 1, 'the sidebar order to save');
+    // At most 200 paths: both listed calendars, and the first 198 of the others.
+    expect(updateSettings).toHaveBeenCalledWith({ calendarOrder: ['/dav/home/', '/dav/work/', ...unlisted.slice(0, 198)] });
+  });
 });
 
 describe('Calendar import', () => {

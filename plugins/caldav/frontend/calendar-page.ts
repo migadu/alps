@@ -124,6 +124,8 @@ const SHOW_TASKS_KEY = 'alps.calendar.showTasks';
 // Match the limits on calendar paths in the account's settings record.
 const MAX_HIDDEN_CALENDARS = 200;
 const MAX_HIDDEN_CALENDAR_BYTES = 8 * 1024;
+const MAX_CALENDAR_ORDER = 200;
+const MAX_CALENDAR_ORDER_BYTES = 8 * 1024;
 const pathEncoder = new TextEncoder();
 
 function newestHiddenCalendars(paths: string[]): string[] {
@@ -136,6 +138,32 @@ function newestHiddenCalendars(paths: string[]): string[] {
         kept.push(paths[i]);
     }
     return kept.reverse();
+}
+
+/**
+ * The saved sidebar order with `moved` put just before or just after
+ * `neighbour`, for a listing that may lack delegated calendars. A saved
+ * calendar missing from `listed` keeps its place, to be back there when it is
+ * listed again; a listed one without a place follows the saved ones, where the
+ * sidebar shows it. Missing calendars that would not fit the account's
+ * settings record are left out, the last ones first.
+ */
+function calendarOrderAround(saved: readonly string[], listed: readonly string[],
+    moved: string, neighbour: string, direction: -1 | 1): string[] {
+    const placed = new Set(saved);
+    const order = [...saved, ...listed.filter(path => !placed.has(path))].filter(path => path !== moved);
+    order.splice(order.indexOf(neighbour) + (direction > 0 ? 1 : 0), 0, moved);
+    const shown = new Set(listed);
+    let count = shown.size;
+    let bytes = listed.reduce((sum, path) => sum + pathEncoder.encode(path).length, 0);
+    return order.filter(path => {
+        if (shown.has(path)) return true;
+        const length = pathEncoder.encode(path).length;
+        if (count >= MAX_CALENDAR_ORDER || bytes + length > MAX_CALENDAR_ORDER_BYTES) return false;
+        count++;
+        bytes += length;
+        return true;
+    });
 }
 
 function localDay(year: number, month: number, day: number): Date {
@@ -234,6 +262,8 @@ export class CalendarPage extends LitElement {
     @state() private hiddenCalendarPaths = new Set<string>();
     /** The paths of the event calendars the last read listed. */
     private listedCalendarPaths = new Set<string>();
+    /** Whether the last read may have left out delegated calendars. */
+    private calendarListingPartial = false;
     @state() private showTasks = readShowTasks();
     @state() private taskModalOpen = false;
     @state() private editingTask?: TaskData;
@@ -1127,6 +1157,7 @@ export class CalendarPage extends LitElement {
             this.calendarHomeQuota = calRes.quota;
 
             this.listedCalendarPaths = new Set(this.calendars.map(c => c.path));
+            this.calendarListingPartial = !!calRes.partial;
             // A newly listed calendar starts visible. Forget one that is no
             // longer listed so it also comes back visible if it is recreated.
             // Wait for the account's settings so a stale local copy cannot
@@ -1151,6 +1182,7 @@ export class CalendarPage extends LitElement {
                     this.clearPushHighlights();
                     this.calendars = [];
                     this.listedCalendarPaths = new Set();
+                    this.calendarListingPartial = false;
                     this.calendarHomeQuota = undefined;
                 }
                 return;
@@ -1750,15 +1782,24 @@ export class CalendarPage extends LitElement {
         const trigger = popup?.querySelector('[slot="trigger"]')?.shadowRoot?.querySelector('button');
         const keyboard = event.detail === 0;
         popup?.close();
+        const neighbour = ordered[to].path;
         [ordered[from], ordered[to]] = [ordered[to], ordered[from]];
         const paths = ordered.map(c => c.path);
+        // A partial listing may lack delegated calendars, even when it shows
+        // none. Only the account's settings can keep their places, and a
+        // calendar not listed keeps its own there.
+        const partial = this.calendarListingPartial;
+        const order = partial
+            ? calendarOrderAround(this.settingsStore?.getState().calendarOrder ?? [], paths, calendar.path, neighbour, direction)
+            : paths;
         this.savingCalendarOrder = true;
         this.calendarOrderAnnouncement = '';
         try {
             // A delegate can arrange this sidebar in their own account settings.
-            const persisted = !ordered.some(c => c.delegated) && (await calendarService.reorderCalendars(paths)).persisted;
+            const persisted = !partial && !ordered.some(c => c.delegated)
+                && (await calendarService.reorderCalendars(paths)).persisted;
             if (persisted) this.calendars = ordered;
-            await this.settingsStore?.updateSettings({ calendarOrder: persisted ? [] : paths });
+            await this.settingsStore?.updateSettings({ calendarOrder: persisted ? [] : order });
             this.calendarOrderAnnouncement = `${calendar.name}, ${to + 1} / ${ordered.length}`;
             if (persisted) void this.fetchData();
         } catch {
