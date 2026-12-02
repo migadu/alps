@@ -41,6 +41,22 @@ func NewContext(w http.ResponseWriter, r *http.Request, server *Server) *Context
 	}
 }
 
+// Committed reports whether the answer to this request has begun, so that
+// nothing more can be said about how it went.
+func (c *Context) Committed() bool {
+	w, ok := c.Response.(*committedWriter)
+	return ok && w.committed
+}
+
+// clientGone reports whether the client stopped listening: a write to it
+// failed, or it closed the connection.
+func (c *Context) clientGone() bool {
+	if w, ok := c.Response.(*committedWriter); ok && w.writeFailed {
+		return true
+	}
+	return c.Request.Context().Err() != nil
+}
+
 // ClientIP is the address the request came from: the peer's, or behind a
 // trusted proxy the one that proxy forwarded.
 func (c *Context) ClientIP() string {

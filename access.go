@@ -61,6 +61,36 @@ func (w *accessWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
+// committedWriter notes whether an answer has begun: once a status line or
+// a byte of the body has gone out, an error is too late to be answered. It
+// also notes a write the client did not take, which means it went away.
+type committedWriter struct {
+	http.ResponseWriter
+	committed   bool
+	writeFailed bool
+}
+
+func (w *committedWriter) WriteHeader(code int) {
+	if code >= 200 {
+		w.committed = true
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *committedWriter) Write(b []byte) (int, error) {
+	w.committed = true
+	n, err := w.ResponseWriter.Write(b)
+	if err != nil {
+		w.writeFailed = true
+	}
+	return n, err
+}
+
+// Unwrap lets http.ResponseController reach the connection's own writer.
+func (w *committedWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
 func (s *Server) accessLogEnabled() bool {
 	return s != nil && s.Options != nil && s.Options.AccessLog
 }

@@ -691,6 +691,18 @@ func sanitizeError(err error, code int) string {
 
 // handleError handles errors returned by handlers.
 func (s *Server) handleError(err error, ctx *Context) {
+	// An answer already under way keeps its status and the bytes sent: error
+	// JSON after them would only corrupt it. A client that went away while it
+	// was sent is no fault of the server's.
+	if ctx.Committed() {
+		if ctx.clientGone() {
+			ctx.Logger().Debugf("Client went away during the response: %v", err)
+		} else {
+			ctx.Logger().Errorf("Request error after the response began: %v", err)
+		}
+		return
+	}
+
 	// Log the full error server-side for debugging
 	ctx.Logger().Errorf("Request error: %v", err)
 
