@@ -53,7 +53,13 @@ func dividePersonalSeries(ctx context.Context, cal *ical.Calendar, master *ical.
 	if err != nil {
 		return nil, nil, nil, errMoveFollowingUnsupported
 	}
-	past, future = itip.Clone(cal), itip.Clone(cal)
+	past = itip.Clone(cal)
+	if eventIsAllDay(&ical.Event{Component: master}) {
+		if err := normalizeSplitExceptions(past, master); err != nil {
+			return nil, nil, nil, errMoveFollowingUnsupported
+		}
+	}
+	future = itip.Clone(past)
 	pastMaster, futureMaster := itip.Master(past), itip.Master(future)
 	if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
 		err := expandRule(ctx, cal, master, rule.Value, start, cut, func(at time.Time) bool {
@@ -92,6 +98,51 @@ func dividePersonalSeries(ctx context.Context, cal *ical.Calendar, master *ical.
 		return nil, nil, nil, err
 	}
 	return past, future, earlierRuleSlots, nil
+}
+
+// Interpret exceptions against the original series and write them in its own
+// form, so they keep their dates when either half gets a different rule.
+func normalizeSplitExceptions(cal *ical.Calendar, original *ical.Component) error {
+	start := original.Props.Get(ical.PropDateTimeStart)
+	normalize := func(prop *ical.Prop) error {
+		values := strings.Split(prop.Value, ",")
+		var form *ical.Prop
+		changed := false
+		for i, value := range values {
+			point := *prop
+			point.Value = strings.TrimSpace(value)
+			day, err := itip.OccurrenceDay(cal, &point, original)
+			if err != nil {
+				return err
+			}
+			form, err = recurrenceProperty(cal, start, day)
+			if err != nil {
+				return err
+			}
+			changed = changed || form.Value != point.Value
+			values[i] = form.Value
+		}
+		if changed {
+			prop.Value = strings.Join(values, ",")
+			prop.SetValueType(form.ValueType())
+			prop.Params.Del(ical.ParamTimezoneID)
+		}
+		return nil
+	}
+	master := itip.Master(cal)
+	for i := range master.Props[ical.PropExceptionDates] {
+		if err := normalize(&master.Props[ical.PropExceptionDates][i]); err != nil {
+			return err
+		}
+	}
+	for _, event := range cal.Events() {
+		if id := event.Props.Get(ical.PropRecurrenceID); id != nil {
+			if err := normalize(id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func separateSeriesExceptions(cal *ical.Calendar, master *ical.Component, cut time.Time, keepEarlier bool) (bool, error) {
