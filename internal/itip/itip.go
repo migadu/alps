@@ -512,19 +512,39 @@ func Cancel(cal *ical.Calendar, attendees []string, now time.Time) *ical.Calenda
 	return msg
 }
 
-// recurrenceNamer returns how the occurrences of stored's series are named
-// across copies, and whether the series is all-day: by their day in an
-// all-day series, since one app can write the RECURRENCE-ID of an all-day
-// occurrence with a time and another as a date, and otherwise by the instant.
-func recurrenceNamer(stored *ical.Calendar) (name func(*ical.Calendar, *ical.Component) string, allDay bool) {
+// recurrenceNames names occurrences by day in an all-day series and by
+// instant otherwise. For a copy without a master, the known days are the
+// original slots of its detached occurrences.
+type recurrenceNames struct {
+	byDay        bool
+	master       *ical.Component
+	detachedDays map[time.Time]bool
+}
+
+func recurrenceNamesFor(stored *ical.Calendar) recurrenceNames {
 	if master := Master(stored); master != nil {
 		if start := master.Props.Get(ical.PropDateTimeStart); start != nil {
 			if _, allDay, err := Time(stored, start); err == nil && allDay {
-				return recurrenceDay, true
+				if master.Props.Get(ical.PropRecurrenceID) != nil {
+					return detachedRecurrenceNames(Items(stored))
+				}
+				return recurrenceNames{byDay: true, master: master}
 			}
 		}
 	}
-	return recurrenceKey, false
+	return recurrenceNames{}
+}
+
+func detachedRecurrenceNames(items []*ical.Component) recurrenceNames {
+	days := make(map[time.Time]bool)
+	for _, item := range items {
+		if id := item.Props.Get(ical.PropRecurrenceID); id != nil {
+			if original, date, err := Time(nil, id); err == nil && date {
+				days[original] = true
+			}
+		}
+	}
+	return recurrenceNames{byDay: true, detachedDays: days}
 }
 
 // Update returns the copy an organizer's newer REQUEST makes of the one
@@ -534,10 +554,14 @@ func recurrenceNamer(stored *ical.Calendar) (name func(*ical.Calendar, *ical.Com
 // keeps newer range revisions delivered separately.
 func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	updated := Stored(request)
-	name, allDay := recurrenceNamer(stored)
+	names := recurrenceNamesFor(stored)
+	incomingNames := names
+	if master := Master(updated); master != nil && master.Props.Get(ical.PropRecurrenceID) == nil {
+		incomingNames = recurrenceNames{byDay: names.byDay, master: master}
+	}
 	type occurrenceScope struct{ name, scope string }
-	keyFor := func(cal *ical.Calendar, item *ical.Component) occurrenceScope {
-		key := occurrenceScope{name: name(cal, item)}
+	keyFor := func(names recurrenceNames, cal *ical.Calendar, item *ical.Component) occurrenceScope {
+		key := occurrenceScope{name: names.key(cal, item)}
 		if id := item.Props.Get(ical.PropRecurrenceID); id != nil {
 			key.scope = strings.ToUpper(id.Params.Get(ical.ParamRange))
 		}
@@ -545,14 +569,14 @@ func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	}
 	previous := map[occurrenceScope]*ical.Component{}
 	for _, item := range Items(stored) {
-		previous[keyFor(stored, item)] = item
+		previous[keyFor(names, stored, item)] = item
 	}
 	for _, item := range Items(updated) {
-		old, ok := previous[keyFor(updated, item)]
+		old, ok := previous[keyFor(incomingNames, updated, item)]
 		if !ok {
 			continue
 		}
-		if allDay {
+		if names.byDay {
 			keepDateID(stored, old, item)
 		}
 		if !Rescheduled(old, item) {
@@ -618,7 +642,7 @@ func preserveRangeRevisions(stored, updated *ical.Calendar) {
 	// The changes from a day on by the series' own names, which in an
 	// all-day series find a change the update names in the other form. A
 	// single occurrence is never taken for one that way.
-	name, allDay := recurrenceNamer(stored)
+	names := recurrenceNamesFor(stored)
 	ranges := make(map[string]*ical.Component)
 	hasRange := false
 	for _, item := range Items(updated) {
@@ -626,7 +650,7 @@ func preserveRangeRevisions(stored, updated *ical.Calendar) {
 			incoming[recurrenceKey(updated, item)] = item
 			hasRange = hasRange || rangeID(item) != nil
 			if rangeID(item) != nil {
-				ranges[name(updated, item)] = item
+				ranges[names.key(updated, item)] = item
 			}
 		}
 	}
@@ -644,7 +668,7 @@ func preserveRangeRevisions(stored, updated *ical.Calendar) {
 		}
 		replacement := incoming[recurrenceKey(stored, item)]
 		if replacement == nil {
-			replacement = ranges[name(stored, item)]
+			replacement = ranges[names.key(stored, item)]
 		}
 		if replacement != nil {
 			if !Newer(item, replacement) {
@@ -662,7 +686,7 @@ func preserveRangeRevisions(stored, updated *ical.Calendar) {
 		keep = append(keep, item)
 		if status, _ := item.Props.Text(ical.PropStatus); strings.EqualFold(status, "CANCELLED") {
 			for _, replacement := range incoming {
-				if from, _ := fromCutoff(allDay, updated, replacement.Props.Get(ical.PropRecurrenceID), stored, id); from && !Newer(replacement, item) {
+				if from, _ := fromCutoff(names, updated, replacement.Props.Get(ical.PropRecurrenceID), stored, id); from && !Newer(replacement, item) {
 					remove[replacement] = true
 				}
 			}
@@ -705,7 +729,7 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 	if master == nil {
 		return true
 	}
-	name, allDay := recurrenceNamer(stored)
+	names := recurrenceNamesFor(stored)
 	for _, item := range Items(cancel) {
 		if item.Name != master.Name || UID(item) != UID(master) {
 			continue
@@ -718,10 +742,10 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 			applyRangeCancel(stored, cancel, item, rid)
 			continue
 		}
-		key := name(cancel, item)
+		key := names.key(cancel, item)
 		var children []*ical.Component
 		for _, child := range stored.Children {
-			if isItem(child) && child.Props.Get(ical.PropRecurrenceID) != nil && rangeID(child) == nil && name(stored, child) == key {
+			if isItem(child) && child.Props.Get(ical.PropRecurrenceID) != nil && rangeID(child) == nil && names.key(stored, child) == key {
 				continue
 			}
 			children = append(children, child)
@@ -730,7 +754,7 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 		if master := Master(stored); master != nil && master.Props.Get(ical.PropRecurrenceID) == nil {
 			exdate := ical.Prop{Name: ical.PropExceptionDates, Value: rid.Value, Params: cloneParams(rid.Params)}
 			exdate.Params.Del(ical.ParamRange)
-			if allDay && len(key) == len("20060102") {
+			if names.byDay && len(key) == len("20060102") {
 				// In the series' own form, however the cancellation names the day.
 				exdate = ical.Prop{Name: ical.PropExceptionDates, Value: key, Params: ical.Params{}}
 				exdate.Params.Set(ical.ParamValue, string(ical.ValueDate))
@@ -749,13 +773,13 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 	if master == nil || master.Name != item.Name {
 		return
 	}
-	_, allDay := recurrenceNamer(stored)
+	names := recurrenceNamesFor(stored)
 	var keepCutoff bool
 	children := stored.Children[:0]
 	for _, child := range stored.Children {
 		if child.Name == item.Name {
 			if original := child.Props.Get(ical.PropRecurrenceID); original != nil {
-				if from, at := fromCutoff(allDay, stored, original, cancel, rid); from {
+				if from, at := fromCutoff(names, stored, original, cancel, rid); from {
 					if !Newer(child, item) {
 						continue
 					}
@@ -776,7 +800,7 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 	marker.Props.Del(ical.PropDateTimeEnd)
 	marker.Props.Del(ical.PropDuration)
 	marker.Props.SetText(ical.PropStatus, "CANCELLED")
-	if day := recurrenceDay(cancel, item); allDay && len(day) == len("20060102") {
+	if day := names.key(cancel, item); names.byDay && len(day) == len("20060102") {
 		// In the series' own form, however the cancellation names the day.
 		id := ical.NewProp(ical.PropRecurrenceID)
 		id.Value = day
@@ -800,16 +824,18 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 // fromCutoff reports whether the occurrence prop of cal names is at or after
 // the one cutoff of from names, and whether it is that one. In an all-day
 // series both are read as days, whichever form each is written in.
-func fromCutoff(allDay bool, cal *ical.Calendar, prop *ical.Prop, from *ical.Calendar, cutoff *ical.Prop) (after, at bool) {
+func fromCutoff(names recurrenceNames, cal *ical.Calendar, prop *ical.Prop, from *ical.Calendar, cutoff *ical.Prop) (after, at bool) {
+	if names.byDay {
+		day, err := names.day(cal, prop)
+		first, firstErr := names.day(from, cutoff)
+		if err != nil || firstErr != nil {
+			return false, false
+		}
+		return !day.Before(first), day.Equal(first)
+	}
 	when, date, err := Time(cal, prop)
 	limit, isDate, limitErr := Time(from, cutoff)
-	switch {
-	case err != nil || limitErr != nil:
-		return false, false
-	case allDay:
-		day, first := when.Format("20060102"), limit.Format("20060102")
-		return day >= first, day == first
-	case date != isDate:
+	if err != nil || limitErr != nil || date != isDate {
 		return false, false
 	}
 	return !when.Before(limit), when.Equal(limit)
@@ -863,15 +889,15 @@ func HoldsReply(stored, reply *ical.Calendar) bool {
 func replyTargets(stored *ical.Calendar) func(reply *ical.Calendar, item *ical.Component) (*ical.Component, bool) {
 	// A guest's app can name an occurrence of an all-day series with a time.
 	// The series names it by its day, as Update and ApplyCancel do.
-	_, allDay := recurrenceNamer(stored)
+	names := recurrenceNamesFor(stored)
 	byKey := map[string]*ical.Component{}
 	for _, item := range Items(stored) {
-		if name, err := recurrenceName(stored, item, allDay); err == nil {
+		if name, err := names.name(stored, item); err == nil {
 			byKey[name] = item
 		}
 	}
 	return func(reply *ical.Calendar, item *ical.Component) (*ical.Component, bool) {
-		name, err := recurrenceName(reply, item, allDay)
+		name, err := names.name(reply, item)
 		if err != nil {
 			return nil, false
 		}
@@ -895,32 +921,123 @@ func replyTargets(stored *ical.Calendar) func(reply *ical.Calendar, item *ical.C
 // instant its RECURRENCE-ID names, so that the same occurrence matches
 // however each side wrote its time.
 func recurrenceKey(cal *ical.Calendar, comp *ical.Component) string {
-	name, _ := recurrenceName(cal, comp, false)
+	return (recurrenceNames{}).key(cal, comp)
+}
+
+func (names recurrenceNames) key(cal *ical.Calendar, comp *ical.Component) string {
+	name, _ := names.name(cal, comp)
 	return name
 }
 
-// recurrenceDay names an occurrence of an all-day series by the day of its
-// RECURRENCE-ID, read in the zone that value is written in.
-func recurrenceDay(cal *ical.Calendar, comp *ical.Component) string {
-	name, _ := recurrenceName(cal, comp, true)
-	return name
-}
-
-// recurrenceName reserves the empty name for a master. Report an error for
+// name reserves the empty name for a master. Report an error for
 // an invalid ID and retain its raw value for callers that match older copies.
-func recurrenceName(cal *ical.Calendar, comp *ical.Component, byDay bool) (string, error) {
+func (names recurrenceNames) name(cal *ical.Calendar, comp *ical.Component) (string, error) {
 	prop := comp.Props.Get(ical.PropRecurrenceID)
 	if prop == nil {
 		return "", nil
+	}
+	if names.byDay {
+		day, err := names.day(cal, prop)
+		if err != nil {
+			return prop.Value, err
+		}
+		return day.Format("20060102"), nil
 	}
 	t, isDate, err := Time(cal, prop)
 	if err != nil {
 		return prop.Value, err
 	}
-	if byDay || isDate {
+	if isDate {
 		return t.Format("20060102"), nil
 	}
 	return t.UTC().Format("20060102T150405Z"), nil
+}
+
+// OccurrenceDay reads prop, a RECURRENCE-ID or EXDATE value of cal that names
+// a day of the all-day series master, as that day at midnight UTC. A date,
+// a floating or zoned time, and exact UTC midnight keep their own date.
+// Other UTC times can represent midnight in the app's zone (the Berlin 23rd
+// is 20260922T220000Z). Local midnight west of UTC, down to -12:00, falls on
+// the same UTC date by 12:00, and east of UTC, up to +14:00, on the UTC
+// evening before from 10:00, so a time before 10:00 names its UTC date and
+// one after 12:00 the next day. Between the two, either is possible: prefer
+// the day the series has, or the nearer midnight when it has both or
+// neither.
+func OccurrenceDay(cal *ical.Calendar, prop *ical.Prop, master *ical.Component) (time.Time, error) {
+	names := recurrenceNames{master: master}
+	if master != nil && master.Props.Get(ical.PropRecurrenceID) != nil {
+		names = detachedRecurrenceNames([]*ical.Component{master})
+	}
+	return names.day(cal, prop)
+}
+
+func (names recurrenceNames) day(cal *ical.Calendar, prop *ical.Prop) (time.Time, error) {
+	t, _, err := Time(cal, prop)
+	if err != nil {
+		return t, err
+	}
+	day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	if !strings.HasSuffix(strings.TrimSpace(prop.Value), "Z") || t.Equal(day) {
+		return day, nil
+	}
+	next := day.AddDate(0, 0, 1)
+	switch clock := t.Sub(day); {
+	case clock < 10*time.Hour:
+		return day, nil
+	case clock > 12*time.Hour:
+		return next, nil
+	}
+	if has, hasNext := names.hasDay(day), names.hasDay(next); has != hasNext {
+		if hasNext {
+			return next, nil
+		}
+		return day, nil
+	}
+	if t.Hour() >= 12 {
+		return next, nil
+	}
+	return day, nil
+}
+
+func (names recurrenceNames) hasDay(day time.Time) bool {
+	if names.master != nil {
+		return seriesHasDay(names.master, day)
+	}
+	return names.detachedDays[day]
+}
+
+// seriesHasDay reports whether the all-day series master has an occurrence on
+// day: its DTSTART, an RDATE, or a day its RRULE reaches. EXDATEs do not
+// matter here: an excluded day is still one the series names.
+func seriesHasDay(master *ical.Component, day time.Time) bool {
+	if master == nil {
+		return false
+	}
+	start := master.Props.Get(ical.PropDateTimeStart)
+	if start == nil {
+		return false
+	}
+	first, isDate, err := Time(nil, start)
+	if err != nil || !isDate {
+		return false
+	}
+	if first.Equal(day) {
+		return true
+	}
+	for _, property := range master.Props[ical.PropRecurrenceDates] {
+		for _, value := range strings.Split(property.Value, ",") {
+			point := property
+			point.Value = strings.TrimSpace(value)
+			if t, _, err := Time(nil, &point); err == nil && t.Format("20060102") == day.Format("20060102") {
+				return true
+			}
+		}
+	}
+	rule := master.Props.Get(ical.PropRecurrenceRule)
+	if rule == nil || day.Before(first) {
+		return false
+	}
+	return occurrenceRuleHasDay(rule.Value, first, day)
 }
 
 // Time reads a DATE or DATE-TIME property of an item in cal, and whether it

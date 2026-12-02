@@ -373,6 +373,68 @@ func TestUpdateAndCancelNameAnAllDayOccurrenceByItsDay(t *testing.T) {
 	}
 }
 
+func TestUpdateNamesAnIncomingOverrideByItsOwnSeries(t *testing.T) {
+	const incomingID = "20260922T100000Z"
+	stored := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+	Attendee(Items(stored)[1], "ada@example.com").Params.Set(ical.ParamParticipationStatus, Accepted)
+	request := allDaySeries(t, "METHOD:REQUEST\n", "RECURRENCE-ID:"+incomingID)
+	Master(request).Props.Get(ical.PropRecurrenceRule).Value = "FREQ=WEEKLY;BYDAY=TU,WE;COUNT=6"
+
+	updated := Update(stored, request, "ada@example.com")
+	item := Items(updated)[1]
+	if got := item.Props.Get(ical.PropRecurrenceID).Value; got != incomingID {
+		t.Errorf("the incoming Tuesday was stored with RECURRENCE-ID %s, want %s", got, incomingID)
+	}
+	if got := partyOf(Attendee(item, "ada@example.com")).Status; got != NeedsAction {
+		t.Errorf("the incoming Tuesday took the answer from Wednesday: %s", got)
+	}
+}
+
+func TestDetachedAllDayCopiesUseTheirOriginalDates(t *testing.T) {
+	stored := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+	first := Items(stored)[1]
+	first.Props.Get(ical.PropDateTimeStart).Value = "20260924"
+	first.Props.Get(ical.PropDateTimeEnd).Value = "20260925"
+	second := CloneComponent(first)
+	second.Props.Get(ical.PropRecurrenceID).Value = "20260924"
+	second.Props.Get(ical.PropDateTimeStart).Value = "20260925"
+	second.Props.Get(ical.PropDateTimeEnd).Value = "20260926"
+	stored.Children = []*ical.Component{first, second}
+
+	// Honolulu's September 23 midnight refers to the first slot even though
+	// that occurrence was moved to the second slot's original day.
+	cancel := allDaySeries(t, "METHOD:CANCEL\n", "RECURRENCE-ID:20260923T100000Z")
+	cancel.Children = Items(cancel)[1:]
+	copy := Clone(stored)
+	if gone := ApplyCancel(copy, cancel); gone || len(Items(copy)) != 1 || Master(copy).Props.Get(ical.PropRecurrenceID).Value != "20260924" {
+		t.Errorf("cancellation of September 23 did not leave September 24: %s", encode(t, copy))
+	}
+
+	for _, test := range []struct{ id, wantDay string }{
+		{"20260923T100000Z", "20260923"}, // Both slots exist. Prefer the nearer midnight.
+		{"20260923T120000Z", "20260924"}, // At noon, prefer the following day.
+	} {
+		t.Run(test.id, func(t *testing.T) {
+			copy := Clone(stored)
+			reply := allDaySeries(t, "METHOD:REPLY\n", "RECURRENCE-ID:"+test.id)
+			reply.Children = Items(reply)[1:]
+			Attendee(Items(reply)[0], "ada@example.com").Params.Set(ical.ParamParticipationStatus, Tentative)
+			if !HoldsReply(copy, reply) {
+				t.Fatal("the stored copy should hold the reply's slot")
+			}
+			if changed, err := ApplyReply(copy, reply); err != nil || !changed {
+				t.Fatalf("changed %v, err %v", changed, err)
+			}
+			for _, item := range Items(copy) {
+				day := item.Props.Get(ical.PropRecurrenceID).Value
+				if got := partyOf(Attendee(item, "ada@example.com")).Status; (got == Tentative) != (day == test.wantDay) {
+					t.Errorf("slot %s has status %s, wanted Tentative only for %s", day, got, test.wantDay)
+				}
+			}
+		})
+	}
+}
+
 // The attendee's copy holds a change from the 23rd on (RANGE=THISANDFUTURE).
 // The organizer cancels just the 23rd, in either form. That day goes, and the
 // change still governs the 30th.
@@ -510,6 +572,108 @@ func TestUpdateKeepsAnAllDayRangeCancelledInTheOtherForm(t *testing.T) {
 				t.Fatalf("the older change from the 30th on outlived the cancellation from the 23rd: %s", encode(t, updated))
 			}
 		})
+	}
+}
+
+// An organizer's app east of UTC that writes an all-day occurrence in UTC
+// names that day's local midnight, which falls on the UTC evening before: the
+// Berlin 23rd is 20260922T220000Z, the Auckland one 20260922T110000Z, the New
+// York one 20260923T040000Z. Of the UTC date and the next day, the one that is
+// a day of the series is meant; where both are, the nearer midnight.
+func TestApplyCancelReadsAnAllDayOccurrenceInUTCAsItsLocalDay(t *testing.T) {
+	for name, test := range map[string]struct{ rule, sent string }{
+		"weekly, from Berlin":                     {"FREQ=WEEKLY;COUNT=3", "20260922T220000Z"},
+		"weekly, from Auckland":                   {"FREQ=WEEKLY;COUNT=3", "20260922T110000Z"},
+		"weekly, from New York":                   {"FREQ=WEEKLY;COUNT=3", "20260923T040000Z"},
+		"daily, from Berlin, the nearer midnight": {"FREQ=DAILY;COUNT=10", "20260922T220000Z"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			copy := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+			Master(copy).Props.Get(ical.PropRecurrenceRule).Value = test.rule
+			cancel := allDaySeries(t, "METHOD:CANCEL\n", "RECURRENCE-ID:"+test.sent)
+			cancel.Children = Items(cancel)[1:]
+			if ApplyCancel(copy, cancel) {
+				t.Fatal("cancelling the 23rd removed the series")
+			}
+			if len(Items(copy)) != 1 {
+				t.Errorf("the 23rd is still stored on its own: %s", encode(t, copy))
+			}
+			exdates := Master(copy).Props[ical.PropExceptionDates]
+			if len(exdates) != 1 || exdates[0].Value != "20260923" || exdates[0].Params.Get(ical.ParamValue) != string(ical.ValueDate) {
+				t.Errorf("excluded %+v, want the 23rd as a date", exdates)
+			}
+		})
+	}
+}
+
+// Local midnight west of UTC, down to -12:00, is on the same UTC date at
+// 12:00 at the latest; east of UTC, up to +14:00, it is on the UTC evening
+// before, from 10:00. A UTC time outside 10:00 to 12:00 therefore names one
+// day only, whatever days the series has: a Tuesday at 04:00Z is New York's
+// Tuesday, and a Wednesday at 15:00Z is Tokyo's Thursday. Only inside it are
+// the series and then the nearer midnight asked.
+func TestOccurrenceDayOfAUTCTimeFollowsTheOffsetsThatReachIt(t *testing.T) {
+	for _, test := range []struct{ rule, sent, want string }{
+		{"FREQ=WEEKLY;COUNT=3", "20260922T040000Z", "20260922"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T090000Z", "20260922"},
+		{"FREQ=WEEKLY;COUNT=3", "20260923T150000Z", "20260924"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T150000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T220000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260923T000000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T100000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T110000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260923T110000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T120000Z", "20260923"},
+		{"FREQ=DAILY;COUNT=10", "20260922T110000Z", "20260922"},
+		{"FREQ=DAILY;COUNT=10", "20260922T120000Z", "20260923"},
+	} {
+		t.Run(test.rule+" "+test.sent, func(t *testing.T) {
+			series := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+			master := Master(series)
+			master.Props.Get(ical.PropRecurrenceRule).Value = test.rule
+			prop := ical.NewProp(ical.PropRecurrenceID)
+			prop.Value = test.sent
+			day, err := OccurrenceDay(series, prop, master)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := day.Format("20060102"); got != test.want {
+				t.Errorf("%s read as %s, want %s", test.sent, got, test.want)
+			}
+		})
+	}
+}
+
+// A daily series cancelled from the Berlin 23rd on, named in UTC, keeps the
+// 22nd, and the cancellation is stored from the 23rd on as a date.
+func TestApplyRangeCancelReadsAnAllDayCutoffInUTCAsItsLocalDay(t *testing.T) {
+	copy := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260922")
+	Master(copy).Props.Get(ical.PropRecurrenceRule).Value = "FREQ=DAILY;COUNT=10"
+	cancel := allDaySeries(t, "METHOD:CANCEL\n", "RECURRENCE-ID;RANGE=THISANDFUTURE:20260922T220000Z")
+	cancel.Children = Items(cancel)[1:]
+	if ApplyCancel(copy, cancel) {
+		t.Fatal("cancelling from the 23rd on removed the series")
+	}
+	items := Items(copy)
+	if len(items) != 3 || items[1].Props.Get(ical.PropRecurrenceID).Value != "20260922" {
+		t.Fatalf("the 22nd went with the days from the 23rd on: %s", encode(t, copy))
+	}
+	if id := rangeID(items[2]); id == nil || id.Value != "20260923" || id.Params.Get(ical.ParamValue) != string(ical.ValueDate) {
+		t.Fatalf("the cancellation is not stored from the 23rd on as a date: %s", encode(t, copy))
+	}
+}
+
+// A guest's app in Berlin answers the 23rd of an all-day series in UTC.
+func TestApplyReplyReadsAnAllDayOccurrenceInUTCAsItsLocalDay(t *testing.T) {
+	stored := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+	reply := allDaySeries(t, "METHOD:REPLY\n", "RECURRENCE-ID:20260922T220000Z")
+	reply.Children = Items(reply)[1:]
+	Attendee(Items(reply)[0], "ada@example.com").Params.Set(ical.ParamParticipationStatus, Tentative)
+	if changed, err := ApplyReply(stored, reply); err != nil || !changed {
+		t.Fatalf("changed %v, err %v", changed, err)
+	}
+	if partyOf(Attendee(Items(stored)[1], "ada@example.com")).Status != Tentative {
+		t.Fatalf("the answer did not reach the 23rd: %s", encode(t, stored))
 	}
 }
 

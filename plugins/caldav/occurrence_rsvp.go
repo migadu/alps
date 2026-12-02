@@ -86,6 +86,9 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 	allDay := eventIsAllDay(&ical.Event{Component: master})
 	start, isDate, err := itip.Time(reply, rid)
 	date := isDate || allDay
+	if err == nil && allDay && !isDate {
+		start, err = itip.OccurrenceDay(reply, rid, master)
+	}
 	if err != nil {
 		return false, err
 	}
