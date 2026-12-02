@@ -391,6 +391,22 @@ describe('the event editor', () => {
             }));
         });
 
+        it('keeps entered times when an originally all-day event is toggled again across a zone change', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const el = await editor({ start: '2026-12-10T00:00:00Z', end: '2026-12-11T00:00:00Z', allDay: true });
+            await setAllDay(el, false);
+            await type(el, 'start', 'time', '9:30 AM');
+            await type(el, 'end', 'time', '10:30 AM');
+            await setAllDay(el, true);
+            await moveTo(el, await loadCalendarZone('Asia/Tokyo'));
+            await setAllDay(el, false);
+            expect([el.startDate, el.startTime, el.endDate, el.endTime]).toEqual(['2026-12-10', '23:30', '2026-12-11', '00:30']);
+            await el.handleSave();
+            expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({
+                start: '2026-12-10T14:30:00.000Z', end: '2026-12-10T15:30:00.000Z',
+            }));
+        });
+
         it('keeps an untouched repeated-hour start when only end is edited before a zone change', async () => {
             const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
             const el = await editor({ start: '2026-11-01T06:30:17Z', end: '2026-11-01T07:00:00Z' });
