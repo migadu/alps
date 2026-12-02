@@ -206,22 +206,42 @@ func dateRule(value string, first time.Time) *rrule.ROption {
 		}
 	}
 	options.Dtstart = first
-	// Only use a probe to rule out a match when the same phases and day
-	// selectors repeat every Gregorian cycle. Otherwise the first match
-	// may be many cycles from DTSTART.
-	cyclePeriods := [...]int{rrule.YEARLY: calendarCycle, rrule.MONTHLY: 12 * calendarCycle,
-		rrule.WEEKLY: 20_871, rrule.DAILY: 146_097}
-	if options.Count != 0 || len(options.Byeaster) != 0 || cyclePeriods[options.Freq]%options.Interval != 0 {
-		return options
-	}
-	next, err := boundedIterator(*options)
-	if err != nil {
-		return nil
-	}
-	if _, ok := next(); !ok {
+	if options.Count != 0 && !dateRuleCanMatch(*options) {
 		return nil
 	}
 	return options
+}
+
+// dateRuleCanMatch probes whether a counted rule can ever reach a day. Using
+// INTERVAL=1 without COUNT or UNTIL tests a superset of the rule's periods; if
+// that finds nothing, the counted rule cannot match either. Daily rules are
+// probed by year when constrained by day selectors, since rrule-go applies the
+// same day masks to both frequencies and ignores BYDAY ordinals on DAILY.
+func dateRuleCanMatch(options rrule.ROption) bool {
+	options.Count = 0
+	options.Until = time.Time{}
+	options.Interval = 1
+	if options.Freq == rrule.DAILY {
+		if len(options.Byweekno) == 0 && len(options.Byyearday) == 0 &&
+			len(options.Bymonthday) == 0 && len(options.Byweekday) == 0 && len(options.Byeaster) == 0 {
+			return true
+		}
+		options.Freq = rrule.YEARLY
+		options.Bysetpos = nil
+		if len(options.Byweekday) != 0 {
+			weekdays := make([]rrule.Weekday, len(options.Byweekday))
+			for i, w := range options.Byweekday {
+				weekdays[i] = w.Nth(0)
+			}
+			options.Byweekday = weekdays
+		}
+	}
+	next, err := boundedIterator(options)
+	if err != nil {
+		return false
+	}
+	_, ok := next()
+	return ok
 }
 
 // mondayFirst numbers the weekday of t from Monday, as the library does.
@@ -230,39 +250,74 @@ func mondayFirst(t time.Time) int {
 }
 
 // occurrenceRuleHasDay reports whether the rule dateRule read from first
-// reaches day. It starts the rule at the latest of its periods that begins
-// by day, so the walk covers about one period wherever day is. Periods are
-// counted from first: the interval selects the same ones from there.
+// reaches day. It inspects only the single aligned period that holds day, so
+// the walk covers at most one period even when the rule matches no day.
 func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
-	if !options.Until.IsZero() && day.After(options.Until) {
+	if day.After(endOfCalendar) || (!options.Until.IsZero() && day.After(options.Until)) {
 		return false
 	}
 	n := options.Interval
 	start := first
 	switch options.Freq {
 	case rrule.YEARLY:
-		if years := (day.Year() - first.Year()) / n * n; years > 0 {
-			start = time.Date(first.Year()+years, time.January, 1, 0, 0, 0, 0, time.UTC)
+		years := day.Year() - first.Year()
+		if years%n != 0 {
+			return false
+		}
+		if years > 0 {
+			start = time.Date(day.Year(), time.January, 1, 0, 0, 0, 0, time.UTC)
 		}
 	case rrule.MONTHLY:
-		if months := ((day.Year()-first.Year())*12 + int(day.Month()) - int(first.Month())) / n * n; months > 0 {
-			start = time.Date(first.Year(), first.Month()+time.Month(months), 1, 0, 0, 0, 0, time.UTC)
+		months := (day.Year()-first.Year())*12 + int(day.Month()) - int(first.Month())
+		if months%n != 0 {
+			return false
+		}
+		if months > 0 {
+			start = time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
 		}
 	case rrule.WEEKLY:
 		// A later week starts on WKST: the library reads only the rest of
 		// the week its start falls in, and BYSETPOS counts the whole week.
-		if weeks := (day.Unix() - first.Unix()) / 86_400 / 7 / int64(n) * int64(n); weeks > 0 {
-			start = first.AddDate(0, 0, int(weeks)*7-(mondayFirst(first)-options.Wkst.Day()+7)%7)
+		weekStart := first.AddDate(0, 0, -(mondayFirst(first)-options.Wkst.Day()+7)%7)
+		weeks := (day.Unix() - weekStart.Unix()) / 86_400 / 7
+		if weeks%int64(n) != 0 {
+			return false
+		}
+		if weeks > 0 {
+			start = weekStart.AddDate(0, 0, int(weeks)*7)
 		}
 	case rrule.DAILY:
 		elapsed := (day.Unix() - first.Unix()) / 86_400
-		start = first.AddDate(0, 0, int(elapsed/int64(n)*int64(n)))
+		if elapsed%int64(n) != 0 {
+			return false
+		}
+		start = day
+	}
+	if len(options.Byeaster) == 0 {
+		shift := max(endOfCalendar.Year()-calendarCycle-day.Year(), 0) / calendarCycle * calendarCycle
+		start = start.AddDate(shift, 0, 0)
+		day = day.AddDate(shift, 0, 0)
 	}
 	options.Dtstart = start
-	next, err := boundedIterator(options)
+	options.Until = day
+	// Only the aligned period starting at start can contain day; advancing
+	// past the end of the calendar stops rrule-go if this period has no match.
+	remainingYears := endOfCalendar.Year() - start.Year() + 2
+	switch options.Freq {
+	case rrule.YEARLY:
+		options.Interval = remainingYears
+	case rrule.MONTHLY:
+		options.Interval = remainingYears * 12
+	case rrule.WEEKLY:
+		options.Interval = remainingYears * 53
+	case rrule.DAILY:
+		options.Interval = remainingYears * 366
+	}
+	recurrence, err := rrule.NewRRule(options)
 	if err != nil {
 		return false
 	}
+	next := recurrence.Iterator()
 	// A period holds at most 366 days, and the walk ends at the first
 	// result from day on.
 	for range 367 {
