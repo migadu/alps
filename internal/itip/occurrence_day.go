@@ -12,6 +12,38 @@ import (
 // Use the calendar's limit on the number of recurrence results inspected.
 const maxOccurrenceDayRuleSteps = 250_000
 
+// calendarCycle is how often the Gregorian calendar repeats in years: 146,097
+// days, 20,871 weeks.
+const calendarCycle = 400
+
+// endOfCalendar is the last time the rule library reaches.
+var endOfCalendar = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
+
+// boundedIterator gives the results of a rule from its DTSTART. The library
+// looks for a rule's next result up to the year 9999, however far that is,
+// so the rule is read whole calendar cycles later, between one and two
+// cycles before the year 9999, and each result moved back. A rule that has
+// no further result is given up within two cycles, and one without UNTIL
+// is not ended 292 years after its start, as the library would.
+func boundedIterator(options rrule.ROption) (func() (time.Time, bool), error) {
+	years := max(endOfCalendar.Year()-calendarCycle-options.Dtstart.Year(), 0) / calendarCycle * calendarCycle
+	options.Dtstart = options.Dtstart.AddDate(years, 0, 0)
+	if options.Until.IsZero() {
+		options.Until = endOfCalendar
+	} else {
+		options.Until = options.Until.AddDate(years, 0, 0)
+	}
+	recurrence, err := rrule.NewRRule(options)
+	if err != nil {
+		return nil, err
+	}
+	next := recurrence.Iterator()
+	return func() (time.Time, bool) {
+		at, ok := next()
+		return at.AddDate(-years, 0, 0), ok
+	}, nil
+}
+
 // seriesDays tells which days an all-day series master has: its DTSTART, an
 // RDATE, or a day its RRULE reaches. EXDATEs do not matter here: an excluded
 // day is still one the series names. It reads the master on the first
@@ -104,12 +136,18 @@ func dateRule(value string, first time.Time) *rrule.ROption {
 		return nil
 	}
 	options.Interval = max(options.Interval, 1)
+	// A rule that repeats within a day gives times, not days, and RFC 5545
+	// §3.3.10 has no clock parts on a DATE start: it says nothing about which
+	// days an all-day series has.
+	if options.Freq > rrule.DAILY {
+		return nil
+	}
 	// RFC 5545 §3.3.10 ignores clock selectors on DATE rules.
 	options.Byhour, options.Byminute, options.Bysecond = nil, nil, nil
-	if options.Freq >= rrule.DAILY {
-		// A day or shorter period has at most one candidate when there are
-		// no clock selectors. The iterator would look past the cutoff for
-		// a position that can never be reached.
+	if options.Freq == rrule.DAILY {
+		// A day has at most one candidate when there are no clock
+		// selectors. The iterator would look past the cutoff for a position
+		// that can never be reached.
 		positions := options.Bysetpos
 		if len(positions) != 0 && !slices.Contains(positions, 1) && !slices.Contains(positions, -1) {
 			return nil
@@ -132,14 +170,13 @@ func dateRule(value string, first time.Time) *rrule.ROption {
 		}
 	}
 	options.Dtstart = first
-	recurrence, err := rrule.NewRRule(*options)
+	next, err := boundedIterator(*options)
 	if err != nil {
 		return nil
 	}
-	next := recurrence.Iterator()
 	if options.Count == 0 {
-		// The library looks for a first result up to the year 9999. A rule
-		// that has none is not asked again for each day.
+		// A rule with no result within the calendar's cycles has none, and
+		// is not asked again for each day.
 		if _, ok := next(); !ok {
 			return nil
 		}
@@ -199,23 +236,15 @@ func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
 	case rrule.DAILY:
 		elapsed := (day.Unix() - first.Unix()) / 86_400
 		start = first.AddDate(0, 0, int(elapsed/int64(n)*int64(n)))
-	default:
-		// Skip dense rules whose frequency and interval place the candidate
-		// beyond the expansion budget.
-		unit := [...]int64{3600, 60, 1}[options.Freq-rrule.HOURLY]
-		steps := (day.Unix() - first.Unix()) / unit / int64(n)
-		if steps >= maxOccurrenceDayRuleSteps {
-			return false
-		}
-		start = time.Unix(first.Unix()+steps*int64(n)*unit, 0).UTC()
 	}
 	options.Dtstart = start
-	recurrence, err := rrule.NewRRule(options)
+	next, err := boundedIterator(options)
 	if err != nil {
 		return false
 	}
-	next := recurrence.Iterator()
-	for range maxOccurrenceDayRuleSteps {
+	// A period holds at most 366 days, and the walk ends at the first
+	// result from day on.
+	for range 367 {
 		at, ok := next()
 		if !ok || !at.Before(day) {
 			return ok && at.Equal(day)
