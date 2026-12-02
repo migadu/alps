@@ -210,3 +210,32 @@ func TestOccurrenceDayStaysWithinAFixedBound(t *testing.T) {
 		t.Errorf("%s: reading the day took %.0f allocations, walking the rule for two cycles %.0f", never, allocations, cycles)
 	}
 }
+
+func TestOccurrenceDayDoesNotWalkCountPastTheQueriedDay(t *testing.T) {
+	allocations := func(count string) float64 {
+		cal := allDayRuleSeries(t, "20260916", "FREQ=MONTHLY;BYDAY=1MO;COUNT="+count)
+		master := Master(cal)
+		rid := ical.NewProp(ical.PropRecurrenceID)
+		rid.Value = "20260916T110000Z"
+		return testing.AllocsPerRun(5, func() {
+			day, err := OccurrenceDay(cal, rid, master)
+			if err != nil || day.Format(time.DateOnly) != "2026-09-16" {
+				t.Fatalf("OccurrenceDay returned %v, %v; want September 16", day, err)
+			}
+		})
+	}
+	short, long := allocations("2"), allocations("600")
+	if long > 2*short {
+		t.Errorf("looking at the start used %.0f allocations with COUNT=600 and %.0f with COUNT=2", long, short)
+	}
+}
+
+func TestOccurrenceDayKeepsTheCalendarYearForEaster(t *testing.T) {
+	cal := allDayRuleSeries(t, "20250420", "FREQ=YEARLY;BYEASTER=0")
+	rid := ical.NewProp(ical.PropRecurrenceID)
+	rid.Value = "20290331T110000Z"
+	day, err := OccurrenceDay(cal, rid, Master(cal))
+	if err != nil || day.Format(time.DateOnly) != "2029-04-01" {
+		t.Fatalf("Easter occurrence ID resolved to %v, %v; want April 1, 2029", day, err)
+	}
+}
