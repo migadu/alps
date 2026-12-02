@@ -526,8 +526,18 @@ func recurrenceNamesFor(stored *ical.Calendar) recurrenceNames {
 	if master := Master(stored); master != nil {
 		if start := master.Props.Get(ical.PropDateTimeStart); start != nil {
 			if _, allDay, err := Time(stored, start); err == nil && allDay {
-				if master.Props.Get(ical.PropRecurrenceID) != nil {
-					return detachedRecurrenceNames(Items(stored))
+				if id := master.Props.Get(ical.PropRecurrenceID); id != nil {
+					items := Items(stored)
+					names := detachedRecurrenceNames(items)
+					if len(items) == 1 {
+						// A standalone copy has only this original slot. An
+						// update can use it to interpret a UTC ID that falls
+						// between two possible local midnights.
+						if day, err := names.day(stored, id); err == nil {
+							names.detachedDays[day] = true
+						}
+					}
+					return names
 				}
 				return recurrenceNames{byDay: true, master: master}
 			}
