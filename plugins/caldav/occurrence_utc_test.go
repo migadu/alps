@@ -1,9 +1,13 @@
 package alpscaldav
 
 import (
+	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emersion/go-ical"
 	"github.com/migadu/alps/internal/itip"
@@ -131,5 +135,100 @@ func TestApplyingATitleUpdateKeepsTheAnswerAndReminderOfAMovedAllDayOccurrence(t
 				t.Errorf("the renamed occurrence lost its reminder: %+v", item.Children)
 			}
 		})
+	}
+}
+
+// offsiteWithExtraDay is an all-day series on Wednesdays from September 16
+// that another app gave Tuesday the 22nd as an extra date, written as the
+// Berlin midnight in UTC. extra goes into the series, others after it.
+func offsiteWithExtraDay(extra, others string) string {
+	return "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nBEGIN:VEVENT\nUID:offsite\nDTSTAMP:20260901T000000Z\n" +
+		"DTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917\nRRULE:FREQ=WEEKLY;COUNT=3\nRDATE:20260921T220000Z\n" +
+		extra + "SUMMARY:Offsite\nEND:VEVENT\n" + others + "END:VCALENDAR\n"
+}
+
+// The extra date is listed on the 22nd, the day it names, as an exclusion or
+// a moved occurrence that names it in UTC is, and as one that names it as a
+// date is. Each removes or moves that one day.
+func TestAnAllDayExtraDateNamedInUTCKeepsItsDay(t *testing.T) {
+	moved := "BEGIN:VEVENT\nUID:offsite\nDTSTAMP:20260901T000000Z\nRECURRENCE-ID%s\n" +
+		"DTSTART;VALUE=DATE:20260924\nDTEND;VALUE=DATE:20260925\nSUMMARY:Moved\nEND:VEVENT\n"
+	series := map[string]string{"2026-09-16": "2026-09-16", "2026-09-22": "2026-09-22", "2026-09-23": "2026-09-23", "2026-09-30": "2026-09-30"}
+	without := maps.Clone(series)
+	delete(without, "2026-09-22")
+	withMove := maps.Clone(series)
+	withMove["2026-09-22"] = "2026-09-24"
+	for _, tc := range []struct {
+		name, extra, others string
+		want                map[string]string
+	}{
+		{"listed", "", "", series},
+		{"excluded in UTC", "EXDATE:20260921T220000Z\n", "", without},
+		{"excluded as a date", "EXDATE;VALUE=DATE:20260922\n", "", without},
+		{"excluded at midnight 13 hours east of UTC", "EXDATE:20260921T110000Z\n", "", without},
+		{"moved in UTC", "", fmt.Sprintf(moved, ":20260921T220000Z"), withMove},
+		{"moved as a date", "", fmt.Sprintf(moved, ";VALUE=DATE:20260922"), withMove},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.dav.returnWholeObjects = true
+			h.dav.save(testCalendar+"offsite.ics", parseICS(t, offsiteWithExtraDay(tc.extra, tc.others)))
+			r := h.do(http.MethodGet, "/calendar/events?start=2026-09-01T00:00:00Z&end=2026-10-15T00:00:00Z&instances=1", nil)
+			h.expect(r, http.StatusOK)
+			var result struct {
+				Events []struct {
+					EventData
+					Key string `json:"recurrenceId"`
+				}
+			}
+			h.decode(r, &result)
+			got := make(map[string]string)
+			for _, event := range result.Events {
+				got[event.Key] = strings.TrimSuffix(event.Start, "T00:00:00Z")
+			}
+			if len(result.Events) != len(tc.want) || !maps.Equal(got, tc.want) {
+				t.Fatalf("listed %d occurrences %v, want %v", len(result.Events), got, tc.want)
+			}
+		})
+	}
+}
+
+// A new repeat from the extra date on starts the new series that day. The
+// series it came from ends before it, and neither keeps the extra date.
+func TestChangingTheRepeatFromAnAllDayExtraDateNamedInUTC(t *testing.T) {
+	const source = testCalendar + "offsite.ics"
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	version := h.dav.save(source, parseICS(t, offsiteWithExtraDay("", "")))
+	r := h.do(http.MethodPost, "/calendar/events/"+pathParam(source)+"/edit", map[string]any{
+		"summary":       "Offsite",
+		"start":         "2026-09-22T00:00:00Z",
+		"end":           "2026-09-23T00:00:00Z",
+		"allDay":        true,
+		"calendarPath":  testCalendar,
+		"etag":          version,
+		"recurrenceId":  "2026-09-22",
+		"following":     true,
+		"replaceRepeat": true,
+		"repeatDraft":   repeatRule{Frequency: "DAILY", Interval: 1, Count: 2},
+	})
+	h.expect(r, http.StatusOK)
+	var saved Saved
+	h.decode(r, &saved)
+	from := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	for name, path := range map[string]string{"earlier": source, "new": saved.Path} {
+		cal := h.dav.get(t, path).Data
+		listed, err := occurrences(t.Context(), cal, itip.Master(cal), from, from.AddDate(0, 2, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var days []string
+		for _, occurrence := range listed {
+			days = append(days, occurrence.start.Format(time.DateOnly))
+		}
+		want := map[string][]string{"earlier": {"2026-09-16"}, "new": {"2026-09-22", "2026-09-23"}}[name]
+		if !slices.Equal(days, want) {
+			t.Errorf("the %s series lists %v, want %v: %+v", name, days, want, itip.Master(cal).Props)
+		}
 	}
 }
