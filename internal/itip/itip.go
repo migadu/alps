@@ -975,8 +975,16 @@ func OccurrenceDay(cal *ical.Calendar, prop *ical.Prop, master *ical.Component) 
 // day it adds, at midnight UTC, the way OccurrenceDay reads an EXDATE or
 // RECURRENCE-ID. Between 10:00 and 12:00 UTC, where OccurrenceDay asks which
 // of the two days the series has, the nearer midnight decides: the extra
-// date is itself one of the days the series would answer with.
+// date is itself one of the days the series would answer with. A period
+// adds the day of its start.
 func RecurrenceDateDay(cal *ical.Calendar, prop *ical.Prop) (time.Time, error) {
+	if start, _, period := strings.Cut(prop.Value, "/"); period {
+		point := *prop
+		point.Value = start
+		point.Params = cloneParams(prop.Params)
+		point.Params.Del(ical.ParamValue)
+		return recurrenceNames{}.day(cal, &point)
+	}
 	return recurrenceNames{}.day(cal, prop)
 }
 
