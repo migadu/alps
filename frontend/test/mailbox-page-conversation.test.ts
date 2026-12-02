@@ -325,8 +325,21 @@ describe('a card\'s own verbs', () => {
       expect(urls.mock.calls.at(-1)).toEqual(['*', 0, '7', undefined, 'Sent']);
     });
 
-    it('goes back to the list when nothing of the conversation is left here', async () => {
+    it('opens the row below when nothing of the conversation is left here', async () => {
       const el = await page();
+      el.messages = [open, { UID: 3, Mailbox: 'INBOX', Flags: [SEEN], Envelope: { Subject: 'Lunch' } }];
+      await el.updateComplete;
+      const went = navigations(el);
+
+      await act(el, { action: 'delete', uid: '9', mailbox: 'INBOX', done: vi.fn() });
+
+      expect(went).toEqual(['3']);
+    });
+
+    it('goes back to the list when nothing of the conversation is left here, and nothing else is listed', async () => {
+      const el = await page();
+      el.messages = [open];
+      await el.updateComplete;
 
       await act(el, { action: 'delete', uid: '9', mailbox: 'INBOX', done: vi.fn() });
 

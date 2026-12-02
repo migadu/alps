@@ -97,8 +97,9 @@ test("deleting a message takes it out of the INBOX", async ({ page }) => {
   await login(page);
 
   await moveToTrash(page, subject);
-  // The reader held that message, so it has nothing left to show.
-  await expect(page.locator("alps-message-reader").getByText("Select a message to read")).toBeVisible();
+  // The reader held that message, and no longer does: it has gone on to the
+  // next one (after-remove.spec.ts), or to nothing when none is left.
+  await expect(page.locator("alps-message-reader .reader-subject").getByText(subject)).toHaveCount(0);
 });
 
 // A deleted message has to be somewhere the user can get it back from — that is

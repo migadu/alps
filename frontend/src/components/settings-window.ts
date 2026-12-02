@@ -720,6 +720,15 @@ export class SettingsWindow extends LitElement {
           ]}>
           </alps-select>
         </alps-setting-group>
+        <alps-setting-group label="${this.i18nStore?.t('settings.reading.afterRemove')}" description="${this.i18nStore?.t('settings.reading.afterRemoveDesc')}">
+          <alps-select label="${this.i18nStore?.t('settings.reading.afterRemove')}" @change=${(e: Event) => this.handleUpdate(e, 'afterRemove')} .value=${this.settingsState.afterRemove}
+            .options=${[
+            {value: "next", label: this.i18nStore?.t('settings.reading.afterRemoveNext') || "next"},
+            {value: "previous", label: this.i18nStore?.t('settings.reading.afterRemovePrevious') || "previous"},
+            {value: "list", label: this.i18nStore?.t('settings.reading.afterRemoveList') || "list"}
+          ]}>
+          </alps-select>
+        </alps-setting-group>
         <alps-setting-group label="${this.i18nStore?.t('settings.reading.composeFormat')}">
           <alps-select label="${this.i18nStore?.t('settings.reading.composeFormat')}" @change=${(e: Event) => this.handleUpdate(e, 'composeFormat')} .value=${this.settingsState.composeFormat}
             .options=${[

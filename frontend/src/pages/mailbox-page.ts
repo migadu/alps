@@ -14,7 +14,7 @@ import { composeContext, ComposeStore } from '../store/compose-store';
 import { messageSync, type MailboxData } from '../services/message-sync';
 import { mailPush } from '../services/mail-push';
 import { messageOperations, type FlagResult, type MatchingScope, type MoveResult } from '../services/message-operations';
-import { settingsContext, SettingsStore } from '../store/settings-store';
+import { afterRemove, settingsContext, SettingsStore } from '../store/settings-store';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { FLAG_SEEN, FLAG_FLAGGED, FLAG_DRAFT } from '../utils/flags';
 import { FOLDER_INBOX, FOLDER_ARCHIVE, FOLDER_JUNK, FOLDER_TRASH, encodeMailboxPath, mailboxRoleByName, findMailboxNameByRole, acceptsDroppedMessages } from '../utils/folders';
@@ -1823,6 +1823,8 @@ export class MailboxPage extends LitElement {
 
     const trash = findMailboxNameByRole('trash', this.mailboxes, FOLDER_TRASH);
     const view = this.currentMailbox;
+    // Chosen while the rows are as the user saw them.
+    const listNext = isOpen && !detail.nextUid ? this.nextAfterRemoving([key]) : null;
     const moved = await messageOperations.moveMessages(mailbox, [uid], trash);
     if (!moved.success) {
       detail.done?.(false);
@@ -1830,7 +1832,7 @@ export class MailboxPage extends LitElement {
       return;
     }
     detail.done?.(true);
-    if (isOpen) this.leaveDeletedMessage(detail.nextUid, detail.nextMailbox);
+    if (isOpen) this.leaveDeletedMessage(detail.nextUid, detail.nextMailbox, key, view, listNext);
 
     const inTrash = moved.uidMapping?.[uid];
     const undoFn = inTrash ? async () => {
@@ -1864,15 +1866,52 @@ export class MailboxPage extends LitElement {
   }
 
   /** The open message is gone and its conversation is not: stay on what is
-   * left of it, or go back to the list when nothing is. In its own folder,
-   * which a search of every folder has to say. */
-  private leaveDeletedMessage(nextUid: string | undefined, nextMailbox?: string) {
+   * left of it, in its own folder, which a search of every folder has to say.
+   * When nothing is left, the conversation's row has gone from the list too,
+   * and the reader leaves it as the toolbar's Delete does (see
+   * {@link leaveRemovedMessage}). */
+  private leaveDeletedMessage(nextUid: string | undefined, nextMailbox: string | undefined, removed: string, view: string, listNext: string | null) {
     if (nextUid) {
       this.updateUrl(this.currentMailbox, this.currentPage, nextUid, undefined, nextMailbox ?? null);
       return;
     }
+    this.leaveRemovedMessage(removed, view, listNext);
+  }
+
+  /**
+   * Where the reader goes once the open message leaves the list along with
+   * the messages `leaving` names, as the user's After Deleting or Moving
+   * setting has it: the key of the row to open, or null for none.
+   *
+   * Asked BEFORE the write, while the rows are the ones the user saw: once it
+   * is done, the rows are about to be read again, and the open one may already
+   * be gone from them.
+   */
+  private nextAfterRemoving(leaving: string[]): string | null {
+    const choice = afterRemove(this.settingsStore?.getState().afterRemove);
+    if (choice === 'list') return null;
+    const list = this.renderRoot.querySelector<MessageList>('alps-message-list');
+    return list?.rowAfterRemoving(leaving, choice === 'previous' ? -1 : 1) ?? null;
+  }
+
+  /**
+   * The open message, `removed`, has been deleted or moved away: the reader
+   * opens `next`, chosen by {@link nextAfterRemoving} before the write, and
+   * the list's cursor follows it there, or closes when there is none.
+   *
+   * Only while the reader still shows the message that left, in the view it
+   * was listed in. A message opened, or a folder changed to, while the write
+   * ran is the user's newer choice, and stays on screen.
+   */
+  private leaveRemovedMessage(removed: string, view: string, next: string | null) {
+    const stillOpen = !!this.selectedMessage && this.keyOf(this.selectedMessage) === removed;
+    if (!stillOpen || this.currentMailbox !== view) return;
+    if (next) {
+      this.openKeyInUrl(view, this.currentPage, next);
+      return;
+    }
     this.selectedMessage = null;
-    this.updateUrl(this.currentMailbox, this.currentPage, null);
+    this.updateUrl(view, this.currentPage, null);
   }
 
   /**
@@ -2063,6 +2102,12 @@ export class MailboxPage extends LitElement {
     if (this.selectAllMatching) return this.fileWholeFolder(to, say);
     const view = this.currentMailbox;
     const open = this.selectedMessage ? this.keyOf(this.selectedMessage) : undefined;
+    // The open message alone, or its conversation, leaving: the reader goes on
+    // to another row. Not when checked rows are filed, or when the open
+    // message is already in `to` and stays where it is.
+    const next = !isBulk && open !== undefined && keys.includes(open) && parseMessageKey(open).mailbox !== to
+      ? this.nextAfterRemoving(keys.filter(key => parseMessageKey(key).mailbox !== to))
+      : null;
     // Checked rows leave now, not when the server has finished with them — see
     // {@link takeRowsOut}. Only the ones that are actually going: a message
     // already in `to` is left where it is, and so is its row. The single-message
@@ -2081,8 +2126,12 @@ export class MailboxPage extends LitElement {
       const filed = this.writtenKeys(done);
       if (filed.length > 0) {
         if (isBulk) this.selectedKeys = new Set([...this.selectedKeys].filter(key => !filed.includes(key)));
-        this.selectedMessage = null;
-        this.updateUrl(this.currentMailbox, this.currentPage, null);
+        if (open !== undefined && filed.includes(open)) {
+          this.leaveRemovedMessage(open, view, next);
+        } else {
+          this.selectedMessage = null;
+          this.updateUrl(this.currentMailbox, this.currentPage, null);
+        }
 
         const moved = done
           .filter(({ mailbox }) => mailbox !== to)
@@ -2215,6 +2264,8 @@ export class MailboxPage extends LitElement {
   private async fileDropped(keys: string[], to: string) {
     const view = this.currentMailbox;
     const open = this.selectedMessage ? this.keyOf(this.selectedMessage) : undefined;
+    // Chosen before the rows leave, below.
+    const next = open !== undefined && keys.includes(open) ? this.nextAfterRemoving(keys) : null;
     // The rows leave with the gesture, as checked ones do: see takeRowsOut.
     const putBack = this.takeRowsOut(keys);
     // One re-read for the gesture, as in fileAway.
@@ -2227,10 +2278,7 @@ export class MailboxPage extends LitElement {
       const filed = this.writtenKeys(done);
       if (filed.length > 0) {
         const wasOpen = open !== undefined && filed.includes(open);
-        if (wasOpen) {
-          this.selectedMessage = null;
-          this.updateUrl(this.currentMailbox, this.currentPage, null);
-        }
+        if (wasOpen) this.leaveRemovedMessage(open, view, next);
         const moved = done.map(({ mailbox, result }) => ({ from: mailbox, mapping: result.uidMapping }));
         const undoFn = this.undoMoves(moved, to, view, wasOpen ? open : undefined, false);
         this.showGlobalToast(this.movedMessage(filed.length > 1, filed.length, to), undoFn ? this.i18nStore?.t('mailboxPage.undo') : '', undoFn, UNDO_TOAST_TIMEOUT_MS);
@@ -2458,6 +2506,14 @@ export class MailboxPage extends LitElement {
       // One re-read for the whole Delete: the folders where it is for good, and
       // those where it is a move to Trash (see messageSync.afterWrites).
       await messageSync.afterWrites(async () => {
+        const view = this.currentMailbox;
+        const open = this.selectedMessage ? this.keyOf(this.selectedMessage) : undefined;
+        // Where the reader goes if the open message is among those leaving,
+        // chosen while the rows are as the user saw them. A card's Delete
+        // needs it only when nothing of the conversation stays.
+        const leavesOpen = !isBulk && open !== undefined && doomed.includes(open)
+          && (!named || (named.isOpen && !named.nextUid));
+        const next = leavesOpen ? this.nextAfterRemoving([...doomed, ...toTrash]) : null;
         // Checked rows leave with the gesture. Not a card's Delete, which is
         // about one message inside a conversation the reader is showing and has
         // its own way of leaving it (`leaveDeletedMessage`).
@@ -2470,11 +2526,15 @@ export class MailboxPage extends LitElement {
         if (deleted.length > 0) {
           if (named) {
             // A card's Delete: the rest of the conversation stays on screen.
-            if (named.isOpen) this.leaveDeletedMessage(named.nextUid, named.nextMailbox);
+            if (named.isOpen) this.leaveDeletedMessage(named.nextUid, named.nextMailbox, doomed[0], view, next);
           } else {
             if (isBulk) this.selectedKeys = new Set([...this.selectedKeys].filter(key => !deleted.includes(key)));
-            this.selectedMessage = null;
-            this.updateUrl(this.currentMailbox, this.currentPage, null);
+            if (open !== undefined && deleted.includes(open)) {
+              this.leaveRemovedMessage(open, view, next);
+            } else {
+              this.selectedMessage = null;
+              this.updateUrl(this.currentMailbox, this.currentPage, null);
+            }
           }
 
           let toastMessage = '';

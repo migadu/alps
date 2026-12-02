@@ -1530,6 +1530,27 @@ export class MessageList extends LitElement {
     this.moveCursor(direction);
   }
 
+  /**
+   * The message to open once the open one leaves along with every message
+   * `leaving` names: the nearest row on the side `direction` gives (1 below,
+   * -1 above) that stays, or failing that the nearest on the other side. Rows
+   * as the user sees them, an expanded thread's messages among them. Null
+   * when the open message is not on this page, or nothing on it stays.
+   */
+  rowAfterRemoving(leaving: Iterable<string>, direction: 1 | -1): string | null {
+    const visible = this.visibleMessages;
+    const from = visible.findIndex(m => this.isOpen(m));
+    if (from === -1) return null;
+    const gone = new Set(leaving);
+    for (const step of [direction, -direction]) {
+      for (let i = from + step; i >= 0 && i < visible.length; i += step) {
+        const key = this.keyOf(visible[i]);
+        if (!gone.has(key)) return key;
+      }
+    }
+    return null;
+  }
+
   /** The keyboard cursor's operand, with the same thread scope as its checkbox. */
   get focusedRowKeys(): string[] {
     const message = this.visibleMessages[this.focusedIndex];

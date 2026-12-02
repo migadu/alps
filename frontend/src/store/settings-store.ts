@@ -45,6 +45,17 @@ export function calendarDefaultView(value: unknown): CalendarView {
   return CALENDAR_VIEW_CHOICES.find(view => view === value) ?? 'month';
 }
 
+/**
+ * What the reader shows once the open message is deleted or moved away: the
+ * row below it in the list, the row above it, or nothing, which is the list.
+ */
+export const AFTER_REMOVE_CHOICES = ['next', 'previous', 'list'] as const;
+export type AfterRemove = typeof AFTER_REMOVE_CHOICES[number];
+
+export function afterRemove(value: unknown): AfterRemove {
+  return AFTER_REMOVE_CHOICES.find(choice => choice === value) ?? 'next';
+}
+
 export interface SettingsState {
   themeMode: ThemeMode;
   colorFamily: string;
@@ -71,6 +82,7 @@ export interface SettingsState {
   showRemoteContent: 'always' | 'ask';
   composeFormat: 'html' | 'text';
   undoTimeout: number;
+  afterRemove: AfterRemove;
 
   /** A language code, or `auto` for the browser's (see resolveLanguage). */
   language: string;
@@ -144,6 +156,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   showRemoteContent: 'ask',
   composeFormat: 'html',
   undoTimeout: 0,
+  afterRemove: 'next',
 
   // The browser's, until the user chooses: alps in the browser's language,
   // times on its clock and dates in its order.
@@ -205,6 +218,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   showRemoteContent: { name: 'show_remote_content', value: s => s.showRemoteContent },
   composeFormat: { name: 'compose_format', value: s => s.composeFormat },
   undoTimeout: { name: 'undo_timeout', value: s => Number(s.undoTimeout) || 0 },
+  afterRemove: { name: 'after_remove', value: s => afterRemove(s.afterRemove) },
   language: { name: 'language', value: s => s.language },
   hourFormat: { name: 'hour_format', value: s => s.hourFormat },
   dateFormat: { name: 'date_format', value: s => s.dateFormat },
@@ -788,6 +802,7 @@ export class SettingsStore extends EventTarget {
           if (s.show_remote_content !== undefined && s.show_remote_content !== "") updates.showRemoteContent = s.show_remote_content;
           if (s.compose_format !== undefined && s.compose_format !== "") updates.composeFormat = s.compose_format;
           if (s.undo_timeout !== undefined) updates.undoTimeout = s.undo_timeout;
+          updates.afterRemove = afterRemove(s.after_remove);
           if (s.language !== undefined && s.language !== "") updates.language = s.language;
           if (s.hour_format !== undefined && s.hour_format !== "") updates.hourFormat = s.hour_format;
           if (s.date_format !== undefined && s.date_format !== "") updates.dateFormat = s.date_format;
