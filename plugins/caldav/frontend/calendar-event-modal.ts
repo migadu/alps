@@ -83,6 +83,7 @@ export class CalendarEventModal extends LitElement {
     /** The zone shown by the fields and the exact instants they were drawn from. */
     private fieldZone = browserCalendarZone;
     private drawn?: { fields: EventTimes & { allDay: boolean }; times: EventTimes };
+    private hasTimedFields = false;
     @property({ type: Boolean }) editingSeries = false;
     @property({ type: Boolean }) editingOccurrence = false;
     @property({ type: Boolean }) editingFollowing = false;
@@ -278,10 +279,10 @@ export class CalendarEventModal extends LitElement {
 
         // An all-day event's dates are the same in every zone, and so is the
         // 00:00 kept behind them for when it is made timed: the zone follows
-        // with nothing to redraw. Times drawn from a timed event's instants
-        // are drawn again in the new zone once it is timed again.
+        // with nothing to redraw. If the editor has shown timed fields, keep
+        // their zone until it can redraw their instants in the new zone.
         if (this.isAllDay) {
-            if (this.drawn?.fields.allDay !== false) this.fieldZone = this.displayZone;
+            if (!this.hasTimedFields) this.fieldZone = this.displayZone;
             return;
         }
 
@@ -392,6 +393,7 @@ export class CalendarEventModal extends LitElement {
             const shown = this.proposedTimes
                 ?? (timed ? { start: instant(this.event!.start), end: instant(this.event!.end) } : undefined);
             this.drawn = shown && { fields: this.timeFields(), times: shown };
+            this.hasTimedFields = !this.isAllDay;
         } else if (this.open && !this.event && (changedProperties.has('calendars') || changedProperties.has('defaultEventCalendar'))) {
             if (!this.calendarChosen || !this.canSaveToCalendar) {
                 this.calendarChosen = false;
@@ -552,6 +554,7 @@ export class CalendarEventModal extends LitElement {
      */
     private setStart(change: { startDate?: string; startTime?: string; isAllDay?: boolean }) {
         Object.assign(this, change);
+        if (change.isAllDay === false) this.hasTimedFields = true;
         if (this.startDate && this.endDate < this.startDate) this.endDate = this.startDate;
         if (!this.isAllDay && this.startDate && this.endDate === this.startDate
             && this.startTime && this.endTime && this.endTime < this.startTime) {
