@@ -938,8 +938,12 @@ func recurrenceName(cal *ical.Calendar, comp *ical.Component, byDay bool, master
 // a day of the all-day series master, as that day at midnight UTC. A date,
 // a floating or zoned time, and exact UTC midnight keep their own date.
 // Other UTC times can represent midnight in the app's zone (the Berlin 23rd
-// is 20260922T220000Z). Prefer the day the series has, or the nearer midnight
-// when it has both the UTC date and the next day, or neither.
+// is 20260922T220000Z). Local midnight west of UTC, down to -12:00, falls on
+// the same UTC date by 12:00, and east of UTC, up to +14:00, on the UTC
+// evening before from 10:00, so a time before 10:00 names its UTC date and
+// one after 12:00 the next day. Between the two, either is possible: prefer
+// the day the series has, or the nearer midnight when it has both or
+// neither.
 func OccurrenceDay(cal *ical.Calendar, prop *ical.Prop, master *ical.Component) (time.Time, error) {
 	t, _, err := Time(cal, prop)
 	if err != nil {
@@ -950,6 +954,12 @@ func OccurrenceDay(cal *ical.Calendar, prop *ical.Prop, master *ical.Component) 
 		return day, nil
 	}
 	next := day.AddDate(0, 0, 1)
+	switch clock := t.Sub(day); {
+	case clock < 10*time.Hour:
+		return day, nil
+	case clock > 12*time.Hour:
+		return next, nil
+	}
 	if has, hasNext := seriesHasDay(master, day), seriesHasDay(master, next); has != hasNext {
 		if hasNext {
 			return next, nil
