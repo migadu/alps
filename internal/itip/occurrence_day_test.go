@@ -239,3 +239,22 @@ func TestOccurrenceDayKeepsTheCalendarYearForEaster(t *testing.T) {
 		t.Fatalf("Easter occurrence ID resolved to %v, %v; want April 1, 2029", day, err)
 	}
 }
+
+func TestOccurrenceDayKeepsLongRuleIntervals(t *testing.T) {
+	for _, tc := range []struct {
+		name, start, rule, id, want string
+	}{
+		{"count with a later deadline", "20000101", "FREQ=YEARLY;INTERVAL=800;COUNT=2;UNTIL=30000101", "27991231T110000Z", "2800-01-01"},
+		{"first matching period far from start", "20000916", "FREQ=YEARLY;INTERVAL=800;BYMONTH=4;BYMONTHDAY=1", "28000331T110000Z", "2800-04-01"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cal := allDayRuleSeries(t, tc.start, tc.rule)
+			rid := ical.NewProp(ical.PropRecurrenceID)
+			rid.Value = tc.id
+			day, err := OccurrenceDay(cal, rid, Master(cal))
+			if err != nil || day.Format(time.DateOnly) != tc.want {
+				t.Fatalf("OccurrenceDay returned %v, %v; want %s", day, err, tc.want)
+			}
+		})
+	}
+}
