@@ -125,6 +125,8 @@ Each key has its default whether or not the others are set: an omitted `output` 
 | `level` | String | `"info"`, or `"debug"` when `[server] debug = true` | Minimum log severity: `"debug"`, `"info"`, `"warn"` (or `"warning"`), or `"error"`, in any case. An unknown value means info. |
 | `access` | Boolean | `true` | Logs one `request` line per HTTP request at `info`: method, path (without the query string), status, bytes, `duration_ms`, client `ip` and, once signed in, `user` and `session`. |
 
+Once an HTTP response has started, ALPS keeps its status and body as sent. It logs a client disconnect during that response at debug level and other handler errors at error level.
+
 What is logged about users, whatever `access` says:
 
 | Message | Level | Fields |

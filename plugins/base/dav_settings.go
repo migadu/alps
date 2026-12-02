@@ -43,7 +43,7 @@ func handleDAVSettings(ctx *alps.Context) error {
 	switch ctx.Request.Method {
 	case http.MethodPut:
 		var input alps.DAVConnectionInput
-		decoder := json.NewDecoder(http.MaxBytesReader(ctx.Response, ctx.Request.Body, 16<<10))
+		decoder := json.NewDecoder(ctx.MaxBytesReader(16 << 10))
 		if decodeErr := decoder.Decode(&input); decodeErr != nil {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "dav_invalid_server"})
 		}

@@ -2,8 +2,11 @@ package alps
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
+
+	"github.com/migadu/alps/internal/connerr"
 )
 
 // accessRecord collects who made a request, for the line logged once it has
@@ -40,10 +43,10 @@ type accessWriter struct {
 }
 
 func (w *accessWriter) WriteHeader(code int) {
-	if w.status == 0 && code >= 200 {
+	w.ResponseWriter.WriteHeader(code)
+	if w.status == 0 && finalResponseStatus(code) {
 		w.status = code
 	}
-	w.ResponseWriter.WriteHeader(code)
 }
 
 func (w *accessWriter) Write(b []byte) (int, error) {
@@ -58,6 +61,54 @@ func (w *accessWriter) Write(b []byte) (int, error) {
 // Unwrap lets http.ResponseController reach the connection's own writer, to
 // flush or to set a deadline.
 func (w *accessWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+// committedWriter tracks when a final response starts and whether a write
+// to the client reported that its connection had closed.
+type committedWriter struct {
+	http.ResponseWriter
+	committed    bool
+	disconnected bool
+}
+
+// 101 switches protocols and ends the HTTP response. Other 1xx codes leave
+// room for the final status.
+func finalResponseStatus(code int) bool {
+	return code == http.StatusSwitchingProtocols || code >= 200
+}
+
+func (w *committedWriter) WriteHeader(code int) {
+	// The underlying writer may reject an invalid status before committing.
+	w.ResponseWriter.WriteHeader(code)
+	if finalResponseStatus(code) {
+		w.committed = true
+	}
+}
+
+func (w *committedWriter) Write(b []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(b)
+	w.committed = true
+	if err != nil && connerr.IsDropped(err) {
+		w.disconnected = true
+	}
+	return n, err
+}
+
+func (w *committedWriter) FlushError() error {
+	err := http.NewResponseController(w.ResponseWriter).Flush()
+	// A supported flush sends the headers first, even if the write fails.
+	if !errors.Is(err, http.ErrNotSupported) {
+		w.committed = true
+		if err != nil && connerr.IsDropped(err) {
+			w.disconnected = true
+		}
+	}
+	return err
+}
+
+// Unwrap lets http.ResponseController reach the connection's own writer.
+func (w *committedWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 

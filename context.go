@@ -1,6 +1,7 @@
 package alps
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -39,6 +40,22 @@ func NewContext(w http.ResponseWriter, r *http.Request, server *Server) *Context
 		store:      make(map[string]interface{}),
 		access:     accessRecordFrom(r),
 	}
+}
+
+// Committed reports whether the answer to this request has begun, so that
+// nothing more can be said about how it went.
+func (c *Context) Committed() bool {
+	w, ok := c.Response.(*committedWriter)
+	return ok && w.committed
+}
+
+// clientGone reports whether a client write found a closed connection or
+// net/http canceled the request.
+func (c *Context) clientGone() bool {
+	if w, ok := c.Response.(*committedWriter); ok && w.disconnected {
+		return true
+	}
+	return errors.Is(c.Request.Context().Err(), context.Canceled)
 }
 
 // ClientIP is the address the request came from: the peer's, or behind a
@@ -127,6 +144,20 @@ func ErrBodyTooLarge(err error) bool {
 	return errors.As(err, &maxErr)
 }
 
+// MaxBytesReader limits the current request body and lets net/http close the
+// connection when it reads past the limit.
+func (c *Context) MaxBytesReader(limit int64) io.ReadCloser {
+	w := c.Response
+	// net/http checks its own writer directly for this notification.
+	for {
+		inner, ok := w.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			return http.MaxBytesReader(w, c.Request.Body, limit)
+		}
+		w = inner.Unwrap()
+	}
+}
+
 // BindJSON parses the request body as JSON into the provided interface, reading
 // at most MaxJSONBodyBytes.
 //
@@ -146,7 +177,7 @@ func (c *Context) BindJSON(v interface{}) error {
 // reason to accept more or less than the default.
 func (c *Context) BindJSONLimit(v interface{}, limit int64) error {
 	defer c.Request.Body.Close()
-	c.Request.Body = http.MaxBytesReader(c.Response, c.Request.Body, limit)
+	c.Request.Body = c.MaxBytesReader(limit)
 	return json.NewDecoder(c.Request.Body).Decode(v)
 }
 

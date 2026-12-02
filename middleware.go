@@ -330,14 +330,17 @@ func (r *Router) wrapHandler(h HandlerFunc) http.HandlerFunc {
 	}
 
 	return func(w http.ResponseWriter, req *http.Request) {
+		cw := &committedWriter{ResponseWriter: w}
 		defer func() {
 			if rec := recover(); rec != nil {
 				r.server.logger.Errorf("PANIC in handler for %s: %v", req.URL.Path, rec)
-				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				if !cw.committed {
+					http.Error(cw, "Internal Server Error", http.StatusInternalServerError)
+				}
 			}
 		}()
 
-		ctx := NewContext(w, req, r.server)
+		ctx := NewContext(cw, req, r.server)
 		r.server.logger.Debugf("wrapHandler: handling %s", req.URL.Path)
 
 		// Apply preware
