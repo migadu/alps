@@ -309,6 +309,60 @@ func TestApplyingUpdatesOfAStandaloneAllDayOccurrenceInEitherForm(t *testing.T) 
 	}
 }
 
+// The attendee was invited to the 23rd alone, and the copy names that day as
+// the organizer's app first did: as a date, with a time at Berlin midnight,
+// in Berlin or in UTC, or at UTC midnight. The next update can name the day
+// in any of these forms. It is the same all-day occurrence, as it is for a
+// cancellation, so the update applies and keeps Ada's answer. The copy then
+// names the day as the update does, unless it named it as a date.
+func TestApplyingUpdatesOfAStandaloneAllDayOccurrenceStoredInAnyForm(t *testing.T) {
+	type form struct{ name, id, value, valueType, tzid string }
+	date := form{"a date", ";VALUE=DATE:20260923", "20260923", string(ical.ValueDate), ""}
+	forms := []form{
+		date,
+		{"a Berlin time", ";TZID=Europe/Berlin:20260923T000000", "20260923T000000", "", "Europe/Berlin"},
+		{"a UTC time", ":20260922T220000Z", "20260922T220000Z", "", ""},
+		{"UTC midnight", ":20260923T000000Z", "20260923T000000Z", "", ""},
+	}
+	for _, stored := range forms {
+		for _, sent := range forms {
+			if sent == stored {
+				continue
+			}
+			t.Run("stored as "+stored.name+", sent as "+sent.name, func(t *testing.T) {
+				h := newHarness(t)
+				h.dav.returnWholeObjects = true
+				path := testCalendar + "offsite-23rd.ics"
+				h.dav.save(path, parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+
+					offsiteDay(1, stored.id, "Offsite", "ACCEPTED")+"END:VCALENDAR\n"))
+				const summary = "Offsite in room 4"
+				uid := h.deliver("grace@example.org", summary,
+					"BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nMETHOD:REQUEST\n"+
+						offsiteDay(2, sent.id, summary, "NEEDS-ACTION")+"END:VCALENDAR\n")
+				if view := h.invitation(uid); view.State != invUpdate || !view.AutoApply {
+					t.Fatalf("an update of the stored 23rd reads as %q (applied on opening: %v), want an update", view.State, view.AutoApply)
+				}
+				h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+				items := h.dav.get(t, path).Data.Events()
+				if len(items) != 1 || valueIn(items[0].Component, ical.PropSummary) != summary {
+					t.Fatalf("the update stored %+v", items)
+				}
+				want := sent
+				if stored == date {
+					want = date
+				}
+				if id := items[0].Props.Get(ical.PropRecurrenceID); id.Value != want.value ||
+					id.Params.Get(ical.ParamValue) != want.valueType || id.Params.Get(ical.ParamTimezoneID) != want.tzid {
+					t.Errorf("the updated 23rd is stored under %+v, want %s", id, want.name)
+				}
+				if itip.PartyOf(itip.Attendee(items[0].Component, "ada@example.com")).Status != itip.Accepted {
+					t.Fatal("the update dropped Ada's answer")
+				}
+			})
+		}
+	}
+}
+
 // The attendee answered the 23rd on its own, tentatively, and set a reminder
 // for it. The organizer then changes the series from the 23rd on. That
 // change answers for the 23rd and every later day, so it takes the series'
@@ -520,4 +574,44 @@ END:VCALENDAR
 		"2026-09-16 2026-09-16T00:00:00Z Retreat",
 		"2026-09-15 2026-09-19T00:00:00Z Later retreat",
 	)
+}
+
+func TestStandaloneAllDayUpdateInUTCKeepsItsAnswerAndAlarm(t *testing.T) {
+	const header = "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"
+	const alarm = "BEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:Reminder\nTRIGGER:-PT15M\nEND:VALARM\n"
+	onSeptember30 := strings.NewReplacer("20260923", "20260930", "20260924", "20261001")
+	stored := onSeptember30.Replace(offsiteDay(1, ";TZID=Europe/Berlin:20260923T000000", "Offsite", itip.Accepted))
+	stored = strings.Replace(stored, "END:VEVENT", alarm+"END:VEVENT", 1)
+	// The same day, named in UTC by a client in Auckland during summer time.
+	update := onSeptember30.Replace(offsiteDay(2, ":20260929T110000Z", "Offsite in room 4", itip.NeedsAction))
+
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "offsite.ics"
+	h.dav.save(path, parseICS(t, header+stored+"END:VCALENDAR\n"))
+	uid := h.deliver("grace@example.org", "Offsite in room 4", header+"METHOD:REQUEST\n"+update+"END:VCALENDAR\n")
+	if view := h.invitation(uid); view.State != invUpdate || !view.AutoApply {
+		t.Fatalf("same-day update reads as %q, auto-apply %v", view.State, view.AutoApply)
+	}
+	h.expect(h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+	item := itip.Master(h.dav.get(t, path).Data)
+	if status := itip.PartyOf(itip.Attendee(item, "ada@example.com")).Status; status != itip.Accepted || len(item.Children) != 1 {
+		t.Fatalf("the update lost the attendee's answer or alarm: status %s, alarms %d", status, len(item.Children))
+	}
+	if id := item.Props.Get(ical.PropRecurrenceID); id.Value != "20260930" || id.Params.Get(ical.ParamValue) != string(ical.ValueDate) {
+		t.Errorf("the confirmed original date was stored as %+v", id)
+	}
+
+	const finalSummary = "Offsite in room 7"
+	next := onSeptember30.Replace(offsiteDay(3, ";VALUE=DATE:20260923", finalSummary, itip.NeedsAction))
+	uid = h.deliver("grace@example.org", finalSummary, header+"METHOD:REQUEST\n"+next+"END:VCALENDAR\n")
+	if view := h.invitation(uid); view.State != invUpdate || !view.AutoApply {
+		t.Fatalf("the next date-named update reads as %q, auto-apply %v", view.State, view.AutoApply)
+	}
+	h.expect(h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+	item = itip.Master(h.dav.get(t, path).Data)
+	if valueIn(item, ical.PropSummary) != finalSummary ||
+		itip.PartyOf(itip.Attendee(item, "ada@example.com")).Status != itip.Accepted || len(item.Children) != 1 {
+		t.Fatalf("the second update did not keep the occurrence, answer, and alarm: %+v", item)
+	}
 }

@@ -46,18 +46,27 @@ func (inv *invitation) matchOccurrenceRequest(ctx context.Context) bool {
 	// A previously filed standalone invitation can keep using the existing
 	// update path if both messages name the same single slot.
 	if existing := inv.copyItem.Props.Get(ical.PropRecurrenceID); existing != nil {
-		at, allDay, err := itip.Time(cal, existing)
-		if allDay && !date && err == nil {
+		if scope != "" || existing.Params.Get(ical.ParamRange) != "" || len(itip.Items(cal)) != 1 {
+			return false
+		}
+		if eventIsAllDay(&ical.Event{Component: inv.copyItem}) {
+			// An all-day occurrence is a day, whichever form names it: the
+			// copy can hold the form the organizer's app first wrote, a time
+			// at its midnight, and the update another. Its DTSTART says it is
+			// all-day, as it does for itip.Update and itip.ApplyCancel.
+			day, err := itip.OccurrenceDay(cal, existing, inv.copyItem)
+			if err != nil {
+				return false
+			}
 			// The copy holds only this occurrence, so its day is the one the
 			// series is known to have.
 			occurrence := ical.NewComponent(ical.CompEvent)
-			occurrence.Props.SetDate(ical.PropDateTimeStart, at)
-			if day, dayErr := itip.OccurrenceDay(inv.msg.cal, incoming, occurrence); dayErr == nil {
-				slot, date = day, true
-			}
+			occurrence.Props.SetDate(ical.PropDateTimeStart, day)
+			named, err := itip.OccurrenceDay(inv.msg.cal, incoming, occurrence)
+			return err == nil && named.Equal(day)
 		}
-		return scope == "" && existing.Params.Get(ical.ParamRange) == "" && len(itip.Items(cal)) == 1 &&
-			err == nil && date == allDay && (allDay || floatingTime(incoming) == floatingTime(existing)) && at.Equal(slot)
+		at, allDay, err := itip.Time(cal, existing)
+		return err == nil && date == allDay && (allDay || floatingTime(incoming) == floatingTime(existing)) && at.Equal(slot)
 	}
 
 	master := occurrenceSeries(cal)
