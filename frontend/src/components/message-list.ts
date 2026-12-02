@@ -775,8 +775,13 @@ export class MessageList extends LitElement {
   `];
 
   private get visibleMessages(): any[] {
+    return this.visibleIn(this.messages);
+  }
+
+  /** The rows `messages` shows, an expanded thread's messages under its row. */
+  private visibleIn(messages: any[] | undefined): any[] {
     const list: any[] = [];
-    for (const msg of this.messages || []) {
+    for (const msg of messages || []) {
       list.push(msg);
       if (msg.SubMessages && msg.SubMessages.length > 0 && this.isThreadExpanded(String(msg.UID))) {
         list.push(...msg.SubMessages);
@@ -1309,6 +1314,21 @@ export class MessageList extends LitElement {
       this._shouldScrollToTop = true;
       // Another listing altogether, already shown from its top.
       this._uidsBeforeCheck = null;
+    }
+
+    // The cursor stays on its row as rows come and go around it: new mail
+    // arriving above it, or a row filed away above it, which leaves the open
+    // message one row higher once the listing is read again. It was an index,
+    // and stayed put while its row moved, so the next arrow key started from
+    // another message. Where its own row has gone, the row that takes its
+    // place is under it, as before.
+    if (changedProperties.has('messages') && this.focusedIndex >= 0) {
+      const was = this.visibleIn(changedProperties.get('messages'))[this.focusedIndex];
+      if (was) {
+        const key = this.keyOf(was);
+        const idx = this.visibleMessages.findIndex(m => this.keyOf(m) === key);
+        if (idx !== -1) this.focusedIndex = idx;
+      }
     }
 
     // The check's answer. The sync ends whether it succeeded or not, and on
