@@ -4605,6 +4605,10 @@ type Settings struct {
 	ShowRemoteContent string `json:"show_remote_content,omitempty"`
 	ComposeFormat     string `json:"compose_format,omitempty"`
 	UndoTimeout       int    `json:"undo_timeout,omitempty"`
+	// AfterRemove is what the reader shows once the open message is deleted
+	// or moved away: "next" (the row below it), "previous" (the row above it)
+	// or "list" (nothing). Empty is "next".
+	AfterRemove string `json:"after_remove,omitempty"`
 
 	// Localization
 	Language   string `json:"language,omitempty"`
@@ -4789,6 +4793,9 @@ func (s *Settings) check() error {
 	if s.WeekStart != nil && *s.WeekStart != 0 && *s.WeekStart != 1 {
 		return fmt.Errorf("week_start must be 0 or 1")
 	}
+	if !validAfterRemove(s.AfterRemove) {
+		return fmt.Errorf("after_remove must be 'next', 'previous' or 'list'")
+	}
 	if err := checkUnsubscribedFolders(s.UI.UnsubscribedFolders); err != nil {
 		return err
 	}
@@ -4799,6 +4806,16 @@ func (s *Settings) check() error {
 		return err
 	}
 	return nil
+}
+
+// validAfterRemove reports whether value is one of the after_remove choices,
+// or empty for the default.
+func validAfterRemove(value string) bool {
+	switch value {
+	case "", "next", "previous", "list":
+		return true
+	}
+	return false
 }
 
 // checkUnsubscribedFolders holds the list to its caps, and to one entry per
@@ -4946,6 +4963,7 @@ func handleSettings(ctx *alps.Context) error {
 				ShowRemoteContent *string `json:"show_remote_content"`
 				ComposeFormat     *string `json:"compose_format"`
 				UndoTimeout       *int    `json:"undo_timeout"`
+				AfterRemove       *string `json:"after_remove"`
 
 				Language            *string `json:"language"`
 				HourFormat          *string `json:"hour_format"`
@@ -5072,6 +5090,12 @@ func handleSettings(ctx *alps.Context) error {
 			}
 			if req.UndoTimeout != nil {
 				settings.UndoTimeout = *req.UndoTimeout
+			}
+			if req.AfterRemove != nil {
+				if !validAfterRemove(*req.AfterRemove) {
+					return alps.NewHTTPError(http.StatusBadRequest, "invalid after_remove: must be 'next', 'previous' or 'list'")
+				}
+				settings.AfterRemove = *req.AfterRemove
 			}
 			if req.Language != nil {
 				settings.Language = *req.Language

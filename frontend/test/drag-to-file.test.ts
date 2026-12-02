@@ -475,8 +475,18 @@ describe('the page, given a drop', () => {
     expect(el.selectedMessage?.UID).toBe('1');
   });
 
-  it('closes the open message when it is the one dragged away', async () => {
+  it('opens the row below when the open message is the one dragged away', async () => {
     const el = await inbox();
+    el.selectedMessage = row('1');
+    await el.updateComplete;
+    await drop(el, { folder: 'Work', keys: [messageKey('INBOX', '1')] });
+    await waitFor(() => el.selectedMessage?.UID === '2', 'the next message');
+    expect(new URLSearchParams(location.hash.split('?')[1]).get('uid')).toBe('2');
+  });
+
+  it('closes the open message dragged away when the setting returns to the list', async () => {
+    const el = await inbox();
+    el.settingsStore.getState().afterRemove = 'list';
     el.selectedMessage = row('1');
     await el.updateComplete;
     await drop(el, { folder: 'Work', keys: [messageKey('INBOX', '1')] });

@@ -282,7 +282,11 @@ describe('mail action shortcuts', () => {
     press(reader, 'z');
     await waitFor(() => !page.shortcutProcessing);
     expect(moves).toHaveBeenCalledExactlyOnceWith('INBOX', ['9', '4'], 'Archive');
-    expect(page.selectedMessage).toBeNull();
+    // The reader goes on to the row below the conversation, and the list's
+    // cursor with it.
+    await waitFor(() => page.selectedMessage?.UID === '8', 'the next message');
+    await list.updateComplete;
+    expect(focused(list)).toEqual(['message 8']);
   });
 
   it('leaves typing, modifiers, IME, repeats, disabled shortcuts and stale rows alone', async () => {

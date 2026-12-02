@@ -344,6 +344,39 @@ func TestHTTP_SettingsPersistCalendarDefaultView(t *testing.T) {
 	}
 }
 
+func TestHTTP_SettingsPersistAfterRemove(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+
+	saved := func() string {
+		t.Helper()
+		var got struct {
+			Settings struct {
+				AfterRemove string `json:"after_remove"`
+			}
+		}
+		r := s.do(http.MethodGet, "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		return got.Settings.AfterRemove
+	}
+	if got := saved(); got != "" {
+		t.Fatalf("after_remove before any write %q, want empty for the default", got)
+	}
+	for _, choice := range []string{"previous", "list", "next"} {
+		s.expect(s.do(http.MethodPut, "/settings", map[string]any{"after_remove": choice}), http.StatusOK)
+		if got := saved(); got != choice {
+			t.Fatalf("saved after_remove %q, want %q", got, choice)
+		}
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"after_remove": "list"}), http.StatusOK)
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"signature": "Ada"}), http.StatusOK)
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"after_remove": "close"}), http.StatusBadRequest)
+	if got := saved(); got != "list" {
+		t.Fatalf("after_remove after other writes %q, want list", got)
+	}
+}
+
 func TestHTTP_SettingsKeepAndClearTheDefaultEventCalendar(t *testing.T) {
 	s := newTestServer(t)
 	s.login()

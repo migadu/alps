@@ -775,10 +775,15 @@ export class MessageList extends LitElement {
   `];
 
   private get visibleMessages(): any[] {
+    return this.visibleIn(this.messages);
+  }
+
+  /** The rows `messages` shows, an expanded thread's messages under its row. */
+  private visibleIn(messages: any[] | undefined, expanded = this.expandedThreads): any[] {
     const list: any[] = [];
-    for (const msg of this.messages || []) {
+    for (const msg of messages || []) {
       list.push(msg);
-      if (msg.SubMessages && msg.SubMessages.length > 0 && this.isThreadExpanded(String(msg.UID))) {
+      if (msg.SubMessages && msg.SubMessages.length > 0 && expanded.has(String(msg.UID))) {
         list.push(...msg.SubMessages);
       }
     }
@@ -1311,6 +1316,11 @@ export class MessageList extends LitElement {
       this._uidsBeforeCheck = null;
     }
 
+    const messagesChanged = changedProperties.has('messages');
+    const previousFocusedRow = messagesChanged && this.focusedIndex >= 0
+      ? this.visibleIn(changedProperties.get('messages'), changedProperties.get('expandedThreads'))[this.focusedIndex]
+      : undefined;
+
     // The check's answer. The sync ends whether it succeeded or not, and on
     // success the new listing arrives in the same update. `syncing`, not
     // `loading`: a check over a list that is already current runs in the
@@ -1333,8 +1343,8 @@ export class MessageList extends LitElement {
       if (!this.draggingKeys.some(key => listed.has(key))) this.endDrag();
     }
 
-    if (changedProperties.has('selectedMessage') || changedProperties.has('messages')) {
-      if (changedProperties.has('messages') && this.messages) {
+    if (changedProperties.has('selectedMessage') || messagesChanged) {
+      if (messagesChanged && this.messages) {
         if (!this.selectAllMatching && this.selectedMessages.size > 0) {
           const listed = new Set(this.pageKeys);
           const kept = new Set([...this.selectedMessages].filter(key => listed.has(key)));
@@ -1342,33 +1352,41 @@ export class MessageList extends LitElement {
         }
       }
 
-      if (this.selectedMessage) {
-        if (this.messages) {
-          let expandedChanged = false;
-          const newSet = new Set(this.expandedThreads);
-          for (const m of this.messages) {
-            if (m.SubMessages && m.SubMessages.some((s: any) => this.isOpen(s))) {
-              const uid = String(m.UID);
-              if (!newSet.has(uid)) {
-                newSet.add(uid);
-                this.readMembers(uid);
-                expandedChanged = true;
-              }
+      if (this.selectedMessage && this.messages) {
+        let expandedChanged = false;
+        const newSet = new Set(this.expandedThreads);
+        for (const m of this.messages) {
+          if (m.SubMessages && m.SubMessages.some((s: any) => this.isOpen(s))) {
+            const uid = String(m.UID);
+            if (!newSet.has(uid)) {
+              newSet.add(uid);
+              this.readMembers(uid);
+              expandedChanged = true;
             }
           }
-          if (expandedChanged) {
-            this.expandedThreads = newSet;
-          }
         }
+        if (expandedChanged) {
+          this.expandedThreads = newSet;
+        }
+      }
 
+      // Keep the cursor on the same message after accounting for any new
+      // rows, including the open conversation's just-expanded members.
+      const visible = this.visibleMessages;
+      if (previousFocusedRow) {
+        const key = this.keyOf(previousFocusedRow);
+        const idx = visible.findIndex(m => this.keyOf(m) === key);
+        if (idx !== -1) this.focusedIndex = idx;
+      }
+
+      if (this.selectedMessage) {
         // Opening another message aligns the cursor with it. A fresh copy of
         // the same open message, or a flag change elsewhere in the list, must
         // leave the user's keyboard cursor where they put it.
         const previous = changedProperties.get('selectedMessage');
-        const visible = this.visibleMessages;
         const openedAnother = changedProperties.has('selectedMessage') && !(previous && this.isOpen(previous));
         // A direct opening can name its message before the listing arrives.
-        const firstCursor = this.focusedIndex < 0 && changedProperties.has('messages');
+        const firstCursor = this.focusedIndex < 0 && messagesChanged;
         if ((openedAnother || firstCursor) && visible.length > 0) {
           const idx = visible.findIndex(m => this.isOpen(m));
           if (idx !== -1) {
@@ -1376,12 +1394,12 @@ export class MessageList extends LitElement {
           }
         }
       }
-    }
 
-    // Filing away the last row leaves the previous row under the cursor;
-    // elsewhere the next row naturally takes the vacated index.
-    if (changedProperties.has('messages') && this.focusedIndex >= this.visibleMessages.length) {
-      this.focusedIndex = this.visibleMessages.length - 1;
+      // Filing away the last row leaves the previous row under the cursor;
+      // elsewhere the next row naturally takes the vacated index.
+      if (messagesChanged && this.focusedIndex >= visible.length) {
+        this.focusedIndex = visible.length - 1;
+      }
     }
   }
 
@@ -1508,6 +1526,28 @@ export class MessageList extends LitElement {
     if (this.visibleMessages.length === 0) return;
     this.renderRoot.querySelector<HTMLElement>('.list-content')?.focus({ preventScroll: true });
     this.moveCursor(direction);
+  }
+
+  /**
+   * The message to open once the open one leaves along with every message
+   * `leaving` names: the nearest row on the side `direction` gives (1 below,
+   * -1 above) that stays, or failing that the nearest on the other side. Rows
+   * as the user sees them: an expanded thread has a row for each message,
+   * while a collapsed thread represents all its messages in one row.
+   * Null when no row represents the open message or nothing stays.
+   */
+  rowAfterRemoving(leaving: Iterable<string>, direction: 1 | -1): string | null {
+    const visible = this.visibleMessages;
+    const from = visible.findIndex(m => this.rowMessages(m).some(member => this.isOpen(member)));
+    if (from === -1) return null;
+    const gone = new Set(leaving);
+    for (const step of [direction, -direction]) {
+      for (let i = from + step; i >= 0 && i < visible.length; i += step) {
+        const key = this.keyOf(visible[i]);
+        if (!gone.has(key)) return key;
+      }
+    }
+    return null;
   }
 
   /** The keyboard cursor's operand, with the same thread scope as its checkbox. */
