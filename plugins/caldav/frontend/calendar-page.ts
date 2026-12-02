@@ -146,16 +146,19 @@ function newestHiddenCalendars(paths: string[]): string[] {
  * calendar missing from `listed` keeps its place, to be back there when it is
  * listed again; a listed one without a place follows the saved ones, where the
  * sidebar shows it. Missing calendars that would not fit the account's
- * settings record are left out, the last ones first.
+ * settings record are left out, the last ones first. If the listed calendars
+ * alone do not fit, there is no order we can store in settings.
  */
 function calendarOrderAround(saved: readonly string[], listed: readonly string[],
-    moved: string, neighbour: string, direction: -1 | 1): string[] {
-    const placed = new Set(saved);
-    const order = [...saved, ...listed.filter(path => !placed.has(path))].filter(path => path !== moved);
-    order.splice(order.indexOf(neighbour) + (direction > 0 ? 1 : 0), 0, moved);
+    moved: string, neighbour: string, direction: -1 | 1): string[] | undefined {
     const shown = new Set(listed);
     let count = shown.size;
     let bytes = listed.reduce((sum, path) => sum + pathEncoder.encode(path).length, 0);
+    if (count > MAX_CALENDAR_ORDER || bytes > MAX_CALENDAR_ORDER_BYTES) return undefined;
+
+    const placed = new Set(saved);
+    const order = [...saved, ...listed.filter(path => !placed.has(path))].filter(path => path !== moved);
+    order.splice(order.indexOf(neighbour) + (direction > 0 ? 1 : 0), 0, moved);
     return order.filter(path => {
         if (shown.has(path)) return true;
         const length = pathEncoder.encode(path).length;
@@ -1773,11 +1776,18 @@ export class CalendarPage extends LitElement {
         );
     }
 
+    private get calendarOrderBlocked(): boolean {
+        // A partial listing cannot replace the order read from the account
+        // with the copy this browser had before that read.
+        return this.savingCalendarOrder || (this.calendarListingPartial && !this.settingsStore?.recordRead);
+    }
+
     private async moveCalendar(event: MouseEvent, calendar: CalendarData, direction: -1 | 1) {
+        if (this.calendarOrderBlocked) return;
         const ordered = [...this.orderedCalendars];
         const from = ordered.findIndex(c => c.path === calendar.path);
         const to = from + direction;
-        if (this.savingCalendarOrder || from < 0 || to < 0 || to >= ordered.length) return;
+        if (from < 0 || to < 0 || to >= ordered.length) return;
         const popup = (event.currentTarget as HTMLButtonElement).closest<AlpsPopup>('alps-popup');
         const trigger = popup?.querySelector('[slot="trigger"]')?.shadowRoot?.querySelector('button');
         const keyboard = event.detail === 0;
@@ -1789,17 +1799,26 @@ export class CalendarPage extends LitElement {
         // none. Only the account's settings can keep their places, and a
         // calendar not listed keeps its own there.
         const partial = this.calendarListingPartial;
+        const saved = this.settingsStore?.getState().calendarOrder ?? [];
         const order = partial
-            ? calendarOrderAround(this.settingsStore?.getState().calendarOrder ?? [], paths, calendar.path, neighbour, direction)
+            ? calendarOrderAround(saved, paths, calendar.path, neighbour, direction)
             : paths;
         this.savingCalendarOrder = true;
         this.calendarOrderAnnouncement = '';
         try {
             // A delegate can arrange this sidebar in their own account settings.
-            const persisted = !partial && !ordered.some(c => c.delegated)
+            // An oversized owned listing can use the CalDAV order if there is
+            // no saved order that might contain unlisted calendars.
+            const persisted = (!partial || (!order && saved.length === 0)) && !ordered.some(c => c.delegated)
                 && (await calendarService.reorderCalendars(paths)).persisted;
+            if (!persisted && !order) {
+                this.reportFailure('calendar.saveCalendarFailed');
+                return;
+            }
             if (persisted) this.calendars = ordered;
-            await this.settingsStore?.updateSettings({ calendarOrder: persisted ? [] : order });
+            if (!partial || !persisted) {
+                await this.settingsStore?.updateSettings({ calendarOrder: persisted ? [] : order });
+            }
             this.calendarOrderAnnouncement = `${calendar.name}, ${to + 1} / ${ordered.length}`;
             if (persisted) void this.fetchData();
         } catch {
@@ -2101,13 +2120,13 @@ export class CalendarPage extends LitElement {
             ],
             orderedCalendars.length > 1 ? [
                 html`
-                    <button type="button" class="dropdown-item" ?disabled=${this.savingCalendarOrder || index === 0}
+                    <button type="button" class="dropdown-item" ?disabled=${this.calendarOrderBlocked || index === 0}
                         @click=${(event: MouseEvent) => this.moveCalendar(event, c, -1)}>
                         ${renderIcon('caretUp')} <span class="item-text">${this.i18nStore?.t('folderList.moveUp')}</span>
                     </button>
                 `,
                 html`
-                    <button type="button" class="dropdown-item" ?disabled=${this.savingCalendarOrder || index === orderedCalendars.length - 1}
+                    <button type="button" class="dropdown-item" ?disabled=${this.calendarOrderBlocked || index === orderedCalendars.length - 1}
                         @click=${(event: MouseEvent) => this.moveCalendar(event, c, 1)}>
                         ${renderIcon('caretDown')} <span class="item-text">${this.i18nStore?.t('folderList.moveDown')}</span>
                     </button>
