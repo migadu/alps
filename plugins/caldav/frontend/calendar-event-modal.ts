@@ -274,7 +274,16 @@ export class CalendarEventModal extends LitElement {
 
     willUpdate(changedProperties: Map<string, any>) {
         if (this.fieldZone === this.displayZone || !this.open || changedProperties.has('open')
-            || !this.event || this.isAllDay || this.event.floating || !this.startDate || !this.endDate) return;
+            || !this.event || this.event.floating || !this.startDate || !this.endDate) return;
+
+        // An all-day event's dates are the same in every zone, and so is the
+        // 00:00 kept behind them for when it is made timed: the zone follows
+        // with nothing to redraw. Times drawn from a timed event's instants
+        // are drawn again in the new zone once it is timed again.
+        if (this.isAllDay) {
+            if (this.drawn?.fields.allDay !== false) this.fieldZone = this.displayZone;
+            return;
+        }
 
         // Keep pending text and its zone label together. Committing the
         // last draft requests another update, which can redraw both fields.

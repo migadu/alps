@@ -226,6 +226,20 @@ describe('the event editor', () => {
             });
         }
 
+        async function moveTo(el: El, zone: CalendarZone) {
+            el.displayZone = zone;
+            await el.updateComplete;
+            await el.updateComplete;
+        }
+
+        async function setAllDay(el: El, allDay: boolean) {
+            const box = shadow<HTMLInputElement>(el, '#allday-checkbox');
+            box.checked = allDay;
+            box.dispatchEvent(new Event('change', { bubbles: true }));
+            await el.updateComplete;
+            await el.updateComplete;
+        }
+
         it('opens a timed event at its display-zone time and saves a change typed there', async () => {
             const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
             const el = await editor({ start: '2026-12-10T14:00:00Z', end: '2026-12-10T15:00:00Z' });
@@ -319,11 +333,6 @@ describe('the event editor', () => {
             const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
             const berlin = await loadCalendarZone('Europe/Berlin');
             const timed = { start: '2026-12-10T14:00:00Z', end: '2026-12-10T15:00:00Z' };
-            const moveTo = async (el: El, zone: CalendarZone) => {
-                el.displayZone = zone;
-                await el.updateComplete;
-                await el.updateComplete;
-            };
 
             // The zone loads after an editor opened from a link.
             const untouched = await editor(timed, { i18nStore: new I18nStore() });
@@ -351,29 +360,35 @@ describe('the event editor', () => {
         it('offers the same times for an all-day event made timed after the display zone changed', async () => {
             const allDay = { start: '2026-12-10T00:00:00Z', end: '2026-12-11T00:00:00Z', allDay: true };
             const tokyo = await loadCalendarZone('Asia/Tokyo');
-            const untickAllDay = async (el: El) => {
-                const box = shadow<HTMLInputElement>(el, '#allday-checkbox');
-                box.checked = false;
-                box.dispatchEvent(new Event('change', { bubbles: true }));
-                await el.updateComplete;
-                await el.updateComplete;
-            };
 
             // The zone loads after an editor opened from a link.
             const el = await editor(allDay, { i18nStore: new I18nStore() });
-            el.displayZone = tokyo;
-            await el.updateComplete;
-            await el.updateComplete;
+            await moveTo(el, tokyo);
             expect([el.startDate, el.endDate]).toEqual(['2026-12-10', '2026-12-10']);
-            await untickAllDay(el);
+            await setAllDay(el, false);
             const times = [el.startDate, el.startTime, el.endDate, el.endTime];
             expect(text(el)).toContain('Start and end times are in Asia/Tokyo.');
             cleanup();
 
             const openedInTokyo = await editor(allDay, { zone: tokyo });
-            await untickAllDay(openedInTokyo);
+            await setAllDay(openedInTokyo, false);
             expect(times).toEqual([openedInTokyo.startDate, openedInTokyo.startTime, openedInTokyo.endDate, openedInTokyo.endTime]);
             expect(times).toEqual(['2026-12-10', '00:00', '2026-12-10', '00:00']);
+        });
+
+        it('keeps the instants of a timed event made all-day and timed again across a zone change', async () => {
+            const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
+            const el = await editor({ start: '2026-12-10T14:00:17Z', end: '2026-12-10T15:00:00Z' });
+            await setAllDay(el, true);
+            await moveTo(el, await loadCalendarZone('Asia/Tokyo'));
+            expect([el.startDate, el.endDate]).toEqual(['2026-12-10', '2026-12-10']);
+
+            await setAllDay(el, false);
+            expect([el.startDate, el.startTime, el.endDate, el.endTime]).toEqual(['2026-12-10', '23:00', '2026-12-11', '00:00']);
+            await el.handleSave();
+            expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({
+                start: '2026-12-10T14:00:17.000Z', end: '2026-12-10T15:00:00.000Z',
+            }));
         });
 
         it('keeps an untouched repeated-hour start when only end is edited before a zone change', async () => {
