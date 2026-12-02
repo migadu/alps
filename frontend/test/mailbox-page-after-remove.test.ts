@@ -203,7 +203,7 @@ describe('the open message deleted or moved away', () => {
     expect(el.selectedMessage.UID).toBe(9);
   });
 
-  it.fails.each([
+  it.each([
     { query: 'p=1&uid=8', closeReader: true },
     { query: 'q=is%3Astarred', closeReader: false },
   ])('keeps newer list navigation ($query) when an archive finishes', async ({ query, closeReader }) => {
@@ -227,12 +227,12 @@ describe('the open message deleted or moved away', () => {
 
     expect(went).toEqual(closeReader ? [null] : []);
     if (closeReader) {
-      expect(el.updateUrl).toHaveBeenCalledWith('INBOX', 1, null);
+      expect(el.updateUrl).toHaveBeenCalledWith('INBOX', 1, null, '');
       expect(el.selectedMessage).toBeNull();
     }
   });
 
-  it.fails('keeps the newer folder when deleting an open conversation card finishes', async () => {
+  it('keeps the newer folder when deleting an open conversation card finishes', async () => {
     const el = await page(8);
     history.replaceState(null, '', '/#/mailbox/INBOX?uid=8');
     el.handleHashChange();
@@ -253,7 +253,7 @@ describe('the open message deleted or moved away', () => {
     expect(went).toEqual([]);
   });
 
-  it.fails('keeps a message opened while checked rows are archived', async () => {
+  it('keeps a message opened while checked rows are archived', async () => {
     const el = await page(8);
     history.replaceState(null, '', '/#/mailbox/INBOX?uid=8');
     el.handleHashChange();
@@ -276,7 +276,7 @@ describe('the open message deleted or moved away', () => {
     expect(el.selectedMessage.UID).toBe(7);
   });
 
-  it.fails('keeps the newer folder when a whole-folder move finishes', async () => {
+  it('keeps the newer folder when a whole-folder move finishes', async () => {
     const el = await page(8);
     el.selectAllMatching = true;
     el.selectedKeys = new Set([messageKey('INBOX', 9), messageKey('INBOX', 8), messageKey('INBOX', 7)]);
@@ -298,7 +298,7 @@ describe('the open message deleted or moved away', () => {
     expect(went).toEqual([]);
   });
 
-  it.fails('does not apply a pending whole-folder delete to a new folder', async () => {
+  it('does not apply a pending whole-folder delete to a new folder', async () => {
     const el = await page(8, { mailbox: 'Trash' });
     history.replaceState(null, '', '/#/mailbox/Trash?uid=8');
     el.handleHashChange();
@@ -317,7 +317,7 @@ describe('the open message deleted or moved away', () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it.fails('moves only the originally checked keys after the permanent part of a mixed delete', async () => {
+  it('moves only the originally checked keys after the permanent part of a mixed delete', async () => {
     const el = await page(8);
     vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
     history.replaceState(null, '', '/#/mailbox/*?q=mixed');

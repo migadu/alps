@@ -55,7 +55,7 @@ describe('the keyboard cursor across a new listing', () => {
     expect(focused(el)).toEqual(['message 7']);
   });
 
-  it.fails('stays on its row when a new reply expands the open conversation above it', async () => {
+  it('stays on its row when a new reply expands the open conversation above it', async () => {
     const messages = rows(9, 8, 7);
     const el = await list(messages, messages[0]);
     el.step(1);

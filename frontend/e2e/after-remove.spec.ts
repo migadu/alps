@@ -51,7 +51,7 @@ test("deleting the open message opens the one below it, and the list's cursor fo
   await expect(row(page, below)).toHaveClass(/\bfocused\b/);
 });
 
-test.fail("a move finishing while a new filter loads leaves the reader closed", async ({ page }) => {
+test("a move finishing while a new filter loads leaves the reader closed", async ({ page }) => {
   const stamp = Date.now();
   const open = `Move before filtering ${stamp}`;
   const next = `Move before filtering neighbor ${stamp}`;

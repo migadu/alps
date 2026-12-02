@@ -73,6 +73,14 @@ function listedAddresses(pills: string[] | undefined): { Name: string; Mailbox: 
   });
 }
 
+interface ReaderPosition {
+  hash: string | null;
+  mailbox: string;
+  page: number;
+  query: string;
+  key: string | null;
+}
+
 /** A Delete waiting on the question whether to delete for good. */
 interface PendingDelete {
   isBulk: boolean;
@@ -84,7 +92,24 @@ interface PendingDelete {
   /** A card's own Delete, of the message it names. */
   named?: { isOpen: boolean; nextUid?: string; nextMailbox?: string; done?: (ok: boolean) => void };
   /** The whole folder, asked for by the list's banner: `doomed` cannot name it. */
-  matching?: { count: number };
+  matching?: { count: number; hash: string | null; mailbox: string; scope: MatchingScope };
+}
+
+function parseMailboxHash(hash: string | null) {
+  const prefix = '#/mailbox/';
+  if (!hash?.startsWith(prefix)) return null;
+  const queryStart = hash.indexOf('?');
+  const path = hash.slice(prefix.length, queryStart === -1 ? undefined : queryStart);
+  const [mailbox, pathUid] = path.split('/');
+  const params = new URLSearchParams(queryStart === -1 ? '' : hash.slice(queryStart + 1));
+  const uid = pathUid || params.get('uid') || null;
+  return {
+    mailbox: decodeURIComponent(mailbox),
+    page: parseInt(params.get('p') || '', 10) || 0,
+    query: params.get('q') || '',
+    uid,
+    uidMailbox: !pathUid && uid ? params.get('in') || null : null,
+  };
 }
 
 /** What one folder's move or copy answered, as {@link MailboxPage.eachFolder} reads it. */
@@ -1295,8 +1320,7 @@ export class MailboxPage extends LitElement {
     if ((e.key !== 'q' && e.key !== 'z') || e.shiftKey || !characterShortcutAllowed(e)) return;
     if (this.settingsStore.getState().keyboardShortcuts === false || isSettingsHash(window.location.hash)) return;
     if (this.shortcutProcessing || this.bulkProcessing || this.showDeleteConfirm || this.loadingMessages || this.listLoadFailed) return;
-    // A folder, page or search switch leaves the old rows up while it loads.
-    if (this.listedMailbox !== this.currentMailbox || this.listedPage !== this.currentPage || this.listedQuery !== this.filterQuery) return;
+    if (!this.listingIsCurrent) return;
     if (e.key === 'z' && !this.canArchiveHere) return;
 
     const list = this.renderRoot.querySelector<MessageList>('alps-message-list');
@@ -1332,7 +1356,7 @@ export class MailboxPage extends LitElement {
           const away = targets.filter(key => parseMessageKey(key).mailbox !== to);
           if (away.length > 0) await this.fileDropped(away, to);
         } else {
-          await this.fileAway(targets, to, isBulk, count => this.movedMessage(isBulk || targets.length > 1, count, to));
+          await this.fileSelection(targets, to, isBulk, count => this.movedMessage(isBulk || targets.length > 1, count, to));
         }
       }
     } catch (err) {
@@ -1485,35 +1509,13 @@ export class MailboxPage extends LitElement {
   }
 
   private extractMailboxFromHash(hash: string = window.location.hash) {
-    if (hash.startsWith('#/mailbox/')) {
-      let pathPart = hash.substring(10);
-      const qIndex = pathPart.indexOf('?');
-      let queryString = '';
-      if (qIndex !== -1) {
-        queryString = pathPart.substring(qIndex + 1);
-        pathPart = pathPart.substring(0, qIndex);
-      }
-
-      const parts = pathPart.split('/');
-      this.currentMailbox = decodeURIComponent(parts[0]);
-
-      const params = new URLSearchParams(queryString);
-
-      if (parts.length > 1 && parts[1]) {
-        this.targetUid = parts[1];
-        this.targetMailbox = null;
-      } else {
-        this.targetUid = params.get('uid') || null;
-        this.targetMailbox = this.targetUid ? params.get('in') || null : null;
-      }
-
-      const pageParam = params.get('p');
-      if (pageParam) {
-        this.currentPage = parseInt(pageParam, 10) || 0;
-      } else {
-        this.currentPage = 0;
-      }
-      this.filterQuery = params.get('q') || '';
+    const route = parseMailboxHash(hash);
+    if (route) {
+      this.currentMailbox = route.mailbox;
+      this.targetUid = route.uid;
+      this.targetMailbox = route.uidMailbox;
+      this.currentPage = route.page;
+      this.filterQuery = route.query;
     } else {
       this.currentMailbox = FOLDER_INBOX;
       this.targetUid = null;
@@ -1822,7 +1824,7 @@ export class MailboxPage extends LitElement {
     }
 
     const trash = findMailboxNameByRole('trash', this.mailboxes, FOLDER_TRASH);
-    const view = this.currentMailbox;
+    const origin = this.readerPosition();
     // Chosen while the rows are as the user saw them.
     const listNext = isOpen && !detail.nextUid ? this.nextAfterRemoving([key]) : null;
     const moved = await messageOperations.moveMessages(mailbox, [uid], trash);
@@ -1832,7 +1834,7 @@ export class MailboxPage extends LitElement {
       return;
     }
     detail.done?.(true);
-    if (isOpen) this.leaveDeletedMessage(detail.nextUid, detail.nextMailbox, key, view, listNext);
+    if (isOpen) this.leaveDeletedMessage(detail.nextUid, detail.nextMailbox, origin, listNext);
 
     const inTrash = moved.uidMapping?.[uid];
     const undoFn = inTrash ? async () => {
@@ -1845,8 +1847,8 @@ export class MailboxPage extends LitElement {
         const restored = back.uidMapping?.[inTrash];
         if (isOpen) {
           // Back to the message that was being read, as the toolbar's undo does.
-          const page = this.currentMailbox === view ? this.currentPage : 0;
-          this.openKeyInUrl(view, page, restored ? messageKey(mailbox, restored) : null);
+          const page = this.currentMailbox === origin.mailbox ? this.currentPage : 0;
+          this.openKeyInUrl(origin.mailbox, page, restored ? messageKey(mailbox, restored) : null);
         } else {
           // Another card: it is back under a new UID, and the conversation on
           // screen has to be read again to show it.
@@ -1870,12 +1872,34 @@ export class MailboxPage extends LitElement {
    * When nothing is left, the conversation's row has gone from the list too,
    * and the reader leaves it as the toolbar's Delete does (see
    * {@link leaveRemovedMessage}). */
-  private leaveDeletedMessage(nextUid: string | undefined, nextMailbox: string | undefined, removed: string, view: string, listNext: string | null) {
-    if (nextUid) {
-      this.updateUrl(this.currentMailbox, this.currentPage, nextUid, undefined, nextMailbox ?? null);
-      return;
-    }
-    this.leaveRemovedMessage(removed, view, listNext);
+  private leaveDeletedMessage(nextUid: string | undefined, nextMailbox: string | undefined, origin: ReaderPosition, listNext: string | null) {
+    const next = nextUid ? messageKey(nextMailbox ?? origin.mailbox, nextUid) : listNext;
+    this.leaveRemovedMessage(origin, next, true);
+  }
+
+  private readerPosition(): ReaderPosition {
+    return {
+      hash: pageHash(),
+      mailbox: this.currentMailbox,
+      page: this.currentPage,
+      query: this.filterQuery,
+      key: this.selectedMessage ? this.keyOf(this.selectedMessage) : null,
+    };
+  }
+
+  /** The list can still show the previous rows while a new view loads. */
+  private get listingIsCurrent(): boolean {
+    return this.listedMailbox === this.currentMailbox && this.listedPage === this.currentPage && this.listedQuery === this.filterQuery;
+  }
+
+  private get showingPreviousListing(): boolean {
+    return this.listedMailbox !== '' && !this.listingIsCurrent;
+  }
+
+  private sameListingPosition(origin: ReaderPosition): boolean {
+    const hash = pageHash();
+    const route = hash === origin.hash ? this.readerPosition() : parseMailboxHash(hash);
+    return route?.mailbox === origin.mailbox && route.page === origin.page && route.query === origin.query;
   }
 
   /**
@@ -1888,6 +1912,7 @@ export class MailboxPage extends LitElement {
    * be gone from them.
    */
   private nextAfterRemoving(leaving: string[]): string | null {
+    if (this.showingPreviousListing) return null;
     const choice = afterRemove(this.settingsStore?.getState().afterRemove);
     if (choice === 'list') return null;
     const list = this.renderRoot.querySelector<MessageList>('alps-message-list');
@@ -1895,23 +1920,27 @@ export class MailboxPage extends LitElement {
   }
 
   /**
-   * The open message, `removed`, has been deleted or moved away: the reader
-   * opens `next`, chosen by {@link nextAfterRemoving} before the write, and
-   * the list's cursor follows it there, or closes when there is none.
-   *
-   * Only while the reader still shows the message that left, in the view it
-   * was listed in. A message opened, or a folder changed to, while the write
-   * ran is the user's newer choice, and stays on screen.
+   * Open the next message or close the reader after a successful write.
+   * The URL records newer navigation even while the old reader is painted.
+   * A newer view that kept the removed UID, such as the next page, only
+   * needs that UID cleared.
    */
-  private leaveRemovedMessage(removed: string, view: string, next: string | null) {
-    const stillOpen = !!this.selectedMessage && this.keyOf(this.selectedMessage) === removed;
-    if (!stillOpen || this.currentMailbox !== view) return;
+  private leaveRemovedMessage(origin: ReaderPosition, next: string | null, removed = false) {
+    const current = this.readerPosition();
+    if (current.key !== origin.key || current.mailbox !== origin.mailbox) return;
+    if (current.hash !== origin.hash || (next && this.showingPreviousListing)) {
+      const route = removed ? parseMailboxHash(current.hash) : null;
+      if (!route?.uid || messageKey(route.uidMailbox ?? route.mailbox, route.uid) !== origin.key) return;
+      this.selectedMessage = null;
+      this.updateUrl(route.mailbox, route.page, null, route.query);
+      return;
+    }
     if (next) {
-      this.openKeyInUrl(view, this.currentPage, next);
+      this.openKeyInUrl(origin.mailbox, this.currentPage, next);
       return;
     }
     this.selectedMessage = null;
-    this.updateUrl(view, this.currentPage, null);
+    this.updateUrl(origin.mailbox, this.currentPage, null);
   }
 
   /**
@@ -2002,19 +2031,19 @@ export class MailboxPage extends LitElement {
    * request: the folder is the operand, and the server searches it.
    */
   private async fileWholeFolder(to: string, say: (count: number) => string) {
-    const view = this.currentMailbox;
+    const origin = this.readerPosition();
     const scope = this.matchingScope;
-    const result = await messageOperations.moveMatching(view, scope, to);
+    const openWasChecked = origin.key !== null && this.selectedKeys.has(origin.key);
+    const result = await messageOperations.moveMatching(origin.mailbox, scope, to);
     if (!result.success) {
       if (result.reason !== 'auth') this.reportActionFailed('toast.moveFailed', 'Could not move that');
       return;
     }
 
-    this.clearSelection();
-    this.selectedMessage = null;
-    this.updateUrl(view, this.currentPage, null);
+    if (this.sameListingPosition(origin)) this.clearSelection();
+    this.leaveRemovedMessage(origin, null, openWasChecked && (result.count ?? 0) > 0);
 
-    const undoFn = this.undoMoves([{ from: view, mapping: result.uidMapping ?? {} }], to, view, undefined);
+    const undoFn = this.undoMoves([{ from: origin.mailbox, mapping: result.uidMapping ?? {} }], to, origin.mailbox, undefined);
     this.showGlobalToast(say(result.count ?? 0), undoFn ? this.i18nStore?.t('mailboxPage.undo') : '', undoFn, UNDO_TOAST_TIMEOUT_MS);
   }
 
@@ -2092,28 +2121,23 @@ export class MailboxPage extends LitElement {
    * from a listing that has arrived since. */
   private rowsAfterTakeOut: any[] | null = null;
 
+  private fileSelection(keys: string[], to: string, isBulk: boolean, say: (count: number) => string) {
+    return this.selectAllMatching ? this.fileWholeFolder(to, say) : this.fileAway(keys, to, isBulk, say);
+  }
+
   /**
    * Files the messages the keys name in `to` — Trash, Archive, Junk, the Inbox
    * or a folder the user picked — says so, and offers to put each back in the
    * folder it came from. A message already in `to` is left where it is: a move
    * into its own folder changes nothing.
    */
-  private async fileAway(keys: string[], to: string, isBulk: boolean, say: (count: number) => string) {
-    if (this.selectAllMatching) return this.fileWholeFolder(to, say);
-    const view = this.currentMailbox;
-    const open = this.selectedMessage ? this.keyOf(this.selectedMessage) : undefined;
-    // The open message alone, or its conversation, leaving: the reader goes on
-    // to another row. Not when checked rows are filed, or when the open
-    // message is already in `to` and stays where it is.
-    const next = !isBulk && open !== undefined && keys.includes(open) && parseMessageKey(open).mailbox !== to
-      ? this.nextAfterRemoving(keys.filter(key => parseMessageKey(key).mailbox !== to))
-      : null;
-    // Checked rows leave now, not when the server has finished with them — see
-    // {@link takeRowsOut}. Only the ones that are actually going: a message
-    // already in `to` is left where it is, and so is its row. The single-message
-    // paths say so their own way, by closing the reader on the message.
-    const leaving = isBulk ? keys.filter(key => parseMessageKey(key).mailbox !== to) : [];
-    const putBack = isBulk ? this.takeRowsOut(leaving) : undefined;
+  private async fileAway(keys: string[], to: string, isBulk: boolean, say: (count: number) => string, origin = this.readerPosition()) {
+    const open = origin.key;
+    const leaving = keys.filter(key => parseMessageKey(key).mailbox !== to);
+    // The reader goes on when its message or conversation is filed. Checked
+    // rows leave immediately and close the original reader on success.
+    const next = !isBulk && open !== null && leaving.includes(open) ? this.nextAfterRemoving(leaving) : null;
+    const putBack = isBulk && this.sameListingPosition(origin) ? this.takeRowsOut(leaving) : undefined;
     // One re-read for the gesture, the one rows that could not be put back
     // ask for included (see messageSync.afterWrites).
     await messageSync.afterWrites(async () => {
@@ -2125,18 +2149,16 @@ export class MailboxPage extends LitElement {
 
       const filed = this.writtenKeys(done);
       if (filed.length > 0) {
-        if (isBulk) this.selectedKeys = new Set([...this.selectedKeys].filter(key => !filed.includes(key)));
-        if (open !== undefined && filed.includes(open)) {
-          this.leaveRemovedMessage(open, view, next);
-        } else {
-          this.selectedMessage = null;
-          this.updateUrl(this.currentMailbox, this.currentPage, null);
+        if (isBulk && this.sameListingPosition(origin)) {
+          this.selectedKeys = new Set([...this.selectedKeys].filter(key => !filed.includes(key)));
         }
+        const removedOpen = open !== null && leaving.includes(open) && filed.includes(open);
+        if (isBulk || removedOpen) this.leaveRemovedMessage(origin, next, removedOpen);
 
         const moved = done
           .filter(({ mailbox }) => mailbox !== to)
           .map(({ mailbox, result }) => ({ from: mailbox, mapping: result.uidMapping }));
-        const undoFn = this.undoMoves(moved, to, view, isBulk ? undefined : open);
+        const undoFn = this.undoMoves(moved, to, origin.mailbox, removedOpen && !isBulk ? open : undefined);
         this.showGlobalToast(say(filed.length), undoFn ? this.i18nStore?.t('mailboxPage.undo') : '', undoFn, UNDO_TOAST_TIMEOUT_MS);
       }
       if (refused && refused.reason !== 'auth') {
@@ -2147,7 +2169,7 @@ export class MailboxPage extends LitElement {
           // again.
           const went = new Set(filed);
           const stayed = keys.filter(key => !went.has(key));
-          if (putBack(leaving.filter(key => went.has(key)))) this.selectedKeys = new Set(stayed);
+          if (this.sameListingPosition(origin) && putBack(leaving.filter(key => went.has(key)))) this.selectedKeys = new Set(stayed);
           else messageSync.sync();
         }
       }
@@ -2262,10 +2284,10 @@ export class MailboxPage extends LitElement {
    * back unchecked, as they left.
    */
   private async fileDropped(keys: string[], to: string) {
-    const view = this.currentMailbox;
-    const open = this.selectedMessage ? this.keyOf(this.selectedMessage) : undefined;
+    const origin = this.readerPosition();
+    const open = origin.key;
     // Chosen before the rows leave, below.
-    const next = open !== undefined && keys.includes(open) ? this.nextAfterRemoving(keys) : null;
+    const next = open !== null && keys.includes(open) ? this.nextAfterRemoving(keys) : null;
     // The rows leave with the gesture, as checked ones do: see takeRowsOut.
     const putBack = this.takeRowsOut(keys);
     // One re-read for the gesture, as in fileAway.
@@ -2277,17 +2299,17 @@ export class MailboxPage extends LitElement {
 
       const filed = this.writtenKeys(done);
       if (filed.length > 0) {
-        const wasOpen = open !== undefined && filed.includes(open);
-        if (wasOpen) this.leaveRemovedMessage(open, view, next);
+        const wasOpen = open !== null && filed.includes(open);
+        if (wasOpen) this.leaveRemovedMessage(origin, next, true);
         const moved = done.map(({ mailbox, result }) => ({ from: mailbox, mapping: result.uidMapping }));
-        const undoFn = this.undoMoves(moved, to, view, wasOpen ? open : undefined, false);
+        const undoFn = this.undoMoves(moved, to, origin.mailbox, wasOpen ? open : undefined, false);
         this.showGlobalToast(this.movedMessage(filed.length > 1, filed.length, to), undoFn ? this.i18nStore?.t('mailboxPage.undo') : '', undoFn, UNDO_TOAST_TIMEOUT_MS);
       }
       if (refused && refused.reason !== 'auth') {
         this.reportActionFailed('toast.moveFailed', 'Could not move that');
         // What the refusing folder held is still in it, and its rows come back.
         const went = new Set(filed);
-        if (!putBack(keys.filter(key => went.has(key)))) messageSync.sync();
+        if (!this.sameListingPosition(origin) || !putBack(keys.filter(key => went.has(key)))) messageSync.sync();
       }
     });
   }
@@ -2412,7 +2434,7 @@ export class MailboxPage extends LitElement {
               doomed: [],
               toTrash: [],
               isDrafts: mailboxRoleByName(this.currentMailbox, this.mailboxes) === 'drafts',
-              matching: { count: this.selectionCount },
+              matching: { count: this.selectionCount, hash: pageHash(), mailbox: this.currentMailbox, scope: this.matchingScope },
             };
             this.showDeleteConfirm = true;
             return;
@@ -2434,13 +2456,13 @@ export class MailboxPage extends LitElement {
           }
         }
 
-        await this.fileAway(targets, destinationFolder, isBulk, count => this.movedMessage(many, count, destinationFolder));
+        await this.fileSelection(targets, destinationFolder, isBulk, count => this.movedMessage(many, count, destinationFolder));
       } else if (action === 'moveTo' || action === 'copyTo') {
         const destinationFolder = e.detail.folder;
         if (!destinationFolder) return;
 
         if (action === 'moveTo') {
-          await this.fileAway(targets, destinationFolder, isBulk, count => this.movedMessage(many, count, destinationFolder));
+          await this.fileSelection(targets, destinationFolder, isBulk, count => this.movedMessage(many, count, destinationFolder));
         } else if (this.selectAllMatching) {
           const result = await messageOperations.copyMatching(this.currentMailbox, this.matchingScope, destinationFolder);
           if (result.success) {
@@ -2482,17 +2504,19 @@ export class MailboxPage extends LitElement {
 
     const { isBulk, doomed, toTrash, isDrafts, named, matching } = details;
     const many = matching ? matching.count > 1 : doomed.length > 1;
+    const origin = this.readerPosition();
     if (isBulk) this.bulkProcessing = true;
     try {
       if (matching) {
         // The whole folder, deleted for good: one request, and the server
         // searches the folder rather than taking a page of UIDs on trust.
-        const result = await messageOperations.deleteMatchingResult(this.currentMailbox, this.matchingScope);
+        if (origin.hash !== matching.hash || origin.mailbox !== matching.mailbox) return;
+        const openWasChecked = origin.key !== null && this.selectedKeys.has(origin.key) && !this.excludedKeys.has(origin.key);
+        const result = await messageOperations.deleteMatchingResult(matching.mailbox, matching.scope);
         if (result.ok) {
           const count = result.count ?? 0;
-          this.clearSelection();
-          this.selectedMessage = null;
-          this.updateUrl(this.currentMailbox, this.currentPage, null);
+          if (this.sameListingPosition(origin)) this.clearSelection();
+          this.leaveRemovedMessage(origin, null, openWasChecked && count > 0);
           const toastMessage = isDrafts
             ? (many ? this.i18nStore?.t('toast.draftsDiscarded', { count }) : this.i18nStore?.t('toast.draftDiscarded'))
             : (many ? this.i18nStore?.t('toast.messagesPermanentlyDeleted', { count }) : this.i18nStore?.t('toast.messagePermanentlyDeleted'));
@@ -2506,12 +2530,11 @@ export class MailboxPage extends LitElement {
       // One re-read for the whole Delete: the folders where it is for good, and
       // those where it is a move to Trash (see messageSync.afterWrites).
       await messageSync.afterWrites(async () => {
-        const view = this.currentMailbox;
-        const open = this.selectedMessage ? this.keyOf(this.selectedMessage) : undefined;
+        const open = origin.key;
         // Where the reader goes if the open message is among those leaving,
         // chosen while the rows are as the user saw them. A card's Delete
         // needs it only when nothing of the conversation stays.
-        const leavesOpen = !isBulk && open !== undefined && doomed.includes(open)
+        const leavesOpen = !isBulk && open !== null && doomed.includes(open)
           && (!named || (named.isOpen && !named.nextUid));
         const next = leavesOpen ? this.nextAfterRemoving([...doomed, ...toTrash]) : null;
         // Checked rows leave with the gesture. Not a card's Delete, which is
@@ -2526,15 +2549,13 @@ export class MailboxPage extends LitElement {
         if (deleted.length > 0) {
           if (named) {
             // A card's Delete: the rest of the conversation stays on screen.
-            if (named.isOpen) this.leaveDeletedMessage(named.nextUid, named.nextMailbox, doomed[0], view, next);
+            if (named.isOpen && open === doomed[0]) this.leaveDeletedMessage(named.nextUid, named.nextMailbox, origin, next);
           } else {
-            if (isBulk) this.selectedKeys = new Set([...this.selectedKeys].filter(key => !deleted.includes(key)));
-            if (open !== undefined && deleted.includes(open)) {
-              this.leaveRemovedMessage(open, view, next);
-            } else {
-              this.selectedMessage = null;
-              this.updateUrl(this.currentMailbox, this.currentPage, null);
+            if (isBulk && this.sameListingPosition(origin)) {
+              this.selectedKeys = new Set([...this.selectedKeys].filter(key => !deleted.includes(key)));
             }
+            const removedOpen = open !== null && deleted.includes(open);
+            if (isBulk || removedOpen) this.leaveRemovedMessage(origin, next, removedOpen);
           }
 
           let toastMessage = '';
@@ -2550,7 +2571,7 @@ export class MailboxPage extends LitElement {
           if (putBack) {
             // As in fileAway: back where they were, and checked.
             const went = new Set(deleted);
-            if (putBack(deleted)) this.selectedKeys = new Set(doomed.filter(key => !went.has(key)));
+            if (this.sameListingPosition(origin) && putBack(deleted)) this.selectedKeys = new Set(doomed.filter(key => !went.has(key)));
             else messageSync.sync();
           }
         }
@@ -2558,7 +2579,7 @@ export class MailboxPage extends LitElement {
         // The rest of the same Delete, in folders where it is a move to Trash.
         if (toTrash.length > 0) {
           const trash = findMailboxNameByRole('trash', this.mailboxes, FOLDER_TRASH);
-          await this.fileAway(toTrash, trash, isBulk, count => this.movedMessage(isBulk || toTrash.length > 1, count, trash));
+          await this.fileAway(toTrash, trash, isBulk, count => this.movedMessage(isBulk || toTrash.length > 1, count, trash), origin);
         }
       });
     } finally {

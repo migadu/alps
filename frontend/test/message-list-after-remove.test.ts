@@ -62,7 +62,7 @@ describe('the row after the open message leaves', () => {
     expect(el.rowAfterRemoving([key(9), key(4)], 1)).toBe(key(8));
   });
 
-  it.fails('advances from a collapsed conversation that contains the open message', async () => {
+  it('advances from a collapsed conversation that contains the open message', async () => {
     const sub = row(4);
     const messages = [row(10), row(9, { SubMessages: [sub] }), row(8)];
     const el = await list(messages, sub);
