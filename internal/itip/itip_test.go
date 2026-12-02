@@ -197,6 +197,9 @@ func TestZoneNamesKeptStayWithinTheirBound(t *testing.T) {
 	}
 	keptZones.RLock()
 	defer keptZones.RUnlock()
+	if keptZones.byName["Europe/Berlin"] == nil {
+		t.Error("unknown TZIDs prevented a valid system zone from being cached")
+	}
 	if kept := len(keptZones.byName); kept > maxKeptZones {
 		t.Fatalf("kept %d zone names, more than %d", kept, maxKeptZones)
 	}
