@@ -4541,11 +4541,11 @@ const (
 	maxCalendarOrderBytes       = 8 << 10
 	// The folder order holds the full names of the folders at each level the
 	// user reordered, a subfolder's longer by its parents', and the frontend
-	// keeps only the folders listed. That is room for 500 folders at 40 bytes
-	// a name, and with every list at its cap, the longest signature and 20
-	// identities, the record still takes only about 58 KiB.
-	maxMailboxOrder      = 500
-	maxMailboxOrderBytes = 20 << 10
+	// keeps only the folders listed. Reserve room in the settings record
+	// for both the encoded names and the array's quotes, commas and brackets.
+	maxMailboxOrder            = 500
+	maxMailboxOrderBytes       = 20 << 10
+	maxStoredMailboxOrderBytes = maxMailboxOrderBytes + 3*maxMailboxOrder + 1
 )
 
 // The largest UID list a single flag/delete/move/copy request may carry. The
@@ -4841,9 +4841,19 @@ func checkCalendarPaths(what string, paths []string, maxPaths, maxBytes int) err
 	return checkNames(what, "paths", paths, maxPaths, maxBytes)
 }
 
-// checkMailboxOrder holds the folder order, folders' full names, to its caps.
+// checkMailboxOrder bounds both the folder names and their stored JSON.
 func checkMailboxOrder(names []string) error {
-	return checkNames("folder order", "names", names, maxMailboxOrder, maxMailboxOrderBytes)
+	if err := checkNames("folder order", "names", names, maxMailboxOrder, maxMailboxOrderBytes); err != nil {
+		return err
+	}
+	encoded, err := json.Marshal(names)
+	if err != nil {
+		return err
+	}
+	if len(encoded) > maxStoredMailboxOrderBytes {
+		return fmt.Errorf("folder order: encoded names take at most %d bytes including JSON delimiters", maxStoredMailboxOrderBytes)
+	}
+	return nil
 }
 
 // checkNames holds a list to at most maxNames nonempty and unique entries,
