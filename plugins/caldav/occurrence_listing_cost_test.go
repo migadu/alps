@@ -1,6 +1,7 @@
 package alpscaldav
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"runtime"
@@ -119,6 +120,59 @@ func TestListingCostPerOccurrenceInAZoneMatchesAFloatingSeries(t *testing.T) {
 		zoned, floating := perRow(";TZID=Europe/Berlin", withRange), perRow("", withRange)
 		if zoned > floating+3 {
 			t.Errorf("%s, each occurrence in Berlin took %.1f allocations, %.1f without a zone", name, zoned, floating)
+		}
+	}
+}
+
+// An app can write the days it leaves out of an all-day series as UTC times.
+// One between 10:00 and 12:00 is the midnight of a zone east or west of UTC,
+// and the series tells which day it names. Each such exclusion costs a
+// listing the same however long ago the series started, whether its rule
+// has a count, and however many extra dates it has.
+func TestListingCostPerAllDayExclusionDoesNotGrowWithTheSeries(t *testing.T) {
+	perExclusion := func(start, rule string, extraDates int) float64 {
+		first, err := time.Parse("20060102", start)
+		if err != nil {
+			t.Fatal(err)
+		}
+		listing := func(exclusions int) float64 {
+			var ics strings.Builder
+			fmt.Fprintf(&ics, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nBEGIN:VEVENT\nUID:review\nSUMMARY:Review\n"+
+				"DTSTAMP:20260101T000000Z\nDTSTART;VALUE=DATE:%s\nDTEND;VALUE=DATE:%s\nRRULE:%s\n",
+				start, first.AddDate(0, 0, 1).Format("20060102"), rule)
+			for i := range extraDates {
+				fmt.Fprintf(&ics, "RDATE;VALUE=DATE:%s\n", time.Date(2025, 1, 1+i, 0, 0, 0, 0, time.UTC).Format("20060102"))
+			}
+			// The first Tuesday of each month from December 2026, at
+			// midnight 13 hours east of UTC.
+			for i := range exclusions {
+				day := time.Date(2026, 12+time.Month(i), 1, 0, 0, 0, 0, time.UTC)
+				for day.Weekday() != time.Tuesday {
+					day = day.AddDate(0, 0, 1)
+				}
+				fmt.Fprintf(&ics, "EXDATE:%s\n", day.Add(-13*time.Hour).Format("20060102T150405Z"))
+			}
+			ics.WriteString("END:VEVENT\nEND:VCALENDAR\n")
+			cal := parseICS(t, ics.String())
+			master := itip.Master(cal)
+			from, until := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+			return testing.AllocsPerRun(3, func() {
+				if _, err := occurrences(context.Background(), cal, master, from, until); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+		return (listing(25) - listing(5)) / 20
+	}
+	const rule = "FREQ=MONTHLY;BYDAY=1TU"
+	recent := perExclusion("20160105", rule, 0)
+	for name, cost := range map[string]float64{
+		"from 1700":            perExclusion("17000105", rule, 0),
+		"from 1700, counted":   perExclusion("17000105", rule+";COUNT=4000", 0),
+		"with 300 extra dates": perExclusion("20160105", rule, 300),
+	} {
+		if cost > 2*recent {
+			t.Errorf("%s: each exclusion took %.0f allocations, %.0f in a series from 2016", name, cost, recent)
 		}
 	}
 }

@@ -518,7 +518,7 @@ func Cancel(cal *ical.Calendar, attendees []string, now time.Time) *ical.Calenda
 type recurrenceNames struct {
 	byDay        bool
 	byClock      bool
-	master       *ical.Component
+	series       *seriesDays
 	detachedDays map[time.Time]bool
 }
 
@@ -529,7 +529,7 @@ func recurrenceNamesFor(stored *ical.Calendar) recurrenceNames {
 				if master.Props.Get(ical.PropRecurrenceID) != nil {
 					return detachedRecurrenceNames(Items(stored))
 				}
-				return recurrenceNames{byDay: true, master: master}
+				return recurrenceNames{byDay: true, series: newSeriesDays(master)}
 			}
 			if floating(start) {
 				return recurrenceNames{byClock: true}
@@ -561,7 +561,7 @@ func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	names := recurrenceNamesFor(stored)
 	incomingNames := names
 	if master := Master(updated); master != nil && master.Props.Get(ical.PropRecurrenceID) == nil {
-		incomingNames = recurrenceNames{byDay: names.byDay, byClock: names.byClock, master: master}
+		incomingNames = recurrenceNames{byDay: names.byDay, byClock: names.byClock, series: newSeriesDays(master)}
 	}
 	type occurrenceScope struct{ name, scope string }
 	keyFor := func(names recurrenceNames, cal *ical.Calendar, item *ical.Component) occurrenceScope {
@@ -1087,11 +1087,20 @@ func (names recurrenceNames) of(cal *ical.Calendar, prop *ical.Prop) (string, er
 // the day the series has, or the nearer midnight when it has both or
 // neither.
 func OccurrenceDay(cal *ical.Calendar, prop *ical.Prop, master *ical.Component) (time.Time, error) {
-	names := recurrenceNames{master: master}
+	return OccurrenceDays(master)(cal, prop)
+}
+
+// OccurrenceDays reads values of the series master as OccurrenceDay does. It
+// keeps what it learns of the series' days from one value to the next, so
+// reading every EXDATE or RECURRENCE-ID of a series costs about the same per
+// value. It is for one goroutine, and does not see changes made to master
+// once it has read it.
+func OccurrenceDays(master *ical.Component) func(cal *ical.Calendar, prop *ical.Prop) (time.Time, error) {
+	names := recurrenceNames{series: newSeriesDays(master)}
 	if master != nil && master.Props.Get(ical.PropRecurrenceID) != nil {
 		names = detachedRecurrenceNames([]*ical.Component{master})
 	}
-	return names.day(cal, prop)
+	return names.day
 }
 
 // RecurrenceDateDay reads prop, an RDATE value of an all-day series, as the
@@ -1140,44 +1149,10 @@ func (names recurrenceNames) day(cal *ical.Calendar, prop *ical.Prop) (time.Time
 }
 
 func (names recurrenceNames) hasDay(day time.Time) bool {
-	if names.master != nil {
-		return seriesHasDay(names.master, day)
+	if names.series != nil {
+		return names.series.has(day)
 	}
 	return names.detachedDays[day]
-}
-
-// seriesHasDay reports whether the all-day series master has an occurrence on
-// day: its DTSTART, an RDATE, or a day its RRULE reaches. EXDATEs do not
-// matter here: an excluded day is still one the series names.
-func seriesHasDay(master *ical.Component, day time.Time) bool {
-	if master == nil {
-		return false
-	}
-	start := master.Props.Get(ical.PropDateTimeStart)
-	if start == nil {
-		return false
-	}
-	first, isDate, err := Time(nil, start)
-	if err != nil || !isDate {
-		return false
-	}
-	if first.Equal(day) {
-		return true
-	}
-	for _, property := range master.Props[ical.PropRecurrenceDates] {
-		for _, value := range strings.Split(property.Value, ",") {
-			point := property
-			point.Value = strings.TrimSpace(value)
-			if t, err := RecurrenceDateDay(nil, &point); err == nil && t.Equal(day) {
-				return true
-			}
-		}
-	}
-	rule := master.Props.Get(ical.PropRecurrenceRule)
-	if rule == nil || day.Before(first) {
-		return false
-	}
-	return occurrenceRuleHasDay(rule.Value, first, day)
 }
 
 // Time reads a DATE or DATE-TIME property of an item in cal, and whether it
