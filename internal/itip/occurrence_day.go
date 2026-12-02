@@ -115,8 +115,8 @@ func dateRule(value string, first time.Time) *rrule.ROption {
 			return nil
 		}
 	}
-	// Days and months the rule takes from DTSTART when it names none, as
-	// the library does, so that a later start keeps them.
+	// Days, weekdays and months the rule takes from DTSTART when it names
+	// none, as the library does, so that a later start keeps them.
 	if len(options.Byweekno) == 0 && len(options.Byyearday) == 0 && len(options.Bymonthday) == 0 &&
 		len(options.Byweekday) == 0 && len(options.Byeaster) == 0 {
 		switch options.Freq {
@@ -127,6 +127,8 @@ func dateRule(value string, first time.Time) *rrule.ROption {
 			options.Bymonthday = []int{first.Day()}
 		case rrule.MONTHLY:
 			options.Bymonthday = []int{first.Day()}
+		case rrule.WEEKLY:
+			options.Byweekday = []rrule.Weekday{[...]rrule.Weekday{rrule.MO, rrule.TU, rrule.WE, rrule.TH, rrule.FR, rrule.SA, rrule.SU}[mondayFirst(first)]}
 		}
 	}
 	options.Dtstart = first
@@ -164,6 +166,11 @@ func dateRule(value string, first time.Time) *rrule.ROption {
 	return options
 }
 
+// mondayFirst numbers the weekday of t from Monday, as the library does.
+func mondayFirst(t time.Time) int {
+	return (int(t.Weekday()) + 6) % 7
+}
+
 // occurrenceRuleHasDay reports whether the rule dateRule read from first
 // reaches day. It starts the rule at the latest of its periods that begins
 // by day, so the walk covers about one period wherever day is. Periods are
@@ -183,15 +190,15 @@ func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
 		if months := ((day.Year()-first.Year())*12 + int(day.Month()) - int(first.Month())) / n * n; months > 0 {
 			start = time.Date(first.Year(), first.Month()+time.Month(months), 1, 0, 0, 0, 0, time.UTC)
 		}
-	case rrule.WEEKLY, rrule.DAILY:
-		// Whole weeks keep the weekday DTSTART gives a weekly rule, and the
-		// week each period begins on.
-		days := int64(n)
-		if options.Freq == rrule.WEEKLY {
-			days *= 7
+	case rrule.WEEKLY:
+		// A later week starts on WKST: the library reads only the rest of
+		// the week its start falls in, and BYSETPOS counts the whole week.
+		if weeks := (day.Unix() - first.Unix()) / 86_400 / 7 / int64(n) * int64(n); weeks > 0 {
+			start = first.AddDate(0, 0, int(weeks)*7-(mondayFirst(first)-options.Wkst.Day()+7)%7)
 		}
+	case rrule.DAILY:
 		elapsed := (day.Unix() - first.Unix()) / 86_400
-		start = first.AddDate(0, 0, int(elapsed/days*days))
+		start = first.AddDate(0, 0, int(elapsed/int64(n)*int64(n)))
 	default:
 		// Skip dense rules whose frequency and interval place the candidate
 		// beyond the expansion budget.
