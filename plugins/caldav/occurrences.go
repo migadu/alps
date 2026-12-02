@@ -108,6 +108,19 @@ func occurrenceKey(start time.Time, allDay, floating bool) string {
 	return eventTimeString(start, floating)
 }
 
+// occurrenceIdentityTime reads an occurrence ID or exclusion in the form
+// its series uses. The clock fields of a floating series stay unchanged.
+func occurrenceIdentityTime(cal *ical.Calendar, prop *ical.Prop, master *ical.Component, allDay, floating bool) (time.Time, bool, error) {
+	if allDay {
+		day, err := itip.OccurrenceDay(cal, prop, master)
+		return day, true, err
+	}
+	if floating {
+		return itip.FloatingOccurrenceTime(prop)
+	}
+	return itip.Time(cal, prop)
+}
+
 func floatingTime(property *ical.Prop) bool {
 	return property != nil && property.Params.Get(ical.ParamTimezoneID) == "" &&
 		len(strings.TrimSpace(property.Value)) == len(eventWallTime)
@@ -242,11 +255,7 @@ func eventOverrides(cal *ical.Calendar, allDay, floating bool) ([]eventOverride,
 		if id == nil {
 			continue
 		}
-		original, isDate, err := itip.Time(cal, id)
-		if err == nil && allDay && !isDate {
-			// Another app can name a day of an all-day series with a time.
-			original, err = itip.OccurrenceDay(cal, id, series)
-		}
+		original, isDate, err := occurrenceIdentityTime(cal, id, series, allDay, floating)
 		if err != nil {
 			return nil, fmt.Errorf("RECURRENCE-ID: %w", err)
 		}
@@ -287,15 +296,12 @@ func recurrenceSlots(ctx context.Context, cal *ical.Calendar, master *ical.Compo
 
 func eachExclusion(cal *ical.Calendar, master *ical.Component, visit func(time.Time)) error {
 	allDay := eventIsAllDay(&ical.Event{Component: master})
+	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
 	for _, property := range master.Props[ical.PropExceptionDates] {
 		for _, value := range strings.Split(property.Value, ",") {
 			point := property
 			point.Value = strings.TrimSpace(value)
-			when, isDate, err := itip.Time(cal, &point)
-			if err == nil && allDay && !isDate {
-				// Another app can exclude a day of an all-day series with a time.
-				when, err = itip.OccurrenceDay(cal, &point, master)
-			}
+			when, _, err := occurrenceIdentityTime(cal, &point, master, allDay, floating)
 			if err != nil {
 				return fmt.Errorf("EXDATE: %w", err)
 			}

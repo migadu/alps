@@ -517,6 +517,7 @@ func Cancel(cal *ical.Calendar, attendees []string, now time.Time) *ical.Calenda
 // original slots of its detached occurrences.
 type recurrenceNames struct {
 	byDay        bool
+	byClock      bool
 	master       *ical.Component
 	detachedDays map[time.Time]bool
 }
@@ -718,6 +719,16 @@ func hasAlarm(comp *ical.Component) bool {
 	return false
 }
 
+// cancellationNames uses the calendar's clock-time identity for floating
+// occurrences, as listing does for an exclusion.
+func cancellationNames(stored *ical.Calendar, master *ical.Component) recurrenceNames {
+	names := recurrenceNamesFor(stored)
+	if !names.byDay {
+		names.byClock = floating(master.Props.Get(ical.PropDateTimeStart))
+	}
+	return names
+}
+
 // ApplyCancel removes from a stored copy what a CANCEL cancels, and reports
 // whether nothing is left of it, in which case the object is to be deleted.
 // A cancelled occurrence is excluded from its series, and its override, if
@@ -729,7 +740,7 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 	if master == nil {
 		return true
 	}
-	names := recurrenceNamesFor(stored)
+	names := cancellationNames(stored, master)
 	for _, item := range Items(cancel) {
 		if item.Name != master.Name || UID(item) != UID(master) {
 			continue
@@ -798,7 +809,7 @@ func Cancelled(stored, cancel *ical.Calendar) bool {
 	if master == nil {
 		return true
 	}
-	names := recurrenceNamesFor(stored)
+	names := cancellationNames(stored, master)
 	for _, item := range Items(cancel) {
 		if item.Name != master.Name || UID(item) != UID(master) {
 			continue
@@ -1047,6 +1058,9 @@ func (names recurrenceNames) of(cal *ical.Calendar, prop *ical.Prop) (string, er
 			return prop.Value, err
 		}
 		return day.Format("20060102"), nil
+	}
+	if names.byClock {
+		return floatingOccurrenceName(prop)
 	}
 	t, isDate, err := Time(cal, prop)
 	if err != nil {
