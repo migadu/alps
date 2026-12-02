@@ -83,13 +83,6 @@ export interface CalendarShareInvitation {
 }
 
 /**
- * Whether a calendar takes events.
- *
- * A server can keep tasks in calendars of their own (Apple's Reminders lists
- * are such calendars). Listed on the calendar page they showed no events, and
- * an event saved into one was refused.
- */
-/**
  * The server's refusal to send an update to the entire series: some guests
  * attend only part of it, and the update would give them dates they do not
  * have. Saved without sending, it changes only the organizer's copy.
@@ -103,6 +96,13 @@ export const SERIES_NOTIFY_UNAVAILABLE = 'calendar_series_notify_unavailable';
  */
 export const SPLIT_COPY_CHANGED = 'calendar_split_copy_changed';
 
+/**
+ * Whether a calendar takes events.
+ *
+ * A server can keep tasks in calendars of their own (Apple's Reminders lists
+ * are such calendars). Listed on the calendar page they showed no events, and
+ * an event saved into one was refused.
+ */
 export function holdsEvents(calendar: Pick<CalendarData, 'components'>): boolean {
     return !calendar.components?.length || calendar.components.some(component => component.toUpperCase() === 'VEVENT');
 }
