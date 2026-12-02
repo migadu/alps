@@ -2,6 +2,7 @@ package itip
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -171,6 +172,33 @@ func TestZonedTimesReadTheirZoneOnce(t *testing.T) {
 		if allocations := testing.AllocsPerRun(10, read); allocations != 0 {
 			t.Errorf("%s allocated %v times for a zone it had read", name, allocations)
 		}
+	}
+}
+
+// A calendar can name any zone. The names kept stay within their bound, and
+// a name beyond it, known or not, is still read.
+func TestZoneNamesKeptStayWithinTheirBound(t *testing.T) {
+	keptZones.Lock()
+	before := keptZones.byName
+	keptZones.byName = make(map[string]*time.Location)
+	keptZones.Unlock()
+	t.Cleanup(func() {
+		keptZones.Lock()
+		keptZones.byName = before
+		keptZones.Unlock()
+	})
+	for i := range 2 * maxKeptZones {
+		if _, ok := loadLocation(fmt.Sprintf("Nowhere/Zone %d", i)); ok {
+			t.Fatalf("an unknown zone %d was found", i)
+		}
+	}
+	if _, ok := loadLocation("Europe/Berlin"); !ok {
+		t.Fatal("Europe/Berlin was not found once the names kept were full")
+	}
+	keptZones.RLock()
+	defer keptZones.RUnlock()
+	if kept := len(keptZones.byName); kept > maxKeptZones {
+		t.Fatalf("kept %d zone names, more than %d", kept, maxKeptZones)
 	}
 }
 

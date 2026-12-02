@@ -1069,7 +1069,7 @@ func Time(cal *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) {
 	if tzid == "" {
 		return wall, false, nil
 	}
-	if loc, err := time.LoadLocation(tzid); err == nil {
+	if loc, ok := loadLocation(tzid); ok {
 		t, _ := ResolveWallTime(wall, loc)
 		return t, false, nil
 	}
@@ -1083,7 +1083,7 @@ func Time(cal *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) {
 
 // ZonedTime finds the local time of an instant in a TZID ALPS can resolve.
 func ZonedTime(cal *ical.Calendar, instant time.Time, tzid string) (time.Time, bool) {
-	if loc, err := time.LoadLocation(tzid); err == nil {
+	if loc, ok := loadLocation(tzid); ok {
 		return instant.In(loc), true
 	}
 	if zone := calendarZone(cal, tzid); zone != nil {
