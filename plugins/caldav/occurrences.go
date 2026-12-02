@@ -355,6 +355,29 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 		limit = limit.Add(24 * time.Hour)
 		firstWall = firstWall.Add(-24 * time.Hour)
 	}
+	if count == 0 {
+		// A rule without COUNT gives the same dates from any of its periods
+		// on, so it starts near the window instead of at DTSTART on every
+		// listing. A COUNT counts from DTSTART.
+		startNear(options, firstWall)
+	}
+	// The rule library looks for a rule's next date up to the year 9999,
+	// and without UNTIL it ends the rule about 292 years after its start.
+	// The calendar repeats every 400 years, weekdays included: the rule is
+	// read whole cycles later, as near the year 9999 as the window allows,
+	// and each date moved back. A rule that reaches no date is then given
+	// up after at most a cycle and the window.
+	latest := limit
+	if options.Dtstart.After(latest) {
+		latest = options.Dtstart
+	}
+	years := max(lastRecurrenceDate.Year()-latest.Year(), 0) / calendarCycle * calendarCycle
+	options.Dtstart = options.Dtstart.AddDate(years, 0, 0)
+	if options.Until.IsZero() {
+		options.Until = lastRecurrenceDate
+	} else {
+		options.Until = options.Until.AddDate(years, 0, 0)
+	}
 	rule, err := rrule.NewRRule(*options)
 	if err != nil {
 		return err
@@ -365,7 +388,10 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 			return err
 		}
 		wall, ok := next()
-		if !ok || !wall.Before(limit) {
+		if !ok {
+			return nil
+		}
+		if wall = wall.AddDate(-years, 0, 0); !wall.Before(limit) {
 			return nil
 		}
 		if count == 0 && wall.Before(firstWall) {
@@ -397,6 +423,67 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 		}
 	}
 	return fmt.Errorf("recurrence exceeds %d rule steps in the requested range", maxRuleSteps)
+}
+
+// calendarCycle is how often the Gregorian calendar repeats in years: 146,097
+// days, 20,871 weeks.
+const calendarCycle = 400
+
+// startNear moves the start of a rule without COUNT to the latest of its
+// periods that begins by at and that its interval reaches from DTSTART: the
+// dates from there on are the same. A weekly period starts on WKST, since the
+// library reads only the rest of the week its start falls in. The months,
+// weekdays, days and times the rule takes from DTSTART when it names none
+// are written out first, as the library takes them. A rule that repeats
+// within a day keeps its start, and the step limit with it.
+func startNear(options *rrule.ROption, at time.Time) {
+	first := options.Dtstart
+	n := max(options.Interval, 1)
+	firstDay := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, time.UTC)
+	weekday := (int(first.Weekday()) + 6) % 7 // Monday first, as the library counts
+	var start time.Time
+	switch options.Freq {
+	case rrule.YEARLY:
+		start = time.Date(first.Year()+(at.Year()-first.Year())/n*n, time.January, 1, 0, 0, 0, 0, time.UTC)
+	case rrule.MONTHLY:
+		months := (at.Year()-first.Year())*12 + int(at.Month()) - int(first.Month())
+		start = time.Date(first.Year(), first.Month()+time.Month(months/n*n), 1, 0, 0, 0, 0, time.UTC)
+	case rrule.WEEKLY:
+		days := int((at.Unix() - firstDay.Unix()) / 86_400)
+		start = firstDay.AddDate(0, 0, days/(7*n)*(7*n)-(weekday-options.Wkst.Day()+7)%7)
+	case rrule.DAILY:
+		days := int((at.Unix() - firstDay.Unix()) / 86_400)
+		start = firstDay.AddDate(0, 0, days/n*n)
+	default:
+		return
+	}
+	if !start.After(first) {
+		return
+	}
+	if len(options.Byweekno) == 0 && len(options.Byyearday) == 0 && len(options.Bymonthday) == 0 &&
+		len(options.Byweekday) == 0 && len(options.Byeaster) == 0 {
+		switch options.Freq {
+		case rrule.YEARLY:
+			if len(options.Bymonth) == 0 {
+				options.Bymonth = []int{int(first.Month())}
+			}
+			options.Bymonthday = []int{first.Day()}
+		case rrule.MONTHLY:
+			options.Bymonthday = []int{first.Day()}
+		case rrule.WEEKLY:
+			options.Byweekday = []rrule.Weekday{[...]rrule.Weekday{rrule.MO, rrule.TU, rrule.WE, rrule.TH, rrule.FR, rrule.SA, rrule.SU}[weekday]}
+		}
+	}
+	if len(options.Byhour) == 0 {
+		options.Byhour = []int{first.Hour()}
+	}
+	if len(options.Byminute) == 0 {
+		options.Byminute = []int{first.Minute()}
+	}
+	if len(options.Bysecond) == 0 {
+		options.Bysecond = []int{first.Second()}
+	}
+	options.Dtstart = start
 }
 
 // dateOccurrence reads one RDATE value. Another app can add a day to an
