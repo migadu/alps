@@ -759,10 +759,110 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 				exdate = ical.Prop{Name: ical.PropExceptionDates, Value: key, Params: ical.Params{}}
 				exdate.Params.Set(ical.ParamValue, string(ical.ValueDate))
 			}
-			master.Props.Add(&exdate)
+			// A cancellation opened or applied again excludes the occurrence
+			// once, however each names it.
+			if !names.excludes(stored, master, key) {
+				master.Props.Add(&exdate)
+			}
 		}
 	}
 	return len(Items(stored)) == 0
+}
+
+// excludes reports whether an EXDATE of master names the occurrence named key.
+func (names recurrenceNames) excludes(cal *ical.Calendar, master *ical.Component, key string) bool {
+	for _, property := range master.Props[ical.PropExceptionDates] {
+		for _, value := range strings.Split(property.Value, ",") {
+			point := property
+			point.Value = strings.TrimSpace(value)
+			if name, _ := names.of(cal, &point); name == key {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Cancelled reports whether a stored copy already reflects what a CANCEL of
+// occurrences cancels, so that ApplyCancel has nothing left to do. A
+// cancelled occurrence is excluded from its series, or gone from a copy
+// without one, and no override of it is left that ApplyCancel would remove,
+// unless that override is cancelled itself: another app can cancel an
+// occurrence so. A change from a day on (RANGE=THISANDFUTURE) is reflected
+// by the cancelled change from that day on that ApplyCancel would store, of
+// the same revision, with nothing older left from that day on. A
+// cancellation of the whole item is never reflected in a copy that is still
+// there.
+func Cancelled(stored, cancel *ical.Calendar) bool {
+	master := Master(stored)
+	if master == nil {
+		return true
+	}
+	names := recurrenceNamesFor(stored)
+	for _, item := range Items(cancel) {
+		if item.Name != master.Name || UID(item) != UID(master) {
+			continue
+		}
+		rid := item.Props.Get(ical.PropRecurrenceID)
+		if rid == nil {
+			return false
+		}
+		if rangeID(item) != nil {
+			if !rangeCancelled(stored, cancel, item, rid) {
+				return false
+			}
+			continue
+		}
+		key := names.key(cancel, item)
+		hidden := false
+		for _, child := range Items(stored) {
+			if child.Props.Get(ical.PropRecurrenceID) == nil || rangeID(child) != nil || names.key(stored, child) != key {
+				continue
+			}
+			if !statusCancelled(child) {
+				return false
+			}
+			hidden = true
+		}
+		if !hidden && master.Props.Get(ical.PropRecurrenceID) == nil && !names.excludes(stored, master, key) {
+			return false
+		}
+	}
+	return true
+}
+
+// rangeCancelled reports whether applyRangeCancel would leave the stored copy
+// as it is, but for putting back the cancelled change it removes.
+func rangeCancelled(stored, cancel *ical.Calendar, item *ical.Component, rid *ical.Prop) bool {
+	if _, _, err := Time(cancel, rid); err != nil {
+		// applyRangeCancel changes nothing either, but nothing was cancelled.
+		return false
+	}
+	master := Master(stored)
+	names := recurrenceNamesFor(stored)
+	var keepCutoff, marked bool
+	for _, child := range Items(stored) {
+		original := child.Props.Get(ical.PropRecurrenceID)
+		if child.Name != item.Name || original == nil {
+			continue
+		}
+		from, at := fromCutoff(names, stored, original, cancel, rid)
+		switch {
+		case !from:
+		case Newer(child, item):
+			keepCutoff = keepCutoff || at
+		case at && rangeID(child) != nil && statusCancelled(child) && !Newer(item, child):
+			marked = true
+		default:
+			return false
+		}
+	}
+	return marked || keepCutoff || master.Props.Get(ical.PropRecurrenceID) != nil
+}
+
+func statusCancelled(comp *ical.Component) bool {
+	status, _ := comp.Props.Text(ical.PropStatus)
+	return strings.EqualFold(status, "CANCELLED")
 }
 
 func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *ical.Prop) {
@@ -936,6 +1036,11 @@ func (names recurrenceNames) name(cal *ical.Calendar, comp *ical.Component) (str
 	if prop == nil {
 		return "", nil
 	}
+	return names.of(cal, prop)
+}
+
+// of names the occurrence prop names, a RECURRENCE-ID or one EXDATE value.
+func (names recurrenceNames) of(cal *ical.Calendar, prop *ical.Prop) (string, error) {
 	if names.byDay {
 		day, err := names.day(cal, prop)
 		if err != nil {

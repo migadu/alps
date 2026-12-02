@@ -162,9 +162,10 @@ const (
 	invOrganizer = "organizer"
 	// A REQUEST that lists none of the user's addresses.
 	invNotInvited = "not-invited"
-	// A CANCEL for a copy still in the calendar.
+	// A CANCEL of what a copy in the calendar still holds.
 	invCancel = "cancel"
-	// A CANCEL with no copy left to remove.
+	// A CANCEL with nothing left to remove: no copy, or one that already
+	// leaves out the occurrences it cancels.
 	invCancelled = "cancelled"
 	// A REPLY that changes an attendee's answer in the user's meeting.
 	invReply = "reply"
@@ -331,9 +332,15 @@ func (inv *invitation) decide(ctx context.Context) {
 		}
 		inv.me = inv.findMe(inv.copyItem)
 		inv.verified = inv.vouches(itip.Organizer(inv.copyItem))
-		if itip.Newer(inv.copyItem, inv.item) {
+		switch {
+		case itip.Newer(inv.copyItem, inv.item):
 			inv.state = invOutdated
-		} else {
+		case itip.Cancelled(inv.copy.Data, inv.msg.cal):
+			// The copy already leaves out what this cancels, as it does once
+			// the cancellation is applied. Nothing is left to remove, as
+			// nothing is once a cancelled series is gone.
+			inv.state = invCancelled
+		default:
 			inv.state = invCancel
 		}
 
