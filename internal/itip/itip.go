@@ -583,7 +583,7 @@ func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	}
 	previous := map[occurrenceScope]*ical.Component{}
 	storedItems := Items(stored)
-	standalone := names.master == nil && len(storedItems) == 1
+	standalone := len(storedItems) == 1 && storedItems[0].Props.Get(ical.PropRecurrenceID) != nil
 	for _, item := range storedItems {
 		previous[keyFor(names, stored, item)] = item
 	}
