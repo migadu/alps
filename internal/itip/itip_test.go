@@ -373,6 +373,68 @@ func TestUpdateAndCancelNameAnAllDayOccurrenceByItsDay(t *testing.T) {
 	}
 }
 
+func TestUpdateNamesAnIncomingOverrideByItsOwnSeries(t *testing.T) {
+	const incomingID = "20260922T100000Z"
+	stored := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+	Attendee(Items(stored)[1], "ada@example.com").Params.Set(ical.ParamParticipationStatus, Accepted)
+	request := allDaySeries(t, "METHOD:REQUEST\n", "RECURRENCE-ID:"+incomingID)
+	Master(request).Props.Get(ical.PropRecurrenceRule).Value = "FREQ=WEEKLY;BYDAY=TU,WE;COUNT=6"
+
+	updated := Update(stored, request, "ada@example.com")
+	item := Items(updated)[1]
+	if got := item.Props.Get(ical.PropRecurrenceID).Value; got != incomingID {
+		t.Errorf("the incoming Tuesday was stored with RECURRENCE-ID %s, want %s", got, incomingID)
+	}
+	if got := partyOf(Attendee(item, "ada@example.com")).Status; got != NeedsAction {
+		t.Errorf("the incoming Tuesday took the answer from Wednesday: %s", got)
+	}
+}
+
+func TestDetachedAllDayCopiesUseTheirOriginalDates(t *testing.T) {
+	stored := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+	first := Items(stored)[1]
+	first.Props.Get(ical.PropDateTimeStart).Value = "20260924"
+	first.Props.Get(ical.PropDateTimeEnd).Value = "20260925"
+	second := CloneComponent(first)
+	second.Props.Get(ical.PropRecurrenceID).Value = "20260924"
+	second.Props.Get(ical.PropDateTimeStart).Value = "20260925"
+	second.Props.Get(ical.PropDateTimeEnd).Value = "20260926"
+	stored.Children = []*ical.Component{first, second}
+
+	// Honolulu's September 23 midnight refers to the first slot even though
+	// that occurrence was moved to the second slot's original day.
+	cancel := allDaySeries(t, "METHOD:CANCEL\n", "RECURRENCE-ID:20260923T100000Z")
+	cancel.Children = Items(cancel)[1:]
+	copy := Clone(stored)
+	if gone := ApplyCancel(copy, cancel); gone || len(Items(copy)) != 1 || Master(copy).Props.Get(ical.PropRecurrenceID).Value != "20260924" {
+		t.Errorf("cancellation of September 23 did not leave September 24: %s", encode(t, copy))
+	}
+
+	for _, test := range []struct{ id, wantDay string }{
+		{"20260923T100000Z", "20260923"}, // Both slots exist. Prefer the nearer midnight.
+		{"20260923T120000Z", "20260924"}, // At noon, prefer the following day.
+	} {
+		t.Run(test.id, func(t *testing.T) {
+			copy := Clone(stored)
+			reply := allDaySeries(t, "METHOD:REPLY\n", "RECURRENCE-ID:"+test.id)
+			reply.Children = Items(reply)[1:]
+			Attendee(Items(reply)[0], "ada@example.com").Params.Set(ical.ParamParticipationStatus, Tentative)
+			if !HoldsReply(copy, reply) {
+				t.Fatal("the stored copy should hold the reply's slot")
+			}
+			if changed, err := ApplyReply(copy, reply); err != nil || !changed {
+				t.Fatalf("changed %v, err %v", changed, err)
+			}
+			for _, item := range Items(copy) {
+				day := item.Props.Get(ical.PropRecurrenceID).Value
+				if got := partyOf(Attendee(item, "ada@example.com")).Status; (got == Tentative) != (day == test.wantDay) {
+					t.Errorf("slot %s has status %s, wanted Tentative only for %s", day, got, test.wantDay)
+				}
+			}
+		})
+	}
+}
+
 // The attendee's copy holds a change from the 23rd on (RANGE=THISANDFUTURE).
 // The organizer cancels just the 23rd, in either form. That day goes, and the
 // change still governs the 30th.

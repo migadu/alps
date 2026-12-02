@@ -218,6 +218,67 @@ func TestMoveFollowingPreservesOriginalSlots(t *testing.T) {
 	}
 }
 
+func TestMoveFollowingKeepsUTCNamedAllDayExceptionsWithTheirSlots(t *testing.T) {
+	h, _, _ := followingMoveHarness(t, "")
+	version := h.dav.save(followingSource, parseICS(t, `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//phone//EN
+BEGIN:VEVENT
+UID:following
+SUMMARY:Workshop
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20260909
+DTEND;VALUE=DATE:20260910
+RRULE:FREQ=WEEKLY;COUNT=5
+EXDATE:20260915T110000Z,20260922T110000Z,20260929T110000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:following
+SUMMARY:Moved from Wednesday to Thursday
+DTSTAMP:20260901T000000Z
+RECURRENCE-ID:20260922T110000Z
+DTSTART;VALUE=DATE:20260924
+DTEND;VALUE=DATE:20260925
+END:VEVENT
+END:VCALENDAR
+`))
+	h.expect(h.do(http.MethodPost, eventMovePath(followingSource), map[string]string{
+		"calendarPath": testMeetings, "etag": version, "recurrenceId": "2026-09-23",
+	}), http.StatusOK)
+	for _, tc := range []struct {
+		path      string
+		starts    map[string]string
+		exclusion string
+	}{
+		{followingSource, map[string]string{
+			"2026-09-09": "2026-09-09",
+		}, "20260916"},
+		{followingDestination, map[string]string{
+			"2026-09-23": "2026-09-24",
+			"2026-10-07": "2026-10-07",
+		}, "20260923,20260930"},
+	} {
+		cal := h.dav.get(t, tc.path).Data
+		master := itip.Master(cal)
+		exclusion := master.Props.Get(ical.PropExceptionDates)
+		if exclusion == nil || exclusion.ValueType() != ical.ValueDate || exclusion.Value != tc.exclusion {
+			t.Errorf("excluded dates at %s = %+v, want %s as DATEs", tc.path, exclusion, tc.exclusion)
+		}
+		from := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+		items, err := occurrences(t.Context(), cal, master, from, from.AddDate(0, 2, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		starts := make(map[string]string)
+		for _, item := range items {
+			starts[item.key] = item.start.Format(time.DateOnly)
+		}
+		if !reflect.DeepEqual(starts, tc.starts) {
+			t.Errorf("occurrences at %s = %v, want %v", tc.path, starts, tc.starts)
+		}
+	}
+}
+
 func TestMoveFollowingLeavesOriginalsOnRefusal(t *testing.T) {
 	for _, fault := range []string{"destination occupied", "source refused", "destination changed"} {
 		t.Run(fault, func(t *testing.T) {
