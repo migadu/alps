@@ -2,6 +2,7 @@ package alpsbase
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -580,6 +581,84 @@ func TestHTTP_SettingsCapTheCalendarOrder(t *testing.T) {
 		t.Fatalf("after refused saves: calendar order = %v, want %v", got, paths)
 	}
 	s.expect(s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"themeMode": "dark"}}), http.StatusOK)
+
+	s.expect(save([]string{}), http.StatusOK)
+	if got := saved(); len(got) != 0 {
+		t.Fatalf("an empty list kept %v", got)
+	}
+}
+
+// The folder order is held to caps of its own, 500 names taking 20 KiB, since
+// the record is one METADATA entry. A refused list leaves the one kept as it
+// was. A record saved before the caps, with a longer order, still loads and
+// takes a change to any other setting.
+func TestHTTP_SettingsCapTheFolderOrder(t *testing.T) {
+	s := newTestServer(t)
+	store, err := s.store.GetStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	older := make([]string, 600)
+	for i := range older {
+		older[i] = "Projects/" + strconv.Itoa(i)
+	}
+	if err := store.Put(settingsKey, map[string]any{"ui": map[string]any{"customMailboxOrder": older}}); err != nil {
+		t.Fatal(err)
+	}
+	s.login()
+
+	saved := func() []string {
+		t.Helper()
+		var got struct {
+			Settings struct {
+				UI struct {
+					CustomMailboxOrder []string `json:"customMailboxOrder"`
+				} `json:"ui"`
+			}
+		}
+		r := s.do("GET", "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		return got.Settings.UI.CustomMailboxOrder
+	}
+	save := func(names []string) response {
+		t.Helper()
+		return s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"customMailboxOrder": names}})
+	}
+
+	if got := saved(); !slices.Equal(got, older) {
+		t.Fatalf("an order saved before the caps read as %d names, want %d", len(got), len(older))
+	}
+	s.expect(s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"themeMode": "dark"}}), http.StatusOK)
+	if got := saved(); !slices.Equal(got, older) {
+		t.Fatalf("after another setting was saved: %d names, want %d", len(got), len(older))
+	}
+
+	names := []string{"Work", "Clients", "Clients/Acme"}
+	s.expect(save(names), http.StatusOK)
+
+	many := make([]string, 501)
+	for i := range many {
+		many[i] = "Folder " + strconv.Itoa(i)
+	}
+	s.expect(save(many), http.StatusBadRequest)
+	s.expect(save([]string{strings.Repeat("a", 20<<10+1)}), http.StatusBadRequest)
+	s.expect(save([]string{names[0], names[0]}), http.StatusBadRequest)
+	s.expect(save([]string{""}), http.StatusBadRequest)
+	if got := saved(); !slices.Equal(got, names) {
+		t.Fatalf("after refused saves: folder order = %v, want %v", got, names)
+	}
+	s.expect(s.do("PUT", "/settings", map[string]any{"ui": map[string]any{"themeMode": "light"}}), http.StatusOK)
+
+	// At the caps: 500 names of 40 bytes, a deep tree's full names.
+	deep := make([]string, 500)
+	for i := range deep {
+		deep[i] = fmt.Sprintf("Clients/Archive/%024d", i)
+	}
+	s.expect(save(deep), http.StatusOK)
+	if got := saved(); !slices.Equal(got, deep) {
+		t.Fatalf("an order at the caps read as %d names, want %d", len(got), len(deep))
+	}
 
 	s.expect(save([]string{}), http.StatusOK)
 	if got := saved(); len(got) != 0 {
