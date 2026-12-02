@@ -325,6 +325,72 @@ func TestOrganizerRecordsAUTCOccurrenceReplyForAFloatingSeries(t *testing.T) {
 	}
 }
 
+// A floating time is a clock time, the same in every zone. A guest's app can
+// name an occurrence of a floating series at that clock time in its own zone,
+// and the reply is for the floating occurrence at that clock time, whether the
+// organizer's copy generates it or already holds it apart.
+func TestOrganizerRecordsAZonedOccurrenceReplyForAFloatingSeries(t *testing.T) {
+	mine := strings.Replace(request, "ORGANIZER;CN=Grace Hopper:mailto:grace@example.org", "ORGANIZER;CN=Ada:mailto:ada@example.com", 1)
+	mine = strings.Replace(mine, "ATTENDEE;CN=Grace Hopper;PARTSTAT=ACCEPTED", "ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", 1)
+	floating := strings.NewReplacer("DTSTART:20260916T080000Z", "DTSTART:20260916T080000", "DTEND:20260916T090000Z", "DTEND:20260916T090000").Replace(mine)
+	reply := strings.NewReplacer(
+		"DTSTART:20260916T080000Z", "RECURRENCE-ID;TZID=Europe/Berlin:20260923T080000\nDTSTART;TZID=Europe/Berlin:20260923T080000",
+		"DTEND:20260916T090000Z", "DTEND;TZID=Europe/Berlin:20260923T090000",
+		"ATTENDEE;CN=Grace Hopper;PARTSTAT=NEEDS-ACTION", "ATTENDEE;CN=Grace Hopper;PARTSTAT=TENTATIVE",
+		"ATTENDEE;CN=Ada;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ada@example.com\n", "",
+	).Replace(withMethod(mine, "REPLY"))
+
+	for _, tc := range []struct {
+		name string
+		held bool
+	}{
+		{name: "generated occurrence"},
+		{name: "occurrence held apart", held: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			path := testCalendar + "floating-series.ics"
+			series := itip.Stored(parseICS(t, strings.Replace(floating, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=3\nSUMMARY:", 1)))
+			if tc.held {
+				held := itip.CloneComponent(itip.Master(series))
+				held.Props.Del(ical.PropRecurrenceRule)
+				for name, value := range map[string]string{
+					ical.PropRecurrenceID: "20260923T080000", ical.PropDateTimeStart: "20260923T080000",
+					ical.PropDateTimeEnd: "20260923T090000", ical.PropLocation: "Room 9",
+				} {
+					prop := ical.NewProp(name)
+					prop.Value = value
+					held.Props.Set(prop)
+				}
+				series.Children = append(series.Children, held)
+			}
+			h.dav.save(path, series)
+
+			uid := h.deliver("grace@example.org", "Tentative", reply)
+			if item, ok := inboxItem(t, h, uid); !ok || item.State != invReply {
+				t.Errorf("the inbox lists Grace's answer as %+v (listed: %v), want a reply to record", item, ok)
+			}
+			if view := h.invitation(uid); view.State != invReply || !view.AutoApply {
+				t.Fatalf("a zoned reply to a floating occurrence reads as %q (applied on opening: %v), want one to record", view.State, view.AutoApply)
+			}
+			h.expect(h.do("POST", "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+			items := itip.Items(h.dav.get(t, path).Data)
+			if len(items) != 2 || valueIn(items[1], ical.PropRecurrenceID) != "20260923T080000" ||
+				items[1].Props.Get(ical.PropRecurrenceID).Params.Get(ical.ParamTimezoneID) != "" ||
+				itip.PartyOf(itip.Attendee(items[1], "grace@example.org")).Status != itip.Tentative ||
+				itip.PartyOf(itip.Attendee(items[0], "grace@example.org")).Status != itip.NeedsAction {
+				t.Fatalf("reply should change only the floating occurrence at 08:00, got %+v", items)
+			}
+			if tc.held && valueIn(items[1], ical.PropLocation) != "Room 9" {
+				t.Fatalf("reply should be recorded on the occurrence the copy holds, got %+v", items[1])
+			}
+			if view := h.invitation(uid); view.State != invReplied {
+				t.Fatalf("a recorded reply reads as %q", view.State)
+			}
+		})
+	}
+}
+
 // storeRangedInvitation keeps a weekly invitation whose organizer moved the
 // occurrences from 23 September on to 09:00 in Room 9, as email scheduling
 // delivers it: one RECURRENCE-ID;RANGE=THISANDFUTURE override.

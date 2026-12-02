@@ -798,6 +798,94 @@ END:VCALENDAR
 	}
 }
 
+// floatingSeries is a weekly standup at 08:00 floating time, with the 23rd
+// held apart and moved to 09:00. The message's occurrence names its slot
+// with recurrenceID.
+func floatingSeries(t *testing.T, method, recurrenceID string) *ical.Calendar {
+	t.Helper()
+	item := `BEGIN:VEVENT
+UID:standup
+DTSTAMP:20260901T000000Z
+SEQUENCE:1
+DTSTART:20260923T090000
+DTEND:20260923T093000
+ORGANIZER:mailto:grace@example.org
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:grace@example.org
+ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:ada@example.com
+SUMMARY:Standup
+END:VEVENT
+`
+	series := strings.Replace(item, "DTSTART:20260923T090000\nDTEND:20260923T093000\n",
+		"DTSTART:20260916T080000\nDTEND:20260916T083000\nRRULE:FREQ=WEEKLY;COUNT=3\n", 1)
+	occurrence := strings.Replace(item, "SEQUENCE:1\n", "SEQUENCE:1\n"+recurrenceID+"\n", 1)
+	return parse(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+method+series+occurrence+"END:VCALENDAR\n")
+}
+
+// A floating time is the same clock time in every zone. A guest's or an
+// organizer's app can name an occurrence of a floating series at that clock
+// time in its own zone: the message is for the occurrence at that clock
+// time, not at that instant. 10:00 in Berlin is 08:00 UTC, the instant a
+// floating 08:00 reads as without a zone, but not the clock time of any
+// occurrence.
+func TestReplyUpdateAndCancelNameAFloatingOccurrenceByItsClockTime(t *testing.T) {
+	const stored = "RECURRENCE-ID:20260923T080000"
+	const sent, otherClock = "RECURRENCE-ID;TZID=Europe/Berlin:20260923T080000", "RECURRENCE-ID;TZID=Europe/Berlin:20260923T100000"
+	reply := func(recurrenceID string) *ical.Calendar {
+		cal := floatingSeries(t, "METHOD:REPLY\n", recurrenceID)
+		cal.Children = Items(cal)[1:]
+		Attendee(Items(cal)[0], "ada@example.com").Params.Set(ical.ParamParticipationStatus, Tentative)
+		return cal
+	}
+
+	t.Run("reply", func(t *testing.T) {
+		copy := floatingSeries(t, "", stored)
+		if HoldsReply(copy, reply(otherClock)) {
+			t.Fatal("an answer for 10:00 is taken for the occurrence at 08:00")
+		}
+		if !HoldsReply(copy, reply(sent)) {
+			t.Fatal("the copy does not hold the occurrence at 08:00 the answer names")
+		}
+		if changed, err := ApplyReply(copy, reply(sent)); err != nil || !changed {
+			t.Fatalf("changed %v, err %v", changed, err)
+		}
+		if items := Items(copy); partyOf(Attendee(items[1], "ada@example.com")).Status != Tentative ||
+			partyOf(Attendee(items[0], "ada@example.com")).Status != NeedsAction {
+			t.Fatalf("the answer should go to the occurrence at 08:00 only: %s", encode(t, copy))
+		}
+	})
+
+	t.Run("update", func(t *testing.T) {
+		copy := floatingSeries(t, "", stored)
+		Attendee(Items(copy)[1], "ada@example.com").Params.Set(ical.ParamParticipationStatus, Accepted)
+		updated := Update(copy, floatingSeries(t, "METHOD:REQUEST\n", sent), "ada@example.com")
+		if len(Items(updated)) != 2 || partyOf(Attendee(Items(updated)[1], "ada@example.com")).Status != Accepted {
+			t.Errorf("the update dropped the answer to the 23rd: %s", encode(t, updated))
+		}
+		updated = Update(copy, floatingSeries(t, "METHOD:REQUEST\n", otherClock), "ada@example.com")
+		if partyOf(Attendee(Items(updated)[1], "ada@example.com")).Status != NeedsAction {
+			t.Errorf("an occurrence at 10:00 took the answer given for 08:00: %s", encode(t, updated))
+		}
+	})
+
+	t.Run("cancel", func(t *testing.T) {
+		copy := floatingSeries(t, "", stored)
+		cancel := floatingSeries(t, "METHOD:CANCEL\n", otherClock)
+		cancel.Children = Items(cancel)[1:]
+		if ApplyCancel(copy, cancel); len(Items(copy)) != 2 {
+			t.Errorf("cancelling 10:00 removed the occurrence at 08:00: %s", encode(t, copy))
+		}
+		copy = floatingSeries(t, "", stored)
+		cancel = floatingSeries(t, "METHOD:CANCEL\n", sent)
+		cancel.Children = Items(cancel)[1:]
+		if ApplyCancel(copy, cancel) {
+			t.Fatal("cancelling the 23rd removed the series")
+		}
+		if len(Items(copy)) != 1 {
+			t.Errorf("the cancelled occurrence at 08:00 is still stored on its own: %s", encode(t, copy))
+		}
+	})
+}
+
 func TestInviteKeepsAnswersAndReportsChanges(t *testing.T) {
 	comp := Master(Stored(parse(t, googleRequest)))
 	Attendee(comp, "ada@example.com").Params.Set(ical.ParamParticipationStatus, Accepted)
