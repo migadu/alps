@@ -4539,6 +4539,13 @@ const (
 	maxHiddenCalendarBytes      = 8 << 10
 	maxCalendarOrder            = 200
 	maxCalendarOrderBytes       = 8 << 10
+	// The folder order holds the full names of the folders at each level the
+	// user reordered, a subfolder's longer by its parents', and the frontend
+	// keeps only the folders listed. That is room for 500 folders at 40 bytes
+	// a name, and with every list at its cap, the longest signature and 20
+	// identities, the record still takes only about 58 KiB.
+	maxMailboxOrder      = 500
+	maxMailboxOrderBytes = 20 << 10
 )
 
 // The largest UID list a single flag/delete/move/copy request may carry. The
@@ -4831,20 +4838,32 @@ func checkCalendarOrder(paths []string) error {
 // checkCalendarPaths holds a list of calendar paths to at most maxPaths
 // nonempty and unique paths, taking at most maxBytes together.
 func checkCalendarPaths(what string, paths []string, maxPaths, maxBytes int) error {
-	if len(paths) > maxPaths {
-		return fmt.Errorf("%s: at most %d paths", what, maxPaths)
+	return checkNames(what, "paths", paths, maxPaths, maxBytes)
+}
+
+// checkMailboxOrder holds the folder order, folders' full names, to its caps.
+func checkMailboxOrder(names []string) error {
+	return checkNames("folder order", "names", names, maxMailboxOrder, maxMailboxOrderBytes)
+}
+
+// checkNames holds a list to at most maxNames nonempty and unique entries,
+// taking at most maxBytes together. noun is what the entries are, for the
+// error.
+func checkNames(what, noun string, names []string, maxNames, maxBytes int) error {
+	if len(names) > maxNames {
+		return fmt.Errorf("%s: at most %d %s", what, maxNames, noun)
 	}
-	seen := make(map[string]bool, len(paths))
+	seen := make(map[string]bool, len(names))
 	size := 0
-	for _, path := range paths {
-		if path == "" || seen[path] {
-			return fmt.Errorf("%s: paths must be nonempty and unique", what)
+	for _, name := range names {
+		if name == "" || seen[name] {
+			return fmt.Errorf("%s: %s must be nonempty and unique", what, noun)
 		}
-		seen[path] = true
-		size += len(path)
+		seen[name] = true
+		size += len(name)
 	}
 	if size > maxBytes {
-		return fmt.Errorf("%s: paths take at most %d bytes", what, maxBytes)
+		return fmt.Errorf("%s: %s take at most %d bytes", what, noun, maxBytes)
 	}
 	return nil
 }
@@ -4970,12 +4989,16 @@ func handleSettings(ctx *alps.Context) error {
 				if req.UI.KeyboardShortcuts != nil {
 					settings.UI.KeyboardShortcuts = req.UI.KeyboardShortcuts
 				}
+				// The folder order and the calendar order are held to their
+				// caps only when the list is written, so that a record saved
+				// before them still loads and takes a change to any other
+				// setting.
 				if req.UI.CustomMailboxOrder != nil {
+					if err := checkMailboxOrder(req.UI.CustomMailboxOrder); err != nil {
+						return alps.NewHTTPError(http.StatusBadRequest, err)
+					}
 					settings.UI.CustomMailboxOrder = req.UI.CustomMailboxOrder
 				}
-				// Held to its caps only when the list is written, so that a
-				// record saved before them still loads and takes a change to
-				// any other setting.
 				if req.UI.CalendarOrder != nil {
 					if err := checkCalendarOrder(req.UI.CalendarOrder); err != nil {
 						return alps.NewHTTPError(http.StatusBadRequest, err)

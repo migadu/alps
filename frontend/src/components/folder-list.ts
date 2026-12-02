@@ -737,7 +737,13 @@ export class FolderList extends LitElement {
 
     console.log('[moveFolder] New siblings order:', siblings);
 
-    const updatedOrder = customOrder.filter(name => !siblings.includes(name));
+    // The other levels' orders as they were, with only the folders listed
+    // now, each once. The order goes into the account's settings record,
+    // which must fit in one METADATA entry, and the server refuses one past
+    // its caps; keeping the name of every folder ever reordered, deleted and
+    // renamed ones too, it only grew.
+    const listed = new Set(this.mailboxes.map(m => m.Name || m.Mailbox || ''));
+    const updatedOrder = [...new Set(customOrder)].filter(name => listed.has(name) && !siblings.includes(name));
     updatedOrder.push(...siblings);
 
     console.log('[moveFolder] Final updated customMailboxOrder settings state:', updatedOrder);
