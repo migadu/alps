@@ -92,8 +92,9 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 	if err != nil {
 		return false, err
 	}
-	// A guest's app can write the RECURRENCE-ID of a floating series in UTC.
-	// The occurrence is named in the series' own form, as an EXDATE is.
+	// A guest's app can write the RECURRENCE-ID of a floating series in UTC
+	// or in its own zone. The occurrence is the one at that clock time, as
+	// an EXDATE's is and as itip.ApplyReply then finds it.
 	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
 	_, selected, id, err := findOccurrence(ctx, stored, master, occurrenceKey(start, date, floating))
 	if err != nil {
