@@ -2,8 +2,13 @@ package alpscaldav
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/migadu/alps/internal/itip"
 )
 
 func TestCalendarSearchAcrossAllDatesSelectsOneMatchingOccurrence(t *testing.T) {
@@ -85,5 +90,136 @@ func TestCalendarSearchAcrossAllDatesStopsAtTerminalRange(t *testing.T) {
 	}
 	if len(want) != 0 {
 		t.Fatalf("missing hits: %v", want)
+	}
+}
+
+// A series older than the rule library's reach is searched across all dates
+// as a recent one is: its next occurrence opens, and its calendar is not
+// reported as failed. Here a daily and a weekly series from 1300.
+func TestCalendarSearchAcrossAllDatesFindsAnOldSeries(t *testing.T) {
+	h := newHarness(t)
+	h.dav.save(testCalendar+"old.ics", parseICS(t, "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//ALPS//EN\n"+
+		"BEGIN:VEVENT\nUID:daily\nSUMMARY:Workshop daily\nDTSTAMP:20260901T000000Z\nDTSTART:13000101T140000Z\nRRULE:FREQ=DAILY\nEND:VEVENT\n"+
+		"END:VCALENDAR\n"))
+	h.dav.save(testCalendar+"weekly.ics", parseICS(t, "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//ALPS//EN\n"+
+		"BEGIN:VEVENT\nUID:weekly\nSUMMARY:Workshop weekly\nDTSTAMP:20260901T000000Z\nDTSTART;VALUE=DATE:13000101\nRRULE:FREQ=WEEKLY;BYDAY=WE\nEND:VEVENT\n"+
+		"END:VCALENDAR\n"))
+
+	resp := h.do(http.MethodGet, "/calendar/events?query=workshop&search_all=1&instances=1", nil)
+	h.expect(resp, http.StatusOK)
+	var result struct {
+		Events          []EventData
+		FailedCalendars int `json:"failedCalendars"`
+	}
+	h.decode(resp, &result)
+	want := map[string]string{
+		"Workshop daily":  "2026-09-14T14:00:00Z",
+		"Workshop weekly": "2026-09-16T00:00:00Z",
+	}
+	got := make(map[string]string)
+	for _, event := range result.Events {
+		got[event.Summary] = event.Start
+	}
+	if result.FailedCalendars != 0 || !maps.Equal(got, want) {
+		t.Fatalf("search returned failedCalendars=%d and %v, want %v", result.FailedCalendars, got, want)
+	}
+}
+
+// Searching across all dates costs the same for a series that started in
+// 1800 as for one that started in 2016: the rule is not walked from its
+// start. Allocations count that work: this rule allocates for each month.
+func TestCalendarSearchAcrossAllDatesCostDoesNotGrowWithTheSeriesAge(t *testing.T) {
+	search := func(year int) float64 {
+		cal := repeatingSeries(t, seriesKinds[0], time.Date(year, 1, 5, 9, 0, 0, 0, time.UTC), "FREQ=MONTHLY;BYDAY=1TU", "", "")
+		master := itip.Master(cal)
+		return testing.AllocsPerRun(3, func() {
+			if match, err := matchingOccurrence(t.Context(), cal, master, testNow, "series"); err != nil || !match.start.Equal(time.Date(2026, 10, 6, 9, 0, 0, 0, time.UTC)) {
+				t.Fatalf("from %d, the next match is %v, %v", year, match.start, err)
+			}
+		})
+	}
+	if recent, old := search(2016), search(1800); old > 2*recent {
+		t.Fatalf("the search took %.0f allocations from 1800, %.0f from 2016", old, recent)
+	}
+}
+
+// Searching across all dates opens the first matching occurrence from the
+// given time on, or the last before it when none follows: the one a listing
+// of the series gives. That holds for every kind of series and rule, with
+// extra and excluded dates and occurrences moved alone or from a day on,
+// whichever of them the text matches.
+func TestCalendarSearchAcrossAllDatesMatchesTheListing(t *testing.T) {
+	ats := []time.Time{
+		time.Date(2022, 6, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2024, 6, 15, 12, 0, 0, 0, time.UTC),
+		time.Date(2025, 6, 11, 10, 0, 0, 0, time.UTC),
+		time.Date(2026, 2, 1, 9, 0, 0, 0, time.UTC),
+		time.Date(2026, 3, 29, 1, 30, 0, 0, time.UTC),
+		time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC),
+		time.Date(2028, 6, 1, 0, 0, 0, 0, time.UTC),
+	}
+	at := func(kind seriesKind, month, day, hour int) string {
+		return kind.format(time.Date(2025, time.Month(month), day, hour, 30, 0, 0, time.UTC))
+	}
+	later := func(kind seriesKind, day, hour int) string {
+		return kind.format(time.Date(2026, 2, day, hour, 30, 0, 0, time.UTC))
+	}
+	for _, rule := range []string{
+		"FREQ=DAILY", "FREQ=DAILY;INTERVAL=3", "FREQ=DAILY;UNTIL=20260315T000000Z", "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH",
+		"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1", "FREQ=WEEKLY;COUNT=60", "FREQ=MONTHLY;BYMONTHDAY=-1,15;BYSETPOS=1",
+		"FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29", "FREQ=YEARLY;INTERVAL=2;BYMONTH=3,10;BYDAY=-1SU", "FREQ=HOURLY;INTERVAL=7",
+	} {
+		for _, kind := range seriesKinds {
+			if kind.name == "all-day" && strings.Contains(rule, "HOUR") {
+				continue
+			}
+			for _, changes := range []bool{false, true} {
+				extra, others := "", ""
+				if changes {
+					moved, movedEnd, laterStart, laterEnd := at(kind, 6, 11, 11), at(kind, 6, 11, 12), later(kind, 1, 10), later(kind, 1, 11)
+					if kind.name == "all-day" {
+						moved, movedEnd, laterStart, laterEnd = at(kind, 6, 11, 0), at(kind, 6, 12, 0), later(kind, 2, 0), later(kind, 3, 0)
+					}
+					extra = "RDATE" + at(kind, 6, 14, 7) + "\nEXDATE" + at(kind, 6, 12, 9) + "\n"
+					others = "BEGIN:VEVENT\nUID:series\nDTSTAMP:20260101T000000Z\nRECURRENCE-ID" + at(kind, 6, 10, 9) +
+						"\nDTSTART" + moved + "\nDTEND" + movedEnd + "\nSUMMARY:Moved\nEND:VEVENT\n" +
+						"BEGIN:VEVENT\nUID:series\nDTSTAMP:20260101T000000Z\nRECURRENCE-ID;RANGE=THISANDFUTURE" + later(kind, 1, 9) +
+						"\nDTSTART" + laterStart + "\nDTEND" + laterEnd + "\nSUMMARY:Later\nEND:VEVENT\n"
+				}
+				cal := repeatingSeries(t, kind, time.Date(2023, 1, 31, 9, 30, 0, 0, time.UTC), rule, extra, others)
+				master := itip.Master(cal)
+				listed, err := occurrences(t.Context(), cal, master, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC))
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, text := range []string{"", "series", "moved", "later"} {
+					for _, when := range ats {
+						var next, previous eventOccurrence
+						for _, occurrence := range listed {
+							if !componentMatches(occurrence.item, text) {
+								continue
+							}
+							if occurrence.start.Before(when) {
+								if previous.item == nil || occurrence.start.After(previous.start) ||
+									occurrence.start.Equal(previous.start) && occurrence.key < previous.key {
+									previous = occurrence
+								}
+							} else if next.item == nil {
+								next = occurrence
+							}
+						}
+						want := next
+						if want.item == nil {
+							want = previous
+						}
+						got, err := matchingOccurrence(t.Context(), cal, master, when, text)
+						if err != nil || got.item != want.item || got.key != want.key || !got.start.Equal(want.start) {
+							t.Errorf("%s, %s, changes %t, %q at %s: found %s at %v (%v), the listing gives %s at %v",
+								rule, kind.name, changes, text, when.Format(time.RFC3339), got.key, got.start, err, want.key, want.start)
+						}
+					}
+				}
+			}
+		}
 	}
 }
