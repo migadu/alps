@@ -539,12 +539,6 @@ func recurrenceNamesFor(stored *ical.Calendar) recurrenceNames {
 	return recurrenceNames{}
 }
 
-// floating reports whether prop holds a date and time with neither a zone
-// nor UTC: the same clock time wherever it is read (RFC 5545 §3.3.5).
-func floating(prop *ical.Prop) bool {
-	return prop.Params.Get(ical.ParamTimezoneID) == "" && len(strings.TrimSpace(prop.Value)) == len("20060102T150405")
-}
-
 func detachedRecurrenceNames(items []*ical.Component) recurrenceNames {
 	days := make(map[time.Time]bool)
 	for _, item := range items {
@@ -954,19 +948,15 @@ func (names recurrenceNames) name(cal *ical.Calendar, comp *ical.Component) (str
 		}
 		return day.Format("20060102"), nil
 	}
+	if names.byClock {
+		return floatingOccurrenceName(prop)
+	}
 	t, isDate, err := Time(cal, prop)
 	if err != nil {
 		return prop.Value, err
 	}
 	if isDate {
 		return t.Format("20060102"), nil
-	}
-	if names.byClock {
-		// A floating time is the same clock time in every zone, and an app
-		// can name an occurrence of a floating series at that clock time in
-		// its own zone or in UTC. Compared as instants, with the floating
-		// time read as UTC, it would name another occurrence or none.
-		return t.Format("20060102T150405"), nil
 	}
 	return t.UTC().Format("20060102T150405Z"), nil
 }
