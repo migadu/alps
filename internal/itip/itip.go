@@ -512,11 +512,12 @@ func Cancel(cal *ical.Calendar, attendees []string, now time.Time) *ical.Calenda
 	return msg
 }
 
-// recurrenceNames names occurrences by day in an all-day series and by
-// instant otherwise. For a copy without a master, the known days are the
-// original slots of its detached occurrences.
+// recurrenceNames names occurrences by day in an all-day series, by clock
+// time in a floating one, and by instant otherwise. For a copy without a
+// master, the known days are the original slots of its detached occurrences.
 type recurrenceNames struct {
 	byDay        bool
+	byClock      bool
 	master       *ical.Component
 	detachedDays map[time.Time]bool
 }
@@ -529,6 +530,9 @@ func recurrenceNamesFor(stored *ical.Calendar) recurrenceNames {
 					return detachedRecurrenceNames(Items(stored))
 				}
 				return recurrenceNames{byDay: true, master: master}
+			}
+			if floating(start) {
+				return recurrenceNames{byClock: true}
 			}
 		}
 	}
@@ -557,7 +561,7 @@ func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 	names := recurrenceNamesFor(stored)
 	incomingNames := names
 	if master := Master(updated); master != nil && master.Props.Get(ical.PropRecurrenceID) == nil {
-		incomingNames = recurrenceNames{byDay: names.byDay, master: master}
+		incomingNames = recurrenceNames{byDay: names.byDay, byClock: names.byClock, master: master}
 	}
 	type occurrenceScope struct{ name, scope string }
 	keyFor := func(names recurrenceNames, cal *ical.Calendar, item *ical.Component) occurrenceScope {
@@ -887,8 +891,9 @@ func HoldsReply(stored, reply *ical.Calendar) bool {
 // replyTargets finds the component of the stored copy that an item of a
 // reply answers.
 func replyTargets(stored *ical.Calendar) func(reply *ical.Calendar, item *ical.Component) (*ical.Component, bool) {
-	// A guest's app can name an occurrence of an all-day series with a time.
-	// The series names it by its day, as Update and ApplyCancel do.
+	// A guest's app can name an occurrence of an all-day series with a time,
+	// or one of a floating series in its own zone. The series names it by
+	// its day or its clock time, as Update and ApplyCancel do.
 	names := recurrenceNamesFor(stored)
 	byKey := map[string]*ical.Component{}
 	for _, item := range Items(stored) {
@@ -942,6 +947,9 @@ func (names recurrenceNames) name(cal *ical.Calendar, comp *ical.Component) (str
 			return prop.Value, err
 		}
 		return day.Format("20060102"), nil
+	}
+	if names.byClock {
+		return floatingOccurrenceName(prop)
 	}
 	t, isDate, err := Time(cal, prop)
 	if err != nil {

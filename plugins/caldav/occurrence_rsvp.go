@@ -81,20 +81,13 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 		}
 		return itip.ApplyReply(stored, reply)
 	}
-	// A guest's app can name an occurrence of an all-day series with a time.
-	// The series names it by its day, as itip.ApplyReply then does.
+	// Read the reply's identity the way the calendar and iTIP read it.
 	allDay := eventIsAllDay(&ical.Event{Component: master})
-	start, isDate, err := itip.Time(reply, rid)
-	date := isDate || allDay
-	if err == nil && allDay && !isDate {
-		start, err = itip.OccurrenceDay(reply, rid, master)
-	}
+	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
+	start, date, err := occurrenceIdentityTime(reply, rid, master, allDay, floating)
 	if err != nil {
 		return false, err
 	}
-	// A guest's app can write the RECURRENCE-ID of a floating series in UTC.
-	// The occurrence is named in the series' own form, as an EXDATE is.
-	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
 	_, selected, id, err := findOccurrence(ctx, stored, master, occurrenceKey(start, date, floating))
 	if err != nil {
 		return false, err
