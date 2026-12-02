@@ -582,16 +582,22 @@ func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 		return key
 	}
 	previous := map[occurrenceScope]*ical.Component{}
-	for _, item := range Items(stored) {
+	storedItems := Items(stored)
+	standalone := names.master == nil && len(storedItems) == 1
+	for _, item := range storedItems {
 		previous[keyFor(names, stored, item)] = item
 	}
 	for _, item := range Items(updated) {
-		old, ok := previous[keyFor(incomingNames, updated, item)]
+		key := keyFor(incomingNames, updated, item)
+		old, ok := previous[key]
 		if !ok {
 			continue
 		}
 		if names.byDay {
 			keepDateID(stored, old, item)
+			if standalone {
+				keepStandaloneDateID(updated, item, key.name)
+			}
 		}
 		if !Rescheduled(old, item) {
 			if was, now := Attendee(old, attendee), Attendee(item, attendee); was != nil && now != nil {
@@ -628,10 +634,31 @@ func keepDateID(stored *ical.Calendar, old, item *ical.Component) {
 	if _, allDay, err := Time(nil, start); err != nil || !allDay {
 		return
 	}
+	setDateID(item, now, strings.TrimSpace(was.Value))
+}
+
+// keepStandaloneDateID preserves the original date when a UTC recurrence
+// ID needed the stored occurrence to disambiguate its day. Once the update
+// replaces the stored ID, future messages would otherwise lose that context.
+func keepStandaloneDateID(cal *ical.Calendar, item *ical.Component, matchedDay string) {
+	id, start := item.Props.Get(ical.PropRecurrenceID), item.Props.Get(ical.PropDateTimeStart)
+	if id == nil || start == nil {
+		return
+	}
+	if _, allDay, err := Time(cal, start); err != nil || !allDay {
+		return
+	}
+	unanchored, err := (recurrenceNames{byDay: true}).name(cal, item)
+	if err == nil && unanchored != matchedDay {
+		setDateID(item, id, matchedDay)
+	}
+}
+
+func setDateID(item *ical.Component, current *ical.Prop, day string) {
 	id := ical.NewProp(ical.PropRecurrenceID)
-	id.Value = strings.TrimSpace(was.Value)
+	id.Value = day
 	id.Params.Set(ical.ParamValue, string(ical.ValueDate))
-	if scope := now.Params.Get(ical.ParamRange); scope != "" {
+	if scope := current.Params.Get(ical.ParamRange); scope != "" {
 		id.Params.Set(ical.ParamRange, scope)
 	}
 	item.Props.Set(id)
