@@ -2,26 +2,108 @@ package itip
 
 import (
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/emersion/go-ical"
 	"github.com/teambition/rrule-go"
 )
 
 // Use the calendar's limit on the number of recurrence results inspected.
 const maxOccurrenceDayRuleSteps = 250_000
 
-func occurrenceRuleHasDay(rule string, first, day time.Time) bool {
-	options, err := rrule.StrToROption(rule)
-	if err != nil || !options.Until.IsZero() && day.After(options.Until) {
+// seriesDays tells which days an all-day series master has: its DTSTART, an
+// RDATE, or a day its RRULE reaches. EXDATEs do not matter here: an excluded
+// day is still one the series names. It reads the master on the first
+// question and keeps each answer, so reading every EXDATE and RECURRENCE-ID
+// of a series costs about the same per value however long ago the series
+// started and however many RDATEs it has. It does not see later changes to
+// the master.
+type seriesDays struct {
+	master *ical.Component
+	read   bool
+	first  time.Time
+	dates  map[time.Time]bool
+	rule   *rrule.ROption
+	known  map[time.Time]bool
+}
+
+func newSeriesDays(master *ical.Component) *seriesDays {
+	if master == nil {
+		return nil
+	}
+	return &seriesDays{master: master}
+}
+
+func (s *seriesDays) has(day time.Time) bool {
+	if s == nil {
 		return false
+	}
+	if !s.read {
+		s.readMaster()
+	}
+	if s.first.IsZero() {
+		return false
+	}
+	if s.first.Equal(day) || s.dates[day] {
+		return true
+	}
+	if s.rule == nil || day.Before(s.first) {
+		return false
+	}
+	has, ok := s.known[day]
+	if !ok {
+		has = occurrenceRuleHasDay(*s.rule, s.first, day)
+		s.known[day] = has
+	}
+	return has
+}
+
+func (s *seriesDays) readMaster() {
+	s.read = true
+	start := s.master.Props.Get(ical.PropDateTimeStart)
+	if start == nil {
+		return
+	}
+	first, isDate, err := Time(nil, start)
+	if err != nil || !isDate {
+		return
+	}
+	s.first = first
+	for _, property := range s.master.Props[ical.PropRecurrenceDates] {
+		for _, value := range strings.Split(property.Value, ",") {
+			point := property
+			point.Value = strings.TrimSpace(value)
+			if day, err := RecurrenceDateDay(nil, &point); err == nil {
+				if s.dates == nil {
+					s.dates = make(map[time.Time]bool)
+				}
+				s.dates[day] = true
+			}
+		}
+	}
+	if rule := s.master.Props.Get(ical.PropRecurrenceRule); rule != nil {
+		s.rule = dateRule(rule.Value, first)
+		s.known = make(map[time.Time]bool)
+	}
+}
+
+// dateRule reads the RRULE of an all-day series from first, or nil when it
+// reaches no day. The options it returns have no COUNT, so that a question
+// about a day can start the rule near that day.
+func dateRule(value string, first time.Time) *rrule.ROption {
+	options, err := rrule.StrToROption(value)
+	if err != nil {
+		return nil
 	}
 	// Leave room for the iterator's calendar arithmetic. iCalendar dates
 	// have four-digit years, so even a secondly rule cannot use this many
 	// intervals to reach another period within the calendar.
 	const calendarSeconds = int64(10_000 * 366 * 86_400)
 	if int64(options.Interval) > calendarSeconds {
-		return false
+		return nil
 	}
+	options.Interval = max(options.Interval, 1)
 	// RFC 5545 §3.3.10 ignores clock selectors on DATE rules.
 	options.Byhour, options.Byminute, options.Bysecond = nil, nil, nil
 	if options.Freq >= rrule.DAILY {
@@ -30,19 +112,98 @@ func occurrenceRuleHasDay(rule string, first, day time.Time) bool {
 		// a position that can never be reached.
 		positions := options.Bysetpos
 		if len(positions) != 0 && !slices.Contains(positions, 1) && !slices.Contains(positions, -1) {
-			return false
+			return nil
 		}
 	}
-	if options.Freq > rrule.DAILY {
-		// Skip dense rules whose frequency and interval place the candidate
-		// beyond the expansion budget.
-		unit := [...]int64{3600, 60, 1}[options.Freq-rrule.HOURLY]
-		if (day.Unix()-first.Unix())/unit/int64(max(options.Interval, 1)) >= maxOccurrenceDayRuleSteps {
-			return false
+	// Days and months the rule takes from DTSTART when it names none, as
+	// the library does, so that a later start keeps them.
+	if len(options.Byweekno) == 0 && len(options.Byyearday) == 0 && len(options.Bymonthday) == 0 &&
+		len(options.Byweekday) == 0 && len(options.Byeaster) == 0 {
+		switch options.Freq {
+		case rrule.YEARLY:
+			if len(options.Bymonth) == 0 {
+				options.Bymonth = []int{int(first.Month())}
+			}
+			options.Bymonthday = []int{first.Day()}
+		case rrule.MONTHLY:
+			options.Bymonthday = []int{first.Day()}
 		}
 	}
 	options.Dtstart = first
 	recurrence, err := rrule.NewRRule(*options)
+	if err != nil {
+		return nil
+	}
+	next := recurrence.Iterator()
+	if options.Count == 0 {
+		// The library looks for a first result up to the year 9999. A rule
+		// that has none is not asked again for each day.
+		if _, ok := next(); !ok {
+			return nil
+		}
+		return options
+	}
+	// A count is of the results from DTSTART on. Walk them once, within the
+	// limit, and end the rule at the last one instead: the results up to it
+	// are the same, and a later start does not change them.
+	var last time.Time
+	for range maxOccurrenceDayRuleSteps {
+		at, ok := next()
+		if !ok {
+			break
+		}
+		last = at
+	}
+	if last.IsZero() {
+		return nil
+	}
+	options.Count = 0
+	if options.Until.IsZero() || last.Before(options.Until) {
+		options.Until = last
+	}
+	return options
+}
+
+// occurrenceRuleHasDay reports whether the rule dateRule read from first
+// reaches day. It starts the rule at the latest of its periods that begins
+// by day, so the walk covers about one period wherever day is. Periods are
+// counted from first: the interval selects the same ones from there.
+func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
+	if !options.Until.IsZero() && day.After(options.Until) {
+		return false
+	}
+	n := options.Interval
+	start := first
+	switch options.Freq {
+	case rrule.YEARLY:
+		if years := (day.Year() - first.Year()) / n * n; years > 0 {
+			start = time.Date(first.Year()+years, time.January, 1, 0, 0, 0, 0, time.UTC)
+		}
+	case rrule.MONTHLY:
+		if months := ((day.Year()-first.Year())*12 + int(day.Month()) - int(first.Month())) / n * n; months > 0 {
+			start = time.Date(first.Year(), first.Month()+time.Month(months), 1, 0, 0, 0, 0, time.UTC)
+		}
+	case rrule.WEEKLY, rrule.DAILY:
+		// Whole weeks keep the weekday DTSTART gives a weekly rule, and the
+		// week each period begins on.
+		days := int64(n)
+		if options.Freq == rrule.WEEKLY {
+			days *= 7
+		}
+		elapsed := (day.Unix() - first.Unix()) / 86_400
+		start = first.AddDate(0, 0, int(elapsed/days*days))
+	default:
+		// Skip dense rules whose frequency and interval place the candidate
+		// beyond the expansion budget.
+		unit := [...]int64{3600, 60, 1}[options.Freq-rrule.HOURLY]
+		steps := (day.Unix() - first.Unix()) / unit / int64(n)
+		if steps >= maxOccurrenceDayRuleSteps {
+			return false
+		}
+		start = time.Unix(first.Unix()+steps*int64(n)*unit, 0).UTC()
+	}
+	options.Dtstart = start
+	recurrence, err := rrule.NewRRule(options)
 	if err != nil {
 		return false
 	}

@@ -87,8 +87,15 @@ func TestOccurrenceDayDoesNotDependOnTheSeriesAge(t *testing.T) {
 	}
 }
 
+// seriesHasDay asks the all-day series master about one day, as a single
+// OccurrenceDay does.
+func seriesHasDay(master *ical.Component, day time.Time) bool {
+	return newSeriesDays(master).has(day)
+}
+
 // The days seriesHasDay finds are those the rule reaches from DTSTART, for
-// every kind of rule an all-day series can have.
+// every kind of rule an all-day series can have, whether each day is asked
+// about once or the series is asked about many days.
 func TestSeriesHasDayFollowsTheRuleFromItsStart(t *testing.T) {
 	rules := []string{
 		"FREQ=DAILY",
@@ -135,11 +142,15 @@ func TestSeriesHasDayFollowsTheRuleFromItsStart(t *testing.T) {
 			for _, at := range recurrence.Between(first, last, true) {
 				reached[at] = true
 			}
+			days := newSeriesDays(master)
 			for day := last; !day.Before(first.AddDate(0, 0, -7)); day = day.AddDate(0, 0, -1) {
 				if day.YearDay()%3 == 0 || reached[day] {
 					if got := seriesHasDay(master, day); got != reached[day] {
 						t.Errorf("%s from %s: seriesHasDay(%s) = %t, want %t", rule, start, day.Format(time.DateOnly), got, reached[day])
 					}
+				}
+				if got := days.has(day); got != reached[day] {
+					t.Errorf("%s from %s: asked about many days, has(%s) = %t, want %t", rule, start, day.Format(time.DateOnly), got, reached[day])
 				}
 			}
 		}

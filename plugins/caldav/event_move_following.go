@@ -104,6 +104,7 @@ func dividePersonalSeries(ctx context.Context, cal *ical.Calendar, master *ical.
 // form, so they keep their dates when either half gets a different rule.
 func normalizeSplitExceptions(cal *ical.Calendar, original *ical.Component) error {
 	start := original.Props.Get(ical.PropDateTimeStart)
+	dayOf := itip.OccurrenceDays(original)
 	normalize := func(prop *ical.Prop) error {
 		values := strings.Split(prop.Value, ",")
 		var form *ical.Prop
@@ -111,7 +112,7 @@ func normalizeSplitExceptions(cal *ical.Calendar, original *ical.Component) erro
 		for i, value := range values {
 			point := *prop
 			point.Value = strings.TrimSpace(value)
-			day, err := itip.OccurrenceDay(cal, &point, original)
+			day, err := dayOf(cal, &point)
 			if err != nil {
 				return err
 			}

@@ -84,7 +84,8 @@ func applyInvitationReply(ctx context.Context, stored, reply *ical.Calendar) (bo
 	// Read the reply's identity the way the calendar and iTIP read it.
 	allDay := eventIsAllDay(&ical.Event{Component: master})
 	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
-	start, date, err := occurrenceIdentityTime(reply, rid, master, allDay, floating)
+	readIdentity := occurrenceIdentityReader(master, allDay, floating)
+	start, date, err := readIdentity(reply, rid)
 	if err != nil {
 		return false, err
 	}

@@ -108,17 +108,23 @@ func occurrenceKey(start time.Time, allDay, floating bool) string {
 	return eventTimeString(start, floating)
 }
 
-// occurrenceIdentityTime reads an occurrence ID or exclusion in the form
-// its series uses. The clock fields of a floating series stay unchanged.
-func occurrenceIdentityTime(cal *ical.Calendar, prop *ical.Prop, master *ical.Component, allDay, floating bool) (time.Time, bool, error) {
+// occurrenceIdentityReader reads occurrence IDs and exclusions in the form
+// their series uses. It remembers an all-day series' days and keeps the
+// clock fields of a floating series.
+func occurrenceIdentityReader(master *ical.Component, allDay, floating bool) func(*ical.Calendar, *ical.Prop) (time.Time, bool, error) {
 	if allDay {
-		day, err := itip.OccurrenceDay(cal, prop, master)
-		return day, true, err
+		dayOf := itip.OccurrenceDays(master)
+		return func(cal *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) {
+			day, err := dayOf(cal, prop)
+			return day, true, err
+		}
 	}
 	if floating {
-		return itip.FloatingOccurrenceTime(prop)
+		return func(_ *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) {
+			return itip.FloatingOccurrenceTime(prop)
+		}
 	}
-	return itip.Time(cal, prop)
+	return itip.Time
 }
 
 func floatingTime(property *ical.Prop) bool {
@@ -251,12 +257,13 @@ func eventOverrides(cal *ical.Calendar, allDay, floating bool) ([]eventOverride,
 	if series != nil && series.Props.Get(ical.PropRecurrenceID) == nil {
 		seriesStart = series.Props.Get(ical.PropDateTimeStart)
 	}
+	readIdentity := occurrenceIdentityReader(series, allDay, floating)
 	for _, item := range cal.Events() {
 		id := item.Props.Get(ical.PropRecurrenceID)
 		if id == nil {
 			continue
 		}
-		original, isDate, err := occurrenceIdentityTime(cal, id, series, allDay, floating)
+		original, isDate, err := readIdentity(cal, id)
 		if err != nil {
 			return nil, fmt.Errorf("RECURRENCE-ID: %w", err)
 		}
@@ -298,11 +305,12 @@ func recurrenceSlots(ctx context.Context, cal *ical.Calendar, master *ical.Compo
 func eachExclusion(cal *ical.Calendar, master *ical.Component, visit func(time.Time)) error {
 	allDay := eventIsAllDay(&ical.Event{Component: master})
 	floating := floatingTime(master.Props.Get(ical.PropDateTimeStart))
+	readIdentity := occurrenceIdentityReader(master, allDay, floating)
 	for _, property := range master.Props[ical.PropExceptionDates] {
 		for _, value := range strings.Split(property.Value, ",") {
 			point := property
 			point.Value = strings.TrimSpace(value)
-			when, _, err := occurrenceIdentityTime(cal, &point, master, allDay, floating)
+			when, _, err := readIdentity(cal, &point)
 			if err != nil {
 				return fmt.Errorf("EXDATE: %w", err)
 			}
