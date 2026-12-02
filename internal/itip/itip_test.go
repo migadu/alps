@@ -145,6 +145,35 @@ func TestTimeUsesAKnownZoneAndReadsTheRestAsUTC(t *testing.T) {
 	}
 }
 
+// A listing reads the series' zone for each occurrence it generates, and a
+// range that moves the later ones reads it again for each. The zone is read
+// from the system once: reading a time in it again allocates nothing.
+func TestZonedTimesReadTheirZoneOnce(t *testing.T) {
+	prop := ical.NewProp(ical.PropDateTimeStart)
+	prop.Value = "20261025T020000"
+	prop.Params.Set(ical.ParamTimezoneID, "Europe/Berlin")
+	instant := time.Date(2026, 10, 25, 1, 30, 0, 0, time.UTC)
+	reads := map[string]func(){
+		"Time": func() {
+			if got, _, err := Time(nil, prop); err != nil || !got.Equal(time.Date(2026, 10, 25, 0, 0, 0, 0, time.UTC)) {
+				t.Fatalf("Berlin at 02:00 on October 25 read as %v, %v", got.UTC(), err)
+			}
+		},
+		"ZonedTime": func() {
+			local, ok := ZonedTime(nil, instant, "Europe/Berlin")
+			if _, offset := local.Zone(); !ok || local.Hour() != 2 || offset != 3600 {
+				t.Fatalf("01:30 UTC on October 25 in Berlin is %v, %v", local, ok)
+			}
+		},
+	}
+	for name, read := range reads {
+		read()
+		if allocations := testing.AllocsPerRun(10, read); allocations != 0 {
+			t.Errorf("%s allocated %v times for a zone it had read", name, allocations)
+		}
+	}
+}
+
 // Outlook and Exchange define their zones from 1601. Reading a time in one is
 // about as much work as in the same zone defined from the year before.
 // Allocations measure that work independently of the machine's speed.

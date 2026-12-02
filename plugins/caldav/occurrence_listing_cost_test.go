@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/migadu/alps/internal/itip"
 )
 
 // Each listed occurrence of a series costs the same however many detached
@@ -58,6 +60,41 @@ func TestListingCostPerOccurrenceDoesNotGrowWithTheSeries(t *testing.T) {
 	small, large := perRow(64), perRow(4096)
 	if large > 4*small {
 		t.Fatalf("each listed occurrence allocated %d bytes with 4,096 components, %d with 64", large, small)
+	}
+}
+
+// A daily series at 09:00 in Berlin resolves its zone for each occurrence it
+// lists, and a change from February 1 on that moves the later ones to 09:30
+// resolves it again for each, so they keep their local time across a change
+// of offset. The zone is read once, so each occurrence costs about what it
+// costs in the same series without a zone. Allocations count that work.
+func TestListingCostPerOccurrenceInAZoneMatchesAFloatingSeries(t *testing.T) {
+	perRow := func(zone string, withRange bool) float64 {
+		ics := "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\nBEGIN:VEVENT\nUID:standup\nSUMMARY:Standup\n" +
+			"DTSTAMP:20260101T000000Z\nDTSTART" + zone + ":20260101T090000\nDTEND" + zone + ":20260101T100000\nRRULE:FREQ=DAILY\nEND:VEVENT\n"
+		if withRange {
+			ics += "BEGIN:VEVENT\nUID:standup\nSUMMARY:Standup\nDTSTAMP:20260101T000000Z\n" +
+				"RECURRENCE-ID;RANGE=THISANDFUTURE" + zone + ":20260201T090000\n" +
+				"DTSTART" + zone + ":20260202T093000\nDTEND" + zone + ":20260202T103000\nEND:VEVENT\n"
+		}
+		cal := parseICS(t, ics+"END:VCALENDAR\n")
+		master := itip.Master(cal)
+		// From March to September, across the change to summer time.
+		from := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+		list := func(days int) float64 {
+			return testing.AllocsPerRun(3, func() {
+				if listed, err := occurrences(t.Context(), cal, master, from, from.AddDate(0, 0, days)); err != nil || len(listed) != days {
+					t.Fatalf("listed %d occurrences in %d days: %v", len(listed), days, err)
+				}
+			})
+		}
+		return (list(201) - list(1)) / 200
+	}
+	for name, withRange := range map[string]bool{"the series alone": false, "with a range": true} {
+		zoned, floating := perRow(";TZID=Europe/Berlin", withRange), perRow("", withRange)
+		if zoned > floating+3 {
+			t.Errorf("%s, each occurrence in Berlin took %.1f allocations, %.1f without a zone", name, zoned, floating)
+		}
 	}
 }
 
