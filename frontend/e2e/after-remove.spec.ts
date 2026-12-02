@@ -22,9 +22,11 @@ function readerSubject(page: Page, subject: string) {
 
 test("deleting the open message opens the one below it, and the list's cursor follows", async ({ page }) => {
   const stamp = Date.now();
-  // Delivered oldest first, so listed newest first in this order reversed.
-  for (const subject of [`After remove C ${stamp}`, `After remove B ${stamp}`, `After remove A ${stamp}`]) {
-    await deliver({ subject, body: subject });
+  // Distinct dates keep B between A and C even on a fresh account.
+  for (const [index, letter] of ["C", "B", "A"].entries()) {
+    const subject = `After remove ${letter} ${stamp}`;
+    const date = new Date(stamp - (2 - index) * 1000).toUTCString();
+    await deliver({ subject, body: subject, date });
   }
   await login(page);
 
@@ -32,9 +34,7 @@ test("deleting the open message opens the one below it, and the list's cursor fo
   await row(page, open).locator(".message-subject").first().click();
   await expect(readerSubject(page, open)).toBeVisible();
 
-  // The row under the open one, as the list shows it: the account holds other
-  // tests' mail, and messages delivered within the same second may list in
-  // either order.
+  // The account can hold other tests' mail. Use the row the user sees below B.
   const listed = (await rows(page).locator(".message-subject").allTextContents()).map((s) => s.trim());
   const at = listed.findIndex((s) => s.includes(open));
   expect(at).toBeGreaterThanOrEqual(0);
@@ -49,4 +49,56 @@ test("deleting the open message opens the one below it, and the list's cursor fo
   await expect(page).toHaveURL(/[?&]uid=/);
   await expect(row(page, below)).toHaveClass(/\bactive\b/);
   await expect(row(page, below)).toHaveClass(/\bfocused\b/);
+});
+
+test.fail("a move finishing while a new filter loads leaves the reader closed", async ({ page }) => {
+  const stamp = Date.now();
+  const open = `Move before filtering ${stamp}`;
+  const next = `Move before filtering neighbor ${stamp}`;
+  await deliver({ subject: next, date: new Date(stamp - 1000).toUTCString() });
+  await deliver({ subject: open, date: new Date(stamp).toUTCString() });
+  await login(page);
+
+  await expect(row(page, next)).toBeVisible();
+  await row(page, open).locator(".message-subject").click();
+  await expect(readerSubject(page, open)).toBeVisible();
+
+  const moveRequest = (url: URL) => url.pathname === "/mailboxes/INBOX/messages/move";
+  const starredListing = (url: URL) =>
+    url.pathname === "/mailboxes/INBOX" && url.searchParams.get("query") === "is:starred";
+  let finishMove!: () => void;
+  let finishListing!: () => void;
+  const moving = new Promise<void>(resolve => { finishMove = resolve; });
+  const listing = new Promise<void>(resolve => { finishListing = resolve; });
+  await page.route(moveRequest, async route => {
+    await moving;
+    await route.continue();
+  });
+  await page.route(starredListing, async route => {
+    await listing;
+    await route.continue();
+  });
+
+  try {
+    const moveStarted = page.waitForRequest(request => moveRequest(new URL(request.url())));
+    await page.locator('alps-message-reader alps-icon-btn[title="Delete"]').click();
+    await moveStarted;
+
+    // The filter clears the UID in the address while the old listing loads.
+    const filterStarted = page.waitForRequest(request => starredListing(new URL(request.url())));
+    await page.locator("alps-message-list").getByRole("button", { name: "Filter by starred", exact: true }).click();
+    await filterStarted;
+
+    const filteredRoute = /#\/mailbox\/INBOX\?q=is%3Astarred$/;
+    await expect(page).toHaveURL(filteredRoute);
+    finishMove();
+    await expect(toast(page, "Message moved to Trash")).toBeVisible();
+    await expect(page).toHaveURL(filteredRoute);
+  } finally {
+    finishMove();
+    finishListing();
+  }
+
+  await expect(row(page, next)).toHaveCount(0);
+  await expect(readerSubject(page, next)).toHaveCount(0);
 });

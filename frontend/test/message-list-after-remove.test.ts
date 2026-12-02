@@ -3,7 +3,7 @@
  * the open message once it leaves.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, mount } from './helpers/dom';
+import { cleanup, click, mount, shadow, shadowAll } from './helpers/dom';
 import { messageKey } from '../src/utils/message-key';
 import '../src/components/message-list';
 
@@ -60,6 +60,17 @@ describe('the row after the open message leaves', () => {
     const messages = [row(9, { SubMessages: [sub] }), row(8)];
     const el = await list(messages, sub);
     expect(el.rowAfterRemoving([key(9), key(4)], 1)).toBe(key(8));
+  });
+
+  it.fails('advances from a collapsed conversation that contains the open message', async () => {
+    const sub = row(4);
+    const messages = [row(10), row(9, { SubMessages: [sub] }), row(8)];
+    const el = await list(messages, sub);
+    await click(shadow(el, '.caret-col'));
+    expect(shadowAll(el, '.sub-message-item')).toHaveLength(0);
+
+    expect(el.rowAfterRemoving([key(9), key(4)], 1)).toBe(key(8));
+    expect(el.rowAfterRemoving([key(9), key(4)], -1)).toBe(key(10));
   });
 
   it('is none when nothing stays, or the open message is not on this page', async () => {

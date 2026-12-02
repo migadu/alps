@@ -55,6 +55,18 @@ describe('the keyboard cursor across a new listing', () => {
     expect(focused(el)).toEqual(['message 7']);
   });
 
+  it.fails('stays on its row when a new reply expands the open conversation above it', async () => {
+    const messages = rows(9, 8, 7);
+    const el = await list(messages, messages[0]);
+    el.step(1);
+    await el.updateComplete;
+    expect(focused(el)).toEqual(['message 8']);
+
+    await update(el, { messages: [{ ...row(10), SubMessages: [row(9)] }, ...rows(8, 7)] });
+    expect(shadowAll(el, '.sub-message-item')).toHaveLength(1);
+    expect(focused(el)).toEqual(['message 8']);
+  });
+
   it('is on the row that takes the place of its own when that one leaves', async () => {
     const messages = rows(9, 8, 7);
     const el = await list(messages, messages[1]);
