@@ -27,9 +27,11 @@ var endOfCalendar = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
 // default duration of about 292 years.
 func boundedIterator(options rrule.ROption) (func() (time.Time, bool), error) {
 	years := 0
-	// Easter dates use the actual year, across Gregorian calendar cycles.
-	if len(options.Byeaster) == 0 {
-		years = max(endOfCalendar.Year()-calendarCycle-options.Dtstart.Year(), 0) / calendarCycle * calendarCycle
+	// Counting may reach far from DTSTART. Easter also needs the actual
+	// calendar year. Other rules can move while keeping any deadline.
+	if options.Count == 0 && len(options.Byeaster) == 0 {
+		latestYear := max(options.Dtstart.Year(), options.Until.Year())
+		years = max(endOfCalendar.Year()-calendarCycle-latestYear, 0) / calendarCycle * calendarCycle
 	}
 	options.Dtstart = options.Dtstart.AddDate(years, 0, 0)
 	if options.Until.IsZero() {
@@ -204,7 +206,12 @@ func dateRule(value string, first time.Time) *rrule.ROption {
 		}
 	}
 	options.Dtstart = first
-	if options.Count != 0 {
+	// Only use a probe to rule out a match when the same phases and day
+	// selectors repeat every Gregorian cycle. Otherwise the first match
+	// may be many cycles from DTSTART.
+	cyclePeriods := [...]int{rrule.YEARLY: calendarCycle, rrule.MONTHLY: 12 * calendarCycle,
+		rrule.WEEKLY: 20_871, rrule.DAILY: 146_097}
+	if options.Count != 0 || len(options.Byeaster) != 0 || cyclePeriods[options.Freq]%options.Interval != 0 {
 		return options
 	}
 	next, err := boundedIterator(*options)
