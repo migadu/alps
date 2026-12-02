@@ -142,6 +142,9 @@ func TestOrganizerKeepsTheDateOfAnAllDayReplyAtUTCMidnight(t *testing.T) {
 		{"missing Tuesday at UTC midnight", "20260922T000000Z", "20260922", "20260923", false},
 		{"Wednesday at UTC midnight", "20260923T000000Z", "20260923", "20260924", true},
 		{"Wednesday at Berlin midnight in UTC", "20260922T220000Z", "20260923", "20260924", true},
+		{"missing Tuesday at New York midnight in UTC", "20260922T040000Z", "20260922", "20260923", false},
+		{"missing Thursday at Tokyo midnight in UTC", "20260923T150000Z", "20260924", "20260925", false},
+		{"Wednesday at Auckland summer midnight in UTC", "20260922T110000Z", "20260923", "20260924", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)

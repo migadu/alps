@@ -544,6 +544,44 @@ func TestApplyCancelReadsAnAllDayOccurrenceInUTCAsItsLocalDay(t *testing.T) {
 	}
 }
 
+// Local midnight west of UTC, down to -12:00, is on the same UTC date at
+// 12:00 at the latest; east of UTC, up to +14:00, it is on the UTC evening
+// before, from 10:00. A UTC time outside 10:00 to 12:00 therefore names one
+// day only, whatever days the series has: a Tuesday at 04:00Z is New York's
+// Tuesday, and a Wednesday at 15:00Z is Tokyo's Thursday. Only inside it are
+// the series and then the nearer midnight asked.
+func TestOccurrenceDayOfAUTCTimeFollowsTheOffsetsThatReachIt(t *testing.T) {
+	for _, test := range []struct{ rule, sent, want string }{
+		{"FREQ=WEEKLY;COUNT=3", "20260922T040000Z", "20260922"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T090000Z", "20260922"},
+		{"FREQ=WEEKLY;COUNT=3", "20260923T150000Z", "20260924"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T150000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T220000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260923T000000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T100000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T110000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260923T110000Z", "20260923"},
+		{"FREQ=WEEKLY;COUNT=3", "20260922T120000Z", "20260923"},
+		{"FREQ=DAILY;COUNT=10", "20260922T110000Z", "20260922"},
+		{"FREQ=DAILY;COUNT=10", "20260922T120000Z", "20260923"},
+	} {
+		t.Run(test.rule+" "+test.sent, func(t *testing.T) {
+			series := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260923")
+			master := Master(series)
+			master.Props.Get(ical.PropRecurrenceRule).Value = test.rule
+			prop := ical.NewProp(ical.PropRecurrenceID)
+			prop.Value = test.sent
+			day, err := OccurrenceDay(series, prop, master)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := day.Format("20060102"); got != test.want {
+				t.Errorf("%s read as %s, want %s", test.sent, got, test.want)
+			}
+		})
+	}
+}
+
 // A daily series cancelled from the Berlin 23rd on, named in UTC, keeps the
 // 22nd, and the cancellation is stored from the 23rd on as a date.
 func TestApplyRangeCancelReadsAnAllDayCutoffInUTCAsItsLocalDay(t *testing.T) {
