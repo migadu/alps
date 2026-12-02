@@ -710,6 +710,44 @@ func TestApplyCancelOfAWholeSeriesAndOfOneOccurrence(t *testing.T) {
 	}
 }
 
+// A cancellation applied again, as it is named or in another form, finds the
+// occurrence already excluded and excludes it no further.
+func TestApplyCancelExcludesAnOccurrenceOnce(t *testing.T) {
+	cancelOf := func(text, value, tzid string) *ical.Calendar {
+		cancel := parse(t, strings.Replace(text, "METHOD:REQUEST", "METHOD:CANCEL", 1))
+		rid := ical.NewProp(ical.PropRecurrenceID)
+		rid.Value = value
+		if tzid != "" {
+			rid.Params.Set(ical.ParamTimezoneID, tzid)
+		}
+		Master(cancel).Props.Set(rid)
+		return cancel
+	}
+	stored := Stored(parse(t, outlookRequest))
+	for _, cancel := range []*ical.Calendar{
+		cancelOf(outlookRequest, "20260923T100000", "W. Europe Standard Time"),
+		cancelOf(outlookRequest, "20260923T100000", "W. Europe Standard Time"),
+		cancelOf(outlookRequest, "20260923T080000Z", ""),
+	} {
+		if ApplyCancel(stored, cancel) {
+			t.Fatal("cancelling one week removed the series")
+		}
+	}
+	if exdates := Master(stored).Props[ical.PropExceptionDates]; len(exdates) != 1 {
+		t.Fatalf("the cancelled week is excluded %d times: %s", len(exdates), encode(t, stored))
+	}
+
+	days := allDaySeries(t, "", "RECURRENCE-ID;VALUE=DATE:20260930")
+	for _, recurrenceID := range []string{"RECURRENCE-ID;VALUE=DATE:20260923", "RECURRENCE-ID;TZID=Europe/Berlin:20260923T000000", "RECURRENCE-ID:20260922T220000Z"} {
+		cancel := allDaySeries(t, "METHOD:CANCEL\n", recurrenceID)
+		cancel.Children = Items(cancel)[1:]
+		ApplyCancel(days, cancel)
+	}
+	if exdates := Master(days).Props[ical.PropExceptionDates]; len(exdates) != 1 {
+		t.Fatalf("the cancelled 23rd is excluded %d times: %s", len(exdates), encode(t, days))
+	}
+}
+
 func TestApplyReply(t *testing.T) {
 	organizerCopy := Stored(parse(t, googleRequest))
 	answer := Stored(parse(t, googleRequest))

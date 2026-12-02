@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -407,6 +408,83 @@ func TestCancellationRemovesTheCopyWithoutDeclining(t *testing.T) {
 	}
 	if view := h.invitation(cancel); view.State != invCancelled {
 		t.Fatalf("after removal: %q", view.State)
+	}
+}
+
+// A cancellation of one occurrence, or of one and the following ones, that
+// the copy already reflects has nothing left to do, as one of the whole
+// series has once the copy is gone. It reads as cancelled, is not applied
+// again on opening, leaves the invitation inbox, and changes nothing when
+// applied.
+func TestAppliedOccurrenceCancellationReadsAsCancelled(t *testing.T) {
+	series := strings.Replace(request, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=4\nSUMMARY:", 1)
+	override := func(extra string) string {
+		return strings.NewReplacer("METHOD:REQUEST\n", "", "BEGIN:VCALENDAR\nPRODID:-//Google Inc//Google Calendar 70.9054//EN\nVERSION:2.0\n", "",
+			"END:VCALENDAR\n", "", "20260916T", "20260923T",
+			"DTSTART:", "RECURRENCE-ID:20260923T080000Z\nDTSTART:", "LOCATION:Room 4", "LOCATION:Room 9"+extra).Replace(request)
+	}
+	withOverride := func(extra string) string {
+		return strings.Replace(series, "END:VCALENDAR\n", override(extra)+"END:VCALENDAR\n", 1)
+	}
+	cancelOf := func(recurrenceID string) string {
+		cancel := strings.ReplaceAll(withMethod(request, "CANCEL"), "20260916T", "20260923T")
+		cancel = strings.Replace(cancel, "DTSTART:", recurrenceID+"\nDTSTART:", 1)
+		return strings.Replace(cancel, "SEQUENCE:0", "SEQUENCE:1", 1)
+	}
+	for _, tc := range []struct {
+		name, copy, cancel string
+		// applied says whether the cancellation is applied once first, as
+		// opening it does.
+		applied bool
+	}{
+		{name: "generated occurrence", copy: series, cancel: cancelOf("RECURRENCE-ID:20260923T080000Z"), applied: true},
+		{name: "occurrence held apart", copy: withOverride(""), cancel: cancelOf("RECURRENCE-ID:20260923T080000Z"), applied: true},
+		{name: "named in a zone", copy: series, cancel: cancelOf("RECURRENCE-ID;TZID=Europe/Berlin:20260923T100000"), applied: true},
+		{name: "excluded in another form", copy: strings.Replace(series, "RRULE:", "EXDATE;TZID=Europe/Berlin:20260923T100000\nRRULE:", 1),
+			cancel: cancelOf("RECURRENCE-ID:20260923T080000Z")},
+		{name: "cancelled by another app", copy: withOverride("\nSTATUS:CANCELLED"), cancel: cancelOf("RECURRENCE-ID:20260923T080000Z")},
+		{name: "following occurrences", copy: withOverride(""), cancel: cancelOf("RECURRENCE-ID;RANGE=THISANDFUTURE:20260923T080000Z"), applied: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			path := testCalendar + "series.ics"
+			h.dav.save(path, itip.Stored(parseICS(t, tc.copy)))
+			uid := h.deliver("grace@example.org", "Cancelled", tc.cancel)
+			if tc.applied {
+				if view := h.invitation(uid); view.State != invCancel || !view.AutoApply {
+					t.Fatalf("the cancellation reads as %q (applied on opening: %v) before it is applied", view.State, view.AutoApply)
+				}
+				h.expect(h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+			}
+			applied := h.dav.get(t, path)
+			exdates := len(itip.Master(applied.Data).Props[ical.PropExceptionDates])
+			r := h.do(http.MethodGet, "/calendar/events?start=2026-09-14T00:00:00Z&end=2026-10-14T00:00:00Z&instances=1", nil)
+			h.expect(r, http.StatusOK)
+			var listed struct{ Events []EventData }
+			h.decode(r, &listed)
+			var slots []string
+			for _, event := range listed.Events {
+				slots = append(slots, event.RecurrenceID)
+			}
+			if len(slots) == 0 || slots[0] != "2026-09-16T08:00:00Z" || slices.Contains(slots, "2026-09-23T08:00:00Z") {
+				t.Fatalf("the calendar lists %v, want the 16th and not the cancelled 23rd", slots)
+			}
+
+			if view := h.invitation(uid); view.State != invCancelled || view.AutoApply {
+				t.Errorf("an applied cancellation reads as %q (applied on opening: %v), want %q", view.State, view.AutoApply, invCancelled)
+			}
+			if item, listed := inboxItem(t, h, uid); listed {
+				t.Errorf("the inbox still lists the applied cancellation as %q", item.State)
+			}
+			r = h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid})
+			after := h.dav.get(t, path)
+			if r.status != http.StatusConflict || after.ETag != applied.ETag {
+				t.Errorf("applying the cancellation again answered HTTP %d and changed the copy: %v", r.status, after.ETag != applied.ETag)
+			}
+			if got := len(itip.Master(after.Data).Props[ical.PropExceptionDates]); got != exdates {
+				t.Errorf("applying the cancellation again excluded the occurrence %d times, want %d", got, exdates)
+			}
+		})
 	}
 }
 
