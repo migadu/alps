@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/emersion/go-ical"
+	"github.com/teambition/rrule-go"
 )
 
 func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Component, at time.Time, text string) (eventOccurrence, error) {
@@ -50,7 +51,7 @@ func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Co
 	}
 
 	var ranges []eventOverride
-	var earliestShift time.Duration
+	var earliestShift, latestShift time.Duration
 	blocked := make(map[string]bool, len(overrides))
 	excluded := make(map[string]bool)
 	if master.Props.Get(ical.PropRecurrenceID) == nil {
@@ -69,6 +70,7 @@ func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Co
 			ranges = append(ranges, override)
 			if !override.cancelled {
 				earliestShift = min(earliestShift, override.shift.exact-shiftLeeway)
+				latestShift = max(latestShift, override.shift.exact+shiftLeeway)
 				ruleMatches = ruleMatches || match(override.item)
 			}
 		}
@@ -95,7 +97,7 @@ func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Co
 					limit = tail.slot
 				}
 			}
-			if err := expandRule(ctx, cal, master, rule.Value, baseStart, limit, func(slot time.Time) bool {
+			visit := func(slot time.Time) bool {
 				// All detached occurrences and explicit dates were examined
 				// first. A later rule slot only matters if a range could
 				// move it to the current best start or earlier.
@@ -104,8 +106,40 @@ func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Co
 				}
 				add(slot, slot.Add(length))
 				return true
-			}); err != nil {
-				return eventOccurrence{}, err
+			}
+			if options, err := rrule.StrToROption(rule.Value); err != nil || options.Count != 0 || options.Freq > rrule.DAILY {
+				// A COUNT counts from DTSTART, and a rule that repeats within
+				// a day is read from there within the step limit, as in a
+				// listing.
+				if err := expandRule(ctx, cal, master, rule.Value, baseStart, limit, visit); err != nil {
+					return eventOccurrence{}, err
+				}
+			} else {
+				// Any other rule is read from near the slots it is asked for,
+				// as in a listing, so a series that started long ago is
+				// searched as a recent one is. A slot before at-latestShift
+				// cannot be moved to at or later. When nothing matches from
+				// there on, the search steps back in growing spans, up to the
+				// series' start, until no earlier slot can come after the
+				// last match before at.
+				from := at.Add(-latestShift)
+				if from.Before(baseStart) {
+					from = baseStart
+				}
+				if err := expandRule(ctx, cal, master, rule.Value, from, limit, visit); err != nil {
+					return eventOccurrence{}, err
+				}
+				for hi, years := from, 1; next.item == nil && hi.After(baseStart) &&
+					(previous.item == nil || hi.Add(latestShift).After(previous.start)); years = min(2*years, 64) {
+					lo := hi.AddDate(-years, 0, 0)
+					if lo.Before(baseStart) {
+						lo = baseStart
+					}
+					if err := expandRule(ctx, cal, master, rule.Value, lo, hi, visit); err != nil {
+						return eventOccurrence{}, err
+					}
+					hi = lo
+				}
 			}
 		}
 	}
