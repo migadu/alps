@@ -1234,6 +1234,69 @@ describe('delegated calendars', () => {
     expect(updateSettings).toHaveBeenCalledWith({ calendarOrder: ['/dav/own/', '/dav/writer/', '/dav/reader/'] });
     expect(saveOrder).not.toHaveBeenCalled();
   });
+
+  /** A sidebar listed with some delegated calendars missing, whose order the
+   * account's settings keep, and a calendar's menu button by its label. */
+  async function partialSidebar(calendarOrder: string[], calendars: Array<{ path: string; name: string; delegated?: boolean }>) {
+    const updateSettings = vi.fn().mockResolvedValue(undefined);
+    const store = Object.assign(new EventTarget(), {
+      recordRead: true,
+      state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month', calendarOrder },
+      getState() { return this.state; },
+      updateSettings,
+    });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
+      calendars: calendars.map(calendar => ({ description: '', color: '#2563eb', ...calendar })),
+      partial: true,
+    });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    const saveOrder = vi.spyOn(calendarService, 'reorderCalendars').mockResolvedValue({ persisted: true });
+    history.replaceState(null, '', '#/calendar/month/2026-09');
+
+    const el = await mount<Page>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    const rows = () => Array.from(el.shadowRoot!.querySelectorAll('.calendar-item:not(.tasks-toggle)'));
+    await waitFor(() => rows().length === calendars.length, 'the listed calendars to load');
+    const button = (path: string, label: string) => Array.from(rows()
+      .find(row => row.querySelector(`[data-calendar-path="${path}"]`))!
+      .querySelectorAll<HTMLButtonElement>('.dropdown-item'))
+      .find(item => item.textContent?.trim() === label)!;
+    return { updateSettings, saveOrder, button };
+  }
+
+  it('keeps the place of a delegated calendar that a partial listing leaves out', async () => {
+    const { updateSettings, saveOrder, button } = await partialSidebar(
+      ['/dav/work/', '/dav/boss/', '/dav/home/'],
+      [{ path: '/dav/work/', name: 'Work' }, { path: '/dav/home/', name: 'Home' }],
+    );
+
+    button('/dav/home/', 'Move Up').click();
+    await waitFor(() => updateSettings.mock.calls.length === 1, 'the sidebar order to save');
+    // Only Home moves: Boss's calendar, not listed this time, stays after Work.
+    expect(updateSettings).toHaveBeenCalledWith({ calendarOrder: ['/dav/home/', '/dav/work/', '/dav/boss/'] });
+    // The listing cannot show whether the account has delegated calendars,
+    // whose order only its settings can keep.
+    expect(saveOrder).not.toHaveBeenCalled();
+  });
+
+  it('keeps the places of unlisted delegated calendars beside listed ones', async () => {
+    const { updateSettings, saveOrder, button } = await partialSidebar(
+      ['/dav/team/', '/dav/own/', '/dav/boss/', '/dav/project/', '/dav/home/'],
+      [
+        { path: '/dav/own/', name: 'Work' },
+        { path: '/dav/home/', name: 'Home' },
+        { path: '/dav/project/', name: 'Project', delegated: true },
+        { path: '/dav/new/', name: 'New' },
+      ],
+    );
+
+    button('/dav/project/', 'Move Down').click();
+    await waitFor(() => updateSettings.mock.calls.length === 1, 'the sidebar order to save');
+    expect(updateSettings).toHaveBeenCalledWith({
+      calendarOrder: ['/dav/team/', '/dav/own/', '/dav/boss/', '/dav/home/', '/dav/project/', '/dav/new/'],
+    });
+    expect(saveOrder).not.toHaveBeenCalled();
+  });
 });
 
 describe('Calendar import', () => {
