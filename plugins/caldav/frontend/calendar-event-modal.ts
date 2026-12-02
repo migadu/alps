@@ -83,6 +83,7 @@ export class CalendarEventModal extends LitElement {
     /** The zone shown by the fields and the exact instants they were drawn from. */
     private fieldZone = browserCalendarZone;
     private drawn?: { fields: EventTimes & { allDay: boolean }; times: EventTimes };
+    private hasTimedFields = false;
     @property({ type: Boolean }) editingSeries = false;
     @property({ type: Boolean }) editingOccurrence = false;
     @property({ type: Boolean }) editingFollowing = false;
@@ -274,7 +275,16 @@ export class CalendarEventModal extends LitElement {
 
     willUpdate(changedProperties: Map<string, any>) {
         if (this.fieldZone === this.displayZone || !this.open || changedProperties.has('open')
-            || !this.event || this.isAllDay || this.event.floating || !this.startDate || !this.endDate) return;
+            || !this.event || this.event.floating || !this.startDate || !this.endDate) return;
+
+        // An all-day event's dates are the same in every zone, and so is the
+        // 00:00 kept behind them for when it is made timed: the zone follows
+        // with nothing to redraw. If the editor has shown timed fields, keep
+        // their zone until it can redraw their instants in the new zone.
+        if (this.isAllDay) {
+            if (!this.hasTimedFields) this.fieldZone = this.displayZone;
+            return;
+        }
 
         // Keep pending text and its zone label together. Committing the
         // last draft requests another update, which can redraw both fields.
@@ -383,6 +393,7 @@ export class CalendarEventModal extends LitElement {
             const shown = this.proposedTimes
                 ?? (timed ? { start: instant(this.event!.start), end: instant(this.event!.end) } : undefined);
             this.drawn = shown && { fields: this.timeFields(), times: shown };
+            this.hasTimedFields = !this.isAllDay;
         } else if (this.open && !this.event && (changedProperties.has('calendars') || changedProperties.has('defaultEventCalendar'))) {
             if (!this.calendarChosen || !this.canSaveToCalendar) {
                 this.calendarChosen = false;
@@ -543,6 +554,7 @@ export class CalendarEventModal extends LitElement {
      */
     private setStart(change: { startDate?: string; startTime?: string; isAllDay?: boolean }) {
         Object.assign(this, change);
+        if (change.isAllDay === false) this.hasTimedFields = true;
         if (this.startDate && this.endDate < this.startDate) this.endDate = this.startDate;
         if (!this.isAllDay && this.startDate && this.endDate === this.startDate
             && this.startTime && this.endTime && this.endTime < this.startTime) {
