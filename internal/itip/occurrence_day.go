@@ -329,8 +329,10 @@ func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
 		}
 		start = day
 	}
-	if len(options.Byeaster) != 0 && options.Freq >= rrule.WEEKLY {
-		return easterPeriodHasDay(options, start, day)
+	if options.Freq >= rrule.WEEKLY {
+		if has, read := periodHasDayByYear(options, start, day); read || len(options.Byeaster) != 0 {
+			return has
+		}
 	}
 	if len(options.Byeaster) == 0 {
 		shift := max(endOfCalendar.Year()-calendarCycle-day.Year(), 0) / calendarCycle * calendarCycle
@@ -368,27 +370,39 @@ func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
 	return false
 }
 
-// easterPeriodHasDay reports whether the daily or weekly period of an
-// Easter-relative rule that runs from start holds day. Easter does not follow
-// the 400-year cycle of the calendar, so such a rule is not moved near the
-// calendar's end as others are, and a daily or weekly rule would step from
-// its period to that end a month at a time. It is read through a yearly rule
-// of the period's year instead, which steps there at once and passes the
-// same days: a daily or weekly rule's lists, without BYDAY ordinals, filter
-// the days of a year as a yearly rule's do. BYSETPOS then picks among the
-// days of the period that pass. A week that runs into the next year gets no
-// answer.
-func easterPeriodHasDay(options rrule.ROption, start, day time.Time) bool {
+// periodHasDayByYear reports whether the daily or weekly period of a rule
+// that runs from start holds day, at about the cost of a day of a yearly
+// rule. It reads a yearly rule of the period's year and months, which passes
+// the same days: a daily or weekly rule's lists, without BYDAY ordinals,
+// filter the days of a year as a yearly rule's do, and a rule that names no
+// day passes each one. BYSETPOS then picks among the days of the period that
+// pass. The yearly rule runs in the period's actual year, so an
+// Easter-relative rule needs no other reading. A week that runs into the
+// next year is not read, and read is false.
+func periodHasDayByYear(options rrule.ROption, start, day time.Time) (has, read bool) {
 	end := start.AddDate(0, 0, 1)
 	if options.Freq == rrule.WEEKLY {
 		end = start.AddDate(0, 0, 7-(mondayFirst(start)-options.Wkst.Day()+7)%7)
 	}
 	if end.AddDate(0, 0, -1).Year() != start.Year() {
-		return false
+		return false, false
 	}
+	// Only the months of the period hold its days, so the yearly rule reads
+	// no other.
+	months := []int{int(start.Month())}
+	if last := end.AddDate(0, 0, -1); last.Month() != start.Month() {
+		months = append(months, int(last.Month()))
+	}
+	if len(options.Bymonth) != 0 {
+		months = slices.DeleteFunc(months, func(month int) bool { return !slices.Contains(options.Bymonth, month) })
+		if len(months) == 0 {
+			return false, true
+		}
+	}
+	options.Bymonth = months
 	positions := options.Bysetpos
 	options.Freq = rrule.YEARLY
-	options.Dtstart = time.Date(start.Year(), time.January, 1, 0, 0, 0, 0, time.UTC)
+	options.Dtstart = start
 	options.Interval = endOfCalendar.Year() - start.Year() + 2
 	options.Count, options.Until, options.Bysetpos = 0, time.Time{}, nil
 	if len(options.Byweekday) != 0 {
@@ -397,10 +411,14 @@ func easterPeriodHasDay(options rrule.ROption, start, day time.Time) bool {
 			weekdays[i] = w.Nth(0)
 		}
 		options.Byweekday = weekdays
+	} else if len(options.Byweekno) == 0 && len(options.Byyearday) == 0 && len(options.Bymonthday) == 0 && len(options.Byeaster) == 0 {
+		// A yearly rule that names no day repeats on the day of its start
+		// (RFC 5545 §3.3.10).
+		options.Byweekday = []rrule.Weekday{rrule.MO, rrule.TU, rrule.WE, rrule.TH, rrule.FR, rrule.SA, rrule.SU}
 	}
 	recurrence, err := rrule.NewRRule(options)
 	if err != nil {
-		return false
+		return false, true
 	}
 	next := recurrence.Iterator()
 	var passed []time.Time
@@ -409,12 +427,10 @@ func easterPeriodHasDay(options rrule.ROption, start, day time.Time) bool {
 		if !ok || !at.Before(end) {
 			break
 		}
-		if !at.Before(start) {
-			passed = append(passed, at)
-		}
+		passed = append(passed, at)
 	}
 	if len(positions) == 0 {
-		return slices.ContainsFunc(passed, day.Equal)
+		return slices.ContainsFunc(passed, day.Equal), true
 	}
 	for _, position := range positions {
 		i := position - 1
@@ -422,8 +438,8 @@ func easterPeriodHasDay(options rrule.ROption, start, day time.Time) bool {
 			i = len(passed) + position
 		}
 		if i >= 0 && i < len(passed) && passed[i].Equal(day) {
-			return true
+			return true, true
 		}
 	}
-	return false
+	return false, true
 }
