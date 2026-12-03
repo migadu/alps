@@ -1319,10 +1319,13 @@ describe('delegated calendars', () => {
     expect(saveOrder).not.toHaveBeenCalled();
   });
 
+  // Past the order's 200-path cap, the sidebar draws 201 calendars, each with
+  // its menu. jsdom takes about 3 s for that alone, and up to 5 s on a busy
+  // machine, which is the default test timeout.
   it.each([
     { name: 'too many paths', count: 201, padding: 0 },
     { name: 'too many path bytes', count: 5, padding: 1800 },
-  ])('uses calendar order on the server when an owned listing has $name and there is no saved order', async ({ count, padding }) => {
+  ])('uses calendar order on the server when an owned listing has $name and there is no saved order', { timeout: 20_000 }, async ({ count, padding }) => {
     const calendars = Array.from({ length: count }, (_, i) => ({ path: `/dav/${i}${'x'.repeat(padding)}/`, name: `Calendar ${i}` }));
     const { updateSettings, saveOrder, button, el } = await partialSidebar([], calendars);
 

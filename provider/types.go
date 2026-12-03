@@ -488,6 +488,18 @@ type MailboxStatusBatcher interface {
 	GetMailboxStatuses(names []string) (statuses []*MailboxStatus, errs []error)
 }
 
+// PartialLister is implemented by a provider whose list of every folder can
+// be short of other people's folders: an IMAP server may refuse to list a
+// namespace of other users' or shared folders (RFC 2342), and the user's own
+// are still a list. A provider without it lists every folder or fails.
+type PartialLister interface {
+	// ListMailboxesPartial is ListMailboxes, and whether the list is short
+	// of folders the mail server would not list. What is kept of folders by
+	// name, such as the folder order, is then not dropped for a folder that
+	// is not listed.
+	ListMailboxesPartial() (mailboxes []Mailbox, partial bool, err error)
+}
+
 // ConnectionReporter is implemented by a provider that knows when its
 // connection to the mail server has ended. A session then opens another,
 // whatever the error of the operation that found it gone says. A provider

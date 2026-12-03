@@ -108,21 +108,25 @@ func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Co
 				add(slot, slot.Add(length))
 				return true
 			}
-			if options, err := itip.RecurrenceRule(rule.Value); err != nil || options.Count != 0 || options.Freq > rrule.DAILY {
+			if options, err := itip.RecurrenceRule(rule.Value, time.Time{}); err != nil || options.Count != 0 || options.Freq > rrule.DAILY {
 				// A COUNT counts from DTSTART, and a rule that repeats within
 				// a day is read from there within the step limit, as in a
 				// listing.
 				if err := expandRule(ctx, cal, master, rule.Value, baseStart, limit, visit); err != nil {
 					return eventOccurrence{}, err
 				}
-			} else {
+			} else if reaches, err := reachesSlot(ctx, cal, master, rule.Value, baseStart, limit); err != nil {
+				return eventOccurrence{}, err
+			} else if reaches {
 				// Any other rule is read from near the slots it is asked for,
 				// as in a listing, so a series that started long ago is
 				// searched as a recent one is. A slot before at-latestShift
 				// cannot be moved to at or later. When nothing matches from
 				// there on, the search steps back in growing spans, up to the
 				// series' start, until no earlier slot can come after the
-				// last match before at.
+				// last match before at. Each of these readings can run on to
+				// the year 9999 when the rule reaches no slot after it, so a
+				// rule that reaches none at all is not read this way.
 				from := at.Add(-latestShift)
 				if from.Before(baseStart) {
 					from = baseStart
@@ -148,6 +152,19 @@ func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Co
 		return next, nil
 	}
 	return previous, nil
+}
+
+// reachesSlot reports whether a rule has a slot from from on, before until.
+// It reads the rule from from to its first slot, or, for a rule that
+// reaches none, once up to the year 9999, where the rule library stops
+// looking for one.
+func reachesSlot(ctx context.Context, cal *ical.Calendar, master *ical.Component, rule string, from, until time.Time) (bool, error) {
+	reaches := false
+	err := expandRule(ctx, cal, master, rule, from, until, func(time.Time) bool {
+		reaches = true
+		return false
+	})
+	return reaches, err
 }
 
 func componentMatches(item *ical.Component, lower string) bool {

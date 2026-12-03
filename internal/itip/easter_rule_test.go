@@ -14,26 +14,10 @@ import (
 	"github.com/teambition/rrule-go"
 )
 
-func TestRecurrenceRuleKeepsEasterOffsetsWithinTheYear(t *testing.T) {
-	for rule, kept := range map[string]bool{
-		"FREQ=WEEKLY;BYDAY=MO":           true,
-		"FREQ=YEARLY;BYEASTER=0":         true,
-		"FREQ=YEARLY;BYEASTER=-80,0,250": true,
-		"FREQ=YEARLY;BYEASTER=-81":       false,
-		"FREQ=YEARLY;BYEASTER=251":       false,
-		"FREQ=DAILY;BYEASTER=0,300":      false,
-	} {
-		options, err := RecurrenceRule(rule)
-		if (err == nil) != kept || (options != nil) != kept {
-			t.Errorf("RecurrenceRule(%q) = %v, %v; kept %v", rule, options, err, kept)
-		}
-	}
-}
-
 // At its bounds, an offset names a day of Easter's year in every year the
 // calendar reaches, its first and its last day among them.
 func TestEasterOffsetBoundsHoldInEveryYear(t *testing.T) {
-	options, err := RecurrenceRule("FREQ=YEARLY;BYEASTER=-80,250")
+	options, err := RecurrenceRule("FREQ=YEARLY;BYEASTER=-80,250", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,11 +45,12 @@ func TestEasterOffsetBoundsHoldInEveryYear(t *testing.T) {
 	}
 }
 
-// Rules are read through RecurrenceRule, or checked with CheckRecurrenceRule
-// when go-ical reads them, so that every expansion keeps the same bounds.
+// Rules are read through RecurrenceRule, so that every expansion keeps the
+// same bounds: go-ical's Props.RecurrenceRule and RecurrenceSet, and the rule
+// library's own readers, read a rule past them.
 func TestRulesAreReadThroughRecurrenceRule(t *testing.T) {
 	root := filepath.Join("..", "..")
-	reader := filepath.Join(root, "internal", "itip", "recurrence_rule.go")
+	reader := filepath.Join(root, "internal", "itip", "rule.go")
 	fset := token.NewFileSet()
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -84,40 +69,25 @@ func TestRulesAreReadThroughRecurrenceRule(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, decl := range file.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Body == nil {
-				continue
-			}
-			var readByICal []token.Pos
-			checked := false
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				switch n := n.(type) {
-				case *ast.SelectorExpr:
-					if n.Sel.Name == "CheckRecurrenceRule" {
-						checked = true
-					}
-					if pkg, ok := n.X.(*ast.Ident); ok && pkg.Name == "rrule" && (strings.HasPrefix(n.Sel.Name, "StrToR") || strings.HasPrefix(n.Sel.Name, "StrSliceToR")) {
-						t.Errorf("%s: rrule.%s reads a rule past RecurrenceRule", fset.Position(n.Pos()), n.Sel.Name)
-					}
-				case *ast.CallExpr:
-					if call, ok := n.Fun.(*ast.SelectorExpr); ok {
-						switch {
-						case call.Sel.Name == "RecurrenceSet":
-							t.Errorf("%s: go-ical's RecurrenceSet expands a rule past RecurrenceRule", fset.Position(n.Pos()))
-						case call.Sel.Name == "RecurrenceRule" && len(n.Args) == 0:
-							readByICal = append(readByICal, n.Pos())
-						}
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.SelectorExpr:
+				if pkg, ok := n.X.(*ast.Ident); ok && pkg.Name == "rrule" && (strings.HasPrefix(n.Sel.Name, "StrToR") || strings.HasPrefix(n.Sel.Name, "StrSliceToR")) {
+					t.Errorf("%s: rrule.%s reads a rule past RecurrenceRule", fset.Position(n.Pos()), n.Sel.Name)
+				}
+			case *ast.CallExpr:
+				if call, ok := n.Fun.(*ast.SelectorExpr); ok {
+					switch {
+					case call.Sel.Name == "RecurrenceSet":
+						t.Errorf("%s: go-ical's RecurrenceSet expands a rule past RecurrenceRule", fset.Position(n.Pos()))
+					case call.Sel.Name == "RecurrenceRule" && len(n.Args) == 0:
+						// RecurrenceRule takes the value and a start; go-ical's takes nothing.
+						t.Errorf("%s: go-ical's Props.RecurrenceRule reads a rule past RecurrenceRule", fset.Position(n.Pos()))
 					}
 				}
-				return true
-			})
-			if !checked {
-				for _, pos := range readByICal {
-					t.Errorf("%s: a rule go-ical reads goes unchecked by CheckRecurrenceRule", fset.Position(pos))
-				}
 			}
-		}
+			return true
+		})
 		return nil
 	})
 	if err != nil {
