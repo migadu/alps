@@ -1,7 +1,11 @@
 package itip
 
 import (
+	"context"
+	"os"
+	"os/exec"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -147,5 +151,66 @@ func TestTimeReadsEachZoneRuleValueOnce(t *testing.T) {
 	}
 	if repeated > 2*once {
 		t.Errorf("with the zone's values repeated, reading a time took %.0f allocations; once, %.0f", repeated, once)
+	}
+}
+
+// separateRunEnv names the test a separate run of the test binary repeats.
+const separateRunEnv = "ALPS_TEST_SEPARATE_RUN"
+
+// returnsWithin repeats the calling test in a separate run of the test binary
+// and fails it if that run has not finished within limit: a test that runs
+// on cannot be stopped within this run, and would hold up or slow down every
+// test after it. It reports whether this is the separate run, which
+// makes the calls itself.
+func returnsWithin(t *testing.T, limit time.Duration) bool {
+	t.Helper()
+	if os.Getenv(separateRunEnv) == t.Name() {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	run := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.count=1", "-test.v")
+	run.Env = append(os.Environ(), separateRunEnv+"="+t.Name())
+	output, err := run.CombinedOutput()
+	switch {
+	case ctx.Err() != nil:
+		// The last test it started is the one still running.
+		started := regexp.MustCompile(`=== RUN +(\S+)`).FindAllSubmatch(output, -1)
+		last := "nothing"
+		if len(started) > 0 {
+			last = string(started[len(started)-1][1])
+		}
+		t.Fatalf("%s was still running after %v", last, limit)
+	case err != nil:
+		t.Fatalf("%v:\n%s", err, output)
+	case !strings.Contains(string(output), "--- PASS: "+t.Name()+" "):
+		t.Fatalf("the separate run did not run the test:\n%s", output)
+	}
+	return false
+}
+
+// Reading a time in a zone does not wait on an observance whose rule repeats
+// within a day, whether its times never come round or come round every
+// minute since 1601. No zone changes its offset that often: such a rule is
+// not read, and the observance keeps the onset of its start.
+func TestTimeDoesNotWaitOnAZoneRuleWithinADay(t *testing.T) {
+	t.Parallel()
+	if !returnsWithin(t, 20*time.Second) {
+		return
+	}
+	for _, rule := range []string{
+		// From 03:00, two hours step onto odd hours only.
+		"FREQ=HOURLY;INTERVAL=2;BYHOUR=2",
+		"FREQ=SECONDLY;BYSETPOS=2",
+		"FREQ=MINUTELY",
+	} {
+		t.Run(rule, func(t *testing.T) {
+			cal := parse(t, strings.Replace(outlookRequest, "RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10", "RRULE:"+rule, 1))
+			start := Master(cal).Props.Get(ical.PropDateTimeStart)
+			// Summer time from the last Sunday of March is UTC+2.
+			if got, _, err := Time(cal, start); err != nil || !got.Equal(time.Date(2026, 9, 16, 8, 0, 0, 0, time.UTC)) {
+				t.Errorf("read %v, %v; want 08:00 UTC", got.UTC(), err)
+			}
+		})
 	}
 }
