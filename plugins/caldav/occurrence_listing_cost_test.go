@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -244,6 +245,64 @@ func TestListingARuleThatReachesNoDateIsBounded(t *testing.T) {
 		})
 		if listing > centuries {
 			t.Errorf("%s: listing took %.0f allocations, walking the rule for 500 years %.0f", kind.name, listing, centuries)
+		}
+	}
+}
+
+// A rule with a count is counted from the series' start, however long ago
+// that was, and a rule that repeats within a day is read from there too.
+// On the way, the rule library goes through every period, and every BYSETPOS
+// position in each, whether or not they give a date. A listing and a search
+// across all dates go through only a fixed amount of that, as they read only
+// so many dates, and past it leave the series out. Here a daily rule from
+// 1700 that looks up every position BYSETPOS allows, and a rule that gives
+// one date a day, at 09:00, by stepping through the seconds from 2020. The
+// same days counted without the positions still list. Allocated bytes
+// measure the work of the first rule, which allocates for each position.
+func TestListingACountedRuleReadsItsPeriodsWithinBounds(t *testing.T) {
+	positions := make([]string, 0, 2*366)
+	for n := 1; n <= 366; n++ {
+		positions = append(positions, strconv.Itoa(n), strconv.Itoa(-n))
+	}
+	from, until := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		start   time.Time
+		rule    string
+		listed  int
+		subDay  bool
+		bounded bool
+	}{
+		{time.Date(1700, 1, 5, 9, 0, 0, 0, time.UTC), "FREQ=DAILY;COUNT=250000;BYSETPOS=" + strings.Join(positions, ","), 0, false, true},
+		{time.Date(2020, 1, 5, 9, 0, 0, 0, time.UTC), "FREQ=SECONDLY;COUNT=250000;BYHOUR=9;BYMINUTE=0;BYSECOND=0", 0, true, true},
+		{time.Date(1700, 1, 5, 9, 0, 0, 0, time.UTC), "FREQ=DAILY;COUNT=250000", 31, false, false},
+	} {
+		name := c.rule
+		if len(name) > 40 {
+			name = name[:40] + "…"
+		}
+		for _, kind := range seriesKinds {
+			if c.subDay && kind.name == "all-day" {
+				continue
+			}
+			cal := repeatingSeries(t, kind, c.start, c.rule, "", "")
+			master := itip.Master(cal)
+			var listed []eventOccurrence
+			var listErr, searchErr error
+			bytes := allocatedBytes(func() {
+				listed, listErr = occurrences(t.Context(), cal, master, from, until)
+				_, searchErr = matchingOccurrence(t.Context(), cal, master, testNow, "series")
+			})
+			if c.bounded && (listErr == nil || searchErr == nil) {
+				t.Errorf("%s, %s from %d: listed %d occurrences in December 2026 (%v) and searched (%v), want both left out",
+					name, kind.name, c.start.Year(), len(listed), listErr, searchErr)
+			}
+			if !c.bounded && (listErr != nil || searchErr != nil || len(listed) != c.listed) {
+				t.Errorf("%s, %s from %d: listed %d occurrences in December 2026 (%v) and searched (%v), want %d",
+					name, kind.name, c.start.Year(), len(listed), listErr, searchErr, c.listed)
+			}
+			if bytes > 64<<20 {
+				t.Errorf("%s, %s from %d: listing and searching allocated %d bytes", name, kind.name, c.start.Year(), bytes)
+			}
 		}
 	}
 }

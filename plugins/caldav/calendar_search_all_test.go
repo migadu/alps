@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/migadu/alps/internal/itip"
+	"github.com/teambition/rrule-go"
 )
 
 func TestCalendarSearchAcrossAllDatesSelectsOneMatchingOccurrence(t *testing.T) {
@@ -140,6 +141,45 @@ func TestCalendarSearchAcrossAllDatesCostDoesNotGrowWithTheSeriesAge(t *testing.
 	}
 	if recent, old := search(2016), search(1800); old > 2*recent {
 		t.Fatalf("the search took %.0f allocations from 1800, %.0f from 2016", old, recent)
+	}
+}
+
+// A rule that reaches no date at all, here Easter in January or the first
+// Monday of a February when it is the 30th, is searched across all dates in
+// a single walk from the series' start to the year 9999, where the rule
+// library stops looking for a date. The search costs no more than that walk
+// however long ago the series started, and opens the series' first
+// occurrence. Allocations count that work: these rules allocate for each
+// year or month they pass.
+func TestCalendarSearchAcrossAllDatesOfARuleThatReachesNoDateIsBounded(t *testing.T) {
+	start := time.Date(1, 1, 5, 9, 0, 0, 0, time.UTC)
+	for _, rule := range []string{"FREQ=YEARLY;BYEASTER=0;BYMONTH=1", "FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30;BYDAY=1MO"} {
+		options, err := rrule.StrToROption(rule)
+		if err != nil {
+			t.Fatal(err)
+		}
+		options.Dtstart = start
+		walk := testing.AllocsPerRun(1, func() {
+			recurrence, err := rrule.NewRRule(*options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if at, ok := recurrence.Iterator()(); ok {
+				t.Fatalf("%s reached %v", rule, at)
+			}
+		})
+		for _, kind := range seriesKinds {
+			cal := repeatingSeries(t, kind, start, rule, "", "")
+			master := itip.Master(cal)
+			search := testing.AllocsPerRun(1, func() {
+				if match, err := matchingOccurrence(t.Context(), cal, master, testNow, "series"); err != nil || match.item != master || match.start.Year() != 1 {
+					t.Fatalf("%s, %s: the search opened %v, %v", rule, kind.name, match.start, err)
+				}
+			})
+			if search > 1.2*walk {
+				t.Errorf("%s, %s: the search took %.0f allocations, walking the rule to the year 9999 %.0f", rule, kind.name, search, walk)
+			}
+		}
 	}
 }
 

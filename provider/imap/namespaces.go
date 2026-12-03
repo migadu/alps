@@ -101,16 +101,17 @@ func inNamespace(name string, d imap.NamespaceDescriptor) bool {
 // on others, which leave the rest to be listed under its prefix (RFC 2342
 // §5). So a namespace the listing reached nowhere into is listed under its
 // prefix, with the listing's own options: one LIST more, and only on a server
-// that has such a namespace and leaves it out.
+// that has such a namespace and leaves it out. A namespace the server refuses
+// to list is left out, and the listing is partial.
 //
 // Where the server keeps access lists, each folder of another namespace is
 // asked its rights (MYRIGHTS), all of them together: the user may only read
 // in one, or do anything but share it. The user's own folders are not asked:
 // their owner may do what the server lets anyone do.
-func (p *IMAPProvider) withOtherNamespaces(mailboxes []provider.Mailbox, options *imap.ListOptions) ([]provider.Mailbox, error) {
+func (p *IMAPProvider) withOtherNamespaces(mailboxes []provider.Mailbox, options *imap.ListOptions) (_ []provider.Mailbox, partial bool, _ error) {
 	ns, err := p.readNamespaces()
 	if err != nil || ns == nil {
-		return mailboxes, err
+		return mailboxes, false, err
 	}
 	listed := make(map[string]bool, len(mailboxes))
 	for _, mbox := range mailboxes {
@@ -127,11 +128,13 @@ func (p *IMAPProvider) withOtherNamespaces(mailboxes []provider.Mailbox, options
 		if err != nil {
 			var refused *imap.Error
 			if errors.As(err, &refused) {
-				// The user's own folders are still a listing.
+				// The user's own folders are still a listing, one short of
+				// the folders under this prefix.
 				log.Printf("alps/provider: IMAP server refused to list the namespace %q: %v", d.Prefix, err)
+				partial = true
 				continue
 			}
-			return nil, err
+			return nil, false, err
 		}
 		for _, mbox := range more {
 			if !listed[mbox.Name] {
@@ -147,7 +150,7 @@ func (p *IMAPProvider) withOtherNamespaces(mailboxes []provider.Mailbox, options
 
 	acl, err := p.SharesFolders()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var asked []int
 	var rights []*imapclient.MyRightsCommand
@@ -187,9 +190,9 @@ func (p *IMAPProvider) withOtherNamespaces(mailboxes []provider.Mailbox, options
 		}
 	}
 	if lost != nil {
-		return nil, p.lostIf(fmt.Errorf("imap: MYRIGHTS failed: %w", lost))
+		return nil, false, p.lostIf(fmt.Errorf("imap: MYRIGHTS failed: %w", lost))
 	}
-	return mailboxes, nil
+	return mailboxes, partial, nil
 }
 
 // selectable reports whether a listed folder can hold mail: not a \Noselect

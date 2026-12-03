@@ -43,7 +43,8 @@ var clock = time.Now
 // the past only rewrites its record.
 //
 // A series with neither UNTIL nor COUNT has no last occurrence, and is never
-// over. Nor is a task, which still matters overdue.
+// over. Nor is a task, which still matters overdue. Nor is a series too long
+// to read in bounded time and memory: its guests are still told.
 func ended(cal *ical.Calendar, now time.Time) bool {
 	items := itip.Items(cal)
 	if len(items) == 0 {
@@ -65,12 +66,12 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 				return false
 			}
 			opt.Dtstart = start.UTC()
-			r, err := rrule.NewRRule(*opt)
-			if err != nil {
+			at, over := lastRuleStart(*opt, now.Add(-length))
+			if !over {
 				return false
 			}
-			if all := r.All(); len(all) > 0 {
-				last = all[len(all)-1].Add(length)
+			if !at.IsZero() {
+				last = at.Add(length)
 			}
 		}
 		for _, rdate := range item.Props[ical.PropRecurrenceDates] {
@@ -92,6 +93,62 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 		}
 	}
 	return true
+}
+
+// lastRuleStart reads a rule with COUNT or UNTIL for the start of its last
+// occurrence, zero if it has none. It reads one start at a time, so memory
+// stays the same however many there are, and stops with false at the first
+// start after notAfter: the series is not over. It also gives false for a
+// rule too long to read: more than maxRuleSteps starts, the most a listing
+// reads, or more than maxRuleWork in all.
+func lastRuleStart(options rrule.ROption, notAfter time.Time) (time.Time, bool) {
+	first := options.Dtstart
+	if first.After(notAfter) {
+		return time.Time{}, false
+	}
+	// As in a listing, the rule is read whole calendar cycles later, as near
+	// the year 9999 as notAfter allows, and each start moved back: there the
+	// library gives up looking for a next start. An Easter rule keeps its
+	// years.
+	years := 0
+	if len(options.Byeaster) == 0 {
+		years = max(lastRecurrenceDate.Year()-notAfter.Year(), 0) / calendarCycle * calendarCycle
+	}
+	// A rule that gives no further start is read on up to there, which
+	// counts too: a day at a time when it repeats within a day, as the
+	// library then skips a day that cannot have one.
+	reach := options
+	if reach.Freq > rrule.DAILY {
+		reach.Freq, reach.Interval = rrule.DAILY, 1
+	}
+	if ruleWork(&reach, first, lastRecurrenceDate.AddDate(-years, 0, 0)) > maxRuleWork {
+		return time.Time{}, false
+	}
+	options.Dtstart = first.AddDate(years, 0, 0)
+	if options.Until.IsZero() {
+		// Without UNTIL, the library ends a rule about 292 years on.
+		options.Until = lastRecurrenceDate
+	} else {
+		options.Until = options.Until.AddDate(years, 0, 0)
+	}
+	rule, err := rrule.NewRRule(options)
+	if err != nil {
+		return time.Time{}, false
+	}
+	next := rule.Iterator()
+	var last time.Time
+	for range maxRuleSteps {
+		at, ok := next()
+		if !ok {
+			return last, true
+		}
+		at = at.AddDate(-years, 0, 0)
+		if at.After(notAfter) || ruleWork(&options, first, at) > maxRuleWork {
+			return time.Time{}, false
+		}
+		last = at
+	}
+	return time.Time{}, false
 }
 
 // A range can move the last occurrence past both the master's original end

@@ -3,6 +3,7 @@ package alpsbase
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,6 +27,19 @@ type MailboxInfo struct {
 	NamespacePrefix string  `json:",omitempty"`
 	Rights          *string `json:",omitempty"`
 	Shareable       bool    `json:",omitempty"`
+
+	// inPartialList is set on every folder of a list short of folders the
+	// mail server would not list (provider.PartialLister), so that the word
+	// goes wherever the list does: into the session's cache, and through
+	// every copy made of it with counts laid over. See partialList.
+	inPartialList bool
+}
+
+// partialList reports whether mailboxes is a list short of folders the mail
+// server would not list. The browser is told so as MailboxesPartial, and
+// keeps the places in the folder order of the folders it does not hold.
+func partialList(mailboxes []MailboxInfo) bool {
+	return slices.ContainsFunc(mailboxes, func(mbox MailboxInfo) bool { return mbox.inPartialList })
 }
 
 func (mbox *MailboxInfo) Name() string {

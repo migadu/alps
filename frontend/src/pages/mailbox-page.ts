@@ -92,7 +92,7 @@ interface PendingDelete {
   /** A card's own Delete, of the message it names. */
   named?: { isOpen: boolean; nextUid?: string; nextMailbox?: string; done?: (ok: boolean) => void };
   /** The whole folder, asked for by the list's banner: `doomed` cannot name it. */
-  matching?: { count: number; hash: string | null; mailbox: string; scope: MatchingScope };
+  matching?: { count: number; mailbox: string; scope: MatchingScope };
 }
 
 function parseMailboxHash(hash: string | null) {
@@ -349,6 +349,8 @@ export class MailboxPage extends LitElement {
     `];
 
   @state() private mailboxes: any[] = [];
+  /** Whether `mailboxes` is short of folders the server would not list (`MailboxesPartial`). */
+  @state() private mailboxesPartial = false;
   @state() private messages: any[] = [];
   @state() private currentMailbox = FOLDER_INBOX;
   @state() private loadingMessages = true;
@@ -1021,8 +1023,9 @@ export class MailboxPage extends LitElement {
    * whose flags this answer could speak for.
    */
   private handleLabelsSuccess = (e: Event) => {
-    const { mailboxes } = (e as CustomEvent).detail;
+    const { mailboxes, partial } = (e as CustomEvent).detail;
     this.mailboxes = mailboxes;
+    this.mailboxesPartial = !!partial;
   };
 
   private handleSyncStart = (e: Event) => {
@@ -1166,6 +1169,7 @@ export class MailboxPage extends LitElement {
     }
 
     this.takeMailboxes(data.Mailboxes, background, announce);
+    if (data.Mailboxes) this.mailboxesPartial = !!data.MailboxesPartial;
 
     if (background && this.currentPage > 0) {
       if (data.Total !== undefined && data.Total !== this.totalMessages) {
@@ -1903,6 +1907,18 @@ export class MailboxPage extends LitElement {
   }
 
   /**
+   * Whether the selection on screen is still the one a whole-folder write
+   * took. Such a selection outlives a page turn, and only another folder or
+   * query ends it (see readMailboxHash), so the page does not count here as it
+   * does in {@link sameListingPosition}. Left standing after the write, it
+   * checked every row of the next listing, new mail included, and the next
+   * Archive or Delete took the whole folder again.
+   */
+  private sameSelection(origin: ReaderPosition): boolean {
+    return this.currentMailbox === origin.mailbox && this.filterQuery === origin.query;
+  }
+
+  /**
    * Where the reader goes once the open message leaves the list along with
    * the messages `leaving` names, as the user's After Deleting or Moving
    * setting has it: the key of the row to open, or null for none.
@@ -2040,7 +2056,7 @@ export class MailboxPage extends LitElement {
       return;
     }
 
-    if (this.sameListingPosition(origin)) this.clearSelection();
+    if (this.sameSelection(origin)) this.clearSelection();
     this.leaveRemovedMessage(origin, null, openWasChecked && (result.count ?? 0) > 0);
 
     const undoFn = this.undoMoves([{ from: origin.mailbox, mapping: result.uidMapping ?? {} }], to, origin.mailbox, undefined);
@@ -2434,7 +2450,7 @@ export class MailboxPage extends LitElement {
               doomed: [],
               toTrash: [],
               isDrafts: mailboxRoleByName(this.currentMailbox, this.mailboxes) === 'drafts',
-              matching: { count: this.selectionCount, hash: pageHash(), mailbox: this.currentMailbox, scope: this.matchingScope },
+              matching: { count: this.selectionCount, mailbox: this.currentMailbox, scope: this.matchingScope },
             };
             this.showDeleteConfirm = true;
             return;
@@ -2510,12 +2526,21 @@ export class MailboxPage extends LitElement {
       if (matching) {
         // The whole folder, deleted for good: one request, and the server
         // searches the folder rather than taking a page of UIDs on trust.
-        if (origin.hash !== matching.hash || origin.mailbox !== matching.mailbox) return;
+        // Only over the folder and search the question was asked about. Not
+        // the page, which a whole-folder selection outlives, nor the open
+        // message: the reader closes by itself when a check finds its message
+        // gone, and a confirmed delete then did nothing, without a word.
+        if (origin.mailbox !== matching.mailbox || origin.query !== matching.scope.query) {
+          // Another folder or search is on screen, and the selection went
+          // with the old one (see readMailboxHash). Say nothing was deleted.
+          this.reportActionFailed('toast.messageDeleteFailed', 'The message could not be deleted');
+          return;
+        }
         const openWasChecked = origin.key !== null && this.selectedKeys.has(origin.key) && !this.excludedKeys.has(origin.key);
         const result = await messageOperations.deleteMatchingResult(matching.mailbox, matching.scope);
         if (result.ok) {
           const count = result.count ?? 0;
-          if (this.sameListingPosition(origin)) this.clearSelection();
+          if (this.sameSelection(origin)) this.clearSelection();
           this.leaveRemovedMessage(origin, null, openWasChecked && count > 0);
           const toastMessage = isDrafts
             ? (many ? this.i18nStore?.t('toast.draftsDiscarded', { count }) : this.i18nStore?.t('toast.draftDiscarded'))
@@ -2677,6 +2702,7 @@ export class MailboxPage extends LitElement {
         >
           <alps-folder-list
             .mailboxes=${this.mailboxes}
+            .listingPartial=${this.mailboxesPartial}
             .currentMailbox=${this.currentMailbox}
             .expandedFolders=${this.expandedFolders}
             .layoutMode=${effectiveLayoutMode}

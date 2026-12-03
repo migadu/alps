@@ -6,6 +6,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/migadu/alps"
+	"github.com/migadu/alps/provider"
 )
 
 // Every listing carried the whole folder list, and nearly always it was the
@@ -104,5 +107,73 @@ func TestHTTP_FolderListVersionIgnoresTheFolderBeingOpened(t *testing.T) {
 				t.Error("navigation resent an unchanged folder list")
 			}
 		}
+	}
+}
+
+// partialFolderList is a mail store whose list of every folder is short of
+// folders the mail server would not list, as an IMAP server's is when it
+// refuses to list a namespace of other people's folders.
+type partialFolderList struct{ provider.MailProvider }
+
+func (p partialFolderList) ListMailboxesPartial() ([]provider.Mailbox, bool, error) {
+	mailboxes, err := p.ListMailboxes()
+	return mailboxes, true, err
+}
+
+// A folder list short of folders the mail server would not list says so,
+// alone and with a listing alike, so that the page keeps what it keeps of the
+// folders not listed (their places in the folder order) rather than take them
+// for deleted. The version names a partial list apart from the same list
+// whole, so that the list the browser holds is a partial one only while the
+// server's is.
+func TestHTTP_FolderListSaysWhenItIsPartial(t *testing.T) {
+	type answer struct {
+		Mailboxes        []struct{ Mailbox string }
+		MailboxesVersion string
+		MailboxesPartial *bool
+	}
+	get := func(s *testServer, path string) (answer, map[string]json.RawMessage) {
+		t.Helper()
+		r := s.do("GET", path, nil)
+		s.expect(r, http.StatusOK)
+		var a answer
+		r.json(t, &a)
+		var fields map[string]json.RawMessage
+		r.json(t, &fields)
+		return a, fields
+	}
+
+	whole := newTestServer(t)
+	whole.login()
+	for _, path := range []string{"/mailboxes", "/mailboxes/INBOX?page=0"} {
+		if _, fields := get(whole, path); fields["MailboxesPartial"] != nil {
+			t.Errorf("%s of a whole folder list says MailboxesPartial %s", path, fields["MailboxesPartial"])
+		}
+	}
+	wholeList, _ := get(whole, "/mailboxes")
+
+	s := newTestServerWrapping(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(p provider.MailProvider) provider.MailProvider {
+		return partialFolderList{p}
+	})
+	s.login()
+	for _, path := range []string{"/mailboxes", "/mailboxes/INBOX?page=0"} {
+		got, _ := get(s, path)
+		if len(got.Mailboxes) == 0 {
+			t.Fatalf("%s sent no folders", path)
+		}
+		if got.MailboxesPartial == nil || !*got.MailboxesPartial {
+			t.Errorf("%s of a partial folder list does not say it is partial", path)
+		}
+		if got.MailboxesVersion == wholeList.MailboxesVersion {
+			t.Errorf("%s of a partial folder list has the version %q of the same list whole", path, got.MailboxesVersion)
+		}
+	}
+
+	// A listing that leaves out the list the browser holds leaves out the
+	// word on it too: the browser holds that as well.
+	held, _ := get(s, "/mailboxes")
+	_, fields := get(s, "/mailboxes/INBOX?page=0&mailboxes="+url.QueryEscape(held.MailboxesVersion))
+	if fields["Mailboxes"] != nil || fields["MailboxesPartial"] != nil {
+		t.Errorf("a listing for the list held sent Mailboxes %v, MailboxesPartial %s", fields["Mailboxes"] != nil, fields["MailboxesPartial"])
 	}
 }
