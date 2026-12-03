@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/migadu/alps/internal/safego"
 )
 
 // RateLimitConfig holds configuration for rate limiting
@@ -134,8 +136,15 @@ func (rl *RateLimiter) Close() {
 	})
 }
 
-// cleanupLoop periodically removes old entries to prevent memory leaks
+// cleanupLoop periodically removes old entries to prevent memory leaks. Each
+// sweep recovers on its own (see cleanupSafely); the recover here is for the
+// loop itself, which would otherwise take the process with it.
 func (rl *RateLimiter) cleanupLoop() {
+	defer func() {
+		if v := recover(); v != nil {
+			logPanic(rl.logger, safego.Recovered("the rate limiter cleanup loop", v))
+		}
+	}()
 	for {
 		select {
 		case <-rl.cleanupTicker.C:
@@ -158,10 +167,8 @@ func (rl *RateLimiter) cleanupLoop() {
 // doc. Only scheduler.go placed it correctly.
 func (rl *RateLimiter) cleanupSafely() {
 	defer func() {
-		if r := recover(); r != nil {
-			if rl.logger != nil {
-				rl.logger.Errorf("panic in rate limiter cleanup - continuing: %v", r)
-			}
+		if v := recover(); v != nil {
+			logPanic(rl.logger, safego.Recovered("the rate limiter's cleanup", v))
 		}
 	}()
 	rl.cleanup()

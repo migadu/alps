@@ -4,6 +4,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/migadu/alps/internal/safego"
 )
 
 // CacheEntry holds a cached value with expiration time.
@@ -38,8 +40,15 @@ func (m *cacheCleanupManager) startGlobalCleanup() {
 	})
 }
 
-// cleanupLoop is the single global cleanup goroutine
+// cleanupLoop is the single global cleanup goroutine. Each cache's sweep
+// recovers on its own (see cleanupExpiredSafely); the recover here is for the
+// loop itself, which would otherwise take the process with it.
 func (m *cacheCleanupManager) cleanupLoop() {
+	defer func() {
+		if v := recover(); v != nil {
+			safego.Log(nil)(safego.Recovered("the cache cleanup loop", v))
+		}
+	}()
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 
@@ -78,7 +87,10 @@ func (m *cacheCleanupManager) cleanupLoop() {
 // tick simply tries again.
 func (c *Cache) cleanupExpiredSafely() {
 	defer func() {
-		_ = recover() // a panicking sweep must not take the shared loop with it
+		// A panicking sweep must not take the shared loop with it.
+		if v := recover(); v != nil {
+			safego.Log(nil)(safego.Recovered("a cache's sweep", v))
+		}
 	}()
 	c.cleanupExpired()
 }
@@ -240,26 +252,36 @@ func (c *Cache) GetKeysWithPrefix(prefix string) []string {
 // cleanupExpired removes expired entries from this cache.
 // Called by the global cleanup manager.
 func (c *Cache) cleanupExpired() {
-	// First, find expired keys without holding the lock for long
-	c.mu.RLock()
+	// First, find expired keys under the read lock alone, then delete them
+	// under the write lock. Each lock is let go of in a defer, so a sweep
+	// that panics leaves the cache in use.
 	now := time.Now()
+	if expiredKeys := c.expiredKeys(now); len(expiredKeys) > 0 {
+		c.deleteExpired(expiredKeys, now)
+	}
+}
+
+// expiredKeys lists the keys of the entries expired at now.
+func (c *Cache) expiredKeys(now time.Time) []string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	var expiredKeys []string
 	for key, entry := range c.entries {
 		if now.After(entry.Expiration) {
 			expiredKeys = append(expiredKeys, key)
 		}
 	}
-	c.mu.RUnlock()
+	return expiredKeys
+}
 
-	// Then delete them with a write lock, one at a time to minimize lock contention
-	if len(expiredKeys) > 0 {
-		c.mu.Lock()
-		for _, key := range expiredKeys {
-			// Re-check expiration in case entry was updated while we didn't have the lock
-			if entry, exists := c.entries[key]; exists && now.After(entry.Expiration) {
-				delete(c.entries, key)
-			}
+// deleteExpired deletes the entries of keys that are still expired at now.
+func (c *Cache) deleteExpired(keys []string, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, key := range keys {
+		// Re-check expiration in case entry was updated while we didn't have the lock
+		if entry, exists := c.entries[key]; exists && now.After(entry.Expiration) {
+			delete(c.entries, key)
 		}
-		c.mu.Unlock()
 	}
 }

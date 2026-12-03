@@ -22,6 +22,7 @@ import (
 	"github.com/emersion/go-sasl"
 	"github.com/fernet/fernet-go"
 	"github.com/google/uuid"
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-smtp"
 )
@@ -539,6 +540,9 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 	}
 
 	err := s.runMail(ctx, f, "IMAP operation")
+	if s.dropAfterPanic(err) {
+		return err
+	}
 
 	// A failed connection is closed. Replay is allowed only for operations
 	// whose caller permits it.
@@ -576,9 +580,43 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 		s.noteProviderCapabilities(s.provider)
 
 		err = s.runMail(ctx, f, "IMAP operation (retry)")
+		s.dropAfterPanic(err)
 	}
 
 	return err
+}
+
+// dropAfterPanic closes the session's connection when err is a panic under
+// work on it, and reports whether it did. The panic may have left a command
+// of the work half read, whose answers would reach the next work: the next
+// opens another connection. The work is not run again, as what panicked once
+// would panic again. The panic is logged with its stack here, whether it
+// happened in the work or on a goroutine of the provider's, which raises it
+// again in the work that waits for it (see safego.Raise). The caller holds
+// providerLocker.
+func (s *Session) dropAfterPanic(err error) bool {
+	p := panicOf(err)
+	if p == nil {
+		return false
+	}
+	s.manager.logPanic(p)
+	if s.provider == nil {
+		return false
+	}
+	closeAfterPanic(s.provider)
+	s.provider = nil
+	return true
+}
+
+// closeAfterPanic closes p, a connection a panic left in a state nobody
+// knows: at once where the provider can, as an answer to its LOGOUT may never
+// come (see provider.Disconnecter).
+func closeAfterPanic(p provider.MailProvider) {
+	if d, ok := p.(provider.Disconnecter); ok {
+		d.Disconnect()
+		return
+	}
+	p.Close()
 }
 
 // closeForMailConnectError records the reason when credentials are refused.
@@ -654,7 +692,7 @@ func (s *Session) runMail(ctx context.Context, f func(provider.MailProvider) err
 	go func(p provider.MailProvider) {
 		defer func() {
 			if r := recover(); r != nil {
-				done <- fmt.Errorf("panic in %s: %v", what, r)
+				done <- safego.Recovered(what, r)
 			}
 		}()
 		done <- f(p)
@@ -784,34 +822,60 @@ func (s *Session) SetHTTPBasicAuth(req *http.Request) {
 // can call it without risking a double free or a leaked resource. Previously
 // each exit path cleaned up a different subset, which is how expiring sessions
 // leaked their attachments and permanently inflated the global budget.
+//
+// Each step recovers on its own, and lets go of its lock by a defer: a panic
+// in one leaves neither the steps after it undone nor a lock held, which
+// every later request of the session would wait on for ever.
 func (s *Session) teardown() {
 	s.teardownOnce.Do(func() {
 		// First, so that the pages' event streams end with the session, not
 		// once the work in flight on its connection has returned.
-		s.push.end()
-
-		s.attachmentsLocker.Lock()
-		for _, f := range s.attachments {
-			f.Remove()
-			s.manager.globalAttachmentSize.Add(-f.File.Size)
-		}
-		s.attachments = make(map[string]*Attachment)
-		s.attachmentsGone = true
-		s.attachmentsLocker.Unlock()
-
-		s.providerLocker.Lock()
-		s.providerEnded = true
-		if s.provider != nil {
-			s.provider.Close()
-			s.provider = nil
-		}
-		s.providerLocker.Unlock()
-		s.letGoOfBackground(true)
-
-		if s.cache != nil {
-			s.cache.Close()
-		}
+		s.teardownStep("ending the session's event streams", s.push.end)
+		s.teardownStep("removing the session's attachments", s.removeAttachments)
+		s.teardownStep("closing the session's connection", s.endProvider)
+		s.teardownStep("closing the session's background connection", func() { s.letGoOfBackground(true) })
+		s.teardownStep("closing the session's cache", func() {
+			if s.cache != nil {
+				s.cache.Close()
+			}
+		})
 	})
+}
+
+// teardownStep runs a step of teardown, and logs a panic in it.
+func (s *Session) teardownStep(what string, step func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			s.manager.logPanic(safego.Recovered(what, r))
+		}
+	}()
+	step()
+}
+
+// removeAttachments removes the session's attachments, and takes no more.
+func (s *Session) removeAttachments() {
+	s.attachmentsLocker.Lock()
+	defer s.attachmentsLocker.Unlock()
+	s.attachmentsGone = true
+	attachments := s.attachments
+	s.attachments = make(map[string]*Attachment)
+	for _, f := range attachments {
+		s.manager.globalAttachmentSize.Add(-f.File.Size)
+		s.teardownStep("removing an attachment of the session", f.Remove)
+	}
+}
+
+// endProvider closes the session's connection, and has a request still
+// holding the session close any it opens after (see doneWithProvider).
+func (s *Session) endProvider() {
+	s.providerLocker.Lock()
+	defer s.providerLocker.Unlock()
+	s.providerEnded = true
+	p := s.provider
+	s.provider = nil
+	if p != nil {
+		p.Close()
+	}
 }
 
 // Close destroys the session. This can be used to log the user out. It signals
@@ -1809,15 +1873,22 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 	}
 	sm.runningSessions[s] = struct{}{}
 	go func() {
+		// The session is removed however its end goes: one left behind
+		// would never expire, and its every request would find it.
 		defer func() {
 			sm.locker.Lock()
+			sm.removeSession(token)
 			delete(sm.runningSessions, s)
 			sm.locker.Unlock()
 			close(s.done)
 		}()
 		defer func() {
 			if r := recover(); r != nil {
-				sm.logger.Errorf("panic in session timeout goroutine: %v", r)
+				sm.logPanic(safego.Recovered("the session timeout goroutine", r))
+				// Its resources are let go of, should the panic have
+				// come before the teardown. A teardown begun already is
+				// not begun again.
+				s.teardown()
 			}
 		}()
 		timer := time.NewTimer(s.nextTimeout())
@@ -1869,10 +1940,6 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 				"reason", reason,
 				"duration", time.Since(s.created).Round(time.Second).String())
 		}
-
-		sm.locker.Lock()
-		sm.removeSession(token)
-		sm.locker.Unlock()
 	}()
 
 	return s, nil

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/migadu/alps/internal/safego"
 	"golang.org/x/crypto/acme/autocert"
 )
 
@@ -266,8 +267,8 @@ func (f *FallbackCache) Get(ctx context.Context, key string) ([]byte, error) {
 		// Store in local cache for future fast access (async to avoid blocking)
 		go func() {
 			defer func() {
-				if r := recover(); r != nil {
-					f.logger.Error("panic syncing to local cache", "panic", r)
+				if v := recover(); v != nil {
+					safego.Log(f.logger)(safego.Recovered("syncing a certificate to the local cache", v))
 				}
 			}()
 			if putErr := f.fallback.Put(context.Background(), key, data); putErr != nil {
@@ -514,8 +515,8 @@ func (f *FallbackCache) Put(ctx context.Context, key string, data []byte) error 
 	// Schedule S3 sync for later (best effort)
 	go func() {
 		defer func() {
-			if r := recover(); r != nil {
-				f.logger.Error("panic in background S3 sync", "panic", r)
+			if v := recover(); v != nil {
+				safego.Log(f.logger)(safego.Recovered("a certificate's background S3 sync", v))
 			}
 		}()
 		f.syncToS3(key, data)
