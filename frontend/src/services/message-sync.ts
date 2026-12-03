@@ -170,6 +170,9 @@ export class MessageSyncService extends EventTarget {
    */
   private listings = new Map<string, MailboxData>();
   private latestMailboxes: any[] | null = null;
+  /** Orders folder lists across both the standalone refresh and message listings. */
+  private mailboxReadId = 0;
+  private appliedMailboxReadId = 0;
   /**
    * The version the server named `latestMailboxes` by, sent back with each
    * listing so that it leaves out a folder list that is still that one; null
@@ -336,7 +339,6 @@ export class MessageSyncService extends EventTarget {
   }
 
   private keepListing(mailbox: string, page: number, query: string, data: MailboxData) {
-    if (data.Mailboxes) this.holdMailboxes(data);
     const kept: MailboxData = JSON.parse(JSON.stringify(data));
     delete kept.Mailboxes;
     delete kept.MailboxesPartial;
@@ -346,13 +348,6 @@ export class MessageSyncService extends EventTarget {
     while (this.listings.size > MAX_KEPT_LISTINGS) {
       this.listings.delete(this.listings.keys().next().value!);
     }
-  }
-
-  /** Holds an answer's folder list as the latest, by the version it came with. */
-  private holdMailboxes(data: MailboxData) {
-    this.latestMailboxes = data.Mailboxes ?? null;
-    this.latestMailboxesVersion = data.MailboxesVersion ?? null;
-    this.latestMailboxesPartial = !!data.MailboxesPartial;
   }
 
   /** `data` with the folder list held, and whether that is partial. */
@@ -372,12 +367,29 @@ export class MessageSyncService extends EventTarget {
     return url;
   }
 
-  /** An answer that left the folder list out, as unchanged, is handed out with the one held. */
-  private fillMailboxes(data: MailboxData) {
-    if (!data.Mailboxes && this.latestMailboxes && data.MailboxesVersion
+  /**
+   * Applies the folder list at publication time. A sidebar refresh can land
+   * during the navigation dim, so an overtaken listing carries only its
+   * message data. An unchanged version reuses the matching list held here.
+   */
+  private applyMailboxes(data: MailboxData, readId: number): boolean {
+    if (readId < this.appliedMailboxReadId) {
+      delete data.Mailboxes;
+      delete data.MailboxesVersion;
+      delete data.MailboxesPartial;
+      return false;
+    }
+    if (data.Mailboxes) {
+      this.latestMailboxes = data.Mailboxes;
+      this.latestMailboxesVersion = data.MailboxesVersion ?? null;
+      this.latestMailboxesPartial = !!data.MailboxesPartial;
+    } else if (this.latestMailboxes && data.MailboxesVersion
         && data.MailboxesVersion === this.latestMailboxesVersion) {
       this.withHeldMailboxes(data);
     }
+    if (!data.Mailboxes) return false;
+    this.appliedMailboxReadId = readId;
+    return true;
   }
 
   /** Drops the kept listings, or those of the mailboxes `which` names. */
@@ -810,6 +822,7 @@ export class MessageSyncService extends EventTarget {
     // ticket is only so that of two renames in quick succession, the older
     // answer cannot land on top of the newer.
     const labelsId = ++this.currentLabelsId;
+    const mailboxReadId = ++this.mailboxReadId;
     try {
       const response = await fetchWithTimeout('/mailboxes');
       if (this.currentLabelsId !== labelsId) return;
@@ -822,9 +835,7 @@ export class MessageSyncService extends EventTarget {
 
       const data: MailboxData = await response.json();
       if (this.currentLabelsId !== labelsId) return;
-      if (!data.Mailboxes) return;
-
-      this.holdMailboxes(data);
+      if (!data.Mailboxes || !this.applyMailboxes(data, mailboxReadId)) return;
       this.dispatchEvent(new CustomEvent('labels-success', { detail: { mailboxes: data.Mailboxes, partial: !!data.MailboxesPartial } }));
     } catch (err) {
       Logger.error('Failed to refresh folder list', err);
@@ -1056,6 +1067,7 @@ export class MessageSyncService extends EventTarget {
 
       const url = this.listingURL(mailbox, page, query, checkStatus);
 
+      const mailboxReadId = ++this.mailboxReadId;
       const request = fetchWithTimeout(url);
       const out = request.then(() => {}, () => {});
       this.listingOut = out;
@@ -1088,11 +1100,11 @@ export class MessageSyncService extends EventTarget {
 
       const data: MailboxData = await response.json();
       if (this.currentFetchId !== fetchId) return; // Re-check after json parsing
-      this.fillMailboxes(data);
 
       await settle();
       if (this.currentFetchId !== fetchId) return; // Re-check after artificial delay
 
+      this.applyMailboxes(data, mailboxReadId);
       this.listed = true;
       data.ListedMailbox = mailbox;
       this.hear(mailbox, page, query, data);
@@ -1302,6 +1314,7 @@ export class MessageSyncService extends EventTarget {
         if (superseded()) return true;
       }
       sentAt = this.listingSent();
+      const mailboxReadId = ++this.mailboxReadId;
       const request = fetchWithTimeout(url);
       const out = request.then(() => {}, () => {});
       this.listingOut = out;
@@ -1334,7 +1347,7 @@ export class MessageSyncService extends EventTarget {
 
       const data: MailboxData = await response.json();
       if (superseded()) return true;
-      this.fillMailboxes(data);
+      this.applyMailboxes(data, mailboxReadId);
       // The view is listed now, whatever became of the read before: after a
       // failed one, the rows a poll brings back are this view's.
       this.listed = true;

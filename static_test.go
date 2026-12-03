@@ -240,7 +240,11 @@ func TestFrontendFiles(t *testing.T) {
 	t.Run("not a file", func(t *testing.T) {
 		missing := get("/assets/index-Zz9Zz9Zz.js", "Accept-Encoding", "gzip")
 		assert.Equal(t, http.StatusNotFound, missing.Code)
-		assert.Empty(t, missing.Header().Get("Cache-Control"), "a missing bundle is not kept for good")
+		assert.Equal(t, "no-store", missing.Header().Get("Cache-Control"))
+
+		unhashed := get("/assets/unknown.js")
+		assert.Equal(t, http.StatusNotFound, unhashed.Code)
+		assert.Empty(t, unhashed.Header().Get("Cache-Control"))
 
 		listing := get("/assets/")
 		assert.NotEqual(t, immutableCacheControl, listing.Header().Get("Cache-Control"))

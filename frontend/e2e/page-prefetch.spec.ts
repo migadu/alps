@@ -4,12 +4,71 @@
 // and reloaded on the first click. The shell now fetches them while the app is
 // idle; the upgrade is played here by the server no longer having the files.
 
+import { createServer, request } from "node:http";
+import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { allowConsoleErrors, expect, login, test } from "./fixtures";
+import { allowConsoleErrors, expect, login, test as base } from "./fixtures";
 
+const HASHED_SCRIPT = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.js$/;
 const PAGE_MODULE = /\/assets\/(calendar|contacts|tasks)-page-[^/]+\.js$/;
 const CALENDAR_MODULE = /\/assets\/calendar-page-[^/]+\.js$/;
 const CALENDAR_TAB = 'mailbox-page .nav-tab[title="Calendar"]';
+
+// Playwright request routing disables the browser's HTTP cache. Change what
+// the server returns through a loopback proxy so the production cache headers
+// still determine which assets the browser can open without a network request.
+const test = base.extend<{ assetFailures: Map<RegExp, number> }>({
+  // Exercise the module-map behavior of browsers that retain a failed module
+  // fetch until the document reloads.
+  launchOptions: [async ({ launchOptions }, use) => {
+    await use({
+      ...launchOptions,
+      args: [...(launchOptions.args ?? []), "--disable-blink-features=ModuleMapDoNotCacheFailedFetch"],
+    });
+  }, { scope: "worker" }],
+  assetFailures: async ({}, use) => { await use(new Map()); },
+  baseURL: async ({ assetFailures, baseURL }, use) => {
+    const upstream = baseURL ?? "http://127.0.0.1:8900";
+    const server = createServer((incoming, outgoing) => {
+      const path = incoming.url ?? "/";
+      const pathname = path.split("?", 1)[0];
+      for (const [pattern, status] of assetFailures) {
+        if (pattern.test(pathname)) {
+          outgoing.writeHead(status, { "Cache-Control": "no-store" }).end();
+          return;
+        }
+      }
+
+      const forwarded = request(upstream, { method: incoming.method, path, headers: incoming.headers }, response => {
+        outgoing.writeHead(response.statusCode ?? 502, response.headers);
+        response.once("error", error => outgoing.destroy(error));
+        response.pipe(outgoing);
+      });
+      forwarded.once("error", error => outgoing.destroy(error));
+      outgoing.once("close", () => {
+        if (!outgoing.writableFinished) forwarded.destroy();
+      });
+      incoming.pipe(forwarded);
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", () => {
+        server.off("error", reject);
+        resolve();
+      });
+    });
+    try {
+      const { port } = server.address() as AddressInfo;
+      await use(`http://127.0.0.1:${port}`);
+    } finally {
+      const closed = new Promise<void>((resolve, reject) => {
+        server.close(error => error ? reject(error) : resolve());
+      });
+      server.closeAllConnections();
+      await closed;
+    }
+  },
+});
 
 type IdleWindow = typeof window & { releasePrefetchIdle: () => void };
 
@@ -37,60 +96,75 @@ async function loginBeforeIdle(page: Page): Promise<void> {
   await expect(page.locator(CALENDAR_TAB)).toBeVisible();
 }
 
-function observePageModules(page: Page): Set<string> {
+function observeAssetDownloads(page: Page): Set<string> {
   const fetched = new Set<string>();
-  page.on("response", response => {
-    const name = PAGE_MODULE.exec(new URL(response.url()).pathname)?.[1];
-    if (name && response.ok()) fetched.add(name);
+  page.on("requestfinished", async request => {
+    const pathname = new URL(request.url()).pathname;
+    if (pathname.startsWith("/assets/") && (await request.response())?.ok()) fetched.add(pathname);
   });
   return fetched;
 }
 
-test("Calendar and Contacts open without a reload after their files are gone", async ({ page }) => {
-  const fetched = observePageModules(page);
+function pageModules(fetched: ReadonlySet<string>): string[] {
+  return [...fetched].flatMap(path => {
+    const name = PAGE_MODULE.exec(path)?.[1];
+    return name ? [name] : [];
+  }).sort();
+}
+
+test("Calendar and Contacts open without a reload after their files are gone", async ({ page, assetFailures }) => {
+  const fetched = observeAssetDownloads(page);
   await login(page);
   // Fetched while the inbox is on screen, before either page is asked for.
-  await expect.poll(() => [...fetched].sort()).toEqual(["calendar", "contacts", "tasks"]);
+  await expect.poll(() => pageModules(fetched)).toEqual(["calendar", "contacts", "tasks"]);
+  const routeAssets = await page.evaluate(() => {
+    const manifest = document.getElementById("alps-route-assets")?.textContent;
+    const assets = JSON.parse(manifest ?? "{}") as Record<string, string[] | undefined>;
+    const routes = ["caldav/calendar-page", "caldav/tasks-page", "carddav/contacts-page"];
+    return routes.flatMap(route => assets[route] ?? []).map(url => new URL(url, location.href).pathname);
+  });
+  await expect.poll(() => routeAssets.filter(asset => !fetched.has(asset))).toEqual([]);
+  await page.waitForFunction(() => !!customElements.get("alps-floating-composer"));
+  const calendarDefinedBeforeVisit = await page.evaluate(() => !!customElements.get("calendar-page"));
 
-  await page.route(PAGE_MODULE, route => route.fulfill({ status: 404, body: "" }));
-  await page.evaluate(() => { (window as any).__sameDocument = true; });
+  const documentStart = await page.evaluate(() => performance.timeOrigin);
+  assetFailures.set(HASHED_SCRIPT, 404);
 
   await page.locator(CALENDAR_TAB).click();
   await expect(page.locator("calendar-page app-header")).toBeVisible();
   await page.locator('calendar-page .nav-tab[title="Contacts"]').click();
   await expect(page.locator("contacts-page app-header")).toBeVisible();
 
-  expect(await page.evaluate(() => (window as any).__sameDocument), "the tab reloaded").toBe(true);
+  expect(await page.evaluate(() => performance.timeOrigin), "the tab reloaded").toBe(documentStart);
+  expect(calendarDefinedBeforeVisit, "Calendar ran before its first visit").toBe(false);
 });
 
-test("a failed background fetch leaves the inbox open and Calendar offers recovery", async ({ page }) => {
-  allowConsoleErrors(page, /status of 503/, /Failed to load <calendar-page>/);
+test("Calendar opens on its first visit after a transient prefetch failure", async ({ page, assetFailures }) => {
+  allowConsoleErrors(page, /status of 503/);
   await loginBeforeIdle(page);
   const documentStart = await page.evaluate(() => performance.timeOrigin);
-  await page.route(CALENDAR_MODULE, route => route.fulfill({ status: 503, body: "" }));
+  assetFailures.set(CALENDAR_MODULE, 503);
   const refusal = page.waitForResponse(response => CALENDAR_MODULE.test(new URL(response.url()).pathname) && response.status() === 503);
   const handled = page.waitForEvent("console", message => message.type() === "warning"
-    && /Could not fetch <calendar-page>|A lazily loaded chunk is missing/.test(message.text()));
+    && /Could not fetch <calendar-page>/.test(message.text()));
 
   await page.evaluate(() => (window as IdleWindow).releasePrefetchIdle());
   await Promise.all([refusal, handled]);
 
-  // Opening composition after the failure proves the inbox still works and
-  // keeps the foreground recovery notice on screen when Calendar is opened.
+  // An open composer prevents an automatic reload from masking a Calendar
+  // import failure after the server has recovered.
   await page.locator("alps-folder-list alps-create-button").click();
   await expect(page.locator("alps-floating-composer .window-frame")).toBeVisible();
   expect(await page.evaluate(() => performance.timeOrigin), "the inbox reloaded").toBe(documentStart);
 
+  assetFailures.delete(CALENDAR_MODULE);
   await page.evaluate(() => { window.location.hash = "#/calendar"; });
-  const notice = page.locator("alps-page-load-error");
-  await expect(notice.getByRole("alert")).toContainText("This page could not be loaded.");
-  await page.unroute(CALENDAR_MODULE);
-  await notice.getByRole("button", { name: "Reload", exact: true }).click();
   await expect(page.locator("calendar-page app-header")).toBeVisible();
+  expect(await page.evaluate(() => performance.timeOrigin), "opening Calendar reloaded the tab").toBe(documentStart);
 });
 
 test("page prefetch waits for the browser to come back online", async ({ page }) => {
-  const fetched = observePageModules(page);
+  const fetched = observeAssetDownloads(page);
   await loginBeforeIdle(page);
 
   // Change the browser's connectivity signal while keeping the test server
@@ -101,11 +175,11 @@ test("page prefetch waits for the browser to come back online", async ({ page })
     (window as IdleWindow).releasePrefetchIdle();
   });
   await page.waitForFunction(() => !!customElements.get("alps-floating-composer"));
-  expect([...fetched]).toEqual([]);
+  expect(pageModules(fetched)).toEqual([]);
 
   await page.evaluate(() => {
     Reflect.deleteProperty(navigator, "onLine");
     window.dispatchEvent(new Event("online"));
   });
-  await expect.poll(() => [...fetched].sort()).toEqual(["calendar", "contacts", "tasks"]);
+  await expect.poll(() => pageModules(fetched)).toEqual(["calendar", "contacts", "tasks"]);
 });

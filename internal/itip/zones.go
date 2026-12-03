@@ -1,6 +1,7 @@
 package itip
 
 import (
+	"crypto/sha256"
 	"path"
 	"slices"
 	"strings"
@@ -112,14 +113,26 @@ type ruleYear struct {
 	dense  bool
 }
 
-// zoneRule reads an observance's rule from start, or nil if it is not read.
-// No zone changes its offset within a day, so a rule that repeats that often
-// is not read, and the observance keeps the onset of its start.
+// zoneRule reads an observance's rule from start, or nil if it is not read,
+// and the observance then keeps the onset of its start. So that each period
+// of a rule costs a fixed amount to read, a rule is read only with the shape
+// of the rules time zones have:
+//   - No zone changes its offset twice in a day, so a rule that repeats
+//     within a day, or names more than one time of a day, is not read.
+//   - A rule that picks more than one BYSETPOS position of its periods is not
+//     read: the library looks up every position in every day of a period.
+//   - An Easter offset (BYEASTER) is the library's, not iCalendar's, and its
+//     dates do not repeat with the calendar, so a rule with one is not read.
+//
+// A rule with a count is read for its first maxCountedObservanceSteps
+// onsets at most.
 func zoneRule(rule string, start time.Time) *rrule.ROption {
 	opt, err := RecurrenceRule(rule, time.Time{})
-	if err != nil || opt.Freq > rrule.DAILY {
+	if err != nil || opt.Freq > rrule.DAILY || len(opt.Byhour) > 1 || len(opt.Byminute) > 1 || len(opt.Bysecond) > 1 ||
+		len(opt.Bysetpos) > 1 || len(opt.Byeaster) != 0 {
 		return nil
 	}
+	opt.Count = min(opt.Count, maxCountedObservanceSteps)
 	opt.Dtstart = start
 	return opt
 }
@@ -129,14 +142,14 @@ func zoneRule(rule string, start time.Time) *rrule.ROption {
 // when the rule is not read (see zoneRule). A rule's onsets are worked out
 // once for each year read.
 func ruleOnset(rule string, start, through time.Time) (time.Time, bool) {
+	// A rule longer than a kept name is kept under a digest of its text,
+	// which no rule's own text, being printable, can be.
+	name := rule
 	if len(rule) > maxKeptZoneNameBytes {
-		opt := zoneRule(rule, start)
-		if opt == nil {
-			return time.Time{}, false
-		}
-		return readRuleOnset(*opt, through), true
+		sum := sha256.Sum256([]byte(rule))
+		name = "\x00" + string(sum[:])
 	}
-	key, year := ruleKey{rule, start.Unix()}, through.Year()
+	key, year := ruleKey{name, start.Unix()}, through.Year()
 	keptRules.RLock()
 	kept := keptRules.byRule[key]
 	var onsets *ruleYear
@@ -146,7 +159,7 @@ func ruleOnset(rule string, start, through time.Time) (time.Time, bool) {
 	keptRules.RUnlock()
 	if kept == nil {
 		kept = &keptRule{years: make(map[int]*ruleYear), opt: zoneRule(rule, start)}
-		key.rule = strings.Clone(rule)
+		key.rule = strings.Clone(name)
 		keptRules.Lock()
 		if held := keptRules.byRule[key]; held != nil {
 			kept = held
@@ -201,9 +214,9 @@ func keep[K comparable, V any](m map[K]V, limit int, key K, value V) {
 	m[key] = value
 }
 
-// maxCountedObservanceSteps is how many of its intervals a rule with a count
-// that changes a zone's clocks daily, weekly or monthly is counted for, from
-// its observance's start.
+// maxCountedObservanceSteps is how many of its intervals, and at most how
+// many of its onsets, a rule with a count is counted for, from its
+// observance's start.
 const maxCountedObservanceSteps = 1000
 
 // frequentOnset is lastOnset for a rule that changes a zone's clocks daily,

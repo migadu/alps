@@ -3,12 +3,12 @@
  *
  * A page module is named by a hash of its content and the server keeps only
  * its own build's files, so a tab left open across an upgrade reloaded on the
- * first visit to Calendar or Contacts. A page fetched while the build still
- * matched is already in the tab.
+ * first visit to Calendar or Contacts. Prefetch keeps the assets available
+ * in the HTTP cache when the server's build changes.
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import '../src/components/app-root';
-import { registry, resetPrefetchedPages } from '../src/plugin-registry';
+import { registry, resetPrefetchedPageAssets } from '../src/plugin-registry';
 import * as appUpdate from '../src/services/app-update';
 import { cleanup, mount, waitFor } from './helpers/dom';
 
@@ -17,8 +17,9 @@ vi.mock('unicode-emoji-picker', () => ({ defineUnicodeEmojiPicker: () => {} }));
 type El = HTMLElement & Record<string, any>;
 
 let idle: Map<number, () => void>;
-let calendar: Mock<() => Promise<unknown>>;
-let contacts: Mock<() => Promise<unknown>>;
+let calendar: Mock<() => Response>;
+let contacts: Mock<() => Response>;
+let connectivity: Promise<Response> | undefined;
 
 beforeEach(() => {
   idle = new Map();
@@ -29,20 +30,35 @@ beforeEach(() => {
     return id;
   }));
   vi.stubGlobal('cancelIdleCallback', vi.fn((id: number) => idle.delete(id)));
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+  calendar = vi.fn(() => new Response(''));
+  contacts = vi.fn(() => new Response(''));
+  connectivity = undefined;
+  vi.stubGlobal('fetch', vi.fn(async url => {
+    if (url === '/assets/calendar-A.js') return calendar();
+    if (url === '/assets/contacts-B.js') return contacts();
+    if (url === '/site.webmanifest' && connectivity) return connectivity;
+    return new Response('{}', { status: 404 });
+  }));
   vi.spyOn(console, 'error').mockImplementation(() => {});
   registry.routes = [];
   registry.enabledPlugins = null;
   registry.activePlugins = null;
-  resetPrefetchedPages();
-  calendar = vi.fn(() => new Promise<unknown>(() => {}));
-  contacts = vi.fn(() => new Promise<unknown>(() => {}));
-  registry.registerRoute({ path: '/prefetch-calendar/*', component: 'prefetch-calendar-page', pluginId: 'caldav', load: calendar });
-  registry.registerRoute({ path: '/prefetch-contacts/*', component: 'prefetch-contacts-page', pluginId: 'carddav', load: contacts });
+  resetPrefetchedPageAssets();
+  const manifest = document.createElement('script');
+  manifest.id = 'alps-route-assets';
+  manifest.type = 'application/json';
+  manifest.textContent = JSON.stringify({
+    'caldav/prefetch-calendar-page': ['/assets/calendar-A.js'],
+    'carddav/prefetch-contacts-page': ['/assets/contacts-B.js'],
+  });
+  document.head.append(manifest);
+  registry.registerRoute({ path: '/prefetch-calendar/*', component: 'prefetch-calendar-page', pluginId: 'caldav', load: async () => {} });
+  registry.registerRoute({ path: '/prefetch-contacts/*', component: 'prefetch-contacts-page', pluginId: 'carddav', load: async () => {} });
 });
 
 afterEach(() => {
   cleanup();
+  document.getElementById('alps-route-assets')?.remove();
   registry.routes = [];
   registry.enabledPlugins = null;
   registry.activePlugins = null;
@@ -121,11 +137,7 @@ describe('plugin pages fetched while idle', () => {
     expect(calendar).not.toHaveBeenCalled();
 
     let confirmConnectivity!: (response: Response) => void;
-    const connectivity = new Promise<Response>(resolve => { confirmConnectivity = resolve; });
-    vi.mocked(fetch).mockImplementation(async url => {
-      if (url === '/site.webmanifest') return connectivity;
-      return new Response('{}', { status: 404 });
-    });
+    connectivity = new Promise<Response>(resolve => { confirmConnectivity = resolve; });
     online.mockReturnValue(true);
     window.dispatchEvent(new Event('online'));
     expect(idle.size).toBe(0);
