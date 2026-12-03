@@ -52,17 +52,20 @@ function storedNameBytes(name: string): number {
  * The order goes into the account's settings record, which must fit in one
  * METADATA entry, and the server refuses one past its caps. Keeping the name
  * of every folder ever reordered, deleted and renamed ones too, it only grew,
- * so a name the folder list does not hold is dropped. Unless the list is
- * `partial`: the server would not list some of other people's folders this
- * time, and the name may be one of theirs. It then keeps its place, as far as
- * the caps, the one on the stored JSON among them, leave room after the
- * folders listed.
+ * so a name the folder list does not hold is dropped. Unless it is under one
+ * of the prefixes in `unlisted`, of the namespaces of other people's folders
+ * the server would not list this time: the name may be one of theirs. It then
+ * keeps its place, as far as the caps, the one on the stored JSON among them,
+ * leave room after the folders listed. The user's own folders are always
+ * listed, so one of theirs the list does not hold is gone, however long the
+ * server goes on refusing another namespace.
  */
-function folderOrderAfterMove(saved: readonly string[], listed: ReadonlySet<string>, siblings: readonly string[], partial: boolean): string[] {
+function folderOrderAfterMove(saved: readonly string[], listed: ReadonlySet<string>, siblings: readonly string[], unlisted: readonly string[]): string[] {
   const moved = new Set(siblings);
-  const order = [...new Set(saved)].filter(name => !moved.has(name) && (partial || listed.has(name)));
+  const mayBeUnlisted = (name: string) => unlisted.some(prefix => name.startsWith(prefix));
+  const order = [...new Set(saved)].filter(name => !moved.has(name) && (listed.has(name) || mayBeUnlisted(name)));
   order.push(...siblings);
-  if (!partial) return order;
+  if (unlisted.length === 0) return order;
   const shown = order.filter(name => listed.has(name));
   let count = shown.length;
   let bytes = shown.reduce((sum, name) => sum + nameEncoder.encode(name).length, 0);
@@ -96,8 +99,11 @@ export class FolderList extends LitElement {
   @property({ type: Object }) expandedFolders = new Set<string>();
   @property({ type: String }) layoutMode = 'vertical';
   @property({ type: Boolean }) syncing = false;
-  /** Whether `mailboxes` is short of folders the server would not list (`MailboxesPartial`). */
-  @property({ type: Boolean }) listingPartial = false;
+  /**
+   * The prefixes of the namespaces `mailboxes` is short of, which the server
+   * would not list (`MailboxesUnlisted`); none for a whole list.
+   */
+  @property({ type: Array }) unlistedNamespaces: string[] = [];
   /** Whether the sidebar above is the collapsed strip, which takes no drop. */
   @consume({ context: sidebarStripContext, subscribe: true })
   @state() private strip = false;
@@ -795,7 +801,7 @@ export class FolderList extends LitElement {
     console.log('[moveFolder] New siblings order:', siblings);
 
     const listed = new Set(this.mailboxes.map(m => m.Name || m.Mailbox || ''));
-    const updatedOrder = folderOrderAfterMove(customOrder, listed, siblings, this.listingPartial);
+    const updatedOrder = folderOrderAfterMove(customOrder, listed, siblings, this.unlistedNamespaces);
 
     console.log('[moveFolder] Final updated customMailboxOrder settings state:', updatedOrder);
 

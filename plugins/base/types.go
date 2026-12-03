@@ -3,7 +3,6 @@ package alpsbase
 import (
 	"fmt"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -28,18 +27,25 @@ type MailboxInfo struct {
 	Rights          *string `json:",omitempty"`
 	Shareable       bool    `json:",omitempty"`
 
-	// inPartialList is set on every folder of a list short of folders the
-	// mail server would not list (provider.PartialLister), so that the word
-	// goes wherever the list does: into the session's cache, and through
-	// every copy made of it with counts laid over. See partialList.
-	inPartialList bool
+	// unlisted is set on every folder of a list short of folders the mail
+	// server would not list (provider.PartialLister): the prefixes of the
+	// namespaces it would not list, so that they go wherever the list does,
+	// into the session's cache, and through every copy made of it with
+	// counts laid over. See unlistedNamespaces.
+	unlisted []string
 }
 
-// partialList reports whether mailboxes is a list short of folders the mail
-// server would not list. The browser is told so as MailboxesPartial, and
-// keeps the places in the folder order of the folders it does not hold.
-func partialList(mailboxes []MailboxInfo) bool {
-	return slices.ContainsFunc(mailboxes, func(mbox MailboxInfo) bool { return mbox.inPartialList })
+// unlistedNamespaces is the prefixes of the namespaces mailboxes is short of,
+// which the mail server would not list; none for a whole list. The browser is
+// told them as MailboxesUnlisted, and keeps the places in the folder order of
+// the folders under them it does not hold.
+func unlistedNamespaces(mailboxes []MailboxInfo) []string {
+	for _, mbox := range mailboxes {
+		if len(mbox.unlisted) != 0 {
+			return mbox.unlisted
+		}
+	}
+	return nil
 }
 
 func (mbox *MailboxInfo) Name() string {

@@ -493,11 +493,12 @@ type MailboxStatusBatcher interface {
 // namespace of other users' or shared folders (RFC 2342), and the user's own
 // are still a list. A provider without it lists every folder or fails.
 type PartialLister interface {
-	// ListMailboxesPartial is ListMailboxes, and whether the list is short
-	// of folders the mail server would not list. What is kept of folders by
-	// name, such as the folder order, is then not dropped for a folder that
-	// is not listed.
-	ListMailboxesPartial() (mailboxes []Mailbox, partial bool, err error)
+	// ListMailboxesPartial is ListMailboxes, and the prefixes of the
+	// namespaces the mail server would not list, none when the list is
+	// whole. What is kept of folders by name, such as the folder order, is
+	// then not dropped for a folder under one of those prefixes that is not
+	// listed. One elsewhere that is not listed is gone.
+	ListMailboxesPartial() (mailboxes []Mailbox, unlisted []string, err error)
 }
 
 // ConnectionReporter is implemented by a provider that knows when its
