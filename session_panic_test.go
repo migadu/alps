@@ -2,13 +2,17 @@ package alps
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/fernet/fernet-go"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/alps/provider/providertest"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -120,4 +124,67 @@ func TestDoMail_APanickedConnectionIsDisconnected(t *testing.T) {
 		t.Fatal("the work waited for a LOGOUT that is never answered")
 	}
 	assert.True(t, conn.isDisconnected(), "the connection the work panicked on was not disconnected")
+}
+
+// panickyClose is a connection whose Close panics.
+type panickyClose struct{ providertest.MockProvider }
+
+func (*panickyClose) Close() error { panic("close fell over") }
+
+// A panic while a session's teardown closes its connection leaves nothing of
+// the session behind. The session is removed, the rest of the teardown runs,
+// and no lock of it is left held for work that holds the session still to
+// wait on for ever. The panic is logged with where it happened.
+func TestSessionEnd_APanicInTheTeardownLeavesNothingBehind(t *testing.T) {
+	var mu sync.Mutex
+	dials := 0
+	dial := func(string, string) (provider.MailProvider, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		dials++
+		store := &providertest.MockStore{}
+		store.On("Get", mock.Anything, mock.Anything).Return(provider.ErrNoStoreEntry)
+		if dials == 1 {
+			p := &panickyClose{}
+			p.On("GetStore").Return(store, nil)
+			return p, nil
+		}
+		p := &providertest.MockProvider{}
+		p.On("GetStore").Return(store, nil)
+		p.On("Close").Return(nil)
+		return p, nil
+	}
+	var buf logBuffer
+	var loginKey fernet.Key
+	loginKey.Generate()
+	sm := newSessionManager(dial, nil, newBufferLogger(&buf), 10*time.Minute, false, &loginKey, 30*time.Minute, 24*time.Hour, 100, 10, 32, 128, 1024)
+	t.Cleanup(sm.Close)
+	s, err := sm.Put("ada@example.com", "pass")
+	require.NoError(t, err)
+	cache := s.cache
+
+	s.Close()
+	select {
+	case <-s.done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the session's end did not finish")
+	}
+
+	_, err = sm.Get(s.token)
+	assert.ErrorIs(t, err, ErrSessionExpired, "the session was left behind")
+	globalCleanupManager.mu.RLock()
+	kept := slices.Contains(globalCleanupManager.caches, cache)
+	globalCleanupManager.mu.RUnlock()
+	assert.False(t, kept, "the rest of the teardown did not run: the session's cache is kept")
+	if log := buf.String(); !strings.Contains(log, "close fell over") || !strings.Contains(log, "session_panic_test.go") {
+		t.Errorf("the panic is not logged with where it happened:\n%s", log)
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- s.DoMail(func(provider.MailProvider) error { return nil }) }()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("work that holds the ended session waits for a lock its teardown left held")
+	}
 }
