@@ -307,7 +307,8 @@ func TestRateLimiterSweepPanicIsLoggedWithItsStack(t *testing.T) {
 
 // A panic in a step after the mail server has opened the connection a user
 // signs in with closes the connection, rather than leaving it signed in on the
-// server: no session holds it yet to close it.
+// server: no session holds it yet to close it, and leaves no cache registered
+// behind.
 func TestSignIn_APanicAfterTheConnectionOpensClosesIt(t *testing.T) {
 	var srv idlingServer
 	sm := newSessionManager(func(username, password string) (provider.MailProvider, error) {
@@ -318,11 +319,139 @@ func TestSignIn_APanicAfterTheConnectionOpensClosesIt(t *testing.T) {
 		return panicsSharing{p.(*idlingConnection)}, nil
 	}, nil, &NilLogger{}, 0, false, nil, 30*time.Minute, time.Hour, 0, 0, 0, 0, 0)
 
+	globalCleanupManager.mu.RLock()
+	cachesBefore := len(globalCleanupManager.caches)
+	globalCleanupManager.mu.RUnlock()
+
 	assert.PanicsWithValue(t, "sharing fell over", func() { _, _ = sm.Put("u", "p") })
 	srv.mu.Lock()
 	opened := srv.conns[0]
 	srv.mu.Unlock()
 	assert.True(t, opened.isClosed(), "the connection opened to sign in was left open")
+
+	globalCleanupManager.mu.RLock()
+	cachesAfter := len(globalCleanupManager.caches)
+	globalCleanupManager.mu.RUnlock()
+	assert.Equal(t, cachesBefore, cachesAfter, "the session's cache was left registered after sign-in panicked")
+}
+
+// panicsCapabilities is an idlingConnection that panics while its capabilities
+// are read after the connection opens.
+type panicsCapabilities struct{ *idlingConnection }
+
+func (panicsCapabilities) MessageSizeLimit() (int64, bool) { panic("capabilities fell over") }
+
+// A panic while reading a freshly connected or reconnected provider's
+// capabilities closes that connection and does not leave the session holding
+// it.
+func TestDoMail_APanicReadingCapabilitiesClosesTheConnection(t *testing.T) {
+	t.Run("initial connect", func(t *testing.T) {
+		var srv idlingServer
+		var panics atomic.Bool
+		panics.Store(true)
+		s := newOwnSession(t, func(username, password string) (provider.MailProvider, error) {
+			p, err := srv.dial(username, password)
+			if err != nil || !panics.Load() {
+				return p, err
+			}
+			return panicsCapabilities{p.(*idlingConnection)}, nil
+		})
+
+		assert.PanicsWithValue(t, "capabilities fell over", func() {
+			_ = s.DoMail(func(provider.MailProvider) error { return nil })
+		})
+		srv.mu.Lock()
+		first := srv.conns[0]
+		srv.mu.Unlock()
+		assert.True(t, first.isClosed(), "the connection whose capability read panicked was left open")
+
+		panics.Store(false)
+		var ranOn provider.MailProvider
+		require.NoError(t, s.DoMail(func(p provider.MailProvider) error {
+			ranOn = p
+			return nil
+		}))
+		srv.mu.Lock()
+		require.Len(t, srv.conns, 2, "the next work did not open a fresh connection")
+		second := srv.conns[1]
+		srv.mu.Unlock()
+		assert.Equal(t, provider.MailProvider(second), ranOn, "the next work did not open a fresh connection")
+	})
+
+	t.Run("reconnect", func(t *testing.T) {
+		var srv idlingServer
+		s := newOwnSession(t, func(username, password string) (provider.MailProvider, error) {
+			p, err := srv.dial(username, password)
+			if err != nil {
+				return nil, err
+			}
+			if srv.dialled() == 2 {
+				return panicsCapabilities{p.(*idlingConnection)}, nil
+			}
+			return p, nil
+		})
+		require.NoError(t, s.DoMail(func(provider.MailProvider) error { return nil }))
+
+		assert.PanicsWithValue(t, "capabilities fell over", func() {
+			_ = s.DoMail(func(provider.MailProvider) error { return &disconnectedErr{} })
+		})
+		srv.mu.Lock()
+		reconnected := srv.conns[1]
+		srv.mu.Unlock()
+		assert.True(t, reconnected.isClosed(), "the reconnected connection whose capability read panicked was left open")
+
+		var ranOn provider.MailProvider
+		require.NoError(t, s.DoMail(func(p provider.MailProvider) error {
+			ranOn = p
+			return nil
+		}))
+		srv.mu.Lock()
+		require.Len(t, srv.conns, 3, "the next work did not open a fresh connection")
+		third := srv.conns[2]
+		srv.mu.Unlock()
+		assert.Equal(t, provider.MailProvider(third), ranOn, "the next work did not open a fresh connection")
+	})
+}
+
+type disconnectedErr struct{}
+
+func (*disconnectedErr) Error() string   { return "connection reset by peer" }
+func (*disconnectedErr) Timeout() bool   { return false }
+func (*disconnectedErr) Temporary() bool { return false }
+
+// panicsOnClose wraps an idlingConnection whose Close panics.
+type panicsOnClose struct{ *idlingConnection }
+
+func (panicsOnClose) Close() error { panic("close fell over") }
+
+// A panic closing the old connection during a password change keeps the
+// already-verified new connection on the session rather than leaking it open.
+func TestUpdatePassword_APanicClosingOldConnectionKeepsTheNewOne(t *testing.T) {
+	var srv idlingServer
+	s := newOwnSession(t, func(username, password string) (provider.MailProvider, error) {
+		p, err := srv.dial(username, password)
+		if err != nil {
+			return nil, err
+		}
+		if srv.dialled() == 1 {
+			return panicsOnClose{p.(*idlingConnection)}, nil
+		}
+		return p, nil
+	})
+	require.NoError(t, s.DoMail(func(provider.MailProvider) error { return nil }))
+
+	assert.PanicsWithValue(t, "close fell over", func() { _ = s.manager.UpdatePassword(s, "new") })
+	srv.mu.Lock()
+	checked := srv.conns[1]
+	srv.mu.Unlock()
+	assert.Equal(t, "new", s.password, "the session did not adopt the new password")
+
+	var ranOn provider.MailProvider
+	require.NoError(t, s.DoMail(func(p provider.MailProvider) error {
+		ranOn = p
+		return nil
+	}))
+	assert.Equal(t, provider.MailProvider(checked), ranOn, "the verified new connection was leaked instead of kept on the session")
 }
 
 // A panic in a step after the mail server has opened the connection a new
