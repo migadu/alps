@@ -1,8 +1,9 @@
 // What the reader shows once the message it shows is deleted.
 //
 // It goes on to the row below, as Settings > Reading > After Deleting or Moving
-// has it by default, and the list's focused row goes with it, so the next key
-// carries on from there. The unit tests cover the setting's other choices.
+// has it by default, and the list's focused row goes with it, and the focus
+// with it, so the next key carries on from there. The unit tests cover the
+// setting's other choices.
 
 import type { Page } from "@playwright/test";
 import { deliver, expect, login, test, toast } from "./fixtures";
@@ -20,12 +21,12 @@ function readerSubject(page: Page, subject: string) {
   return page.locator("alps-message-reader .reader-subject").getByText(subject);
 }
 
-test("deleting the open message opens the one below it, and the list's cursor follows", async ({ page }) => {
+test("deleting the open message opens the one below it, and the list's cursor and the keys follow", async ({ page }) => {
   const stamp = Date.now();
-  // Distinct dates keep B between A and C even on a fresh account.
-  for (const [index, letter] of ["C", "B", "A"].entries()) {
+  // Distinct dates keep B above C and D even on a fresh account.
+  for (const [index, letter] of ["D", "C", "B", "A"].entries()) {
     const subject = `After remove ${letter} ${stamp}`;
-    const date = new Date(stamp - (2 - index) * 1000).toUTCString();
+    const date = new Date(stamp - (3 - index) * 1000).toUTCString();
     await deliver({ subject, body: subject, date });
   }
   await login(page);
@@ -39,7 +40,9 @@ test("deleting the open message opens the one below it, and the list's cursor fo
   const at = listed.findIndex((s) => s.includes(open));
   expect(at).toBeGreaterThanOrEqual(0);
   const below = listed[at + 1];
+  const further = listed[at + 2];
   expect(below, "a row below the open one").toBeTruthy();
+  expect(further, "a second row below the open one").toBeTruthy();
 
   await page.locator('alps-message-reader alps-icon-btn[title="Delete"]').click();
   await expect(toast(page, "Message moved to Trash")).toBeVisible();
@@ -49,6 +52,12 @@ test("deleting the open message opens the one below it, and the list's cursor fo
   await expect(page).toHaveURL(/[?&]uid=/);
   await expect(row(page, below)).toHaveClass(/\bactive\b/);
   await expect(row(page, below)).toHaveClass(/\bfocused\b/);
+
+  // The focus left the reader's Delete button for the list: the arrow moves
+  // the list's cursor on, where it did nothing before.
+  await page.keyboard.press("ArrowDown");
+  await expect(row(page, further)).toHaveClass(/\bfocused\b/);
+  await expect(readerSubject(page, below)).toBeVisible();
 });
 
 test("a move finishing while a new filter loads leaves the reader closed", async ({ page }) => {
