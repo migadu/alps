@@ -1343,9 +1343,15 @@ export class MailboxPage extends LitElement {
     // A cursor left behind in the list does not override the reader the user
     // is interacting with. Only a key from inside that list uses its cursor.
     const fromList = !!list && e.composedPath().includes(list);
-    const focused = fromList ? list.focusedRowKeys : [];
+    // Wait until the list has redrawn after an instant take-out, and until
+    // the reader reflects any pending navigation, so a rapid second `z` does
+    // not archive the same message twice.
+    const focused = fromList && list.messages === this.messages ? list.focusedRowKeys : [];
+    const hashRoute = parseMailboxHash(pageHash());
+    const hashKey = hashRoute?.uid ? messageKey(hashRoute.uidMailbox ?? hashRoute.mailbox, hashRoute.uid) : null;
     const readerCurrent = !!reader?.message && !!this.selectedMessage
-      && this.keyOf(reader.message) === this.keyOf(this.selectedMessage);
+      && this.keyOf(reader.message) === this.keyOf(this.selectedMessage)
+      && (hashKey === null || hashKey === this.keyOf(this.selectedMessage));
     let targets: string[];
     if (isBulk) targets = [...this.selectedKeys];
     else if (fromList) targets = focused;
@@ -2159,7 +2165,7 @@ export class MailboxPage extends LitElement {
    * selection with them, unless the user has made another selection since.
    */
   private takeWholeSelectionOut(origin: ReaderPosition): () => void {
-    const selection = { all: this.selectAllMatching, excluded: this.excludedKeys, selected: this.selectedKeys };
+    const selection = { all: this.selectAllMatching, excluded: this.excludedKeys };
     const total = this.totalMessages;
     const count = this.selectionCount;
     const putBack = this.takeRowsOut(this.listedKeys().filter(key => !this.excludedKeys.has(key)));
@@ -2170,7 +2176,9 @@ export class MailboxPage extends LitElement {
       if (this.sameSelection(origin) && !this.selectAllMatching && this.selectedKeys.size === 0) {
         this.selectAllMatching = selection.all;
         this.excludedKeys = selection.excluded;
-        this.selectedKeys = selection.selected;
+        // Cover whatever page of the same selection is on screen now: after
+        // putBack on the origin page, or the rows of a page turned to since.
+        this.selectedKeys = new Set(this.listedKeys().filter(key => !selection.excluded.has(key)));
       }
     };
   }
