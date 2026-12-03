@@ -8,7 +8,7 @@
  * have to be filtered as well as the nav, or a disabled plugin keeps running.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadComponent, PLUGIN_LOAD_FAILED_EVENT, prefetchPages, registry, resetPrefetchedPageAssets } from '../src/plugin-registry';
+import { loadComponent, PLUGIN_LOAD_FAILED_EVENT, prefetchPages, registry, resetPrefetchedPageAssets, setPageModuleImporterForTests } from '../src/plugin-registry';
 import { Router } from '../src/router';
 import { Logger } from '../src/utils/logger';
 
@@ -293,6 +293,9 @@ describe('pages fetched ahead of their visit', () => {
   const calendar = '/assets/calendar-A.js';
   const tasks = '/assets/tasks-B.js';
   const shared = '/assets/shared-C.js';
+  const listed = (entry: string, ...rest: string[]) => ({ entry, assets: [entry, ...rest].sort() });
+  /** What the native import of a page's module would do: run it. */
+  let imported: ReturnType<typeof vi.fn<(url: string) => Promise<unknown>>>;
 
   beforeEach(() => {
     resetPrefetchedPageAssets();
@@ -300,18 +303,23 @@ describe('pages fetched ahead of their visit', () => {
     manifest.id = 'alps-route-assets';
     manifest.type = 'application/json';
     manifest.textContent = JSON.stringify({
-      'caldav/ahead-calendar-page': [calendar, shared],
-      'caldav/ahead-tasks-page': [tasks, shared],
-      'caldav/ahead-defined-page': [calendar],
-      'caldav/ahead-visited-page': [tasks],
-      'caldav/ahead-recovered-page': [calendar],
+      'caldav/ahead-calendar-page': listed(calendar, shared),
+      'caldav/ahead-tasks-page': listed(tasks, shared),
+      'caldav/ahead-defined-page': listed(calendar),
+      'caldav/ahead-visited-page': listed(tasks),
+      'caldav/ahead-recovered-page': listed(calendar),
+      'caldav/ahead-run-page': listed(calendar, shared),
+      'caldav/ahead-broken-page': listed(tasks),
     });
     document.head.append(manifest);
     vi.stubGlobal('fetch', vi.fn(async () => new Response('')));
+    imported = vi.fn(async () => undefined);
+    setPageModuleImporterForTests(imported);
   });
 
   afterEach(() => {
     document.getElementById('alps-route-assets')?.remove();
+    setPageModuleImporterForTests(null);
     vi.unstubAllGlobals();
   });
 
@@ -334,6 +342,48 @@ describe('pages fetched ahead of their visit', () => {
     expect(fetch).toHaveBeenCalledWith(shared, { priority: 'low' });
     await vi.waitFor(() => expect(readBody).toHaveBeenCalledOnce());
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it('runs a page once every file of it is cached, not through its loader', async () => {
+    // Left to the visit, running Calendar's module took long enough for the
+    // window to go white between the page leaving and the one arriving.
+    const component = 'ahead-run-page';
+    const downloads: Array<(response: Response) => void> = [];
+    vi.mocked(fetch).mockImplementation(() => new Promise(resolve => downloads.push(resolve)));
+    imported.mockImplementation(async () => customElements.define(component, class extends HTMLElement {}));
+    const load = vi.fn(async () => {});
+
+    prefetchPages([{ path: '/calendar', component, pluginId, load }]);
+    await vi.waitFor(() => expect(downloads).toHaveLength(2));
+    downloads[0](new Response(''));
+    await new Promise(resolve => setTimeout(resolve));
+    expect(imported, 'a file of the page was still downloading').not.toHaveBeenCalled();
+
+    downloads[1](new Response(''));
+    await customElements.whenDefined(component);
+    expect(imported).toHaveBeenCalledExactlyOnceWith(new URL(calendar, document.baseURI).href);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('leaves a page whose module failed to run to its visit, without a word', async () => {
+    const component = 'ahead-broken-page';
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    imported.mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'));
+    const announced = vi.fn();
+    window.addEventListener(PLUGIN_LOAD_FAILED_EVENT, announced);
+    const load = vi.fn(async () => customElements.define(component, class extends HTMLElement {}));
+    const route = { path: '/tasks', component, pluginId, load };
+    try {
+      prefetchPages([route]);
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
+      expect(announced).not.toHaveBeenCalled();
+
+      expect(loadComponent(route)).toBe(true);
+      await customElements.whenDefined(component);
+      expect(load).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener(PLUGIN_LOAD_FAILED_EVENT, announced);
+    }
   });
 
   it('leaves a route from another plugin or without matching built assets alone', () => {
@@ -361,6 +411,22 @@ describe('pages fetched ahead of their visit', () => {
     expect(load).toHaveBeenCalledOnce();
   });
 
+  it('does not run a page that a visit began importing while its files downloaded', async () => {
+    const component = 'ahead-tasks-page';
+    let downloaded!: (response: Response) => void;
+    vi.mocked(fetch).mockImplementation(() => new Promise(resolve => { downloaded = resolve; }));
+    const load = vi.fn(() => new Promise<unknown>(() => {}));
+    const route = { path: '/tasks', component, pluginId, load };
+
+    prefetchPages([route]);
+    loadComponent(route);
+    downloaded(new Response(''));
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(load).toHaveBeenCalledOnce();
+    expect(imported).not.toHaveBeenCalled();
+  });
+
   it('leaves the route loader available after a failed asset fetch', async () => {
     const component = 'ahead-recovered-page';
     const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
@@ -373,6 +439,7 @@ describe('pages fetched ahead of their visit', () => {
       prefetchPages([route]);
       await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
       expect(load).not.toHaveBeenCalled();
+      expect(imported, 'a page whose file failed to download was run').not.toHaveBeenCalled();
 
       prefetchPages([route]);
       expect(fetch).toHaveBeenCalledTimes(2);

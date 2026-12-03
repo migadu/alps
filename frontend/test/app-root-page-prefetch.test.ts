@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import '../src/components/app-root';
-import { registry, resetPrefetchedPageAssets } from '../src/plugin-registry';
+import { registry, resetPrefetchedPageAssets, setPageModuleImporterForTests } from '../src/plugin-registry';
 import * as appUpdate from '../src/services/app-update';
 import { cleanup, mount, waitFor } from './helpers/dom';
 
@@ -48,10 +48,11 @@ beforeEach(() => {
   manifest.id = 'alps-route-assets';
   manifest.type = 'application/json';
   manifest.textContent = JSON.stringify({
-    'caldav/prefetch-calendar-page': ['/assets/calendar-A.js'],
-    'carddav/prefetch-contacts-page': ['/assets/contacts-B.js'],
+    'caldav/prefetch-calendar-page': { entry: '/assets/calendar-A.js', assets: ['/assets/calendar-A.js'] },
+    'carddav/prefetch-contacts-page': { entry: '/assets/contacts-B.js', assets: ['/assets/contacts-B.js'] },
   });
   document.head.append(manifest);
+  setPageModuleImporterForTests(async () => undefined);
   registry.registerRoute({ path: '/prefetch-calendar/*', component: 'prefetch-calendar-page', pluginId: 'caldav', load: async () => {} });
   registry.registerRoute({ path: '/prefetch-contacts/*', component: 'prefetch-contacts-page', pluginId: 'carddav', load: async () => {} });
 });
@@ -59,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   document.getElementById('alps-route-assets')?.remove();
+  setPageModuleImporterForTests(null);
   registry.routes = [];
   registry.enabledPlugins = null;
   registry.activePlugins = null;

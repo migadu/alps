@@ -25,7 +25,7 @@ import { MailboxPage } from '../../../frontend/src/pages/mailbox-page';
 import { MessageList } from '../../../frontend/src/components/message-list';
 import { contactsService, sameAddressParts } from './contacts-service';
 import { HttpStatusError, isGone, isVersionConflict, outcomeUnknown } from '../../../frontend/src/utils/fetch-utils';
-import { isSettingsHash } from '../../../frontend/src/utils/routes';
+import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
@@ -423,6 +423,10 @@ export class ContactsPage extends LitElement {
     // Read as an address naming no card, it closed the card being read, and
     // an edit with it.
     if (isSettingsHash(window.location.hash)) return;
+    // Another page's address: the shell keeps this page on screen while that
+    // page loads. Read as an address naming no card, it closed the card being
+    // read, and an edit with it.
+    if (!matchesTabRoute(window.location.hash, 'contacts')) return;
     this.readHash(window.location.hash);
   };
 

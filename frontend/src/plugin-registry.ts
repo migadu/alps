@@ -114,30 +114,80 @@ export function loadComponent(
     return true;
 }
 
-const prefetchedPageAssets = new Set<string>();
+/** A page's files in this document's build, as `index.html` lists them. */
+interface RouteAssets {
+    /** The page's own module. */
+    entry: string;
+    /** Every file the page needs beyond the first download, the entry included. */
+    assets: string[];
+}
+
+/** Each asset's one download into the HTTP cache, dropped when it fails. */
+const prefetchedPageAssets = new Map<string, Promise<void>>();
 
 /**
- * Warm the HTTP cache with the assets from this document's build. A native
- * import can hold a failed fetch in the document's module map even after the
- * server recovers. The real visit owns the import and its recovery.
+ * Get these pages ready ahead of their first visit: first their files into
+ * the HTTP cache, then, once every file of a page is there, the page's module
+ * run, so that its element is defined before the page is opened.
+ *
+ * Both halves matter. Cached files outlive an upgrade that removes them from
+ * the server. A module run ahead means the first visit draws the page at once:
+ * left to the visit, running Calendar's module took long enough for the
+ * window to go white between the page that left and the one arriving.
+ *
+ * The download comes first because a native import can hold a failed fetch in
+ * the document's module map. The module is imported only from files the cache
+ * has just answered with, and directly, not through the route's `load`: a
+ * failure there reaches Vite's preload handler, and app-update reloads the tab
+ * for it, which would be a reload the user did not ask for. A failure at
+ * either step is logged and left to the visit, which imports through `load`
+ * and recovers as usual.
  */
 export function prefetchPages(entries: readonly Route[]): void {
     if (!navigator.onLine) return;
     const manifest = document.getElementById('alps-route-assets')?.textContent;
     if (!manifest) return;
-    const assetsByRoute = JSON.parse(manifest) as Record<string, string[] | undefined>;
+    const assetsByRoute = JSON.parse(manifest) as Record<string, RouteAssets | undefined>;
     for (const { pluginId, component, load } of entries) {
-        if (!pluginId || !load || customElements.get(component)
-            || loadingComponents.has(component) || failedComponents.has(component)) continue;
-        for (const asset of assetsByRoute[`${pluginId}/${component}`] ?? []) {
-            if (prefetchedPageAssets.has(asset)) continue;
-            prefetchedPageAssets.add(asset);
-            void warmPageAsset(asset).catch(error => {
-                prefetchedPageAssets.delete(asset);
-                Logger.warn(`Could not fetch <${component}> ahead of its visit`, error);
-            });
-        }
+        if (!pluginId || !load || !isWaiting(component)) continue;
+        const listed = assetsByRoute[`${pluginId}/${component}`];
+        if (!listed) continue;
+        void Promise.all(listed.assets.map(warmPageAssetOnce))
+            .then(() => runPageAhead(component, listed.entry))
+            .catch(error => Logger.warn(`Could not fetch <${component}> ahead of its visit`, error));
     }
+}
+
+/** Neither defined, nor being imported for a visit, nor failed in one. */
+function isWaiting(component: string): boolean {
+    return !customElements.get(component)
+        && !loadingComponents.has(component) && !failedComponents.has(component);
+}
+
+function warmPageAssetOnce(asset: string): Promise<void> {
+    let warming = prefetchedPageAssets.get(asset);
+    if (!warming) {
+        warming = warmPageAsset(asset);
+        prefetchedPageAssets.set(asset, warming);
+        warming.catch(() => prefetchedPageAssets.delete(asset));
+    }
+    return warming;
+}
+
+async function runPageAhead(component: string, entry: string): Promise<void> {
+    // A visit may have started the import while the files downloaded.
+    if (!isWaiting(component)) return;
+    // Against the document, as the manifest is written: a build with a
+    // relative base lists its files relative to index.html, not to this module.
+    await importPageModule(new URL(entry, document.baseURI).href);
+}
+
+const nativeImport = (url: string): Promise<unknown> => import(/* @vite-ignore */ url);
+let importPageModule = nativeImport;
+
+/** Tests only: stand in for the native import of a page's module, or restore it. */
+export function setPageModuleImporterForTests(importer: ((url: string) => Promise<unknown>) | null): void {
+    importPageModule = importer ?? nativeImport;
 }
 
 async function warmPageAsset(asset: string): Promise<void> {

@@ -49,7 +49,12 @@ function routePrefetchAssets(): Plugin {
         const eager = new Set<string>();
         collectAssets(chunk.fileName, eager);
         const assetBase = base === './' || base === '' ? undefined : base;
-        const routes: Record<string, string[]> = {};
+        const url = (name: string) => (
+          assetBase === undefined ? path.posix.relative(path.posix.dirname(htmlPath), `/${name}`) : assetBase + name
+        );
+        // `entry` is the page's own module, which the shell runs once every
+        // file in `assets` (the entry among them) is in the HTTP cache.
+        const routes: Record<string, { entry: string; assets: string[] }> = {};
         for (const file of Object.values(bundle)) {
           if (file.type !== 'chunk' || !file.isDynamicEntry || !file.facadeModuleId) continue;
           const source = path.relative(repository, file.facadeModuleId).replaceAll('\\', '/');
@@ -58,9 +63,10 @@ function routePrefetchAssets(): Plugin {
 
           const files = new Set(eager);
           collectAssets(file.fileName, files);
-          routes[`${route[1]}/${route[2]}`] = [...files].filter(name => !eager.has(name)).sort().map(name => (
-            assetBase === undefined ? path.posix.relative(path.posix.dirname(htmlPath), `/${name}`) : assetBase + name
-          ));
+          routes[`${route[1]}/${route[2]}`] = {
+            entry: url(file.fileName),
+            assets: [...files].filter(name => !eager.has(name)).sort().map(url),
+          };
         }
 
         const orderedRoutes = Object.fromEntries(Object.keys(routes).sort().map(key => [key, routes[key]]));
