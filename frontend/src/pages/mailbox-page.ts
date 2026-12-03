@@ -1845,14 +1845,22 @@ export class MailboxPage extends LitElement {
     const origin = this.readerPosition();
     // Chosen while the rows are as the user saw them.
     const listNext = isOpen && !detail.nextUid ? this.nextAfterRemoving([key]) : null;
-    const moved = await messageOperations.moveMessages(mailbox, [uid], trash);
-    if (!moved.success) {
-      detail.done?.(false);
-      if (moved.reason !== 'auth') this.reportActionFailed('toast.moveFailed', 'Could not move that');
-      return;
-    }
+    // The card, its message's row and the reader go on with the gesture, as
+    // the toolbar's do (see fileAway), and come back if the server refuses.
+    const putBack = this.sameListingPosition(origin) ? this.takeRowsOut([key]) : undefined;
     detail.done?.(true);
     if (isOpen) this.leaveDeletedMessage(detail.nextUid, detail.nextMailbox, origin, listNext);
+    const leftAt = pageHash();
+    const moved = await messageOperations.moveMessages(mailbox, [uid], trash);
+    if (!moved.success) {
+      if (moved.reason !== 'auth') {
+        this.reportActionFailed('toast.moveFailed', 'Could not move that');
+        this.returnToDeletedCard(key, origin, putBack, isOpen ? this.deletedCardNext(detail.nextUid, detail.nextMailbox, origin, listNext) : undefined);
+      }
+      return;
+    }
+    // Only from an address that has come back to the message since.
+    if (isOpen && pageHash() !== leftAt) this.leaveDeletedMessage(detail.nextUid, detail.nextMailbox, origin, listNext);
 
     const inTrash = moved.uidMapping?.[uid];
     const undoFn = inTrash ? async () => {
@@ -1891,8 +1899,24 @@ export class MailboxPage extends LitElement {
    * and the reader leaves it as the toolbar's Delete does (see
    * {@link leaveRemovedMessage}). */
   private leaveDeletedMessage(nextUid: string | undefined, nextMailbox: string | undefined, origin: ReaderPosition, listNext: string | null) {
-    const next = nextUid ? messageKey(nextMailbox ?? origin.mailbox, nextUid) : listNext;
-    this.leaveRemovedMessage(origin, next, true);
+    this.leaveRemovedMessage(origin, this.deletedCardNext(nextUid, nextMailbox, origin, listNext), true);
+  }
+
+  /** Where {@link leaveDeletedMessage} goes. */
+  private deletedCardNext(nextUid: string | undefined, nextMailbox: string | undefined, origin: ReaderPosition, listNext: string | null): string | null {
+    return nextUid ? messageKey(nextMailbox ?? origin.mailbox, nextUid) : listNext;
+  }
+
+  /**
+   * A card's Delete that the server refused, after the card, its row and the
+   * reader had gone on: the row and the card come back, and, when the card
+   * was the message being read (`next` is where the reader went from it), the
+   * reader returns to it, unless the user has opened something else since.
+   */
+  private returnToDeletedCard(key: string, origin: ReaderPosition, putBack: ((written: string[]) => boolean) | undefined, next: string | null | undefined) {
+    if (putBack && !(this.sameListingPosition(origin) && putBack([]))) messageSync.sync();
+    this.renderRoot.querySelector<MessageReader>('alps-message-reader')?.restoreCard(key);
+    if (next !== undefined) this.returnToRemovedMessage(origin, next);
   }
 
   private readerPosition(): ReaderPosition {
@@ -2196,10 +2220,15 @@ export class MailboxPage extends LitElement {
   private async fileAway(keys: string[], to: string, isBulk: boolean, say: (count: number) => string, origin = this.readerPosition()) {
     const open = origin.key;
     const leaving = keys.filter(key => parseMessageKey(key).mailbox !== to);
-    // The reader goes on when its message or conversation is filed. Checked
-    // rows leave immediately and close the original reader on success.
-    const next = !isBulk && open !== null && leaving.includes(open) ? this.nextAfterRemoving(leaving) : null;
-    const putBack = isBulk && this.sameListingPosition(origin) ? this.takeRowsOut(leaving) : undefined;
+    // The reader goes on when its message or conversation is filed, and at
+    // once, with its rows: the write is not waited for, and is undone on
+    // screen if it is refused. Checked rows leave at once too, and close the
+    // reader on success.
+    const removesOpen = !isBulk && open !== null && leaving.includes(open);
+    const next = removesOpen ? this.nextAfterRemoving(leaving) : null;
+    const putBack = (isBulk || removesOpen) && this.sameListingPosition(origin) ? this.takeRowsOut(leaving) : undefined;
+    if (removesOpen) this.leaveRemovedMessage(origin, next, true);
+    const leftAt = pageHash();
     // One re-read for the gesture, the one rows that could not be put back
     // ask for included (see messageSync.afterWrites).
     await messageSync.afterWrites(async () => {
@@ -2215,7 +2244,9 @@ export class MailboxPage extends LitElement {
           this.selectedKeys = new Set([...this.selectedKeys].filter(key => !filed.includes(key)));
         }
         const removedOpen = open !== null && leaving.includes(open) && filed.includes(open);
-        if (isBulk || removedOpen) this.leaveRemovedMessage(origin, next, removedOpen);
+        // The open message's reader went on already, and goes again only from
+        // an address that has come back to it since, as Back does.
+        if (isBulk || (removedOpen && pageHash() !== leftAt)) this.leaveRemovedMessage(origin, next, removedOpen);
 
         const moved = done
           .filter(({ mailbox }) => mailbox !== to)
@@ -2225,17 +2256,32 @@ export class MailboxPage extends LitElement {
       }
       if (refused && refused.reason !== 'auth') {
         this.reportActionFailed('toast.moveFailed', 'Could not move that');
+        const went = new Set(filed);
         if (putBack) {
           // What the refusing folder held is still in it: its rows come back,
-          // and come back CHECKED, which is the state the user needs to try
-          // again.
-          const went = new Set(filed);
+          // and checked rows come back CHECKED, which is the state the user
+          // needs to try again.
           const stayed = keys.filter(key => !went.has(key));
-          if (this.sameListingPosition(origin) && putBack(leaving.filter(key => went.has(key)))) this.selectedKeys = new Set(stayed);
-          else messageSync.sync();
+          if (this.sameListingPosition(origin) && putBack(leaving.filter(key => went.has(key)))) {
+            if (isBulk) this.selectedKeys = new Set(stayed);
+          } else messageSync.sync();
         }
+        if (removesOpen && !went.has(open)) this.returnToRemovedMessage(origin, next);
       }
     });
+  }
+
+  /**
+   * The write the reader went on from was refused, and the message it showed
+   * is still where it was: the reader opens it again, unless the user has
+   * since opened something else or left the view.
+   */
+  private returnToRemovedMessage(origin: ReaderPosition, next: string | null) {
+    if (!origin.key || !this.sameListingPosition(origin)) return;
+    const route = parseMailboxHash(pageHash());
+    const shown = route?.uid ? messageKey(route.uidMailbox ?? route.mailbox, route.uid) : null;
+    if (shown !== next) return;
+    this.openKeyInUrl(origin.mailbox, this.currentPage, origin.key);
   }
 
   /**
@@ -2613,25 +2659,37 @@ export class MailboxPage extends LitElement {
         const leavesOpen = !isBulk && open !== null && doomed.includes(open)
           && (!named || (named.isOpen && !named.nextUid));
         const next = leavesOpen ? this.nextAfterRemoving([...doomed, ...toTrash]) : null;
-        // Checked rows leave with the gesture. Not a card's Delete, which is
-        // about one message inside a conversation the reader is showing and has
-        // its own way of leaving it (`leaveDeletedMessage`).
-        const putBack = isBulk && !named ? this.takeRowsOut(doomed) : undefined;
+        // Checked rows leave with the gesture, and so does the open message,
+        // the reader going on at once (see fileAway). Not a card's Delete,
+        // which is about one message inside a conversation the reader is
+        // showing and has its own way of leaving it (`leaveDeletedMessage`).
+        const removesOpen = leavesOpen && !named;
+        const putBack = (isBulk || removesOpen || named) && this.sameListingPosition(origin) ? this.takeRowsOut(doomed) : undefined;
+        // A card's Delete is about the message on the card, and the reader
+        // goes from it only if it is the one being read.
+        const cardWasOpen = !!named?.isOpen && open === doomed[0];
+        const cardNext = cardWasOpen ? this.deletedCardNext(named!.nextUid, named!.nextMailbox, origin, next) : undefined;
+        if (named) {
+          named.done?.(true);
+          if (cardWasOpen) this.leaveDeletedMessage(named.nextUid, named.nextMailbox, origin, next);
+        } else if (removesOpen) this.leaveRemovedMessage(origin, next, true);
+        const leftAt = pageHash();
         const { done, refused } = await this.eachFolder(doomed, (mailbox, uids) =>
           messageOperations.deleteMessagesResult(mailbox, uids));
-        named?.done?.(!refused);
 
         const deleted = this.writtenKeys(done);
         if (deleted.length > 0) {
           if (named) {
-            // A card's Delete: the rest of the conversation stays on screen.
-            if (named.isOpen && open === doomed[0]) this.leaveDeletedMessage(named.nextUid, named.nextMailbox, origin, next);
+            // A card's Delete: the rest of the conversation stays on screen,
+            // and the reader went on already (see fileAway).
+            if (cardWasOpen && pageHash() !== leftAt) this.leaveDeletedMessage(named.nextUid, named.nextMailbox, origin, next);
           } else {
             if (isBulk && this.sameListingPosition(origin)) {
               this.selectedKeys = new Set([...this.selectedKeys].filter(key => !deleted.includes(key)));
             }
             const removedOpen = open !== null && deleted.includes(open);
-            if (isBulk || removedOpen) this.leaveRemovedMessage(origin, next, removedOpen);
+            // As in fileAway: the reader went on already.
+            if (isBulk || (removedOpen && pageHash() !== leftAt)) this.leaveRemovedMessage(origin, next, removedOpen);
           }
 
           let toastMessage = '';
@@ -2644,12 +2702,16 @@ export class MailboxPage extends LitElement {
         }
         if (refused && refused.reason !== 'auth') {
           this.reportActionFailed('toast.messageDeleteFailed', 'The message could not be deleted');
-          if (putBack) {
-            // As in fileAway: back where they were, and checked.
-            const went = new Set(deleted);
-            if (this.sameListingPosition(origin) && putBack(deleted)) this.selectedKeys = new Set(doomed.filter(key => !went.has(key)));
-            else messageSync.sync();
+          const went = new Set(deleted);
+          if (named) {
+            this.returnToDeletedCard(doomed[0], origin, putBack, cardNext);
+          } else if (putBack) {
+            // As in fileAway: back where they were, and checked ones checked.
+            if (this.sameListingPosition(origin) && putBack(deleted)) {
+              if (isBulk) this.selectedKeys = new Set(doomed.filter(key => !went.has(key)));
+            } else messageSync.sync();
           }
+          if (removesOpen && open !== null && !went.has(open)) this.returnToRemovedMessage(origin, next);
         }
 
         // The rest of the same Delete, in folders where it is a move to Trash.
