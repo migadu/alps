@@ -1,4 +1,4 @@
-import { html, css, LitElement } from 'lit';
+import { html, css, LitElement, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { fetchWithTimeout, HttpStatusError } from '../utils/fetch-utils';
 import '../components/folder-list';
@@ -2899,7 +2899,7 @@ export class MailboxPage extends LitElement {
           ` : ''}
           <div class="pane message-reader-pane">
             <alps-message-reader
-              tabindex="-1"
+              tabindex=${isReadingFull ? -1 : nothing}
               .mailboxes=${this.mailboxes}
               .mailbox=${this.currentMailbox}
               .message=${this.selectedMessage}
