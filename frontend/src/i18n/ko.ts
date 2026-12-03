@@ -695,6 +695,8 @@ export const ko = {
     },
     undoFailed: '실행 취소하지 못했습니다',
     messageDeleteFailed: '메일을 삭제하지 못했습니다',
+    messagesDeleteFailed: '메일을 삭제하지 못했습니다',
+    deleteViewChanged: '화면의 폴더나 검색이 바뀌어 아무것도 삭제되지 않았습니다',
     moveFailed: '이동하지 못했습니다',
     copyFailed: '복사하지 못했습니다',
     subscribeFailed: '구독하지 못했습니다',

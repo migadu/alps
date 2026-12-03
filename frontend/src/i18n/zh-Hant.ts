@@ -695,6 +695,8 @@ export const zhHant = {
     },
     undoFailed: '無法復原',
     messageDeleteFailed: '無法刪除郵件',
+    messagesDeleteFailed: '無法刪除這些郵件',
+    deleteViewChanged: '未刪除任何內容：畫面上的資料夾或搜尋已變更',
     moveFailed: '無法移動',
     copyFailed: '無法複製',
     subscribeFailed: '無法訂閱',

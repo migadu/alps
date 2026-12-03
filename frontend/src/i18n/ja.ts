@@ -695,6 +695,8 @@ export const ja = {
     },
     undoFailed: '元に戻せませんでした',
     messageDeleteFailed: 'メールを削除できませんでした',
+    messagesDeleteFailed: 'メールを削除できませんでした',
+    deleteViewChanged: '表示中のフォルダーまたは検索が変わったため、何も削除されませんでした',
     moveFailed: '移動できませんでした',
     copyFailed: 'コピーできませんでした',
     subscribeFailed: '購読できませんでした',

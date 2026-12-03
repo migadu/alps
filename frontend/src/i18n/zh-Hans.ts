@@ -699,6 +699,8 @@ export const zhHans: TranslationDictionary = {
     },
     undoFailed: '无法撤销该操作',
     messageDeleteFailed: '无法删除该邮件',
+    messagesDeleteFailed: '无法删除这些邮件',
+    deleteViewChanged: '未删除任何内容：屏幕上的文件夹或搜索已更改',
     moveFailed: '无法移动',
     copyFailed: '无法复制',
     subscribeFailed: '无法订阅',

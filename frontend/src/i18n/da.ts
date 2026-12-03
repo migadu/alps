@@ -717,6 +717,8 @@ export const da: TranslationDictionary = {
     },
     undoFailed: 'Handlingen kunne ikke fortrydes',
     messageDeleteFailed: 'Beskeden kunne ikke slettes',
+    messagesDeleteFailed: 'Beskederne kunne ikke slettes',
+    deleteViewChanged: 'Intet blev slettet: mappen eller søgningen på skærmen er ændret',
     moveFailed: 'Kunne ikke flytte',
     copyFailed: 'Kunne ikke kopiere',
     subscribeFailed: 'Kunne ikke abonnere',

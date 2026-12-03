@@ -644,6 +644,8 @@ export const es = {
     },
     undoFailed: 'No se pudo deshacer',
     messageDeleteFailed: 'No se pudo eliminar el mensaje',
+    messagesDeleteFailed: 'No se pudieron eliminar los mensajes',
+    deleteViewChanged: 'No se eliminó nada: la carpeta o la búsqueda en pantalla cambió',
     moveFailed: 'No se pudo mover',
     copyFailed: 'No se pudo copiar',
     subscribeFailed: "No se pudo suscribir",

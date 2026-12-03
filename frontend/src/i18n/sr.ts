@@ -661,6 +661,8 @@ export const sr = {
     },
     undoFailed: 'Nije moguće poništiti',
     messageDeleteFailed: 'Poruka nije mogla biti obrisana',
+    messagesDeleteFailed: 'Poruke nisu mogle biti obrisane',
+    deleteViewChanged: 'Ništa nije obrisano: fascikla ili pretraga na ekranu se promenila',
     moveFailed: 'Nije moguće premestiti',
     copyFailed: 'Nije moguće kopirati',
     subscribeFailed: "Pretplata nije uspela",
