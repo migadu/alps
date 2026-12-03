@@ -134,3 +134,89 @@ func TestOccurrenceDayReadsAnEasterRuleOneYearAtATime(t *testing.T) {
 		}
 	}
 }
+
+// dayReadingCost is the cheapest of several readings of the day of a value
+// between 10:00 and 12:00 UTC on Tuesday, September 22, 2026, in an all-day
+// series from Tuesday, January 4, 1600, so a busy machine slows every reading
+// alike.
+func dayReadingCost(t *testing.T, rule string) time.Duration {
+	t.Helper()
+	cal := allDayRuleSeries(t, "16000104", rule)
+	master := Master(cal)
+	rid := ical.NewProp(ical.PropRecurrenceID)
+	rid.Value = "20260922T110000Z"
+	cheapest := time.Duration(1<<63 - 1)
+	for range 15 {
+		began := time.Now()
+		if _, err := OccurrenceDay(cal, rid, master); err != nil {
+			t.Fatal(err)
+		}
+		cheapest = min(cheapest, time.Since(began))
+	}
+	return cheapest
+}
+
+// Reading the day of a value between 10:00 and 12:00 UTC asks the series about
+// two days. A rule that repeats daily or weekly reads each like a yearly rule
+// reads it: one year, at about the same cost.
+func TestOccurrenceDayReadsADailyOrWeeklyRuleOneYearAtATime(t *testing.T) {
+	yearly := dayReadingCost(t, "FREQ=YEARLY")
+	for _, rule := range []string{
+		"FREQ=DAILY",
+		"FREQ=DAILY;INTERVAL=3",
+		"FREQ=DAILY;BYMONTH=2;BYMONTHDAY=29;BYDAY=MO",
+		"FREQ=WEEKLY",
+		"FREQ=WEEKLY;BYDAY=MO,TU",
+		"FREQ=WEEKLY;BYDAY=MO,TU,WE;BYSETPOS=2",
+	} {
+		if took := dayReadingCost(t, rule); took > 4*yearly {
+			t.Errorf("%s: reading the day took %v, %v for a yearly rule", rule, took, yearly)
+		}
+	}
+}
+
+// The days an all-day rule that repeats daily or weekly has are those the rule
+// reaches from DTSTART, in a week that runs into the next year too.
+func TestSeriesHasDayFollowsADailyOrWeeklyRuleFromItsStart(t *testing.T) {
+	last := time.Date(2027, 1, 20, 0, 0, 0, 0, time.UTC)
+	for _, start := range []string{"20240101", "20251229"} {
+		for _, rule := range []string{
+			"FREQ=DAILY",
+			"FREQ=DAILY;INTERVAL=3;UNTIL=20261001",
+			"FREQ=DAILY;BYMONTH=1,12;BYMONTHDAY=1,15,-1;BYDAY=MO,WE,TH,SU",
+			"FREQ=DAILY;BYYEARDAY=1,100,-1",
+			"FREQ=DAILY;BYWEEKNO=1,53;BYDAY=MO,FR",
+			"FREQ=DAILY;BYDAY=1MO,-1FR;BYSETPOS=1",
+			"FREQ=DAILY;COUNT=400;BYDAY=TU,SA",
+			"FREQ=WEEKLY",
+			"FREQ=WEEKLY;INTERVAL=2;WKST=SU;BYDAY=MO,TH,SU",
+			"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1,-1",
+			"FREQ=WEEKLY;BYMONTH=1,12;BYMONTHDAY=1,2,3,-1",
+			"FREQ=WEEKLY;BYWEEKNO=1,52,53;BYDAY=MO,TH",
+			"FREQ=WEEKLY;BYYEARDAY=1,2,3,-3,-2,-1",
+			"FREQ=WEEKLY;COUNT=40;BYDAY=WE,SA",
+		} {
+			master := Master(allDayRuleSeries(t, start, rule))
+			first, _ := time.Parse("20060102", start)
+			options, err := rrule.StrToROption(rule)
+			if err != nil {
+				t.Fatal(err)
+			}
+			options.Dtstart = first
+			recurrence, err := rrule.NewRRule(*options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reached := map[time.Time]bool{first: true}
+			for _, at := range recurrence.Between(first, last, true) {
+				reached[at] = true
+			}
+			days := newSeriesDays(master)
+			for day := first; !day.After(last); day = day.AddDate(0, 0, 1) {
+				if got := days.has(day); got != reached[day] {
+					t.Errorf("%s from %s: has(%s) = %t, want %t", rule, start, day.Format(time.DateOnly), got, reached[day])
+				}
+			}
+		}
+	}
+}
