@@ -361,6 +361,21 @@ describe('a card\'s own menu', () => {
       expect(cards(el).map(c => `${c.item.mailbox}/${c.item.message.UID}`)).toEqual(['INBOX/5', 'INBOX/9']);
     });
 
+    it('brings a dropped card back when the page says the server refused', async () => {
+      const el = await openConversation();
+      const seen = actions(el);
+      const sent = card(el, 'Sent', '7');
+
+      sent.dispatchEvent(new CustomEvent('delete-item', { detail: { item: sent.item } }));
+      seen[0].detail.done!(true);
+      await update(el, {});
+      expect(cards(el)).toHaveLength(2);
+
+      el.restoreCard(messageKey('Sent', '7'));
+      await waitFor(() => cards(el).length === 3, 'the card back');
+      expect(cards(el).map(c => `${c.item.mailbox}/${c.item.message.UID}`)).toEqual(['INBOX/5', 'Sent/7', 'INBOX/9']);
+    });
+
     it('says where to stay when the message being read is the one deleted', async () => {
       const el = await openConversation();
       const seen = actions(el);
@@ -369,6 +384,20 @@ describe('a card\'s own menu', () => {
       open.dispatchEvent(new CustomEvent('delete-item', { detail: { item: open.item } }));
 
       expect(seen[0].detail).toMatchObject({ action: 'delete', uid: '9', mailbox: 'INBOX', nextUid: '5' });
+    });
+
+    it('forgets the card it was to stay on when the open card comes back', async () => {
+      const el = await openConversation();
+      const seen = actions(el);
+      const open = card(el, 'INBOX', '9');
+
+      open.dispatchEvent(new CustomEvent('delete-item', { detail: { item: open.item } }));
+      seen[0].detail.done!(true);
+      expect(el.stayingOn).toBe(messageKey('INBOX', '5'));
+
+      // Refused before the page has opened the card to stay on.
+      el.restoreCard(messageKey('INBOX', '9'));
+      expect(el.stayingOn).toBeNull();
     });
 
     describe('of the message being read', () => {

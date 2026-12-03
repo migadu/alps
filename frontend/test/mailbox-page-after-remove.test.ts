@@ -195,11 +195,13 @@ describe('the open message deleted or moved away', () => {
 
     const done = act(el, { action: 'archive' });
     await waitFor(() => !!answer, 'the move');
+    // The reader went on with the gesture, before the answer.
+    expect(went).toEqual(['7']);
     el.selectedMessage = el.messages[0];
     answer({ success: true, uidMapping: { '8': '108' } });
     await done;
 
-    expect(went).toEqual([]);
+    expect(went).toEqual(['7']);
     expect(el.selectedMessage.UID).toBe(9);
   });
 
@@ -225,7 +227,9 @@ describe('the open message deleted or moved away', () => {
     answer({ success: true, uidMapping: { '8': '108' } });
     await done;
 
-    expect(went).toEqual(closeReader ? [null] : []);
+    // '7' with the gesture; then only an address naming the removed message
+    // is cleared, and newer navigation is kept.
+    expect(went).toEqual(closeReader ? ['7', null] : ['7']);
     if (closeReader) {
       expect(el.updateUrl).toHaveBeenCalledWith('INBOX', 1, null, '');
       expect(el.selectedMessage).toBeNull();
@@ -250,7 +254,8 @@ describe('the open message deleted or moved away', () => {
     answer({ success: true, uidMapping: { '8': '108' } });
     await done;
 
-    expect(went).toEqual([]);
+    // The card's next, with the gesture; nothing over the newer folder after.
+    expect(went).toEqual(['7']);
   });
 
   it('keeps a message opened while checked rows are archived', async () => {
@@ -493,5 +498,201 @@ describe('focus once the open message is deleted or moved away', () => {
     expect(document.activeElement).toBe(field);
     expect(listHasFocus(el)).toBe(false);
     field.remove();
+  });
+});
+
+describe('the open message leaves before the server answers', () => {
+  /** Where the page navigates, by UID, with the address following, as the
+   * browser's would: a refusal looks there to see whether the user has moved
+   * on since. */
+  function followed(el: El, mailbox = 'INBOX'): (string | null)[] {
+    const seen: (string | null)[] = [];
+    vi.spyOn(el, 'updateUrl').mockImplementation((...args: unknown[]) => {
+      const uid = args[2] as string | null;
+      seen.push(uid);
+      history.replaceState(null, '', uid ? `/#/mailbox/${mailbox}?uid=${uid}` : `/#/mailbox/${mailbox}`);
+    });
+    return seen;
+  }
+
+  /** A move that answers when the test says so. */
+  function heldMove() {
+    let answer!: (value: unknown) => void;
+    vi.spyOn(messageOperations, 'moveMessages').mockImplementation(
+      () => new Promise(resolve => { answer = resolve; }) as any);
+    return (value: unknown) => answer(value);
+  }
+
+  const uids = (el: El) => el.messages.map((m: any) => m.UID);
+
+  it('takes the row out and opens the next one with the gesture', async () => {
+    const el = await page(8);
+    history.replaceState(null, '', '/#/mailbox/INBOX?uid=8');
+    const answer = heldMove();
+    const went = followed(el);
+
+    const done = act(el, { action: 'archive' });
+    await waitFor(() => went.length > 0, 'the reader going on');
+
+    expect(went).toEqual(['7']);
+    expect(uids(el)).toEqual([9, 7]);
+    answer({ success: true, uidMapping: { '8': '108' } });
+    await done;
+    expect(went).toEqual(['7']);
+    expect(uids(el)).toEqual([9, 7]);
+  });
+
+  it('puts the row back and opens the message again when the server refuses', async () => {
+    const el = await page(8);
+    history.replaceState(null, '', '/#/mailbox/INBOX?uid=8');
+    const answer = heldMove();
+    const went = followed(el);
+
+    const done = act(el, { action: 'delete' });
+    await waitFor(() => went.length > 0, 'the reader going on');
+    answer({ success: false, reason: 'failed' });
+    await done;
+
+    expect(went).toEqual(['7', '8']);
+    expect(uids(el)).toEqual([9, 8, 7]);
+    // A row the reader showed, not one the user checked.
+    expect(el.selectedKeys.size).toBe(0);
+  });
+
+  it('puts the row back but stays on a message opened since, when the server refuses', async () => {
+    const el = await page(8);
+    history.replaceState(null, '', '/#/mailbox/INBOX?uid=8');
+    const answer = heldMove();
+    const went = followed(el);
+
+    const done = act(el, { action: 'archive' });
+    await waitFor(() => went.length > 0, 'the reader going on');
+    history.replaceState(null, '', '/#/mailbox/INBOX?uid=9');
+    answer({ success: false, reason: 'failed' });
+    await done;
+
+    expect(went).toEqual(['7']);
+    expect(uids(el)).toEqual([9, 8, 7]);
+  });
+
+  it('drops an open card and goes on with the gesture, and brings both back if the server refuses', async () => {
+    const el = await page(8);
+    history.replaceState(null, '', '/#/mailbox/INBOX?uid=8');
+    const answer = heldMove();
+    const went = followed(el);
+    const reader = el.shadowRoot!.querySelector('alps-message-reader') as El;
+    const restore = vi.spyOn(reader, 'restoreCard').mockImplementation(() => {});
+    const dropped = vi.fn();
+
+    const done = act(el, { action: 'delete', uid: '8', mailbox: 'INBOX', nextUid: '7', nextMailbox: 'INBOX', done: dropped });
+    await waitFor(() => went.length > 0, 'the reader going on');
+
+    expect(dropped).toHaveBeenCalledWith(true);
+    expect(went).toEqual(['7']);
+    expect(uids(el)).toEqual([9, 7]);
+    answer({ success: false, reason: 'failed' });
+    await done;
+
+    expect(restore).toHaveBeenCalledWith(messageKey('INBOX', 8));
+    expect(went).toEqual(['7', '8']);
+    expect(uids(el)).toEqual([9, 8, 7]);
+  });
+
+  it('brings back a card deleted for good when the server refuses', async () => {
+    const el = await page(8, { mailbox: 'Trash' });
+    history.replaceState(null, '', '/#/mailbox/Trash?uid=8');
+    let answer!: (value: unknown) => void;
+    vi.spyOn(messageOperations, 'deleteMessagesResult').mockImplementation(
+      () => new Promise(resolve => { answer = resolve; }) as any);
+    const went = followed(el, 'Trash');
+    const reader = el.shadowRoot!.querySelector('alps-message-reader') as El;
+    const restore = vi.spyOn(reader, 'restoreCard').mockImplementation(() => {});
+    const dropped = vi.fn();
+
+    await act(el, { action: 'delete', uid: '8', mailbox: 'Trash', nextUid: '7', nextMailbox: 'Trash', done: dropped });
+    expect(dropped).not.toHaveBeenCalled();
+    const done = el._confirmDelete();
+    await waitFor(() => went.length > 0, 'the reader going on');
+
+    expect(dropped).toHaveBeenCalledWith(true);
+    expect(went).toEqual(['7']);
+    answer({ ok: false, reason: 'failed' });
+    await done;
+
+    expect(restore).toHaveBeenCalledWith(messageKey('Trash', 8));
+    expect(went).toEqual(['7', '8']);
+    expect(uids(el)).toEqual([9, 8, 7]);
+  });
+
+  it('does not bring back a row a later removal took, when an earlier one is refused', async () => {
+    const el = await page(8);
+    history.replaceState(null, '', '/#/mailbox/INBOX?uid=8');
+    const answers: ((value: unknown) => void)[] = [];
+    vi.spyOn(messageOperations, 'moveMessages').mockImplementation(
+      () => new Promise(resolve => { answers.push(resolve); }) as any);
+    const went = followed(el);
+
+    const first = act(el, { action: 'delete' });
+    await waitFor(() => answers.length === 1, 'the first move');
+    // The reader has gone on to 7, and the user deletes that too.
+    el.selectedMessage = el.messages.find((m: any) => m.UID === 7);
+    await el.updateComplete;
+    await (el.shadowRoot!.querySelector('alps-message-list') as El).updateComplete;
+    const second = act(el, { action: 'delete' });
+    await waitFor(() => answers.length === 2, 'the second move');
+    expect(uids(el)).toEqual([9]);
+
+    const resync = vi.mocked(messageSync.sync);
+    resync.mockClear();
+    answers[0]({ success: false, reason: 'failed' });
+    await first;
+
+    // 8 is read back from the server; 7, still on its way out, stays out.
+    expect(uids(el)).toEqual([9]);
+    expect(resync).toHaveBeenCalled();
+    // The reader stays where the user went.
+    expect(went).toEqual(['7', '9']);
+    answers[1]({ success: true, uidMapping: { '7': '107' } });
+    await second;
+  });
+
+  it('goes on at once from an open row dragged to a folder, and comes back if it is refused', async () => {
+    const el = await page(8);
+    history.replaceState(null, '', '/#/mailbox/INBOX?uid=8');
+    const answer = heldMove();
+    const went = followed(el);
+
+    const done = el.fileDropped([messageKey('INBOX', 8)], 'Archive');
+    await waitFor(() => went.length > 0, 'the reader going on');
+
+    expect(went).toEqual(['7']);
+    expect(uids(el)).toEqual([9, 7]);
+    answer({ success: false, reason: 'failed' });
+    await done;
+
+    expect(went).toEqual(['7', '8']);
+    expect(uids(el)).toEqual([9, 8, 7]);
+  });
+
+  it('goes on at once from a Delete that is for good, and comes back if it is refused', async () => {
+    const el = await page(8, { mailbox: 'Trash' });
+    history.replaceState(null, '', '/#/mailbox/Trash?uid=8');
+    let answer!: (value: unknown) => void;
+    vi.spyOn(messageOperations, 'deleteMessagesResult').mockImplementation(
+      () => new Promise(resolve => { answer = resolve; }) as any);
+    const went = followed(el, 'Trash');
+
+    await act(el, { action: 'delete' });
+    expect(el.showDeleteConfirm).toBe(true);
+    const done = el._confirmDelete();
+    await waitFor(() => went.length > 0, 'the reader going on');
+
+    expect(went).toEqual(['7']);
+    expect(uids(el)).toEqual([9, 7]);
+    answer({ ok: false, reason: 'failed' });
+    await done;
+
+    expect(went).toEqual(['7', '8']);
+    expect(uids(el)).toEqual([9, 8, 7]);
   });
 });

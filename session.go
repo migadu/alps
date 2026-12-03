@@ -519,22 +519,25 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 	}
 
 	if s.provider == nil {
-		var err error
+		var (
+			p   provider.MailProvider
+			err error
+		)
 		// The session's background connection, when it holds one that is
 		// idle, rather than another: see takeIdleBackground.
-		if s.provider = s.takeIdleBackground(); s.provider == nil {
-			s.provider, err = s.connect()
+		if p = s.takeIdleBackground(); p == nil {
+			p, err = s.connect()
 		}
 		if err != nil && atConnectionLimit(err) {
 			// At the account's connection limit, the background connection
 			// instead, once the operation running on it has returned: see
 			// reclaimBackground.
 			var waitErr error
-			if s.provider, waitErr = s.reclaimBackground(ctx, !mayGiveUp); waitErr != nil {
+			if p, waitErr = s.reclaimBackground(ctx, !mayGiveUp); waitErr != nil {
 				s.forgetStoreEntries()
 				return fmt.Errorf("context cancelled: %w", waitErr)
 			}
-			if s.provider != nil {
+			if p != nil {
 				err = nil
 			}
 		}
@@ -546,7 +549,8 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 			// page the mail server is unavailable rather than answering 500.
 			return fmt.Errorf("failed to connect to mail provider: %w", errors.Join(ErrMailProviderUnavailable, err))
 		}
-		s.noteProviderCapabilities(s.provider)
+		closeIfPanics(p, func() { s.noteProviderCapabilities(p) })
+		s.provider = p
 	}
 
 	// Given up on while the connection was opened for it, a request does no
@@ -571,8 +575,11 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 			return err
 		}
 
-		var reErr error
-		s.provider, reErr = s.connect()
+		var (
+			p     provider.MailProvider
+			reErr error
+		)
+		p, reErr = s.connect()
 		if reErr != nil && atConnectionLimit(reErr) {
 			// A server that will not let the account open another connection
 			// still answers on the background one the session holds, once the
@@ -580,11 +587,11 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 			// the password, nor one that could not be reached: the session
 			// ends then, as it did before it had one.
 			var waitErr error
-			if s.provider, waitErr = s.reclaimBackground(ctx, !mayGiveUp); waitErr != nil {
+			if p, waitErr = s.reclaimBackground(ctx, !mayGiveUp); waitErr != nil {
 				s.forgetStoreEntries()
 				return fmt.Errorf("context cancelled: %w", waitErr)
 			}
-			if s.provider != nil {
+			if p != nil {
 				reErr = nil
 			}
 		}
@@ -593,7 +600,8 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 			s.closeForMailConnectError(reErr)
 			return fmt.Errorf("failed to re-connect to mail provider: %w", errors.Join(ErrMailProviderUnavailable, reErr))
 		}
-		s.noteProviderCapabilities(s.provider)
+		closeIfPanics(p, func() { s.noteProviderCapabilities(p) })
+		s.provider = p
 
 		err = s.runMail(ctx, f, "IMAP operation (retry)")
 		s.dropAfterPanic(err)
@@ -1798,7 +1806,6 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 		done:           make(chan struct{}),
 		pings:          make(chan struct{}, 5),
 		durationUpdate: make(chan time.Duration, 1),
-		provider:       p,
 		username:       username,
 		password:       password,
 		address:        sm.addressOf(username),
@@ -1806,15 +1813,27 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 		cache:          cache,
 		duration:       sm.sessionDuration, // updated from user settings below
 	}
+	registered := false
+	defer func() {
+		if !registered {
+			s.teardown()
+		}
+	}()
 	// Recorded here as well as on a reconnect, since the session keeps the
 	// connection it signed in with. Until it was, a new session without a
 	// saved preference filed its threaded pages as unthreaded, and served one
-	// of them when threading was turned off in another browser.
-	s.noteProviderCapabilities(p)
+	// of them when threading was turned off in another browser. Nothing
+	// closes the connection yet but this (see closeIfPanics); s.provider is
+	// assigned only once these succeed so a panicked connection is disconnected
+	// here while the deferred teardown still closes the cache.
+	closeIfPanics(p, func() {
+		s.noteProviderCapabilities(p)
+		s.shareVerdicts(p)
+	})
+	s.provider = p
 	s.created = time.Now()
 	s.absoluteDeadline = sm.absoluteDeadlineFrom(s.created)
 	s.lastAccess.Store(s.created.UnixNano())
-	s.shareVerdicts(p)
 
 	// Read the user's settings (auto-logout duration, 2FA) BEFORE taking the
 	// manager lock: these go through the session's provider as IMAP round trips,
@@ -1825,7 +1844,6 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 	// without one. It used to, whenever the record could not be read.
 	requires2FA, err := s.webAuthnEnabled()
 	if err != nil {
-		s.teardown() // the read may have replaced or dropped p
 		return nil, fmt.Errorf("failed to check whether %s signs in with 2FA: %w", username, err)
 	}
 	s.requires2FA.Store(requires2FA)
@@ -1856,8 +1874,6 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 	for attempt := 0; attempt < maxTokenRetries; attempt++ {
 		token, err = generateToken()
 		if err != nil {
-			p.Close() // Clean up provider on error
-			cache.Close()
 			return nil, fmt.Errorf("failed to generate session token: %w", err)
 		}
 
@@ -1873,8 +1889,6 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 
 	// If we exhausted all retries, something is seriously wrong
 	if _, exists := sm.sessions[token]; exists {
-		p.Close() // Clean up provider on error
-		cache.Close()
 		return nil, fmt.Errorf("failed to generate unique session token after %d attempts (possible RNG failure or token space exhaustion)", maxTokenRetries)
 	}
 
@@ -1889,6 +1903,7 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 		sm.runningSessions = make(map[*Session]struct{})
 	}
 	sm.runningSessions[s] = struct{}{}
+	registered = true
 	go func() {
 		// The session is removed however its end goes: one left behind
 		// would never expire, and its every request would find it.
@@ -2077,17 +2092,19 @@ func (sm *SessionManager) UpdatePasswordContext(ctx context.Context, s *Session,
 	if err != nil {
 		return fmt.Errorf("failed to verify new password with provider: %w", err)
 	}
+	// Readied before the session's own connection goes: a panic closes the
+	// new one (see closeIfPanics), and leaves the session as it was.
+	closeIfPanics(provider, func() { s.shareVerdicts(provider) })
 
-	// Close old connections
-	if s.provider != nil {
-		s.provider.Close()
-	}
-
-	// Update session state
-	s.shareVerdicts(provider)
+	// Adopt the verified connection before closing the old one so a panic in
+	// closing the old connection does not leak the new one.
+	old := s.provider
 	s.provider = provider
 	s.forgetStoreEntries()
 	s.password = newPassword
+	if old != nil {
+		old.Close()
+	}
 
 	return nil
 }

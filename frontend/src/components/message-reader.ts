@@ -2248,7 +2248,9 @@ export class MessageReader extends LitElement {
    * first of the conversation, which the page carried out on the OPEN message —
    * a message nobody had asked to delete.
    *
-   * The card goes when the page says the delete happened, not before.
+   * The card goes when the page says it does, which is at once: the page does
+   * not wait for the server, and brings the card back with {@link restoreCard}
+   * if the server refuses.
    */
   private deleteItem(item: ThreadMessageItem) {
     if (!item.message) return;
@@ -2375,6 +2377,20 @@ export class MessageReader extends LitElement {
    */
   reloadConversation() {
     if (this.message) void this.loadConversation(this.message, false);
+  }
+
+  /**
+   * A card's Delete that the server refused: the card comes back, read with
+   * the conversation again. Nothing to do when this reader has gone on to
+   * another conversation, which forgets the cards dropped from the last.
+   */
+  restoreCard(key: string) {
+    if (!this.droppedKeys.delete(key)) return;
+    for (const read of this.conversationReads) read.removed.delete(key);
+    // The card it was to stay on, when this was the card being read: the page
+    // returns to this one instead, perhaps before the other was ever opened.
+    this.stayingOn = null;
+    this.reloadConversation();
   }
 
   private async _handleActionForItem(action: string, item: ThreadMessageItem) {
