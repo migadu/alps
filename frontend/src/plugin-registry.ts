@@ -1,4 +1,5 @@
 import { Logger } from './utils/logger';
+import { importPageInBackground } from './services/app-update';
 
 export interface NavTab {
     id: string;
@@ -32,8 +33,9 @@ export interface Route {
      */
     pluginId?: string;
     /**
-     * Fetches the module that defines `component`, the first time the page is
-     * shown.
+     * Imports the module that defines `component`. Keep this as a direct
+     * dynamic import so speculative load failures can be handled in the same
+     * turn as the import rejection.
      *
      * Every plugin's `index.ts` is imported eagerly, so a page it imports
      * statically ships in the first download: Calendar, Tasks, Contacts and the
@@ -140,12 +142,9 @@ export function prefetchPages(entries: ReadonlyArray<{ component: string; load?:
         if (!load || customElements.get(component) || prefetchedComponents.has(component)
             || loadingComponents.has(component) || failedComponents.has(component)) continue;
         prefetchedComponents.add(component);
-        const quiet = (error: unknown) => Logger.warn(`Could not fetch <${component}> ahead of its visit`, error);
-        try {
-            void Promise.resolve(load.call(entry)).catch(quiet);
-        } catch (error) {
-            quiet(error);
-        }
+        void importPageInBackground(() => load.call(entry)).catch(error => {
+            Logger.warn(`Could not fetch <${component}> ahead of its visit`, error);
+        });
     }
 }
 

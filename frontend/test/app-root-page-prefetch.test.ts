@@ -10,19 +10,25 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import '../src/components/app-root';
 import { registry, resetPrefetchedPages } from '../src/plugin-registry';
 import * as appUpdate from '../src/services/app-update';
-import { cleanup, mount } from './helpers/dom';
+import { cleanup, mount, waitFor } from './helpers/dom';
 
 vi.mock('unicode-emoji-picker', () => ({ defineUnicodeEmojiPicker: () => {} }));
 
 type El = HTMLElement & Record<string, any>;
 
-let idle: Array<() => void>;
+let idle: Map<number, () => void>;
 let calendar: Mock<() => Promise<unknown>>;
 let contacts: Mock<() => Promise<unknown>>;
 
 beforeEach(() => {
-  idle = [];
-  vi.stubGlobal('requestIdleCallback', vi.fn((callback: () => void) => idle.push(callback)));
+  idle = new Map();
+  let nextIdleId = 0;
+  vi.stubGlobal('requestIdleCallback', vi.fn((callback: () => void) => {
+    const id = ++nextIdleId;
+    idle.set(id, callback);
+    return id;
+  }));
+  vi.stubGlobal('cancelIdleCallback', vi.fn((id: number) => idle.delete(id)));
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
   vi.spyOn(console, 'error').mockImplementation(() => {});
   registry.routes = [];
@@ -44,26 +50,33 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const settle = () => idle.splice(0).forEach(callback => callback());
+function runIdleCallbacks() {
+  const callbacks = [...idle.values()];
+  idle.clear();
+  callbacks.forEach(callback => callback());
+}
 
 describe('plugin pages fetched while idle', () => {
   it('are the pages of the plugins this account has', async () => {
     registry.setEnabledPlugins(['caldav', 'carddav'], ['caldav']);
     await mount<El>('app-root');
 
-    settle();
+    runIdleCallbacks();
 
     expect(calendar).toHaveBeenCalledTimes(1);
     expect(contacts).not.toHaveBeenCalled();
   });
 
-  it('wait for /session to say which pages there are', async () => {
+  it('wait for /session to say which pages there are and then for idle', async () => {
     await mount<El>('app-root');
-    settle();
+    expect(idle.size).toBe(1); // Only the composer prefetch.
+    runIdleCallbacks();
     expect(calendar).not.toHaveBeenCalled();
 
     registry.setEnabledPlugins(['caldav', 'carddav'], ['caldav', 'carddav']);
 
+    expect(calendar).not.toHaveBeenCalled();
+    runIdleCallbacks();
     expect(calendar).toHaveBeenCalledTimes(1);
     expect(contacts).toHaveBeenCalledTimes(1);
   });
@@ -75,13 +88,13 @@ describe('plugin pages fetched while idle', () => {
     expect(calendar).not.toHaveBeenCalled();
   });
 
-  it('are not fetched once a newer build is known', async () => {
-    // This tab's files are gone then, and asking for one reloads the tab.
-    vi.spyOn(appUpdate, 'updatePending').mockReturnValue(true);
+  it('are not fetched when a newer build is discovered while waiting for idle', async () => {
+    const updatePending = vi.spyOn(appUpdate, 'updatePending').mockReturnValue(false);
     registry.setEnabledPlugins(['caldav'], ['caldav']);
     await mount<El>('app-root');
 
-    settle();
+    updatePending.mockReturnValue(true);
+    runIdleCallbacks();
 
     expect(calendar).not.toHaveBeenCalled();
   });
@@ -91,8 +104,37 @@ describe('plugin pages fetched while idle', () => {
     const root = await mount<El>('app-root');
     root.remove();
 
-    settle();
+    runIdleCallbacks();
 
     expect(calendar).not.toHaveBeenCalled();
+  });
+
+  it('waits for confirmed connectivity and a new idle slot after going offline', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    registry.setEnabledPlugins(['caldav'], ['caldav']);
+    await mount<El>('app-root');
+
+    online.mockReturnValue(false);
+    window.dispatchEvent(new Event('offline'));
+    expect(window.cancelIdleCallback).toHaveBeenCalledTimes(1);
+    runIdleCallbacks();
+    expect(calendar).not.toHaveBeenCalled();
+
+    let confirmConnectivity!: (response: Response) => void;
+    const connectivity = new Promise<Response>(resolve => { confirmConnectivity = resolve; });
+    vi.mocked(fetch).mockImplementation(async url => {
+      if (url === '/site.webmanifest') return connectivity;
+      return new Response('{}', { status: 404 });
+    });
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    expect(idle.size).toBe(0);
+
+    confirmConnectivity(new Response(null, { status: 204 }));
+    await waitFor(() => idle.size === 1, 'the reconnect idle callback');
+    expect(calendar).not.toHaveBeenCalled();
+
+    runIdleCallbacks();
+    expect(calendar).toHaveBeenCalledTimes(1);
   });
 });

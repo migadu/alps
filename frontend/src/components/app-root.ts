@@ -49,7 +49,7 @@ const UPDATE_TOAST_MS = 15000;
 /** A busy app should not hold the composer back forever. */
 const COMPOSER_PREFETCH_TIMEOUT_MS = 3000;
 /** What the browsers without requestIdleCallback wait instead. */
-const COMPOSER_PREFETCH_DELAY_MS = 1500;
+const PREFETCH_DELAY_MS = 1500;
 
 /**
  * The route-table keys that are never the page beneath the Settings window:
@@ -249,7 +249,7 @@ export class AppRoot extends LitElement {
       || this.settingsUnsaved()
       || anyEditKept());
 
-    if (this.isOffline) {
+    if (this.isOffline || !navigator.onLine) {
       this._handleOfflineEvent();
     }
 
@@ -278,7 +278,7 @@ export class AppRoot extends LitElement {
     }
     this.router.setRoutes(routes);
     this.requestUpdate();
-    this.prefetchPluginPages();
+    this.schedulePluginPagePrefetch();
   };
 
   private _handleUserLoggedIn = () => {
@@ -353,6 +353,7 @@ export class AppRoot extends LitElement {
     this.toastCallbacks.clear();
     this.sessionDataGeneration++;
     clearTimeout(this.sessionDataRetry);
+    this.clearPluginPagePrefetch();
     this.composeStore.removeEventListener('change', this._handleComposeChange);
     this.settingsStore.removeEventListener('change', this._handleSettingsChange);
     document.removeEventListener('keydown', this.handleShortcutHelp);
@@ -418,12 +419,18 @@ export class AppRoot extends LitElement {
 
   private _handleOnlineEvent = async () => {
     if (await this._verifyConnectivity()) {
-      this.isOffline = false;
-      this._stopOfflineCountdown();
+      this._handleConnectivityRestored();
     } else {
       this._handleOfflineEvent();
     }
   };
+
+  private _handleConnectivityRestored() {
+    if (!this.isConnected || !navigator.onLine) return;
+    this.isOffline = false;
+    this._stopOfflineCountdown();
+    this.schedulePluginPagePrefetch();
+  }
 
   private _verifyingNetworkError = false;
 
@@ -447,7 +454,8 @@ export class AppRoot extends LitElement {
   };
 
   private _handleOfflineEvent = () => {
-    if (!this.isOffline) {
+    this.clearPluginPagePrefetch();
+    if (this.isConnected && this.offlineInterval === null) {
       this.isOffline = true;
       this.offlineCountdown = 10;
       this._startOfflineCountdown();
@@ -468,8 +476,7 @@ export class AppRoot extends LitElement {
         this._isPinging = true;
         try {
           if (await this._verifyConnectivity()) {
-            this.isOffline = false;
-            this._stopOfflineCountdown();
+            this._handleConnectivityRestored();
           }
         } finally {
           this._isPinging = false;
@@ -588,23 +595,31 @@ export class AppRoot extends LitElement {
     }));
   };
 
-  /** The app has been idle once since it started: pages may be fetched ahead. */
-  private idleReached = false;
+  private cancelPluginPagePrefetch?: () => void;
 
-  /**
-   * Fetch the plugin pages this account can open (Calendar, Tasks, Contacts)
-   * while the server still has this tab's build of them. Opened for the first
-   * time after an upgrade, a page the tab already holds is shown without the
-   * reload a missing file would cost. See prefetchPages.
-   *
-   * Only once /session has said which pages there are, so an account with no
-   * calendar does not download one. And not once a newer build is known: this
-   * tab's files are then gone, and asking for one would reload the tab under
-   * the user, for a page they have not asked to see.
-   */
-  private prefetchPluginPages() {
-    if (!this.idleReached || !this.isConnected || !registry.activeKnown || updatePending()) return;
-    prefetchPages(registry.getRoutes());
+  private canPrefetchPluginPages(): boolean {
+    return this.isConnected && !this.isOffline && navigator.onLine && registry.activeKnown && !updatePending();
+  }
+
+  /** Wait for an idle slot after session data or connectivity arrives. */
+  private schedulePluginPagePrefetch() {
+    if (this.cancelPluginPagePrefetch || !this.canPrefetchPluginPages()) return;
+    const prefetch = () => {
+      this.cancelPluginPagePrefetch = undefined;
+      if (this.canPrefetchPluginPages()) prefetchPages(registry.getRoutes());
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(prefetch);
+      this.cancelPluginPagePrefetch = () => window.cancelIdleCallback(id);
+    } else {
+      const id = window.setTimeout(prefetch, PREFETCH_DELAY_MS);
+      this.cancelPluginPagePrefetch = () => window.clearTimeout(id);
+    }
+  }
+
+  private clearPluginPagePrefetch() {
+    this.cancelPluginPagePrefetch?.();
+    this.cancelPluginPagePrefetch = undefined;
   }
 
   firstUpdated() {
@@ -617,14 +632,12 @@ export class AppRoot extends LitElement {
       // shell no longer in the document has no composer to warm.
       if (!this.isConnected) return;
       void this.ensureComposerLoaded().catch(() => {});
-      this.idleReached = true;
-      this.prefetchPluginPages();
     };
     const idle = (window as any).requestIdleCallback;
     if (typeof idle === 'function') {
       idle(prefetch, { timeout: COMPOSER_PREFETCH_TIMEOUT_MS });
     } else {
-      window.setTimeout(prefetch, COMPOSER_PREFETCH_DELAY_MS);
+      window.setTimeout(prefetch, PREFETCH_DELAY_MS);
     }
   }
 
@@ -790,6 +803,7 @@ export class AppRoot extends LitElement {
     this.shortcutsOpen = false;
     this.sessionDataGeneration++;
     clearTimeout(this.sessionDataRetry);
+    this.clearPluginPagePrefetch();
     this.mailboxPage = null;
     this.pluginPages.clear();
     registry.setRememberedActive(null);
