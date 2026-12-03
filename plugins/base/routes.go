@@ -1688,20 +1688,22 @@ func handleGetMailbox(ctx *alps.Context) error {
 }
 
 // withFolderList puts the folder list into an answer, and, for a list short
-// of folders the mail server would not list, MailboxesPartial. The browser
-// then keeps the places in the folder order of the folders it does not hold,
-// rather than take them for deleted or renamed.
+// of folders the mail server would not list, MailboxesUnlisted: the prefixes
+// of the namespaces it would not list. The browser then keeps the places in
+// the folder order of the folders under them it does not hold, rather than
+// take them for deleted or renamed.
 func withFolderList(answer map[string]interface{}, mailboxes []MailboxInfo) {
 	answer["Mailboxes"] = mailboxes
-	if partialList(mailboxes) {
-		answer["MailboxesPartial"] = true
+	if unlisted := unlistedNamespaces(mailboxes); len(unlisted) != 0 {
+		answer["MailboxesUnlisted"] = unlisted
 	}
 }
 
 // folderListVersion names a folder list by what it holds, counts and all, so
 // that two answers with the same version carry the same list. A partial list
-// is named apart from the same list whole, so that the browser, which holds
-// MailboxesPartial with the list, holds the word the list has now.
+// is named by the namespaces it is short of too, apart from the same list
+// whole or short of others, so that the browser, which holds
+// MailboxesUnlisted with the list, holds what the list says now.
 func folderListVersion(mailboxes []MailboxInfo) string {
 	// Active belongs to this request, not the shared folder data. Its
 	// decoration must not change the version across listings and /mailboxes.
@@ -1713,8 +1715,12 @@ func folderListVersion(mailboxes []MailboxInfo) string {
 	if err != nil {
 		return ""
 	}
-	if partialList(mailboxes) {
-		data = append(data, " partial"...)
+	if unlisted := unlistedNamespaces(mailboxes); len(unlisted) != 0 {
+		named, err := json.Marshal(unlisted)
+		if err != nil {
+			return ""
+		}
+		data = append(append(data, " unlisted "...), named...)
 	}
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:8])

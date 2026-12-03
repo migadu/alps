@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -111,26 +112,30 @@ func TestHTTP_FolderListVersionIgnoresTheFolderBeingOpened(t *testing.T) {
 }
 
 // partialFolderList is a mail store whose list of every folder is short of
-// folders the mail server would not list, as an IMAP server's is when it
+// the folders under the prefixes unlisted, as an IMAP server's is when it
 // refuses to list a namespace of other people's folders.
-type partialFolderList struct{ provider.MailProvider }
-
-func (p partialFolderList) ListMailboxesPartial() ([]provider.Mailbox, bool, error) {
-	mailboxes, err := p.ListMailboxes()
-	return mailboxes, true, err
+type partialFolderList struct {
+	provider.MailProvider
+	unlisted []string
 }
 
-// A folder list short of folders the mail server would not list says so,
-// alone and with a listing alike, so that the page keeps what it keeps of the
-// folders not listed (their places in the folder order) rather than take them
-// for deleted. The version names a partial list apart from the same list
-// whole, so that the list the browser holds is a partial one only while the
-// server's is.
-func TestHTTP_FolderListSaysWhenItIsPartial(t *testing.T) {
+func (p partialFolderList) ListMailboxesPartial() ([]provider.Mailbox, []string, error) {
+	mailboxes, err := p.ListMailboxes()
+	return mailboxes, p.unlisted, err
+}
+
+// A folder list short of folders the mail server would not list names the
+// prefixes of the namespaces it is short of, alone and with a listing alike,
+// so that the page keeps what it keeps of those namespaces' folders (their
+// places in the folder order) rather than take them for deleted, and drops it
+// for the user's own folders that are gone. The version names the list apart
+// from the same list whole, and from one short of other namespaces, so that
+// the list the browser holds names what the server's does.
+func TestHTTP_FolderListNamesTheNamespacesItIsShortOf(t *testing.T) {
 	type answer struct {
-		Mailboxes        []struct{ Mailbox string }
-		MailboxesVersion string
-		MailboxesPartial *bool
+		Mailboxes         []struct{ Mailbox string }
+		MailboxesVersion  string
+		MailboxesUnlisted []string
 	}
 	get := func(s *testServer, path string) (answer, map[string]json.RawMessage) {
 		t.Helper()
@@ -142,38 +147,46 @@ func TestHTTP_FolderListSaysWhenItIsPartial(t *testing.T) {
 		r.json(t, &fields)
 		return a, fields
 	}
+	shortOf := func(unlisted ...string) *testServer {
+		s := newTestServerWrapping(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(p provider.MailProvider) provider.MailProvider {
+			return partialFolderList{p, unlisted}
+		})
+		s.login()
+		return s
+	}
 
 	whole := newTestServer(t)
 	whole.login()
 	for _, path := range []string{"/mailboxes", "/mailboxes/INBOX?page=0"} {
-		if _, fields := get(whole, path); fields["MailboxesPartial"] != nil {
-			t.Errorf("%s of a whole folder list says MailboxesPartial %s", path, fields["MailboxesPartial"])
+		if _, fields := get(whole, path); fields["MailboxesUnlisted"] != nil {
+			t.Errorf("%s of a whole folder list says MailboxesUnlisted %s", path, fields["MailboxesUnlisted"])
 		}
 	}
 	wholeList, _ := get(whole, "/mailboxes")
+	otherList, _ := get(shortOf("Other Users/"), "/mailboxes")
 
-	s := newTestServerWrapping(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(p provider.MailProvider) provider.MailProvider {
-		return partialFolderList{p}
-	})
-	s.login()
+	s := shortOf("Shared/", "Public/")
 	for _, path := range []string{"/mailboxes", "/mailboxes/INBOX?page=0"} {
 		got, _ := get(s, path)
 		if len(got.Mailboxes) == 0 {
 			t.Fatalf("%s sent no folders", path)
 		}
-		if got.MailboxesPartial == nil || !*got.MailboxesPartial {
-			t.Errorf("%s of a partial folder list does not say it is partial", path)
+		if want := []string{"Shared/", "Public/"}; !slices.Equal(got.MailboxesUnlisted, want) {
+			t.Errorf("%s of a folder list short of %q says MailboxesUnlisted %q", path, want, got.MailboxesUnlisted)
 		}
 		if got.MailboxesVersion == wholeList.MailboxesVersion {
 			t.Errorf("%s of a partial folder list has the version %q of the same list whole", path, got.MailboxesVersion)
 		}
+		if got.MailboxesVersion == otherList.MailboxesVersion {
+			t.Errorf("%s of a folder list short of Shared/ has the version %q of the same list short of Other Users/", path, got.MailboxesVersion)
+		}
 	}
 
 	// A listing that leaves out the list the browser holds leaves out the
-	// word on it too: the browser holds that as well.
+	// prefixes on it too: the browser holds those as well.
 	held, _ := get(s, "/mailboxes")
 	_, fields := get(s, "/mailboxes/INBOX?page=0&mailboxes="+url.QueryEscape(held.MailboxesVersion))
-	if fields["Mailboxes"] != nil || fields["MailboxesPartial"] != nil {
-		t.Errorf("a listing for the list held sent Mailboxes %v, MailboxesPartial %s", fields["Mailboxes"] != nil, fields["MailboxesPartial"])
+	if fields["Mailboxes"] != nil || fields["MailboxesUnlisted"] != nil {
+		t.Errorf("a listing for the list held sent Mailboxes %v, MailboxesUnlisted %s", fields["Mailboxes"] != nil, fields["MailboxesUnlisted"])
 	}
 }

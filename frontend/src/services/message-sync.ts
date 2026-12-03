@@ -12,12 +12,13 @@ export interface MailboxData {
   /** What the server names the folder list by: sent back, it leaves out a list that is still that one. */
   MailboxesVersion?: string;
   /**
-   * The folder list is short of folders the mail server would not list this
-   * time (a namespace of other people's it refused to list): a folder it does
-   * not hold is not therefore gone. Sent with `Mailboxes`, and handed out
+   * The prefixes of the namespaces the folder list is short of, which the mail
+   * server would not list this time (a namespace of other people's it refused
+   * to list): a folder under one of them that the list does not hold is not
+   * therefore gone. Sent with `Mailboxes` when there are any, and handed out
    * with the list held when an answer leaves it out.
    */
-  MailboxesPartial?: boolean;
+  MailboxesUnlisted?: string[];
   Messages?: any[];
   /**
    * The mailbox `Messages` were read from, stamped here from the read's own
@@ -179,8 +180,8 @@ export class MessageSyncService extends EventTarget {
    * when the list held is not exactly what the server sent.
    */
   private latestMailboxesVersion: string | null = null;
-  /** Whether `latestMailboxes` is partial (`MailboxesPartial`). */
-  private latestMailboxesPartial = false;
+  /** The namespaces `latestMailboxes` is short of (`MailboxesUnlisted`). */
+  private latestMailboxesUnlisted: string[] | null = null;
   private listingSettingsKey = '';
 
   /**
@@ -341,7 +342,7 @@ export class MessageSyncService extends EventTarget {
   private keepListing(mailbox: string, page: number, query: string, data: MailboxData) {
     const kept: MailboxData = JSON.parse(JSON.stringify(data));
     delete kept.Mailboxes;
-    delete kept.MailboxesPartial;
+    delete kept.MailboxesUnlisted;
     const key = this.listingKey(mailbox, page, query);
     this.listings.delete(key);
     this.listings.set(key, kept);
@@ -350,11 +351,11 @@ export class MessageSyncService extends EventTarget {
     }
   }
 
-  /** `data` with the folder list held, and whether that is partial. */
+  /** `data` with the folder list held, and the namespaces that is short of. */
   private withHeldMailboxes(data: MailboxData) {
     data.Mailboxes = this.latestMailboxes ?? undefined;
-    if (this.latestMailboxesPartial) data.MailboxesPartial = true;
-    else delete data.MailboxesPartial;
+    if (this.latestMailboxesUnlisted) data.MailboxesUnlisted = [...this.latestMailboxesUnlisted];
+    else delete data.MailboxesUnlisted;
   }
 
   /** A listing's URL, asking the server to leave out the folder list held when it is still that one. */
@@ -376,13 +377,13 @@ export class MessageSyncService extends EventTarget {
     if (readId < this.appliedMailboxReadId) {
       delete data.Mailboxes;
       delete data.MailboxesVersion;
-      delete data.MailboxesPartial;
+      delete data.MailboxesUnlisted;
       return false;
     }
     if (data.Mailboxes) {
       this.latestMailboxes = data.Mailboxes;
       this.latestMailboxesVersion = data.MailboxesVersion ?? null;
-      this.latestMailboxesPartial = !!data.MailboxesPartial;
+      this.latestMailboxesUnlisted = data.MailboxesUnlisted?.length ? [...data.MailboxesUnlisted] : null;
     } else if (this.latestMailboxes && data.MailboxesVersion
         && data.MailboxesVersion === this.latestMailboxesVersion) {
       this.withHeldMailboxes(data);
@@ -836,7 +837,7 @@ export class MessageSyncService extends EventTarget {
       const data: MailboxData = await response.json();
       if (this.currentLabelsId !== labelsId) return;
       if (!data.Mailboxes || !this.applyMailboxes(data, mailboxReadId)) return;
-      this.dispatchEvent(new CustomEvent('labels-success', { detail: { mailboxes: data.Mailboxes, partial: !!data.MailboxesPartial } }));
+      this.dispatchEvent(new CustomEvent('labels-success', { detail: { mailboxes: data.Mailboxes, unlisted: data.MailboxesUnlisted ?? [] } }));
     } catch (err) {
       Logger.error('Failed to refresh folder list', err);
     }
