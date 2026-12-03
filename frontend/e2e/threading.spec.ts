@@ -22,7 +22,7 @@
 // they run in, or on what else is sitting in the shared mailbox.
 
 import type { Locator, Page } from "@playwright/test";
-import { deliver, expect, login, resetSettings, test, USER } from "./fixtures";
+import { allowConsoleErrors, deliver, expect, login, resetSettings, test, toast, USER } from "./fixtures";
 
 /** A value no other test run, and no other mail in the shared mailbox, carries. */
 function stamp(): string {
@@ -578,4 +578,70 @@ test.describe("the threading preference", () => {
     }
     await expect(page.locator("alps-message-list .thread-count-caret-badge")).toHaveCount(0);
   });
+});
+
+/** A card's Delete, from its own menu. */
+async function deleteCard(card: Locator): Promise<void> {
+  await card.getByRole("button", { name: "More options" }).click();
+  await card.getByRole("button", { name: "Delete", exact: true }).click();
+}
+
+const moveRequest = (url: URL) => url.pathname === "/mailboxes/INBOX/messages/move";
+
+// A card's Delete does not wait for the server, as the toolbar's does not: the
+// card goes with the gesture, and comes back if the server refuses.
+test("a card's Delete takes the card away before the server answers", async ({ page }) => {
+  const chain = await deliverChain();
+  await login(page);
+  await openRow(rows(page, chain.subject));
+  await expect(cards(page)).toHaveCount(3);
+
+  let finishMove!: () => void;
+  const moving = new Promise<void>(resolve => { finishMove = resolve; });
+  await page.route(moveRequest, async route => {
+    await moving;
+    await route.continue();
+  });
+  try {
+    const moveStarted = page.waitForRequest(request => moveRequest(new URL(request.url())));
+    await deleteCard(cards(page).filter({ hasText: SENDERS[0].name }));
+    await moveStarted;
+
+    await expect(cards(page)).toHaveCount(2);
+    await expect(cards(page).filter({ hasText: SENDERS[0].name })).toHaveCount(0);
+    finishMove();
+    await expect(toast(page, "Message moved to Trash")).toBeVisible();
+    await expect(cards(page)).toHaveCount(2);
+  } finally {
+    finishMove();
+  }
+});
+
+test("a card's Delete that the server refuses brings the card back", async ({ page }) => {
+  const chain = await deliverChain();
+  await login(page);
+  await openRow(rows(page, chain.subject));
+  await expect(cards(page)).toHaveCount(3);
+
+  let refuse!: () => void;
+  const refusing = new Promise<void>(resolve => { refuse = resolve; });
+  await page.route(moveRequest, async route => {
+    await refusing;
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "refused" }) });
+  });
+  allowConsoleErrors(page, /status of 500/, /Failed to move messages/);
+  try {
+    const moveStarted = page.waitForRequest(request => moveRequest(new URL(request.url())));
+    await deleteCard(cards(page).filter({ hasText: SENDERS[0].name }));
+    await moveStarted;
+    await expect(cards(page)).toHaveCount(2);
+    refuse();
+
+    await expect(toast(page, "Could not move that")).toBeVisible();
+    await expect(cards(page)).toHaveCount(3);
+    await expect(cards(page).filter({ hasText: SENDERS[0].name })).toHaveCount(1);
+    await expect(rows(page, chain.subject)).toHaveCount(1);
+  } finally {
+    refuse();
+  }
 });

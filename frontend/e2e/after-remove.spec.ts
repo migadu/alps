@@ -1,11 +1,13 @@
 // What the reader shows once the message it shows is deleted.
 //
-// It goes on to the row below by default. Focus follows to the list when it
-// is visible, or stays with the visible reader when it fills the view. Focus
-// the user moves before the write finishes stays where they put it.
+// It goes on to the row below by default, with the gesture: the row leaves and
+// the next message opens before the server has answered, and both come back if
+// it refuses. Focus follows to the list when it is visible, or stays with the
+// visible reader when it fills the view. Focus the user moves before the write
+// finishes stays where they put it.
 
 import type { Page } from "@playwright/test";
-import { deliver, expect, login, test, toast } from "./fixtures";
+import { allowConsoleErrors, deliver, expect, login, test, toast } from "./fixtures";
 
 function rows(page: Page) {
   return page.locator("alps-message-list .message-item");
@@ -232,4 +234,88 @@ test("a move finishing while a new filter loads leaves the reader closed", async
 
   await expect(row(page, next)).toHaveCount(0);
   await expect(readerSubject(page, next)).toHaveCount(0);
+});
+
+test("the open message leaves the list, and the next one opens, before the server answers", async ({ page }) => {
+  const { open, below } = await openWithNeighbor(page, "Delete before the answer");
+  let finishMove!: () => void;
+  const moving = new Promise<void>(resolve => { finishMove = resolve; });
+  await page.route(moveRequest, async route => {
+    await moving;
+    await route.continue();
+  });
+
+  try {
+    const moveStarted = page.waitForRequest(request => moveRequest(new URL(request.url())));
+    await deleteButton(page).click();
+    await moveStarted;
+
+    // The move is still held here.
+    await expect(row(page, open)).toHaveCount(0);
+    await expect(readerSubject(page, below)).toBeVisible();
+    await expect(toast(page, "Message moved to Trash")).toHaveCount(0);
+    finishMove();
+    await expect(toast(page, "Message moved to Trash")).toBeVisible();
+    await expect(readerSubject(page, below)).toBeVisible();
+    await expect(row(page, open)).toHaveCount(0);
+  } finally {
+    finishMove();
+  }
+});
+
+test("a refused delete puts the row back and opens the message again", async ({ page }) => {
+  const { open, below } = await openWithNeighbor(page, "Delete refused");
+  let refuse!: () => void;
+  const refusing = new Promise<void>(resolve => { refuse = resolve; });
+  await page.route(moveRequest, async route => {
+    await refusing;
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "refused" }) });
+  });
+  allowConsoleErrors(page, /status of 500/, /Failed to move messages/);
+
+  try {
+    const moveStarted = page.waitForRequest(request => moveRequest(new URL(request.url())));
+    await deleteButton(page).click();
+    await moveStarted;
+    await expect(readerSubject(page, below)).toBeVisible();
+    await expect(row(page, open)).toHaveCount(0);
+    refuse();
+
+    await expect(toast(page, "Could not move that")).toBeVisible();
+    await expect(row(page, open)).toBeVisible();
+    await expect(readerSubject(page, open)).toBeVisible();
+    await expect(row(page, open)).toHaveClass(/\bactive\b/);
+    // Not checked: it was the message being read, not a selection.
+    await expect(row(page, open).locator('input[type="checkbox"]')).not.toBeChecked();
+  } finally {
+    refuse();
+  }
+});
+
+test("z on the open row in the list archives it and opens the next one before the server answers", async ({ page }) => {
+  const { open, below } = await openWithNeighbor(page, "Archive with z before the answer");
+  let finishMove!: () => void;
+  const moving = new Promise<void>(resolve => { finishMove = resolve; });
+  await page.route(moveRequest, async route => {
+    await moving;
+    await route.continue();
+  });
+
+  try {
+    // The click that opened the row left the keys with the list.
+    await expect(page.locator("alps-message-list .list-content")).toBeFocused();
+    const moveStarted = page.waitForRequest(request => moveRequest(new URL(request.url())));
+    await page.keyboard.press("z");
+    await moveStarted;
+
+    // The move is still held here.
+    await expect(row(page, open)).toHaveCount(0);
+    await expect(readerSubject(page, below)).toBeVisible();
+    finishMove();
+    await expect(toast(page, /Archive/)).toBeVisible();
+    await expect(row(page, open)).toHaveCount(0);
+    await expect(readerSubject(page, below)).toBeVisible();
+  } finally {
+    finishMove();
+  }
 });
