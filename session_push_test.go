@@ -1449,3 +1449,66 @@ func TestWatchInbox_APanicOpeningTheConnectionIsRecovered(t *testing.T) {
 		t.Errorf("the panic is not logged with where it happened:\n%s", log)
 	}
 }
+
+// panicsSharing is a connection of an idlingServer that panics as the session
+// has it share its verdicts, after the server has opened it.
+type panicsSharing struct{ *idlingConnection }
+
+func (panicsSharing) ShareVerdicts(*provider.VerdictCache) { panic("sharing fell over") }
+
+// panicsTracking is one that panics as it is asked to number its changes.
+type panicsTracking struct{ *idlingConnection }
+
+func (panicsTracking) TrackChanges() (bool, error) { panic("tracking fell over") }
+
+func (panicsTracking) ChangedFlags(string, []provider.MessageID, uint64) ([]provider.Message, error) {
+	return nil, nil
+}
+
+// A panic in a step after the mail server has opened the connection for the
+// IDLE leaves the connection with nobody to close it but the step's caller:
+// it is closed, rather than left signed in on the server, where every try
+// again of the IDLE would leave another. The IDLE is tried again on a
+// connection opened anew.
+func TestWatchInbox_APanicAfterTheConnectionOpensClosesIt(t *testing.T) {
+	for name, wrap := range map[string]func(*idlingConnection) provider.MailProvider{
+		"sharing its verdicts":  func(c *idlingConnection) provider.MailProvider { return panicsSharing{c} },
+		"numbering its changes": func(c *idlingConnection) provider.MailProvider { return panicsTracking{c} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			var srv idlingServer
+			s := newPushSession(t, &srv)
+			s.manager.trackChanges = true
+			s.manager.logger = newBufferLogger(&logBuffer{})
+			s.manager.connectProviderFunc = func(username, password string) (provider.MailProvider, error) {
+				p, err := srv.dial(username, password)
+				if err == nil && srv.dialled() == 2 {
+					return wrap(p.(*idlingConnection)), nil
+				}
+				return p, err
+			}
+			w := s.WatchInbox()
+			defer w.Stop()
+
+			if ev := next(t, w); ev != InboxWatched {
+				t.Fatalf("got %v, want %v", ev, InboxWatched)
+			}
+			if c := srv.idling(); c == nil || c.dial != 3 {
+				dial := 0
+				if c != nil {
+					dial = c.dial
+				}
+				t.Fatalf("the IDLE after the panic is on the connection of dial %d, want one opened anew, the third", dial)
+			}
+			srv.mu.Lock()
+			own, panicked := srv.conns[0], srv.conns[1]
+			srv.mu.Unlock()
+			if !panicked.isClosed() {
+				t.Error("the connection opened before the panic was left open")
+			}
+			if own.isClosed() {
+				t.Error("the session's own connection was closed")
+			}
+		})
+	}
+}
