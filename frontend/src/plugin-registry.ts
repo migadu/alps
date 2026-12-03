@@ -1,4 +1,5 @@
 import { Logger } from './utils/logger';
+import { importPageInBackground } from './services/app-update';
 
 export interface NavTab {
     id: string;
@@ -32,8 +33,9 @@ export interface Route {
      */
     pluginId?: string;
     /**
-     * Fetches the module that defines `component`, the first time the page is
-     * shown.
+     * Imports the module that defines `component`. Keep this as a direct
+     * dynamic import so speculative load failures can be handled in the same
+     * turn as the import rejection.
      *
      * Every plugin's `index.ts` is imported eagerly, so a page it imports
      * statically ships in the first download: Calendar, Tasks, Contacts and the
@@ -113,6 +115,42 @@ export function loadComponent(
         announcedFailures.delete(component);
     }).catch(fail).finally(() => loadingComponents.delete(component));
     return true;
+}
+
+/** The pages a background fetch has already been started for. */
+const prefetchedComponents = new Set<string>();
+
+/**
+ * Fetch these pages' modules ahead of their first visit, in the shell's idle
+ * time.
+ *
+ * A page module is named by a hash of its content, and the server keeps only
+ * its own build's files. A tab still running an older build, which a mail tab
+ * left open across an upgrade is, cannot fetch its page any more and has to
+ * reload when the page is first opened. A page fetched while the build still
+ * matched is already in the tab, and opens without a reload.
+ *
+ * Quiet: a failure is not announced here. The visit announces it, through
+ * {@link loadComponent}, if the page still cannot be had then. Each page is
+ * asked for once per document, and never while the browser says it is
+ * offline, which would only leave a failure in the module map.
+ */
+export function prefetchPages(entries: ReadonlyArray<{ component: string; load?: () => Promise<unknown> }>): void {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    for (const entry of entries) {
+        const { component, load } = entry;
+        if (!load || customElements.get(component) || prefetchedComponents.has(component)
+            || loadingComponents.has(component) || failedComponents.has(component)) continue;
+        prefetchedComponents.add(component);
+        void importPageInBackground(() => load.call(entry)).catch(error => {
+            Logger.warn(`Could not fetch <${component}> ahead of its visit`, error);
+        });
+    }
+}
+
+/** Tests only: forget which pages were fetched ahead. */
+export function resetPrefetchedPages(): void {
+    prefetchedComponents.clear();
 }
 
 /** Set equality, so a re-read of /session that changed nothing announces

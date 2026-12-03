@@ -216,8 +216,8 @@ describe('the quiet moment', () => {
 });
 
 describe('a chunk the server no longer has', () => {
-  function chunkFails(): Event {
-    const event = new Event('vite:preloadError', { cancelable: true });
+  function chunkFails(payload?: Error): Event {
+    const event = Object.assign(new Event('vite:preloadError', { cancelable: true }), { payload });
     window.dispatchEvent(event);
     return event;
   }
@@ -227,6 +227,41 @@ describe('a chunk the server no longer has', () => {
     mod.installAppUpdate();
     expect(chunkFails().defaultPrevented).toBe(true);
     expect(reload).toHaveBeenCalled();
+    expect(mod.updatePending()).toBe(true);
+  });
+
+  it('ignores the Vite event for a background page import', async () => {
+    vi.useFakeTimers();
+    const mod = await load();
+    mod.installAppUpdate();
+    const failure = new TypeError('Failed to fetch dynamically imported module');
+    const background = mod.importPageInBackground(async () => {
+      expect(chunkFails(failure).defaultPrevented).toBe(false);
+      throw failure;
+    });
+
+    await expect(background).rejects.toBe(failure);
+    vi.runOnlyPendingTimers();
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(mod.updatePending()).toBe(false);
+  });
+
+  it('recovers a concurrent visit even when both imports reject with the same error', async () => {
+    vi.useFakeTimers();
+    const mod = await load();
+    mod.installAppUpdate();
+    const failure = new TypeError('Failed to fetch dynamically imported module');
+    const background = mod.importPageInBackground(async () => {
+      chunkFails(failure);
+      throw failure;
+    });
+    chunkFails(failure);
+
+    await expect(background).rejects.toBe(failure);
+    vi.runOnlyPendingTimers();
+
+    expect(reload).toHaveBeenCalledTimes(1);
     expect(mod.updatePending()).toBe(true);
   });
 
