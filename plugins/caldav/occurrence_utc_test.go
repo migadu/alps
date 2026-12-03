@@ -27,6 +27,15 @@ func TestOrganizerRecordsAReplyToAMovedAllDayOccurrence(t *testing.T) {
 	)
 	single := moveDates.Replace(offsiteDay(1, ";VALUE=DATE:20260923", "Offsite", itip.NeedsAction))
 	rangeUpdate := moveDates.Replace(offsiteDay(1, ";RANGE=THISANDFUTURE;VALUE=DATE:20260923", "Offsite", itip.NeedsAction))
+	// Moved a day earlier, the occurrence starts on the day that a midnight
+	// 13 hours east of UTC falls on in UTC, and that midnight is nearer the
+	// start of the day it was moved to than of its original day.
+	moveEarlier := strings.NewReplacer(
+		"DTSTART;VALUE=DATE:20260923", "DTSTART;VALUE=DATE:20260922",
+		"DTEND;VALUE=DATE:20260924", "DTEND;VALUE=DATE:20260923",
+	)
+	singleEarlier := moveEarlier.Replace(offsiteDay(1, ";VALUE=DATE:20260923", "Offsite", itip.NeedsAction))
+	rangeEarlier := moveEarlier.Replace(offsiteDay(1, ";RANGE=THISANDFUTURE;VALUE=DATE:20260923", "Offsite", itip.NeedsAction))
 	series := strings.NewReplacer(
 		"SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=3\nSUMMARY:",
 		"ATTENDEE;PARTSTAT=ACCEPTED:mailto:ada@example.com", "ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:ada@example.com",
@@ -39,6 +48,8 @@ func TestOrganizerRecordsAReplyToAMovedAllDayOccurrence(t *testing.T) {
 		{"standalone, Honolulu midnight", single, "20260923", "20260924", "20260925", "20260923T100000Z", 1},
 		{"range, Honolulu midnight", series + rangeUpdate, "20260930", "20261001", "20261002", "20260930T100000Z", 3},
 		{"range, Auckland midnight", series + rangeUpdate, "20260930", "20261001", "20261002", "20260929T110000Z", 3},
+		{"standalone a day earlier, Tonga midnight", singleEarlier, "20260923", "20260922", "20260923", "20260922T110000Z", 1},
+		{"range a day earlier, Auckland midnight", series + rangeEarlier, "20260930", "20260929", "20260930", "20260929T110000Z", 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
@@ -86,28 +97,33 @@ func TestApplyingATitleUpdateKeepsTheAnswerAndReminderOfAMovedAllDayOccurrence(t
 	const header = "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"
 	const alarm = "BEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:Bring slides\nTRIGGER:-PT15M\nEND:VALARM\n"
 	const title = "Offsite renamed"
-	moveDates := strings.NewReplacer(
-		"DTSTART;VALUE=DATE:20260923", "DTSTART;VALUE=DATE:20260924",
-		"DTEND;VALUE=DATE:20260924", "DTEND;VALUE=DATE:20260925",
-	)
-	original := moveDates.Replace(offsiteDay(1, ";VALUE=DATE:20260923", "Offsite", itip.Accepted))
-	withReminder := strings.Replace(original, "END:VEVENT", alarm+"END:VEVENT", 1)
 	series := strings.Replace(offsite, "SUMMARY:", "RRULE:FREQ=WEEKLY;COUNT=3\nSUMMARY:", 1)
 
+	// The update names the 23rd with a midnight in UTC. Moved a day earlier,
+	// the occurrence starts on the day that Tonga's midnight, 13 hours east of
+	// UTC, falls on in UTC.
 	for _, tc := range []struct {
-		name, master string
-		wantItems    int
+		name, master, start, end, updateID string
+		wantItems                          int
 	}{
-		{"standalone", "", 1},
-		{"in a series", series, 2},
+		{"standalone", "", "20260924", "20260925", "20260923T100000Z", 1},
+		{"in a series", series, "20260924", "20260925", "20260923T100000Z", 2},
+		{"standalone a day earlier", "", "20260922", "20260923", "20260922T110000Z", 1},
+		{"in a series a day earlier", series, "20260922", "20260923", "20260922T110000Z", 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			moveDates := strings.NewReplacer(
+				"DTSTART;VALUE=DATE:20260923", "DTSTART;VALUE=DATE:"+tc.start,
+				"DTEND;VALUE=DATE:20260924", "DTEND;VALUE=DATE:"+tc.end,
+			)
+			original := moveDates.Replace(offsiteDay(1, ";VALUE=DATE:20260923", "Offsite", itip.Accepted))
+			withReminder := strings.Replace(original, "END:VEVENT", alarm+"END:VEVENT", 1)
 			h := newHarness(t)
 			h.dav.returnWholeObjects = true
 			path := testCalendar + "offsite.ics"
 			h.dav.save(path, parseICS(t, header+tc.master+withReminder+"END:VCALENDAR\n"))
 
-			update := moveDates.Replace(offsiteDay(2, ":20260923T100000Z", title, itip.NeedsAction))
+			update := moveDates.Replace(offsiteDay(2, ":"+tc.updateID, title, itip.NeedsAction))
 			uid := h.deliver("grace@example.org", title, header+"METHOD:REQUEST\n"+update+"END:VCALENDAR\n")
 			if view := h.invitation(uid); view.State != invUpdate {
 				t.Fatalf("invitation state %q, want an update", view.State)
@@ -125,7 +141,7 @@ func TestApplyingATitleUpdateKeepsTheAnswerAndReminderOfAMovedAllDayOccurrence(t
 			if got := valueIn(item, ical.PropSummary); got != title {
 				t.Errorf("stored title %q, want %q", got, title)
 			}
-			if valueIn(item, ical.PropDateTimeStart) != "20260924" || valueIn(item, ical.PropDateTimeEnd) != "20260925" {
+			if valueIn(item, ical.PropDateTimeStart) != tc.start || valueIn(item, ical.PropDateTimeEnd) != tc.end {
 				t.Errorf("title update changed the dates of the moved occurrence: %+v", item.Props)
 			}
 			if status := itip.PartyOf(itip.Attendee(item, testUser)).Status; status != itip.Accepted {
@@ -135,6 +151,33 @@ func TestApplyingATitleUpdateKeepsTheAnswerAndReminderOfAMovedAllDayOccurrence(t
 				t.Errorf("the renamed occurrence lost its reminder: %+v", item.Children)
 			}
 		})
+	}
+}
+
+// The attendee was invited to the 23rd alone, and it was moved a day earlier.
+// The organizer cancels the 23rd and names it with Tonga's midnight, 13 hours
+// east of UTC, which falls on the 22nd in UTC. The moved occurrence goes.
+func TestCancellingAnAllDayOccurrenceMovedADayEarlier(t *testing.T) {
+	const header = "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"
+	moveEarlier := strings.NewReplacer(
+		"DTSTART;VALUE=DATE:20260923", "DTSTART;VALUE=DATE:20260922",
+		"DTEND;VALUE=DATE:20260924", "DTEND;VALUE=DATE:20260923",
+	)
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	h.dav.save(testCalendar+"offsite.ics", parseICS(t, header+
+		moveEarlier.Replace(offsiteDay(1, ";VALUE=DATE:20260923", "Offsite", itip.Accepted))+"END:VCALENDAR\n"))
+
+	cancel := strings.Replace(moveEarlier.Replace(offsiteDay(2, ":20260922T110000Z", "Offsite", itip.NeedsAction)),
+		"SUMMARY:", "STATUS:CANCELLED\nSUMMARY:", 1)
+	uid := h.deliver("grace@example.org", "Cancelled", header+"METHOD:CANCEL\n"+cancel+"END:VCALENDAR\n")
+	if view := h.invitation(uid); view.State != invCancel {
+		t.Fatalf("invitation state %q, want a cancellation", view.State)
+	}
+	h.expect(h.do(http.MethodPost, "/calendar/invitation/apply", invitationRequest{Mailbox: "INBOX", UID: uid}), http.StatusOK)
+
+	if got := listedOffsite(t, h); len(got) != 0 {
+		t.Fatalf("listed %q after the cancellation, want nothing", got)
 	}
 }
 
