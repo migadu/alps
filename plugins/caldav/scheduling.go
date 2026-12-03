@@ -44,7 +44,9 @@ var clock = time.Now
 //
 // A series with neither UNTIL nor COUNT has no last occurrence, and is never
 // over. Nor is a task, which still matters overdue. Nor is a series too long
-// to read in bounded time and memory: its guests are still told.
+// to read in bounded time and memory: its guests are still told. A series'
+// rule is read as the calendar lists it, on the clock of its time zone, so
+// its last occurrence is the one the listing gives.
 func ended(cal *ical.Calendar, now time.Time) bool {
 	items := itip.Items(cal)
 	if len(items) == 0 {
@@ -61,17 +63,33 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 		length := end.Sub(start)
 		last := end
 		if rule := item.Props.Get(ical.PropRecurrenceRule); rule != nil {
-			opt, err := itip.RecurrenceRule(rule.Value, start.UTC())
+			wallStart, err := ruleStart(cal, item)
+			if err != nil {
+				return false
+			}
+			opt, err := itip.RecurrenceRule(rule.Value, wallStart.UTC())
 			if err != nil || (opt.Until.IsZero() && opt.Count == 0) || (!opt.Until.IsZero() && opt.Until.After(now)) {
 				return false
 			}
-			opt.Dtstart = start.UTC()
-			at, over := lastRuleStart(*opt, now.Add(-length))
-			if !over {
-				return false
+			// A rule with a count is read from its start. One that would
+			// cost more than a listing reads to come up to now is too long
+			// to read: a day at a time when it repeats within a day, as the
+			// listing reads it.
+			if opt.Count > 0 {
+				reach := *opt
+				if reach.Freq > rrule.DAILY {
+					reach.Freq, reach.Interval = rrule.DAILY, 1
+				}
+				if ruleWork(&reach, wallStart, now.Add(-length)) > maxRuleWork {
+					return false
+				}
 			}
-			if !at.IsZero() {
-				last = at.Add(length)
+			// An occurrence that starts after now-length ends after now.
+			// The listing reads the rule up to the first, and gives an
+			// error for a rule longer than it reads.
+			later, err := reachesSlot(context.Background(), cal, item, rule.Value, now.Add(-length).Add(time.Nanosecond), lastRecurrenceDate)
+			if err != nil || later {
+				return false
 			}
 		}
 		for _, rdate := range item.Props[ical.PropRecurrenceDates] {
@@ -93,79 +111,6 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 		}
 	}
 	return true
-}
-
-// lastRuleStart reads a rule with COUNT or UNTIL for the start of its last
-// occurrence, zero if it has none. It reads one start at a time, so memory
-// stays the same however many there are, and stops with false at the first
-// start after notAfter: the series is not over. It also gives false for a
-// rule too long to read: more than maxRuleSteps starts, the most a listing
-// reads, or more than maxRuleWork in all.
-func lastRuleStart(options rrule.ROption, notAfter time.Time) (time.Time, bool) {
-	first := options.Dtstart
-	if first.After(notAfter) {
-		return time.Time{}, false
-	}
-	// As in a listing, the rule is read whole calendar cycles later, as near
-	// the year 9999 as notAfter allows, and each start moved back: there the
-	// library gives up looking for a next start. An Easter rule keeps its
-	// years.
-	years := 0
-	if len(options.Byeaster) == 0 {
-		years = max(lastRecurrenceDate.Year()-notAfter.Year(), 0) / calendarCycle * calendarCycle
-	}
-	// A rule that gives no further start is read on up to there, which
-	// counts too: a day at a time when it repeats within a day, as
-	// walkByDay passes over the days without a start.
-	reach := options
-	if reach.Freq > rrule.DAILY {
-		reach.Freq, reach.Interval = rrule.DAILY, 1
-	}
-	if ruleWork(&reach, first, lastRecurrenceDate.AddDate(-years, 0, 0)) > maxRuleWork {
-		return time.Time{}, false
-	}
-	options.Dtstart = first.AddDate(years, 0, 0)
-	if options.Until.IsZero() {
-		// Without UNTIL, the library ends a rule about 292 years on.
-		options.Until = lastRecurrenceDate
-	} else {
-		options.Until = options.Until.AddDate(years, 0, 0)
-	}
-	rule, err := itip.NewRule(options)
-	if err != nil {
-		return time.Time{}, false
-	}
-	next := rule.Iterator()
-	work := func(at time.Time) int64 { return ruleWork(&options, first, at) }
-	var walk *dayWalk
-	if options.Freq > rrule.DAILY {
-		// A rule that repeats within a day is read a day at a time, and
-		// counted here.
-		if walk, err = walkByDay(options, options.Dtstart); err != nil {
-			return time.Time{}, false
-		}
-		next = walk.nextDate
-		work = func(time.Time) int64 { return walk.work() }
-	}
-	var last time.Time
-	for n := range maxRuleSteps {
-		at, ok := next()
-		if !ok {
-			if walk != nil && walk.over {
-				return time.Time{}, false
-			}
-			return last, true
-		}
-		at = at.AddDate(-years, 0, 0)
-		if at.After(notAfter) || work(at) > maxRuleWork {
-			return time.Time{}, false
-		}
-		last = at
-		if walk != nil && n+1 == options.Count {
-			return last, true
-		}
-	}
-	return time.Time{}, false
 }
 
 // A range can move the last occurrence past both the master's original end

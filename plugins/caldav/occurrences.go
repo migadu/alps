@@ -327,17 +327,26 @@ func eventOverlaps(start, end, from, until time.Time) bool {
 	return start.Before(until) && (end.After(from) || start.Equal(end) && !start.Before(from))
 }
 
+// ruleStart is the start a series' rule is read from: in a time zone, the
+// wall time of DTSTART on that zone's clock, written as UTC, and otherwise
+// DTSTART itself.
+func ruleStart(cal *ical.Calendar, master *ical.Component) (time.Time, error) {
+	start := master.Props.Get(ical.PropDateTimeStart)
+	if start == nil {
+		return time.Time{}, fmt.Errorf("missing DTSTART")
+	}
+	if start.Params.Get(ical.ParamTimezoneID) == "" {
+		at, _, err := itip.Time(cal, start)
+		return at, err
+	}
+	return time.Parse(eventWallTime, strings.TrimSpace(start.Value))
+}
+
 // visit returns false once the caller has enough occurrences.
 func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component, value string, from, until time.Time, visit func(time.Time) bool) error {
 	start := master.Props.Get(ical.PropDateTimeStart)
 	tzid := start.Params.Get(ical.ParamTimezoneID)
-	var wallStart time.Time
-	var err error
-	if tzid == "" {
-		wallStart, _, err = itip.Time(cal, start)
-	} else {
-		wallStart, err = time.Parse(eventWallTime, strings.TrimSpace(start.Value))
-	}
+	wallStart, err := ruleStart(cal, master)
 	if err != nil {
 		return err
 	}
