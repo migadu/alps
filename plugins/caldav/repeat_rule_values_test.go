@@ -111,3 +111,31 @@ func TestTaskRepeatRuleKeepsEasterOffsetsWithinTheYear(t *testing.T) {
 		}
 	}
 }
+
+// RFC 5545 reads each list of a rule as a set, so a time named twice is one
+// time. A daily rule at 09:00 named twice gives one occurrence a day, and the
+// second of a month's Mondays at 09:00 is its second Monday, as with 09:00
+// named once.
+func TestRepeatRuleTimeNamedTwiceIsOneTime(t *testing.T) {
+	for _, test := range []struct {
+		rule string
+		want []string
+	}{
+		{"FREQ=DAILY;BYHOUR=9,9;COUNT=4", []string{"2026-01-12", "2026-01-13", "2026-01-14", "2026-01-15"}},
+		{"FREQ=MONTHLY;BYDAY=MO;BYHOUR=9,9;BYSETPOS=2;COUNT=3", []string{"2026-01-12", "2026-02-09", "2026-03-09"}},
+	} {
+		cal := parseICS(t, calendarWith(eventWith("DTSTART:20260112T090000Z\nDTEND:20260112T100000Z\nRRULE:"+test.rule+"\n")))
+		from, until := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+		listed, err := occurrences(t.Context(), cal, itip.Master(cal), from, until)
+		if err != nil {
+			t.Fatalf("%s: %v", test.rule, err)
+		}
+		var starts []string
+		for _, occurrence := range listed {
+			starts = append(starts, occurrence.start.Format(time.DateOnly))
+		}
+		if !slices.Equal(starts, test.want) {
+			t.Errorf("%s listed %v, want %v", test.rule, starts, test.want)
+		}
+	}
+}

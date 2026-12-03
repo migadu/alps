@@ -549,16 +549,22 @@ func recurrenceNamesFor(stored *ical.Calendar) recurrenceNames {
 	return recurrenceNames{}
 }
 
+// detachedRecurrenceNames knows the original days of items, the detached
+// occurrences of an all-day series, from each RECURRENCE-ID that states its
+// day: a date, and a zoned or floating time, which an app writes at the day's
+// midnight. A UTC time can name either of two days, and is read against these.
 func detachedRecurrenceNames(items []*ical.Component) recurrenceNames {
-	days := make(map[time.Time]bool)
+	names := recurrenceNames{byDay: true, detachedDays: make(map[time.Time]bool)}
 	for _, item := range items {
-		if id := item.Props.Get(ical.PropRecurrenceID); id != nil {
-			if original, date, err := Time(nil, id); err == nil && date {
-				days[original] = true
-			}
+		id := item.Props.Get(ical.PropRecurrenceID)
+		if id == nil || strings.HasSuffix(strings.TrimSpace(id.Value), "Z") {
+			continue
+		}
+		if day, err := names.day(nil, id); err == nil {
+			names.detachedDays[day] = true
 		}
 	}
-	return recurrenceNames{byDay: true, detachedDays: days}
+	return names
 }
 
 // Update returns the copy an organizer's newer REQUEST makes of the one
@@ -974,7 +980,9 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 
 // fromCutoff reports whether the occurrence prop of cal names is at or after
 // the one cutoff of from names, and whether it is that one. In an all-day
-// series both are read as days, whichever form each is written in.
+// series both are read as days, whichever form each is written in, and in a
+// floating series as their written dates and clock times, whatever zone
+// either names: the occurrences are at the same clock time in every zone.
 func fromCutoff(names recurrenceNames, cal *ical.Calendar, prop *ical.Prop, from *ical.Calendar, cutoff *ical.Prop) (after, at bool) {
 	if names.byDay {
 		day, err := names.day(cal, prop)
@@ -984,8 +992,12 @@ func fromCutoff(names recurrenceNames, cal *ical.Calendar, prop *ical.Prop, from
 		}
 		return !day.Before(first), day.Equal(first)
 	}
-	when, date, err := Time(cal, prop)
-	limit, isDate, limitErr := Time(from, cutoff)
+	read := func(cal *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) { return Time(cal, prop) }
+	if names.byClock {
+		read = func(_ *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) { return FloatingOccurrenceTime(prop) }
+	}
+	when, date, err := read(cal, prop)
+	limit, isDate, limitErr := read(from, cutoff)
 	if err != nil || limitErr != nil || date != isDate {
 		return false, false
 	}
@@ -1327,14 +1339,8 @@ func zoneOffset(tz *ical.Component, at time.Time, instant bool) (time.Duration, 
 			onsets = append(onsets, start)
 		}
 		if rule := obs.Props.Get(ical.PropRecurrenceRule); rule != nil {
-			// No zone changes its offset within a day, so a rule that
-			// repeats that often is not read, and the observance keeps the
-			// onset of its start.
-			if opt, err := RecurrenceRule(rule.Value, time.Time{}); err == nil && opt.Freq <= rrule.DAILY {
-				opt.Dtstart = start
-				if t := lastOnset(*opt, through); !t.IsZero() {
-					onsets = append(onsets, t)
-				}
+			if t, ok := ruleOnset(rule.Value, start, through); ok && !t.IsZero() {
+				onsets = append(onsets, t)
 			}
 		}
 		for _, rdate := range obs.Props[ical.PropRecurrenceDates] {
