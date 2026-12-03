@@ -644,6 +644,8 @@ export const fr = {
     },
     undoFailed: 'Impossible d’annuler',
     messageDeleteFailed: 'Le message n\'a pas pu être supprimé',
+    messagesDeleteFailed: 'Les messages n\'ont pas pu être supprimés',
+    deleteViewChanged: 'Rien n\'a été supprimé : le dossier ou la recherche affiché a changé',
     moveFailed: 'Impossible de déplacer',
     copyFailed: 'Impossible de copier',
     subscribeFailed: "Impossible de s’abonner",

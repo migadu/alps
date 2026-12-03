@@ -715,6 +715,8 @@ export const pt = {
     },
     undoFailed: 'Não foi possível desfazer',
     messageDeleteFailed: 'Não foi possível eliminar a mensagem',
+    messagesDeleteFailed: 'Não foi possível eliminar as mensagens',
+    deleteViewChanged: 'Nada foi eliminado: a pasta ou a pesquisa no ecrã mudou',
     moveFailed: 'Não foi possível mover',
     copyFailed: 'Não foi possível copiar',
     subscribeFailed: "Não foi possível subscrever",

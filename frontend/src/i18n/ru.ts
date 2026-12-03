@@ -749,6 +749,8 @@ export const ru = {
     },
     undoFailed: 'Не удалось отменить действие',
     messageDeleteFailed: 'Не удалось удалить письмо',
+    messagesDeleteFailed: 'Не удалось удалить письма',
+    deleteViewChanged: 'Ничего не удалено: папка или поиск на экране изменились',
     moveFailed: 'Не удалось переместить',
     copyFailed: 'Не удалось скопировать',
     subscribeFailed: 'Не удалось подписаться',

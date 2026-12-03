@@ -661,6 +661,8 @@ export const rs = {
     },
     undoFailed: 'Није могуће поништити',
     messageDeleteFailed: 'Порука није могла бити обрисана',
+    messagesDeleteFailed: 'Поруке нису могле бити обрисане',
+    deleteViewChanged: 'Ништа није обрисано: фасцикла или претрага на екрану се променила',
     moveFailed: 'Није могуће преместити',
     copyFailed: 'Није могуће копирати',
     subscribeFailed: "Претплата није успела",
