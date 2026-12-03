@@ -974,7 +974,9 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 
 // fromCutoff reports whether the occurrence prop of cal names is at or after
 // the one cutoff of from names, and whether it is that one. In an all-day
-// series both are read as days, whichever form each is written in.
+// series both are read as days, whichever form each is written in, and in a
+// floating series as their written dates and clock times, whatever zone
+// either names: the occurrences are at the same clock time in every zone.
 func fromCutoff(names recurrenceNames, cal *ical.Calendar, prop *ical.Prop, from *ical.Calendar, cutoff *ical.Prop) (after, at bool) {
 	if names.byDay {
 		day, err := names.day(cal, prop)
@@ -984,8 +986,12 @@ func fromCutoff(names recurrenceNames, cal *ical.Calendar, prop *ical.Prop, from
 		}
 		return !day.Before(first), day.Equal(first)
 	}
-	when, date, err := Time(cal, prop)
-	limit, isDate, limitErr := Time(from, cutoff)
+	read := func(cal *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) { return Time(cal, prop) }
+	if names.byClock {
+		read = func(_ *ical.Calendar, prop *ical.Prop) (time.Time, bool, error) { return FloatingOccurrenceTime(prop) }
+	}
+	when, date, err := read(cal, prop)
+	limit, isDate, limitErr := read(from, cutoff)
 	if err != nil || limitErr != nil || date != isDate {
 		return false, false
 	}
