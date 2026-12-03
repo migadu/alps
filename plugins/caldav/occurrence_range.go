@@ -25,11 +25,12 @@ func boundedFollowing(ctx context.Context, cal *ical.Calendar, master *ical.Comp
 		return nil, err
 	}
 	if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
+		// A rule that reaches no date adds nothing to the tail.
 		options, err := itip.RecurrenceRule(rule.Value, time.Time{})
-		if err != nil {
+		if err != nil && !errors.Is(err, itip.ErrRuleReachesNoDate) {
 			return nil, err
 		}
-		if options.Count == 0 && options.Until.IsZero() {
+		if err == nil && options.Count == 0 && options.Until.IsZero() {
 			return nil, errRangeNeedsRuleEnd
 		}
 	}
