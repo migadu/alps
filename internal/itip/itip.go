@@ -798,7 +798,15 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 			return true
 		}
 		if rangeID(item) != nil {
-			applyRangeCancel(names, stored, cancel, item, rid)
+			rangeNames := names
+			if current := Master(stored); names.detachedDays != nil && current != nil {
+				// A copy of detached occurrences knows its days by the ones
+				// it holds, which an earlier item may have removed. They
+				// are few, and read again as the copy is now, as Cancelled
+				// reads the copy once this is applied.
+				rangeNames = cancellationNames(stored, current)
+			}
+			applyRangeCancel(rangeNames, stored, cancel, item, rid)
 			continue
 		}
 		key := names.key(cancel, item)
