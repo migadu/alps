@@ -2761,7 +2761,9 @@ export class MailboxPage extends LitElement {
           this.showGlobalToast(toastMessage, '', undefined, UNDO_TOAST_TIMEOUT_MS);
         }
         if (refused && refused.reason !== 'auth') {
-          this.reportActionFailed('toast.messageDeleteFailed', 'The message could not be deleted');
+          // Named by how many are left: those of the folders that refused.
+          if (doomed.length - deleted.length > 1) this.reportActionFailed('toast.messagesDeleteFailed', 'The messages could not be deleted');
+          else this.reportActionFailed('toast.messageDeleteFailed', 'The message could not be deleted');
           const went = new Set(deleted);
           if (named) {
             this.returnToDeletedCard(doomed[0], origin, putBack, cardNext);
