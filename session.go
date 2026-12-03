@@ -814,34 +814,60 @@ func (s *Session) SetHTTPBasicAuth(req *http.Request) {
 // can call it without risking a double free or a leaked resource. Previously
 // each exit path cleaned up a different subset, which is how expiring sessions
 // leaked their attachments and permanently inflated the global budget.
+//
+// Each step recovers on its own, and lets go of its lock by a defer: a panic
+// in one leaves neither the steps after it undone nor a lock held, which
+// every later request of the session would wait on for ever.
 func (s *Session) teardown() {
 	s.teardownOnce.Do(func() {
 		// First, so that the pages' event streams end with the session, not
 		// once the work in flight on its connection has returned.
-		s.push.end()
-
-		s.attachmentsLocker.Lock()
-		for _, f := range s.attachments {
-			f.Remove()
-			s.manager.globalAttachmentSize.Add(-f.File.Size)
-		}
-		s.attachments = make(map[string]*Attachment)
-		s.attachmentsGone = true
-		s.attachmentsLocker.Unlock()
-
-		s.providerLocker.Lock()
-		s.providerEnded = true
-		if s.provider != nil {
-			s.provider.Close()
-			s.provider = nil
-		}
-		s.providerLocker.Unlock()
-		s.letGoOfBackground(true)
-
-		if s.cache != nil {
-			s.cache.Close()
-		}
+		s.teardownStep("ending the session's event streams", s.push.end)
+		s.teardownStep("removing the session's attachments", s.removeAttachments)
+		s.teardownStep("closing the session's connection", s.endProvider)
+		s.teardownStep("closing the session's background connection", func() { s.letGoOfBackground(true) })
+		s.teardownStep("closing the session's cache", func() {
+			if s.cache != nil {
+				s.cache.Close()
+			}
+		})
 	})
+}
+
+// teardownStep runs a step of teardown, and logs a panic in it.
+func (s *Session) teardownStep(what string, step func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			s.manager.logPanic(safego.Recovered(what, r))
+		}
+	}()
+	step()
+}
+
+// removeAttachments removes the session's attachments, and takes no more.
+func (s *Session) removeAttachments() {
+	s.attachmentsLocker.Lock()
+	defer s.attachmentsLocker.Unlock()
+	s.attachmentsGone = true
+	attachments := s.attachments
+	s.attachments = make(map[string]*Attachment)
+	for _, f := range attachments {
+		s.manager.globalAttachmentSize.Add(-f.File.Size)
+		s.teardownStep("removing an attachment of the session", f.Remove)
+	}
+}
+
+// endProvider closes the session's connection, and has a request still
+// holding the session close any it opens after (see doneWithProvider).
+func (s *Session) endProvider() {
+	s.providerLocker.Lock()
+	defer s.providerLocker.Unlock()
+	s.providerEnded = true
+	p := s.provider
+	s.provider = nil
+	if p != nil {
+		p.Close()
+	}
 }
 
 // Close destroys the session. This can be used to log the user out. It signals
@@ -1839,15 +1865,22 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 	}
 	sm.runningSessions[s] = struct{}{}
 	go func() {
+		// The session is removed however its end goes: one left behind
+		// would never expire, and its every request would find it.
 		defer func() {
 			sm.locker.Lock()
+			sm.removeSession(token)
 			delete(sm.runningSessions, s)
 			sm.locker.Unlock()
 			close(s.done)
 		}()
 		defer func() {
 			if r := recover(); r != nil {
-				sm.logger.Errorf("panic in session timeout goroutine: %v", r)
+				sm.logPanic(safego.Recovered("the session timeout goroutine", r))
+				// Its resources are let go of, should the panic have
+				// come before the teardown. A teardown begun already is
+				// not begun again.
+				s.teardown()
 			}
 		}()
 		timer := time.NewTimer(s.nextTimeout())
@@ -1899,10 +1932,6 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 				"reason", reason,
 				"duration", time.Since(s.created).Round(time.Second).String())
 		}
-
-		sm.locker.Lock()
-		sm.removeSession(token)
-		sm.locker.Unlock()
 	}()
 
 	return s, nil
