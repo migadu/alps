@@ -393,7 +393,8 @@ func (s *Session) mailboxNews(p provider.MailProvider, mailbox string) {
 // runInboxPush is the session's IDLE, begun again after each pause, for as
 // long as the session has a watch.
 //
-// A panic under an IDLE is idleInbox's to recover from, and the IDLE goes on.
+// A panic under an IDLE, or while its connection is opened, is idleInbox's to
+// recover from, and the IDLE goes on.
 // One anywhere else ends the loop as the last watch's end does, rather than
 // the process; the watches go without news and their pages poll, and the
 // next watch begins the loop again.
@@ -459,25 +460,18 @@ func (s *Session) awaitIdleTurn(pause time.Duration) bool {
 //
 // A panic under the IDLE leaves the connection in a state nobody knows: it is
 // let go of and closed, as one the server dropped, and the IDLE is tried
-// again on another after the pause a failed one waits (see idleFailed).
+// again on another after the pause a failed one waits (see idleFailed). One
+// while the connection is opened leaves none to let go of, and the IDLE is
+// tried again the same way.
 func (s *Session) idleInbox() (pause time.Duration) {
 	bg := &s.background
 	w := &s.push
 	bg.jobs.Lock()
 	defer bg.jobs.Unlock()
 
-	p := s.useBackground()
-	if p == nil {
-		// None to be had now: the session holds a connection it has given
-		// up on, or the mail server would not open one and is not asked
-		// again yet (see useBackground).
-		w.mu.Lock()
-		w.watching = nil
-		w.mu.Unlock()
-		return s.manager.pushRetry
-	}
 	// The push's own lock is let go of by defers below, so that a panic
 	// leaves it free for this to take.
+	var p provider.MailProvider
 	var stop chan struct{}
 	var restart *time.Timer
 	defer func() {
@@ -494,6 +488,16 @@ func (s *Session) idleInbox() (pause time.Duration) {
 			pause = s.idleFailed(p, err)
 		}
 	}()
+
+	if p = s.useBackground(); p == nil {
+		// None to be had now: the session holds a connection it has given
+		// up on, or the mail server would not open one and is not asked
+		// again yet (see useBackground).
+		w.mu.Lock()
+		w.watching = nil
+		w.mu.Unlock()
+		return s.manager.pushRetry
+	}
 
 	idler, ok := p.(provider.Idler)
 	if ok {
@@ -599,8 +603,9 @@ func (s *Session) watchFolders(p provider.MailProvider) bool {
 	return on
 }
 
-// idleFailed lets go of the connection an IDLE failed on, and answers how
-// long to pause before the next, longer after each failure in a row.
+// idleFailed lets go of the connection an IDLE failed on, if any, and
+// answers how long to pause before the next, longer after each failure in a
+// row. p is nil when the IDLE failed before it had a connection.
 //
 // Only a connection that is gone, or that a panic left in a state nobody
 // knows, is closed, as for any background work, and the next IDLE opens
@@ -621,8 +626,10 @@ func (s *Session) idleFailed(p provider.MailProvider, err error) time.Duration {
 		// Logged here, with its stack, whether the IDLE panicked or a
 		// goroutine of the provider's did and raised it again in the IDLE.
 		s.manager.logPanic(pe)
-		s.dropBackground()
-		closeAfterPanic(p)
+		if p != nil {
+			s.dropBackground()
+			closeAfterPanic(p)
+		}
 	} else if connectionLost(p, err) {
 		s.dropBackground()
 		p.Close()
