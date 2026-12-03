@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/pages/mailbox-page';
 import { messageSync } from '../src/services/message-sync';
 import { messageOperations } from '../src/services/message-operations';
-import { cleanup, flush, mount, waitFor } from './helpers/dom';
+import { cleanup, flush, mount, record, waitFor } from './helpers/dom';
 import { messageKey } from '../src/utils/message-key';
 
 type El = HTMLElement & Record<string, any>;
@@ -315,6 +315,50 @@ describe('the open message deleted or moved away', () => {
     await el._confirmDelete();
 
     expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('still deletes the whole folder once confirmed after the reader closed on a message that went', async () => {
+    const el = await page(8, { mailbox: 'Trash' });
+    history.replaceState(null, '', '/#/mailbox/Trash?uid=8');
+    el.handleHashChange();
+    el.selectAllMatching = true;
+    el.selectedKeys = new Set([messageKey('Trash', 9), messageKey('Trash', 8), messageKey('Trash', 7)]);
+    await el.updateComplete;
+    vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
+    const remove = vi.spyOn(messageOperations, 'deleteMatchingResult').mockResolvedValue({ ok: true, count: 3 });
+
+    await act(el, { action: 'delete' });
+    expect(el.showDeleteConfirm).toBe(true);
+    // While the question is up, a check of the folder finds the open message
+    // gone and closes the reader: only the message leaves the address.
+    history.replaceState(null, '', '/#/mailbox/Trash');
+    el.handleHashChange();
+    await el._confirmDelete();
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('Trash', { query: '', except: [] });
+  });
+
+  it.each([
+    { view: 'another folder', address: '/#/mailbox/INBOX' },
+    { view: 'another search', address: '/#/mailbox/Trash?q=is%3Aunread' },
+  ])('says so when a confirmed whole-folder delete no longer applies to $view', async ({ address }) => {
+    const el = await page(8, { mailbox: 'Trash' });
+    history.replaceState(null, '', '/#/mailbox/Trash');
+    el.handleHashChange();
+    el.selectAllMatching = true;
+    el.selectedKeys = new Set([messageKey('Trash', 9), messageKey('Trash', 8), messageKey('Trash', 7)]);
+    await el.updateComplete;
+    vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
+    const remove = vi.spyOn(messageOperations, 'deleteMatchingResult').mockResolvedValue({ ok: true, count: 3 });
+    const toasts = record<CustomEvent>(window, 'show-toast');
+
+    await act(el, { action: 'delete' });
+    history.replaceState(null, '', address);
+    el.handleHashChange();
+    await el._confirmDelete();
+
+    expect(remove).not.toHaveBeenCalled();
+    expect(toasts.map(toast => toast.detail.message)).toEqual(['toast.messageDeleteFailed']);
   });
 
   it('moves only the originally checked keys after the permanent part of a mixed delete', async () => {
