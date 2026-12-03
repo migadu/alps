@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
 	"github.com/migadu/go-imap/imapclient"
@@ -266,7 +267,14 @@ var errUnanswered = errors.New("imap: no answer in time")
 // connection and returns the same unanswered, lost-connection error.
 func (p *IMAPProvider) answeredWithin(what string, wait func() error) error {
 	answered := make(chan error, 1)
-	go func() { answered <- wait() }()
+	go func() {
+		defer func() {
+			if v := recover(); v != nil {
+				answered <- safego.Recovered(what, v)
+			}
+		}()
+		answered <- wait()
+	}()
 	timeout := p.responseTimeout
 	if timeout <= 0 {
 		timeout = defaultResponseTimeout

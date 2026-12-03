@@ -93,6 +93,13 @@ under `frontend/src` or `plugins/*/frontend` is finished only when the dist is r
 - After a bump, run the Go tests and the browser suite (`E2E_SKIP_BUILD=1` when the frontend did
   not change).
 
+## Go
+
+- A panic on a goroutine that does not recover ends the process, and a handler's recover does
+  not reach a goroutine the handler starts. Start one with `safego.Go`, hand a callback to
+  `time.AfterFunc` through `safego.Func` (`internal/safego`), or begin it with a deferred
+  recover. `TestEveryGoroutineRecovers` fails on any other.
+
 ## Frontend
 
 - Stylesheets use logical properties (`margin-inline-start`, `inset-inline-end`,

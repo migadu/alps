@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
 )
@@ -290,6 +291,11 @@ func (s *Session) doneWithBackground() {
 	}
 	var idle *time.Timer
 	idle = time.AfterFunc(s.manager.backgroundIdle, func() {
+		defer func() {
+			if v := recover(); v != nil {
+				s.manager.logPanic(safego.Recovered("the idle close of a background connection", v))
+			}
+		}()
 		// Holding jobs, so that no other is opened while this one closes.
 		bg.jobs.Lock()
 		defer bg.jobs.Unlock()
@@ -468,8 +474,15 @@ func (s *Session) giveUpConnection(p provider.MailProvider, done <-chan error) {
 	// closed, as the one of any background operation running now is.
 	s.push.interrupt()
 	go func() {
+		// Counted out however Close ends, or the session would never use a
+		// background connection again.
+		defer s.givenUp.Add(-1)
+		defer func() {
+			if v := recover(); v != nil {
+				s.manager.logPanic(safego.Recovered("the close of a connection given up on", v))
+			}
+		}()
 		<-done
 		p.Close()
-		s.givenUp.Add(-1)
 	}()
 }

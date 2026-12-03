@@ -3,17 +3,32 @@ package imap
 import (
 	"log"
 
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap/imapclient"
 )
 
+// subscriptionsRead is what readSubscriptions read: the folders LSUB listed,
+// or nil to leave every folder subscribed, or the panic that ended the read.
+type subscriptionsRead struct {
+	subscribed map[string]bool
+	err        error
+}
+
 // readSubscriptions drains LSUB as soon as it is sent. Its replies may arrive
 // before LIST completes; leaving them queued would block the shared decoder
-// before it can read LIST's answer. A nil result leaves every folder subscribed.
-func (p *IMAPProvider) readSubscriptions(lsub *imapclient.ListCommand) <-chan map[string]bool {
-	result := make(chan map[string]bool, 1)
+// before it can read LIST's answer. A nil result leaves every folder
+// subscribed. A panic reading them is answered as an error, rather than
+// ending the process from a goroutine of its own.
+func (p *IMAPProvider) readSubscriptions(lsub *imapclient.ListCommand) <-chan subscriptionsRead {
+	result := make(chan subscriptionsRead, 1)
 	go func() {
 		defer close(result)
+		defer func() {
+			if v := recover(); v != nil {
+				result <- subscriptionsRead{err: safego.Recovered("LSUB", v)}
+			}
+		}()
 		listed, err := lsub.Collect()
 		if err != nil {
 			if p.debug {
@@ -25,7 +40,7 @@ func (p *IMAPProvider) readSubscriptions(lsub *imapclient.ListCommand) <-chan ma
 		for _, data := range listed {
 			subscribed[data.Mailbox] = true
 		}
-		result <- subscribed
+		result <- subscriptionsRead{subscribed: subscribed}
 	}()
 	return result
 }

@@ -18,6 +18,7 @@ import (
 
 	"github.com/emersion/go-message"
 	"github.com/emersion/go-message/textproto"
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
 	"github.com/migadu/go-imap/imapclient"
@@ -220,7 +221,7 @@ func (p *IMAPProvider) noteListReturnRefused() {
 func (p *IMAPProvider) listMailboxes(pattern string, options *imap.ListOptions) ([]provider.Mailbox, error) {
 	var mailboxes []provider.Mailbox
 	list := p.client.List("", pattern, options)
-	var subscribed <-chan map[string]bool
+	var subscribed <-chan subscriptionsRead
 	if options == nil {
 		// Sent before the LIST is answered, so that its answer costs no wait
 		// of its own.
@@ -269,7 +270,11 @@ func (p *IMAPProvider) listMailboxes(pattern string, options *imap.ListOptions) 
 		return nil, err
 	}
 	if subscribed != nil {
-		p.markSubscriptions(mailboxes, <-subscribed)
+		read := <-subscribed
+		if read.err != nil {
+			return nil, read.err
+		}
+		p.markSubscriptions(mailboxes, read.subscribed)
 	}
 
 	sortMailboxes(mailboxes)
@@ -1284,6 +1289,11 @@ func (p *IMAPProvider) threadedPage(mailbox string, criteria *imap.SearchCriteri
 			RFC822Size: true,
 		})
 		go func() {
+			defer func() {
+				if v := recover(); v != nil {
+					members <- fetched{err: safego.Recovered("FETCH of the conversations' other messages", v)}
+				}
+			}()
 			msgs, err := memberCmd.Collect()
 			members <- fetched{msgs, err}
 		}()

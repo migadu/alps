@@ -4,6 +4,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/migadu/alps/internal/safego"
 )
 
 // CacheEntry holds a cached value with expiration time.
@@ -38,8 +40,15 @@ func (m *cacheCleanupManager) startGlobalCleanup() {
 	})
 }
 
-// cleanupLoop is the single global cleanup goroutine
+// cleanupLoop is the single global cleanup goroutine. Each cache's sweep
+// recovers on its own (see cleanupExpiredSafely); the recover here is for the
+// loop itself, which would otherwise take the process with it.
 func (m *cacheCleanupManager) cleanupLoop() {
+	defer func() {
+		if v := recover(); v != nil {
+			safego.Log(nil)(safego.Recovered("the cache cleanup loop", v))
+		}
+	}()
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 

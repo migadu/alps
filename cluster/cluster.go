@@ -22,6 +22,7 @@ import (
 
 	sockaddr "github.com/hashicorp/go-sockaddr"
 	"github.com/hashicorp/memberlist"
+	"github.com/migadu/alps/internal/safego"
 )
 
 // Cluster manages memberlist-based cluster membership and leader election.
@@ -174,6 +175,8 @@ func NewCluster(cfg Config) (*Cluster, error) {
 
 	// Start periodic leader check (handles missed events, failure detection)
 	go func() {
+		// Each check recovers on its own; this is for the loop itself.
+		defer cluster.recoverPanic("the cluster leader loop")
 		ticker := time.NewTicker(1 * time.Second)
 		defer ticker.Stop()
 		for {
@@ -225,12 +228,24 @@ func (c *Cluster) runSafely(fn func()) {
 	fn()
 }
 
+// recoverPanic, deferred, recovers from a panic and logs it with the stack
+// where it began. It must be the deferred call itself: recover stops a panic
+// only there.
+func (c *Cluster) recoverPanic(what string) {
+	if v := recover(); v != nil {
+		safego.Log(c.logger)(safego.Recovered(what, v))
+	}
+}
+
 // rejoinLoop periodically contacts configured discovery seeds and missing IP peers.
 // Multiple live members can still be only one side of a partition. memberlist never merges
 // two disjoint clusters on its own — someone must call Join again — so without
 // this a failed startup join or a partition heals into permanent split-brain,
 // with every partition electing its own leader.
 func (c *Cluster) rejoinLoop(peers []string) {
+	// Each attempt recovers on its own (see tryRejoin); this is for the loop
+	// itself.
+	defer c.recoverPanic("the cluster rejoin loop")
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -472,12 +487,12 @@ func (c *Cluster) SetMessageHandler(handler func(msg []byte)) {
 
 func (c *Cluster) NotifyJoin(node *memberlist.Node) {
 	c.logger.Info("node joined cluster", "node", node.Name, "addr", node.Address())
-	go c.updateLeaderSafely()
+	go c.runSafely(c.updateLeader)
 }
 
 func (c *Cluster) NotifyLeave(node *memberlist.Node) {
 	c.logger.Info("node left cluster", "node", node.Name, "addr", node.Address())
-	go c.updateLeaderSafely()
+	go c.runSafely(c.updateLeader)
 }
 
 func (c *Cluster) NotifyUpdate(node *memberlist.Node) {
@@ -502,6 +517,10 @@ func (c *Cluster) NodeMeta(limit int) []byte { return nil }
 //   - "the byte slice may be modified after the call returns, so it should be
 //     copied if needed." Handing the live buffer to a goroutine makes that a
 //     real race rather than a theoretical one, so the copy comes first.
+//
+// The handler recovers from a panic, on its own goroutine. Every node is sent
+// the same message, and one that ended the process would end every node at
+// once.
 func (c *Cluster) NotifyMsg(data []byte) {
 	c.msgMtx.RLock()
 	handler := c.msgHandler
@@ -512,7 +531,7 @@ func (c *Cluster) NotifyMsg(data []byte) {
 
 	buf := make([]byte, len(data))
 	copy(buf, data)
-	go handler(buf)
+	safego.Go("a cluster message's handler", safego.Log(c.logger), func() { handler(buf) })
 }
 
 func (c *Cluster) GetBroadcasts(overhead, limit int) [][]byte {

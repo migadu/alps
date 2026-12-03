@@ -1,6 +1,7 @@
 package imap
 
 import (
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
 	"github.com/migadu/go-imap/imapclient"
@@ -130,6 +131,11 @@ func (p *IMAPProvider) sendSelectedCheck(name string) *selectedCheck {
 	// bounded FETCH queue and blocks its reader before that earlier reply.
 	// Only existence matters; Close discards all remaining fields/messages.
 	go func() {
+		defer func() {
+			if v := recover(); v != nil {
+				changed <- selectedDelta{err: safego.Recovered("FETCH CHANGEDSINCE", v)}
+			}
+		}()
 		any := fetch.Next() != nil
 		changed <- selectedDelta{changed: any, err: fetch.Close()}
 	}()
