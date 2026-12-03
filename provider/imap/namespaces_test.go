@@ -154,20 +154,21 @@ func TestListMailboxesListsANamespaceTheListingLeftOut(t *testing.T) {
 }
 
 // A namespace the server will not list leaves the user's own folders a
-// listing, and the listing says that it is short of folders, so that what is
-// kept of the folders it does not hold (the folder order) is kept for them. A
-// listing that reached every namespace is whole.
-func TestListMailboxesSaysWhenANamespaceWasNotListed(t *testing.T) {
+// listing, and the listing names the prefix of the namespace it is short of,
+// so that what is kept of the folders it does not hold (the folder order) is
+// kept for that namespace's folders alone. A listing that reached every
+// namespace names none.
+func TestListMailboxesNamesTheNamespacesItDidNotList(t *testing.T) {
 	type partialLister interface {
-		ListMailboxesPartial() ([]provider.Mailbox, bool, error)
+		ListMailboxesPartial() ([]provider.Mailbox, []string, error)
 	}
-	list := func(t *testing.T, srv *scriptedIMAP) ([]string, bool) {
+	list := func(t *testing.T, srv *scriptedIMAP) ([]string, []string) {
 		t.Helper()
 		lister, ok := provider.MailProvider(scriptedProvider(t, srv)).(partialLister)
 		if !ok {
-			t.Fatal("the IMAP provider does not say whether its folder list is whole")
+			t.Fatal("the IMAP provider does not name the namespaces its folder list is short of")
 		}
-		mailboxes, partial, err := lister.ListMailboxesPartial()
+		mailboxes, unlisted, err := lister.ListMailboxesPartial()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -175,21 +176,22 @@ func TestListMailboxesSaysWhenANamespaceWasNotListed(t *testing.T) {
 		for _, mbox := range mailboxes {
 			names = append(names, mbox.Name)
 		}
-		return names, partial
+		return names, unlisted
 	}
 
 	refused := &scriptedIMAP{
 		caps:       "IMAP4rev1 NAMESPACE",
-		namespace:  sharedLayout,
+		namespace:  `* NAMESPACE (("" "/")) (("Other Users/" "/")) (("Shared/" "/"))`,
 		list:       []string{`* LIST (\HasNoChildren) "/" INBOX`, `* LIST (\HasNoChildren) "/" Home`},
+		listUnder:  map[string][]string{`"" "Other Users/*"`: {`* LIST (\HasNoChildren) "/" "Other Users/bob/Plans"`}},
 		refuseList: []string{`"" "Shared/*"`},
 	}
-	names, partial := list(t, refused)
-	if want := []string{"INBOX", "Home"}; !slices.Equal(names, want) {
-		t.Errorf("listed %q, want the user's own folders %q", names, want)
+	names, unlisted := list(t, refused)
+	if want := []string{"INBOX", "Home", "Other Users/bob/Plans"}; !slices.Equal(names, want) {
+		t.Errorf("listed %q, want the user's own folders and bob's %q", names, want)
 	}
-	if !partial {
-		t.Error("a listing without the namespace the server refused to list says it is whole")
+	if want := []string{"Shared/"}; !slices.Equal(unlisted, want) {
+		t.Errorf("a listing without the namespace the server refused to list names %q as not listed, want %q", unlisted, want)
 	}
 
 	whole := &scriptedIMAP{
@@ -198,8 +200,8 @@ func TestListMailboxesSaysWhenANamespaceWasNotListed(t *testing.T) {
 		list:      []string{`* LIST (\HasNoChildren) "/" INBOX`, `* LIST (\HasNoChildren) "/" Home`},
 		listUnder: map[string][]string{`"" "Shared/*"`: {`* LIST (\HasNoChildren) "/" "Shared/Team"`}},
 	}
-	if names, partial := list(t, whole); partial {
-		t.Errorf("a listing of every namespace (%q) says it is partial", names)
+	if names, unlisted := list(t, whole); len(unlisted) != 0 {
+		t.Errorf("a listing of every namespace (%q) names %q as not listed", names, unlisted)
 	}
 }
 
