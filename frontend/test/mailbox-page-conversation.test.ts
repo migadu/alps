@@ -346,16 +346,19 @@ describe('a card\'s own verbs', () => {
       expect(el.selectedMessage).toBeNull();
     });
 
-    it('says when it did not happen, and leaves the card', async () => {
+    it('drops the card at once, and says when it did not happen and brings the card back', async () => {
       const el = await page();
       const toasts = record<CustomEvent>(window, 'show-toast');
+      const reader = el.shadowRoot!.querySelector('alps-message-reader') as El;
+      const restore = vi.spyOn(reader, 'restoreCard').mockImplementation(() => {});
       const done = vi.fn();
       moveStatus = 500;
 
       await act(el, { action: 'delete', uid: '5', mailbox: 'INBOX', done });
 
-      expect(done).toHaveBeenCalledWith(false);
+      expect(done).toHaveBeenCalledWith(true);
       expect(toasts.at(-1)!.detail.message).toBe('toast.moveFailed');
+      expect(restore).toHaveBeenCalledWith(messageKey('INBOX', 5));
     });
 
     it('asks first where a move to Trash would change nothing, and deletes from that folder', async () => {
