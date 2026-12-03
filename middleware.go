@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/migadu/alps/internal/safego"
 )
 
 // HandlerFunc is a function serving HTTP requests.
@@ -333,10 +335,22 @@ func (r *Router) wrapHandler(h HandlerFunc) http.HandlerFunc {
 		cw := &committedWriter{ResponseWriter: w}
 		defer func() {
 			if rec := recover(); rec != nil {
-				r.server.logger.Errorf("PANIC in handler for %s: %v", req.URL.Path, rec)
+				if rec == http.ErrAbortHandler {
+					// A handler's own abort: Go's to carry out, and no
+					// fault to log.
+					panic(rec)
+				}
+				logPanic(r.server.logger, safego.Recovered("the handler for "+req.URL.Path, rec))
 				if !cw.committed {
 					http.Error(cw, "Internal Server Error", http.StatusInternalServerError)
+					return
 				}
+				// The answer has begun, and ending it now as Go ends any
+				// other would present the bytes sent as all of it: a client
+				// would save half a download as the whole. Go cuts it off
+				// instead, closing the connection or resetting the HTTP/2
+				// stream, and logs nothing more.
+				panic(http.ErrAbortHandler)
 			}
 		}()
 

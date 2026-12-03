@@ -118,7 +118,7 @@ An error the handler returns becomes a JSON answer `{"error": ..., "code": ..., 
 
 These are recognised in an error that wraps them, so wrap with `%w`, not `%v`, as `gpg` does for its store errors: an error wrapped with `%v` is a 500.
 
-A panic in a handler is recovered, logged, and answered with a plain-text 500.
+A panic in a handler is recovered, logged at error level with its stack, and answered with a plain-text 500. Once the answer has begun, it is cut off instead: the connection is closed, or the HTTP/2 stream reset, so that the client sees it end short rather than take what was sent for all of it.
 
 ### Configuration and Per-User Data
 
@@ -463,7 +463,7 @@ func init() {
 }
 ```
 
-Jobs run on a scheduler that ticks once an hour. The interval is fixed in code and cannot be configured, and the first run comes one hour after startup, not at startup. On every tick all registered jobs run one after another in a single goroutine, in no fixed order. A `GoPlugin`'s job is registered under the name `<plugin name>:<job name>`, for example `base:cleanup_bimi_avatars`, which deletes cached BIMI avatars older than 7 days. A job that returns an error or panics is logged at error level and runs again on the next tick.
+Jobs run on a scheduler that ticks once an hour. The interval is fixed in code and cannot be configured, and the first run comes one hour after startup, not at startup. On every tick all registered jobs run one after another in a single goroutine, in no fixed order. A `GoPlugin`'s job is registered under the name `<plugin name>:<job name>`, for example `base:cleanup_bimi_avatars`, which deletes cached BIMI avatars older than 7 days. A job that returns an error or panics is logged at error level, a panic with its stack, and runs again on the next tick.
 
 Jobs are registered when the server loads the plugin, after the `enabled` rules are applied (see [Registering the Plugin](#registering-the-plugin)), so only the loaded plugins' jobs run. They are registered for the value `p.Plugin()` returns, whether `Loader()` returns it or a loader of its own does. A loader that wraps that value in a type of its own, as `caldav` and `carddav` do, registers no jobs.
 

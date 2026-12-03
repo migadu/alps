@@ -231,7 +231,7 @@ func (m *Manager) initAutocert(isLeaderF ...func() bool) error {
 	autocertMgr := &autocert.Manager{
 		Prompt:     autocert.AcceptTOS,
 		HostPolicy: autocert.HostWhitelist(cfg.Domains...),
-		Cache:      cache,
+		Cache:      recoveringCache{cache: cache, logger: m.logger},
 		Email:      cfg.Email,
 	}
 	if cfg.DirectoryURL != "" {

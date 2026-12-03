@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 )
 
@@ -391,7 +392,22 @@ func (s *Session) mailboxNews(p provider.MailProvider, mailbox string) {
 
 // runInboxPush is the session's IDLE, begun again after each pause, for as
 // long as the session has a watch.
+//
+// A panic under an IDLE is idleInbox's to recover from, and the IDLE goes on.
+// One anywhere else ends the loop as the last watch's end does, rather than
+// the process; the watches go without news and their pages poll, and the
+// next watch begins the loop again.
 func (s *Session) runInboxPush() {
+	defer func() {
+		if v := recover(); v != nil {
+			s.manager.logPanic(safego.Recovered("the IDLE of "+s.username, v))
+			w := &s.push
+			w.mu.Lock()
+			w.running = false
+			w.watching = nil
+			w.mu.Unlock()
+		}
+	}()
 	var pause time.Duration
 	for s.awaitIdleTurn(pause) {
 		pause = s.idleInbox()
@@ -440,7 +456,11 @@ func (s *Session) awaitIdleTurn(pause time.Duration) bool {
 
 // idleInbox waits on the background connection in IDLE until something ends
 // the wait, and answers how long to pause before the next.
-func (s *Session) idleInbox() time.Duration {
+//
+// A panic under the IDLE leaves the connection in a state nobody knows: it is
+// let go of and closed, as one the server dropped, and the IDLE is tried
+// again on another after the pause a failed one waits (see idleFailed).
+func (s *Session) idleInbox() (pause time.Duration) {
 	bg := &s.background
 	w := &s.push
 	bg.jobs.Lock()
@@ -456,6 +476,25 @@ func (s *Session) idleInbox() time.Duration {
 		w.mu.Unlock()
 		return s.manager.pushRetry
 	}
+	// The push's own lock is let go of by defers below, so that a panic
+	// leaves it free for this to take.
+	var stop chan struct{}
+	var restart *time.Timer
+	defer func() {
+		if v := recover(); v != nil {
+			if restart != nil {
+				restart.Stop()
+			}
+			err := safego.Recovered("the IDLE of "+s.username, v)
+			w.mu.Lock()
+			if stop != nil && w.stop == stop {
+				w.stop = nil
+			}
+			w.mu.Unlock()
+			pause = s.idleFailed(p, err)
+		}
+	}()
+
 	idler, ok := p.(provider.Idler)
 	if ok {
 		var err error
@@ -466,28 +505,19 @@ func (s *Session) idleInbox() time.Duration {
 	if !ok {
 		s.doneWithBackground()
 		s.manager.logger.Debugf("Push: the mail server of %s cannot IDLE; its pages poll for new mail", s.username)
-		w.mu.Lock()
-		w.unwatchable = true
-		w.tellLast(InboxUnwatchable)
-		w.mu.Unlock()
+		w.unwatchableNow()
 		return 0
 	}
 	idler.OnMailboxNews(func(mailbox string) { s.mailboxNews(p, mailbox) })
 	folders := s.watchFolders(p)
 
-	w.mu.Lock()
-	if w.wanted > 0 || w.interrupted || w.ended || len(w.watchers) == 0 {
+	if stop = w.beginIdle(); stop == nil {
 		// Asked for since the turn came.
-		w.interrupted = false
-		w.mu.Unlock()
 		s.doneWithBackground()
 		return 0
 	}
-	stop := make(chan struct{})
-	w.stop = stop
-	w.mu.Unlock()
 
-	restart := time.AfterFunc(s.manager.pushRestart, w.interrupt)
+	restart = time.AfterFunc(s.manager.pushRestart, safego.Func("the IDLE restart of "+s.username, s.manager.logPanic, w.interrupt))
 	err := idler.Idle(pushMailbox, stop, func() {
 		w.mu.Lock()
 		defer w.mu.Unlock()
@@ -500,16 +530,43 @@ func (s *Session) idleInbox() time.Duration {
 	})
 	restart.Stop()
 
-	w.mu.Lock()
-	if w.stop == stop {
-		w.stop = nil
-	}
-	w.mu.Unlock()
+	w.endIdle(stop)
 	if err != nil {
 		return s.idleFailed(p, err)
 	}
 	s.doneWithBackground()
 	return 0
+}
+
+// unwatchableNow tells the watches that the mail server cannot IDLE.
+func (w *inboxPush) unwatchableNow() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.unwatchable = true
+	w.tellLast(InboxUnwatchable)
+}
+
+// beginIdle answers the channel that ends the IDLE about to begin, or nil
+// when it is not to begin: a background operation wants the connection, an
+// interrupt came for it, or no watch is left.
+func (w *inboxPush) beginIdle() chan struct{} {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.wanted > 0 || w.interrupted || w.ended || len(w.watchers) == 0 {
+		w.interrupted = false
+		return nil
+	}
+	w.stop = make(chan struct{})
+	return w.stop
+}
+
+// endIdle forgets the channel of an IDLE that has ended.
+func (w *inboxPush) endIdle(stop chan struct{}) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.stop == stop {
+		w.stop = nil
+	}
 }
 
 // watchFolders has the mail server tell of the subscribed folders as well on
@@ -545,8 +602,9 @@ func (s *Session) watchFolders(p provider.MailProvider) bool {
 // idleFailed lets go of the connection an IDLE failed on, and answers how
 // long to pause before the next, longer after each failure in a row.
 //
-// Only a connection that is gone is closed, as for any background work, and
-// the next IDLE opens another. A refusal, a NO to SELECT or to IDLE, or
+// Only a connection that is gone, or that a panic left in a state nobody
+// knows, is closed, as for any background work, and the next IDLE opens
+// another. A refusal, a NO to SELECT or to IDLE, or
 // capabilities that could not be read, says nothing against the connection:
 // it is kept for the next IDLE and for the work that waits for it, and the
 // session's own work that is to take it over gets it. Nobody is signed out
@@ -559,7 +617,13 @@ func (s *Session) idleFailed(p provider.MailProvider, err error) time.Duration {
 	pause := s.manager.pushRetry << min(w.failures, 6)
 	w.watching = nil
 	w.mu.Unlock()
-	if connectionLost(p, err) {
+	if pe := panicOf(err); pe != nil {
+		// Logged here, with its stack, whether the IDLE panicked or a
+		// goroutine of the provider's did and raised it again in the IDLE.
+		s.manager.logPanic(pe)
+		s.dropBackground()
+		closeAfterPanic(p)
+	} else if connectionLost(p, err) {
 		s.dropBackground()
 		p.Close()
 	} else {

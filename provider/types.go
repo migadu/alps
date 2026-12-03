@@ -509,6 +509,15 @@ type ConnectionReporter interface {
 	ConnectionLost() bool
 }
 
+// Disconnecter is implemented by a provider whose connection can be closed at
+// once, without the goodbye Close sends and waits to be answered (LOGOUT).
+// It is for a connection in a state nobody knows, such as one a panic left
+// with a command's answers unread before the goodbye's, which may then never
+// come.
+type Disconnecter interface {
+	Disconnect() error
+}
+
 // ServiceRouter is implemented by provider Options that resolve backends per
 // login. A provider that routes the mail store by domain can route everything
 // else the same way, so a user does not read from one host while sending,

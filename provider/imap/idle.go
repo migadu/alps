@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
 	"github.com/migadu/go-imap/imapclient"
@@ -263,10 +264,18 @@ var errUnanswered = errors.New("imap: no answer in time")
 // answeredWithin runs wait, which waits for the server's answer to what, for
 // no longer than the connection's response timeout. Its timer and the client's
 // read deadline use the same timeout. Whichever fires first closes the
-// connection and returns the same unanswered, lost-connection error.
+// connection and returns the same unanswered, lost-connection error. A panic
+// in wait is raised again here (see safego.Raise).
 func (p *IMAPProvider) answeredWithin(what string, wait func() error) error {
 	answered := make(chan error, 1)
-	go func() { answered <- wait() }()
+	go func() {
+		defer func() {
+			if v := recover(); v != nil {
+				answered <- safego.Recovered(what, v)
+			}
+		}()
+		answered <- wait()
+	}()
 	timeout := p.responseTimeout
 	if timeout <= 0 {
 		timeout = defaultResponseTimeout
@@ -281,13 +290,14 @@ func (p *IMAPProvider) answeredWithin(what string, wait func() error) error {
 	}
 	select {
 	case err := <-answered:
+		safego.Raise(err)
 		if errors.Is(err, os.ErrDeadlineExceeded) {
 			return unanswered()
 		}
 		return err
 	case <-timer.C:
 		err := unanswered()
-		<-answered
+		safego.Raise(<-answered)
 		return err
 	}
 }

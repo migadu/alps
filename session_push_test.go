@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"runtime"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -40,6 +41,8 @@ type idlingServer struct {
 	// (NOTIFY); notifyRefusal is what it answers instead, while set.
 	notify        bool
 	notifyRefusal error
+	// panics is how many IDLEs, from the next, panic before they begin.
+	panics int
 }
 
 func (srv *idlingServer) dial(username, password string) (provider.MailProvider, error) {
@@ -184,7 +187,14 @@ func (c *idlingConnection) Idle(mailbox string, stop <-chan struct{}, started fu
 	srv.mu.Lock()
 	srv.attempts = append(srv.attempts, time.Now())
 	refusal, hang := srv.refusal, srv.hang
+	panics := srv.panics > 0
+	if panics {
+		srv.panics--
+	}
 	srv.mu.Unlock()
+	if panics {
+		panic("IDLE fell over")
+	}
 	if refusal != nil {
 		return refusal
 	}
@@ -1373,5 +1383,34 @@ func TestWatchInbox_TheFoldersAreWatchedAgainAfterTheServerStopped(t *testing.T)
 	idling.say("Archive")
 	if got := takeFolders(t, w); !reflect.DeepEqual(got, []string{"Archive"}) {
 		t.Fatalf("the news names %q, want Archive", got)
+	}
+}
+
+// A panic under the IDLE ends neither the server nor the push. The connection
+// it ran on is in a state nobody knows, and is closed; the IDLE begins again
+// on another, after the pause a failed one waits. The panic is logged with
+// where it happened.
+func TestWatchInbox_APanicUnderTheIdleIsRecovered(t *testing.T) {
+	srv := idlingServer{panics: 1}
+	s := newPushSession(t, &srv)
+	var buf logBuffer
+	s.manager.logger = newBufferLogger(&buf)
+	w := s.WatchInbox()
+	defer w.Stop()
+
+	if ev := next(t, w); ev != InboxWatched {
+		t.Fatalf("got %v, want %v", ev, InboxWatched)
+	}
+	if c := srv.idling(); c == nil || c.dial != 3 {
+		t.Fatalf("the IDLE after the panic is not on a connection of its own: %+v", c)
+	}
+	srv.mu.Lock()
+	panicked := srv.conns[1]
+	srv.mu.Unlock()
+	if !panicked.isClosed() {
+		t.Error("the connection the IDLE panicked on was kept")
+	}
+	if log := buf.String(); !strings.Contains(log, "IDLE fell over") || !strings.Contains(log, "session_push_test.go") {
+		t.Errorf("the panic is not logged with where it happened:\n%s", log)
 	}
 }
