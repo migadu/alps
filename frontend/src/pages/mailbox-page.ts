@@ -81,6 +81,7 @@ interface ReaderPosition {
   page: number;
   query: string;
   key: string | null;
+  focus: Element | null;
 }
 
 /** A Delete waiting on the question whether to delete for good. */
@@ -1890,6 +1891,7 @@ export class MailboxPage extends LitElement {
       page: this.currentPage,
       query: this.filterQuery,
       key: this.selectedMessage ? this.keyOf(this.selectedMessage) : null,
+      focus: deepActiveElement(),
     };
   }
 
@@ -1958,31 +1960,38 @@ export class MailboxPage extends LitElement {
       this.selectedMessage = null;
       this.updateUrl(origin.mailbox, this.currentPage, null);
     }
-    this.focusListAfterRemoving();
+    void this.focusAfterRemoving(origin.focus, next !== null);
   }
 
   /**
-   * The reader has moved on from a message that was deleted or moved: the
-   * keys go to the list, whose cursor is on the row now open, so that an arrow
-   * or Space carries on from there. Focus stayed on the reader's Delete or
-   * Move button, where an arrow did nothing and Space pressed it again, on the
-   * next message. Focus the user has put elsewhere since, in a field, the
-   * sidebar or a dialog, stays there.
+   * Give the keys to the visible pane once the reader moves on. Check the
+   * focus from before the write so a user who has since gone to another
+   * control, including one in the reader or list, keeps their place.
    */
-  private focusListAfterRemoving() {
-    if (topModal()) return;
+  private async focusAfterRemoving(previousFocus: Element | null, opensNext: boolean) {
+    const hash = pageHash();
+    // In full layout the list only becomes visible after the reader closes.
+    if (!opensNext) await this.updateComplete;
+    if (!this.isConnected || pageHash() !== hash || (!opensNext && this.selectedMessage)
+      || isSettingsHash(window.location.hash) || topModal()) return;
+
+    const reader = this.renderRoot.querySelector<MessageReader>('alps-message-reader');
     const list = this.renderRoot.querySelector<MessageList>('alps-message-list');
-    if (!list) return;
     const active = deepActiveElement();
     if (active && active !== document.body) {
-      const reader = this.renderRoot.querySelector('alps-message-reader');
+      if (active !== previousFocus) return;
       let node: Node | null = active;
       while (node && node !== reader && node !== list) {
         node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
       }
       if (!node) return;
     }
-    list.takeFocus();
+
+    if (opensNext && (this.isMobile || this.layoutMode === 'full')) {
+      reader?.focus({ preventScroll: true });
+    } else {
+      list?.takeFocus();
+    }
   }
 
   /**
@@ -2547,6 +2556,10 @@ export class MailboxPage extends LitElement {
     const { isBulk, doomed, toTrash, isDrafts, named, matching } = details;
     const many = matching ? matching.count > 1 : doomed.length > 1;
     const origin = this.readerPosition();
+    // The confirming button disappears with the dialog. Start tracking at
+    // the place its close left focus, before making the write.
+    await this.updateComplete;
+    origin.focus = deepActiveElement();
     if (isBulk) this.bulkProcessing = true;
     try {
       if (matching) {
@@ -2886,6 +2899,7 @@ export class MailboxPage extends LitElement {
           ` : ''}
           <div class="pane message-reader-pane">
             <alps-message-reader
+              tabindex="-1"
               .mailboxes=${this.mailboxes}
               .mailbox=${this.currentMailbox}
               .message=${this.selectedMessage}
