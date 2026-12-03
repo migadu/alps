@@ -2387,6 +2387,9 @@ export class MessageReader extends LitElement {
   restoreCard(key: string) {
     if (!this.droppedKeys.delete(key)) return;
     for (const read of this.conversationReads) read.removed.delete(key);
+    // The card it was to stay on, when this was the card being read: the page
+    // returns to this one instead, perhaps before the other was ever opened.
+    this.stayingOn = null;
     this.reloadConversation();
   }
 

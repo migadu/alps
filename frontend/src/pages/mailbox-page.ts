@@ -1366,12 +1366,22 @@ export class MailboxPage extends LitElement {
         if (!result.ok) this.reportFlagFailure(result);
       } else {
         const to = findMailboxNameByRole('archive', this.mailboxes, FOLDER_ARCHIVE);
-        if (!isBulk && focused.length > 0) {
-          const away = targets.filter(key => parseMessageKey(key).mailbox !== to);
-          if (away.length > 0) await this.fileDropped(away, to);
-        } else {
-          await this.fileSelection(targets, to, isBulk, count => this.movedMessage(isBulk || targets.length > 1, count, to));
-        }
+        const away = targets.filter(key => parseMessageKey(key).mailbox !== to);
+        const filing = !isBulk && focused.length > 0
+          ? (away.length > 0 ? this.fileDropped(away, to) : undefined)
+          : this.fileSelection(targets, to, isBulk, count => this.movedMessage(isBulk || targets.length > 1, count, to));
+        // A message's archive is not waited for. Its rows have left and the
+        // reader has gone on before the server is asked, so the next `z` is
+        // about the next message, and a run of them archives one after
+        // another instead of the later ones being dropped while the first is
+        // out. A refusal answers for itself. Checked rows are waited for: the
+        // selection is still theirs until the list has drawn them gone, and a
+        // second `z` would file them again.
+        if (isBulk) await filing;
+        else void filing?.catch(err => {
+          Logger.error('Keyboard message action failed', err);
+          this.reportActionFailed('toast.moveFailed', 'Could not move that');
+        });
       }
     } catch (err) {
       Logger.error('Keyboard message action failed', err);
@@ -2186,16 +2196,22 @@ export class MailboxPage extends LitElement {
    * come back checked, so the user can try that part again — the one thing a
    * bare re-read of the folder cannot do. It answers whether it could: a
    * listing that has landed meanwhile is newer than anything held here, and
-   * then the caller re-reads instead.
+   * then the caller re-reads instead. So is another write's take-out, made
+   * while this one was out: putting this one's rows back would put back the
+   * other's too.
    */
   private takeRowsOut(keys: string[]): (written: string[]) => boolean {
     const before = this.messages;
     const beforeTotal = this.totalMessages;
     // A listing out now was read with the rows, and is answered without them.
     const keepOut = keys.length > 0 ? messageSync.rowsTakenOut(keys) : () => {};
+    /** The rows this take-out left, the only ones it may put back over. */
+    let after = before;
     const putBack = (written: string[]) => {
-      if (this.messages !== this.rowsAfterTakeOut) return false;
+      // Whether or not the rows can come back here, a listing still out has
+      // no more reason to leave them out: they are still in the folder.
       keepOut();
+      if (this.messages !== after) return false;
       this.messages = before;
       this.totalMessages = beforeTotal;
       this.takeRowsOut(written);
@@ -2227,17 +2243,13 @@ export class MailboxPage extends LitElement {
       kept.push(staying.length === subs.length ? msg : { ...msg, SubMessages: staying });
     }
     this.messages = kept;
-    this.rowsAfterTakeOut = kept;
+    after = kept;
     // The count the pagination and the discard banner read. The next listing
     // carries the server's own; this keeps the two from disagreeing by the
     // width of the write.
     if (removed > 0) this.totalMessages = Math.max(0, this.totalMessages - removed);
     return putBack;
   }
-
-  /** The rows {@link takeRowsOut} left behind, so its put-back can tell them
-   * from a listing that has arrived since. */
-  private rowsAfterTakeOut: any[] | null = null;
 
   private fileSelection(keys: string[], to: string, isBulk: boolean, say: (count: number) => string) {
     return this.selectAllMatching ? this.fileWholeFolder(to, say) : this.fileAway(keys, to, isBulk, say);
@@ -2426,10 +2438,14 @@ export class MailboxPage extends LitElement {
   private async fileDropped(keys: string[], to: string) {
     const origin = this.readerPosition();
     const open = origin.key;
+    const removesOpen = open !== null && keys.includes(open);
     // Chosen before the rows leave, below.
-    const next = open !== null && keys.includes(open) ? this.nextAfterRemoving(keys) : null;
+    const next = removesOpen ? this.nextAfterRemoving(keys) : null;
     // The rows leave with the gesture, as checked ones do: see takeRowsOut.
+    // And the reader goes on with them, as in fileAway.
     const putBack = this.takeRowsOut(keys);
+    if (removesOpen) this.leaveRemovedMessage(origin, next, true);
+    const leftAt = pageHash();
     // One re-read for the gesture, as in fileAway.
     await messageSync.afterWrites(async () => {
       const { done, refused } = await this.eachFolder(keys, async (from, uids): Promise<MoveOutcome> => {
@@ -2439,8 +2455,9 @@ export class MailboxPage extends LitElement {
 
       const filed = this.writtenKeys(done);
       if (filed.length > 0) {
-        const wasOpen = open !== null && filed.includes(open);
-        if (wasOpen) this.leaveRemovedMessage(origin, next, true);
+        const wasOpen = removesOpen && filed.includes(open);
+        // Only from an address that has come back to the message since.
+        if (wasOpen && pageHash() !== leftAt) this.leaveRemovedMessage(origin, next, true);
         const moved = done.map(({ mailbox, result }) => ({ from: mailbox, mapping: result.uidMapping }));
         const undoFn = this.undoMoves(moved, to, origin.mailbox, wasOpen ? open : undefined, false);
         this.showGlobalToast(this.movedMessage(filed.length > 1, filed.length, to), undoFn ? this.i18nStore?.t('mailboxPage.undo') : '', undoFn, UNDO_TOAST_TIMEOUT_MS);
@@ -2450,6 +2467,7 @@ export class MailboxPage extends LitElement {
         // What the refusing folder held is still in it, and its rows come back.
         const went = new Set(filed);
         if (!this.sameListingPosition(origin) || !putBack(keys.filter(key => went.has(key)))) messageSync.sync();
+        if (removesOpen && !went.has(open)) this.returnToRemovedMessage(origin, next);
       }
     });
   }
