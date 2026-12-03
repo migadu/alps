@@ -119,4 +119,16 @@ describe('a reorder in a partial folder list', () => {
     // 20 KiB less Home and Zeta's 8 bytes holds 20 of the 1,000-byte names.
     expect(large.saved).toEqual([[...long.slice(0, 20), 'Home', 'Zeta']]);
   });
+
+  it('keeps no more of them than the server stores once it writes them as JSON', async () => {
+    // As maxStoredMailboxOrderBytes: Go's json.Marshal writes each & as
+    // \u0026, so these 50-byte names take 252 bytes with their quotes, and
+    // 253 with a comma. The brackets, and Home and Zeta with their quotes
+    // and commas, take 15 of the 21,981 bytes, which leaves room for 86.
+    const escaped = Array.from({ length: 100 }, (_, i) => `Shared/${String(i).padStart(3, '0')}${'&'.repeat(40)}`);
+    const store = settings([...escaped, 'Zeta', 'Home']);
+    const el = await sidebar([...SPECIAL, mb('Home'), mb('Zeta')], store, { listingPartial: true });
+    await click(menuItem(el, 'Home', 'folderList.moveToTop'), el);
+    expect(store.saved).toEqual([[...escaped.slice(0, 86), 'Home', 'Zeta']]);
+  });
 });
