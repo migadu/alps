@@ -1809,12 +1809,15 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 	// Recorded here as well as on a reconnect, since the session keeps the
 	// connection it signed in with. Until it was, a new session without a
 	// saved preference filed its threaded pages as unthreaded, and served one
-	// of them when threading was turned off in another browser.
-	s.noteProviderCapabilities(p)
+	// of them when threading was turned off in another browser. Nothing
+	// closes the connection yet but this (see closeIfPanics).
+	closeIfPanics(p, func() {
+		s.noteProviderCapabilities(p)
+		s.shareVerdicts(p)
+	})
 	s.created = time.Now()
 	s.absoluteDeadline = sm.absoluteDeadlineFrom(s.created)
 	s.lastAccess.Store(s.created.UnixNano())
-	s.shareVerdicts(p)
 
 	// Read the user's settings (auto-logout duration, 2FA) BEFORE taking the
 	// manager lock: these go through the session's provider as IMAP round trips,
@@ -2077,6 +2080,9 @@ func (sm *SessionManager) UpdatePasswordContext(ctx context.Context, s *Session,
 	if err != nil {
 		return fmt.Errorf("failed to verify new password with provider: %w", err)
 	}
+	// Readied before the session's own connection goes: a panic closes the
+	// new one (see closeIfPanics), and leaves the session as it was.
+	closeIfPanics(provider, func() { s.shareVerdicts(provider) })
 
 	// Close old connections
 	if s.provider != nil {
@@ -2084,7 +2090,6 @@ func (sm *SessionManager) UpdatePasswordContext(ctx context.Context, s *Session,
 	}
 
 	// Update session state
-	s.shareVerdicts(provider)
 	s.provider = provider
 	s.forgetStoreEntries()
 	s.password = newPassword
