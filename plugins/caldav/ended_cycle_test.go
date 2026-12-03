@@ -61,6 +61,54 @@ func TestWhetherACountedSeriesIsOverIsReadWithinACycleOfItsRule(t *testing.T) {
 	}
 }
 
+// A rule that repeats within a day also comes round with the calendar's
+// 400-year cycle: 3,506,328 hours, 210,379,680 minutes, or 12,622,780,800
+// seconds. A counted series whose weekly-stepped sub-daily rule never lands
+// on BYDAY is read within a cycle of its rule rather than all the way to the
+// year 9999.
+func TestWhetherASubDailyCountedSeriesIsOverIsReadWithinACycleOfItsRule(t *testing.T) {
+	start := time.Date(2016, 1, 5, 9, 0, 0, 0, time.UTC) // Tuesday
+	for _, c := range []struct {
+		rule  string
+		cycle int // years
+	}{
+		{"FREQ=HOURLY;INTERVAL=168;BYDAY=WE;COUNT=2", 400},
+		{"FREQ=MINUTELY;INTERVAL=10080;BYDAY=WE;COUNT=2", 400},
+	} {
+		uncounted := strings.Replace(c.rule, ";COUNT=2", "", 1)
+		options, err := rrule.StrToROption(uncounted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		years := c.cycle + 500
+		options.Dtstart = time.Date(lastRecurrenceDate.Year()-years, 1, 5, 9, 0, 0, 0, time.UTC)
+		options.Until = lastRecurrenceDate
+		walk := testing.AllocsPerRun(1, func() {
+			w, err := walkByDay(*options, options.Dtstart)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if at, ok := w.nextDate(); ok {
+				t.Fatalf("%s reached %v", uncounted, at)
+			}
+		})
+		for _, kind := range seriesKinds {
+			if kind.name == "all-day" {
+				continue
+			}
+			cal := repeatingSeries(t, kind, start, c.rule, "", "")
+			over := false
+			read := testing.AllocsPerRun(1, func() { over = ended(cal, testNow) })
+			if !over {
+				t.Errorf("%s, %s: not over", c.rule, kind.name)
+			}
+			if read > walk {
+				t.Errorf("%s, %s: took %.0f allocations, walking the rule for %d years %.0f", c.rule, kind.name, read, years, walk)
+			}
+		}
+	}
+}
+
 // A counted series whose next occurrence lies centuries ahead is not over,
 // whether its rule comes round to the same days within a cycle of the
 // calendar, or only after more years than are left before 9999 and so is
@@ -76,14 +124,18 @@ func TestACountedSeriesWithAnOccurrenceCenturiesAheadIsNotOver(t *testing.T) {
 		{leapDay, "FREQ=YEARLY;INTERVAL=400;COUNT=2", false},                                        // 2400
 		{leapDay, "FREQ=MONTHLY;INTERVAL=4800;COUNT=2", false},                                      // 2400
 		{leapDay, "FREQ=DAILY;INTERVAL=146097;COUNT=2", false},                                      // 2400
+		{leapDay, "FREQ=HOURLY;INTERVAL=3506328;COUNT=2", false},                                    // 2400
+		{leapDay, "FREQ=MINUTELY;INTERVAL=210379680;COUNT=2", false},                                // 2400
+		{leapDay, "FREQ=SECONDLY;INTERVAL=1803254400;COUNT=2", false},                               // 2057
 		{leapDay, "FREQ=YEARLY;INTERVAL=4;COUNT=3;BYSETPOS=1", true},                                // 2008
 		{leapDay, "FREQ=YEARLY;INTERVAL=401;COUNT=2", false},                                        // 3604: the first February 29 it steps onto
 		{leapDay, "FREQ=YEARLY;INTERVAL=100;COUNT=5;BYMONTH=2", false},                              // 2400: no February 29 in 2100 to 2300
 		{time.Date(2026, 9, 14, 8, 0, 0, 0, time.UTC), "FREQ=WEEKLY;INTERVAL=20871;COUNT=2", false}, // 2426
 	} {
 		for _, kind := range seriesKinds {
-			if kind.name == "all-day" && c.start.AddDate(0, 0, 1).After(testNow) {
-				continue // Its first day has not ended.
+			if kind.name == "all-day" && (c.start.AddDate(0, 0, 1).After(testNow) ||
+				strings.HasPrefix(c.rule, "FREQ=HOURLY") || strings.HasPrefix(c.rule, "FREQ=MINUTELY") || strings.HasPrefix(c.rule, "FREQ=SECONDLY")) {
+				continue
 			}
 			cal := repeatingSeries(t, kind, c.start, c.rule, "", "")
 			if got := ended(cal, testNow); got != c.over {
