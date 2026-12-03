@@ -57,7 +57,7 @@ func TestTimeReadsZoneRulesFromYearOne(t *testing.T) {
 		offsets map[string]string
 	}{
 		"a count from year 0":  {"FREQ=YEARLY;COUNT=3;BYDAY=-1SU;BYMONTH=3", map[string]string{"20260701T120000": "+0100", "00000301T120000": "+0200"}},
-		"monthly from year 0":  {"FREQ=MONTHLY", map[string]string{"20260701T120000": "+0100", "00000301T120000": "+0200"}},
+		"monthly from year 0":  {"FREQ=MONTHLY", map[string]string{"20260701T120000": "+0200", "20261101T120000": "+0100", "00000301T120000": "+0200"}},
 		"no count from year 0": {"FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3", map[string]string{"20260701T120000": "+0200", "20261201T120000": "+0100"}},
 	} {
 		t.Run(name, func(t *testing.T) {

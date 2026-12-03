@@ -200,3 +200,152 @@ func keep[K comparable, V any](m map[K]V, limit int, key K, value V) {
 	}
 	m[key] = value
 }
+
+// maxCountedObservanceSteps is how many of its intervals a rule with a count
+// that changes a zone's clocks daily, weekly or monthly is counted for, from
+// its observance's start.
+const maxCountedObservanceSteps = 1000
+
+// frequentOnset is lastOnset for a rule that changes a zone's clocks daily,
+// weekly or monthly, within a fixed amount of work however long ago its
+// observance starts. Outlook defines its zones from 1601.
+//
+// A rule without a count has the same onsets from any of its own periods on,
+// so it is read from one near through: from the period one interval back,
+// then from one a year back, then from one a 400-year calendar cycle back,
+// over which the calendar repeats. An onset further back is not looked for.
+// A rule with a count is counted from DTSTART, for its first
+// maxCountedObservanceSteps intervals, and a time past them reads its last
+// onset within them. A rule that reaches no day, or whose BYSETPOS names no
+// time of a day, has no onset.
+func frequentOnset(opt rrule.ROption, through time.Time) time.Time {
+	end := through
+	if !opt.Until.IsZero() && opt.Until.Before(end) {
+		end = opt.Until
+	}
+	if end.Before(opt.Dtstart) || !dayPositionsReachable(opt) || !dateRuleCanMatch(opt) {
+		return time.Time{}
+	}
+	if opt.Count != 0 {
+		if last, ok := afterIntervals(opt, opt.Dtstart, maxCountedObservanceSteps); ok && !end.Before(last) {
+			end = last.Add(-time.Second)
+		}
+		return onsetBy(opt, end)
+	}
+	// An interval too long for the calendar leaves the zero time, and the
+	// rule is read from DTSTART.
+	back, _ := afterIntervals(opt, end, -1)
+	for _, from := range []time.Time{back, end.AddDate(-1, 0, 0), end.AddDate(-calendarCycle, 0, 0)} {
+		near, later := periodNear(opt, from)
+		if t := onsetBy(near, end); !t.IsZero() || !later {
+			return t
+		}
+	}
+	return time.Time{}
+}
+
+// dayPositionsReachable reports whether a daily rule's BYSETPOS, if any, names
+// one of the times of a day it picks among.
+func dayPositionsReachable(opt rrule.ROption) bool {
+	if opt.Freq != rrule.DAILY || len(opt.Bysetpos) == 0 {
+		return true
+	}
+	held := max(len(opt.Byhour), 1) * max(len(opt.Byminute), 1) * max(len(opt.Bysecond), 1)
+	return slices.ContainsFunc(opt.Bysetpos, func(position int) bool {
+		return position != 0 && -held <= position && position <= held
+	})
+}
+
+// afterIntervals is from moved by k of a daily, weekly or monthly rule's
+// intervals. It is false past ten thousand years, further than any date.
+func afterIntervals(opt rrule.ROption, from time.Time, k int) (time.Time, bool) {
+	const days, months = 10_000 * 366, 10_000 * 12
+	n := int64(min(max(opt.Interval, 1), days)) * int64(k)
+	if opt.Freq == rrule.MONTHLY {
+		if n > months || n < -months {
+			return time.Time{}, false
+		}
+		return from.AddDate(0, int(n), 0), true
+	}
+	if opt.Freq == rrule.WEEKLY {
+		n *= 7
+	}
+	if n > days || n < -days {
+		return time.Time{}, false
+	}
+	return from.AddDate(0, 0, int(n)), true
+}
+
+// periodNear starts a daily, weekly or monthly rule at the latest of its
+// periods that begins by at and that its interval reaches from DTSTART: from
+// there on it has the same onsets. A weekly period begins on WKST, so that it
+// holds its whole week. The weekday or day of the month the rule takes from
+// DTSTART when it names no day, and the times of day, are written out first.
+// It is false, and the rule is unchanged, when that period does not begin
+// after DTSTART.
+func periodNear(opt rrule.ROption, at time.Time) (rrule.ROption, bool) {
+	first := opt.Dtstart
+	n := max(opt.Interval, 1)
+	firstDay := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, time.UTC)
+	var start time.Time
+	switch opt.Freq {
+	case rrule.MONTHLY:
+		months := (at.Year()-first.Year())*12 + int(at.Month()) - int(first.Month())
+		start = time.Date(first.Year(), first.Month()+time.Month(months/n*n), 1, 0, 0, 0, 0, time.UTC)
+	case rrule.WEEKLY:
+		weekStart := firstDay.AddDate(0, 0, -(mondayFirst(first)-opt.Wkst.Day()+7)%7)
+		days := int((at.Unix() - weekStart.Unix()) / 86_400)
+		start = weekStart.AddDate(0, 0, days/(7*n)*(7*n))
+	case rrule.DAILY:
+		days := int((at.Unix() - firstDay.Unix()) / 86_400)
+		start = firstDay.AddDate(0, 0, days/n*n)
+	default:
+		return opt, false
+	}
+	if !start.After(first) {
+		return opt, false
+	}
+	if len(opt.Byweekno) == 0 && len(opt.Byyearday) == 0 && len(opt.Bymonthday) == 0 &&
+		len(opt.Byweekday) == 0 && len(opt.Byeaster) == 0 {
+		switch opt.Freq {
+		case rrule.MONTHLY:
+			opt.Bymonthday = []int{first.Day()}
+		case rrule.WEEKLY:
+			opt.Byweekday = []rrule.Weekday{[...]rrule.Weekday{rrule.MO, rrule.TU, rrule.WE, rrule.TH, rrule.FR, rrule.SA, rrule.SU}[mondayFirst(first)]}
+		}
+	}
+	if len(opt.Byhour) == 0 {
+		opt.Byhour = []int{first.Hour()}
+	}
+	if len(opt.Byminute) == 0 {
+		opt.Byminute = []int{first.Minute()}
+	}
+	if len(opt.Bysecond) == 0 {
+		opt.Bysecond = []int{first.Second()}
+	}
+	opt.Dtstart = start
+	return opt, true
+}
+
+// onsetBy is a rule's last onset at or before end, read from its DTSTART. The
+// rule is read whole 400-year calendar cycles later, as near the year 9999 as
+// end allows, and its onset moved back by as much: the calendar is the same
+// there, and reading past end ends within a cycle. Easter dates do not repeat
+// every 400 years, so an Easter-relative rule is read in its actual years.
+func onsetBy(opt rrule.ROption, end time.Time) time.Time {
+	years := 0
+	if len(opt.Byeaster) == 0 {
+		years = max(endOfCalendar.Year()-end.Year(), 0) / calendarCycle * calendarCycle
+	}
+	opt.Dtstart = opt.Dtstart.AddDate(years, 0, 0)
+	opt.Until = end.AddDate(years, 0, 0)
+	r, err := NewRule(opt)
+	if err != nil {
+		return time.Time{}
+	}
+	t := r.Before(opt.Until, true)
+	if t.IsZero() {
+		return t
+	}
+	return t.AddDate(-years, 0, 0)
+}
