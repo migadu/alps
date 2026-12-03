@@ -612,7 +612,7 @@ func Update(stored, request *ical.Calendar, attendee string) *ical.Calendar {
 			}
 		}
 	}
-	preserveRangeRevisions(stored, updated)
+	preserveRangeRevisions(stored, updated, names)
 	return updated
 }
 
@@ -672,7 +672,8 @@ func rangeID(item *ical.Component) *ical.Prop {
 	return nil
 }
 
-func preserveRangeRevisions(stored, updated *ical.Calendar) {
+// names are the stored copy's, read once for the whole update.
+func preserveRangeRevisions(stored, updated *ical.Calendar, names recurrenceNames) {
 	before, after := Master(stored), Master(updated)
 	if before == nil || after == nil || before.Name != ical.CompEvent || after.Name != ical.CompEvent ||
 		before.Props.Get(ical.PropRecurrenceID) != nil || after.Props.Get(ical.PropRecurrenceID) != nil ||
@@ -683,7 +684,6 @@ func preserveRangeRevisions(stored, updated *ical.Calendar) {
 	// The changes from a day on by the series' own names, which in an
 	// all-day series find a change the update names in the other form. A
 	// single occurrence is never taken for one that way.
-	names := recurrenceNamesFor(stored)
 	ranges := make(map[string]*ical.Component)
 	hasRange := false
 	for _, item := range Items(updated) {
@@ -780,7 +780,9 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 	if master == nil {
 		return true
 	}
+	// The series is read once for all the items, and so is what it excludes.
 	names := cancellationNames(stored, master)
+	var excluded map[string]bool
 	for _, item := range Items(cancel) {
 		if item.Name != master.Name || UID(item) != UID(master) {
 			continue
@@ -790,7 +792,7 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 			return true
 		}
 		if rangeID(item) != nil {
-			applyRangeCancel(stored, cancel, item, rid)
+			applyRangeCancel(names, stored, cancel, item, rid)
 			continue
 		}
 		key := names.key(cancel, item)
@@ -812,26 +814,30 @@ func ApplyCancel(stored, cancel *ical.Calendar) (gone bool) {
 			}
 			// A cancellation opened or applied again excludes the occurrence
 			// once, however each names it.
-			if !names.excludes(stored, master, key) {
+			if excluded == nil {
+				excluded = names.exclusions(stored, master)
+			}
+			if !excluded[key] {
 				master.Props.Add(&exdate)
+				excluded[key] = true
 			}
 		}
 	}
 	return len(Items(stored)) == 0
 }
 
-// excludes reports whether an EXDATE of master names the occurrence named key.
-func (names recurrenceNames) excludes(cal *ical.Calendar, master *ical.Component, key string) bool {
+// exclusions names the occurrences the EXDATEs of master exclude.
+func (names recurrenceNames) exclusions(cal *ical.Calendar, master *ical.Component) map[string]bool {
+	excluded := make(map[string]bool)
 	for _, property := range master.Props[ical.PropExceptionDates] {
 		for _, value := range strings.Split(property.Value, ",") {
 			point := property
 			point.Value = strings.TrimSpace(value)
-			if name, _ := names.of(cal, &point); name == key {
-				return true
-			}
+			name, _ := names.of(cal, &point)
+			excluded[name] = true
 		}
 	}
-	return false
+	return excluded
 }
 
 // Cancelled reports whether a stored copy already reflects what a CANCEL of
@@ -849,7 +855,9 @@ func Cancelled(stored, cancel *ical.Calendar) bool {
 	if master == nil {
 		return true
 	}
+	// The series is read once for all the items, and so is what it excludes.
 	names := cancellationNames(stored, master)
+	var excluded map[string]bool
 	for _, item := range Items(cancel) {
 		if item.Name != master.Name || UID(item) != UID(master) {
 			continue
@@ -859,7 +867,7 @@ func Cancelled(stored, cancel *ical.Calendar) bool {
 			return false
 		}
 		if rangeID(item) != nil {
-			if !rangeCancelled(stored, cancel, item, rid) {
+			if !rangeCancelled(names, stored, cancel, item, rid) {
 				return false
 			}
 			continue
@@ -875,22 +883,27 @@ func Cancelled(stored, cancel *ical.Calendar) bool {
 			}
 			hidden = true
 		}
-		if !hidden && master.Props.Get(ical.PropRecurrenceID) == nil && !names.excludes(stored, master, key) {
-			return false
+		if !hidden && master.Props.Get(ical.PropRecurrenceID) == nil {
+			if excluded == nil {
+				excluded = names.exclusions(stored, master)
+			}
+			if !excluded[key] {
+				return false
+			}
 		}
 	}
 	return true
 }
 
 // rangeCancelled reports whether applyRangeCancel would leave the stored copy
-// as it is, but for putting back the cancelled change it removes.
-func rangeCancelled(stored, cancel *ical.Calendar, item *ical.Component, rid *ical.Prop) bool {
+// as it is, but for putting back the cancelled change it removes. names are
+// the stored copy's, read once for the whole cancellation.
+func rangeCancelled(names recurrenceNames, stored, cancel *ical.Calendar, item *ical.Component, rid *ical.Prop) bool {
 	if _, _, err := Time(cancel, rid); err != nil {
 		// applyRangeCancel changes nothing either, but nothing was cancelled.
 		return false
 	}
 	master := Master(stored)
-	names := recurrenceNamesFor(stored)
 	var keepCutoff, marked bool
 	for _, child := range Items(stored) {
 		original := child.Props.Get(ical.PropRecurrenceID)
@@ -916,7 +929,9 @@ func statusCancelled(comp *ical.Component) bool {
 	return strings.EqualFold(status, "CANCELLED")
 }
 
-func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *ical.Prop) {
+// applyRangeCancel applies a cancellation from a day on. names are the stored
+// copy's as the cancellation found it, read once for all its items.
+func applyRangeCancel(names recurrenceNames, stored, cancel *ical.Calendar, item *ical.Component, rid *ical.Prop) {
 	if _, _, err := Time(cancel, rid); err != nil {
 		return
 	}
@@ -924,7 +939,6 @@ func applyRangeCancel(stored, cancel *ical.Calendar, item *ical.Component, rid *
 	if master == nil || master.Name != item.Name {
 		return
 	}
-	names := recurrenceNamesFor(stored)
 	var keepCutoff bool
 	children := stored.Children[:0]
 	for _, child := range stored.Children {
