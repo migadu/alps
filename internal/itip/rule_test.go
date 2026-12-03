@@ -1,7 +1,12 @@
 package itip
 
 import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -33,12 +38,12 @@ func TestRecurrenceRuleReadsEachListValueOnce(t *testing.T) {
 		"FREQ=YEARLY;BYEASTER=0,1,0":                            "FREQ=YEARLY;BYEASTER=0,1",
 		"FREQ=WEEKLY;COUNT=3":                                   "FREQ=WEEKLY;COUNT=3",
 	} {
-		got, err := RecurrenceRule(written)
+		got, err := RecurrenceRule(written, time.Time{})
 		if err != nil {
 			t.Errorf("%s: %v", written, err)
 			continue
 		}
-		want, err := RecurrenceRule(once)
+		want, err := RecurrenceRule(once, time.Time{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +51,7 @@ func TestRecurrenceRuleReadsEachListValueOnce(t *testing.T) {
 			t.Errorf("%s read as %s, want %s", written, got.RRuleString(), want.RRuleString())
 		}
 	}
-	if _, err := RecurrenceRule("FREQ=SOMETIMES"); err == nil {
+	if _, err := RecurrenceRule("FREQ=SOMETIMES", time.Time{}); err == nil {
 		t.Error("a rule without a frequency was read")
 	}
 }
@@ -60,7 +65,7 @@ func TestRecurrenceRuleKeepsEasterOffsetsWithinTheYear(t *testing.T) {
 		"-80": time.Date(2285, 1, 1, 0, 0, 0, 0, time.UTC),
 		"250": time.Date(2038, 12, 31, 0, 0, 0, 0, time.UTC),
 	} {
-		options, err := RecurrenceRule("FREQ=YEARLY;BYEASTER=" + offset)
+		options, err := RecurrenceRule("FREQ=YEARLY;BYEASTER="+offset, time.Time{})
 		if err != nil {
 			t.Errorf("BYEASTER=%s: %v", offset, err)
 			continue
@@ -75,9 +80,65 @@ func TestRecurrenceRuleKeepsEasterOffsetsWithinTheYear(t *testing.T) {
 		}
 	}
 	for _, offset := range []string{"-81", "251", "400", "0,-200"} {
-		if _, err := RecurrenceRule("FREQ=YEARLY;BYEASTER=" + offset); err == nil {
+		if _, err := RecurrenceRule("FREQ=YEARLY;BYEASTER="+offset, time.Time{}); err == nil {
 			t.Errorf("BYEASTER=%s was read", offset)
 		}
+	}
+}
+
+// From a start, a rule within a day whose times can never come round reaches
+// no date, and one whose times do is read. The zero time only reads the rule,
+// and a value outside its range is refused as the library refuses it.
+func TestRecurrenceRuleFromAStartKnowsWhetherItsTimesComeRound(t *testing.T) {
+	at := func(clock string) time.Time {
+		t.Helper()
+		parsed, err := time.Parse("20060102T150405", "20260105T"+clock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parsed
+	}
+	for _, test := range []struct {
+		start, rule string
+		comeRound   bool
+	}{
+		{"000000", "FREQ=HOURLY;INTERVAL=2;BYHOUR=1", false},
+		{"010000", "FREQ=HOURLY;INTERVAL=2;BYHOUR=1", true},
+		{"030000", "FREQ=HOURLY;INTERVAL=2;BYHOUR=1", true},
+		{"000000", "FREQ=HOURLY;INTERVAL=5;BYHOUR=1", true},
+		{"000000", "FREQ=HOURLY;INTERVAL=48;BYHOUR=0,12", true},
+		{"000000", "FREQ=HOURLY;INTERVAL=48;BYHOUR=12", false},
+		{"000000", "FREQ=MINUTELY;INTERVAL=60;BYMINUTE=30", false},
+		{"003000", "FREQ=MINUTELY;INTERVAL=60;BYMINUTE=30", true},
+		{"000000", "FREQ=MINUTELY;INTERVAL=90;BYHOUR=1;BYMINUTE=30", true},
+		{"000000", "FREQ=MINUTELY;INTERVAL=90;BYHOUR=1;BYMINUTE=0", false},
+		{"000000", "FREQ=SECONDLY;INTERVAL=86400;BYHOUR=3", false},
+		{"000007", "FREQ=SECONDLY;INTERVAL=3600;BYMINUTE=0;BYSECOND=7", true},
+		{"000007", "FREQ=SECONDLY;INTERVAL=3600;BYMINUTE=0;BYSECOND=0", false},
+		{"000000", "FREQ=SECONDLY;INTERVAL=400000000000", false},
+		{"000000", "FREQ=HOURLY;BYMINUTE=0,30;BYSETPOS=2,-2", true},
+		{"000000", "FREQ=HOURLY;BYMINUTE=0,30;BYSETPOS=3,-3", false},
+		{"000000", "FREQ=MINUTELY;BYSETPOS=-1", true},
+		{"000000", "FREQ=SECONDLY;BYSETPOS=2", false},
+		{"000000", "FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=29;BYDAY=MO", true},
+		{"000000", "FREQ=HOURLY;BYMONTH=4;BYMONTHDAY=31", false},
+		{"000000", "FREQ=MINUTELY;BYDAY=1MO;BYMONTH=2;BYMONTHDAY=30", false},
+		{"000000", "FREQ=MINUTELY;BYEASTER=0;BYMONTH=1", false},
+		{"000000", "FREQ=WEEKLY;INTERVAL=2;BYHOUR=1", true},
+	} {
+		options, err := RecurrenceRule(test.rule, at(test.start))
+		if test.comeRound && (err != nil || !options.Dtstart.Equal(at(test.start))) {
+			t.Errorf("%s from %s: %v", test.rule, test.start, err)
+		}
+		if !test.comeRound && !errors.Is(err, ErrRuleReachesNoDate) {
+			t.Errorf("%s from %s: %v, want no date", test.rule, test.start, err)
+		}
+		if _, err := RecurrenceRule(test.rule, time.Time{}); err != nil {
+			t.Errorf("%s alone: %v", test.rule, err)
+		}
+	}
+	if _, err := RecurrenceRule("FREQ=HOURLY;BYHOUR=24", at("000000")); err == nil || errors.Is(err, ErrRuleReachesNoDate) {
+		t.Errorf("an hour out of range: %v", err)
 	}
 }
 
@@ -152,5 +213,66 @@ func TestTimeReadsEachZoneRuleValueOnce(t *testing.T) {
 	}
 	if repeated > 2*once {
 		t.Errorf("with the zone's values repeated, reading a time took %.0f allocations; once, %.0f", repeated, once)
+	}
+}
+
+// separateRunEnv names the test a separate run of the test binary repeats.
+const separateRunEnv = "ALPS_TEST_SEPARATE_RUN"
+
+// returnsWithin repeats the calling test in a separate run of the test binary
+// and fails it if that run has not finished within limit: a test that runs
+// on cannot be stopped within this run, and would hold up or slow down every
+// test after it. It reports whether this is the separate run, which
+// makes the calls itself.
+func returnsWithin(t *testing.T, limit time.Duration) bool {
+	t.Helper()
+	if os.Getenv(separateRunEnv) == t.Name() {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	run := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.count=1", "-test.v")
+	run.Env = append(os.Environ(), separateRunEnv+"="+t.Name())
+	output, err := run.CombinedOutput()
+	switch {
+	case ctx.Err() != nil:
+		// The last test it started is the one still running.
+		started := regexp.MustCompile(`=== RUN +(\S+)`).FindAllSubmatch(output, -1)
+		last := "nothing"
+		if len(started) > 0 {
+			last = string(started[len(started)-1][1])
+		}
+		t.Fatalf("%s was still running after %v", last, limit)
+	case err != nil:
+		t.Fatalf("%v:\n%s", err, output)
+	case !strings.Contains(string(output), "--- PASS: "+t.Name()+" "):
+		t.Fatalf("the separate run did not run the test:\n%s", output)
+	}
+	return false
+}
+
+// Reading a time in a zone does not wait on an observance whose rule repeats
+// within a day, whether its times never come round or come round every
+// minute since 1601. No zone changes its offset that often: such a rule is
+// not read, and the observance keeps the onset of its start.
+func TestTimeDoesNotWaitOnAZoneRuleWithinADay(t *testing.T) {
+	t.Parallel()
+	if !returnsWithin(t, 20*time.Second) {
+		return
+	}
+	for _, rule := range []string{
+		// From 03:00, two hours step onto odd hours only.
+		"FREQ=HOURLY;INTERVAL=2;BYHOUR=2",
+		"FREQ=SECONDLY;BYSETPOS=2",
+		"FREQ=MINUTELY",
+	} {
+		t.Run(rule, func(t *testing.T) {
+			cal := parse(t, strings.Replace(outlookRequest, "RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10", "RRULE:"+rule, 1))
+			start := Master(cal).Props.Get(ical.PropDateTimeStart)
+			// Summer time from the last Sunday of March is UTC+2.
+			if got, _, err := Time(cal, start); err != nil || !got.Equal(time.Date(2026, 9, 16, 8, 0, 0, 0, time.UTC)) {
+				t.Errorf("read %v, %v; want 08:00 UTC", got.UTC(), err)
+			}
+		})
 	}
 }

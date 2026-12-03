@@ -25,7 +25,7 @@ func boundedFollowing(ctx context.Context, cal *ical.Calendar, master *ical.Comp
 		return nil, err
 	}
 	if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
-		options, err := itip.RecurrenceRule(rule.Value)
+		options, err := itip.RecurrenceRule(rule.Value, time.Time{})
 		if err != nil {
 			return nil, err
 		}

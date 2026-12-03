@@ -121,7 +121,7 @@ func (in *TaskInput) parse() (time.Time, error) {
 		if in.Due == "" {
 			return due, alps.NewHTTPError(http.StatusBadRequest, "a repeating task needs a due date")
 		}
-		if _, err := itip.RecurrenceRule(in.RRule); err != nil {
+		if _, err := itip.RecurrenceRule(in.RRule, time.Time{}); err != nil {
 			return due, alps.NewHTTPError(http.StatusBadRequest, "invalid repeat rule")
 		}
 	}
@@ -451,7 +451,7 @@ func rollForward(todo *ical.Component) (bool, error) {
 	if repeat == nil {
 		return false, nil
 	}
-	option, err := itip.RecurrenceRule(repeat.Value)
+	option, err := itip.RecurrenceRule(repeat.Value, time.Time{})
 	if err != nil {
 		return false, alps.NewHTTPError(http.StatusUnprocessableEntity, "the task's repeat rule could not be read")
 	}
@@ -475,7 +475,13 @@ func rollForward(todo *ical.Component) (bool, error) {
 		return false, alps.NewHTTPError(http.StatusUnprocessableEntity, "the task's start could not be read")
 	}
 
-	option.Dtstart = start
+	// Read again from the start: a rule whose times never come round from
+	// there has no next date.
+	if option, err = itip.RecurrenceRule(repeat.Value, start); errors.Is(err, itip.ErrRuleReachesNoDate) {
+		return false, nil
+	} else if err != nil {
+		return false, alps.NewHTTPError(http.StatusUnprocessableEntity, "the task's repeat rule could not be read")
+	}
 	rule, err := rrule.NewRRule(*option)
 	if err != nil {
 		return false, alps.NewHTTPError(http.StatusUnprocessableEntity, "the task's repeat rule could not be read")

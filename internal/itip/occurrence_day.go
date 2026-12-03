@@ -196,7 +196,7 @@ func (s *seriesDays) readMaster() {
 // dateRule reads the RRULE of an all-day series from first. Rules without a
 // count can be restarted near a question once they are known to reach a day.
 func dateRule(value string, first time.Time) *rrule.ROption {
-	options, err := RecurrenceRule(value)
+	options, err := RecurrenceRule(value, time.Time{})
 	if err != nil {
 		return nil
 	}

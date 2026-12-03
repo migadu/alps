@@ -108,7 +108,7 @@ func matchingOccurrence(ctx context.Context, cal *ical.Calendar, master *ical.Co
 				add(slot, slot.Add(length))
 				return true
 			}
-			if options, err := itip.RecurrenceRule(rule.Value); err != nil || options.Count != 0 || options.Freq > rrule.DAILY {
+			if options, err := itip.RecurrenceRule(rule.Value, time.Time{}); err != nil || options.Count != 0 || options.Freq > rrule.DAILY {
 				// A COUNT counts from DTSTART, and a rule that repeats within
 				// a day is read from there within the step limit, as in a
 				// listing.

@@ -112,17 +112,28 @@ type ruleYear struct {
 	dense  bool
 }
 
+// zoneRule reads an observance's rule from start, or nil if it is not read.
+// No zone changes its offset within a day, so a rule that repeats that often
+// is not read, and the observance keeps the onset of its start.
+func zoneRule(rule string, start time.Time) *rrule.ROption {
+	opt, err := RecurrenceRule(rule, time.Time{})
+	if err != nil || opt.Freq > rrule.DAILY {
+		return nil
+	}
+	opt.Dtstart = start
+	return opt
+}
+
 // ruleOnset is the last onset at or before through of an observance's rule
 // that starts at start, as lastOnset finds it, or the zero time. It is false
-// when the rule does not parse. A rule's onsets are worked out once for each
-// year read.
+// when the rule is not read (see zoneRule). A rule's onsets are worked out
+// once for each year read.
 func ruleOnset(rule string, start, through time.Time) (time.Time, bool) {
 	if len(rule) > maxKeptZoneNameBytes {
-		opt, err := RecurrenceRule(rule)
-		if err != nil {
+		opt := zoneRule(rule, start)
+		if opt == nil {
 			return time.Time{}, false
 		}
-		opt.Dtstart = start
 		return readRuleOnset(*opt, through), true
 	}
 	key, year := ruleKey{rule, start.Unix()}, through.Year()
@@ -134,11 +145,7 @@ func ruleOnset(rule string, start, through time.Time) (time.Time, bool) {
 	}
 	keptRules.RUnlock()
 	if kept == nil {
-		kept = &keptRule{years: make(map[int]*ruleYear)}
-		if opt, err := RecurrenceRule(rule); err == nil {
-			opt.Dtstart = start
-			kept.opt = opt
-		}
+		kept = &keptRule{years: make(map[int]*ruleYear), opt: zoneRule(rule, start)}
 		key.rule = strings.Clone(rule)
 		keptRules.Lock()
 		if held := keptRules.byRule[key]; held != nil {
