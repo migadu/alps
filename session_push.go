@@ -619,7 +619,7 @@ func (s *Session) idleFailed(p provider.MailProvider, err error) time.Duration {
 	w.mu.Unlock()
 	if pe := panicOf(err); pe != nil {
 		// Logged here, with its stack, whether the IDLE panicked or a
-		// goroutine of the provider's did and answered it as an error.
+		// goroutine of the provider's did and raised it again in the IDLE.
 		s.manager.logPanic(pe)
 		s.dropBackground()
 		closeAfterPanic(p)

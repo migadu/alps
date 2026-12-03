@@ -148,6 +148,7 @@ func (p *IMAPProvider) waitSelectedCheck(check *selectedCheck) (*provider.Mailbo
 	kept := check.kept
 	noopErr := check.noop.Wait()
 	delta := <-check.changed
+	safego.Raise(delta.err)
 	if noopErr != nil || delta.err != nil || delta.changed {
 		return nil, false
 	}

@@ -98,10 +98,13 @@ under `frontend/src` or `plugins/*/frontend` is finished only when the dist is r
 - A panic on a goroutine that does not recover ends the process, and a handler's recover does
   not reach a goroutine the handler starts. Start one with `safego.Go`, hand a callback to
   `time.AfterFunc` through `safego.Func` (`internal/safego`), or begin it with a deferred
-  recover. `TestEveryGoroutineRecovers` fails on any other.
+  recover. `TestEveryGoroutineRecovers` fails on a `go` statement, or a function handed to
+  `time.AfterFunc`, `context.AfterFunc`, `RegisterOnShutdown` or a group's `Go`, that does not.
 - A function that calls `recover` hands the value to `safego.Recovered`, which keeps the stack
-  where the panic began, and the panic is logged with it (`safego.Log`, or `logPanic` in the
-  root package). `TestEveryRecoverKeepsTheStack` fails on a recover that does not.
+  where the panic began. `TestEveryRecoverKeepsTheStack` fails on a recover that does not.
+- The panic is then logged (`safego.Log`, or `logPanic` in the root package). A goroutine whose
+  result other work waits for answers it instead, and the waiting work raises it again with
+  `safego.Raise`, so that no error handling on the way drops it. No test checks either.
 
 ## Frontend
 

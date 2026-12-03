@@ -35,9 +35,24 @@ func (e *PanicError) Unwrap() error {
 
 // Recovered is the PanicError for v, the value recover returned. It is to be
 // called in the deferred function that called recover, while the stack still
-// shows where the panic began.
+// shows where the panic began. A PanicError raised again (see Raise) is
+// answered as it is, with the stack where it began.
 func Recovered(what string, v any) *PanicError {
+	if p, ok := v.(*PanicError); ok {
+		return p
+	}
 	return &PanicError{What: what, Value: v, Stack: debug.Stack()}
+}
+
+// Raise panics again with err when err is a PanicError, on the goroutine that
+// waits for the work another goroutine recovered it from. The waiting work
+// then ends as if it had panicked itself, whatever it does with errors, and
+// the recover that ends it keeps the stack where the panic began. Any other
+// err is the caller's to handle.
+func Raise(err error) {
+	if p, ok := err.(*PanicError); ok {
+		panic(p)
+	}
 }
 
 // Call runs fn and returns what it returns, or the PanicError of a panic in

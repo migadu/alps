@@ -18,8 +18,9 @@ type subscriptionsRead struct {
 // readSubscriptions drains LSUB as soon as it is sent. Its replies may arrive
 // before LIST completes; leaving them queued would block the shared decoder
 // before it can read LIST's answer. A nil result leaves every folder
-// subscribed. A panic reading them is answered as an error, rather than
-// ending the process from a goroutine of its own.
+// subscribed. A panic reading them is answered as its PanicError, for the work
+// that waits for them to raise again (see safego.Raise), rather than ending
+// the process from a goroutine of its own.
 func (p *IMAPProvider) readSubscriptions(lsub *imapclient.ListCommand) <-chan subscriptionsRead {
 	result := make(chan subscriptionsRead, 1)
 	go func() {

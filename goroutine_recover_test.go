@@ -17,7 +17,8 @@ import (
 // with it every session on the node. The recover of a request's handler does
 // not reach a goroutine the request starts. So every goroutine alps starts,
 // and every function it hands to another goroutine to run (time.AfterFunc,
-// context.AfterFunc, http.Server.RegisterOnShutdown), recovers from a panic
+// context.AfterFunc, http.Server.RegisterOnShutdown, sync.WaitGroup.Go,
+// errgroup.Group.Go), recovers from a panic
 // before it runs anything else: its first statements are defers, and one of
 // them recovers. A goroutine that runs a named function holds that function
 // to the same rule. A function made by safego.Func recovers by construction.
@@ -78,6 +79,15 @@ func handsOff(call *ast.CallExpr) (int, string) {
 		}
 	case "RegisterOnShutdown":
 		return 0, "RegisterOnShutdown"
+	case "Go":
+		// A group's Go, sync.WaitGroup's or errgroup's, takes the function
+		// alone. safego.Go recovers by itself.
+		if x, ok := sel.X.(*ast.Ident); ok && x.Name == "safego" {
+			return -1, ""
+		}
+		if len(call.Args) == 1 {
+			return 0, "Go"
+		}
 	}
 	return -1, ""
 }

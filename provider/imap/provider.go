@@ -274,15 +274,13 @@ func (p *IMAPProvider) listMailboxes(pattern string, options *imap.ListOptions) 
 	}
 	if err := list.Close(); err != nil {
 		if subscribed != nil {
-			<-subscribed
+			safego.Raise((<-subscribed).err)
 		}
 		return nil, err
 	}
 	if subscribed != nil {
 		read := <-subscribed
-		if read.err != nil {
-			return nil, read.err
-		}
+		safego.Raise(read.err)
 		p.markSubscriptions(mailboxes, read.subscribed)
 	}
 
@@ -1311,6 +1309,7 @@ func (p *IMAPProvider) threadedPage(mailbox string, criteria *imap.SearchCriteri
 	}
 	imapMsgs, err := repCmd.Collect()
 	memberMsgs := <-members
+	safego.Raise(memberMsgs.err)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to fetch representative messages: %w", err)
 	}
