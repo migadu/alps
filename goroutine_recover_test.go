@@ -82,6 +82,25 @@ func handsOff(call *ast.CallExpr) (int, string) {
 	return -1, ""
 }
 
+// sync.WaitGroup.Go and errgroup.Group.Go run the function they are given on a
+// goroutine of its own, and it is held to the same rule. safego.Go recovers
+// by itself.
+func TestAGoroutineAGroupStartsIsChecked(t *testing.T) {
+	for call, want := range map[string]int{
+		"wg.Go(func() { work() })":              0,
+		"group.Go(func() error { return nil })": 0,
+		`safego.Go("work", report, work)`:       -1,
+	} {
+		expr, err := parser.ParseExpr(call)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := handsOff(expr.(*ast.CallExpr)); got != want {
+			t.Errorf("%s: the function handed off is argument %d, want %d", call, got, want)
+		}
+	}
+}
+
 const modulePath = "github.com/migadu/alps"
 
 type parsedFile struct {

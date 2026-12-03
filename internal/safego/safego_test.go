@@ -69,3 +69,13 @@ func TestLogWritesTheStack(t *testing.T) {
 		t.Errorf("logged %s", out)
 	}
 }
+
+// A panic recovered on one goroutine and raised again on the one that waited
+// for it keeps the stack where it began, whichever recover takes it last.
+func TestAPanicRaisedAgainKeepsItsStack(t *testing.T) {
+	first := Call("FETCH", func() error { panic("fell over") })
+	again := Call("the work", func() error { panic(first) })
+	if p, ok := again.(*PanicError); !ok || p != first {
+		t.Errorf("raised again, the panic reads as %v, not as %v", again, first)
+	}
+}
