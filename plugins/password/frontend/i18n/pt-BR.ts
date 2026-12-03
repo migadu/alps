@@ -7,6 +7,16 @@ export default {
       title: 'Senha',
       changePassword: 'Alterar senha',
       changePasswordDesc: 'Atualize a senha da sua conta.',
+      minimumLength: {
+        one: 'A nova senha deve ter pelo menos {count} caractere.',
+        other: 'A nova senha deve ter pelo menos {count} caracteres.',
+      },
+      tooShortWithMinimum: {
+        one: 'A nova senha é curta demais. Digite pelo menos {count} caractere.',
+        other: 'A nova senha é curta demais. Digite pelo menos {count} caracteres.',
+      },
+      tooShort: 'A nova senha é curta demais.',
+      tooWeak: 'A nova senha é fraca demais. Escolha uma senha mais forte.',
       oldPassword: 'Senha atual',
       newPassword: 'Nova senha',
       confirmPassword: 'Confirmar nova senha',

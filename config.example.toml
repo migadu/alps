@@ -799,8 +799,9 @@ server = "imaps://imap.migadu.com:993"
 #
 # Password changes for those domains, replacing the options in plugin.password.
 # The block replaces [plugin.password.options] as a whole: nothing is merged,
-# the global payload_mapping included. Give it its own payload_mapping (or a
-# command); without one, an empty JSON object (or an empty form) is sent.
+# including the global min_length and payload_mapping. Give it its own
+# payload_mapping (or a command); without one, an empty JSON object (or an
+# empty form) is sent.
 # [plugin.password] enabled = true is still required.
 # In TOML this sub-table binds to the route declared ABOVE it, so keep each one
 # directly under its own [[provider.multi.routes]]. A domains entry takes the
@@ -812,6 +813,7 @@ server = "imaps://imap.migadu.com:993"
 # username = "..."
 # password = "..."
 # payload = "json"
+# min_length = 12
 # [provider.multi.routes.password.payload_mapping]
 # password = "new_password"
 #
@@ -957,6 +959,10 @@ enabled = true
 enabled = false
 
 [plugin.password.options]
+# Minimum number of Unicode code points in the new password, for either
+# backend (default: 0, no ALPS minimum). Settings shows this requirement.
+# min_length = 12
+
 # Endpoint URL to send the password change request to.
 # Supports interpolation variables, each path-escaped: {email} (the login as
 # the user signed in with it, so a bare user name under a multi
@@ -989,6 +995,9 @@ enabled = false
 # What the program reads on stdin (default: the new password and a newline).
 # Supports {old_password} and {new_password} besides the above.
 # stdin = "{new_password}\n"
+# For a command that defines exit 10 as too short and 11 as too weak, enable
+# localized policy messages (default: false).
+# command_policy_exit_codes = true
 
 # Payload Mapping Configuration (optional, used only with endpoint)
 # Maps internal ALPS variables to custom payload fields expected by the endpoint.

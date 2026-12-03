@@ -7,6 +7,14 @@ export default {
             title: '密码',
             changePassword: '修改密码',
             changePasswordDesc: '更新您的账户密码。',
+            minimumLength: {
+              other: '新密码长度至少为 {count} 个字符。',
+            },
+            tooShortWithMinimum: {
+              other: '新密码太短。请输入至少 {count} 个字符。',
+            },
+            tooShort: '新密码太短。',
+            tooWeak: '新密码强度不足。请选择更安全的密码。',
             oldPassword: '当前密码',
             newPassword: '新密码',
             confirmPassword: '确认新密码',

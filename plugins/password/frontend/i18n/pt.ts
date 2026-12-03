@@ -7,6 +7,16 @@ export default {
             title: 'Palavra-passe',
             changePassword: 'Alterar palavra-passe',
             changePasswordDesc: 'Atualize a palavra-passe da sua conta.',
+            minimumLength: {
+              one: 'A nova palavra-passe tem de ter pelo menos {count} caráter.',
+              other: 'A nova palavra-passe tem de ter pelo menos {count} carateres.',
+            },
+            tooShortWithMinimum: {
+              one: 'A nova palavra-passe é demasiado curta. Introduza pelo menos {count} caráter.',
+              other: 'A nova palavra-passe é demasiado curta. Introduza pelo menos {count} carateres.',
+            },
+            tooShort: 'A nova palavra-passe é demasiado curta.',
+            tooWeak: 'A nova palavra-passe é demasiado fraca. Escolha uma palavra-passe mais segura.',
             oldPassword: 'Palavra-passe atual',
             newPassword: 'Nova palavra-passe',
             confirmPassword: 'Confirmar nova palavra-passe',

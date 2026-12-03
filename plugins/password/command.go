@@ -46,6 +46,9 @@ func (cfg *PasswordChangeConfig) validateCommand() error {
 		if cfg.Stdin != "" {
 			return errors.New("stdin is used only with command")
 		}
+		if cfg.CommandPolicyExitCodes {
+			return errors.New("command_policy_exit_codes can be enabled only with command")
+		}
 		return nil
 	}
 	if !commandSupported {
@@ -136,6 +139,14 @@ func runCommand(ctx context.Context, cfg *PasswordChangeConfig, values map[strin
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && exit.ExitCode() > 0 {
+		if cfg.CommandPolicyExitCodes {
+			switch exit.ExitCode() {
+			case 10:
+				return &commandFailure{http.StatusBadRequest, "password_too_short", "New password is too short", err}
+			case 11:
+				return &commandFailure{http.StatusBadRequest, "password_too_weak", "New password is too weak", err}
+			}
+		}
 		return refused(err)
 	}
 	return unavailable(http.StatusBadGateway, err)

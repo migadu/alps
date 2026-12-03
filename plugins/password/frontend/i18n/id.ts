@@ -7,6 +7,14 @@ export default {
       title: 'Sandi',
       changePassword: 'Ubah Sandi',
       changePasswordDesc: 'Perbarui sandi akun Anda.',
+      minimumLength: {
+        other: 'Sandi baru harus berisi setidaknya {count} karakter.',
+      },
+      tooShortWithMinimum: {
+        other: 'Sandi baru terlalu pendek. Masukkan setidaknya {count} karakter.',
+      },
+      tooShort: 'Sandi baru terlalu pendek.',
+      tooWeak: 'Sandi baru terlalu lemah. Pilih sandi yang lebih kuat.',
       oldPassword: 'Sandi saat ini',
       newPassword: 'Sandi baru',
       confirmPassword: 'Konfirmasi sandi baru',

@@ -7,6 +7,14 @@ export default {
       title: '密碼',
       changePassword: '更改密碼',
       changePasswordDesc: '更新您的帳號密碼。',
+      minimumLength: {
+        other: '新密碼長度至少為 {count} 個字元。',
+      },
+      tooShortWithMinimum: {
+        other: '新密碼太短。請輸入至少 {count} 個字元。',
+      },
+      tooShort: '新密碼太短。',
+      tooWeak: '新密碼強度不足。請選擇更安全的密碼。',
       oldPassword: '目前密碼',
       newPassword: '新密碼',
       confirmPassword: '確認新密碼',

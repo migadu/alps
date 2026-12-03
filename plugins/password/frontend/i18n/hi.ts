@@ -7,6 +7,16 @@ export default {
       title: 'पासवर्ड',
       changePassword: 'पासवर्ड बदलें',
       changePasswordDesc: 'अपने खाते का पासवर्ड बदलें।',
+      minimumLength: {
+        one: 'नया पासवर्ड कम से कम {count} वर्ण का होना चाहिए।',
+        other: 'नया पासवर्ड कम से कम {count} वर्णों का होना चाहिए।',
+      },
+      tooShortWithMinimum: {
+        one: 'नया पासवर्ड बहुत छोटा है। कम से कम {count} वर्ण दर्ज करें।',
+        other: 'नया पासवर्ड बहुत छोटा है। कम से कम {count} वर्ण दर्ज करें।',
+      },
+      tooShort: 'नया पासवर्ड बहुत छोटा है।',
+      tooWeak: 'नया पासवर्ड बहुत कमज़ोर है। ज़्यादा मज़बूत पासवर्ड चुनें।',
       oldPassword: 'मौजूदा पासवर्ड',
       newPassword: 'नया पासवर्ड',
       confirmPassword: 'नए पासवर्ड की पुष्टि करें',

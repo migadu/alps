@@ -4,15 +4,19 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"github.com/migadu/alps/provider"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/migadu/alps"
+	"github.com/migadu/alps/provider"
 )
+
+// The policy is also sent to the browser, which must be able to represent it exactly.
+const maxPasswordMinLength = 1<<53 - 1
 
 type PasswordChangeConfig struct {
 	Endpoint       string            `json:"endpoint"`
@@ -26,12 +30,14 @@ type PasswordChangeConfig struct {
 
 	// Command runs a program in place of the HTTP request: the program first,
 	// then each of its arguments. See command.go.
-	Command []string `json:"-"`
-	Stdin   string   `json:"stdin"`
+	Command                []string `json:"-"`
+	Stdin                  string   `json:"stdin"`
+	CommandPolicyExitCodes bool     `json:"-"`
+	MinLength              int64    `json:"-"`
 }
 
 // parseConfig reads an option block. It is lenient about the HTTP options, as
-// it always was, and strict about a command, which must run as written.
+// it always was, and strict about the command and password policy options.
 func parseConfig(opts map[string]interface{}) (*PasswordChangeConfig, error) {
 	var cfg PasswordChangeConfig
 	if opts == nil {
@@ -39,6 +45,26 @@ func parseConfig(opts map[string]interface{}) (*PasswordChangeConfig, error) {
 	}
 	b, _ := json.Marshal(opts)
 	json.Unmarshal(b, &cfg)
+	if raw, present := opts["min_length"]; present {
+		switch value := raw.(type) {
+		case int64: // TOML integers in a map decode as int64.
+			cfg.MinLength = value
+		case int:
+			cfg.MinLength = int64(value)
+		default:
+			return nil, errors.New("min_length must be an integer")
+		}
+		if cfg.MinLength < 0 || cfg.MinLength > maxPasswordMinLength {
+			return nil, errors.New("min_length must be between 0 and 9007199254740991")
+		}
+	}
+	if raw, present := opts["command_policy_exit_codes"]; present {
+		var ok bool
+		cfg.CommandPolicyExitCodes, ok = raw.(bool)
+		if !ok {
+			return nil, errors.New("command_policy_exit_codes must be a boolean")
+		}
+	}
 	if raw, ok := opts["command"]; ok {
 		b, _ := json.Marshal(raw)
 		if err := json.Unmarshal(b, &cfg.Command); err != nil || len(cfg.Command) == 0 {
@@ -58,24 +84,33 @@ func parseConfig(opts map[string]interface{}) (*PasswordChangeConfig, error) {
 	return &cfg, nil
 }
 
-func handlePasswordChange(ctx *alps.Context) error {
-	pluginCfg, ok := ctx.Server.Options.Plugins["password"]
-	if !ok || !pluginCfg.Enabled {
-		return ctx.JSON(http.StatusForbidden, map[string]string{"error": "Password change is not enabled", "code": "password_change_disabled"})
+func withPasswordConfig(handle func(*alps.Context, *PasswordChangeConfig) error) alps.HandlerFunc {
+	return func(ctx *alps.Context) error {
+		pluginCfg, ok := ctx.Server.Options.Plugins["password"]
+		if !ok || !pluginCfg.Enabled {
+			return ctx.JSON(http.StatusForbidden, map[string]string{"error": "Password change is not enabled", "code": "password_change_disabled"})
+		}
+		// The backend and its policy come from one block. A routed block
+		// replaces the global block for the account.
+		opts := pluginCfg.Options
+		if routed := ctx.Server.ServiceOptionsFor(provider.ServicePassword, ctx.Session.Username()); routed != nil {
+			opts = routed
+		}
+		cfg, err := parseConfig(opts)
+		if err != nil {
+			ctx.Server.Logger().Errorf("Password change is misconfigured: %v", err)
+			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Password change service unavailable", "code": "password_service_unavailable"})
+		}
+		return handle(ctx, cfg)
 	}
-	// A provider that routes per domain names its own admin API here: two
-	// backends mean two APIs with separate credentials, so the whole block is
-	// replaced rather than merged. A nil answer keeps the global one.
-	opts := pluginCfg.Options
-	if routed := ctx.Server.ServiceOptionsFor(provider.ServicePassword, ctx.Session.Username()); routed != nil {
-		opts = routed
-	}
-	cfg, err := parseConfig(opts)
-	if err != nil {
-		ctx.Server.Logger().Errorf("Password change is misconfigured: %v", err)
-		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Password change service unavailable", "code": "password_service_unavailable"})
-	}
+}
 
+func handlePasswordPolicy(ctx *alps.Context, cfg *PasswordChangeConfig) error {
+	ctx.Response.Header().Set("Cache-Control", "no-store")
+	return ctx.JSON(http.StatusOK, map[string]int64{"min_length": cfg.MinLength})
+}
+
+func handlePasswordChange(ctx *alps.Context, cfg *PasswordChangeConfig) error {
 	var req PasswordChangeRequest
 	if strings.HasPrefix(ctx.Request.Header.Get("Content-Type"), "application/json") {
 		if err := ctx.BindJSON(&req); err != nil {
@@ -114,6 +149,13 @@ func handlePasswordChange(ctx *alps.Context) error {
 	ctx.Server.RateLimiter.RecordLoginAttempt(ctx.Request, username, correct)
 	if !correct {
 		return ctx.JSON(http.StatusForbidden, map[string]string{"error": "Current password is incorrect", "code": "current_password_incorrect"})
+	}
+	if cfg.MinLength > 0 && int64(utf8.RuneCountInString(req.Password)) < cfg.MinLength {
+		return ctx.JSON(http.StatusBadRequest, map[string]any{
+			"error":      "New password is too short",
+			"code":       "password_too_short",
+			"min_length": cfg.MinLength,
+		})
 	}
 
 	parts := strings.SplitN(username, "@", 2)

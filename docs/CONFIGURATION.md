@@ -339,6 +339,7 @@ With `enabled = true`, a global options block that cannot run stops startup. A p
 #### `[plugin.password.options]`
 | Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
+| `min_length` | Integer | `0` | Minimum number of Unicode code points in the new password, for either backend. `0` disables the ALPS minimum. |
 | `endpoint` | String | None | API Endpoint URL (supports `{email}`, `{local}` and `{domain}`, described below, each escaped as a URL path segment). Set `endpoint` or `command`, not both. |
 | `method` | String | `"POST"` | HTTP method, upper-cased. |
 | `auth_type` | String | `"none"` | Authentication type (`"none"`, `"basic"`, `"bearer"`). An unknown value means none. |
@@ -348,6 +349,7 @@ With `enabled = true`, a global options block that cannot run stops startup. A p
 | `payload` | String | `"json"` | Payload format (`"json"`, `"form"`). `"form"` is matched in any case, and any other value means JSON. |
 | `command` | Array | None | A program and its arguments on a Unix host, run in place of the HTTP request (supports `{email}`, `{local}`, `{domain}`). The program must be an absolute path to an executable file, with no placeholder in it. `{old_password}` and `{new_password}` are refused in the arguments. Cancellation and timeout stop its process group. See [Running a Command](PASSWORD_CHANGE.md#running-a-command). |
 | `stdin` | String | `"{new_password}\n"` | What the command reads on standard input, the only place the passwords may appear (supports `{old_password}`, `{new_password}` and the above). Allowed only with `command`. |
+| `command_policy_exit_codes` | Boolean | `false` | With a `command`, enables localized messages for exit status `10` (too short) and `11` (too weak). Enable it for a command or wrapper with those exit statuses. |
 
 `{email}` is the login exactly as the user signed in with it, which is the session's username, not an address worked out from it: a user who signs in with a bare username (for instance under `[provider.multi] default_domain`) gives that bare username. `{local}` is the part of the login before the first `@`, or the whole login when it has none, and `{domain}` the part after it, or empty.
 
