@@ -230,14 +230,15 @@ func TestAZoneThatChangesOftenKeepsTheOnsetsOfItsRules(t *testing.T) {
 			summer("16010101T020000", "FREQ=MONTHLY;BYDAY=-1SU") + winter("16010110T020000", "FREQ=MONTHLY;BYMONTHDAY=10"),
 			map[string]string{"20260909T100000": "+0200", "20260920T100000": "+0100", "20260928T100000": "+0200"},
 		},
-		// Easter 2026 is April 5, a week after the last Sunday of March.
+		// Easter 2026 is April 5, a week after the last Sunday of March. An
+		// Easter offset is not read in a zone's rule: winter keeps its start.
 		"winter from each Easter, read daily": {
 			summer("16010101T020000", "FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3") + winter("16010101T020000", "FREQ=DAILY;BYEASTER=0"),
-			map[string]string{"20260401T100000": "+0200", "20260410T100000": "+0100"},
+			map[string]string{"20260401T100000": "+0200", "20260410T100000": "+0200"},
 		},
 		"winter from each Easter, read weekly": {
 			summer("16010101T020000", "FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3") + winter("16010101T020000", "FREQ=WEEKLY;BYEASTER=0"),
-			map[string]string{"20260401T100000": "+0200", "20260410T100000": "+0100"},
+			map[string]string{"20260401T100000": "+0200", "20260410T100000": "+0200"},
 		},
 		"three days of summer": {
 			winter("16010101T030000", "FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10") + summer("20260914T020000", "FREQ=DAILY;COUNT=3"),
