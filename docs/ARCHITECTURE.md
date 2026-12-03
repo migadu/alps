@@ -164,6 +164,11 @@ The frontend is built with **TypeScript** and **Vite**: `npm run build` runs `ts
 
 When the shell disconnects, it cancels pending notification transitions. Composer module loads can finish afterward, and the connected shell applies the result when it needs the module.
 
+The sidebar gets its folder list from message listings and from a dedicated refresh after folder
+changes. If a newer request has already applied its folder list, an older response can still
+display its messages while the sidebar keeps the newer list. A folder unsubscribed while open
+stays visible under expanded **More** even when navigation finishes after the sidebar refresh.
+
 **Mark as unread** keeps the message or conversation open and updates its read state in the list and reader together. The message stays unread while it remains open; automatic marking as read applies again when it is reopened. For another message's conversation card, collapsing and expanding that card also resumes automatic marking. In a fully read conversation, the toolbar marks the open message unread; a card's menu marks that card's message unread, including a reply in Sent.
 
 ---
