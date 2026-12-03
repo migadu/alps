@@ -284,6 +284,25 @@ describe('a gesture over the folder', () => {
     expect(el.selectedKeys.size).toBe(0);
   });
 
+  it('leaves alone a selection made in another folder while the move ran', async () => {
+    const el = await page();
+    const server = holdWrites();
+
+    const archived = act(el, { action: 'archive' });
+    await waitFor(() => server.asked.length > 0, 'the whole-folder move');
+    vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
+    history.replaceState(null, '', '/#/mailbox/Projects');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    listed(el, 'Projects', ['8', '9']);
+    await el.updateComplete;
+    el.selectAllInFolder();
+    server.release();
+    await archived;
+
+    expect(el.selectAllMatching).toBe(true);
+    expect([...el.selectedKeys].sort()).toEqual([messageKey('Projects', '8'), messageKey('Projects', '9')]);
+  });
+
   it('offers no undo when the server sent no new UIDs for it', async () => {
     const el = await page();
     const toasts = record<CustomEvent>(window, 'show-toast');
