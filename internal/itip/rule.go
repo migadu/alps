@@ -25,7 +25,9 @@ var ErrRuleReachesNoDate = errors.New("the repeat rule reaches no date")
 // each period of the rule, so a value written again adds its work to every
 // period and changes no date. The library refuses values outside their
 // range when the rule is built, except Easter offsets, which this refuses.
-// Every RRULE is read through here.
+// It keeps only the BYSETPOS positions a period of the rule can reach, which
+// give the same dates, so a period costs the same however many positions
+// the rule names. Every RRULE is read through here.
 //
 // Given a start, it sets DTSTART, and a rule that repeats within a day is
 // ErrRuleReachesNoDate when its times can never come round from there. A
@@ -48,6 +50,7 @@ func RecurrenceRule(value string, start time.Time) (*rrule.ROption, error) {
 			return nil, errors.New("byeaster must be between -80 and 250")
 		}
 	}
+	options.Bysetpos = positionsInReach(*options)
 	if start.IsZero() {
 		return options, nil
 	}
@@ -139,6 +142,112 @@ func timesComeRound(options rrule.ROption) bool {
 	days := options
 	days.Freq, days.Byhour, days.Byminute, days.Bysecond = rrule.DAILY, nil, nil, nil
 	return dateRuleCanMatch(days)
+}
+
+// mostPositions is the furthest position BYSETPOS may name, from either end.
+const mostPositions = 366
+
+// positionsInReach keeps the BYSETPOS positions that some period of a rule
+// can reach: a position counts from one end of the dates a period holds, and
+// no period holds more than periodHolds. A position past that gives no
+// date, and is dropped so that it adds no work to any period. A rule with no
+// position in reach keeps its first, and reaches no date, as before. A value
+// outside 1 to 366 either way is kept, so that the rule is refused when it is
+// built.
+func positionsInReach(options rrule.ROption) []int {
+	if len(options.Bysetpos) == 0 {
+		return options.Bysetpos
+	}
+	held := periodHolds(options)
+	kept := make([]int, 0, len(options.Bysetpos))
+	for _, position := range options.Bysetpos {
+		if distance := max(position, -position); distance == 0 || distance > mostPositions || distance <= held {
+			kept = append(kept, position)
+		}
+	}
+	if len(kept) == 0 {
+		kept = append(kept, options.Bysetpos[0])
+	}
+	return kept
+}
+
+// periodHolds bounds the dates one period of a rule holds, up to
+// mostPositions: the days of the period that can pass the rule's day lists,
+// times the times of day each has. A day passes every list, so each list
+// bounds the days on its own: each BYMONTHDAY value names a day of each
+// month, each BYYEARDAY value and Easter offset a day of each year, each
+// BYDAY weekday a day of each week, each BYDAY with an ordinal a day of each
+// month, or of each year or BYMONTH month of a yearly rule, and each
+// BYWEEKNO value a week, with the days of the weeks around the year that
+// count for the first and last. A rule that names no day takes it from
+// DTSTART, and a yearly one its month too unless it names one.
+func periodHolds(options rrule.ROption) int {
+	times := 1
+	switch options.Freq {
+	case rrule.YEARLY, rrule.MONTHLY, rrule.WEEKLY, rrule.DAILY:
+		times = max(len(options.Byhour), 1) * max(len(options.Byminute), 1) * max(len(options.Bysecond), 1)
+	case rrule.HOURLY:
+		times = max(len(options.Byminute), 1) * max(len(options.Bysecond), 1)
+	case rrule.MINUTELY:
+		times = max(len(options.Bysecond), 1)
+	}
+	if times >= mostPositions {
+		return mostPositions
+	}
+
+	weekdays, ordinals := 0, 0
+	for _, day := range options.Byweekday {
+		if day.N() == 0 || options.Freq > rrule.MONTHLY {
+			weekdays++
+		} else {
+			ordinals++
+		}
+	}
+	months, monthDays := len(options.Bymonth), len(options.Bymonthday)
+	if len(options.Byweekno)+len(options.Byyearday)+monthDays+len(options.Byweekday)+len(options.Byeaster) == 0 {
+		switch options.Freq {
+		case rrule.YEARLY:
+			monthDays, months = 1, max(months, 1)
+		case rrule.MONTHLY:
+			monthDays = 1
+		case rrule.WEEKLY:
+			weekdays = 1
+		}
+	}
+
+	// The days of a period, and the months, years, ordinal ranges and
+	// turns of each weekday it spans.
+	var days, inMonths, inYears, ranges, turns int
+	switch options.Freq {
+	case rrule.YEARLY:
+		inMonths, ranges = 12, 1
+		if months > 0 {
+			inMonths, ranges = months, months
+		}
+		days, inYears, turns = min(366, 31*inMonths), 1, min(53, 5*inMonths)
+	case rrule.MONTHLY:
+		days, inMonths, inYears, ranges, turns = 31, 1, 1, 1, 5
+	case rrule.WEEKLY:
+		// A week can run into the next month and the next year.
+		days, inMonths, inYears, ranges, turns = 7, 2, 2, 1, 1
+	default:
+		days, inMonths, inYears, ranges, turns = 1, 1, 1, 1, 1
+	}
+	for _, bound := range []struct{ values, each int }{
+		{monthDays, inMonths},
+		{len(options.Byyearday), inYears},
+		{len(options.Byeaster), 1},
+		{weekdays, turns},
+		{ordinals, ranges},
+	} {
+		if bound.values > 0 {
+			days = min(days, bound.values*bound.each)
+		}
+	}
+	if weeks := len(options.Byweekno); weeks > 0 {
+		days = min(days, 7*(weeks+2))
+	}
+	return min(days*times, mostPositions)
 }
 
 func gcd(a, b int) int {

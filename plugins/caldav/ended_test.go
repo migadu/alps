@@ -66,8 +66,9 @@ func TestEndedReadsALongSeriesInBoundedMemory(t *testing.T) {
 		// These ended in July, but each has millions of occurrences.
 		"three million seconds, over": {"20260601T000000Z", "FREQ=SECONDLY;COUNT=3000000", false},
 		"every second until July":     {"20260601T000000Z", "FREQ=SECONDLY;UNTIL=20260701T000000Z", false},
-		// Every position BYSETPOS allows, looked up on each of 40,000 days.
-		"every position, over": {"19000101T090000Z", "FREQ=DAILY;COUNT=40000;BYSETPOS=" + strings.Join(positions, ","), false},
+		// Every day of each year, each picked by one of the positions
+		// BYSETPOS allows, which are all looked up in each year.
+		"every position, over": {"19000101T090000Z", "FREQ=YEARLY;COUNT=40000;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYSETPOS=" + strings.Join(positions, ","), false},
 		// The same days without the positions are read to the end.
 		"40,000 days, over": {"19000101T090000Z", "FREQ=DAILY;COUNT=40000", true},
 	} {
