@@ -28,6 +28,7 @@ import (
 //	POST   /mailbox/create       {"username","password","mailbox"}  CREATE, and nothing else
 //	POST   /mailbox/subscribe    {"username","password","mailbox"}
 //	POST   /mailbox/unsubscribe  {"username","password","mailbox"}
+//	POST   /mailbox/append       {"username","password","mailbox","raw"}  APPEND a message
 
 // settingsRoot is where alps keeps its per-account state.
 const settingsRoot = "/private/vendor/alps"
@@ -63,6 +64,7 @@ func (c *control) handler() http.Handler {
 		return nil
 	}))
 	mux.HandleFunc("POST /mailbox/{verb}", c.mailbox)
+	mux.HandleFunc("POST /mailbox/append", c.appendMessage)
 	return mux
 }
 
@@ -98,6 +100,41 @@ func (c *control) mailbox(w http.ResponseWriter, r *http.Request) {
 	defer client.Logout()
 	if err := verb(client, req.Mailbox).Wait(); err != nil {
 		http.Error(w, fmt.Sprintf("%s %q: %v", r.PathValue("verb"), req.Mailbox, err), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (c *control) appendMessage(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		account
+		Mailbox string `json:"mailbox"`
+		Raw     string `json:"raw"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Username == "" || req.Mailbox == "" || req.Raw == "" {
+		http.Error(w, "expected {\"username\", \"password\", \"mailbox\", \"raw\"}", http.StatusBadRequest)
+		return
+	}
+	client, err := c.creds.login(req.Username, req.Password)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("imap login: %v", err), http.StatusInternalServerError)
+		return
+	}
+	defer client.Close()
+	defer client.Logout()
+
+	cmd := client.Append(req.Mailbox, int64(len(req.Raw)), nil)
+	if _, err := cmd.Write([]byte(req.Raw)); err != nil {
+		_ = cmd.Close()
+		http.Error(w, fmt.Sprintf("append %q: %v", req.Mailbox, err), http.StatusInternalServerError)
+		return
+	}
+	if err := cmd.Close(); err != nil {
+		http.Error(w, fmt.Sprintf("append %q: %v", req.Mailbox, err), http.StatusInternalServerError)
+		return
+	}
+	if _, err := cmd.Wait(); err != nil {
+		http.Error(w, fmt.Sprintf("append %q: %v", req.Mailbox, err), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
