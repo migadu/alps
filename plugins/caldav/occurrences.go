@@ -410,18 +410,37 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 		return ctx.Err()
 	}
 	next := rule.Iterator()
+	work := func(wall time.Time) int64 { return ruleWork(options, walkStart, wall) }
+	var walk *dayWalk
+	if options.Freq > rrule.DAILY {
+		// A rule that repeats within a day is read a day at a time: from
+		// the window's first day when it has no COUNT, as other rules are
+		// read from near the window, and otherwise from DTSTART.
+		from := options.Dtstart
+		if count == 0 {
+			from = firstWall.AddDate(years, 0, 0)
+		}
+		if walk, err = walkByDay(*options, from); err != nil {
+			return err
+		}
+		next = walk.nextDate
+		work = func(time.Time) int64 { return walk.work() }
+	}
 	for step, valid := 0, 0; step < maxRuleSteps; step++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		wall, ok := next()
 		if !ok {
+			if walk != nil && walk.over && walk.day.AddDate(-years, 0, 0).Before(limit) {
+				return fmt.Errorf("recurrence exceeds %d days of rule periods in the requested range", maxRuleWork)
+			}
 			return nil
 		}
 		if wall = wall.AddDate(-years, 0, 0); !wall.Before(limit) {
 			return nil
 		}
-		if ruleWork(options, walkStart, wall) > maxRuleWork {
+		if work(wall) > maxRuleWork {
 			return fmt.Errorf("recurrence exceeds %d days of rule periods in the requested range", maxRuleWork)
 		}
 		if count == 0 && wall.Before(firstWall) {
@@ -484,7 +503,7 @@ const calendarCycle = 400
 // library reads only the rest of the week its start falls in. The months,
 // weekdays, days and times the rule takes from DTSTART when it names none
 // are written out first, as the library takes them. A rule that repeats
-// within a day keeps its start, and the step limit with it.
+// within a day keeps its start: walkByDay reads it from near at instead.
 func startNear(options *rrule.ROption, at time.Time) {
 	first := options.Dtstart
 	n := max(options.Interval, 1)
