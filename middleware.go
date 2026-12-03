@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/migadu/alps/internal/safego"
 )
 
 // HandlerFunc is a function serving HTTP requests.
@@ -338,7 +340,7 @@ func (r *Router) wrapHandler(h HandlerFunc) http.HandlerFunc {
 					// fault to log.
 					panic(rec)
 				}
-				r.server.logger.Errorf("PANIC in handler for %s: %v", req.URL.Path, rec)
+				logPanic(r.server.logger, safego.Recovered("the handler for "+req.URL.Path, rec))
 				if !cw.committed {
 					http.Error(cw, "Internal Server Error", http.StatusInternalServerError)
 					return

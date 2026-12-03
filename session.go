@@ -590,9 +590,16 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 // work on it, and reports whether it did. The panic may have left a command
 // of the work half read, whose answers would reach the next work: the next
 // opens another connection. The work is not run again, as what panicked once
-// would panic again. The caller holds providerLocker.
+// would panic again. The panic is logged with its stack here, whether it
+// happened in the work or on a goroutine of the provider's that answered it
+// as an error. The caller holds providerLocker.
 func (s *Session) dropAfterPanic(err error) bool {
-	if !panicked(err) || s.provider == nil {
+	p := panicOf(err)
+	if p == nil {
+		return false
+	}
+	s.manager.logPanic(p)
+	if s.provider == nil {
 		return false
 	}
 	closeAfterPanic(s.provider)

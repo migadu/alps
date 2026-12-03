@@ -6,6 +6,8 @@ import (
 	"math/rand/v2"
 	"sync"
 	"time"
+
+	"github.com/migadu/alps/internal/safego"
 )
 
 const (
@@ -86,8 +88,8 @@ func (w *certWarmer) Stop() {
 func (w *certWarmer) run() {
 	defer close(w.doneCh)
 	defer func() {
-		if r := recover(); r != nil {
-			w.m.logger.Error("panic in cert warmer", "panic", r)
+		if v := recover(); v != nil {
+			safego.Log(w.m.logger)(safego.Recovered("the cert warmer", v))
 		}
 	}()
 
@@ -147,8 +149,8 @@ func (w *certWarmer) run() {
 // The outer recover stays as a backstop for anything outside a pass.
 func (w *certWarmer) maybeWarmSafely() {
 	defer func() {
-		if r := recover(); r != nil {
-			w.m.logger.Error("panic in cert warmer pass - continuing", "panic", r)
+		if v := recover(); v != nil {
+			safego.Log(w.m.logger)(safego.Recovered("a cert warmer pass", v))
 		}
 	}()
 	w.maybeWarm()
@@ -166,8 +168,8 @@ func (w *certWarmer) isLeader() bool {
 	// otherwise reach the loop from outside any pass. Not knowing means not
 	// warming: two nodes issuing concurrently is the thing this prevents.
 	defer func() {
-		if r := recover(); r != nil {
-			w.m.logger.Error("panic in cert warmer leadership check - assuming follower", "panic", r)
+		if v := recover(); v != nil {
+			safego.Log(w.m.logger)(safego.Recovered("the cert warmer's leadership check, taken as follower", v))
 		}
 	}()
 	return w.m.isLeader()

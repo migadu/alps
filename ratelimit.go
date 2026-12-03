@@ -167,10 +167,8 @@ func (rl *RateLimiter) cleanupLoop() {
 // doc. Only scheduler.go placed it correctly.
 func (rl *RateLimiter) cleanupSafely() {
 	defer func() {
-		if r := recover(); r != nil {
-			if rl.logger != nil {
-				rl.logger.Errorf("panic in rate limiter cleanup - continuing: %v", r)
-			}
+		if v := recover(); v != nil {
+			logPanic(rl.logger, safego.Recovered("the rate limiter's cleanup", v))
 		}
 	}()
 	rl.cleanup()

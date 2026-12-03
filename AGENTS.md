@@ -99,6 +99,9 @@ under `frontend/src` or `plugins/*/frontend` is finished only when the dist is r
   not reach a goroutine the handler starts. Start one with `safego.Go`, hand a callback to
   `time.AfterFunc` through `safego.Func` (`internal/safego`), or begin it with a deferred
   recover. `TestEveryGoroutineRecovers` fails on any other.
+- A function that calls `recover` hands the value to `safego.Recovered`, which keeps the stack
+  where the panic began, and the panic is logged with it (`safego.Log`, or `logPanic` in the
+  root package). `TestEveryRecoverKeepsTheStack` fails on a recover that does not.
 
 ## Frontend
 

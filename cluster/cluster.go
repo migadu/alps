@@ -220,11 +220,7 @@ func (c *Cluster) updateLeaderSafely() {
 // reading memberlist state must not end the ticker loop, and on the event
 // delegate's spawned goroutines it would otherwise kill the whole process.
 func (c *Cluster) runSafely(fn func()) {
-	defer func() {
-		if r := recover(); r != nil {
-			c.logger.Error("panic in cluster leader check - continuing", "panic", r)
-		}
-	}()
+	defer c.recoverPanic("the cluster leader check")
 	fn()
 }
 
@@ -262,11 +258,7 @@ func (c *Cluster) rejoinLoop(peers []string) {
 // including peers in another partition that still has multiple live nodes.
 // Recover each attempt separately so one failure cannot stop future retries.
 func (c *Cluster) tryRejoin(peers []string) {
-	defer func() {
-		if r := recover(); r != nil {
-			c.logger.Error("panic in cluster rejoin attempt - continuing", "panic", r)
-		}
-	}()
+	defer c.recoverPanic("a cluster rejoin attempt")
 	if c.ml == nil {
 		return
 	}

@@ -67,8 +67,8 @@ func (s *Scheduler) Start(logger Logger) {
 				for name, job := range jobs {
 					func() {
 						defer func() {
-							if r := recover(); r != nil {
-								logger.Errorf("Scheduler job '%s' panicked: %v", name, r)
+							if v := recover(); v != nil {
+								logPanic(logger, safego.Recovered("the scheduled job "+name, v))
 							}
 						}()
 						logger.Debugf("Scheduler running job: %s", name)

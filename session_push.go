@@ -486,7 +486,6 @@ func (s *Session) idleInbox() (pause time.Duration) {
 				restart.Stop()
 			}
 			err := safego.Recovered("the IDLE of "+s.username, v)
-			s.manager.logPanic(err)
 			w.mu.Lock()
 			if stop != nil && w.stop == stop {
 				w.stop = nil
@@ -618,7 +617,10 @@ func (s *Session) idleFailed(p provider.MailProvider, err error) time.Duration {
 	pause := s.manager.pushRetry << min(w.failures, 6)
 	w.watching = nil
 	w.mu.Unlock()
-	if panicked(err) {
+	if pe := panicOf(err); pe != nil {
+		// Logged here, with its stack, whether the IDLE panicked or a
+		// goroutine of the provider's did and answered it as an error.
+		s.manager.logPanic(pe)
 		s.dropBackground()
 		closeAfterPanic(p)
 	} else if connectionLost(p, err) {
