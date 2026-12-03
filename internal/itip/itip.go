@@ -1339,11 +1339,8 @@ func zoneOffset(tz *ical.Component, at time.Time, instant bool) (time.Duration, 
 			onsets = append(onsets, start)
 		}
 		if rule := obs.Props.Get(ical.PropRecurrenceRule); rule != nil {
-			if opt, err := rrule.StrToROption(rule.Value); err == nil {
-				opt.Dtstart = start
-				if t := lastOnset(*opt, through); !t.IsZero() {
-					onsets = append(onsets, t)
-				}
+			if t, ok := ruleOnset(rule.Value, start, through); ok && !t.IsZero() {
+				onsets = append(onsets, t)
 			}
 		}
 		for _, rdate := range obs.Props[ical.PropRecurrenceDates] {
