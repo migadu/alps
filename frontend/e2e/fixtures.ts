@@ -8,8 +8,9 @@
  *
  * Everything else talks to the stack `scripts/e2e.sh` started — sora's admin
  * API to create accounts and deliver mail, the test stack's control API to
- * reset an account and read what was sent, and the DAV server to seed events
- * and contacts — the way mail and data really arrive, never through alps.
+ * append messages over IMAP, reset an account and read what was sent, and the
+ * DAV server to seed events and contacts — the way mail and data really
+ * arrive, never through alps.
  */
 import { test as base, expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { keepSession } from "./session-probe";
@@ -265,6 +266,15 @@ export async function mailboxElsewhere(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: account.address, password: account.password, mailbox }),
+  });
+}
+
+/** Stores the complete raw message through IMAP APPEND. */
+export async function appendMessage(raw: string, mailbox = "INBOX", account = USER): Promise<void> {
+  await control("/mailbox/append", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: account.address, password: account.password, mailbox, raw }),
   });
 }
 

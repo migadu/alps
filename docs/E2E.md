@@ -314,6 +314,7 @@ The control API listens on `E2E_PORT`+7:
 | `POST /reset/sieve` `{username, password}` | Deactivates and deletes every Sieve script |
 | `POST /reset/dav` `{username}` | Drops the calendars the account made and empties the rest and the address book |
 | `POST /mailbox/create`, `/mailbox/subscribe`, `/mailbox/unsubscribe` `{username, password, mailbox}` | CREATE, SUBSCRIBE or UNSUBSCRIBE over IMAP as that account |
+| `POST /mailbox/append` `{username, password, mailbox, raw}` | Stores the raw message in the mailbox using authenticated IMAP APPEND |
 
 The three resets run once more when the server closes their connection, as sora does to every
 login in progress on a node whenever it ends any one account's sessions; the `/mailbox/` requests
@@ -364,6 +365,7 @@ What `fixtures.ts` offers:
 | `login(page)` | Puts the signed-in mailbox on screen, reusing the run's session when it still works |
 | `signIn(page)`, `signInAs(page, address, password)` | A real sign-in through the form. When the page has not reached `#/mailbox` within 15 s it fails with `sign-in did not reach the mailbox`, followed by `— the login form says: …` when the form shows an error |
 | `deliver({ subject, from, to, body, headers, messageId, raw, recipient, mailbox })` | Delivers through sora's delivery API, so Sieve filters run, unless `mailbox` is given, which files the message straight into that folder past the filters. `recipient` delivers to another account (default `USER`). `raw` replaces the generated message; otherwise a plain-text message is built with a unique Message-ID unless `messageId` is given |
+| `appendMessage(raw, mailbox = "INBOX", account = USER)` | Stores an entire raw message via IMAP APPEND as the account. Use this to seed a MIME fixture directly in the mailbox |
 | `sentMessages()` | Each accepted submission as `{ from, recipients, username, data, at }` (the exported `SentMessage` type), oldest first, with the raw message in `data` |
 | `waitForSent(match, timeout = 10_000)` | Polls until a message satisfies `match` and returns it, or throws `no matching message was sent` |
 | `clearSent()` | Empties the outbox |
