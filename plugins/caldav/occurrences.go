@@ -507,6 +507,45 @@ func reachesBefore(options rrule.ROption, limit time.Time) bool {
 // days, 20,871 weeks.
 const calendarCycle = 400
 
+// ruleCycle is how many years a rule's dates take to come round to the same
+// days: as many cycles of the calendar as its interval needs to step onto
+// the start of one. From any time at or after its start, a rule that gives
+// no date within that many years gives none later. A rule that repeats
+// within a day has none here, nor one with an Easter offset, whose dates
+// follow Easter rather than the calendar, nor one that comes round only
+// after the year 9999.
+func ruleCycle(options *rrule.ROption) (years int, ok bool) {
+	var periods int // in a cycle of the calendar
+	switch options.Freq {
+	case rrule.YEARLY:
+		periods = calendarCycle
+	case rrule.MONTHLY:
+		periods = 12 * calendarCycle
+	case rrule.WEEKLY:
+		periods = 20871
+	case rrule.DAILY:
+		periods = 146097
+	default:
+		return 0, false
+	}
+	if len(options.Byeaster) != 0 {
+		return 0, false
+	}
+	n := max(options.Interval, 1)
+	cycles := n / gcd(n, periods)
+	if cycles > lastRecurrenceDate.Year()/calendarCycle {
+		return 0, false
+	}
+	return cycles * calendarCycle, true
+}
+
+func gcd(a, b int) int {
+	for b != 0 {
+		a, b = b, a%b
+	}
+	return a
+}
+
 // startNear moves the start of a rule without COUNT to the latest of its
 // periods that begins by at and that its interval reaches from DTSTART: the
 // dates from there on are the same. A weekly period starts on WKST, since the

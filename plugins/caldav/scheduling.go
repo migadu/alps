@@ -73,7 +73,22 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 			// An occurrence that starts after now-length ends after now.
 			// The listing reads the rule up to the first, or to the end of
 			// its count, and gives an error for a rule longer than it reads.
-			later, err := reachesSlot(context.Background(), cal, item, rule.Value, now.Add(-length).Add(time.Nanosecond), lastRecurrenceDate)
+			// A rule's dates come round with the calendar's, so one that
+			// gives no date in a cycle of them from now, or from its start
+			// if that is later, gives none after, and is read no further.
+			after := now.Add(-length)
+			until := lastRecurrenceDate
+			if years, ok := ruleCycle(opt); ok {
+				from := after
+				if wallStart.After(from) {
+					from = wallStart
+				}
+				// Two days more for the offset of the series' time zone.
+				if end := from.AddDate(years, 0, 2); end.Before(until) {
+					until = end
+				}
+			}
+			later, err := reachesSlot(context.Background(), cal, item, rule.Value, after.Add(time.Nanosecond), until)
 			if err != nil || later {
 				return false
 			}
