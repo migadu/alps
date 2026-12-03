@@ -125,7 +125,8 @@ test("Calendar and Contacts open without a reload after their files are gone", a
   });
   await expect.poll(() => routeAssets.filter(asset => !fetched.has(asset))).toEqual([]);
   await page.waitForFunction(() => !!customElements.get("alps-floating-composer"));
-  const calendarDefinedBeforeVisit = await page.evaluate(() => !!customElements.get("calendar-page"));
+  // Run once cached, so the first visit draws the page at once.
+  await page.waitForFunction(() => ["calendar-page", "tasks-page", "contacts-page"].every(tag => customElements.get(tag)));
 
   const documentStart = await page.evaluate(() => performance.timeOrigin);
   assetFailures.set(HASHED_SCRIPT, 404);
@@ -136,7 +137,66 @@ test("Calendar and Contacts open without a reload after their files are gone", a
   await expect(page.locator("contacts-page app-header")).toBeVisible();
 
   expect(await page.evaluate(() => performance.timeOrigin), "the tab reloaded").toBe(documentStart);
-  expect(calendarDefinedBeforeVisit, "Calendar ran before its first visit").toBe(false);
+});
+
+/**
+ * Counts the frames, from now until `arrived` is on screen, in which the window
+ * has no page header: the white between a page that left and one not drawn
+ * yet. Read before each paint, on every animation frame.
+ */
+async function watchHeaderlessFrames(page: Page, arrived: string): Promise<() => Promise<number>> {
+  await page.evaluate(tag => {
+    const w = window as typeof window & { headerless?: number; watching?: boolean };
+    w.headerless = 0;
+    w.watching = true;
+    const visibleHeader = () => {
+      const view = document.querySelector("app-root")?.shadowRoot?.querySelector(".route-view");
+      return [...(view?.children ?? [])].some(child =>
+        [...(child.shadowRoot?.querySelectorAll("app-header") ?? [])].some(header => header.getClientRects().length > 0));
+    };
+    const tick = () => {
+      if (!visibleHeader()) w.headerless! += 1;
+      const landed = document.querySelector("app-root")?.shadowRoot?.querySelector(`.route-view > ${tag}`)
+        ?.shadowRoot?.querySelector("app-header");
+      if (landed && landed.getClientRects().length > 0) w.watching = false;
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, arrived);
+  return async () => {
+    await page.waitForFunction(() => !(window as typeof window & { watching?: boolean }).watching);
+    return page.evaluate(() => (window as typeof window & { headerless?: number }).headerless ?? -1);
+  };
+}
+
+test("the first visit to Calendar never leaves the window without a page", async ({ page }) => {
+  await login(page);
+  await page.waitForFunction(() => !!customElements.get("calendar-page"));
+  // A slower machine, where running Calendar's module on the click took
+  // several frames, and the window was white for them.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+
+  const headerless = await watchHeaderlessFrames(page, "calendar-page");
+  await page.locator(CALENDAR_TAB).click();
+
+  expect(await headerless(), "frames with no page on screen").toBe(0);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+});
+
+test("a page still loading keeps the one before it on screen", async ({ page }) => {
+  // Before the app has been idle, nothing is fetched ahead, and Calendar's
+  // module arrives only after the click.
+  await loginBeforeIdle(page);
+  await page.route(CALENDAR_MODULE, async route => {
+    await new Promise(resolve => setTimeout(resolve, 150));
+    await route.continue();
+  });
+
+  const headerless = await watchHeaderlessFrames(page, "calendar-page");
+  await page.locator(CALENDAR_TAB).click();
+
+  expect(await headerless(), "frames with no page on screen").toBe(0);
 });
 
 test("Calendar opens on its first visit after a transient prefetch failure", async ({ page, assetFailures }) => {
