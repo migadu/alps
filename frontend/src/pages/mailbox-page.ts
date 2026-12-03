@@ -30,6 +30,8 @@ import { isSettingsHash } from '../utils/routes';
 import { pageHash, updateSettingsBackground } from '../utils/settings-history';
 import { motionStyles } from '../utils/motion';
 import { characterShortcutAllowed } from '../utils/keyboard-shortcuts';
+import { deepActiveElement } from '../utils/active-element';
+import { topModal } from '../utils/modal-layers';
 
 const UNDO_TOAST_TIMEOUT_MS = 10000;
 
@@ -1951,12 +1953,36 @@ export class MailboxPage extends LitElement {
       this.updateUrl(route.mailbox, route.page, null, route.query);
       return;
     }
-    if (next) {
-      this.openKeyInUrl(origin.mailbox, this.currentPage, next);
-      return;
+    if (next) this.openKeyInUrl(origin.mailbox, this.currentPage, next);
+    else {
+      this.selectedMessage = null;
+      this.updateUrl(origin.mailbox, this.currentPage, null);
     }
-    this.selectedMessage = null;
-    this.updateUrl(origin.mailbox, this.currentPage, null);
+    this.focusListAfterRemoving();
+  }
+
+  /**
+   * The reader has moved on from a message that was deleted or moved: the
+   * keys go to the list, whose cursor is on the row now open, so that an arrow
+   * or Space carries on from there. Focus stayed on the reader's Delete or
+   * Move button, where an arrow did nothing and Space pressed it again, on the
+   * next message. Focus the user has put elsewhere since, in a field, the
+   * sidebar or a dialog, stays there.
+   */
+  private focusListAfterRemoving() {
+    if (topModal()) return;
+    const list = this.renderRoot.querySelector<MessageList>('alps-message-list');
+    if (!list) return;
+    const active = deepActiveElement();
+    if (active && active !== document.body) {
+      const reader = this.renderRoot.querySelector('alps-message-reader');
+      let node: Node | null = active;
+      while (node && node !== reader && node !== list) {
+        node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
+      }
+      if (!node) return;
+    }
+    list.takeFocus();
   }
 
   /**
