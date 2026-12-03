@@ -1903,6 +1903,18 @@ export class MailboxPage extends LitElement {
   }
 
   /**
+   * Whether the selection on screen is still the one a whole-folder write
+   * took. Such a selection outlives a page turn, and only another folder or
+   * query ends it (see readMailboxHash), so the page does not count here as it
+   * does in {@link sameListingPosition}. Left standing after the write, it
+   * checked every row of the next listing, new mail included, and the next
+   * Archive or Delete took the whole folder again.
+   */
+  private sameSelection(origin: ReaderPosition): boolean {
+    return this.currentMailbox === origin.mailbox && this.filterQuery === origin.query;
+  }
+
+  /**
    * Where the reader goes once the open message leaves the list along with
    * the messages `leaving` names, as the user's After Deleting or Moving
    * setting has it: the key of the row to open, or null for none.
@@ -2040,7 +2052,7 @@ export class MailboxPage extends LitElement {
       return;
     }
 
-    if (this.sameListingPosition(origin)) this.clearSelection();
+    if (this.sameSelection(origin)) this.clearSelection();
     this.leaveRemovedMessage(origin, null, openWasChecked && (result.count ?? 0) > 0);
 
     const undoFn = this.undoMoves([{ from: origin.mailbox, mapping: result.uidMapping ?? {} }], to, origin.mailbox, undefined);
@@ -2515,7 +2527,7 @@ export class MailboxPage extends LitElement {
         const result = await messageOperations.deleteMatchingResult(matching.mailbox, matching.scope);
         if (result.ok) {
           const count = result.count ?? 0;
-          if (this.sameListingPosition(origin)) this.clearSelection();
+          if (this.sameSelection(origin)) this.clearSelection();
           this.leaveRemovedMessage(origin, null, openWasChecked && count > 0);
           const toastMessage = isDrafts
             ? (many ? this.i18nStore?.t('toast.draftsDiscarded', { count }) : this.i18nStore?.t('toast.draftDiscarded'))
