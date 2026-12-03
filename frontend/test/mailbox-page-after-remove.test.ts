@@ -391,3 +391,57 @@ describe('the open message deleted or moved away', () => {
   });
 
 });
+
+describe('focus once the open message is deleted or moved away', () => {
+  /** A button in the reader's toolbar, focused as a click on it leaves it. */
+  async function pressInReader(el: El): Promise<HTMLButtonElement> {
+    await waitFor(() => !!el.shadowRoot?.querySelector('alps-message-reader')?.shadowRoot, 'the reader');
+    const reader = el.shadowRoot!.querySelector('alps-message-reader')!;
+    const button = document.createElement('button');
+    reader.shadowRoot!.appendChild(button);
+    button.focus();
+    return button;
+  }
+
+  function listHasFocus(el: El): boolean {
+    const list = el.shadowRoot!.querySelector('alps-message-list')!;
+    return list.shadowRoot!.activeElement?.classList.contains('list-content') === true;
+  }
+
+  it('goes to the list, so the arrows and Space carry on from the row now open', async () => {
+    const el = await page(8);
+    navigations(el);
+    await pressInReader(el);
+
+    await act(el, { action: 'delete' });
+
+    expect(listHasFocus(el)).toBe(true);
+  });
+
+  it('goes to the list when the reader closes', async () => {
+    const el = await page(8, { afterRemove: 'list' });
+    navigations(el);
+    await pressInReader(el);
+
+    await act(el, { action: 'archive' });
+
+    expect(listHasFocus(el)).toBe(true);
+  });
+
+  it('stays in a field the user went to while the write was under way', async () => {
+    const el = await page(8);
+    navigations(el);
+    await pressInReader(el);
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+
+    const done = el._handleReaderAction(new CustomEvent('action', { detail: { action: 'delete' } }));
+    field.focus();
+    await done;
+    await flush();
+
+    expect(document.activeElement).toBe(field);
+    expect(listHasFocus(el)).toBe(false);
+    field.remove();
+  });
+});

@@ -12,7 +12,7 @@
 // attachment disposition — so it has to be exactly what each test says.
 
 import type { Locator, Page } from "@playwright/test";
-import { deliver, expect, login, test, USER } from "./fixtures";
+import { appendMessage, deliver, expect, login, test, USER } from "./fixtures";
 
 const FROM = "Ada Lovelace <ada@remote.test>";
 
@@ -300,26 +300,19 @@ test("the list row of a message with an attachment shows a paperclip", async ({ 
   await expect(row(page, subject).getByTitle("Has attachments")).toBeVisible();
 });
 
-// fixme: the MAIL STACK, not alps, cannot take this message. sora's delivery
-// API panics on a message with no inline text/plain or text/html part — its
-// plaintext extraction answers nil with no error, and the delivery path
-// dereferences that for Sieve — so `deliver` fails with the connection closed.
-// The same message stored with IMAP APPEND renders exactly as asserted below.
-// Drop the fixme once sora's delivery handles a body-less message.
-test.fixme("a message that is nothing but an attachment says so", async ({ page }) => {
+test("a message that is nothing but an attachment says so", async ({ page }) => {
   const subject = `Bodyless ${Date.now()}`;
-  await deliver({
-    subject,
-    raw: multipart(subject, [
-      [
-        'Content-Type: text/csv; charset=utf-8; name="ledger.csv"',
-        'Content-Disposition: attachment; filename="ledger.csv"',
-        "",
-        "row,total",
-        "1,42",
-      ],
-    ]),
-  });
+  // Use IMAP APPEND for a message with no text part so the delivery API's
+  // text extraction is outside this reader test.
+  await appendMessage(multipart(subject, [
+    [
+      'Content-Type: text/csv; charset=utf-8; name="ledger.csv"',
+      'Content-Disposition: attachment; filename="ledger.csv"',
+      "",
+      "row,total",
+      "1,42",
+    ],
+  ]));
 
   await login(page);
   await openMessage(page, subject);

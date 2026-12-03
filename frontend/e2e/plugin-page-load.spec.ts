@@ -1,9 +1,12 @@
-import { allowConsoleErrors, expect, login, test } from './fixtures';
+import { allowConsoleErrors, expect, login, neverIdle, test } from './fixtures';
 
 for (const width of [1280, 390]) {
   test(`a failed plugin page keeps recovery reachable and composition intact at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     allowConsoleErrors(page, /503|Failed to load resource|Failed to fetch dynamically imported module|Failed to load <calendar-page>/i);
+    // A page the app fetched while idle is already in the tab; this visit
+    // comes before that.
+    await neverIdle(page);
     await login(page);
     // Open composition at desktop width, then exercise the narrow recovery UI.
     await page.setViewportSize({ width: 1280, height: 844 });

@@ -8,8 +8,9 @@
  *
  * Everything else talks to the stack `scripts/e2e.sh` started — sora's admin
  * API to create accounts and deliver mail, the test stack's control API to
- * reset an account and read what was sent, and the DAV server to seed events
- * and contacts — the way mail and data really arrive, never through alps.
+ * append messages over IMAP, reset an account and read what was sent, and the
+ * DAV server to seed events and contacts — the way mail and data really
+ * arrive, never through alps.
  */
 import { test as base, expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { keepSession } from "./session-probe";
@@ -50,6 +51,18 @@ const allowances = new WeakMap<Page, RegExp[]>();
  * before the action that provokes them. */
 export function allowConsoleErrors(page: Page, ...patterns: RegExp[]): void {
   allowances.set(page, [...(allowances.get(page) ?? []), ...patterns]);
+}
+
+/**
+ * Keeps the app from reaching idle time in every document this page loads, so
+ * nothing is fetched ahead of its visit: the composer and the plugin pages
+ * load only when first shown, as they do in the first seconds after the app
+ * starts. Call it before {@link login}.
+ */
+export async function neverIdle(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as any).requestIdleCallback = () => 0;
+  });
 }
 
 export const test = base.extend<{ page: Page }>({
@@ -253,6 +266,15 @@ export async function mailboxElsewhere(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: account.address, password: account.password, mailbox }),
+  });
+}
+
+/** Stores the complete raw message through IMAP APPEND. */
+export async function appendMessage(raw: string, mailbox = "INBOX", account = USER): Promise<void> {
+  await control("/mailbox/append", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: account.address, password: account.password, mailbox, raw }),
   });
 }
 

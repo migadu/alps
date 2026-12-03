@@ -115,8 +115,8 @@ func lastRuleStart(options rrule.ROption, notAfter time.Time) (time.Time, bool) 
 		years = max(lastRecurrenceDate.Year()-notAfter.Year(), 0) / calendarCycle * calendarCycle
 	}
 	// A rule that gives no further start is read on up to there, which
-	// counts too: a day at a time when it repeats within a day, as the
-	// library then skips a day that cannot have one.
+	// counts too: a day at a time when it repeats within a day, as
+	// walkByDay passes over the days without a start.
 	reach := options
 	if reach.Freq > rrule.DAILY {
 		reach.Freq, reach.Interval = rrule.DAILY, 1
@@ -131,22 +131,39 @@ func lastRuleStart(options rrule.ROption, notAfter time.Time) (time.Time, bool) 
 	} else {
 		options.Until = options.Until.AddDate(years, 0, 0)
 	}
-	rule, err := rrule.NewRRule(options)
+	rule, err := itip.NewRule(options)
 	if err != nil {
 		return time.Time{}, false
 	}
 	next := rule.Iterator()
+	work := func(at time.Time) int64 { return ruleWork(&options, first, at) }
+	var walk *dayWalk
+	if options.Freq > rrule.DAILY {
+		// A rule that repeats within a day is read a day at a time, and
+		// counted here.
+		if walk, err = walkByDay(options, options.Dtstart); err != nil {
+			return time.Time{}, false
+		}
+		next = walk.nextDate
+		work = func(time.Time) int64 { return walk.work() }
+	}
 	var last time.Time
-	for range maxRuleSteps {
+	for n := range maxRuleSteps {
 		at, ok := next()
 		if !ok {
+			if walk != nil && walk.over {
+				return time.Time{}, false
+			}
 			return last, true
 		}
 		at = at.AddDate(-years, 0, 0)
-		if at.After(notAfter) || ruleWork(&options, first, at) > maxRuleWork {
+		if at.After(notAfter) || work(at) > maxRuleWork {
 			return time.Time{}, false
 		}
 		last = at
+		if walk != nil && n+1 == options.Count {
+			return last, true
+		}
 	}
 	return time.Time{}, false
 }

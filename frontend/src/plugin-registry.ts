@@ -32,8 +32,7 @@ export interface Route {
      */
     pluginId?: string;
     /**
-     * Fetches the module that defines `component`, the first time the page is
-     * shown.
+     * Imports the module that defines `component` when the page opens.
      *
      * Every plugin's `index.ts` is imported eagerly, so a page it imports
      * statically ships in the first download: Calendar, Tasks, Contacts and the
@@ -113,6 +112,47 @@ export function loadComponent(
         announcedFailures.delete(component);
     }).catch(fail).finally(() => loadingComponents.delete(component));
     return true;
+}
+
+const prefetchedPageAssets = new Set<string>();
+
+/**
+ * Warm the HTTP cache with the assets from this document's build. A native
+ * import can hold a failed fetch in the document's module map even after the
+ * server recovers. The real visit owns the import and its recovery.
+ */
+export function prefetchPages(entries: readonly Route[]): void {
+    if (!navigator.onLine) return;
+    const manifest = document.getElementById('alps-route-assets')?.textContent;
+    if (!manifest) return;
+    const assetsByRoute = JSON.parse(manifest) as Record<string, string[] | undefined>;
+    for (const { pluginId, component, load } of entries) {
+        if (!pluginId || !load || customElements.get(component)
+            || loadingComponents.has(component) || failedComponents.has(component)) continue;
+        for (const asset of assetsByRoute[`${pluginId}/${component}`] ?? []) {
+            if (prefetchedPageAssets.has(asset)) continue;
+            prefetchedPageAssets.add(asset);
+            void warmPageAsset(asset).catch(error => {
+                prefetchedPageAssets.delete(asset);
+                Logger.warn(`Could not fetch <${component}> ahead of its visit`, error);
+            });
+        }
+    }
+}
+
+async function warmPageAsset(asset: string): Promise<void> {
+    const response = await fetch(asset, { priority: 'low' });
+    if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(`${asset}: HTTP ${response.status}`);
+    }
+    // Complete the download so the browser can cache the response.
+    await response.arrayBuffer();
+}
+
+/** Tests only: forget which pages were fetched ahead. */
+export function resetPrefetchedPageAssets(): void {
+    prefetchedPageAssets.clear();
 }
 
 /** Set equality, so a re-read of /session that changed nothing announces

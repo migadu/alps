@@ -243,16 +243,7 @@ function onVisibilityChange(): void {
   }
 }
 
-/**
- * A lazily imported chunk the server no longer has.
- *
- * The one case where reloading is the LESS disruptive option: what the user
- * just asked for cannot load at all. `preventDefault` stops Vite rethrowing the
- * error handled here. It still waits for an open composer, and is not
- * announced: an import can fail without an upgrade behind it, and telling
- * someone a new version exists on the strength of a failed fetch would be
- * untrue.
- */
+/** Recover when a native lazy import cannot load. */
 function onPreloadError(event: Event): void {
   event.preventDefault();
   Logger.warn('A lazily loaded chunk is missing; the server was likely upgraded.');

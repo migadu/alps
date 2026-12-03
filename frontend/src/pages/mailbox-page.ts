@@ -1,4 +1,4 @@
-import { html, css, LitElement } from 'lit';
+import { html, css, LitElement, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { fetchWithTimeout, HttpStatusError } from '../utils/fetch-utils';
 import '../components/folder-list';
@@ -30,6 +30,8 @@ import { isSettingsHash } from '../utils/routes';
 import { pageHash, updateSettingsBackground } from '../utils/settings-history';
 import { motionStyles } from '../utils/motion';
 import { characterShortcutAllowed } from '../utils/keyboard-shortcuts';
+import { deepActiveElement } from '../utils/active-element';
+import { topModal } from '../utils/modal-layers';
 
 const UNDO_TOAST_TIMEOUT_MS = 10000;
 
@@ -79,6 +81,7 @@ interface ReaderPosition {
   page: number;
   query: string;
   key: string | null;
+  focus: Element | null;
 }
 
 /** A Delete waiting on the question whether to delete for good. */
@@ -1888,6 +1891,7 @@ export class MailboxPage extends LitElement {
       page: this.currentPage,
       query: this.filterQuery,
       key: this.selectedMessage ? this.keyOf(this.selectedMessage) : null,
+      focus: deepActiveElement(),
     };
   }
 
@@ -1951,12 +1955,43 @@ export class MailboxPage extends LitElement {
       this.updateUrl(route.mailbox, route.page, null, route.query);
       return;
     }
-    if (next) {
-      this.openKeyInUrl(origin.mailbox, this.currentPage, next);
-      return;
+    if (next) this.openKeyInUrl(origin.mailbox, this.currentPage, next);
+    else {
+      this.selectedMessage = null;
+      this.updateUrl(origin.mailbox, this.currentPage, null);
     }
-    this.selectedMessage = null;
-    this.updateUrl(origin.mailbox, this.currentPage, null);
+    void this.focusAfterRemoving(origin.focus, next !== null);
+  }
+
+  /**
+   * Give the keys to the visible pane once the reader moves on. Check the
+   * focus from before the write so a user who has since gone to another
+   * control, including one in the reader or list, keeps their place.
+   */
+  private async focusAfterRemoving(previousFocus: Element | null, opensNext: boolean) {
+    const hash = pageHash();
+    // In full layout the list only becomes visible after the reader closes.
+    if (!opensNext) await this.updateComplete;
+    if (!this.isConnected || pageHash() !== hash || (!opensNext && this.selectedMessage)
+      || isSettingsHash(window.location.hash) || topModal()) return;
+
+    const reader = this.renderRoot.querySelector<MessageReader>('alps-message-reader');
+    const list = this.renderRoot.querySelector<MessageList>('alps-message-list');
+    const active = deepActiveElement();
+    if (active && active !== document.body) {
+      if (active !== previousFocus) return;
+      let node: Node | null = active;
+      while (node && node !== reader && node !== list) {
+        node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
+      }
+      if (!node) return;
+    }
+
+    if (opensNext && (this.isMobile || this.layoutMode === 'full')) {
+      reader?.focus({ preventScroll: true });
+    } else {
+      list?.takeFocus();
+    }
   }
 
   /**
@@ -2521,6 +2556,10 @@ export class MailboxPage extends LitElement {
     const { isBulk, doomed, toTrash, isDrafts, named, matching } = details;
     const many = matching ? matching.count > 1 : doomed.length > 1;
     const origin = this.readerPosition();
+    // The confirming button disappears with the dialog. Start tracking at
+    // the place its close left focus, before making the write.
+    await this.updateComplete;
+    origin.focus = deepActiveElement();
     if (isBulk) this.bulkProcessing = true;
     try {
       if (matching) {
@@ -2860,6 +2899,7 @@ export class MailboxPage extends LitElement {
           ` : ''}
           <div class="pane message-reader-pane">
             <alps-message-reader
+              tabindex=${isReadingFull ? -1 : nothing}
               .mailboxes=${this.mailboxes}
               .mailbox=${this.currentMailbox}
               .message=${this.selectedMessage}

@@ -254,11 +254,12 @@ func TestListingARuleThatReachesNoDateIsBounded(t *testing.T) {
 // On the way, the rule library goes through every period, and every BYSETPOS
 // position in each, whether or not they give a date. A listing and a search
 // across all dates go through only a fixed amount of that, as they read only
-// so many dates, and past it leave the series out. Here a daily rule from
-// 1700 that looks up every position BYSETPOS allows, and a rule that gives
-// one date a day, at 09:00, by stepping through the seconds from 2020. The
-// same days counted without the positions still list. Allocated bytes
-// measure the work of the first rule, which allocates for each position.
+// so many dates, and past it leave the series out. Here a rule from 1700
+// that gives every day of each year by looking up, in each year, every
+// position BYSETPOS allows, and a rule that gives one date a day, at 09:00,
+// by stepping through the seconds from 2020. The same days counted without
+// the positions still list. Allocated bytes measure the work of the first
+// rule, which allocates for each position.
 func TestListingACountedRuleReadsItsPeriodsWithinBounds(t *testing.T) {
 	positions := make([]string, 0, 2*366)
 	for n := 1; n <= 366; n++ {
@@ -272,7 +273,7 @@ func TestListingACountedRuleReadsItsPeriodsWithinBounds(t *testing.T) {
 		subDay  bool
 		bounded bool
 	}{
-		{time.Date(1700, 1, 5, 9, 0, 0, 0, time.UTC), "FREQ=DAILY;COUNT=250000;BYSETPOS=" + strings.Join(positions, ","), 0, false, true},
+		{time.Date(1700, 1, 5, 9, 0, 0, 0, time.UTC), "FREQ=YEARLY;COUNT=250000;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYSETPOS=" + strings.Join(positions, ","), 0, false, true},
 		{time.Date(2020, 1, 5, 9, 0, 0, 0, time.UTC), "FREQ=SECONDLY;COUNT=250000;BYHOUR=9;BYMINUTE=0;BYSECOND=0", 0, true, true},
 		{time.Date(1700, 1, 5, 9, 0, 0, 0, time.UTC), "FREQ=DAILY;COUNT=250000", 31, false, false},
 	} {

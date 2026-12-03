@@ -21,8 +21,62 @@ const dropCssSourceMaps: Plugin = {
   },
 };
 
+// Give the shell the asset graph from its own document's build, so a tab
+// never needs to ask a newer server which files belong to its routes.
+function routePrefetchAssets(): Plugin {
+  const repository = path.resolve(import.meta.dirname, '..');
+  let base = '/';
+  return {
+    name: 'route-prefetch-assets',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base;
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, { bundle, chunk, path: htmlPath }) {
+        if (!bundle || !chunk) return;
+
+        function collectAssets(fileName: string, files: Set<string>) {
+          const file = bundle?.[fileName];
+          if (!file || files.has(fileName)) return;
+          files.add(fileName);
+          if (file.type !== 'chunk') return;
+          for (const css of file.viteMetadata?.importedCss ?? []) files.add(css);
+          for (const dependency of file.imports) collectAssets(dependency, files);
+        }
+
+        const eager = new Set<string>();
+        collectAssets(chunk.fileName, eager);
+        const assetBase = base === './' || base === '' ? undefined : base;
+        const routes: Record<string, string[]> = {};
+        for (const file of Object.values(bundle)) {
+          if (file.type !== 'chunk' || !file.isDynamicEntry || !file.facadeModuleId) continue;
+          const source = path.relative(repository, file.facadeModuleId).replaceAll('\\', '/');
+          const route = /^plugins\/([^/]+)\/frontend\/([^/]+-page)\.ts$/.exec(source);
+          if (!route) continue;
+
+          const files = new Set(eager);
+          collectAssets(file.fileName, files);
+          routes[`${route[1]}/${route[2]}`] = [...files].filter(name => !eager.has(name)).sort().map(name => (
+            assetBase === undefined ? path.posix.relative(path.posix.dirname(htmlPath), `/${name}`) : assetBase + name
+          ));
+        }
+
+        const orderedRoutes = Object.fromEntries(Object.keys(routes).sort().map(key => [key, routes[key]]));
+        return [{
+          tag: 'script',
+          attrs: { type: 'application/json', id: 'alps-route-assets' },
+          children: JSON.stringify(orderedRoutes).replaceAll('<', '\\u003c'),
+          injectTo: 'body',
+        }];
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [dropCssSourceMaps],
+  plugins: [dropCssSourceMaps, routePrefetchAssets()],
   resolve: {
     alias: {
       'lit': path.resolve(import.meta.dirname, './node_modules/lit'),

@@ -400,23 +400,47 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 	} else {
 		options.Until = options.Until.AddDate(years, 0, 0)
 	}
-	rule, err := rrule.NewRRule(*options)
+	rule, err := itip.NewRule(*options)
 	if err != nil {
 		return err
 	}
+	// A rule with BYSETPOS is read only when it can give a date before the
+	// limit.
+	if !reachesBefore(*options, limit.AddDate(years, 0, 0)) {
+		return ctx.Err()
+	}
 	next := rule.Iterator()
+	work := func(wall time.Time) int64 { return ruleWork(options, walkStart, wall) }
+	var walk *dayWalk
+	if options.Freq > rrule.DAILY {
+		// A rule that repeats within a day is read a day at a time: from
+		// the window's first day when it has no COUNT, as other rules are
+		// read from near the window, and otherwise from DTSTART.
+		from := options.Dtstart
+		if count == 0 {
+			from = firstWall.AddDate(years, 0, 0)
+		}
+		if walk, err = walkByDay(*options, from); err != nil {
+			return err
+		}
+		next = walk.nextDate
+		work = func(time.Time) int64 { return walk.work() }
+	}
 	for step, valid := 0, 0; step < maxRuleSteps; step++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		wall, ok := next()
 		if !ok {
+			if walk != nil && walk.over && walk.day.AddDate(-years, 0, 0).Before(limit) {
+				return fmt.Errorf("recurrence exceeds %d days of rule periods in the requested range", maxRuleWork)
+			}
 			return nil
 		}
 		if wall = wall.AddDate(-years, 0, 0); !wall.Before(limit) {
 			return nil
 		}
-		if ruleWork(options, walkStart, wall) > maxRuleWork {
+		if work(wall) > maxRuleWork {
 			return fmt.Errorf("recurrence exceeds %d days of rule periods in the requested range", maxRuleWork)
 		}
 		if count == 0 && wall.Before(firstWall) {
@@ -450,6 +474,25 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 	return fmt.Errorf("recurrence exceeds %d rule steps in the requested range", maxRuleSteps)
 }
 
+// reachesBefore reports whether a rule can give a date before limit, as far
+// as its BYSETPOS positions tell; a rule without them is taken to. BYSETPOS
+// picks among the dates each period of the rule gives without it, so where
+// the rule without BYSETPOS and COUNT gives no date, neither does the rule.
+// A stretch without one is read here at the cost of the rule without
+// positions.
+func reachesBefore(options rrule.ROption, limit time.Time) bool {
+	if len(options.Bysetpos) == 0 {
+		return true
+	}
+	options.Bysetpos, options.Count = nil, 0
+	rule, err := itip.NewRule(options)
+	if err != nil {
+		return true
+	}
+	at, ok := rule.Iterator()()
+	return ok && at.Before(limit)
+}
+
 // calendarCycle is how often the Gregorian calendar repeats in years: 146,097
 // days, 20,871 weeks.
 const calendarCycle = 400
@@ -460,7 +503,7 @@ const calendarCycle = 400
 // library reads only the rest of the week its start falls in. The months,
 // weekdays, days and times the rule takes from DTSTART when it names none
 // are written out first, as the library takes them. A rule that repeats
-// within a day keeps its start, and the step limit with it.
+// within a day keeps its start: walkByDay reads it from near at instead.
 func startNear(options *rrule.ROption, at time.Time) {
 	first := options.Dtstart
 	n := max(options.Interval, 1)

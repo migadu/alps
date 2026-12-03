@@ -9,13 +9,19 @@
 // because that module map is the browser's.
 
 import type { Locator, Page } from "@playwright/test";
-import { allowConsoleErrors, expect, login, test } from "./fixtures";
+import { allowConsoleErrors, expect, login, neverIdle, test } from "./fixtures";
 
 const composerOf = (page: Page) => page.locator("alps-floating-composer");
 const discardButton = (composer: Locator) =>
   composer.locator(".send-actions").getByRole("button", { name: "Discard", exact: true });
 const confirmDiscardButton = (composer: Locator) =>
   composer.locator("ui-confirm").getByRole("button", { name: "Discard", exact: true });
+
+// A page the app fetched while idle is already in the tab, and opens whatever
+// the server says; these visits come before that.
+test.beforeEach(async ({ page }) => {
+  await neverIdle(page);
+});
 
 test.afterEach(async ({ page }) => {
   const composer = composerOf(page).first();

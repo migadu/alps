@@ -7,8 +7,8 @@
  * everything and an empty set nothing — and hooks, routes and settings tabs
  * have to be filtered as well as the nav, or a disabled plugin keeps running.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadComponent, registry } from '../src/plugin-registry';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadComponent, PLUGIN_LOAD_FAILED_EVENT, prefetchPages, registry, resetPrefetchedPageAssets } from '../src/plugin-registry';
 import { Router } from '../src/router';
 import { Logger } from '../src/utils/logger';
 
@@ -285,5 +285,111 @@ describe('page modules', () => {
 
   it('leaves a page with nothing to load alone', () => {
     expect(() => loadComponent({ component: 'div' })).not.toThrow();
+  });
+});
+
+describe('pages fetched ahead of their visit', () => {
+  const pluginId = 'caldav';
+  const calendar = '/assets/calendar-A.js';
+  const tasks = '/assets/tasks-B.js';
+  const shared = '/assets/shared-C.js';
+
+  beforeEach(() => {
+    resetPrefetchedPageAssets();
+    const manifest = document.createElement('script');
+    manifest.id = 'alps-route-assets';
+    manifest.type = 'application/json';
+    manifest.textContent = JSON.stringify({
+      'caldav/ahead-calendar-page': [calendar, shared],
+      'caldav/ahead-tasks-page': [tasks, shared],
+      'caldav/ahead-defined-page': [calendar],
+      'caldav/ahead-visited-page': [tasks],
+      'caldav/ahead-recovered-page': [calendar],
+    });
+    document.head.append(manifest);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('')));
+  });
+
+  afterEach(() => {
+    document.getElementById('alps-route-assets')?.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it('fetches each build asset once without invoking a loader', async () => {
+    const response = new Response('');
+    const readBody = vi.spyOn(response, 'arrayBuffer');
+    vi.mocked(fetch).mockResolvedValueOnce(response);
+    const load = vi.fn(async () => {});
+    const routes = [
+      { path: '/calendar', component: 'ahead-calendar-page', pluginId, load },
+      { path: '/tasks', component: 'ahead-tasks-page', pluginId, load },
+    ];
+
+    prefetchPages(routes);
+    prefetchPages(routes);
+
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledWith(calendar, { priority: 'low' });
+    expect(fetch).toHaveBeenCalledWith(tasks, { priority: 'low' });
+    expect(fetch).toHaveBeenCalledWith(shared, { priority: 'low' });
+    await vi.waitFor(() => expect(readBody).toHaveBeenCalledOnce());
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('leaves a route from another plugin or without matching built assets alone', () => {
+    const load = vi.fn(async () => {});
+    prefetchPages([
+      { path: '/other', component: 'ahead-calendar-page', pluginId: 'other', load },
+      { path: '/unknown', component: 'ahead-unknown-page', pluginId, load },
+    ]);
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('skips a page already defined or being loaded for a visit', () => {
+    customElements.define('ahead-defined-page', class extends HTMLElement {});
+    const defined = vi.fn(async () => {});
+    const load = vi.fn(() => new Promise<unknown>(() => {}));
+    const visited = { path: '/visited', component: 'ahead-visited-page', pluginId, load };
+    loadComponent(visited);
+
+    prefetchPages([{ path: '/defined', component: 'ahead-defined-page', pluginId, load: defined }, visited]);
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(defined).not.toHaveBeenCalled();
+    expect(load).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the route loader available after a failed asset fetch', async () => {
+    const component = 'ahead-recovered-page';
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('', { status: 503 }));
+    const load = vi.fn(async () => customElements.define(component, class extends HTMLElement {}));
+    const route = { path: '/calendar', component, pluginId, load };
+    const announced = vi.fn();
+    window.addEventListener(PLUGIN_LOAD_FAILED_EVENT, announced);
+    try {
+      prefetchPages([route]);
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
+      expect(load).not.toHaveBeenCalled();
+
+      prefetchPages([route]);
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      expect(loadComponent(route)).toBe(true);
+      await customElements.whenDefined(component);
+      expect(load).toHaveBeenCalledOnce();
+      expect(announced).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener(PLUGIN_LOAD_FAILED_EVENT, announced);
+    }
+  });
+
+  it('fetches nothing while the browser is offline', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    prefetchPages([{ path: '/calendar', component: 'ahead-calendar-page', pluginId, load: async () => {} }]);
+
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
