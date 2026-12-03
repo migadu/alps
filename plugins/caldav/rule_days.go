@@ -104,8 +104,8 @@ func walkByDay(options rrule.ROption, from time.Time) (*dayWalk, error) {
 }
 
 // asDailyRule rewrites a rule that repeats within a day as the daily rule
-// with the same dates, when there is one that names at most a time a minute:
-// when the rule has no BYSETPOS, and its
+// with the same dates, when there is one that names at most 1,440 times a
+// day: when the rule has no BYSETPOS, and its
 // interval divides a day into whole steps of hours, an hour into whole steps
 // of minutes, or a minute into whole steps of seconds. Each of its days then
 // has the same times, every combination of the hours, minutes and seconds the
