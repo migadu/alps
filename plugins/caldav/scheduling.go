@@ -131,7 +131,7 @@ func lastRuleStart(options rrule.ROption, notAfter time.Time) (time.Time, bool) 
 	} else {
 		options.Until = options.Until.AddDate(years, 0, 0)
 	}
-	rule, err := rrule.NewRRule(options)
+	rule, err := itip.NewRule(options)
 	if err != nil {
 		return time.Time{}, false
 	}

@@ -44,7 +44,7 @@ func boundedIterator(options rrule.ROption) (func() (time.Time, bool), error) {
 	} else {
 		options.Until = options.Until.AddDate(years, 0, 0)
 	}
-	recurrence, err := rrule.NewRRule(options)
+	recurrence, err := NewRule(options)
 	if err != nil {
 		return nil, err
 	}
@@ -354,7 +354,7 @@ func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
 	case rrule.DAILY:
 		options.Interval = remainingYears * 366
 	}
-	recurrence, err := rrule.NewRRule(options)
+	recurrence, err := NewRule(options)
 	if err != nil {
 		return false
 	}
@@ -378,7 +378,8 @@ func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
 // day passes each one. BYSETPOS then picks among the days of the period that
 // pass. The yearly rule runs in the period's actual year, so an
 // Easter-relative rule needs no other reading. A week that runs into the
-// next year is not read, and read is false.
+// next year is not read, nor a period before year 1, which the rule library
+// does not read, and read is false.
 func periodHasDayByYear(options rrule.ROption, start, day time.Time) (has, read bool) {
 	end := start.AddDate(0, 0, 1)
 	if options.Freq == rrule.WEEKLY {
@@ -416,9 +417,9 @@ func periodHasDayByYear(options rrule.ROption, start, day time.Time) (has, read 
 		// (RFC 5545 §3.3.10).
 		options.Byweekday = []rrule.Weekday{rrule.MO, rrule.TU, rrule.WE, rrule.TH, rrule.FR, rrule.SA, rrule.SU}
 	}
-	recurrence, err := rrule.NewRRule(options)
+	recurrence, err := NewRule(options)
 	if err != nil {
-		return false, true
+		return false, false
 	}
 	next := recurrence.Iterator()
 	var passed []time.Time

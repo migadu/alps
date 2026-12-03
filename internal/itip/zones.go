@@ -339,7 +339,7 @@ func onsetBy(opt rrule.ROption, end time.Time) time.Time {
 	}
 	opt.Dtstart = opt.Dtstart.AddDate(years, 0, 0)
 	opt.Until = end.AddDate(years, 0, 0)
-	r, err := rrule.NewRRule(opt)
+	r, err := NewRule(opt)
 	if err != nil {
 		return time.Time{}
 	}
