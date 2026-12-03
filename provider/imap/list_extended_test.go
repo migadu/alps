@@ -44,8 +44,10 @@ type scriptedIMAP struct {
 	quota       []string
 	refuseQuota bool
 	// listUnder answers a plain LIST whose arguments are the key, such as
-	// `"" "Shared/*"`, in place of list.
-	listUnder map[string][]string
+	// `"" "Shared/*"`, in place of list, and refuseList answers one whose
+	// arguments are among its own with NO.
+	listUnder  map[string][]string
+	refuseList []string
 	// namespace is its NAMESPACE line, such as `* NAMESPACE (("" "/")) NIL NIL`.
 	namespace string
 	// rights answer MYRIGHTS, and acl GETACL, by mailbox: a mailbox missing
@@ -161,6 +163,10 @@ func (s *scriptedIMAP) serve(conn net.Conn) {
 			}
 			if countArgs(args) != 2 {
 				reply(tag + " BAD Command Argument Error")
+				continue
+			}
+			if slices.Contains(s.refuseList, args) {
+				reply(tag + " NO [NOPERM] Permission denied")
 				continue
 			}
 			lines, under := s.listUnder[args]

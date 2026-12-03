@@ -170,6 +170,14 @@ func (p *IMAPProvider) ConnectionLost() bool {
 
 // ListMailboxes returns all mailboxes
 func (p *IMAPProvider) ListMailboxes() ([]provider.Mailbox, error) {
+	mailboxes, _, err := p.ListMailboxesPartial()
+	return mailboxes, err
+}
+
+// ListMailboxesPartial is ListMailboxes, and whether the list is short of a
+// namespace of other people's folders the server refused to list (see
+// withOtherNamespaces).
+func (p *IMAPProvider) ListMailboxesPartial() ([]provider.Mailbox, bool, error) {
 	// RETURN is LIST-EXTENDED syntax (RFC 5258), which IMAP4rev2 includes and
 	// CapSet.Has counts for it. LIST-STATUS (RFC 5819) is a RETURN option, so
 	// a server that offers it takes the RETURN form too, even where it does
@@ -200,15 +208,16 @@ func (p *IMAPProvider) ListMailboxes() ([]provider.Mailbox, error) {
 		options = nil
 		mailboxes, err = p.listMailboxes("*", nil)
 	}
+	partial := false
 	if err == nil {
 		// Other people's folders: where they are, and what the user may do
 		// in them (see namespaces.go).
-		mailboxes, err = p.withOtherNamespaces(mailboxes, options)
+		mailboxes, partial, err = p.withOtherNamespaces(mailboxes, options)
 	}
 	if err != nil {
-		return nil, p.lostIf(fmt.Errorf("failed to list mailboxes: %w", err))
+		return nil, false, p.lostIf(fmt.Errorf("failed to list mailboxes: %w", err))
 	}
-	return mailboxes, nil
+	return mailboxes, partial, nil
 }
 
 func (p *IMAPProvider) refusedListReturn() bool {

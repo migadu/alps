@@ -1,4 +1,4 @@
-import{S as e,b as t,g as n}from"./lit-C1JpwTAY.js";import{K as r,x as i}from"./alps-button-BCh4VMSF.js";function a(e){return document.querySelector(`meta[name="${e}"]`)?.content||null}var o=()=>a(`alps-default-theme`),s=[`migadu`];function c(){let e=a(`alps-logo-builtin`);return e&&s.includes(e)?e:`edelweiss`}var l=()=>a(`alps-logo`);function u(){let e=l();return e?t`<img class="logo" src=${e} alt="">`:i(c())}var d=e`
+import{S as e,b as t,g as n}from"./lit-C1JpwTAY.js";import{K as r,x as i}from"./alps-button-DZn6ztNz.js";function a(e){return document.querySelector(`meta[name="${e}"]`)?.content||null}var o=()=>a(`alps-default-theme`),s=[`migadu`];function c(){let e=a(`alps-logo-builtin`);return e&&s.includes(e)?e:`edelweiss`}var l=()=>a(`alps-logo`);function u(){let e=l();return e?t`<img class="logo" src=${e} alt="">`:i(c())}var d=e`
   img.logo {
     object-fit: contain;
   }

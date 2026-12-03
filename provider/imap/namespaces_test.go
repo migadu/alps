@@ -153,6 +153,56 @@ func TestListMailboxesListsANamespaceTheListingLeftOut(t *testing.T) {
 	}
 }
 
+// A namespace the server will not list leaves the user's own folders a
+// listing, and the listing says that it is short of folders, so that what is
+// kept of the folders it does not hold (the folder order) is kept for them. A
+// listing that reached every namespace is whole.
+func TestListMailboxesSaysWhenANamespaceWasNotListed(t *testing.T) {
+	type partialLister interface {
+		ListMailboxesPartial() ([]provider.Mailbox, bool, error)
+	}
+	list := func(t *testing.T, srv *scriptedIMAP) ([]string, bool) {
+		t.Helper()
+		lister, ok := provider.MailProvider(scriptedProvider(t, srv)).(partialLister)
+		if !ok {
+			t.Fatal("the IMAP provider does not say whether its folder list is whole")
+		}
+		mailboxes, partial, err := lister.ListMailboxesPartial()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, mbox := range mailboxes {
+			names = append(names, mbox.Name)
+		}
+		return names, partial
+	}
+
+	refused := &scriptedIMAP{
+		caps:       "IMAP4rev1 NAMESPACE",
+		namespace:  sharedLayout,
+		list:       []string{`* LIST (\HasNoChildren) "/" INBOX`, `* LIST (\HasNoChildren) "/" Home`},
+		refuseList: []string{`"" "Shared/*"`},
+	}
+	names, partial := list(t, refused)
+	if want := []string{"INBOX", "Home"}; !slices.Equal(names, want) {
+		t.Errorf("listed %q, want the user's own folders %q", names, want)
+	}
+	if !partial {
+		t.Error("a listing without the namespace the server refused to list says it is whole")
+	}
+
+	whole := &scriptedIMAP{
+		caps:      "IMAP4rev1 NAMESPACE",
+		namespace: sharedLayout,
+		list:      []string{`* LIST (\HasNoChildren) "/" INBOX`, `* LIST (\HasNoChildren) "/" Home`},
+		listUnder: map[string][]string{`"" "Shared/*"`: {`* LIST (\HasNoChildren) "/" "Shared/Team"`}},
+	}
+	if names, partial := list(t, whole); partial {
+		t.Errorf("a listing of every namespace (%q) says it is partial", names)
+	}
+}
+
 // NAMESPACE is asked once for the connection: the namespaces stay as they
 // are while it is open.
 func TestNamespacesAreAskedOncePerConnection(t *testing.T) {

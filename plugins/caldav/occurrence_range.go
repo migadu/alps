@@ -9,7 +9,6 @@ import (
 
 	"github.com/emersion/go-ical"
 	"github.com/migadu/alps/internal/itip"
-	"github.com/teambition/rrule-go"
 )
 
 // A server can schedule a finite group of changes by its exact identifiers.
@@ -26,7 +25,7 @@ func boundedFollowing(ctx context.Context, cal *ical.Calendar, master *ical.Comp
 		return nil, err
 	}
 	if rule := master.Props.Get(ical.PropRecurrenceRule); rule != nil {
-		options, err := rrule.StrToROption(rule.Value)
+		options, err := itip.RecurrenceRule(rule.Value, time.Time{})
 		if err != nil {
 			return nil, err
 		}

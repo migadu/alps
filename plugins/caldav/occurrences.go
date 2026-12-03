@@ -3,6 +3,7 @@ package alpscaldav
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -329,12 +330,9 @@ func eventOverlaps(start, end, from, until time.Time) bool {
 // visit returns false once the caller has enough occurrences.
 func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component, value string, from, until time.Time, visit func(time.Time) bool) error {
 	start := master.Props.Get(ical.PropDateTimeStart)
-	options, err := rrule.StrToROption(value)
-	if err != nil {
-		return err
-	}
 	tzid := start.Params.Get(ical.ParamTimezoneID)
 	var wallStart time.Time
+	var err error
 	if tzid == "" {
 		wallStart, _, err = itip.Time(cal, start)
 	} else {
@@ -343,7 +341,13 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 	if err != nil {
 		return err
 	}
-	options.Dtstart = wallStart.UTC()
+	options, err := itip.RecurrenceRule(value, wallStart.UTC())
+	if errors.Is(err, itip.ErrRuleReachesNoDate) {
+		// Its times never come round from the series start.
+		return nil
+	} else if err != nil {
+		return err
+	}
 	deadline := options.Until
 	count := options.Count
 	if tzid != "" {
@@ -369,6 +373,12 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 		// listing. A COUNT counts from DTSTART.
 		startNear(options, firstWall)
 	}
+	// maxRuleSteps counts only the dates the library gives. To give them it
+	// goes through every period from the start of the walk, and every
+	// BYSETPOS position in each, whether or not they give a date. A rule read
+	// from DTSTART, as one with COUNT is, can take a long way to the window,
+	// so that is bounded too.
+	walkStart := options.Dtstart
 	// The rule library looks for a rule's next date up to the year 9999,
 	// and without UNTIL it ends the rule about 292 years after its start.
 	// The calendar repeats every 400 years, weekdays included: the rule is
@@ -405,6 +415,9 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 		}
 		if wall = wall.AddDate(-years, 0, 0); !wall.Before(limit) {
 			return nil
+		}
+		if ruleWork(options, walkStart, wall) > maxRuleWork {
+			return fmt.Errorf("recurrence exceeds %d days of rule periods in the requested range", maxRuleWork)
 		}
 		if count == 0 && wall.Before(firstWall) {
 			continue

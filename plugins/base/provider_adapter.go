@@ -173,9 +173,17 @@ func providerAddressesToIMAP(addrs []provider.Address) []imap.Address {
 
 // Wrapper functions that use provider instead of direct IMAP calls
 
-// listMailboxesWithProvider lists mailboxes using the provider
+// listMailboxesWithProvider lists mailboxes using the provider. A list short
+// of folders the mail server would not list says so (partialList).
 func listMailboxesWithProvider(p provider.MailProvider) ([]MailboxInfo, error) {
-	mailboxes, err := p.ListMailboxes()
+	var mailboxes []provider.Mailbox
+	var partial bool
+	var err error
+	if lister, ok := p.(provider.PartialLister); ok {
+		mailboxes, partial, err = lister.ListMailboxesPartial()
+	} else {
+		mailboxes, err = p.ListMailboxes()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -183,6 +191,7 @@ func listMailboxesWithProvider(p provider.MailProvider) ([]MailboxInfo, error) {
 	result := make([]MailboxInfo, len(mailboxes))
 	for i, mbox := range mailboxes {
 		result[i] = providerMailboxToInfo(mbox)
+		result[i].inPartialList = partial
 	}
 	return result, nil
 }

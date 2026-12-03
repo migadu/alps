@@ -915,6 +915,23 @@ describe('the folder list', () => {
     expect(asked().filter((url) => url.includes('?page='))).toEqual(['/mailboxes/INBOX?page=0', '/mailboxes/INBOX?page=0&mailboxes=v1']);
   });
 
+  it('is handed out as partial while the list held is, with the listings that leave it out and alone', async () => {
+    const svc = new MessageSyncService();
+    const seen = events(svc);
+    await read(svc, 'INBOX', { Mailboxes: held, MailboxesVersion: 'v1', MailboxesPartial: true });
+    await read(svc, 'Archive', { MailboxesVersion: 'v1' });
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ Mailboxes: held, MailboxesVersion: 'v2', MailboxesPartial: true }), { status: 200 }));
+    await svc.syncLabels();
+    await read(svc, 'Trash', { Mailboxes: held, MailboxesVersion: 'v3' });
+    await read(svc, 'INBOX', { MailboxesVersion: 'v3' });
+
+    // The Inbox again is shown first from memory, with the latest list, which
+    // is whole.
+    const shown = seen.filter((e) => e.type === 'sync-success').map((e) => !!e.detail.data.MailboxesPartial);
+    expect(shown).toEqual([true, true, false, false, false]);
+    expect(seen.find((e) => e.type === 'labels-success')!.detail.partial).toBe(true);
+  });
+
   it('is asked for by the version the folder list alone came with', async () => {
     const svc = new MessageSyncService();
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ Mailboxes: held, MailboxesVersion: 'v2' }), { status: 200 }));
