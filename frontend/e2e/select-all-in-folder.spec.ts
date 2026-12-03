@@ -11,7 +11,7 @@
 // the IMAP server and are shared too, so `resetSettings` puts them back.
 
 import type { APIRequestContext, Page } from "@playwright/test";
-import { deliver, expect, login, resetSettings, test } from "./fixtures";
+import { allowConsoleErrors, deliver, expect, login, resetSettings, test, toast } from "./fixtures";
 
 /** A word delivered nowhere else. */
 function token(): string {
@@ -151,4 +151,40 @@ test("a row unchecked after the folder was selected is left where it is", async 
   const archive = await subjectsIn(page.request, "Archive");
   for (const subject of subjects.filter((subject) => subject !== kept)) expect(archive).toContain(subject);
   expect(archive).not.toContain(kept);
+});
+
+test("a whole folder's rows leave before the server answers, and come back selected if it refuses", async ({ page }) => {
+  test.setTimeout(75_000);
+  folder = `Bulk-${token()}`;
+  await folderOfThree(page, folder);
+  await open(page, folder);
+
+  await page.locator("alps-message-list input.select-all-checkbox").check();
+  await selectionBanner(page).getByRole("button", { name: /Select all 3/ }).click();
+  const reader = page.locator("alps-message-reader");
+  await expect(reader.getByText("3 messages selected")).toBeVisible();
+
+  const moveRequest = (url: URL) => url.pathname === `/mailboxes/${folder}/messages/move`;
+  let refuse!: () => void;
+  const refusing = new Promise<void>(resolve => { refuse = resolve; });
+  await page.route(moveRequest, async route => {
+    await refusing;
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "refused" }) });
+  });
+  allowConsoleErrors(page, /status of 500/, /Failed to move/);
+  try {
+    const moveStarted = page.waitForRequest(request => moveRequest(new URL(request.url())));
+    await reader.getByRole("button", { name: "Archive", exact: true }).click();
+    await moveStarted;
+
+    // Still held: the rows have gone all the same.
+    await expect(page.locator("alps-message-list .message-item")).toHaveCount(0);
+    refuse();
+
+    await expect(toast(page, "Could not move that")).toBeVisible();
+    await expect(page.locator("alps-message-list .message-item")).toHaveCount(2);
+    await expect(reader.getByText("3 messages selected")).toBeVisible();
+  } finally {
+    refuse();
+  }
 });

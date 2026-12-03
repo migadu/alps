@@ -302,8 +302,8 @@ describe('a gesture over the folder', () => {
     const archived = act(el, { action: 'archive' });
     await waitFor(() => server.asked.length > 0, 'the whole-folder move');
     await turnToSecondPage(el, 'INBOX', ['3', '4']);
-    // A page turn alone does not end the selection.
-    expect(el.selectAllMatching).toBe(true);
+    // The selection ended with the gesture, before the server answered.
+    expect(el.selectAllMatching).toBe(false);
     server.release();
     await archived;
 
@@ -395,6 +395,32 @@ describe('a gesture over the folder', () => {
     expect(toasts.at(-1)!.detail.message).toBe('toast.moveFailed');
     expect(el.selectionCount).toBe(5);
   });
+
+  it('takes the rows on screen off with the gesture, before the server answers', async () => {
+    const el = await page();
+    const server = holdWrites();
+
+    const archived = act(el, { action: 'archive' });
+    await waitFor(() => server.asked.length > 0, 'the whole-folder move');
+
+    expect(el.messages).toEqual([]);
+    expect(el.selectAllMatching).toBe(false);
+    expect(el.totalMessages).toBe(0);
+    server.release();
+    await archived;
+  });
+
+  it('puts the rows back, checked, when the server refuses', async () => {
+    const el = await page();
+    refuse = true;
+
+    await act(el, { action: 'archive' });
+
+    expect(el.messages.map((m: any) => m.UID)).toEqual(['1', '2']);
+    expect(el.totalMessages).toBe(5);
+    expect(el.selectAllMatching).toBe(true);
+    expect(el.selectedKeys).toEqual(new Set(inInbox('1', '2')));
+  });
 });
 
 describe('deleting a whole folder for good', () => {
@@ -430,6 +456,24 @@ describe('deleting a whole folder for good', () => {
     }]);
     expect(toasts.at(-1)!.detail.message).toBe('toast.messagesPermanentlyDeleted');
     expect(el.selectionCount).toBe(0);
+  });
+
+  it('takes the rows on screen off once confirmed, and puts them back, checked, when the server refuses', async () => {
+    const el = await inTrash();
+    await act(el, { action: 'delete' });
+    const server = holdWrites();
+    refuse = true;
+
+    const deleted = el._confirmDelete();
+    await waitFor(() => server.asked.length > 0, 'the whole-folder delete');
+    expect(el.messages).toEqual([]);
+    expect(el.selectAllMatching).toBe(false);
+    server.release();
+    await deleted;
+    await flush();
+
+    expect(el.messages.map((m: any) => m.UID)).toEqual(['1', '2']);
+    expect(el.selectAllMatching).toBe(true);
   });
 
   it('ends once the folder is deleted, even when the user turned the page meanwhile', async () => {
