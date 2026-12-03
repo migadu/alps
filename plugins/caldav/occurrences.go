@@ -357,6 +357,7 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 	} else if err != nil {
 		return err
 	}
+	asDailyRule(options)
 	deadline := options.Until
 	count := options.Count
 	if tzid != "" {
