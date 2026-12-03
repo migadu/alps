@@ -880,7 +880,10 @@ describe('the folder list', () => {
   // version sent back is the list's.
   const answer = (body: Record<string, unknown>) =>
     new Response(JSON.stringify({ Messages: [], Total: 0, ...body }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-  const held = [{ Name: 'INBOX', Total: 2, Unseen: 1 }, { Name: 'Archive', Total: 5, Unseen: 0 }];
+  const held = [
+    { Name: 'INBOX', Total: 2, Unseen: 1, Subscribed: true },
+    { Name: 'Archive', Total: 5, Unseen: 0, Subscribed: true },
+  ];
   const asked = () => fetchMock.mock.calls.map((c) => String(c[0]));
 
   async function read(svc: MessageSyncService, mailbox: string, body: Record<string, unknown>, refresh = false) {
@@ -939,6 +942,54 @@ describe('the folder list', () => {
     await read(svc, 'Archive', { MailboxesVersion: 'v2' });
 
     expect(asked()).toEqual(['/mailboxes', '/mailboxes/Archive?page=0&mailboxes=v2']);
+  });
+
+  it.each([
+    ['only the old version', { MailboxesVersion: 'v1' }],
+    ['the whole old list', { Mailboxes: held, MailboxesVersion: 'v1' }],
+  ])('keeps a sidebar refresh ahead of navigation carrying %s', async (_, oldFolders) => {
+    const svc = new MessageSyncService();
+    await read(svc, 'INBOX', { Mailboxes: held, MailboxesVersion: 'v1' });
+    const seen = events(svc);
+
+    const messages = [{ UID: '12', Mailbox: 'Archive' }];
+    fetchMock.mockResolvedValueOnce(answer({ ...oldFolders, Messages: messages, Total: 1 }));
+    const navigation = svc.fetch('Archive', 0);
+    // The response has arrived, but navigation holds the dim before painting.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen.map((e) => e.type)).toEqual(['sync-start']);
+
+    const unsubscribed = [held[0], { ...held[1], Subscribed: false }];
+    fetchMock.mockResolvedValueOnce(answer({ Mailboxes: unsubscribed, MailboxesVersion: 'v2' }));
+    await svc.syncLabels();
+    expect(seen.at(-1)).toMatchObject({ type: 'labels-success', detail: { mailboxes: unsubscribed } });
+
+    await vi.runAllTimersAsync();
+    await navigation;
+    expect(seen.at(-1)).toMatchObject({ type: 'sync-success', detail: { data: { Messages: messages } } });
+    expect(seen.at(-1)?.detail.data.Mailboxes).toBeUndefined();
+
+    await read(svc, 'Trash', { MailboxesVersion: 'v2' });
+    expect(asked().at(-1)).toBe('/mailboxes/Trash?page=0&mailboxes=v2');
+    expect(seen.at(-1)?.detail.data.Mailboxes).toEqual(unsubscribed);
+  });
+
+  it('keeps the folder list from navigation when an older sidebar refresh answers last', async () => {
+    const svc = new MessageSyncService();
+    const seen = events(svc);
+    let releaseRefresh!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => { releaseRefresh = resolve; }));
+    const refresh = svc.syncLabels();
+
+    const unsubscribed = [held[0], { ...held[1], Subscribed: false }];
+    await read(svc, 'Archive', { Mailboxes: unsubscribed, MailboxesVersion: 'v2' });
+    releaseRefresh(answer({ Mailboxes: held, MailboxesVersion: 'v1' }));
+    await refresh;
+
+    expect(seen.map((e) => e.type)).toEqual(['sync-start', 'sync-success']);
+    await read(svc, 'Trash', { MailboxesVersion: 'v2' });
+    expect(asked().at(-1)).toBe('/mailboxes/Trash?page=0&mailboxes=v2');
+    expect(seen.at(-1)?.detail.data.Mailboxes).toEqual(unsubscribed);
   });
 
   it('is asked for whole on a refresh, after a sign-out, and once its counts were changed here', async () => {
