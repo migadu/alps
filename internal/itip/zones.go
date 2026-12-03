@@ -113,11 +113,12 @@ type ruleYear struct {
 }
 
 // zoneRule reads an observance's rule from start, or nil if it is not read.
-// No zone changes its offset within a day, so a rule that repeats that often
-// is not read, and the observance keeps the onset of its start.
+// No zone changes its offset twice in a day, so a rule that repeats within a
+// day, or names more than one time of a day, is not read, and the observance
+// keeps the onset of its start.
 func zoneRule(rule string, start time.Time) *rrule.ROption {
 	opt, err := RecurrenceRule(rule, time.Time{})
-	if err != nil || opt.Freq > rrule.DAILY {
+	if err != nil || opt.Freq > rrule.DAILY || len(opt.Byhour) > 1 || len(opt.Byminute) > 1 || len(opt.Bysecond) > 1 {
 		return nil
 	}
 	opt.Dtstart = start
