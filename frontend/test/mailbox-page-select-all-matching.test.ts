@@ -12,7 +12,7 @@ import '../src/pages/mailbox-page';
 import type { ReaderActionDetail } from '../src/components/message-reader';
 import { messageSync } from '../src/services/message-sync';
 import { messageKey } from '../src/utils/message-key';
-import { cleanup, flush, mount, record, waitFor } from './helpers/dom';
+import { cleanup, click, flush, mount, record, shadow, waitFor } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -99,6 +99,7 @@ const row = (uid: string, flags: string[] = [SEEN]) =>
 
 /** The Inbox holds five messages; this page of it shows two. */
 async function page(filterQuery = ''): Promise<El> {
+  if (filterQuery) history.replaceState(null, '', `/#/mailbox/INBOX?${new URLSearchParams({ q: filterQuery })}`);
   const el = await mount<El>('mailbox-page', { i18nStore, settingsStore: settingsStore(), composeStore: new EventTarget() });
   await waitFor(() => !!el.shadowRoot?.querySelector('alps-message-reader'), 'the reader');
   Object.assign(el, {
@@ -107,13 +108,18 @@ async function page(filterQuery = ''): Promise<El> {
     messages: [row('1'), row('2')],
     totalMessages: 5,
     messagesPerPage: 2,
-    filterQuery,
     selectedMessage: null,
   });
   el.selectAllInFolder();
   await el.updateComplete;
   requests = [];
   return el;
+}
+
+async function reopenInbox(el: El) {
+  vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
+  const folders = shadow(el, 'alps-folder-list');
+  await click(shadow(folders, '.folder-name[aria-current="true"]'), el);
 }
 
 async function act(el: El, detail: ReaderActionDetail) {
@@ -186,6 +192,32 @@ describe('selecting the folder', () => {
 
     expect(el.selectAllMatching).toBe(false);
     expect(el.selectionCount).toBe(0);
+  });
+
+  it('ends when clicking the open folder clears its search', async () => {
+    const el = await page('from:bob');
+    el.takeSelection(new Set(inInbox('2')));
+
+    await reopenInbox(el);
+    expect(window.location.hash).toBe('#/mailbox/INBOX');
+    expect(el.selectAllMatching).toBe(false);
+    expect(el.excludedKeys.size).toBe(0);
+
+    listed(el, 'INBOX', ['3', '4']);
+    await el.updateComplete;
+    expect(el.selectionCount).toBe(0);
+    await act(el, { action: 'archive' });
+    expect(writes()).toEqual([]);
+  });
+
+  it('stays checked when clicking the open folder without a search', async () => {
+    const el = await page();
+
+    await reopenInbox(el);
+
+    expect(messageSync.fetch).toHaveBeenCalledWith('INBOX', 0, '', false);
+    expect(el.selectAllMatching).toBe(true);
+    expect(el.selectionCount).toBe(5);
   });
 });
 
@@ -282,6 +314,25 @@ describe('a gesture over the folder', () => {
     listed(el, 'INBOX', ['6', '7']);
     await el.updateComplete;
     expect(el.selectedKeys.size).toBe(0);
+  });
+
+  it('ends when the search is cleared while an archive is running', async () => {
+    const el = await page('from:bob');
+    const server = holdWrites();
+
+    const archived = act(el, { action: 'archive' });
+    await waitFor(() => server.asked.length > 0, 'the search move');
+    await reopenInbox(el);
+    server.release();
+    await archived;
+
+    expect(writes()).toEqual([{
+      url: '/mailboxes/INBOX/messages/move',
+      method: 'PUT',
+      body: { all: true, query: 'from:bob', except: [], to: 'Archive' },
+    }]);
+    expect(el.selectAllMatching).toBe(false);
+    expect(el.selectionCount).toBe(0);
   });
 
   it('leaves alone a selection made in another folder while the move ran', async () => {
