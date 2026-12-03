@@ -135,7 +135,7 @@ export const zhHant = {
       afterRemoveDesc: '正在閱讀的郵件被刪除或移動後顯示的內容。',
       afterRemoveNext: '開啟下方的郵件',
       afterRemovePrevious: '開啟上方的郵件',
-      afterRemoveList: '返回郵件列表',
+      afterRemoveList: '返回郵件清單',
       messageSortCriteria: '郵件排序依據',
       messageSortCriteriaDesc: '選擇依原始收件日期或放入資料夾的日期排序。',
       sortUid: '放入資料夾的日期',
