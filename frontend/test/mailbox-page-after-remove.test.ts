@@ -380,6 +380,37 @@ describe('the open message deleted or moved away', () => {
     expect(toasts.map(toast => toast.detail.message)).toEqual(['toast.messagesDeleteFailed']);
   });
 
+  /**
+   * The checked messages the server would not delete, by the folders that
+   * refused: the toast names them in the plural when more than one is left.
+   */
+  it.each([
+    { what: 'three in one folder, all left', checked: [['Trash', 9], ['Trash', 8], ['Trash', 7]], refuses: ['Trash'], toasts: ['toast.messagesDeleteFailed'] },
+    { what: 'one of three left', checked: [['Trash', 9], ['Trash', 8], ['Junk', 7]], refuses: ['Junk'], toasts: ['toast.messagesPermanentlyDeleted', 'toast.messageDeleteFailed'] },
+    { what: 'two of three left', checked: [['Trash', 9], ['Junk', 8], ['Junk', 7]], refuses: ['Junk'], toasts: ['toast.messagesPermanentlyDeleted', 'toast.messagesDeleteFailed'] },
+    { what: 'one, left', checked: [['Trash', 9]], refuses: ['Trash'], toasts: ['toast.messageDeleteFailed'] },
+  ] as { what: string; checked: [string, number][]; refuses: string[]; toasts: string[] }[])(
+    'says how many checked messages could not be deleted: $what', async ({ checked, refuses, toasts: want }) => {
+      const el = await page(0, { mailbox: 'Trash' });
+      history.replaceState(null, '', '/#/mailbox/*?q=old');
+      el.handleHashChange();
+      el.mailboxes = [...MAILBOXES, { Name: 'Junk', Attrs: ['\\Junk'] }];
+      el.messages = checked.map(([mailbox, uid]) => row(uid, mailbox));
+      await flush();
+      el.selectedKeys = new Set(checked.map(([mailbox, uid]) => messageKey(mailbox, uid)));
+      await el.updateComplete;
+      vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
+      vi.spyOn(messageOperations, 'deleteMessagesResult').mockImplementation(async (mailbox: string) =>
+        (refuses.includes(mailbox) ? { ok: false, reason: 'failed' } : { ok: true }));
+      const toasts = record<CustomEvent>(window, 'show-toast');
+
+      await act(el, { action: 'delete' });
+      expect(el.showDeleteConfirm).toBe(true);
+      await el._confirmDelete();
+
+      expect(toasts.map(toast => toast.detail.message)).toEqual(want);
+    });
+
   it('moves only the originally checked keys after the permanent part of a mixed delete', async () => {
     const el = await page(8);
     vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
