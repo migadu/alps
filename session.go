@@ -425,13 +425,29 @@ func (s *Session) recheckSecondFactor() {
 }
 
 // connect opens a connection to the mail server for the session, which keeps
-// its verdicts in the session's cache: see shareVerdicts.
+// its verdicts in the session's cache: see shareVerdicts. A panic while it
+// does closes the connection (see closeIfPanics).
 func (s *Session) connect() (provider.MailProvider, error) {
 	p, err := s.manager.connectProvider(s.username, s.password)
 	if err == nil {
-		s.shareVerdicts(p)
+		closeIfPanics(p, func() { s.shareVerdicts(p) })
 	}
 	return p, err
+}
+
+// closeIfPanics runs step, a step after p was opened, and closes p when step
+// panics. Nobody else could: the caller that would have closed it never gets
+// it, and it would stay signed in on the mail server, another with each try
+// again. The panic goes on, with its stack, to whoever recovers from it.
+func closeIfPanics(p provider.MailProvider, step func()) {
+	done := false
+	defer func() {
+		if !done {
+			closeAfterPanic(p)
+		}
+	}()
+	step()
+	done = true
 }
 
 // shareVerdicts has p, a connection the session has just opened, keep the
@@ -1597,14 +1613,15 @@ func (s *Session) ending() string {
 // anything else is asked of it: IMAP takes ENABLE only before a mailbox is
 // selected. A server that cannot is used as it always was. A connection that
 // fails while asked is closed, and the sign-in fails as for any connection
-// lost.
+// lost. One that panics while asked is closed too (see closeIfPanics).
 func (sm *SessionManager) connectProvider(username, password string) (provider.MailProvider, error) {
 	p, err := sm.connectProviderFunc(username, password)
 	if err != nil || !sm.trackChanges {
 		return p, err
 	}
 	if tracker, ok := p.(provider.ChangeTracker); ok {
-		tracked, err := tracker.TrackChanges()
+		var tracked bool
+		closeIfPanics(p, func() { tracked, err = tracker.TrackChanges() })
 		if err != nil {
 			p.Close()
 			return nil, fmt.Errorf("asking the mail server to number its changes: %w", err)
