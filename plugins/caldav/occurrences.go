@@ -509,11 +509,9 @@ const calendarCycle = 400
 
 // ruleCycle is how many years a rule's dates take to come round to the same
 // days: as many cycles of the calendar as its interval needs to step onto
-// the start of one. From any time at or after its start, a rule that gives
-// no date within that many years gives none later. A rule that repeats
-// within a day has none here, nor one with an Easter offset, whose dates
-// follow Easter rather than the calendar, nor one that comes round only
-// after the year 9999.
+// the start of one. A rule that repeats within a day has none here, nor one
+// with an Easter offset, whose dates follow Easter rather than the
+// calendar, nor one that comes round only after the year 9999.
 func ruleCycle(options *rrule.ROption) (years int, ok bool) {
 	var periods int // in a cycle of the calendar
 	switch options.Freq {
@@ -537,6 +535,59 @@ func ruleCycle(options *rrule.ROption) (years int, ok bool) {
 		return 0, false
 	}
 	return cycles * calendarCycle, true
+}
+
+// ruleMayGiveDateAfter reports whether a series' rule may give a date that
+// starts after the instant after. Read from the series start, as a count
+// is, a rule that gives no further date would be read towards the year
+// 9999. On the clock it is written in, a rule's dates come round with the
+// calendar's after ruleCycle's years, so the rule is read here on that
+// clock, without its count or end, for that many years and a week, from a
+// day before after or from its start if that is later. A rule that gives no
+// date there gives none later, and a time zone's clock can only skip some
+// of them. The week is for a weekly rule's first week, which the rule
+// library reads from the series start rather than from the week's first
+// day, so that BYSETPOS can pick fewer dates there than in the same week a
+// cycle later. A rule ruleCycle has no span for, or one that gives more
+// dates on the way than a listing reads, may give a date.
+func ruleMayGiveDateAfter(options rrule.ROption, wallStart, after time.Time) bool {
+	years, ok := ruleCycle(&options)
+	if !ok {
+		return true
+	}
+	// A wall time is less than a day from its instant on any clock.
+	from := after.UTC().Add(-24 * time.Hour)
+	if wallStart.After(from) {
+		from = wallStart
+	}
+	until := from.AddDate(years, 0, 7)
+	if until.After(lastRecurrenceDate) {
+		until = lastRecurrenceDate
+	}
+	options.Count = 0
+	startNear(&options, from)
+	// The rule library looks for a date up to the year 9999, whatever the
+	// rule's end: as in a listing, the rule is read whole cycles of the
+	// calendar later, as near the year 9999 as the span allows.
+	years = max(lastRecurrenceDate.Year()-until.Year(), 0) / calendarCycle * calendarCycle
+	options.Dtstart = options.Dtstart.AddDate(years, 0, 0)
+	from, until = from.AddDate(years, 0, 0), until.AddDate(years, 0, 0)
+	options.Until = until
+	rule, err := itip.NewRule(options)
+	if err != nil {
+		return true
+	}
+	next := rule.Iterator()
+	for range maxRuleSteps {
+		at, ok := next()
+		if !ok || !at.Before(until) {
+			return false
+		}
+		if !at.Before(from) {
+			return true
+		}
+	}
+	return true
 }
 
 func gcd(a, b int) int {
