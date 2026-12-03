@@ -386,6 +386,20 @@ describe('a card\'s own menu', () => {
       expect(seen[0].detail).toMatchObject({ action: 'delete', uid: '9', mailbox: 'INBOX', nextUid: '5' });
     });
 
+    it('forgets the card it was to stay on when the open card comes back', async () => {
+      const el = await openConversation();
+      const seen = actions(el);
+      const open = card(el, 'INBOX', '9');
+
+      open.dispatchEvent(new CustomEvent('delete-item', { detail: { item: open.item } }));
+      seen[0].detail.done!(true);
+      expect(el.stayingOn).toBe(messageKey('INBOX', '5'));
+
+      // Refused before the page has opened the card to stay on.
+      el.restoreCard(messageKey('INBOX', '9'));
+      expect(el.stayingOn).toBeNull();
+    });
+
     describe('of the message being read', () => {
       /** Deletes the open card, the page agrees, and opens the message it was
        * told to stay on, from the list as it still stands: the list is read

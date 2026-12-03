@@ -291,3 +291,31 @@ test("a refused delete puts the row back and opens the message again", async ({ 
     refuse();
   }
 });
+
+test("z on the open row in the list archives it and opens the next one before the server answers", async ({ page }) => {
+  const { open, below } = await openWithNeighbor(page, "Archive with z before the answer");
+  let finishMove!: () => void;
+  const moving = new Promise<void>(resolve => { finishMove = resolve; });
+  await page.route(moveRequest, async route => {
+    await moving;
+    await route.continue();
+  });
+
+  try {
+    // The click that opened the row left the keys with the list.
+    await expect(page.locator("alps-message-list .list-content")).toBeFocused();
+    const moveStarted = page.waitForRequest(request => moveRequest(new URL(request.url())));
+    await page.keyboard.press("z");
+    await moveStarted;
+
+    // The move is still held here.
+    await expect(row(page, open)).toHaveCount(0);
+    await expect(readerSubject(page, below)).toBeVisible();
+    finishMove();
+    await expect(toast(page, /Archive/)).toBeVisible();
+    await expect(row(page, open)).toHaveCount(0);
+    await expect(readerSubject(page, below)).toBeVisible();
+  } finally {
+    finishMove();
+  }
+});

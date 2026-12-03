@@ -593,6 +593,56 @@ describe('the open message leaves before the server answers', () => {
     expect(uids(el)).toEqual([9, 8, 7]);
   });
 
+  it('does not bring back a row a later removal took, when an earlier one is refused', async () => {
+    const el = await page(8);
+    history.replaceState(null, '', '/#/mailbox/INBOX?uid=8');
+    const answers: ((value: unknown) => void)[] = [];
+    vi.spyOn(messageOperations, 'moveMessages').mockImplementation(
+      () => new Promise(resolve => { answers.push(resolve); }) as any);
+    const went = followed(el);
+
+    const first = act(el, { action: 'delete' });
+    await waitFor(() => answers.length === 1, 'the first move');
+    // The reader has gone on to 7, and the user deletes that too.
+    el.selectedMessage = el.messages.find((m: any) => m.UID === 7);
+    await el.updateComplete;
+    await (el.shadowRoot!.querySelector('alps-message-list') as El).updateComplete;
+    const second = act(el, { action: 'delete' });
+    await waitFor(() => answers.length === 2, 'the second move');
+    expect(uids(el)).toEqual([9]);
+
+    const resync = vi.mocked(messageSync.sync);
+    resync.mockClear();
+    answers[0]({ success: false, reason: 'failed' });
+    await first;
+
+    // 8 is read back from the server; 7, still on its way out, stays out.
+    expect(uids(el)).toEqual([9]);
+    expect(resync).toHaveBeenCalled();
+    // The reader stays where the user went.
+    expect(went).toEqual(['7', '9']);
+    answers[1]({ success: true, uidMapping: { '7': '107' } });
+    await second;
+  });
+
+  it('goes on at once from an open row dragged to a folder, and comes back if it is refused', async () => {
+    const el = await page(8);
+    history.replaceState(null, '', '/#/mailbox/INBOX?uid=8');
+    const answer = heldMove();
+    const went = followed(el);
+
+    const done = el.fileDropped([messageKey('INBOX', 8)], 'Archive');
+    await waitFor(() => went.length > 0, 'the reader going on');
+
+    expect(went).toEqual(['7']);
+    expect(uids(el)).toEqual([9, 7]);
+    answer({ success: false, reason: 'failed' });
+    await done;
+
+    expect(went).toEqual(['7', '8']);
+    expect(uids(el)).toEqual([9, 8, 7]);
+  });
+
   it('goes on at once from a Delete that is for good, and comes back if it is refused', async () => {
     const el = await page(8, { mailbox: 'Trash' });
     history.replaceState(null, '', '/#/mailbox/Trash?uid=8');
