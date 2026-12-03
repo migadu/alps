@@ -115,6 +115,45 @@ export function loadComponent(
     return true;
 }
 
+/** The pages a background fetch has already been started for. */
+const prefetchedComponents = new Set<string>();
+
+/**
+ * Fetch these pages' modules ahead of their first visit, in the shell's idle
+ * time.
+ *
+ * A page module is named by a hash of its content, and the server keeps only
+ * its own build's files. A tab still running an older build, which a mail tab
+ * left open across an upgrade is, cannot fetch its page any more and has to
+ * reload when the page is first opened. A page fetched while the build still
+ * matched is already in the tab, and opens without a reload.
+ *
+ * Quiet: a failure is not announced here. The visit announces it, through
+ * {@link loadComponent}, if the page still cannot be had then. Each page is
+ * asked for once per document, and never while the browser says it is
+ * offline, which would only leave a failure in the module map.
+ */
+export function prefetchPages(entries: ReadonlyArray<{ component: string; load?: () => Promise<unknown> }>): void {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    for (const entry of entries) {
+        const { component, load } = entry;
+        if (!load || customElements.get(component) || prefetchedComponents.has(component)
+            || loadingComponents.has(component) || failedComponents.has(component)) continue;
+        prefetchedComponents.add(component);
+        const quiet = (error: unknown) => Logger.warn(`Could not fetch <${component}> ahead of its visit`, error);
+        try {
+            void Promise.resolve(load.call(entry)).catch(quiet);
+        } catch (error) {
+            quiet(error);
+        }
+    }
+}
+
+/** Tests only: forget which pages were fetched ahead. */
+export function resetPrefetchedPages(): void {
+    prefetchedComponents.clear();
+}
+
 /** Set equality, so a re-read of /session that changed nothing announces
  * nothing. */
 function sameEnablement(a: Set<string> | null, b: Set<string> | null): boolean {

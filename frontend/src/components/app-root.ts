@@ -5,7 +5,7 @@ import { customElement, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { Router } from '../router';
-import { loadComponent, PLUGIN_LOAD_FAILED_EVENT, registry, resetComponentLoadFailures } from '../plugin-registry';
+import { loadComponent, PLUGIN_LOAD_FAILED_EVENT, prefetchPages, registry, resetComponentLoadFailures } from '../plugin-registry';
 import './alps-page-load-error';
 
 // Import pages
@@ -36,7 +36,7 @@ import { autoLogoutService } from '../services/auto-logout';
 import { clearSessionSettings } from '../store/settings-store';
 import { setLoginNotice } from '../utils/login-notice';
 import { signedOutOnPurpose } from '../utils/signed-out';
-import { applyUpdate, registerBusyProbe, reloadForMissingPage, reloadMissingPageWhenIdle, UPDATE_AVAILABLE_EVENT } from '../services/app-update';
+import { applyUpdate, registerBusyProbe, reloadForMissingPage, reloadMissingPageWhenIdle, UPDATE_AVAILABLE_EVENT, updatePending } from '../services/app-update';
 import { Logger } from '../utils/logger';
 import { isSettingsHash, matchesTabRoute, settingsCategoryOf, settingsHash } from '../utils/routes';
 import { BACKGROUND_CHANGED_EVENT, ensurePageEntry, nextSettingsEntry, pageEntryId, settingsEntry, stampSettingsEntry, type SettingsEntry } from '../utils/settings-history';
@@ -278,6 +278,7 @@ export class AppRoot extends LitElement {
     }
     this.router.setRoutes(routes);
     this.requestUpdate();
+    this.prefetchPluginPages();
   };
 
   private _handleUserLoggedIn = () => {
@@ -587,6 +588,25 @@ export class AppRoot extends LitElement {
     }));
   };
 
+  /** The app has been idle once since it started: pages may be fetched ahead. */
+  private idleReached = false;
+
+  /**
+   * Fetch the plugin pages this account can open (Calendar, Tasks, Contacts)
+   * while the server still has this tab's build of them. Opened for the first
+   * time after an upgrade, a page the tab already holds is shown without the
+   * reload a missing file would cost. See prefetchPages.
+   *
+   * Only once /session has said which pages there are, so an account with no
+   * calendar does not download one. And not once a newer build is known: this
+   * tab's files are then gone, and asking for one would reload the tab under
+   * the user, for a page they have not asked to see.
+   */
+  private prefetchPluginPages() {
+    if (!this.idleReached || !this.isConnected || !registry.activeKnown || updatePending()) return;
+    prefetchPages(registry.getRoutes());
+  }
+
   firstUpdated() {
     // Warm the composer once the app has settled, so the button that opens it
     // answers instantly while the first paint never waited on it. Idle time
@@ -597,6 +617,8 @@ export class AppRoot extends LitElement {
       // shell no longer in the document has no composer to warm.
       if (!this.isConnected) return;
       void this.ensureComposerLoaded().catch(() => {});
+      this.idleReached = true;
+      this.prefetchPluginPages();
     };
     const idle = (window as any).requestIdleCallback;
     if (typeof idle === 'function') {

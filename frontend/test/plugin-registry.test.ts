@@ -8,7 +8,7 @@
  * have to be filtered as well as the nav, or a disabled plugin keeps running.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadComponent, registry } from '../src/plugin-registry';
+import { loadComponent, PLUGIN_LOAD_FAILED_EVENT, prefetchPages, registry, resetPrefetchedPages } from '../src/plugin-registry';
 import { Router } from '../src/router';
 import { Logger } from '../src/utils/logger';
 
@@ -19,6 +19,7 @@ beforeEach(() => {
   registry.hooks = new Map();
   registry.enabledPlugins = null;
   registry.activePlugins = null;
+  resetPrefetchedPages();
   vi.restoreAllMocks();
 });
 
@@ -285,5 +286,66 @@ describe('page modules', () => {
 
   it('leaves a page with nothing to load alone', () => {
     expect(() => loadComponent({ component: 'div' })).not.toThrow();
+  });
+});
+
+describe('pages fetched ahead of their visit', () => {
+  // A tab left open across an upgrade cannot fetch its own build's page any
+  // more, and reloaded on the first visit. One fetched ahead is already there.
+  it('fetches each page once, and its visit fetches nothing more', async () => {
+    const tag = 'ahead-fetched-page';
+    const load = vi.fn(async () => customElements.define(tag, class extends HTMLElement {}));
+    const route = { path: '/ahead', component: tag, load };
+
+    prefetchPages([route]);
+    prefetchPages([route]);
+    await load.mock.results[0].value;
+
+    expect(loadComponent(route)).toBe(true);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a page already defined, or being fetched for a visit, alone', () => {
+    customElements.define('ahead-defined-page', class extends HTMLElement {});
+    const defined = vi.fn(async () => undefined);
+    prefetchPages([{ component: 'ahead-defined-page', load: defined }]);
+
+    const tag = 'ahead-visited-page';
+    const load = vi.fn(() => new Promise<unknown>(() => {}));
+    loadComponent({ component: tag, load });
+    prefetchPages([{ component: tag, load }]);
+
+    expect(defined).not.toHaveBeenCalled();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not announce a failure, and leaves the visit to try and say so', async () => {
+    const tag = 'ahead-failed-page';
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
+    const announced = vi.fn();
+    window.addEventListener(PLUGIN_LOAD_FAILED_EVENT, announced);
+    const load = vi.fn(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module')));
+    const route = { path: '/ahead-failed', component: tag, load };
+
+    prefetchPages([route]);
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    expect(announced).not.toHaveBeenCalled();
+
+    const failed = vi.fn();
+    expect(loadComponent(route, failed)).toBe(true);
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(1));
+    expect(announced).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+    window.removeEventListener(PLUGIN_LOAD_FAILED_EVENT, announced);
+  });
+
+  it('fetches nothing while the browser is offline', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const load = vi.fn(async () => undefined);
+
+    prefetchPages([{ component: 'ahead-offline-page', load }]);
+
+    expect(load).not.toHaveBeenCalled();
   });
 });

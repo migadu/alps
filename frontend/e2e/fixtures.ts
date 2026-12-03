@@ -52,6 +52,18 @@ export function allowConsoleErrors(page: Page, ...patterns: RegExp[]): void {
   allowances.set(page, [...(allowances.get(page) ?? []), ...patterns]);
 }
 
+/**
+ * Keeps the app from reaching idle time in every document this page loads, so
+ * nothing is fetched ahead of its visit: the composer and the plugin pages
+ * load only when first shown, as they do in the first seconds after the app
+ * starts. Call it before {@link login}.
+ */
+export async function neverIdle(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as any).requestIdleCallback = () => 0;
+  });
+}
+
 export const test = base.extend<{ page: Page }>({
   page: async ({ page }, use) => {
     const problems: string[] = [];
