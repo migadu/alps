@@ -42,14 +42,15 @@ func TestSeriesHasDayReadsACountedRuleNoFurtherThanTheDayAsked(t *testing.T) {
 func TestOccurrenceDayReadsACountedRuleWithinAFixedAmountOfWork(t *testing.T) {
 	// Every Monday, February 29: 9988 and 2044 have one.
 	const rule = "FREQ=DAILY;COUNT=250000;BYMONTH=2;BYMONTHDAY=29;BYDAY=MO"
-	positions := make([]string, 300)
-	for i := range positions {
-		positions[i] = strconv.Itoa(i + 1)
+	// Every day of the year, so the rule keeps its days.
+	yearDays := make([]string, 366)
+	for i := range yearDays {
+		yearDays[i] = strconv.Itoa(i + 1)
 	}
 	for _, test := range []struct{ name, start, rule, value, want string }{
 		{"a century from the start", "99000101", rule, "99880228T110000Z", "9988-02-29"},
 		{"nine thousand years from the start", "10000101", rule, "99880228T110000Z", "9988-02-28"},
-		{"a long list, a century and a half from the start", "19000101", rule + ";BYSETPOS=" + strings.Join(positions, ","), "20440228T110000Z", "2044-02-28"},
+		{"a long list, a century and a half from the start", "19000101", rule + ";BYYEARDAY=" + strings.Join(yearDays, ","), "20440228T110000Z", "2044-02-28"},
 		{"a short list, a century and a half from the start", "19000101", rule + ";BYSETPOS=1", "20440228T110000Z", "2044-02-29"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

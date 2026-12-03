@@ -404,6 +404,11 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 	if err != nil {
 		return err
 	}
+	// A rule with BYSETPOS is read only when it can give a date before the
+	// limit.
+	if !reachesBefore(*options, limit.AddDate(years, 0, 0)) {
+		return ctx.Err()
+	}
 	next := rule.Iterator()
 	for step, valid := 0, 0; step < maxRuleSteps; step++ {
 		if err := ctx.Err(); err != nil {
@@ -448,6 +453,25 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 		}
 	}
 	return fmt.Errorf("recurrence exceeds %d rule steps in the requested range", maxRuleSteps)
+}
+
+// reachesBefore reports whether a rule can give a date before limit, as far
+// as its BYSETPOS positions tell; a rule without them is taken to. BYSETPOS
+// picks among the dates each period of the rule gives without it, so where
+// the rule without BYSETPOS and COUNT gives no date, neither does the rule.
+// A stretch without one is read here at the cost of the rule without
+// positions.
+func reachesBefore(options rrule.ROption, limit time.Time) bool {
+	if len(options.Bysetpos) == 0 {
+		return true
+	}
+	options.Bysetpos, options.Count = nil, 0
+	rule, err := rrule.NewRRule(options)
+	if err != nil {
+		return true
+	}
+	at, ok := rule.Iterator()()
+	return ok && at.Before(limit)
 }
 
 // calendarCycle is how often the Gregorian calendar repeats in years: 146,097
