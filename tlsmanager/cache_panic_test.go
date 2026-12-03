@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+
+	"golang.org/x/crypto/acme/autocert"
 )
 
 // autocert renews a certificate on a timer goroutine of its own, and reads and
@@ -50,5 +52,38 @@ func TestCertificateStoreAnswersAPanicWithAnError(t *testing.T) {
 	log.mu.Unlock()
 	if !strings.Contains(logged, "leadership fell over") || !strings.Contains(logged, "cache_panic_test.go") {
 		t.Errorf("the panic is not logged with where it happened:\n%s", logged)
+	}
+}
+
+// panickingCache is a certificate store whose every read panics.
+type panickingCache struct{ autocert.Cache }
+
+func (panickingCache) Get(context.Context, string) ([]byte, error) { panic("store fell over") }
+
+// The certificate warmer's panics, in a leadership check and in a pass, are
+// logged with the stack where they began.
+func TestWarmerPanicsAreLoggedWithTheirStack(t *testing.T) {
+	var log certificateLogBuffer
+	m := newWarmerTestManager(t, panickingCache{})
+	m.logger = slog.New(slog.NewJSONHandler(&log, nil))
+	w := newCertWarmer(m, []string{"example.com"}, false)
+
+	m.isLeader = func() bool { panic("leadership fell over") }
+	if w.isLeader() {
+		t.Error("a leadership check that panicked answered leader")
+	}
+	m.isLeader = nil
+	w.maybeWarmSafely()
+
+	log.mu.Lock()
+	logged := log.String()
+	log.mu.Unlock()
+	for _, panicked := range []string{"leadership fell over", "store fell over"} {
+		if !strings.Contains(logged, panicked) {
+			t.Errorf("%q is not logged:\n%s", panicked, logged)
+		}
+	}
+	if strings.Count(logged, `"stack":`) < 2 || !strings.Contains(logged, "cache_panic_test.go") {
+		t.Errorf("the panics are not logged with where they happened:\n%s", logged)
 	}
 }

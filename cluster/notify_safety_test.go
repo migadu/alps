@@ -61,3 +61,13 @@ func TestNotifyMsg_APanickingHandlerIsRecovered(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// A panic in a leadership update is logged with the stack where it began.
+func TestRunSafelyLogsThePanicWithItsStack(t *testing.T) {
+	var log lockedBuffer
+	c := &Cluster{logger: slog.New(slog.NewJSONHandler(&log, nil))}
+	c.runSafely(func() { panic("leadership fell over") })
+	if got := log.String(); !strings.Contains(got, "leadership fell over") || !strings.Contains(got, "notify_safety_test.go") {
+		t.Errorf("the panic is not logged with where it happened:\n%s", got)
+	}
+}

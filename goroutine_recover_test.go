@@ -263,3 +263,70 @@ func callsRecover(body *ast.BlockStmt) bool {
 	})
 	return found
 }
+
+// A recovered panic is a bug, and the stack where it began is all there is to
+// find it by afterwards. So every recover that stops one keeps that stack:
+// its function hands the value to safego.Recovered, which takes the stack
+// while it still shows the panic, for the panic to be logged with it or
+// carried in the error it becomes.
+func TestEveryRecoverKeepsTheStack(t *testing.T) {
+	pkgs := parseModule(t)
+	var bad []string
+	checked := 0
+	for _, dir := range sortedKeys(pkgs) {
+		pkg := pkgs[dir]
+		for _, f := range pkg.files {
+			ast.Inspect(f.file, func(n ast.Node) bool {
+				var body *ast.BlockStmt
+				switch n := n.(type) {
+				case *ast.FuncDecl:
+					body = n.Body
+				case *ast.FuncLit:
+					body = n.Body
+				}
+				if body == nil || !callsRecover(body) {
+					return true
+				}
+				checked++
+				if !callsDirectly(body, func(call *ast.CallExpr) bool {
+					switch fn := call.Fun.(type) {
+					case *ast.SelectorExpr:
+						x, ok := fn.X.(*ast.Ident)
+						return ok && fn.Sel.Name == "Recovered" && f.imports[x.Name] == "internal/safego"
+					case *ast.Ident:
+						return fn.Name == "Recovered" && dir == "internal/safego"
+					}
+					return false
+				}) {
+					bad = append(bad, pkg.fset.Position(n.Pos()).String())
+				}
+				return true
+			})
+		}
+	}
+	if checked < 20 {
+		t.Fatalf("only %d recovers found; the check no longer reads the code it is meant to", checked)
+	}
+	if len(bad) > 0 {
+		t.Errorf("%d recovers let the stack of the panic go. Hand the value to safego.Recovered:\n\t%s",
+			len(bad), strings.Join(bad, "\n\t"))
+	}
+}
+
+// callsDirectly reports whether body makes a call match accepts, outside the
+// functions it declares.
+func callsDirectly(body *ast.BlockStmt, match func(*ast.CallExpr) bool) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.CallExpr:
+			if match(n) {
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
+}

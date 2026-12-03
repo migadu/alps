@@ -2,6 +2,9 @@ package alps
 
 import (
 	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -186,5 +189,117 @@ func TestSessionEnd_APanicInTheTeardownLeavesNothingBehind(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("work that holds the ended session waits for a lock its teardown left held")
+	}
+}
+
+// A panic under mail work is logged with the stack where it began, on the
+// session's own connection and on its background connection alike.
+func TestMailWork_APanicIsLoggedWithItsStack(t *testing.T) {
+	for _, background := range []bool{false, true} {
+		name := "own connection"
+		if background {
+			name = "background connection"
+		}
+		t.Run(name, func(t *testing.T) {
+			c := &mailConnections{}
+			s := newBackgroundSession(t, c)
+			var buf logBuffer
+			s.manager.logger = newBufferLogger(&buf)
+			work := func(provider.MailProvider) error { panic("work fell over") }
+			var err error
+			if background {
+				err = s.DoBackgroundMail(context.Background(), work)
+			} else {
+				err = s.DoMail(work)
+			}
+			require.Error(t, err)
+			if log := buf.String(); !strings.Contains(log, "work fell over") || !strings.Contains(log, "session_panic_test.go") {
+				t.Errorf("the panic is not logged with where it happened:\n%s", log)
+			}
+		})
+	}
+}
+
+// A handler's panic is logged with the stack where it began.
+func TestHandlerPanicIsLoggedWithItsStack(t *testing.T) {
+	var buf logBuffer
+	router := NewRouter(&Server{logger: newBufferLogger(&buf)})
+	router.GET("/panic", func(ctx *Context) error { panic("handler fell over") })
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/panic", nil))
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	if log := buf.String(); !strings.Contains(log, "handler fell over") || !strings.Contains(log, "session_panic_test.go") {
+		t.Errorf("the panic is not logged with where it happened:\n%s", log)
+	}
+}
+
+// A scheduled job's panic is logged with the stack where it began, and the
+// job runs again on the next tick.
+func TestSchedulerJobPanicIsLoggedWithItsStack(t *testing.T) {
+	var buf logBuffer
+	sched := NewScheduler(5 * time.Millisecond)
+	var mu sync.Mutex
+	runs := 0
+	sched.Register("faulty", func() error {
+		mu.Lock()
+		runs++
+		mu.Unlock()
+		panic("job fell over")
+	})
+	sched.Start(newBufferLogger(&buf))
+	defer sched.Stop()
+	eventually(t, "the job to run again after its panic", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return runs >= 2
+	})
+	if log := buf.String(); !strings.Contains(log, "job fell over") || !strings.Contains(log, "session_panic_test.go") {
+		t.Errorf("the panic is not logged with where it happened:\n%s", log)
+	}
+}
+
+// A cache's sweep that panics is logged with the stack where it began, and
+// leaves the cache in use: no lock of it is left held.
+func TestCacheSweepPanicIsLoggedWithItsStack(t *testing.T) {
+	var buf logBuffer
+	was := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(was) })
+	c := NewCache(time.Minute)
+	t.Cleanup(c.Close)
+	c.mu.Lock()
+	c.entries["broken"] = nil // The sweep reads its expiry, and panics.
+	c.mu.Unlock()
+
+	c.cleanupExpiredSafely()
+
+	if log := buf.String(); !strings.Contains(log, "nil pointer") || !strings.Contains(log, `"stack":`) || !strings.Contains(log, "cache.go") {
+		t.Errorf("the panic is not logged with where it happened:\n%s", log)
+	}
+	set := make(chan struct{})
+	go func() {
+		c.Set("after", "value")
+		close(set)
+	}()
+	select {
+	case <-set:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the cache waits for a lock its sweep left held")
+	}
+}
+
+// A rate limiter's sweep that panics is logged with the stack where it began.
+func TestRateLimiterSweepPanicIsLoggedWithItsStack(t *testing.T) {
+	var buf logBuffer
+	rl := NewRateLimiter(RateLimitConfig{}, newBufferLogger(&buf), nil)
+	t.Cleanup(rl.Close)
+	rl.mu.Lock()
+	rl.ipMap["192.0.2.1"] = nil // The sweep reads its timestamps, and panics.
+	rl.mu.Unlock()
+
+	rl.cleanupSafely()
+
+	if log := buf.String(); !strings.Contains(log, "nil pointer") || !strings.Contains(log, `"stack":`) || !strings.Contains(log, "ratelimit.go") {
+		t.Errorf("the panic is not logged with where it happened:\n%s", log)
 	}
 }
