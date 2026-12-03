@@ -2120,17 +2120,49 @@ export class MailboxPage extends LitElement {
     const origin = this.readerPosition();
     const scope = this.matchingScope;
     const openWasChecked = origin.key !== null && this.selectedKeys.has(origin.key);
+    const putBack = this.takeWholeSelectionOut(origin);
     const result = await messageOperations.moveMatching(origin.mailbox, scope, to);
     if (!result.success) {
-      if (result.reason !== 'auth') this.reportActionFailed('toast.moveFailed', 'Could not move that');
+      if (result.reason !== 'auth') {
+        this.reportActionFailed('toast.moveFailed', 'Could not move that');
+        putBack();
+      }
       return;
     }
 
-    if (this.sameSelection(origin)) this.clearSelection();
+    // As after checked rows are filed away: the rows left with the gesture,
+    // and the reader closes once the write is done.
     this.leaveRemovedMessage(origin, null, openWasChecked && (result.count ?? 0) > 0);
 
     const undoFn = this.undoMoves([{ from: origin.mailbox, mapping: result.uidMapping ?? {} }], to, origin.mailbox, undefined);
     this.showGlobalToast(say(result.count ?? 0), undoFn ? this.i18nStore?.t('mailboxPage.undo') : '', undoFn, UNDO_TOAST_TIMEOUT_MS);
+  }
+
+  /**
+   * A write over every message the folder holds that matches, made on screen
+   * with the gesture, as a write over checked rows is (see takeRowsOut): the
+   * rows checked here leave the list, and the selection is cleared. The
+   * messages on other pages are not on screen, and leave with the re-read
+   * after the write.
+   *
+   * Answers the undo of that, for a refusal: the rows come back, and the
+   * selection with them, unless the user has made another selection since.
+   */
+  private takeWholeSelectionOut(origin: ReaderPosition): () => void {
+    const selection = { all: this.selectAllMatching, excluded: this.excludedKeys, selected: this.selectedKeys };
+    const total = this.totalMessages;
+    const count = this.selectionCount;
+    const putBack = this.takeRowsOut(this.listedKeys().filter(key => !this.excludedKeys.has(key)));
+    this.totalMessages = Math.max(0, total - count);
+    this.clearSelection();
+    return () => {
+      if (!(this.sameListingPosition(origin) && putBack([]))) messageSync.sync();
+      if (this.sameSelection(origin) && !this.selectAllMatching && this.selectedKeys.size === 0) {
+        this.selectAllMatching = selection.all;
+        this.excludedKeys = selection.excluded;
+        this.selectedKeys = selection.selected;
+      }
+    };
   }
 
   /**
@@ -2633,10 +2665,11 @@ export class MailboxPage extends LitElement {
           return;
         }
         const openWasChecked = origin.key !== null && this.selectedKeys.has(origin.key) && !this.excludedKeys.has(origin.key);
+        // Off the screen with the gesture, as fileWholeFolder takes them.
+        const putBack = this.takeWholeSelectionOut(origin);
         const result = await messageOperations.deleteMatchingResult(matching.mailbox, matching.scope);
         if (result.ok) {
           const count = result.count ?? 0;
-          if (this.sameSelection(origin)) this.clearSelection();
           this.leaveRemovedMessage(origin, null, openWasChecked && count > 0);
           const toastMessage = isDrafts
             ? (many ? this.i18nStore?.t('toast.draftsDiscarded', { count }) : this.i18nStore?.t('toast.draftDiscarded'))
@@ -2645,6 +2678,7 @@ export class MailboxPage extends LitElement {
         } else if (result.reason !== 'auth') {
           if (many) this.reportActionFailed('toast.messagesDeleteFailed', 'The messages could not be deleted');
           else this.reportActionFailed('toast.messageDeleteFailed', 'The message could not be deleted');
+          putBack();
         }
         return;
       }
