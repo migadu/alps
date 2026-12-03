@@ -124,6 +124,39 @@ async function act(el: El, detail: ReaderActionDetail) {
 const writes = () => requests.filter(r => r.method !== 'GET');
 const inInbox = (...uids: string[]) => uids.map(uid => messageKey('INBOX', uid));
 
+/** Holds the server's answer to every write until `release`: a whole-folder
+ * write is one long request, and the user can go on reading meanwhile. */
+function holdWrites() {
+  const answer = globalThis.fetch;
+  const asked: string[] = [];
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+    if ((init.method || 'GET') !== 'GET') {
+      asked.push(String(url));
+      await held;
+    }
+    return answer(url, init);
+  }));
+  return { asked, release };
+}
+
+/** The user turns to the second page of the same folder, and it is listed. */
+async function turnToSecondPage(el: El, mailbox: string, uids: string[]) {
+  vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
+  history.replaceState(null, '', `/#/mailbox/${mailbox}?p=1`);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  listed(el, mailbox, uids, 1);
+  await el.updateComplete;
+}
+
+/** A listing of `page` arrives: the folder read again, or new mail. */
+function listed(el: El, mailbox: string, uids: string[], page = el.currentPage) {
+  messageSync.dispatchEvent(new CustomEvent('sync-success', {
+    detail: { background: false, data: { Messages: uids.map(uid => ({ ...row(uid), Mailbox: mailbox })), Total: 5, Page: page } },
+  }));
+}
+
 describe('selecting the folder', () => {
   it('counts every message in it, not the page', async () => {
     const el = await page();
@@ -230,6 +263,27 @@ describe('a gesture over the folder', () => {
     });
   });
 
+  it('ends once the folder is filed away, even when the user turned the page meanwhile', async () => {
+    const el = await page();
+    const server = holdWrites();
+
+    const archived = act(el, { action: 'archive' });
+    await waitFor(() => server.asked.length > 0, 'the whole-folder move');
+    await turnToSecondPage(el, 'INBOX', ['3', '4']);
+    // A page turn alone does not end the selection.
+    expect(el.selectAllMatching).toBe(true);
+    server.release();
+    await archived;
+
+    expect(el.selectAllMatching).toBe(false);
+    expect(el.selectionCount).toBe(0);
+    // What the folder lists next, new mail say, is not taken as checked, so
+    // the next Archive or Delete is not over the whole folder again.
+    listed(el, 'INBOX', ['6', '7']);
+    await el.updateComplete;
+    expect(el.selectedKeys.size).toBe(0);
+  });
+
   it('offers no undo when the server sent no new UIDs for it', async () => {
     const el = await page();
     const toasts = record<CustomEvent>(window, 'show-toast');
@@ -305,6 +359,22 @@ describe('deleting a whole folder for good', () => {
       url: '/mailboxes/Trash/messages', method: 'DELETE', body: { all: true, query: '', except: [] },
     }]);
     expect(toasts.at(-1)!.detail.message).toBe('toast.messagesPermanentlyDeleted');
+    expect(el.selectionCount).toBe(0);
+  });
+
+  it('ends once the folder is deleted, even when the user turned the page meanwhile', async () => {
+    const el = await inTrash();
+    history.replaceState(null, '', '/#/mailbox/Trash');
+    await act(el, { action: 'delete' });
+    const server = holdWrites();
+
+    const deleted = el._confirmDelete();
+    await waitFor(() => server.asked.length > 0, 'the whole-folder delete');
+    await turnToSecondPage(el, 'Trash', ['3', '4']);
+    server.release();
+    await deleted;
+
+    expect(el.selectAllMatching).toBe(false);
     expect(el.selectionCount).toBe(0);
   });
 
