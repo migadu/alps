@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -302,4 +303,57 @@ func TestRateLimiterSweepPanicIsLoggedWithItsStack(t *testing.T) {
 	if log := buf.String(); !strings.Contains(log, "nil pointer") || !strings.Contains(log, `"stack":`) || !strings.Contains(log, "ratelimit.go") {
 		t.Errorf("the panic is not logged with where it happened:\n%s", log)
 	}
+}
+
+// A panic in a step after the mail server has opened the connection a user
+// signs in with closes the connection, rather than leaving it signed in on the
+// server: no session holds it yet to close it.
+func TestSignIn_APanicAfterTheConnectionOpensClosesIt(t *testing.T) {
+	var srv idlingServer
+	sm := newSessionManager(func(username, password string) (provider.MailProvider, error) {
+		p, err := srv.dial(username, password)
+		if err != nil {
+			return nil, err
+		}
+		return panicsSharing{p.(*idlingConnection)}, nil
+	}, nil, &NilLogger{}, 0, false, nil, 30*time.Minute, time.Hour, 0, 0, 0, 0, 0)
+
+	assert.PanicsWithValue(t, "sharing fell over", func() { _, _ = sm.Put("u", "p") })
+	srv.mu.Lock()
+	opened := srv.conns[0]
+	srv.mu.Unlock()
+	assert.True(t, opened.isClosed(), "the connection opened to sign in was left open")
+}
+
+// A panic in a step after the mail server has opened the connection a new
+// password was checked on closes that connection, and leaves the session as
+// it was: on its own connection, which stays open, with the password it had.
+func TestUpdatePassword_APanicAfterTheConnectionOpensLeavesTheSessionAsItWas(t *testing.T) {
+	var srv idlingServer
+	var panics atomic.Bool
+	s := newOwnSession(t, func(username, password string) (provider.MailProvider, error) {
+		p, err := srv.dial(username, password)
+		if err != nil || !panics.Load() {
+			return p, err
+		}
+		return panicsSharing{p.(*idlingConnection)}, nil
+	})
+	require.NoError(t, s.DoMail(func(provider.MailProvider) error { return nil }))
+
+	panics.Store(true)
+	assert.PanicsWithValue(t, "sharing fell over", func() { _ = s.manager.UpdatePassword(s, "new") })
+	srv.mu.Lock()
+	own, checked := srv.conns[0], srv.conns[1]
+	srv.mu.Unlock()
+	assert.True(t, checked.isClosed(), "the connection the new password was checked on was left open")
+	assert.False(t, own.isClosed(), "the session's own connection was closed")
+	assert.Equal(t, "p", s.password, "the session took the new password")
+
+	var ranOn provider.MailProvider
+	require.NoError(t, s.DoMail(func(p provider.MailProvider) error {
+		ranOn = p
+		return nil
+	}))
+	assert.Equal(t, provider.MailProvider(own), ranOn, "the session's work did not run on its own connection")
+	assert.Equal(t, 2, srv.dialled(), "the session opened another connection")
 }
