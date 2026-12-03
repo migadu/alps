@@ -3,6 +3,7 @@ package alpscaldav
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -329,12 +330,9 @@ func eventOverlaps(start, end, from, until time.Time) bool {
 // visit returns false once the caller has enough occurrences.
 func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component, value string, from, until time.Time, visit func(time.Time) bool) error {
 	start := master.Props.Get(ical.PropDateTimeStart)
-	options, err := itip.RecurrenceRule(value)
-	if err != nil {
-		return err
-	}
 	tzid := start.Params.Get(ical.ParamTimezoneID)
 	var wallStart time.Time
+	var err error
 	if tzid == "" {
 		wallStart, _, err = itip.Time(cal, start)
 	} else {
@@ -343,7 +341,13 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 	if err != nil {
 		return err
 	}
-	options.Dtstart = wallStart.UTC()
+	options, err := itip.RecurrenceRule(value, wallStart.UTC())
+	if errors.Is(err, itip.ErrRuleReachesNoDate) {
+		// Its times never come round from the series start.
+		return nil
+	} else if err != nil {
+		return err
+	}
 	deadline := options.Until
 	count := options.Count
 	if tzid != "" {

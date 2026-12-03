@@ -1327,7 +1327,10 @@ func zoneOffset(tz *ical.Component, at time.Time, instant bool) (time.Duration, 
 			onsets = append(onsets, start)
 		}
 		if rule := obs.Props.Get(ical.PropRecurrenceRule); rule != nil {
-			if opt, err := RecurrenceRule(rule.Value); err == nil {
+			// No zone changes its offset within a day, so a rule that
+			// repeats that often is not read, and the observance keeps the
+			// onset of its start.
+			if opt, err := RecurrenceRule(rule.Value, time.Time{}); err == nil && opt.Freq <= rrule.DAILY {
 				opt.Dtstart = start
 				if t := lastOnset(*opt, through); !t.IsZero() {
 					onsets = append(onsets, t)
