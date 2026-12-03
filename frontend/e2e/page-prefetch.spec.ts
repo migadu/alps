@@ -6,7 +6,7 @@
 
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { allowConsoleErrors, expect, login, test as base } from "./fixtures";
 
 const HASHED_SCRIPT = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.js$/;
@@ -97,10 +97,18 @@ async function loginBeforeIdle(page: Page): Promise<void> {
 }
 
 function observeAssetDownloads(page: Page): Set<string> {
+  // Synchronous on purpose. Asking the browser for a finished request's
+  // response is a round trip, and one still out when a test ends rejects on
+  // the closed page, failing a test that had passed (#1289). The status is
+  // noted as the response arrives instead, and read when it has finished.
   const fetched = new Set<string>();
-  page.on("requestfinished", async request => {
+  const answered = new WeakSet<Request>();
+  page.on("response", response => {
+    if (response.ok()) answered.add(response.request());
+  });
+  page.on("requestfinished", request => {
     const pathname = new URL(request.url()).pathname;
-    if (pathname.startsWith("/assets/") && (await request.response())?.ok()) fetched.add(pathname);
+    if (pathname.startsWith("/assets/") && answered.has(request)) fetched.add(pathname);
   });
   return fetched;
 }
