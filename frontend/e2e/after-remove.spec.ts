@@ -97,6 +97,11 @@ test("deleting the open message opens the one below it, and the list's cursor an
   await page.keyboard.press("ArrowDown");
   await expect(row(page, further)).toHaveClass(/\bfocused\b/);
   await expect(readerSubject(page, below)).toBeVisible();
+
+  // Clicking the subject in a split reader leaves the arrows with the list.
+  await readerSubject(page, below).click();
+  await page.keyboard.press("ArrowUp");
+  await expect(row(page, below)).toHaveClass(/\bfocused\b/);
 });
 
 for (const mobile of [false, true]) {
