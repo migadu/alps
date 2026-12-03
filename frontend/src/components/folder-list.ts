@@ -25,6 +25,43 @@ import './alps-popup';
 import './folder-share-dialog';
 import { motionStyles } from '../utils/motion';
 
+/** As `maxMailboxOrder` in the server's settings check. */
+const MAX_FOLDER_ORDER = 500;
+/** As `maxMailboxOrderBytes` there: UTF-8 bytes, all names together. */
+const MAX_FOLDER_ORDER_BYTES = 20 * 1024;
+const nameEncoder = new TextEncoder();
+
+/**
+ * The folder order after a reorder of one level's folders, `siblings`, given
+ * in their new order: the other levels' orders as `saved` has them, each name
+ * once, then `siblings`.
+ *
+ * The order goes into the account's settings record, which must fit in one
+ * METADATA entry, and the server refuses one past its caps. Keeping the name
+ * of every folder ever reordered, deleted and renamed ones too, it only grew,
+ * so a name the folder list does not hold is dropped. Unless the list is
+ * `partial`: the server would not list some of other people's folders this
+ * time, and the name may be one of theirs. It then keeps its place, as far as
+ * the caps leave room after the folders listed.
+ */
+function folderOrderAfterMove(saved: readonly string[], listed: ReadonlySet<string>, siblings: readonly string[], partial: boolean): string[] {
+  const moved = new Set(siblings);
+  const order = [...new Set(saved)].filter(name => !moved.has(name) && (partial || listed.has(name)));
+  order.push(...siblings);
+  if (!partial) return order;
+  const shown = order.filter(name => listed.has(name));
+  let count = shown.length;
+  let bytes = shown.reduce((sum, name) => sum + nameEncoder.encode(name).length, 0);
+  return order.filter(name => {
+    if (listed.has(name)) return true;
+    const size = nameEncoder.encode(name).length;
+    if (count >= MAX_FOLDER_ORDER || bytes + size > MAX_FOLDER_ORDER_BYTES) return false;
+    count++;
+    bytes += size;
+    return true;
+  });
+}
+
 @customElement('alps-folder-list')
 export class FolderList extends LitElement {
   @consume({ context: composeContext })
@@ -41,6 +78,8 @@ export class FolderList extends LitElement {
   @property({ type: Object }) expandedFolders = new Set<string>();
   @property({ type: String }) layoutMode = 'vertical';
   @property({ type: Boolean }) syncing = false;
+  /** Whether `mailboxes` is short of folders the server would not list (`MailboxesPartial`). */
+  @property({ type: Boolean }) listingPartial = false;
   /** Whether the sidebar above is the collapsed strip, which takes no drop. */
   @consume({ context: sidebarStripContext, subscribe: true })
   @state() private strip = false;
@@ -737,14 +776,8 @@ export class FolderList extends LitElement {
 
     console.log('[moveFolder] New siblings order:', siblings);
 
-    // The other levels' orders as they were, with only the folders listed
-    // now, each once. The order goes into the account's settings record,
-    // which must fit in one METADATA entry, and the server refuses one past
-    // its caps; keeping the name of every folder ever reordered, deleted and
-    // renamed ones too, it only grew.
     const listed = new Set(this.mailboxes.map(m => m.Name || m.Mailbox || ''));
-    const updatedOrder = [...new Set(customOrder)].filter(name => listed.has(name) && !siblings.includes(name));
-    updatedOrder.push(...siblings);
+    const updatedOrder = folderOrderAfterMove(customOrder, listed, siblings, this.listingPartial);
 
     console.log('[moveFolder] Final updated customMailboxOrder settings state:', updatedOrder);
 

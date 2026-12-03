@@ -1682,13 +1682,26 @@ func handleGetMailbox(ctx *alps.Context) error {
 	version := folderListVersion(ibase.Mailboxes)
 	answer["MailboxesVersion"] = version
 	if ctx.QueryParam("mailboxes") != version {
-		answer["Mailboxes"] = ibase.Mailboxes
+		withFolderList(answer, ibase.Mailboxes)
 	}
 	return ctx.JSON(http.StatusOK, answer)
 }
 
+// withFolderList puts the folder list into an answer, and, for a list short
+// of folders the mail server would not list, MailboxesPartial. The browser
+// then keeps the places in the folder order of the folders it does not hold,
+// rather than take them for deleted or renamed.
+func withFolderList(answer map[string]interface{}, mailboxes []MailboxInfo) {
+	answer["Mailboxes"] = mailboxes
+	if partialList(mailboxes) {
+		answer["MailboxesPartial"] = true
+	}
+}
+
 // folderListVersion names a folder list by what it holds, counts and all, so
-// that two answers with the same version carry the same list.
+// that two answers with the same version carry the same list. A partial list
+// is named apart from the same list whole, so that the browser, which holds
+// MailboxesPartial with the list, holds the word the list has now.
 func folderListVersion(mailboxes []MailboxInfo) string {
 	// Active belongs to this request, not the shared folder data. Its
 	// decoration must not change the version across listings and /mailboxes.
@@ -1699,6 +1712,9 @@ func folderListVersion(mailboxes []MailboxInfo) string {
 	data, err := json.Marshal(canonical)
 	if err != nil {
 		return ""
+	}
+	if partialList(mailboxes) {
+		data = append(data, " partial"...)
 	}
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:8])
@@ -1736,7 +1752,9 @@ func handleListMailboxes(ctx *alps.Context) error {
 
 	// Keyed as `GET /mailboxes/{mbox}` keys it, so the one consumer on the
 	// frontend reads either answer the same way.
-	return ctx.JSON(http.StatusOK, map[string]interface{}{"Mailboxes": mailboxes, "MailboxesVersion": folderListVersion(mailboxes)})
+	answer := map[string]interface{}{"MailboxesVersion": folderListVersion(mailboxes)}
+	withFolderList(answer, mailboxes)
+	return ctx.JSON(http.StatusOK, answer)
 }
 
 func handleNewMailbox(ctx *alps.Context) error {

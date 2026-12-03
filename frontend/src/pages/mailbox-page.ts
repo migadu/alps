@@ -349,6 +349,8 @@ export class MailboxPage extends LitElement {
     `];
 
   @state() private mailboxes: any[] = [];
+  /** Whether `mailboxes` is short of folders the server would not list (`MailboxesPartial`). */
+  @state() private mailboxesPartial = false;
   @state() private messages: any[] = [];
   @state() private currentMailbox = FOLDER_INBOX;
   @state() private loadingMessages = true;
@@ -1021,8 +1023,9 @@ export class MailboxPage extends LitElement {
    * whose flags this answer could speak for.
    */
   private handleLabelsSuccess = (e: Event) => {
-    const { mailboxes } = (e as CustomEvent).detail;
+    const { mailboxes, partial } = (e as CustomEvent).detail;
     this.mailboxes = mailboxes;
+    this.mailboxesPartial = !!partial;
   };
 
   private handleSyncStart = (e: Event) => {
@@ -1166,6 +1169,7 @@ export class MailboxPage extends LitElement {
     }
 
     this.takeMailboxes(data.Mailboxes, background, announce);
+    if (data.Mailboxes) this.mailboxesPartial = !!data.MailboxesPartial;
 
     if (background && this.currentPage > 0) {
       if (data.Total !== undefined && data.Total !== this.totalMessages) {
@@ -2677,6 +2681,7 @@ export class MailboxPage extends LitElement {
         >
           <alps-folder-list
             .mailboxes=${this.mailboxes}
+            .listingPartial=${this.mailboxesPartial}
             .currentMailbox=${this.currentMailbox}
             .expandedFolders=${this.expandedFolders}
             .layoutMode=${effectiveLayoutMode}
