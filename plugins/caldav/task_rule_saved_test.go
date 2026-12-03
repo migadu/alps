@@ -9,14 +9,16 @@ import (
 
 // Ticking off a repeating task with a count saves its rule in the form ALPS
 // reads it, with the count lowered by the dates it moves past: each list value
-// once and only the BYSETPOS positions one period can reach. The task's dates
-// are the same. A task without a count keeps its rule as written.
+// once, only the BYSETPOS positions one period can reach and only the weekday
+// ordinals a month holds. The task's dates are the same. A task without a
+// count keeps its rule as written.
 func TestTickingOffACountedTaskSavesItsRuleAsRead(t *testing.T) {
 	const read = "FREQ=MONTHLY;COUNT=4;BYSETPOS=2;BYDAY=MO"
 	for _, test := range []struct{ rule, saved string }{
 		{"FREQ=MONTHLY;COUNT=5;BYDAY=MO;BYSETPOS=2", read},
 		{"FREQ=MONTHLY;COUNT=5;BYDAY=MO;BYSETPOS=2,6,-6", read},
 		{"FREQ=MONTHLY;COUNT=5;BYDAY=MO,MO;BYSETPOS=2,2", read},
+		{"FREQ=MONTHLY;COUNT=5;BYDAY=2MO,-6MO", "FREQ=MONTHLY;COUNT=4;BYDAY=+2MO"},
 		{"FREQ=MONTHLY;BYDAY=MO;BYSETPOS=2,6,-6", "FREQ=MONTHLY;BYDAY=MO;BYSETPOS=2,6,-6"},
 	} {
 		// The second Monday of January 2026, ticked off the day after.

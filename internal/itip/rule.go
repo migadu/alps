@@ -15,6 +15,13 @@ const (
 	latestEasterOffset   = 250
 )
 
+// A weekday comes round at most five times in a month, and 53 times in a
+// year, the most the library takes.
+const (
+	maxMonthOrdinal = 5
+	maxYearOrdinal  = 53
+)
+
 // ErrRuleReachesNoDate is a repeat rule that gives no date from its start.
 // It is not a fault of the calendar object: its series has its start and any
 // extra dates, and a task with it has no next date.
@@ -27,7 +34,10 @@ var ErrRuleReachesNoDate = errors.New("the repeat rule reaches no date")
 // range when the rule is built, except Easter offsets, which this refuses.
 // It keeps only the BYSETPOS positions a period of the rule can reach, which
 // give the same dates, so a period costs the same however many positions
-// the rule names. Every RRULE is read through here.
+// the rule names. Where a rule counts a weekday's ordinal within a month, it
+// keeps only the ordinals a month holds, and a rule whose BYDAY names none of
+// them, and only ordinals in the library's range, is ErrRuleReachesNoDate.
+// Every RRULE is read through here.
 //
 // Given a start, it sets DTSTART, and a rule that repeats within a day is
 // ErrRuleReachesNoDate when its times can never come round from there. A
@@ -48,6 +58,26 @@ func RecurrenceRule(value string, start time.Time) (*rrule.ROption, error) {
 	for _, offset := range options.Byeaster {
 		if offset < earliestEasterOffset || offset > latestEasterOffset {
 			return nil, errors.New("byeaster must be between -80 and 250")
+		}
+	}
+	// A monthly rule, and a yearly one with BYMONTH, count a weekday's
+	// ordinal within a month. One past what a month holds, within the range
+	// the library takes, names no day, and the library is not asked for it.
+	// One out of that range is refused as the library refuses it, and so is
+	// any other value out of range in a rule left with no ordinal.
+	if options.Freq == rrule.MONTHLY || options.Freq == rrule.YEARLY && len(options.Bymonth) != 0 {
+		written := *options
+		options.Byweekday = slices.DeleteFunc(slices.Clone(options.Byweekday), func(day rrule.Weekday) bool {
+			n := max(day.N(), -day.N())
+			return maxMonthOrdinal < n && n <= maxYearOrdinal
+		})
+		if len(written.Byweekday) != 0 && len(options.Byweekday) == 0 {
+			written.Byweekday = nil
+			written.Dtstart = time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
+			if _, err := NewRule(written); err != nil {
+				return nil, err
+			}
+			return nil, ErrRuleReachesNoDate
 		}
 	}
 	options.Bysetpos = positionsInReach(*options)
