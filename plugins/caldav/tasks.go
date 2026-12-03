@@ -482,7 +482,7 @@ func rollForward(todo *ical.Component) (bool, error) {
 	} else if err != nil {
 		return false, alps.NewHTTPError(http.StatusUnprocessableEntity, "the task's repeat rule could not be read")
 	}
-	rule, err := rrule.NewRRule(*option)
+	rule, err := itip.NewRule(*option)
 	if err != nil {
 		return false, alps.NewHTTPError(http.StatusUnprocessableEntity, "the task's repeat rule could not be read")
 	}

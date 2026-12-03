@@ -18,6 +18,7 @@ import (
 
 	"github.com/emersion/go-message"
 	"github.com/emersion/go-message/textproto"
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
 	"github.com/migadu/go-imap/imapclient"
@@ -148,6 +149,15 @@ func (p *IMAPProvider) Close() error {
 	return nil
 }
 
+// Disconnect closes the connection at once, without LOGOUT: see
+// provider.Disconnecter.
+func (p *IMAPProvider) Disconnect() error {
+	if p.client != nil {
+		return p.client.Close()
+	}
+	return nil
+}
+
 // ConnectionLost reports whether the client's connection has ended: the mail
 // server dropped it, said BYE, or it was logged out. The client enters the
 // logout state before it fails the commands still out, so an operation that
@@ -229,7 +239,7 @@ func (p *IMAPProvider) noteListReturnRefused() {
 func (p *IMAPProvider) listMailboxes(pattern string, options *imap.ListOptions) ([]provider.Mailbox, error) {
 	var mailboxes []provider.Mailbox
 	list := p.client.List("", pattern, options)
-	var subscribed <-chan map[string]bool
+	var subscribed <-chan subscriptionsRead
 	if options == nil {
 		// Sent before the LIST is answered, so that its answer costs no wait
 		// of its own.
@@ -273,12 +283,14 @@ func (p *IMAPProvider) listMailboxes(pattern string, options *imap.ListOptions) 
 	}
 	if err := list.Close(); err != nil {
 		if subscribed != nil {
-			<-subscribed
+			safego.Raise((<-subscribed).err)
 		}
 		return nil, err
 	}
 	if subscribed != nil {
-		p.markSubscriptions(mailboxes, <-subscribed)
+		read := <-subscribed
+		safego.Raise(read.err)
+		p.markSubscriptions(mailboxes, read.subscribed)
 	}
 
 	sortMailboxes(mailboxes)
@@ -1293,6 +1305,11 @@ func (p *IMAPProvider) threadedPage(mailbox string, criteria *imap.SearchCriteri
 			RFC822Size: true,
 		})
 		go func() {
+			defer func() {
+				if v := recover(); v != nil {
+					members <- fetched{err: safego.Recovered("FETCH of the conversations' other messages", v)}
+				}
+			}()
 			msgs, err := memberCmd.Collect()
 			members <- fetched{msgs, err}
 		}()
@@ -1301,6 +1318,7 @@ func (p *IMAPProvider) threadedPage(mailbox string, criteria *imap.SearchCriteri
 	}
 	imapMsgs, err := repCmd.Collect()
 	memberMsgs := <-members
+	safego.Raise(memberMsgs.err)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to fetch representative messages: %w", err)
 	}

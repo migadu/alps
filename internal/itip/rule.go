@@ -58,7 +58,7 @@ func RecurrenceRule(value string, start time.Time) (*rrule.ROption, error) {
 	if options.Freq > rrule.DAILY {
 		// A value out of its range is refused as the library refuses it,
 		// rather than taken for a time that never comes.
-		if _, err := rrule.NewRRule(*options); err != nil {
+		if _, err := NewRule(*options); err != nil {
 			return nil, err
 		}
 		if !timesComeRound(*options) {

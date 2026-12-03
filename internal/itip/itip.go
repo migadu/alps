@@ -1392,13 +1392,16 @@ func zoneOffset(tz *ical.Component, at time.Time, instant bool) (time.Duration, 
 // the zero time.
 func lastOnset(opt rrule.ROption, through time.Time) time.Time {
 	before := func(opt rrule.ROption) time.Time {
-		r, err := rrule.NewRRule(opt)
+		r, err := NewRule(opt)
 		if err != nil {
 			return time.Time{}
 		}
 		return r.Before(through, true)
 	}
 	if opt.Freq != rrule.YEARLY {
+		if opt.Freq <= rrule.DAILY {
+			return frequentOnset(opt, through)
+		}
 		return before(opt)
 	}
 	// The library otherwise stops an unbounded rule about 290 years after

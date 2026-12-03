@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/migadu/alps/internal/safego"
 )
 
 // DefaultCertSyncInterval is used when no positive interval is configured.
@@ -42,8 +44,8 @@ func (w *CertSyncWorker) Start() {
 	go func() {
 		defer close(w.doneCh)
 		defer func() {
-			if r := recover(); r != nil {
-				w.logger.Error("panic in certificate sync worker", "panic", r)
+			if v := recover(); v != nil {
+				safego.Log(w.logger)(safego.Recovered("the certificate sync worker", v))
 			}
 		}()
 
@@ -84,8 +86,8 @@ func (w *CertSyncWorker) Start() {
 // Same fix as cache.go (1701e4e) and the cert warmer beside it.
 func (w *CertSyncWorker) runSyncSafely() {
 	defer func() {
-		if r := recover(); r != nil {
-			w.logger.Error("panic in certificate sync - continuing", "panic", r)
+		if v := recover(); v != nil {
+			safego.Log(w.logger)(safego.Recovered("a certificate sync", v))
 		}
 	}()
 	w.runSync()

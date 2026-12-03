@@ -3,6 +3,8 @@ package alps
 import (
 	"sync"
 	"time"
+
+	"github.com/migadu/alps/internal/safego"
 )
 
 // JobFunc is a function that performs a background task.
@@ -44,6 +46,13 @@ func (s *Scheduler) Clear() {
 func (s *Scheduler) Start(logger Logger) {
 	ticker := time.NewTicker(s.interval)
 	go func() {
+		// Each job recovers on its own, below; this is for the loop itself,
+		// which would otherwise take the process with it.
+		defer func() {
+			if v := recover(); v != nil {
+				logPanic(logger, safego.Recovered("the scheduler loop", v))
+			}
+		}()
 		for {
 			select {
 			case <-ticker.C:
@@ -58,8 +67,8 @@ func (s *Scheduler) Start(logger Logger) {
 				for name, job := range jobs {
 					func() {
 						defer func() {
-							if r := recover(); r != nil {
-								logger.Errorf("Scheduler job '%s' panicked: %v", name, r)
+							if v := recover(); v != nil {
+								logPanic(logger, safego.Recovered("the scheduled job "+name, v))
 							}
 						}()
 						logger.Debugf("Scheduler running job: %s", name)

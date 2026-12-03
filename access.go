@@ -123,22 +123,25 @@ func (s *Server) serveLogged(h http.Handler, w http.ResponseWriter, req *http.Re
 	start := time.Now()
 	record := &accessRecord{}
 	aw := &accessWriter{ResponseWriter: w}
+	// Deferred, so that an answer a panic cut off is logged too, with what
+	// was sent of it.
+	defer func() {
+		status := aw.status
+		if status == 0 {
+			status = http.StatusOK
+		}
+		args := []any{
+			"method", req.Method,
+			"path", req.URL.Path,
+			"status", status,
+			"bytes", aw.bytes,
+			"duration_ms", float64(time.Since(start).Microseconds()) / 1000,
+			"ip", getClientIP(req, s.Options.TrustedProxies),
+		}
+		if record.user != "" {
+			args = append(args, "user", record.user, "session", record.session)
+		}
+		s.Logger().Slog().Info("request", args...)
+	}()
 	h.ServeHTTP(aw, req.WithContext(context.WithValue(req.Context(), accessRecordKey{}, record)))
-
-	status := aw.status
-	if status == 0 {
-		status = http.StatusOK
-	}
-	args := []any{
-		"method", req.Method,
-		"path", req.URL.Path,
-		"status", status,
-		"bytes", aw.bytes,
-		"duration_ms", float64(time.Since(start).Microseconds()) / 1000,
-		"ip", getClientIP(req, s.Options.TrustedProxies),
-	}
-	if record.user != "" {
-		args = append(args, "user", record.user, "session", record.session)
-	}
-	s.Logger().Slog().Info("request", args...)
 }

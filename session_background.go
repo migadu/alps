@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
 )
@@ -178,7 +179,7 @@ func (s *Session) doBackgroundMail(ctx context.Context, f func(provider.MailProv
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
-				done <- fmt.Errorf("panic in background IMAP operation: %v", r)
+				done <- safego.Recovered("background IMAP operation", r)
 			}
 		}()
 		done <- f(p)
@@ -194,6 +195,15 @@ func (s *Session) doBackgroundMail(ctx context.Context, f func(provider.MailProv
 	case err = <-done:
 	}
 
+	if pe := panicOf(err); pe != nil {
+		// Logged and closed, as the session's own connection is after a
+		// panic, and not run again (see dropAfterPanic). The next background
+		// operation opens another connection.
+		s.manager.logPanic(pe)
+		s.dropBackground()
+		closeAfterPanic(p)
+		return true, err
+	}
 	if connectionLost(p, err) {
 		// Gone, as a connection the server has timed out is. The next
 		// background operation opens another.
@@ -290,6 +300,11 @@ func (s *Session) doneWithBackground() {
 	}
 	var idle *time.Timer
 	idle = time.AfterFunc(s.manager.backgroundIdle, func() {
+		defer func() {
+			if v := recover(); v != nil {
+				s.manager.logPanic(safego.Recovered("the idle close of a background connection", v))
+			}
+		}()
 		// Holding jobs, so that no other is opened while this one closes.
 		bg.jobs.Lock()
 		defer bg.jobs.Unlock()
@@ -468,8 +483,19 @@ func (s *Session) giveUpConnection(p provider.MailProvider, done <-chan error) {
 	// closed, as the one of any background operation running now is.
 	s.push.interrupt()
 	go func() {
-		<-done
+		// Counted out however Close ends, or the session would never use a
+		// background connection again.
+		defer s.givenUp.Add(-1)
+		defer func() {
+			if v := recover(); v != nil {
+				s.manager.logPanic(safego.Recovered("the close of a connection given up on", v))
+			}
+		}()
+		if pe := panicOf(<-done); pe != nil {
+			s.manager.logPanic(pe)
+			closeAfterPanic(p)
+			return
+		}
 		p.Close()
-		s.givenUp.Add(-1)
 	}()
 }

@@ -90,6 +90,8 @@ The results are a flat list instead when threading is off, when the server has n
 
 Results follow the list's sort order, newest first by default. A flat list is ordered by message date when the server supports `SORT`, and by arrival (UID) order when it does not.
 
+While searching a folder, click its name in the sidebar to clear the search and deselect any checked messages.
+
 ## When the Mail Server Limits Searches
 
 Each search is an IMAP command sent to the mail server. ALPS never answers a search from its listing cache, since only listings without a query are cached, so running a search again reflects what the server can find now. The page may show the rows it last had for the same search at once, and replaces them with the server's answer when that arrives.

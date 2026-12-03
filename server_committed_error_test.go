@@ -85,27 +85,81 @@ func TestErrorBeforeResponseIsAnswered(t *testing.T) {
 }
 
 func TestFlushedResponseKeepsItsBody(t *testing.T) {
-	for _, mode := range []string{"returned error", "panic"} {
-		t.Run(mode, func(t *testing.T) {
-			router := NewRouter(&Server{logger: &NilLogger{}})
-			router.GET("/stream", func(ctx *Context) error {
-				ctx.Response.Header().Set("Content-Type", "text/event-stream")
-				if err := http.NewResponseController(ctx.Response).Flush(); err != nil {
-					return err
-				}
-				if mode == "panic" {
-					panic("stream failed")
-				}
-				return errors.New("stream failed")
-			})
+	router := NewRouter(&Server{logger: &NilLogger{}})
+	router.GET("/stream", func(ctx *Context) error {
+		ctx.Response.Header().Set("Content-Type", "text/event-stream")
+		if err := http.NewResponseController(ctx.Response).Flush(); err != nil {
+			return err
+		}
+		return errors.New("stream failed")
+	})
 
-			w := httptest.NewRecorder()
-			router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/stream", nil))
-			assert.True(t, w.Flushed)
-			assert.Equal(t, http.StatusOK, w.Code)
-			assert.Empty(t, w.Body.String())
-		})
-	}
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/stream", nil))
+	assert.True(t, w.Flushed)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Empty(t, w.Body.String())
+}
+
+// A route that panics once its answer has begun has the answer cut off, so
+// that the client sees it end short rather than complete: a download is not
+// saved as if it were whole. Nothing is written after the bytes sent, and the
+// panic is logged.
+func TestPanicAfterResponseBeganCutsTheResponseOff(t *testing.T) {
+	var buf logBuffer
+	router := NewRouter(&Server{logger: newBufferLogger(&buf)})
+	router.GET("/download", func(ctx *Context) error {
+		ctx.Response.Header().Set("Content-Type", "application/octet-stream")
+		if _, err := ctx.Response.Write([]byte("first half")); err != nil {
+			return err
+		}
+		if err := http.NewResponseController(ctx.Response).Flush(); err != nil {
+			return err
+		}
+		panic("decoder fell over")
+	})
+	srv := httptest.NewServer(router)
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/download")
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, "first half", string(body))
+	assert.ErrorIs(t, err, io.ErrUnexpectedEOF, "the client is not told the answer ended short")
+	assert.Contains(t, buf.String(), "decoder fell over", "the panic is logged")
+}
+
+// An answer cut off by a panic is still in the access log, with what was sent.
+func TestPanicAfterResponseBeganIsInTheAccessLog(t *testing.T) {
+	var buf logBuffer
+	log := newBufferLogger(&buf)
+	server := &Server{logger: log, Options: &Options{AccessLog: true}}
+	router := NewRouter(server)
+	router.GET("/download", func(ctx *Context) error {
+		ctx.Response.WriteHeader(http.StatusOK)
+		if _, err := ctx.Response.Write([]byte("first half")); err != nil {
+			return err
+		}
+		if err := http.NewResponseController(ctx.Response).Flush(); err != nil {
+			return err
+		}
+		panic("decoder fell over")
+	})
+	srv := httptest.NewServer(router)
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/download")
+	require.NoError(t, err)
+	_, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+
+	assert.Eventually(t, func() bool {
+		return strings.Contains(buf.String(), `"msg":"request"`)
+	}, 2*time.Second, 5*time.Millisecond, "the request is not in the access log:\n%s", buf.String())
+	assert.Contains(t, buf.String(), `"path":"/download"`)
+	assert.Contains(t, buf.String(), `"bytes":10`)
 }
 
 // Hides the recorder's Flush method, as an unsupported writer would.

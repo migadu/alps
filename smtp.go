@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-smtp"
 )
@@ -92,7 +93,17 @@ func (s *Server) dialSMTPWithTimeout(username string, timeout time.Duration) (*s
 		expired := make(chan struct{})
 		var timer *time.Timer
 		if timeout > 0 {
-			timer = time.AfterFunc(timeout, func() { conn.Close(); close(expired) })
+			timer = time.AfterFunc(timeout, func() {
+				// Closed however Close ends, or the dial would wait for it
+				// forever.
+				defer close(expired)
+				defer func() {
+					if v := recover(); v != nil {
+						logPanic(s.logger, safego.Recovered("the SMTP setup timeout", v))
+					}
+				}()
+				conn.Close()
+			})
 		}
 		c, err = smtp.NewClientStartTLS(conn, smtpTLSConfig(serverName, clientTLS))
 		if timer != nil && !timer.Stop() {

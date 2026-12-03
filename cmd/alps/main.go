@@ -20,6 +20,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/migadu/alps"
 	"github.com/migadu/alps/cluster"
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/tlsmanager"
 	_ "golang.org/x/text/encoding/japanese"
 	_ "golang.org/x/text/encoding/korean"
@@ -240,6 +241,11 @@ func run() int {
 			}
 			acmeHTTPServer = newACMEHTTPServer(acmeHTTPAddr, tlsMgr.HTTPHandler(), &options, logger)
 			go func() {
+				defer func() {
+					if v := recover(); v != nil {
+						safego.Log(logger.Slog())(safego.Recovered("the ACME HTTP-01 challenge handler", v))
+					}
+				}()
 				logger.Infof("Starting ACME HTTP-01 challenge handler on %s", acmeHTTPAddr)
 				if err := acmeHTTPServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 					logger.Errorf("ACME HTTP-01 handler error: %v", err)
@@ -280,10 +286,19 @@ func run() int {
 	}
 	// An event stream lasts until the page goes, and the shutdown below
 	// would wait out its deadline for them.
-	httpServer.RegisterOnShutdown(s.EndEventStreams)
+	httpServer.RegisterOnShutdown(safego.Func("ending the event streams", safego.Log(logger.Slog()), s.EndEventStreams))
 
 	listenerErrors := make(chan error, 1)
 	go func() {
+		// A panic here is the listener's failure: the server shuts down as
+		// for any other, rather than the process ending on the spot.
+		defer func() {
+			if v := recover(); v != nil {
+				p := safego.Recovered("the HTTP listener", v)
+				safego.Log(logger.Slog())(p)
+				listenerErrors <- p
+			}
+		}()
 		logger.Infof("Starting server on %s", config.Server.Addr)
 		var err error
 		if tlsMgr != nil && tlsMgr.IsEnabled() {
@@ -316,6 +331,10 @@ func run() int {
 		time.Now().Add(30*time.Second))
 	if err := shutdownHTTPServers(ctx, httpServer, acmeHTTPServer); err != nil {
 		logger.Errorf("HTTP server shutdown: %v", err)
+		var p *safego.PanicError
+		if errors.As(err, &p) {
+			safego.Log(logger.Slog())(p)
+		}
 	}
 	cancel()
 
@@ -331,18 +350,17 @@ func watchSIGHUP(logger alps.Logger) func() {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		defer func() {
+			if v := recover(); v != nil {
+				safego.Log(logger.Slog())(safego.Recovered("the SIGHUP watch", v))
+			}
+		}()
 		for {
 			select {
 			case <-stop:
 				return
 			case <-sigs:
-				if reopened, err := logger.Reopen(); err != nil {
-					logger.Errorf("SIGHUP: %v", err)
-				} else if reopened {
-					logger.Info("SIGHUP: log file reopened")
-				} else {
-					logger.Info("SIGHUP: no log file to reopen")
-				}
+				reopenLog(logger)
 			}
 		}
 	}()
@@ -350,6 +368,23 @@ func watchSIGHUP(logger alps.Logger) func() {
 		signal.Stop(sigs)
 		close(stop)
 		<-done
+	}
+}
+
+// reopenLog reopens the log file for SIGHUP. A panic doing so is logged, and
+// the next SIGHUP tries again.
+func reopenLog(logger alps.Logger) {
+	defer func() {
+		if v := recover(); v != nil {
+			safego.Log(logger.Slog())(safego.Recovered("reopening the log file", v))
+		}
+	}()
+	if reopened, err := logger.Reopen(); err != nil {
+		logger.Errorf("SIGHUP: %v", err)
+	} else if reopened {
+		logger.Info("SIGHUP: log file reopened")
+	} else {
+		logger.Info("SIGHUP: no log file to reopen")
 	}
 }
 
@@ -459,6 +494,11 @@ func shutdownHTTPServers(ctx context.Context, servers ...*http.Server) error {
 		wg.Add(1)
 		go func(i int, server *http.Server) {
 			defer wg.Done()
+			defer func() {
+				if v := recover(); v != nil {
+					errs[i] = safego.Recovered("the HTTP server shutdown", v)
+				}
+			}()
 			if err := server.Shutdown(ctx); err != nil {
 				errs[i] = err
 				server.Close()
