@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -486,30 +487,44 @@ func rollForward(todo *ical.Component) (bool, error) {
 	if err != nil {
 		return false, alps.NewHTTPError(http.StatusUnprocessableEntity, "the task's repeat rule could not be read")
 	}
-	set := rrule.Set{}
-	set.RRule(rule)
-	set.DTStart(start)
+	var excluded []time.Time
 	for _, exdate := range todo.Props[ical.PropExceptionDates] {
 		for _, value := range strings.Split(exdate.Value, ",") {
 			single := exdate
 			single.Value = value
 			if t, _, err := propTime(&single); err == nil {
-				set.ExDate(t)
+				excluded = append(excluded, t)
 			}
 		}
 	}
-	next := set.After(start, false)
+	var next time.Time
+	passed := 0
+	if option.Freq > rrule.DAILY {
+		var ok bool
+		if next, passed, ok = nextTimeByDay(*option, excluded); !ok {
+			return false, alps.NewHTTPError(http.StatusUnprocessableEntity, "the task's repeat rule could not be read")
+		}
+	} else {
+		set := rrule.Set{}
+		set.RRule(rule)
+		set.DTStart(start)
+		for _, t := range excluded {
+			set.ExDate(t)
+		}
+		next = set.After(start, false)
+		if !next.IsZero() && option.Count > 0 {
+			for _, t := range rule.Between(start, next, true) {
+				if t.Before(next) {
+					passed++
+				}
+			}
+		}
+	}
 	if next.IsZero() {
 		return false, nil
 	}
 
 	if option.Count > 0 {
-		passed := 0
-		for _, t := range rule.Between(start, next, true) {
-			if t.Before(next) {
-				passed++
-			}
-		}
 		if option.Count-passed <= 0 {
 			return false, nil
 		}
@@ -525,6 +540,40 @@ func rollForward(todo *ical.Component) (bool, error) {
 	}
 	moveTime(todo.Props.Get(ical.PropDateTimeStart), next)
 	return true, nil
+}
+
+// nextTimeByDay finds the next date of a task's rule that repeats within a
+// day: the first after DTSTART that is not excluded, and how many of the
+// rule's dates come before it. It reads the rule a day at a time on the wall
+// clock of DTSTART's zone, and gives each date in that zone. It gives false
+// when reading up to that date would cost more than maxRuleWork.
+func nextTimeByDay(options rrule.ROption, excluded []time.Time) (next time.Time, passed int, ok bool) {
+	start, zone := options.Dtstart, options.Dtstart.Location()
+	wall := func(t time.Time) time.Time {
+		return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.UTC)
+	}
+	options.Dtstart = wall(start)
+	if !options.Until.IsZero() {
+		options.Until = wall(options.Until.In(zone))
+	}
+	walk, err := walkByDay(options, options.Dtstart)
+	if err != nil {
+		return time.Time{}, 0, false
+	}
+	for options.Count == 0 || passed < options.Count {
+		at, ok := walk.nextDate()
+		if !ok {
+			return time.Time{}, 0, !walk.over
+		} else if walk.work() > maxRuleWork {
+			return time.Time{}, 0, false
+		}
+		at = time.Date(at.Year(), at.Month(), at.Day(), at.Hour(), at.Minute(), at.Second(), 0, zone)
+		if at.After(start) && !slices.ContainsFunc(excluded, at.Equal) {
+			return at, passed, true
+		}
+		passed++
+	}
+	return time.Time{}, 0, true
 }
 
 // moveTime rewrites a date or date-time property's value in its own form: a
