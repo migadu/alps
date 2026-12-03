@@ -19,7 +19,6 @@ import (
 	"github.com/migadu/alps/internal/itip"
 	"github.com/migadu/go-smtp"
 	"github.com/migadu/go-webdav/caldav"
-	"github.com/teambition/rrule-go"
 )
 
 // Scheduling is inviting people to events and tasks, and answering
@@ -71,22 +70,9 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 			if err != nil || (opt.Until.IsZero() && opt.Count == 0) || (!opt.Until.IsZero() && opt.Until.After(now)) {
 				return false
 			}
-			// A rule with a count is read from its start. One that would
-			// cost more than a listing reads to come up to now is too long
-			// to read: a day at a time when it repeats within a day, as the
-			// listing reads it.
-			if opt.Count > 0 {
-				reach := *opt
-				if reach.Freq > rrule.DAILY {
-					reach.Freq, reach.Interval = rrule.DAILY, 1
-				}
-				if ruleWork(&reach, wallStart, now.Add(-length)) > maxRuleWork {
-					return false
-				}
-			}
 			// An occurrence that starts after now-length ends after now.
-			// The listing reads the rule up to the first, and gives an
-			// error for a rule longer than it reads.
+			// The listing reads the rule up to the first, or to the end of
+			// its count, and gives an error for a rule longer than it reads.
 			later, err := reachesSlot(context.Background(), cal, item, rule.Value, now.Add(-length).Add(time.Nanosecond), lastRecurrenceDate)
 			if err != nil || later {
 				return false

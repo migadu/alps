@@ -52,7 +52,9 @@ func TestEnded(t *testing.T) {
 // time, as the listing reads it, only up to the first that ends after now. A
 // series too long to read within the listing's limits counts as not over, so
 // its guests are still told of a change. A rule without a count is read from
-// near now, as the listing reads it. Allocated bytes measure that.
+// near now, as the listing reads it. Allocated bytes measure that: the
+// listing reads at most a million days of a rule's periods, about four years
+// of the rule with every position, at about 6 MB a year.
 func TestEndedReadsALongSeriesInBoundedMemory(t *testing.T) {
 	positions := make([]string, 0, 2*366)
 	for n := 1; n <= 366; n++ {
@@ -80,7 +82,7 @@ func TestEndedReadsALongSeriesInBoundedMemory(t *testing.T) {
 		cal := parseICS(t, calendarWith(eventWith("DTSTART:"+c.start+"\nDTEND:"+start.Add(time.Second).Format("20060102T150405Z")+
 			"\nRRULE:"+c.rule+"\n")))
 		var over bool
-		if bytes := allocatedBytes(func() { over = ended(cal, testNow) }); over != c.want || bytes > 8<<20 {
+		if bytes := allocatedBytes(func() { over = ended(cal, testNow) }); over != c.want || bytes > 32<<20 {
 			t.Errorf("%s: ended %v, want %v, allocating %d bytes", name, over, c.want, bytes)
 		}
 	}
