@@ -29,7 +29,20 @@ import { motionStyles } from '../utils/motion';
 const MAX_FOLDER_ORDER = 500;
 /** As `maxMailboxOrderBytes` there: UTF-8 bytes, all names together. */
 const MAX_FOLDER_ORDER_BYTES = 20 * 1024;
+/** As `maxStoredMailboxOrderBytes` there: the order as Go's json.Marshal writes it. */
+const MAX_STORED_FOLDER_ORDER_BYTES = MAX_FOLDER_ORDER_BYTES + 3 * MAX_FOLDER_ORDER + 1;
 const nameEncoder = new TextEncoder();
+
+/**
+ * The bytes Go's json.Marshal writes for a name, quotes included. It escapes
+ * what JSON.stringify does, and also `<`, `>` and `&` as \u003c and the like,
+ * and U+2028 and U+2029, which JSON.stringify writes as they are.
+ */
+function storedNameBytes(name: string): number {
+  return nameEncoder.encode(JSON.stringify(name)).length
+    + 5 * (name.match(/[<>&]/g)?.length ?? 0)
+    + 3 * (name.match(/[\u2028\u2029]/g)?.length ?? 0);
+}
 
 /**
  * The folder order after a reorder of one level's folders, `siblings`, given
@@ -42,7 +55,8 @@ const nameEncoder = new TextEncoder();
  * so a name the folder list does not hold is dropped. Unless the list is
  * `partial`: the server would not list some of other people's folders this
  * time, and the name may be one of theirs. It then keeps its place, as far as
- * the caps leave room after the folders listed.
+ * the caps, the one on the stored JSON among them, leave room after the
+ * folders listed.
  */
 function folderOrderAfterMove(saved: readonly string[], listed: ReadonlySet<string>, siblings: readonly string[], partial: boolean): string[] {
   const moved = new Set(siblings);
@@ -52,12 +66,16 @@ function folderOrderAfterMove(saved: readonly string[], listed: ReadonlySet<stri
   const shown = order.filter(name => listed.has(name));
   let count = shown.length;
   let bytes = shown.reduce((sum, name) => sum + nameEncoder.encode(name).length, 0);
+  // The opening bracket, then each name with the comma or closing bracket after it.
+  let stored = shown.reduce((sum, name) => sum + storedNameBytes(name) + 1, 1);
   return order.filter(name => {
     if (listed.has(name)) return true;
     const size = nameEncoder.encode(name).length;
-    if (count >= MAX_FOLDER_ORDER || bytes + size > MAX_FOLDER_ORDER_BYTES) return false;
+    const storedSize = storedNameBytes(name) + 1;
+    if (count >= MAX_FOLDER_ORDER || bytes + size > MAX_FOLDER_ORDER_BYTES || stored + storedSize > MAX_STORED_FOLDER_ORDER_BYTES) return false;
     count++;
     bytes += size;
+    stored += storedSize;
     return true;
   });
 }
