@@ -22,6 +22,7 @@ import (
 	"github.com/emersion/go-sasl"
 	"github.com/fernet/fernet-go"
 	"github.com/google/uuid"
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-smtp"
 )
@@ -539,6 +540,9 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 	}
 
 	err := s.runMail(ctx, f, "IMAP operation")
+	if s.dropAfterPanic(err) {
+		return err
+	}
 
 	// A failed connection is closed. Replay is allowed only for operations
 	// whose caller permits it.
@@ -576,9 +580,35 @@ func (s *Session) doMail(ctx context.Context, f func(provider.MailProvider) erro
 		s.noteProviderCapabilities(s.provider)
 
 		err = s.runMail(ctx, f, "IMAP operation (retry)")
+		s.dropAfterPanic(err)
 	}
 
 	return err
+}
+
+// dropAfterPanic closes the session's connection when err is a panic under
+// work on it, and reports whether it did. The panic may have left a command
+// of the work half read, whose answers would reach the next work: the next
+// opens another connection. The work is not run again, as what panicked once
+// would panic again. The caller holds providerLocker.
+func (s *Session) dropAfterPanic(err error) bool {
+	if !panicked(err) || s.provider == nil {
+		return false
+	}
+	closeAfterPanic(s.provider)
+	s.provider = nil
+	return true
+}
+
+// closeAfterPanic closes p, a connection a panic left in a state nobody
+// knows: at once where the provider can, as an answer to its LOGOUT may never
+// come (see provider.Disconnecter).
+func closeAfterPanic(p provider.MailProvider) {
+	if d, ok := p.(provider.Disconnecter); ok {
+		d.Disconnect()
+		return
+	}
+	p.Close()
 }
 
 // closeForMailConnectError records the reason when credentials are refused.
@@ -654,7 +684,7 @@ func (s *Session) runMail(ctx context.Context, f func(provider.MailProvider) err
 	go func(p provider.MailProvider) {
 		defer func() {
 			if r := recover(); r != nil {
-				done <- fmt.Errorf("panic in %s: %v", what, r)
+				done <- safego.Recovered(what, r)
 			}
 		}()
 		done <- f(p)

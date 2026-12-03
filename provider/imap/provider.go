@@ -149,6 +149,15 @@ func (p *IMAPProvider) Close() error {
 	return nil
 }
 
+// Disconnect closes the connection at once, without LOGOUT: see
+// provider.Disconnecter.
+func (p *IMAPProvider) Disconnect() error {
+	if p.client != nil {
+		return p.client.Close()
+	}
+	return nil
+}
+
 // ConnectionLost reports whether the client's connection has ended: the mail
 // server dropped it, said BYE, or it was logged out. The client enters the
 // logout state before it fails the commands still out, so an operation that

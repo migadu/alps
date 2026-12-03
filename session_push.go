@@ -618,7 +618,10 @@ func (s *Session) idleFailed(p provider.MailProvider, err error) time.Duration {
 	pause := s.manager.pushRetry << min(w.failures, 6)
 	w.watching = nil
 	w.mu.Unlock()
-	if connectionLost(p, err) || panicked(err) {
+	if panicked(err) {
+		s.dropBackground()
+		closeAfterPanic(p)
+	} else if connectionLost(p, err) {
 		s.dropBackground()
 		p.Close()
 	} else {

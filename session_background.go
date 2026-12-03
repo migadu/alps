@@ -179,7 +179,7 @@ func (s *Session) doBackgroundMail(ctx context.Context, f func(provider.MailProv
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
-				done <- fmt.Errorf("panic in background IMAP operation: %v", r)
+				done <- safego.Recovered("background IMAP operation", r)
 			}
 		}()
 		done <- f(p)
@@ -195,6 +195,14 @@ func (s *Session) doBackgroundMail(ctx context.Context, f func(provider.MailProv
 	case err = <-done:
 	}
 
+	if panicked(err) {
+		// Closed, as the session's own connection is after a panic, and not
+		// run again (see dropAfterPanic). The next background operation
+		// opens another connection.
+		s.dropBackground()
+		closeAfterPanic(p)
+		return true, err
+	}
 	if connectionLost(p, err) {
 		// Gone, as a connection the server has timed out is. The next
 		// background operation opens another.
@@ -482,7 +490,10 @@ func (s *Session) giveUpConnection(p provider.MailProvider, done <-chan error) {
 				s.manager.logPanic(safego.Recovered("the close of a connection given up on", v))
 			}
 		}()
-		<-done
+		if err := <-done; panicked(err) {
+			closeAfterPanic(p)
+			return
+		}
 		p.Close()
 	}()
 }
