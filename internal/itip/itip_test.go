@@ -207,12 +207,17 @@ func TestZoneNamesKeptStayWithinTheirBound(t *testing.T) {
 
 // Outlook and Exchange define their zones from 1601. Reading a time in one is
 // about as much work as in the same zone defined from the year before.
-// Allocations measure that work independently of the machine's speed.
+// Allocations measure that work independently of the machine's speed. The
+// zone rules kept are let go before each reading, so that each works the
+// rules out, as the first reading of a year does.
 func TestTimeReadsAZoneFrom1601WithoutWalkingTheCenturies(t *testing.T) {
 	work := func(text string) float64 {
 		cal := parse(t, text)
 		start := Master(cal).Props.Get(ical.PropDateTimeStart)
 		return testing.AllocsPerRun(10, func() {
+			keptRules.Lock()
+			clear(keptRules.byRule)
+			keptRules.Unlock()
 			if _, _, err := Time(cal, start); err != nil {
 				t.Fatal(err)
 			}
