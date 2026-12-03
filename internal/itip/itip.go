@@ -1392,7 +1392,7 @@ func zoneOffset(tz *ical.Component, at time.Time, instant bool) (time.Duration, 
 // the zero time.
 func lastOnset(opt rrule.ROption, through time.Time) time.Time {
 	before := func(opt rrule.ROption) time.Time {
-		r, err := rrule.NewRRule(opt)
+		r, err := NewRule(opt)
 		if err != nil {
 			return time.Time{}
 		}

@@ -44,7 +44,7 @@ func boundedIterator(options rrule.ROption) (func() (time.Time, bool), error) {
 	} else {
 		options.Until = options.Until.AddDate(years, 0, 0)
 	}
-	recurrence, err := rrule.NewRRule(options)
+	recurrence, err := NewRule(options)
 	if err != nil {
 		return nil, err
 	}
@@ -352,7 +352,7 @@ func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
 	case rrule.DAILY:
 		options.Interval = remainingYears * 366
 	}
-	recurrence, err := rrule.NewRRule(options)
+	recurrence, err := NewRule(options)
 	if err != nil {
 		return false
 	}
@@ -398,7 +398,7 @@ func easterPeriodHasDay(options rrule.ROption, start, day time.Time) bool {
 		}
 		options.Byweekday = weekdays
 	}
-	recurrence, err := rrule.NewRRule(options)
+	recurrence, err := NewRule(options)
 	if err != nil {
 		return false
 	}

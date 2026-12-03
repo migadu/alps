@@ -400,7 +400,7 @@ func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component,
 	} else {
 		options.Until = options.Until.AddDate(years, 0, 0)
 	}
-	rule, err := rrule.NewRRule(*options)
+	rule, err := itip.NewRule(*options)
 	if err != nil {
 		return err
 	}

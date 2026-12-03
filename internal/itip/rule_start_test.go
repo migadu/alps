@@ -1,6 +1,12 @@
 package itip
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -92,5 +98,75 @@ func TestRecurrenceRuleReadsFromYearOne(t *testing.T) {
 				t.Errorf("%s is read from year 0", rule)
 			}
 		}()
+	}
+}
+
+func TestNewRuleStartsInYearOne(t *testing.T) {
+	options, err := RecurrenceRule("FREQ=WEEKLY;COUNT=3", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name  string
+		start time.Time
+		built bool
+	}{
+		{"year 2026", time.Date(2026, time.September, 14, 9, 0, 0, 0, time.UTC), true},
+		{"a second into year 1", time.Date(1, time.January, 1, 0, 0, 1, 0, time.UTC), true},
+		{"the zero time", time.Time{}, false},
+		{"the last day of year 0", time.Date(0, time.December, 31, 9, 0, 0, 0, time.UTC), false},
+		{"year 0 in its zone, year 1 in UTC", time.Date(0, time.December, 31, 23, 30, 0, 0, time.FixedZone("-0100", -3600)), false},
+		{"year -1", time.Date(-1, time.June, 1, 0, 0, 0, 0, time.UTC), false},
+	} {
+		options.Dtstart = test.start
+		rule, err := NewRule(*options)
+		if (err == nil) != test.built || (rule != nil) != test.built {
+			t.Errorf("%s: NewRule = %v, %v; built %v", test.name, rule, err, test.built)
+		}
+	}
+}
+
+// Rules are built through NewRule, so that every rule is read from a start
+// the rule library reads.
+func TestRulesAreBuiltThroughNewRule(t *testing.T) {
+	root := filepath.Join("..", "..")
+	builder := filepath.Join(root, "internal", "itip", "rule_start.go")
+	fset := token.NewFileSet()
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if name := entry.Name(); name == "node_modules" || path != root && strings.HasPrefix(name, ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || path == builder {
+			return nil
+		}
+		file, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			selector, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			name := selector.Sel.Name
+			if pkg, ok := selector.X.(*ast.Ident); ok && pkg.Name == "rrule" &&
+				(name == "NewRRule" || strings.HasPrefix(name, "Str") && strings.Contains(name, "RRule")) {
+				t.Errorf("%s: rrule.%s builds a rule past NewRule", fset.Position(selector.Pos()), name)
+			}
+			if name == "RecurrenceSet" {
+				t.Errorf("%s: go-ical's RecurrenceSet builds a rule past NewRule", fset.Position(selector.Pos()))
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
