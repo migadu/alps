@@ -229,6 +229,9 @@ func inboxItemFor(inv *invitation, messageUID string) (invitationInboxItem, bool
 	}
 	switch inv.state {
 	case invAnswer:
+		if !inv.canAnswer() {
+			return row, false
+		}
 		// A reply recorded in the actual copy settles a matching request.
 		if inv.copyItem != nil {
 			if attendee := itip.Attendee(inv.copyItem, inv.me); attendee != nil && itip.PartyOf(attendee).Status != itip.NeedsAction {

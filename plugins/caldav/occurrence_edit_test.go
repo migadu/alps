@@ -451,6 +451,45 @@ func TestADelayedRangeUpdateKeepsNewerOccurrences(t *testing.T) {
 	}
 }
 
+func TestInvitationInboxOmitsUnanswerableRangeRequest(t *testing.T) {
+	previousClock := clock
+	clock = func() time.Time { return time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { clock = previousClock })
+
+	const header = "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"
+	const date = ";VALUE=DATE:20260923"
+	const rangeDate = ";RANGE=THISANDFUTURE;VALUE=DATE:20260923"
+	const originalDates = "DTSTART;VALUE=DATE:20260923\nDTEND;VALUE=DATE:20260924"
+	const earlierDates = "DTSTART;VALUE=DATE:20260916\nDTEND;VALUE=DATE:20260917"
+	series := strings.NewReplacer("RECURRENCE-ID"+date+"\n", "", originalDates, earlierDates+"\nRRULE:FREQ=WEEKLY;COUNT=3").
+		Replace(offsiteDay(1, date, "Offsite", itip.NeedsAction))
+
+	h := newHarness(t)
+	h.dav.returnWholeObjects = true
+	path := testCalendar + "offsite.ics"
+	stored := series + offsiteDay(1, date, "Single change", itip.Tentative)
+	h.dav.save(path, parseICS(t, header+stored+"END:VCALENDAR\n"))
+
+	uid := h.deliver("grace@example.org", "Same-revision range request", header+"METHOD:REQUEST\n"+
+		offsiteDay(1, rangeDate, "Offsite range", itip.NeedsAction)+"END:VCALENDAR\n")
+	if view := h.invitation(uid); view.State != invAnswer || view.Me != "" {
+		t.Fatalf("same-revision range request view = %+v, want state %q with empty Me", view, invAnswer)
+	}
+	h.expect(h.do(http.MethodPost, "/calendar/invitation/respond", invitationRequest{Mailbox: "INBOX", UID: uid, Status: "accepted"}), http.StatusConflict)
+	if page := readInvitationInbox(t, h); len(page.Items) != 0 {
+		t.Fatalf("invitation inbox listed unanswerable range request: %+v", page.Items)
+	}
+
+	// A newer range update replacing the same single override can be installed
+	// and answered, so the inbox still lists it.
+	newerUID := h.deliver("grace@example.org", "Newer range update", header+"METHOD:REQUEST\n"+
+		offsiteDay(2, rangeDate, "Offsite range updated", itip.NeedsAction)+"END:VCALENDAR\n")
+	page := readInvitationInbox(t, h)
+	if len(page.Items) != 1 || page.Items[0].MessageUID != newerUID || !page.Items[0].CanRespond {
+		t.Fatalf("invitation inbox = %+v, want newer range update %q with CanRespond=true", page.Items, newerUID)
+	}
+}
+
 func TestEventLinkOrganizerMeetingOccurrenceCanEdit(t *testing.T) {
 	h := newHarness(t)
 	h.dav.returnWholeObjects = true

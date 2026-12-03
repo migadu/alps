@@ -258,3 +258,91 @@ func TestOccurrenceDayKeepsLongRuleIntervals(t *testing.T) {
 		})
 	}
 }
+
+func TestOccurrenceDayBoundsEmptyDailyAndCountedRules(t *testing.T) {
+	read := func(start, rule string) float64 {
+		cal := allDayRuleSeries(t, start, rule)
+		master := Master(cal)
+		rid := ical.NewProp(ical.PropRecurrenceID)
+		rid.Value = "20260922T110000Z"
+		return testing.AllocsPerRun(1, func() {
+			if _, err := OccurrenceDay(cal, rid, master); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+
+	weekly := read("20260916", "FREQ=WEEKLY")
+	for _, rule := range []string{
+		"FREQ=DAILY;BYEASTER=1;BYMONTH=1",
+		"FREQ=DAILY;BYMONTH=2;BYMONTHDAY=31;BYWEEKNO=1",
+		"FREQ=DAILY;BYMONTH=2;BYMONTHDAY=31;BYWEEKNO=1;INTERVAL=10",
+		"FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30;BYDAY=1MO",
+	} {
+		if allocations := read("16000101", rule); allocations > 2*weekly {
+			t.Errorf("%s: reading the day took %.0f allocations, %.0f for a weekly series", rule, allocations, weekly)
+		}
+	}
+
+	// Counted rules that can never match are ruled out within two Gregorian
+	// cycles rather than scanning from DTSTART to the end of the calendar.
+	twoCycles := func(rule string) float64 {
+		options, err := rrule.StrToROption(rule)
+		if err != nil {
+			t.Fatal(err)
+		}
+		options.Dtstart = time.Date(9199, 1, 1, 0, 0, 0, 0, time.UTC)
+		return testing.AllocsPerRun(1, func() {
+			recurrence, err := rrule.NewRRule(*options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if at, ok := recurrence.Iterator()(); ok {
+				t.Fatalf("the rule reached %v", at)
+			}
+		})
+	}
+	yearlyTwoCycles := twoCycles("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=31;BYWEEKNO=1")
+	for _, rule := range []string{
+		"FREQ=DAILY;BYMONTH=2;BYMONTHDAY=31;BYWEEKNO=1;COUNT=1",
+		"FREQ=DAILY;BYMONTH=2;BYMONTHDAY=31;BYWEEKNO=1;INTERVAL=10;COUNT=1",
+		"FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=31;BYWEEKNO=1;COUNT=1",
+	} {
+		if allocations := read("16000101", rule); allocations > yearlyTwoCycles+weekly {
+			t.Errorf("%s: reading the day took %.0f allocations, walking two yearly cycles %.0f", rule, allocations, yearlyTwoCycles)
+		}
+	}
+	monthlyTwoCycles := twoCycles("FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30;BYDAY=1MO")
+	if allocations := read("16000101", "FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30;BYDAY=1MO;COUNT=1"); allocations > monthlyTwoCycles+weekly {
+		t.Errorf("monthly empty counted rule took %.0f allocations, walking two monthly cycles %.0f", allocations, monthlyTwoCycles)
+	}
+
+	// An Easter-relative counted daily rule probes by year rather than day.
+	easterYearly := read("16000101", "FREQ=YEARLY;BYEASTER=1;BYMONTH=1;COUNT=1")
+	if allocations := read("16000101", "FREQ=DAILY;BYEASTER=1;BYMONTH=1;COUNT=1"); allocations > 2*easterYearly {
+		t.Errorf("daily Easter empty counted rule took %.0f allocations, %.0f for yearly", allocations, easterYearly)
+	}
+}
+
+func TestOccurrenceDayKeepsValidDailyAndEasterCountedRules(t *testing.T) {
+	for _, tc := range []struct {
+		name, start, rule, id, want string
+	}{
+		{"daily bymonth only with count", "20260130", "FREQ=DAILY;BYMONTH=2;COUNT=10", "20260131T110000Z", "2026-02-01"},
+		{"daily ordinal byday with count", "20260916", "FREQ=DAILY;BYDAY=1MO;COUNT=5", "20260920T110000Z", "2026-09-21"},
+		{"daily easter without count", "20250420", "FREQ=DAILY;BYEASTER=0", "20290331T110000Z", "2029-04-01"},
+		{"daily easter with count", "20250420", "FREQ=DAILY;BYEASTER=0;COUNT=5", "20290331T110000Z", "2029-04-01"},
+		{"weekly skipped week after midweek start", "20260916", "FREQ=WEEKLY;INTERVAL=2;WKST=MO;BYDAY=MO,WE", "20260920T110000Z", "2026-09-20"},
+		{"weekly matching week after midweek start", "20260916", "FREQ=WEEKLY;INTERVAL=2;WKST=MO;BYDAY=MO,WE", "20260927T110000Z", "2026-09-28"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cal := allDayRuleSeries(t, tc.start, tc.rule)
+			rid := ical.NewProp(ical.PropRecurrenceID)
+			rid.Value = tc.id
+			day, err := OccurrenceDay(cal, rid, Master(cal))
+			if err != nil || day.Format(time.DateOnly) != tc.want {
+				t.Fatalf("OccurrenceDay(%q) = %v, %v; want %s", tc.id, day, err, tc.want)
+			}
+		})
+	}
+}
