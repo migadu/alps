@@ -1524,8 +1524,13 @@ export class MessageList extends LitElement {
    */
   step(direction: 1 | -1) {
     if (this.visibleMessages.length === 0) return;
-    this.renderRoot.querySelector<HTMLElement>('.list-content')?.focus({ preventScroll: true });
+    this.takeFocus();
     this.moveCursor(direction);
+  }
+
+  /** Focus goes into the list, so the arrows, Enter and Space are its own. */
+  takeFocus() {
+    this.renderRoot.querySelector<HTMLElement>('.list-content')?.focus({ preventScroll: true });
   }
 
   /**

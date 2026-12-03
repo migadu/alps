@@ -4,7 +4,7 @@ import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { getDestinationLabel, renderIcon } from '../utils/ui';
 import { mayInMailbox } from '../utils/folders';
-import './alps-popup';
+import { AlpsPopup } from './alps-popup';
 import { motionStyles } from '../utils/motion';
 
 @customElement('alps-folder-selector-popup')
@@ -20,7 +20,7 @@ export class AlpsFolderSelectorPopup extends LitElement {
   @state() private filterQuery = '';
   @state() private isMove = true;
 
-  @query('alps-popup') popup!: any;
+  @query('alps-popup') popup!: AlpsPopup;
   @query('input') filterInput!: HTMLInputElement;
 
   static styles = [motionStyles, css`
@@ -145,8 +145,14 @@ export class AlpsFolderSelectorPopup extends LitElement {
     this.filterQuery = target.value.toLowerCase();
   }
 
-  private _handleSelect(folderName: string) {
-    if (this.popup) this.popup.close();
+  private async _handleSelect(folderName: string) {
+    const popup = this.popup;
+    const wasOpen = popup?.openState;
+    popup?.close();
+    if (wasOpen) {
+      // Let the popup restore focus to its trigger before the write starts.
+      await popup.updateComplete;
+    }
     this.dispatchEvent(new CustomEvent('folder-selected', {
       detail: { folderName, isMove: this.isMove },
       bubbles: true,

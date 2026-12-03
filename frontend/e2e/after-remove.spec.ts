@@ -1,8 +1,8 @@
 // What the reader shows once the message it shows is deleted.
 //
-// It goes on to the row below, as Settings > Reading > After Deleting or Moving
-// has it by default, and the list's focused row goes with it, so the next key
-// carries on from there. The unit tests cover the setting's other choices.
+// It goes on to the row below by default. Focus follows to the list when it
+// is visible, or stays with the visible reader when it fills the view. Focus
+// the user moves before the write finishes stays where they put it.
 
 import type { Page } from "@playwright/test";
 import { deliver, expect, login, test, toast } from "./fixtures";
@@ -20,12 +20,52 @@ function readerSubject(page: Page, subject: string) {
   return page.locator("alps-message-reader .reader-subject").getByText(subject);
 }
 
-test("deleting the open message opens the one below it, and the list's cursor follows", async ({ page }) => {
+const moveRequest = (url: URL) => url.pathname === "/mailboxes/INBOX/messages/move";
+
+function deleteButton(page: Page) {
+  return page.locator('alps-message-reader alps-icon-btn[title="Delete"]');
+}
+
+/** Set preferences for this browser without changing the shared account. */
+async function readingSettings(page: Page, layoutMode: "vertical" | "full", afterRemove: "next" | "list") {
+  await page.route("**/settings", async route => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const data = await response.json();
+    const settings = data.Settings ?? {};
+    await route.fulfill({ response, json: {
+      ...data,
+      Settings: { ...settings, after_remove: afterRemove, ui: { ...settings.ui, layoutMode } },
+    } });
+  });
+}
+
+async function openWithNeighbor(page: Page, label: string) {
   const stamp = Date.now();
-  // Distinct dates keep B between A and C even on a fresh account.
-  for (const [index, letter] of ["C", "B", "A"].entries()) {
+  const open = `${label} ${stamp}`;
+  await deliver({ subject: `${label} neighbor ${stamp}`, date: new Date(stamp - 1000).toUTCString() });
+  await deliver({ subject: open, date: new Date(stamp).toUTCString() });
+  await login(page);
+
+  const subject = row(page, open).locator(".message-subject");
+  await expect(subject).toBeVisible();
+  const listed = (await rows(page).locator(".message-subject").allTextContents()).map(text => text.trim());
+  const at = listed.indexOf(open);
+  expect(at).toBeGreaterThanOrEqual(0);
+  const below = listed[at + 1];
+  expect(below, "a row below the open one").toBeTruthy();
+  await subject.click();
+  await expect(readerSubject(page, open)).toBeVisible();
+  return { open, below };
+}
+
+test("deleting the open message opens the one below it, and the list's cursor and the keys follow", async ({ page }) => {
+  const stamp = Date.now();
+  // Distinct dates keep B above C and D even on a fresh account.
+  for (const [index, letter] of ["D", "C", "B", "A"].entries()) {
     const subject = `After remove ${letter} ${stamp}`;
-    const date = new Date(stamp - (2 - index) * 1000).toUTCString();
+    const date = new Date(stamp - (3 - index) * 1000).toUTCString();
     await deliver({ subject, body: subject, date });
   }
   await login(page);
@@ -39,9 +79,11 @@ test("deleting the open message opens the one below it, and the list's cursor fo
   const at = listed.findIndex((s) => s.includes(open));
   expect(at).toBeGreaterThanOrEqual(0);
   const below = listed[at + 1];
+  const further = listed[at + 2];
   expect(below, "a row below the open one").toBeTruthy();
+  expect(further, "a second row below the open one").toBeTruthy();
 
-  await page.locator('alps-message-reader alps-icon-btn[title="Delete"]').click();
+  await deleteButton(page).click();
   await expect(toast(page, "Message moved to Trash")).toBeVisible();
   await expect(row(page, open)).toHaveCount(0);
 
@@ -49,6 +91,96 @@ test("deleting the open message opens the one below it, and the list's cursor fo
   await expect(page).toHaveURL(/[?&]uid=/);
   await expect(row(page, below)).toHaveClass(/\bactive\b/);
   await expect(row(page, below)).toHaveClass(/\bfocused\b/);
+
+  // The focus left the reader's Delete button for the list: the arrow moves
+  // the list's cursor on, where it did nothing before.
+  await page.keyboard.press("ArrowDown");
+  await expect(row(page, further)).toHaveClass(/\bfocused\b/);
+  await expect(readerSubject(page, below)).toBeVisible();
+
+  // Clicking the subject in a split reader leaves the arrows with the list.
+  await readerSubject(page, below).click();
+  await page.keyboard.press("ArrowUp");
+  await expect(row(page, below)).toHaveClass(/\bfocused\b/);
+});
+
+for (const mobile of [false, true]) {
+  test(`Space leaves the next message alone after deletion in the ${mobile ? "mobile" : "full-width"} reader`, async ({ page }) => {
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+    await readingSettings(page, mobile ? "vertical" : "full", "next");
+    const { below } = await openWithNeighbor(page, mobile ? "Delete in mobile reader" : "Delete in full-width reader");
+    const list = page.locator("alps-message-list .list-content");
+    const reader = page.locator("alps-message-reader");
+    await expect(list).toBeHidden();
+
+    await deleteButton(page).click();
+    await expect(readerSubject(page, below)).toBeVisible();
+    await expect(reader).toBeFocused();
+    await expect(deleteButton(page).locator("button")).not.toBeFocused();
+    await expect(list).toBeHidden();
+
+    await page.keyboard.press("Space");
+    await expect(readerSubject(page, below)).toBeVisible();
+    await reader.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(row(page, below)).toBeVisible();
+  });
+}
+
+test("moving a message with the keyboard hands focus to the full-width reader", async ({ page }) => {
+  await readingSettings(page, "full", "next");
+  const { below } = await openWithNeighbor(page, "Move in full-width reader");
+  const reader = page.locator("alps-message-reader");
+  const picker = reader.locator("alps-folder-selector-popup:visible");
+  const trigger = picker.getByRole("button", { name: "Copy/Move to...", exact: true });
+  const archive = picker.getByRole("button", { name: "Archive", exact: true });
+
+  await trigger.press("Enter");
+  await expect(archive).toBeVisible();
+  await archive.press("Enter");
+
+  await expect(readerSubject(page, below)).toBeVisible();
+  await expect(reader).toBeFocused();
+  await expect(trigger).not.toBeFocused();
+});
+
+test("closing the full-width reader after deletion focuses the list once it is visible", async ({ page }) => {
+  await readingSettings(page, "full", "list");
+  const { open, below } = await openWithNeighbor(page, "Close full-width reader after delete");
+  const list = page.locator("alps-message-list .list-content");
+  await expect(list).toBeHidden();
+
+  await deleteButton(page).click();
+  await expect(page).toHaveURL(/#\/mailbox\/INBOX$/);
+  await expect(row(page, open)).toHaveCount(0);
+  await expect(row(page, below)).toBeVisible();
+  await expect(list).toBeFocused();
+});
+
+test("deleting the open message keeps focus on the list's Select all control if the user moved there", async ({ page }) => {
+  await readingSettings(page, "vertical", "next");
+  const { below } = await openWithNeighbor(page, "Delete while focus moves to the list");
+  const selectAll = page.locator("alps-message-list input.select-all-checkbox");
+  let finishMove!: () => void;
+  const moving = new Promise<void>(resolve => { finishMove = resolve; });
+  await page.route(moveRequest, async route => {
+    await moving;
+    await route.continue();
+  });
+
+  try {
+    const moveStarted = page.waitForRequest(request => moveRequest(new URL(request.url())));
+    await deleteButton(page).click();
+    await moveStarted;
+
+    await selectAll.focus();
+    await expect(selectAll).toBeFocused();
+    finishMove();
+
+    await expect(readerSubject(page, below)).toBeVisible();
+    await expect(selectAll).toBeFocused();
+  } finally {
+    finishMove();
+  }
 });
 
 test("a move finishing while a new filter loads leaves the reader closed", async ({ page }) => {
@@ -63,7 +195,6 @@ test("a move finishing while a new filter loads leaves the reader closed", async
   await row(page, open).locator(".message-subject").click();
   await expect(readerSubject(page, open)).toBeVisible();
 
-  const moveRequest = (url: URL) => url.pathname === "/mailboxes/INBOX/messages/move";
   const starredListing = (url: URL) =>
     url.pathname === "/mailboxes/INBOX" && url.searchParams.get("query") === "is:starred";
   let finishMove!: () => void;
@@ -81,7 +212,7 @@ test("a move finishing while a new filter loads leaves the reader closed", async
 
   try {
     const moveStarted = page.waitForRequest(request => moveRequest(new URL(request.url())));
-    await page.locator('alps-message-reader alps-icon-btn[title="Delete"]').click();
+    await deleteButton(page).click();
     await moveStarted;
 
     // The filter clears the UID in the address while the old listing loads.
