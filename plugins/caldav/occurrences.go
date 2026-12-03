@@ -329,7 +329,7 @@ func eventOverlaps(start, end, from, until time.Time) bool {
 // visit returns false once the caller has enough occurrences.
 func expandRule(ctx context.Context, cal *ical.Calendar, master *ical.Component, value string, from, until time.Time, visit func(time.Time) bool) error {
 	start := master.Props.Get(ical.PropDateTimeStart)
-	options, err := rrule.StrToROption(value)
+	options, err := itip.RecurrenceRule(value)
 	if err != nil {
 		return err
 	}

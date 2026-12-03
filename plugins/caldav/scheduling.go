@@ -60,7 +60,7 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 		length := end.Sub(start)
 		last := end
 		if rule := item.Props.Get(ical.PropRecurrenceRule); rule != nil {
-			opt, err := rrule.StrToROption(rule.Value)
+			opt, err := itip.RecurrenceRule(rule.Value)
 			if err != nil || (opt.Until.IsZero() && opt.Count == 0) || (!opt.Until.IsZero() && opt.Until.After(now)) {
 				return false
 			}

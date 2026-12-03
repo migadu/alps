@@ -121,7 +121,7 @@ func (in *TaskInput) parse() (time.Time, error) {
 		if in.Due == "" {
 			return due, alps.NewHTTPError(http.StatusBadRequest, "a repeating task needs a due date")
 		}
-		if _, err := rrule.StrToROption(in.RRule); err != nil {
+		if _, err := itip.RecurrenceRule(in.RRule); err != nil {
 			return due, alps.NewHTTPError(http.StatusBadRequest, "invalid repeat rule")
 		}
 	}
@@ -448,6 +448,9 @@ func completeTask(todo *ical.Component, done bool, now time.Time) error {
 // would start again at every tick and the series would never end.
 func rollForward(todo *ical.Component) (bool, error) {
 	option, err := todo.Props.RecurrenceRule()
+	if err == nil && option != nil {
+		err = itip.CheckRecurrenceRule(option)
+	}
 	if err != nil {
 		return false, alps.NewHTTPError(http.StatusUnprocessableEntity, "the task's repeat rule could not be read")
 	}
