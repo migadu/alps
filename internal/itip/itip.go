@@ -1399,6 +1399,9 @@ func lastOnset(opt rrule.ROption, through time.Time) time.Time {
 		return r.Before(through, true)
 	}
 	if opt.Freq != rrule.YEARLY {
+		if opt.Freq <= rrule.DAILY {
+			return frequentOnset(opt, through)
+		}
 		return before(opt)
 	}
 	// The library otherwise stops an unbounded rule about 290 years after
