@@ -11,14 +11,15 @@ import (
 var plugin = alps.GoPlugin{Name: "password"}
 
 func init() {
-	plugin.POST("/password/change", handlePasswordChange)
+	plugin.GET("/password/policy", withPasswordConfig(handlePasswordPolicy))
+	plugin.POST("/password/change", withPasswordConfig(handlePasswordChange))
 
 	alps.RegisterPluginLoader(load)
 }
 
 // load offers Password settings only when enabled and a global or routed
-// backend exists. Invalid global command options stop startup; routed option
-// blocks are checked when used.
+// backend exists. Invalid global command or policy options stop startup;
+// routed option blocks are checked when used.
 func load(s *alps.Server) ([]alps.Plugin, error) {
 	if !s.PluginEnabled("password") {
 		return nil, nil

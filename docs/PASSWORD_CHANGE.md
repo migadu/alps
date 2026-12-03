@@ -5,8 +5,8 @@ ALPS provides a built-in mechanism to proxy password change requests to an exter
 ## How It Works
 
 1. The user opens **Settings** > **Password** in the ALPS web interface.
-2. The user enters their current password and their new password, the new one twice. Settings checks that the two copies match before it sends anything.
-3. ALPS checks the current password (see [Checking the Current Password](#checking-the-current-password)), then forwards the request to the configured external HTTP endpoint, or runs the configured command, according to your configuration (`config.toml`).
+2. Settings shows the configured minimum length, when set. The user enters their current password and their new password, the new one twice. Settings checks that the two copies match and that the new password meets the configured minimum before it sends the change request.
+3. ALPS checks the current password (see [Checking the Current Password](#checking-the-current-password)) and the new password's minimum length before it calls the configured HTTP endpoint or command.
 4. If the endpoint's final response has a status below 400 (see [Redirects](#redirects)), or the command exits with status 0, ALPS takes the password as changed.
 5. ALPS then brings the session up to date with the new password, so the user stays signed in (see [After a Change](#after-a-change)).
 
@@ -34,6 +34,9 @@ To enable the password change feature, you must configure the `[plugin.password]
 enabled = true
 
 [plugin.password.options]
+# Minimum length of the new password (default: 0, no ALPS minimum).
+# min_length = 12
+
 # Endpoint URL to send the password change request to.
 # Supports the following interpolation variables:
 # {email}  - The login exactly as the user entered it (e.g. user@example.com)
@@ -72,6 +75,7 @@ payload = "json"
 - `method` is sent in upper case.
 - `auth_type = "basic"` sends HTTP Basic authentication with `username` and `password`. `auth_type = "bearer"` sends `Authorization: Bearer <token>`. Any other value, `"none"` included, sends no Authorization header.
 - ALPS gives the request 15 seconds, redirects included (see [Error Handling](#error-handling)).
+- `min_length` is a nonnegative integer for both the HTTP and command backends. ALPS counts Unicode code points in the new password as entered, so a four-byte emoji such as `😀` counts as one. A value of `0` or an omitted key disables the ALPS minimum. Choose a value that matches the backend's policy so users see the right minimum before submitting. Values above `2^53 - 1` are refused because the browser cannot represent every larger integer exactly.
 
 ## Payload Formats
 
@@ -123,13 +127,16 @@ command = ["/usr/local/bin/maddy", "creds", "password", "{email}"]
 - `command` is a list: the program first, as an absolute path, then each of its arguments. ALPS runs the program directly, never through a shell, so each entry reaches it as exactly one argument, whatever the user's address or password contains. Quotes, `$VAR`, `|` and other shell syntax are passed on as they are; wrap the tool in a script if you need a shell.
 - Arguments may carry `{email}`, `{local}` and `{domain}`, with the values described under [Payload Formats](#payload-formats). They may not carry the passwords, because the arguments of a running program are visible to every user on the host. An argument starting with a placeholder is checked after expansion, including any empty leading placeholders: if it would begin with a dash, the change is refused with 400 `password_change_rejected` and the program is not run, so the argument is never read as an option. Fixed option prefixes such as `--user={email}` are allowed.
 - The passwords reach the program on standard input. `stdin` must be a string and sets what it reads; it may carry `{email}`, `{local}`, `{domain}`, `{old_password}` and `{new_password}`. Its default, `"{new_password}\n"`, suits tools that prompt for the new password. `stdin = ""` does not mean empty input: it means that default. Every placeholder that `stdin` uses is checked, the address parts included. If its value holds a carriage return, line feed or NUL, the change is refused with 400 `password_change_rejected` and the program is not run.
-- Exit status 0 means the password was changed. Exit status 1 or above is shown to the user as a refused change. A program ended by a signal or by the 15-second timeout is shown as an unavailable service. Whenever a run fails, ALPS logs the first 4 KiB of what the program wrote on standard error, with both passwords masked. Standard output is discarded.
+- Exit status 0 means the password was changed. Positive exit statuses are refused changes (see [Command Errors](#command-errors)). When a command or wrapper deliberately exits with `10` for a password that is too short or `11` for a password that is too weak, set `command_policy_exit_codes = true` to show those reasons in the user's language. The default is `false`.
+- A program ended by a signal or by the 15-second timeout is shown as an unavailable service. Whenever a run fails, ALPS logs the first 4 KiB of what the program wrote on standard error, with both passwords masked. Standard output is discarded.
 - Commands require a Unix host. The program runs as the user ALPS runs as, with an environment holding only `PATH`, in its own process group. While the command is running, a cancelled request or the 15-second timeout stops that group, including children a wrapper starts. Password-changing work must stay in that group and run as a user ALPS can signal. A helper that changes users or detaches must manage its own child cancellation; a bare privilege-changing command cannot provide this guarantee. If ALPS cannot run the tool with these permissions, use a service through the HTTP backend or a helper that owns and cancels its privileged children.
 - ALPS checks the command when it starts (see [Checks at Startup](#checks-at-startup)) and again on every change. A block routed per domain under `provider.multi` may name a command too (see [Per-Domain Backends](#per-domain-backends)).
 
 ## Checks at Startup
 
 With `[plugin.password] enabled = true`, ALPS refuses to start when the global `[plugin.password.options]` block does any of the following:
+- sets `min_length` to something other than a nonnegative integer;
+- sets `command_policy_exit_codes` to a value other than a boolean, or enables it without a `command`;
 - sets `command` to something other than a non-empty list of strings;
 - sets `command` with a `stdin` that is not a string;
 - sets a non-empty `stdin` without `command`;
@@ -139,9 +146,9 @@ With `[plugin.password] enabled = true`, ALPS refuses to start when the global `
 - names a program that is relative, missing, not a regular file or has no execute bit set (for owner, group or others);
 - puts `{old_password}` or `{new_password}` in an argument.
 
-The same checks run again on every change, so a program that is removed or loses its execute bits after ALPS started is refused then (see [Error Handling](#error-handling)). A program with an execute bit set that still does not let the user ALPS runs as execute it passes these checks, and fails when it is run as a program that could not be started (502).
+The same checks run again when Settings reads the policy and on every change, so a program that is removed or loses its execute bits after ALPS started is refused then (see [Error Handling](#error-handling)). A program with an execute bit set that still does not let the user ALPS runs as execute it passes these checks, and fails when it is run as a program that could not be started (502).
 
-The HTTP options are not checked at startup. When neither the global block nor any per-domain block sets `endpoint` or `command`, the plugin stays off, and startup logs `password: enabled without an endpoint, command or routed backend; plugin disabled`, followed by the warning `Enabled plugin "password" did not load; check its name and backend configuration`. When only per-domain blocks set one, every change by a login that uses the global block fails with 502 `password_service_unavailable`. An `endpoint` that is not a valid URL, or a `method` that is not a valid HTTP method, also starts, and every change then fails with a 500 error.
+The HTTP endpoint and its request options are not checked at startup. When neither the global block nor any per-domain block sets `endpoint` or `command`, the plugin stays off, and startup logs `password: enabled without an endpoint, command or routed backend; plugin disabled`, followed by the warning `Enabled plugin "password" did not load; check its name and backend configuration`. When only per-domain blocks set one, every change by a login that uses the global block fails with 502 `password_service_unavailable`. An `endpoint` that is not a valid URL, or a `method` that is not a valid HTTP method, also starts, and every change then fails with a 500 error.
 
 ## Per-Domain Backends
 
@@ -160,6 +167,7 @@ auth_type = "basic"
 username = "..."
 password = "..."
 payload = "json"
+min_length = 12
 
 [provider.multi.routes.password.payload_mapping]
 email = "username"
@@ -167,11 +175,13 @@ password = "old_password"
 new_password = "new_password"
 ```
 
-For logins on that backend, the block replaces `[plugin.password.options]` entirely. Nothing is merged in from the global block: not `endpoint`, `method`, `auth_type`, `username`, `password`, `token`, `payload` or `payload_mapping`. A routed block without `payload_mapping` therefore sends no fields. A backend with no password block uses the global options. `[plugin.password] enabled = true` is still required. A per-domain block that sets `endpoint` or `command` is enough for the plugin to load without a global one.
+For logins on that backend, the block replaces `[plugin.password.options]` entirely. A routed block without `payload_mapping` sends no fields, and one without `min_length` has no ALPS minimum. A backend with no password block uses the global options. `[plugin.password] enabled = true` is still required. A per-domain block that sets `endpoint` or `command` is enough for the plugin to load without a global one.
 
-A routed block may set `command` and `stdin` as the global one does. It is not checked at startup. If it fails the checks when it is used, the change is answered 500 `password_service_unavailable` and the log says "Password change is misconfigured". The rest of `provider.multi` is described in [CONFIGURATION.md](CONFIGURATION.md#providermulti).
+A routed block accepts the same options as the global block. ALPS checks it when the account reads the policy or asks to change its password. If it fails the checks, the answer is 500 `password_service_unavailable` and the log says "Password change is misconfigured". The rest of `provider.multi` is described in [CONFIGURATION.md](CONFIGURATION.md#providermulti).
 
 ## The Change Endpoint
+
+Settings reads `GET /password/policy` with a signed-in session. It returns `{"min_length":N}`, the effective minimum for the account. `0` means ALPS has no configured minimum.
 
 The Settings page calls `POST /password/change`, which needs a signed-in session. The request is JSON `{"old_password": "...", "password": "..."}` with `Content-Type: application/json`, or the form fields `old_password` and `password`. A success is one of three 200 answers:
 - `{"message":"Password successfully changed","code":"password_changed"}`
@@ -180,7 +190,7 @@ The Settings page calls `POST /password/change`, which needs a signed-in session
 
 Errors are `{"error": ..., "code": ...}` with the codes listed under [Error Handling](#error-handling); a 429 also carries `retry_after`. Malformed JSON is 400 `{"error":"invalid_json"}`, and a JSON body over the size limit is 413 `{"error":"payload_too_large"}`.
 
-The route and the Settings > Password tab exist only while the password plugin is loaded, and it loads only with `[plugin.password] enabled = true` and an `endpoint` or `command` (see [Configuration](#configuration)). Without them, `GET /session` does not list `password` in `EnabledPlugins` and answers `PasswordChangeEnabled` false, Settings offers no Password tab, and there is no `/password/change` route. Because a `[plugin.*]` section with `enabled = true` means only `base` and the enabled plugins load, every other plugin wanted needs `enabled = true` as well (see [CONFIGURATION.md](CONFIGURATION.md#9-plugins-pluginname)).
+Both routes and the Settings > Password tab exist only while the password plugin is loaded, and it loads only with `[plugin.password] enabled = true` and an `endpoint` or `command` (see [Configuration](#configuration)). Without them, `GET /session` does not list `password` in `EnabledPlugins` and answers `PasswordChangeEnabled` false, and Settings offers no Password tab. Because a `[plugin.*]` section with `enabled = true` means only `base` and the enabled plugins load, every other plugin wanted needs `enabled = true` as well (see [CONFIGURATION.md](CONFIGURATION.md#9-plugins-pluginname)).
 
 ## Error Handling
 
@@ -194,16 +204,18 @@ Some answers come from ALPS before any backend is involved:
 - 400 `password_required`: either password is empty.
 - 429 `rate_limited`, with `Retry-After`: the login limits are reached.
 - 403 `current_password_incorrect`: the current password is wrong.
+- 400 `password_too_short` with `min_length`: the new password is below the effective ALPS minimum. This check follows successful current-password verification and applies to both the HTTP endpoint and the command.
 
 ### HTTP Endpoint
 
 - If the endpoint's final status is 400 or above, ALPS reports a refused change or an unavailable service to the user. The upstream's status goes to the ALPS log, as `"Password change failed, status <code>: <body>"` with the upstream's whole response body; the browser gets ALPS's own status. A 401 or 403 means ALPS's `username`, `password` or `token` were not accepted, so it is reported as an unavailable service (`502 password_service_unavailable`), as is a 5xx. Any other 4xx is a refused change (`400 password_change_rejected`).
 - If the request fails, ALPS logs `"Password change HTTP request failed: <error>"` and answers 502 `password_service_unavailable`. A request fails when the endpoint cannot be reached, a connection or TLS error occurs, there are more than 10 redirects, or no answer arrives within 15 seconds.
 
-### Command
+### Command Errors
 
 ALPS logs `"Password change command failed for <login>: <error>"`, with the masked standard error when the program ran, and answers as follows:
-- Exit status 1 or above: 400 `password_change_rejected`.
+- With `command_policy_exit_codes = true`, exit status 10 gives 400 `password_too_short` without a `min_length` field, and exit status 11 gives 400 `password_too_weak`.
+- Other positive exit statuses give 400 `password_change_rejected`.
 - The program could not be started, or was ended by a signal: 502 `password_service_unavailable`.
 - Still running after 15 seconds: its process group is killed, and the answer is 504 `password_service_unavailable`.
 - An argument that starts with a placeholder and would begin with a dash once filled in, or a value used in `stdin` that holds CR, LF or NUL: 400 `password_change_rejected`, and the program is not run.
@@ -212,7 +224,9 @@ A program that is missing or has no execute bit at request time is caught earlie
 
 ### What Settings Shows
 
-Settings shows "Password changes are temporarily unavailable. Please try again later." for every 5xx answer, "Too many attempts. Please try again later." for a 429, "That password is not right." for a wrong current password, and "Could not change your password. Please try again." for a refused change.
+Settings shows the required length when the ALPS minimum was not met, and a short or weak password message for the command policy statuses. A command's short-password message omits the number, because the command may enforce a different minimum.
+
+Settings shows "Password changes are temporarily unavailable. Please try again later." for every 5xx answer, "Too many attempts. Please try again later." for a 429, "That password is not right." for a wrong current password, and "Could not change your password. Please try again." for a generic refusal.
 
 ### When the New Password Does Not Work
 

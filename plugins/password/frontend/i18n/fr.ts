@@ -7,6 +7,16 @@ export default {
       title: 'Mot de passe',
       changePassword: 'Changer le mot de passe',
       changePasswordDesc: 'Mettez à jour le mot de passe de votre compte.',
+      minimumLength: {
+        one: 'Le nouveau mot de passe doit contenir au moins {count} caractère.',
+        other: 'Le nouveau mot de passe doit contenir au moins {count} caractères.',
+      },
+      tooShortWithMinimum: {
+        one: 'Le nouveau mot de passe est trop court. Saisissez au moins {count} caractère.',
+        other: 'Le nouveau mot de passe est trop court. Saisissez au moins {count} caractères.',
+      },
+      tooShort: 'Le nouveau mot de passe est trop court.',
+      tooWeak: 'Le nouveau mot de passe est trop faible. Choisissez un mot de passe plus robuste.',
       oldPassword: 'Mot de passe actuel',
       newPassword: 'Nouveau mot de passe',
       confirmPassword: 'Confirmer le nouveau mot de passe',

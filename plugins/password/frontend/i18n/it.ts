@@ -7,6 +7,16 @@ export default {
       title: 'Password',
       changePassword: 'Cambia password',
       changePasswordDesc: 'Aggiorna la password del tuo account.',
+      minimumLength: {
+        one: 'La nuova password deve contenere almeno {count} carattere.',
+        other: 'La nuova password deve contenere almeno {count} caratteri.',
+      },
+      tooShortWithMinimum: {
+        one: 'La nuova password è troppo corta. Inserisci almeno {count} carattere.',
+        other: 'La nuova password è troppo corta. Inserisci almeno {count} caratteri.',
+      },
+      tooShort: 'La nuova password è troppo corta.',
+      tooWeak: 'La nuova password è troppo debole. Scegli una password più sicura.',
       oldPassword: 'Password attuale',
       newPassword: 'Nuova password',
       confirmPassword: 'Conferma nuova password',

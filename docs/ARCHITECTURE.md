@@ -105,7 +105,7 @@ Each plugin's routes are served at the paths it registers, from the root of the 
 | `carddav` | `/contacts` | Contacts ([CDAV.md](CDAV.md)) |
 | `gpg` | `/gpg/keys` | The OpenPGP keyring ([GPG.md](GPG.md)) |
 | `managesieve` | `/managesieve/script`, `/managesieve/validate` | Filters and auto-reply ([FILTERS.md](FILTERS.md)) |
-| `password` | `POST /password/change` | Password change ([PASSWORD_CHANGE.md](PASSWORD_CHANGE.md)) |
+| `password` | `GET /password/policy`, `POST /password/change` | The account's configured minimum for new passwords and password change ([PASSWORD_CHANGE.md](PASSWORD_CHANGE.md)) |
 | Every plugin | `GET /plugins/<name>/assets/...` | Static files from `plugins/<name>/public/assets`, relative to ALPS's working directory |
 
 The rows above `caldav` belong to `base`, and `registerRoutes` at the top of `plugins/base/routes.go` lists them. `caldav`, `carddav` and `gpg` register theirs in their `routes.go` (`caldav` also in `tasks.go` and `invitations.go`), and `managesieve` and `password` in their `plugin.go`. The handlers there give each route's methods, parameters and answers.

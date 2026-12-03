@@ -7,6 +7,14 @@ export default {
       title: '비밀번호',
       changePassword: '비밀번호 변경',
       changePasswordDesc: '계정 비밀번호를 변경합니다.',
+      minimumLength: {
+        other: '새 비밀번호는 {count}자 이상이어야 합니다.',
+      },
+      tooShortWithMinimum: {
+        other: '새 비밀번호가 너무 짧습니다. {count}자 이상 입력하세요.',
+      },
+      tooShort: '새 비밀번호가 너무 짧습니다.',
+      tooWeak: '새 비밀번호가 너무 취약합니다. 더 강력한 비밀번호를 선택하세요.',
       oldPassword: '현재 비밀번호',
       newPassword: '새 비밀번호',
       confirmPassword: '새 비밀번호 확인',

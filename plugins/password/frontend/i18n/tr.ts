@@ -7,6 +7,16 @@ export default {
       title: 'Parola',
       changePassword: 'Parolayı Değiştir',
       changePasswordDesc: 'Hesap parolanızı güncelleyin.',
+      minimumLength: {
+        one: 'Yeni parolanız en az {count} karakter uzunluğunda olmalıdır.',
+        other: 'Yeni parolanız en az {count} karakter uzunluğunda olmalıdır.',
+      },
+      tooShortWithMinimum: {
+        one: 'Yeni parolanız çok kısa. En az {count} karakter girin.',
+        other: 'Yeni parolanız çok kısa. En az {count} karakter girin.',
+      },
+      tooShort: 'Yeni parolanız çok kısa.',
+      tooWeak: 'Yeni parolanız çok zayıf. Daha güçlü bir parola seçin.',
       oldPassword: 'Geçerli parola',
       newPassword: 'Yeni parola',
       confirmPassword: 'Yeni Parolayı Onayla',

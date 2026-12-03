@@ -7,6 +7,16 @@ export default {
             title: 'Adgangskode',
             changePassword: 'Skift adgangskode',
             changePasswordDesc: 'Opdater adgangskoden til din konto.',
+            minimumLength: {
+              one: 'Din nye adgangskode skal være på mindst {count} tegn.',
+              other: 'Din nye adgangskode skal være på mindst {count} tegn.',
+            },
+            tooShortWithMinimum: {
+              one: 'Din nye adgangskode er for kort. Indtast mindst {count} tegn.',
+              other: 'Din nye adgangskode er for kort. Indtast mindst {count} tegn.',
+            },
+            tooShort: 'Din nye adgangskode er for kort.',
+            tooWeak: 'Din nye adgangskode er for svag. Vælg en stærkere adgangskode.',
             oldPassword: 'Nuværende adgangskode',
             newPassword: 'Ny adgangskode',
             confirmPassword: 'Bekræft ny adgangskode',
