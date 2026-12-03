@@ -90,3 +90,31 @@ func TestAnAllDaySeriesKeepsTheOrdinalsAMonthHolds(t *testing.T) {
 		}
 	}
 }
+
+// A value out of its range is refused as the library refuses it, in a rule
+// that counts a weekday's ordinal within a month as in any other: an ordinal
+// past 53, and any other value out of range in a rule whose BYDAY names only
+// ordinals a month cannot hold.
+func TestARuleWithAValueOutOfRangeIsRefusedWhateverItsOrdinals(t *testing.T) {
+	start := time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)
+	for _, rule := range []string{
+		"FREQ=MONTHLY;BYDAY=54MO",
+		"FREQ=MONTHLY;BYDAY=1MO,54MO",
+		"FREQ=YEARLY;BYMONTH=8;BYDAY=-54MO",
+		"FREQ=MONTHLY;BYDAY=-6MO;BYMONTHDAY=40",
+		"FREQ=MONTHLY;BYDAY=-6MO;BYHOUR=25",
+		"FREQ=YEARLY;BYMONTH=8;BYDAY=53MO;BYSETPOS=0",
+	} {
+		err := func() error {
+			opt, err := RecurrenceRule(rule, start)
+			if err != nil {
+				return err
+			}
+			_, err = NewRule(*opt)
+			return err
+		}()
+		if err == nil || errors.Is(err, ErrRuleReachesNoDate) {
+			t.Errorf("%s: read with %v, want it refused", rule, err)
+		}
+	}
+}
