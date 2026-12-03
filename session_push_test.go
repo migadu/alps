@@ -1414,3 +1414,38 @@ func TestWatchInbox_APanicUnderTheIdleIsRecovered(t *testing.T) {
 		t.Errorf("the panic is not logged with where it happened:\n%s", log)
 	}
 }
+
+// A panic while the background connection is opened for the IDLE ends neither
+// the server nor the push, as one under the IDLE does not: it is logged with
+// where it happened, and the IDLE is tried again, after the pause a failed
+// one waits, on a connection opened anew. The session's own connection is
+// kept.
+func TestWatchInbox_APanicOpeningTheConnectionIsRecovered(t *testing.T) {
+	srv := idlingServer{refuse: func(dial int) error {
+		if dial == 2 {
+			panic("the dial fell over")
+		}
+		return nil
+	}}
+	s := newPushSession(t, &srv)
+	var buf logBuffer
+	s.manager.logger = newBufferLogger(&buf)
+	w := s.WatchInbox()
+	defer w.Stop()
+
+	if ev := next(t, w); ev != InboxWatched {
+		t.Fatalf("got %v, want %v", ev, InboxWatched)
+	}
+	if c := srv.idling(); c == nil || c.dial != 3 {
+		t.Fatalf("the IDLE after the panic is not on a connection opened anew: %+v", c)
+	}
+	srv.mu.Lock()
+	own := srv.conns[0]
+	srv.mu.Unlock()
+	if own.isClosed() {
+		t.Error("the session's own connection was closed")
+	}
+	if log := buf.String(); !strings.Contains(log, "the dial fell over") || !strings.Contains(log, "session_push_test.go") {
+		t.Errorf("the panic is not logged with where it happened:\n%s", log)
+	}
+}
