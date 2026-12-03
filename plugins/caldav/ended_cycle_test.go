@@ -64,23 +64,100 @@ func TestWhetherACountedSeriesIsOverIsReadWithinACycleOfItsRule(t *testing.T) {
 // A counted series whose next occurrence lies centuries ahead is not over,
 // whether its rule comes round to the same days within a cycle of the
 // calendar, or only after more years than are left before 9999 and so is
-// read to the year 9999.
+// read to the year 9999. One that started this morning and comes round
+// once a cycle is not over either.
 func TestACountedSeriesWithAnOccurrenceCenturiesAheadIsNotOver(t *testing.T) {
-	start := time.Date(2000, 2, 29, 9, 0, 0, 0, time.UTC)
-	for _, rule := range []string{
-		"FREQ=YEARLY;INTERVAL=400;COUNT=2",           // 2400
-		"FREQ=MONTHLY;INTERVAL=4800;COUNT=2",         // 2400
-		"FREQ=DAILY;INTERVAL=146097;COUNT=2",         // 2400
-		"FREQ=YEARLY;INTERVAL=4;COUNT=3;BYSETPOS=1",  // 2008: over
-		"FREQ=YEARLY;INTERVAL=401;COUNT=2",           // 3604: the first February 29 it steps onto
-		"FREQ=YEARLY;INTERVAL=100;COUNT=5;BYMONTH=2", // 2400: no February 29 in 2100 to 2300
+	leapDay := time.Date(2000, 2, 29, 9, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		start time.Time
+		rule  string
+		over  bool
+	}{
+		{leapDay, "FREQ=YEARLY;INTERVAL=400;COUNT=2", false},                                        // 2400
+		{leapDay, "FREQ=MONTHLY;INTERVAL=4800;COUNT=2", false},                                      // 2400
+		{leapDay, "FREQ=DAILY;INTERVAL=146097;COUNT=2", false},                                      // 2400
+		{leapDay, "FREQ=YEARLY;INTERVAL=4;COUNT=3;BYSETPOS=1", true},                                // 2008
+		{leapDay, "FREQ=YEARLY;INTERVAL=401;COUNT=2", false},                                        // 3604: the first February 29 it steps onto
+		{leapDay, "FREQ=YEARLY;INTERVAL=100;COUNT=5;BYMONTH=2", false},                              // 2400: no February 29 in 2100 to 2300
+		{time.Date(2026, 9, 14, 8, 0, 0, 0, time.UTC), "FREQ=WEEKLY;INTERVAL=20871;COUNT=2", false}, // 2426
 	} {
 		for _, kind := range seriesKinds {
-			cal := repeatingSeries(t, kind, start, rule, "", "")
-			want := rule == "FREQ=YEARLY;INTERVAL=4;COUNT=3;BYSETPOS=1"
-			if got := ended(cal, testNow); got != want {
-				t.Errorf("%s, %s: over %v, want %v", rule, kind.name, got, want)
+			if kind.name == "all-day" && c.start.AddDate(0, 0, 1).After(testNow) {
+				continue // Its first day has not ended.
+			}
+			cal := repeatingSeries(t, kind, c.start, c.rule, "", "")
+			if got := ended(cal, testNow); got != c.over {
+				t.Errorf("%s from %v, %s: over %v, want %v", c.rule, c.start, kind.name, got, c.over)
 			}
 		}
+	}
+}
+
+// The rule library reads a weekly rule's first week from the series start,
+// not from the week's first day, so BYSETPOS counts among fewer days there
+// than in the same week a cycle later. In a first week from a Monday, the
+// second of a Sunday and a Friday is no date; 20,871 weeks later, in 2426,
+// it is the Friday, so the series is not over.
+func TestACountedWeeklySeriesWithFewerDatesInItsFirstWeekIsNotOver(t *testing.T) {
+	const rule = "FREQ=WEEKLY;INTERVAL=20871;WKST=SU;BYDAY=SU,FR;BYSETPOS=2;COUNT=2"
+	for _, kind := range seriesKinds {
+		if kind.name == "all-day" {
+			continue // Its first day has not ended.
+		}
+		cal := repeatingSeries(t, kind, time.Date(2026, 9, 14, 9, 0, 0, 0, time.UTC), rule, "", "")
+		if listed := listedStarts(t, cal, time.Date(2426, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2426, 10, 1, 0, 0, 0, 0, time.UTC)); len(listed) != 1 {
+			t.Fatalf("%s: listed %v in September 2426", kind.name, listed)
+		}
+		if ended(cal, testNow) {
+			t.Errorf("%s: over", kind.name)
+		}
+	}
+}
+
+// A rule's dates on the clock it is written in come round with the
+// calendar's, but a time zone's changes of offset need not: a zone can skip
+// a wall time in one year and not in a later one. Here a zone the calendar
+// defines skips 02:00 to 03:00 on 14 March 2027 alone, and a series at
+// 02:30 on that day every 400 years from 1627 next takes place in 2427.
+func TestACountedSeriesOnAWallTimeItsZoneSkipsOnceIsNotOver(t *testing.T) {
+	cal := parseICS(t, `BEGIN:VCALENDAR
+PRODID:-//test//EN
+VERSION:2.0
+BEGIN:VTIMEZONE
+TZID:Test/Once
+BEGIN:STANDARD
+DTSTART:16000101T000000
+TZOFFSETFROM:+0000
+TZOFFSETTO:+0000
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:20270314T020000
+TZOFFSETFROM:+0000
+TZOFFSETTO:+0100
+END:DAYLIGHT
+BEGIN:STANDARD
+DTSTART:20270315T030000
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:series
+DTSTAMP:20260101T000000Z
+DTSTART;TZID=Test/Once:16270314T023000
+DTEND;TZID=Test/Once:16270314T033000
+RRULE:FREQ=YEARLY;INTERVAL=400;COUNT=3
+SUMMARY:Series
+END:VEVENT
+END:VCALENDAR
+`)
+	if listed := listedStarts(t, cal, time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2028, 1, 1, 0, 0, 0, 0, time.UTC)); len(listed) != 0 {
+		t.Fatalf("listed %v in 2027", listed)
+	}
+	if listed := listedStarts(t, cal, time.Date(2427, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2428, 1, 1, 0, 0, 0, 0, time.UTC)); len(listed) != 1 {
+		t.Fatalf("listed %v in 2427", listed)
+	}
+	if ended(cal, testNow) {
+		t.Error("over")
 	}
 }
