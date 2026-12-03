@@ -26,7 +26,7 @@ import { MessageCache } from '../utils/message-cache';
 import { getDestinationLabel, getFlexContainerMinWidth } from '../utils/ui';
 import { mailboxOf, messageKey, parseMessageKey, uidsByMailbox } from '../utils/message-key';
 import { canonicalRecipient, parseWrittenAddress } from '../utils/address-display';
-import { isSettingsHash } from '../utils/routes';
+import { isSettingsHash, matchesTabRoute } from '../utils/routes';
 import { pageHash, updateSettingsBackground } from '../utils/settings-history';
 import { motionStyles } from '../utils/motion';
 import { characterShortcutAllowed } from '../utils/keyboard-shortcuts';
@@ -113,6 +113,13 @@ function parseMailboxHash(hash: string | null) {
     uid,
     uidMailbox: !pathUid && uid ? params.get('in') || null : null,
   };
+}
+
+/** Whether `hash` is this page's: a folder's, or the app's root, which is the
+ * Inbox. */
+function isMailboxHash(hash: string): boolean {
+  const path = hash.replace(/^#/, '').split('?')[0];
+  return path === '' || path === '/' || matchesTabRoute(hash, 'mailbox');
 }
 
 /** What one folder's move or copy answered, as {@link MailboxPage.eachFolder} reads it. */
@@ -1386,6 +1393,10 @@ export class MailboxPage extends LitElement {
     // was the Inbox, which dropped the open message and the search the window
     // closes back onto.
     if (isSettingsHash(window.location.hash)) return;
+    // Another page's address: the shell keeps this page on screen while that
+    // page loads, and the address is not this page's to read. Read as a URL
+    // naming no folder, it was the Inbox, and the open message was dropped.
+    if (!isMailboxHash(window.location.hash)) return;
     this.readMailboxHash(window.location.hash);
   };
 
