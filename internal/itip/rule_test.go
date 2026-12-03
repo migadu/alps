@@ -132,6 +132,11 @@ func TestTimeReadsEachZoneRuleValueOnce(t *testing.T) {
 		start := Master(cal).Props.Get(ical.PropDateTimeStart)
 		var at time.Time
 		allocations := testing.AllocsPerRun(5, func() {
+			// The zone rules kept are let go, so that each reading works the
+			// rules out, as the first reading of a year does.
+			keptRules.Lock()
+			clear(keptRules.byRule)
+			keptRules.Unlock()
 			var err error
 			if at, _, err = Time(cal, start); err != nil {
 				t.Fatal(err)
