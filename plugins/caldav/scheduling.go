@@ -71,11 +71,15 @@ func ended(cal *ical.Calendar, now time.Time) bool {
 				return false
 			}
 			// An occurrence that starts after now-length ends after now.
-			// The listing reads the rule up to the first, or to the end of
-			// its count, and gives an error for a rule longer than it reads.
-			later, err := reachesSlot(context.Background(), cal, item, rule.Value, now.Add(-length).Add(time.Nanosecond), lastRecurrenceDate)
-			if err != nil || later {
-				return false
+			// Unless the rule gives no date from then at all, the listing
+			// reads it up to the first, or to the end of its count, and
+			// gives an error for a rule longer than it reads.
+			after := now.Add(-length)
+			if ruleMayGiveDateAfter(*opt, wallStart, after) {
+				later, err := reachesSlot(context.Background(), cal, item, rule.Value, after.Add(time.Nanosecond), lastRecurrenceDate)
+				if err != nil || later {
+					return false
+				}
 			}
 		}
 		for _, rdate := range item.Props[ical.PropRecurrenceDates] {
