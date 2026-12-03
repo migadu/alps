@@ -50,6 +50,12 @@ const UPDATE_TOAST_MS = 15000;
 const COMPOSER_PREFETCH_TIMEOUT_MS = 3000;
 /** What the browsers without requestIdleCallback wait instead. */
 const PREFETCH_DELAY_MS = 1500;
+/**
+ * How long the page on screen stays while the next one's module loads. Long
+ * enough for a module that is cached and only has to run; short enough that a
+ * click on a slow network still answers, with the page drawn as it arrives.
+ */
+const PAGE_HOLD_MS = 300;
 
 /**
  * The route-table keys that are never the page beneath the Settings window:
@@ -349,6 +355,7 @@ export class AppRoot extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.endPageHold();
     for (const cancel of this.toastCallbacks.values()) cancel();
     this.toastCallbacks.clear();
     this.sessionDataGeneration++;
@@ -829,8 +836,10 @@ export class AppRoot extends LitElement {
         // A page whose module could not be fetched says so, rather than
         // leaving its undefined element on screen, blank.
         if (!loadComponent(route, () => this.requestUpdate())) {
+          this.endPageHold();
           return html`<alps-page-load-error></alps-page-load-error>`;
         }
+        if (route.load && this.holdsPageFor(route.component)) return this.shownView;
         let cachedEl = this.pluginPages.get(route.path);
         if (!cachedEl) {
           cachedEl = document.createElement(route.component);
@@ -841,6 +850,50 @@ export class AppRoot extends LitElement {
     });
 
     return baseRoutes;
+  }
+
+  /** What the route view drew last: the page a hold keeps on screen. */
+  private shownView: unknown = undefined;
+
+  /** The page being waited for while the one before it stays on screen. */
+  private pageHold: { component: string; expired: boolean; timer: number } | null = null;
+
+  /**
+   * Whether to keep the page on screen while `component`'s module loads, for
+   * a route that has one to load.
+   *
+   * Each page draws its own header, so a page drawn before its module has run
+   * is an empty element, and the whole window went white between the page
+   * that left and the one arriving. The page that is leaving stays instead,
+   * until the new one is defined or PAGE_HOLD_MS has passed, whichever is
+   * first; then the new page is drawn, as it arrives. Not on the first page
+   * the app draws, which has nothing before it, and not over an empty view.
+   *
+   * The page held keeps the address of the one arriving: the mailbox and the
+   * plugin pages ignore an address that is not theirs.
+   */
+  private holdsPageFor(component: string): boolean {
+    if (customElements.get(component) || this.shownView === undefined || this.shownView === nothing) return false;
+    if (this.pageHold?.component !== component) {
+      this.endPageHold();
+      const hold = { component, expired: false, timer: 0 };
+      hold.timer = window.setTimeout(() => {
+        hold.expired = true;
+        if (this.pageHold === hold) this.requestUpdate();
+      }, PAGE_HOLD_MS);
+      void customElements.whenDefined(component).then(() => {
+        if (this.pageHold !== hold) return;
+        this.endPageHold();
+        this.requestUpdate();
+      });
+      this.pageHold = hold;
+    }
+    return !this.pageHold.expired;
+  }
+
+  private endPageHold() {
+    if (this.pageHold) clearTimeout(this.pageHold.timer);
+    this.pageHold = null;
   }
 
   private loadFailurePath: string | null = null;
@@ -855,6 +908,8 @@ export class AppRoot extends LitElement {
         this.loadFailurePath = path;
         resetComponentLoadFailures();
       }
+      // Each navigation waits for its own page, or none.
+      this.endPageHold();
       this.endBootOnNavigation(event);
       this.trackSettingsEntry(event);
       // A missing page's reload waits while something would be lost, and
@@ -1079,6 +1134,7 @@ export class AppRoot extends LitElement {
     // window's backdrop) and inert, in a stacking context of its own at 0, so
     // its header (20000 inside it) is under the window and the composers.
     const view = this.router.render();
+    this.shownView = view;
     const settings = this.settingsWindow();
     const behind = settings !== nothing;
 

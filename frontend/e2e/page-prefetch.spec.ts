@@ -119,9 +119,9 @@ test("Calendar and Contacts open without a reload after their files are gone", a
   await expect.poll(() => pageModules(fetched)).toEqual(["calendar", "contacts", "tasks"]);
   const routeAssets = await page.evaluate(() => {
     const manifest = document.getElementById("alps-route-assets")?.textContent;
-    const assets = JSON.parse(manifest ?? "{}") as Record<string, string[] | undefined>;
+    const listed = JSON.parse(manifest ?? "{}") as Record<string, { assets: string[] } | undefined>;
     const routes = ["caldav/calendar-page", "caldav/tasks-page", "carddav/contacts-page"];
-    return routes.flatMap(route => assets[route] ?? []).map(url => new URL(url, location.href).pathname);
+    return routes.flatMap(route => listed[route]?.assets ?? []).map(url => new URL(url, location.href).pathname);
   });
   await expect.poll(() => routeAssets.filter(asset => !fetched.has(asset))).toEqual([]);
   await page.waitForFunction(() => !!customElements.get("alps-floating-composer"));
