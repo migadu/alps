@@ -12,6 +12,11 @@ import (
 // Use the calendar's limit on the number of recurrence results inspected.
 const maxOccurrenceDayRuleSteps = 250_000
 
+// maxOccurrenceDayRuleWork bounds the work of reading a counted rule from its
+// DTSTART, as ruleWork counts it: about 680 years of a daily rule with three
+// lists, or 2,700 of a daily rule with none.
+const maxOccurrenceDayRuleWork = 1_000_000
+
 // calendarCycle is how often the Gregorian calendar repeats in years: 146,097
 // days, 20,871 weeks.
 const calendarCycle = 400
@@ -104,7 +109,20 @@ func (s *seriesDays) has(day time.Time) bool {
 
 // A COUNT counts from DTSTART. Read only as far as the furthest day asked
 // about and remember the results so earlier questions do not restart the rule.
+// A day further from DTSTART than maxOccurrenceDayRuleWork allows gets no
+// answer from the rule.
 func (s *seriesDays) countedRuleHas(day time.Time) bool {
+	if ruleWork(*s.rule, s.first, day) > maxOccurrenceDayRuleWork {
+		return false
+	}
+	// Only a day the rule reaches without its count can be one of its days.
+	// Reading towards one stops there, or sooner where the count runs out,
+	// never at a later day of the rule however far that lies.
+	uncounted := *s.rule
+	uncounted.Count = 0
+	if !occurrenceRuleHasDay(uncounted, s.first, day) {
+		return false
+	}
 	stamp := day.Unix()
 	for s.countedNext != nil && (len(s.countedDays) == 0 || s.countedDays[len(s.countedDays)-1] < stamp) {
 		at, ok := s.countedNext()
@@ -119,6 +137,24 @@ func (s *seriesDays) countedRuleHas(day time.Time) bool {
 	}
 	_, found := slices.BinarySearch(s.countedDays, stamp)
 	return found
+}
+
+// ruleWork is the work of reading a rule from first through day: each period
+// on the way checks each of its days against every value of the rule's lists.
+func ruleWork(options rrule.ROption, first, day time.Time) int64 {
+	elapsed := (day.Unix() - first.Unix()) / 86_400
+	periods, length := elapsed, int64(1)
+	switch options.Freq {
+	case rrule.YEARLY:
+		periods, length = int64(day.Year()-first.Year()), 366
+	case rrule.MONTHLY:
+		periods, length = int64((day.Year()-first.Year())*12+int(day.Month())-int(first.Month())), 31
+	case rrule.WEEKLY:
+		periods, length = elapsed/7, 7
+	}
+	values := len(options.Bysetpos) + len(options.Bymonth) + len(options.Bymonthday) + len(options.Byyearday) +
+		len(options.Byweekno) + len(options.Byweekday) + len(options.Byeaster)
+	return (periods/int64(options.Interval) + 1) * length * int64(1+values)
 }
 
 func (s *seriesDays) readMaster() {
@@ -293,6 +329,9 @@ func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
 		}
 		start = day
 	}
+	if len(options.Byeaster) != 0 && options.Freq >= rrule.WEEKLY {
+		return easterPeriodHasDay(options, start, day)
+	}
 	if len(options.Byeaster) == 0 {
 		shift := max(endOfCalendar.Year()-calendarCycle-day.Year(), 0) / calendarCycle * calendarCycle
 		start = start.AddDate(shift, 0, 0)
@@ -324,6 +363,66 @@ func occurrenceRuleHasDay(options rrule.ROption, first, day time.Time) bool {
 		at, ok := next()
 		if !ok || !at.Before(day) {
 			return ok && at.Equal(day)
+		}
+	}
+	return false
+}
+
+// easterPeriodHasDay reports whether the daily or weekly period of an
+// Easter-relative rule that runs from start holds day. Easter does not follow
+// the 400-year cycle of the calendar, so such a rule is not moved near the
+// calendar's end as others are, and a daily or weekly rule would step from
+// its period to that end a month at a time. It is read through a yearly rule
+// of the period's year instead, which steps there at once and passes the
+// same days: a daily or weekly rule's lists, without BYDAY ordinals, filter
+// the days of a year as a yearly rule's do. BYSETPOS then picks among the
+// days of the period that pass. A week that runs into the next year gets no
+// answer.
+func easterPeriodHasDay(options rrule.ROption, start, day time.Time) bool {
+	end := start.AddDate(0, 0, 1)
+	if options.Freq == rrule.WEEKLY {
+		end = start.AddDate(0, 0, 7-(mondayFirst(start)-options.Wkst.Day()+7)%7)
+	}
+	if end.AddDate(0, 0, -1).Year() != start.Year() {
+		return false
+	}
+	positions := options.Bysetpos
+	options.Freq = rrule.YEARLY
+	options.Dtstart = time.Date(start.Year(), time.January, 1, 0, 0, 0, 0, time.UTC)
+	options.Interval = endOfCalendar.Year() - start.Year() + 2
+	options.Count, options.Until, options.Bysetpos = 0, time.Time{}, nil
+	if len(options.Byweekday) != 0 {
+		weekdays := make([]rrule.Weekday, len(options.Byweekday))
+		for i, w := range options.Byweekday {
+			weekdays[i] = w.Nth(0)
+		}
+		options.Byweekday = weekdays
+	}
+	recurrence, err := rrule.NewRRule(options)
+	if err != nil {
+		return false
+	}
+	next := recurrence.Iterator()
+	var passed []time.Time
+	for {
+		at, ok := next()
+		if !ok || !at.Before(end) {
+			break
+		}
+		if !at.Before(start) {
+			passed = append(passed, at)
+		}
+	}
+	if len(positions) == 0 {
+		return slices.ContainsFunc(passed, day.Equal)
+	}
+	for _, position := range positions {
+		i := position - 1
+		if position < 0 {
+			i = len(passed) + position
+		}
+		if i >= 0 && i < len(passed) && passed[i].Equal(day) {
+			return true
 		}
 	}
 	return false
