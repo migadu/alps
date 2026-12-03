@@ -509,11 +509,11 @@ const calendarCycle = 400
 
 // ruleCycle is how many years a rule's dates take to come round to the same
 // days: as many cycles of the calendar as its interval needs to step onto
-// the start of one. A rule that repeats within a day has none here, nor one
-// with an Easter offset, whose dates follow Easter rather than the
-// calendar, nor one that comes round only after the year 9999.
+// the start of one. A rule with an Easter offset has none here, since its
+// dates follow Easter rather than the calendar, nor one that comes round
+// only after the year 9999.
 func ruleCycle(options *rrule.ROption) (years int, ok bool) {
-	var periods int // in a cycle of the calendar
+	var periods int64 // in a cycle of the calendar
 	switch options.Freq {
 	case rrule.YEARLY:
 		periods = calendarCycle
@@ -523,18 +523,24 @@ func ruleCycle(options *rrule.ROption) (years int, ok bool) {
 		periods = 20871
 	case rrule.DAILY:
 		periods = 146097
+	case rrule.HOURLY:
+		periods = 146097 * 24
+	case rrule.MINUTELY:
+		periods = 146097 * 1440
+	case rrule.SECONDLY:
+		periods = 146097 * 86400
 	default:
 		return 0, false
 	}
 	if len(options.Byeaster) != 0 {
 		return 0, false
 	}
-	n := max(options.Interval, 1)
+	n := int64(max(options.Interval, 1))
 	cycles := n / gcd(n, periods)
-	if cycles > lastRecurrenceDate.Year()/calendarCycle {
+	if cycles > int64(lastRecurrenceDate.Year()/calendarCycle) {
 		return 0, false
 	}
-	return cycles * calendarCycle, true
+	return int(cycles) * calendarCycle, true
 }
 
 // ruleMayGiveDateAfter reports whether a series' rule may give a date that
@@ -548,9 +554,11 @@ func ruleCycle(options *rrule.ROption) (years int, ok bool) {
 // of them. The week is for a weekly rule's first week, which the rule
 // library reads from the series start rather than from the week's first
 // day, so that BYSETPOS can pick fewer dates there than in the same week a
-// cycle later. A rule ruleCycle has no span for, or one that gives more
-// dates on the way than a listing reads, may give a date.
+// cycle later. A rule ruleCycle has no span for, or one that costs more
+// work or gives more dates on the way than a listing reads, may give a
+// date.
 func ruleMayGiveDateAfter(options rrule.ROption, wallStart, after time.Time) bool {
+	asDailyRule(&options)
 	years, ok := ruleCycle(&options)
 	if !ok {
 		return true
@@ -573,14 +581,27 @@ func ruleMayGiveDateAfter(options rrule.ROption, wallStart, after time.Time) boo
 	options.Dtstart = options.Dtstart.AddDate(years, 0, 0)
 	from, until = from.AddDate(years, 0, 0), until.AddDate(years, 0, 0)
 	options.Until = until
-	rule, err := itip.NewRule(options)
-	if err != nil {
-		return true
+	var next rrule.Next
+	var walk *dayWalk
+	if options.Freq > rrule.DAILY {
+		var err error
+		if walk, err = walkByDay(options, from); err != nil {
+			return true
+		}
+		next = walk.nextDate
+	} else {
+		rule, err := itip.NewRule(options)
+		if err != nil {
+			return true
+		}
+		next = rule.Iterator()
 	}
-	next := rule.Iterator()
 	for range maxRuleSteps {
 		at, ok := next()
-		if !ok || !at.Before(until) {
+		if !ok {
+			return walk != nil && walk.over
+		}
+		if !at.Before(until) {
 			return false
 		}
 		if !at.Before(from) {
@@ -590,7 +611,7 @@ func ruleMayGiveDateAfter(options rrule.ROption, wallStart, after time.Time) boo
 	return true
 }
 
-func gcd(a, b int) int {
+func gcd(a, b int64) int64 {
 	for b != 0 {
 		a, b = b, a%b
 	}
