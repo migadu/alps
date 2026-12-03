@@ -91,7 +91,7 @@ func (f *frontendFiles) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// Directories, missing files, and /index.html (which redirects to /)
 	// are http.FileServer's to answer, as before.
 	if file == nil || name == "index.html" && req.URL.Path != "/" {
-		f.files.ServeHTTP(w, req)
+		f.serveFallback(w, req, name)
 		return
 	}
 
@@ -121,11 +121,29 @@ func (f *frontendFiles) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	h.Set("ETag", file.etag)
 	content, err := f.hfs.Open(name)
 	if err != nil {
-		f.files.ServeHTTP(w, req)
+		f.serveFallback(w, req, name)
 		return
 	}
 	defer content.Close()
 	http.ServeContent(w, req, name, time.Time{}, content)
+}
+
+func (f *frontendFiles) serveFallback(w http.ResponseWriter, req *http.Request, name string) {
+	if hashedName.MatchString(name) {
+		w = frontendAssetWriter{w}
+	}
+	f.files.ServeHTTP(w, req)
+}
+
+type frontendAssetWriter struct{ http.ResponseWriter }
+
+func (w frontendAssetWriter) WriteHeader(status int) {
+	if status == http.StatusNotFound {
+		// During a rollout another node may still have this asset. Set the
+		// header here because FileServer clears cache headers on errors.
+		w.Header().Set("Cache-Control", "no-store")
+	}
+	w.ResponseWriter.WriteHeader(status)
 }
 
 // gzipped compresses a file the first time it is asked for. Formats that are

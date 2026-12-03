@@ -243,50 +243,9 @@ function onVisibilityChange(): void {
   }
 }
 
-let backgroundImports = 0;
-const deferredPreloadErrors = new Map<unknown, number>();
-
-function consumePreloadError(error: unknown): boolean {
-  const count = deferredPreloadErrors.get(error);
-  if (count === undefined) return false;
-  if (count === 1) deferredPreloadErrors.delete(error);
-  else deferredPreloadErrors.set(error, count - 1);
-  return true;
-}
-
-/** Import a speculative page without requesting a reload if it fails. */
-export async function importPageInBackground(load: () => Promise<unknown>): Promise<void> {
-  backgroundImports++;
-  try {
-    await load();
-  } catch (error) {
-    consumePreloadError(error);
-    throw error;
-  } finally {
-    backgroundImports--;
-  }
-}
-
+/** Recover when a native lazy import cannot load. */
 function onPreloadError(event: Event): void {
-  if (backgroundImports === 0) {
-    event.preventDefault();
-    requestMissingPageReload();
-    return;
-  }
-
-  // Vite dispatches the event before rejecting the import with its payload.
-  // Leave the rejection intact and wait one task for the background loader to
-  // claim it. Count events in case concurrent imports reject with the same
-  // error, so the background rejection still leaves a visit's event to act on.
-  const { payload } = event as Event & { payload: unknown };
-  deferredPreloadErrors.set(payload, (deferredPreloadErrors.get(payload) ?? 0) + 1);
-  setTimeout(() => {
-    if (consumePreloadError(payload)) requestMissingPageReload();
-  });
-}
-
-/** Recover when a page the user asked for cannot load. */
-function requestMissingPageReload(): void {
+  event.preventDefault();
   Logger.warn('A lazily loaded chunk is missing; the server was likely upgraded.');
   pending = true;
   missingPagePending = true;
