@@ -1409,29 +1409,38 @@ func lastOnset(opt rrule.ROption, through time.Time) time.Time {
 	if opt.Until.IsZero() {
 		opt.Until = through
 	}
+	interval := max(opt.Interval, 1)
+	// A rule with a COUNT counts every onset from DTSTART, for its first
+	// maxCountedObservanceSteps intervals, and a time past them reads its
+	// last onset within them.
+	if opt.Count != 0 {
+		if last := opt.Dtstart.AddDate(min(maxCountedObservanceSteps*interval, endOfCalendar.Year()), 0, 0); last.Before(opt.Until) {
+			opt.Until = last.Add(-time.Second)
+		}
+		return before(opt)
+	}
 	// Zones are defined from long ago (Outlook's start in 1601), and walking
 	// every year since is slow. Without a COUNT, the rule started on the same
 	// month, day and time of a later year its interval reaches gives the same
 	// onsets from then on. It starts early enough that the next year it
-	// reaches is over before the year it is read up to. A rule that skips
-	// years may have no onset since; it is then read from DTSTART, as is a
-	// rule with a COUNT, which counts every onset from there.
-	if opt.Count == 0 {
-		end := through
-		if opt.Until.Before(end) {
-			end = opt.Until
+	// reaches is over before the year it is read up to. February 29 moves to
+	// March 1 in a common year, so a rule from February 29 starts in the
+	// latest of the next few years back that is a leap year. A rule that skips
+	// years may have no onset since; it is then read from DTSTART.
+	end := through
+	if opt.Until.Before(end) {
+		end = opt.Until
+	}
+	for years, tries := (end.Year()-1-interval-opt.Dtstart.Year())/interval*interval, 0; years > 0 && tries < 8; years, tries = years-interval, tries+1 {
+		later := opt
+		later.Dtstart = opt.Dtstart.AddDate(years, 0, 0)
+		if later.Dtstart.Month() != opt.Dtstart.Month() {
+			continue
 		}
-		interval := max(opt.Interval, 1)
-		if years := (end.Year() - 1 - interval - opt.Dtstart.Year()) / interval * interval; years > 0 {
-			later := opt
-			later.Dtstart = opt.Dtstart.AddDate(years, 0, 0)
-			// February 29 moves to March 1 in a common year.
-			if later.Dtstart.Month() == opt.Dtstart.Month() {
-				if t := before(later); !t.IsZero() {
-					return t
-				}
-			}
+		if t := before(later); !t.IsZero() {
+			return t
 		}
+		break
 	}
 	return before(opt)
 }
