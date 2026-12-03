@@ -118,7 +118,7 @@ An error the handler returns becomes a JSON answer `{"error": ..., "code": ..., 
 
 These are recognised in an error that wraps them, so wrap with `%w`, not `%v`, as `gpg` does for its store errors: an error wrapped with `%v` is a 500.
 
-A panic in a handler is recovered, logged, and answered with a plain-text 500.
+A panic in a handler is recovered, logged, and answered with a plain-text 500. Once the answer has begun, it is cut off instead: the connection is closed, or the HTTP/2 stream reset, so that the client sees it end short rather than take what was sent for all of it.
 
 ### Configuration and Per-User Data
 
