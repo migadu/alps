@@ -2711,6 +2711,7 @@ export class MailboxPage extends LitElement {
         if (this.currentMailbox === e.detail.name) {
           this.currentPage = 0;
           this.selectedMessage = null;
+          if (this.filterQuery) this.clearSelection();
           this.filterQuery = '';
           this.loadingMessages = true;
           this.updateUrl(e.detail.name, 0, null);
