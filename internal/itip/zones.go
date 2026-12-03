@@ -118,7 +118,7 @@ type ruleYear struct {
 // year read.
 func ruleOnset(rule string, start, through time.Time) (time.Time, bool) {
 	if len(rule) > maxKeptZoneNameBytes {
-		opt, err := rrule.StrToROption(rule)
+		opt, err := RecurrenceRule(rule)
 		if err != nil {
 			return time.Time{}, false
 		}
@@ -135,7 +135,7 @@ func ruleOnset(rule string, start, through time.Time) (time.Time, bool) {
 	keptRules.RUnlock()
 	if kept == nil {
 		kept = &keptRule{years: make(map[int]*ruleYear)}
-		if opt, err := rrule.StrToROption(rule); err == nil {
+		if opt, err := RecurrenceRule(rule); err == nil {
 			opt.Dtstart = start
 			kept.opt = opt
 		}
