@@ -1,4 +1,4 @@
-import{S as e,_ as t,b as n,d as r,f as i,v as a}from"./lit-C1JpwTAY.js";import{n as o,t as s,x as c}from"./alps-button-BCh4VMSF.js";var l=class extends t{constructor(...e){super(...e),this.icon=``,this.title=``,this.disabled=!1,this.active=!1,this.spinning=!1}static{this.styles=[o,e`
+import{S as e,_ as t,b as n,d as r,f as i,v as a}from"./lit-C1JpwTAY.js";import{n as o,t as s,x as c}from"./alps-button-DZn6ztNz.js";var l=class extends t{constructor(...e){super(...e),this.icon=``,this.title=``,this.disabled=!1,this.active=!1,this.spinning=!1}static{this.styles=[o,e`
     :host {
       display: inline-flex;
       line-height: 0;
