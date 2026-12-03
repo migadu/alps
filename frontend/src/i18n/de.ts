@@ -646,6 +646,8 @@ export const de: TranslationDictionary = {
     },
     undoFailed: 'Rückgängig machen fehlgeschlagen',
     messageDeleteFailed: 'Die Nachricht konnte nicht gelöscht werden',
+    messagesDeleteFailed: 'Die Nachrichten konnten nicht gelöscht werden',
+    deleteViewChanged: 'Es wurde nichts gelöscht: Der angezeigte Ordner oder die angezeigte Suche hat sich geändert',
     moveFailed: 'Verschieben fehlgeschlagen',
     copyFailed: 'Kopieren fehlgeschlagen',
     subscribeFailed: "Abonnieren fehlgeschlagen",

@@ -729,6 +729,8 @@ export const ptBR = {
     },
     undoFailed: 'Não foi possível desfazer',
     messageDeleteFailed: 'Não foi possível excluir a mensagem',
+    messagesDeleteFailed: 'Não foi possível excluir as mensagens',
+    deleteViewChanged: 'Nada foi excluído: a pasta ou a pesquisa na tela mudou',
     moveFailed: 'Não foi possível mover',
     copyFailed: 'Não foi possível copiar',
     subscribeFailed: 'Não foi possível assinar a pasta',

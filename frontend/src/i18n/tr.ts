@@ -713,6 +713,8 @@ export const tr = {
     },
     undoFailed: 'Bu işlem geri alınamadı',
     messageDeleteFailed: 'İleti silinemedi',
+    messagesDeleteFailed: 'İletiler silinemedi',
+    deleteViewChanged: 'Hiçbir şey silinmedi: ekrandaki klasör veya arama değişti',
     moveFailed: 'Taşınamadı',
     copyFailed: 'Kopyalanamadı',
     subscribeFailed: 'Abone olunamadı',

@@ -644,6 +644,8 @@ export const it = {
     },
     undoFailed: 'Impossibile annullare',
     messageDeleteFailed: 'Non è stato possibile eliminare il messaggio',
+    messagesDeleteFailed: 'Non è stato possibile eliminare i messaggi',
+    deleteViewChanged: 'Non è stato eliminato nulla: la cartella o la ricerca sullo schermo è cambiata',
     moveFailed: 'Impossibile spostare',
     copyFailed: 'Impossibile copiare',
     subscribeFailed: "Impossibile sottoscrivere",

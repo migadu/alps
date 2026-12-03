@@ -785,6 +785,8 @@ export const ar = {
     },
     undoFailed: 'تعذر التراجع عن ذلك',
     messageDeleteFailed: 'تعذر حذف الرسالة',
+    messagesDeleteFailed: 'تعذر حذف الرسائل',
+    deleteViewChanged: 'لم يُحذف شيء: تغيّر المجلد أو البحث المعروض',
     moveFailed: 'تعذر النقل',
     copyFailed: 'تعذر النسخ',
     subscribeFailed: 'تعذر الاشتراك',

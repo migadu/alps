@@ -358,7 +358,26 @@ describe('the open message deleted or moved away', () => {
     await el._confirmDelete();
 
     expect(remove).not.toHaveBeenCalled();
-    expect(toasts.map(toast => toast.detail.message)).toEqual(['toast.messageDeleteFailed']);
+    // Not that a message could not be deleted: nothing was asked of the server.
+    expect(toasts.map(toast => toast.detail.message)).toEqual(['toast.deleteViewChanged']);
+  });
+
+  it('says the messages could not be deleted when the server refuses a whole-folder delete', async () => {
+    const el = await page(8, { mailbox: 'Trash' });
+    history.replaceState(null, '', '/#/mailbox/Trash');
+    el.handleHashChange();
+    el.selectAllMatching = true;
+    el.selectedKeys = new Set([messageKey('Trash', 9), messageKey('Trash', 8), messageKey('Trash', 7)]);
+    await el.updateComplete;
+    vi.spyOn(messageSync, 'fetch').mockResolvedValue(undefined);
+    const remove = vi.spyOn(messageOperations, 'deleteMatchingResult').mockResolvedValue({ ok: false, reason: 'failed' });
+    const toasts = record<CustomEvent>(window, 'show-toast');
+
+    await act(el, { action: 'delete' });
+    await el._confirmDelete();
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('Trash', { query: '', except: [] });
+    expect(toasts.map(toast => toast.detail.message)).toEqual(['toast.messagesDeleteFailed']);
   });
 
   it('moves only the originally checked keys after the permanent part of a mixed delete', async () => {

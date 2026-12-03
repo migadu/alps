@@ -716,6 +716,8 @@ export const en = {
     },
     undoFailed: 'Could not undo that',
     messageDeleteFailed: 'The message could not be deleted',
+    messagesDeleteFailed: 'The messages could not be deleted',
+    deleteViewChanged: 'Nothing was deleted: the folder or search on screen changed',
     moveFailed: 'Could not move that',
     copyFailed: 'Could not copy that',
     subscribeFailed: "Could not subscribe",

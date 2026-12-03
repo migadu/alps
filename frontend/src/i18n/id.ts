@@ -695,6 +695,8 @@ export const id = {
     },
     undoFailed: 'Tindakan itu tidak dapat diurungkan',
     messageDeleteFailed: 'Pesan tidak dapat dihapus',
+    messagesDeleteFailed: 'Pesan-pesan tidak dapat dihapus',
+    deleteViewChanged: 'Tidak ada yang dihapus: folder atau pencarian di layar telah berubah',
     moveFailed: 'Tidak dapat dipindahkan',
     copyFailed: 'Tidak dapat disalin',
     subscribeFailed: 'Tidak dapat berlangganan folder',

@@ -713,6 +713,8 @@ export const hi = {
     },
     undoFailed: 'इसे वापस नहीं किया जा सका',
     messageDeleteFailed: 'संदेश हटाया नहीं जा सका',
+    messagesDeleteFailed: 'संदेश हटाए नहीं जा सके',
+    deleteViewChanged: 'कुछ भी नहीं हटाया गया: स्क्रीन पर दिख रहा फ़ोल्डर या खोज बदल गई',
     moveFailed: 'इसे ले जाया नहीं जा सका',
     copyFailed: 'इसे कॉपी नहीं किया जा सका',
     subscribeFailed: 'सदस्यता नहीं ली जा सकी',

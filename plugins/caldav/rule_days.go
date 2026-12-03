@@ -1,6 +1,7 @@
 package alpscaldav
 
 import (
+	"slices"
 	"time"
 
 	"github.com/migadu/alps/internal/itip"
@@ -100,6 +101,67 @@ func walkByDay(options rrule.ROption, from time.Time) (*dayWalk, error) {
 	options.Byweekday, options.Byeaster = nil, nil
 	w.times = options
 	return w, nil
+}
+
+// asDailyRule rewrites a rule that repeats within a day as the daily rule
+// with the same dates, when there is one that names at most 1,440 times a
+// day: when the rule has no BYSETPOS, and its
+// interval divides a day into whole steps of hours, an hour into whole steps
+// of minutes, or a minute into whole steps of seconds. Each of its days then
+// has the same times, every combination of the hours, minutes and seconds the
+// rule's step from DTSTART reaches and its lists name, and its day lists
+// leave out the same days as the daily rule's. The library reads the daily
+// rule a day at a time, rather than stepping through every hour, minute or
+// second of each day. A daily rule keeps the times of a day in memory, so a
+// rule with more of them is stepped through as before. It reports whether it
+// rewrote the rule.
+func asDailyRule(options *rrule.ROption) bool {
+	if options.Freq <= rrule.DAILY || len(options.Bysetpos) != 0 {
+		return false
+	}
+	first, n := options.Dtstart, max(options.Interval, 1)
+	// every is a list the rule names, or every value when it names none.
+	every := func(list []int, size int) []int {
+		if len(list) != 0 {
+			return list
+		}
+		values := make([]int, size)
+		for v := range values {
+			values[v] = v
+		}
+		return values
+	}
+	// stepped is every value of a list that the rule's step from from
+	// reaches.
+	stepped := func(list []int, size, from int) []int {
+		return slices.DeleteFunc(slices.Clone(every(list, size)), func(v int) bool { return (v-from)%n != 0 })
+	}
+	// An hourly rule takes the minute and second of DTSTART when it names
+	// none, and a minutely rule the second.
+	minutes, seconds := options.Byminute, options.Bysecond
+	if len(minutes) == 0 && options.Freq == rrule.HOURLY {
+		minutes = []int{first.Minute()}
+	}
+	if len(seconds) == 0 && options.Freq != rrule.SECONDLY {
+		seconds = []int{first.Second()}
+	}
+	var hours []int
+	switch {
+	case options.Freq == rrule.HOURLY && 24%n == 0:
+		hours = stepped(options.Byhour, 24, first.Hour())
+	case options.Freq == rrule.MINUTELY && 60%n == 0:
+		hours, minutes = every(options.Byhour, 24), stepped(minutes, 60, first.Minute())
+	case options.Freq == rrule.SECONDLY && 60%n == 0:
+		hours, minutes, seconds = every(options.Byhour, 24), every(minutes, 60), stepped(seconds, 60, first.Second())
+	default:
+		return false
+	}
+	if times := len(hours) * len(minutes) * len(seconds); times == 0 || times > 1_440 {
+		return false
+	}
+	options.Freq, options.Interval = rrule.DAILY, 1
+	options.Byhour, options.Byminute, options.Bysecond = hours, minutes, seconds
+	return true
 }
 
 // midnight is the start of the day of t, a time in UTC.

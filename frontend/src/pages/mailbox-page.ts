@@ -2572,7 +2572,7 @@ export class MailboxPage extends LitElement {
         if (origin.mailbox !== matching.mailbox || origin.query !== matching.scope.query) {
           // Another folder or search is on screen, and the selection went
           // with the old one (see readMailboxHash). Say nothing was deleted.
-          this.reportActionFailed('toast.messageDeleteFailed', 'The message could not be deleted');
+          this.reportActionFailed('toast.deleteViewChanged', 'Nothing was deleted: the folder or search on screen changed');
           return;
         }
         const openWasChecked = origin.key !== null && this.selectedKeys.has(origin.key) && !this.excludedKeys.has(origin.key);
@@ -2586,7 +2586,8 @@ export class MailboxPage extends LitElement {
             : (many ? this.i18nStore?.t('toast.messagesPermanentlyDeleted', { count }) : this.i18nStore?.t('toast.messagePermanentlyDeleted'));
           this.showGlobalToast(toastMessage, '', undefined, UNDO_TOAST_TIMEOUT_MS);
         } else if (result.reason !== 'auth') {
-          this.reportActionFailed('toast.messageDeleteFailed', 'The message could not be deleted');
+          if (many) this.reportActionFailed('toast.messagesDeleteFailed', 'The messages could not be deleted');
+          else this.reportActionFailed('toast.messageDeleteFailed', 'The message could not be deleted');
         }
         return;
       }
