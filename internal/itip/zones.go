@@ -20,6 +20,13 @@ var keptZones = struct {
 	byName map[string]*time.Location
 }{byName: make(map[string]*time.Location)}
 
+// loadSystemZone and readRuleOnset are time.LoadLocation and lastOnset, as
+// variables so that a test can count what reaches them.
+var (
+	loadSystemZone = time.LoadLocation
+	readRuleOnset  = lastOnset
+)
+
 // loadLocation reuses a system zone without caching unknown calendar TZIDs.
 func loadLocation(tzid string) (*time.Location, bool) {
 	keptZones.RLock()
@@ -29,13 +36,13 @@ func loadLocation(tzid string) (*time.Location, bool) {
 		return loc, true
 	}
 	if len(tzid) > maxKeptZoneNameBytes {
-		loc, err := time.LoadLocation(tzid)
+		loc, err := loadSystemZone(tzid)
 		return loc, err == nil
 	}
 	// The location can retain its name. Copy it before loading so a cached
 	// zone owns only its name even when the input is part of a larger string.
 	name := strings.Clone(tzid)
-	loc, err := time.LoadLocation(name)
+	loc, err := loadSystemZone(name)
 	if err != nil {
 		return nil, false
 	}
