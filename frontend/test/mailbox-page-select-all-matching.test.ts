@@ -421,6 +421,21 @@ describe('a gesture over the folder', () => {
     expect(el.selectAllMatching).toBe(true);
     expect(el.selectedKeys).toEqual(new Set(inInbox('1', '2')));
   });
+
+  it('checks the page now shown when a refusal restores a whole-folder selection after a page turn', async () => {
+    const el = await page();
+    const server = holdWrites();
+    refuse = true;
+
+    const archived = act(el, { action: 'archive' });
+    await waitFor(() => server.asked.length > 0, 'the whole-folder move');
+    await turnToSecondPage(el, 'INBOX', ['3', '4']);
+    server.release();
+    await archived;
+
+    expect(el.selectAllMatching).toBe(true);
+    expect(el.selectedKeys).toEqual(new Set(inInbox('3', '4')));
+  });
 });
 
 describe('deleting a whole folder for good', () => {

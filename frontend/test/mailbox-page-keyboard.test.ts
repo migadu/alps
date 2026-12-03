@@ -390,6 +390,46 @@ describe('mail action shortcuts', () => {
     for (const answer of answers) answer({ success: true, uidMapping: {} });
   });
 
+  it('does not archive the same focused row twice when z is pressed again before the list redraws', async () => {
+    const { list } = await shownInbox();
+    const answers: ((value: unknown) => void)[] = [];
+    const moves = vi.spyOn(messageOperations, 'moveMessages').mockImplementation(
+      () => new Promise(resolve => { answers.push(resolve); }) as any);
+    press(document.body, 'ArrowDown');
+
+    press(listContent(list), 'z');
+    press(listContent(list), 'z');
+    await waitFor(() => moves.mock.calls.length > 0, 'the first archive');
+    await flush();
+
+    expect(moves.mock.calls.map(call => call[1])).toEqual([['9']]);
+    for (const answer of answers) answer({ success: true, uidMapping: {} });
+  });
+
+  it('does not archive the open message twice when z is pressed again before the next message lands', async () => {
+    const { page } = await shownInbox();
+    history.replaceState(null, '', '#/mailbox/INBOX?uid=9');
+    page.selectedMessage = page.messages[0];
+    await page.updateComplete;
+    const reader = shadow<El>(page, 'alps-message-reader');
+    await reader.updateComplete;
+    await waitFor(() => !reader.loading, 'the reader response');
+
+    const answers: ((value: unknown) => void)[] = [];
+    const moves = vi.spyOn(messageOperations, 'moveMessages').mockImplementation(
+      () => new Promise(resolve => { answers.push(resolve); }) as any);
+
+    // First z starts archiving 9 and changes the URL to 8; a second z before
+    // hashchange updates selectedMessage must not archive 9 a second time.
+    press(reader, 'z');
+    press(reader, 'z');
+    await waitFor(() => moves.mock.calls.length > 0, 'the first archive');
+    await flush();
+
+    expect(moves.mock.calls.map(call => call[1])).toEqual([['9']]);
+    for (const answer of answers) answer({ success: true, uidMapping: {} });
+  });
+
   it('restores a cursor row when archiving is refused', async () => {
     const { page, list } = await shownInbox();
     vi.spyOn(messageOperations, 'moveMessages').mockResolvedValue({ success: false, reason: 'failed' });
