@@ -9,16 +9,17 @@ import (
 )
 
 // Whether a series with a count is over is read from its start up to its
-// first occurrence that ends after now. A rule's periods and the calendar
-// come round to the same days together after whole 400-year cycles: one for
-// an interval of 1, and more when the interval does not divide the days,
-// weeks, months or years of a cycle. A rule that gives no date within that
-// span after now gives none later. So a series whose rule reaches no date
-// at all, here one that asks for the second date of periods that hold one,
-// is found over at no more cost than walking its rule for that span and five
-// centuries more: from the series start to now, and on towards the year 9999
-// as a listing reads, rather than walking it to the year 9999 from its
-// start. The library allocates for each period of these rules.
+// first occurrence that ends after now, unless its rule gives no date from
+// then at all. A rule's periods and the calendar come round to the same
+// days together after whole 400-year cycles: one for an interval of 1, and
+// more when the interval does not divide the days, weeks, months or years
+// of a cycle. A rule that gives no date within that span after now gives
+// none later. So a series whose rule reaches no date at all, here one that
+// asks for the second date of periods that hold one, is found over at no
+// more cost than walking its rule for that span and five centuries more:
+// from near now through the span, and on towards the year 9999 as a listing
+// reads, rather than walking it to the year 9999 from its start. The
+// library allocates for each period of these rules.
 func TestWhetherACountedSeriesIsOverIsReadWithinACycleOfItsRule(t *testing.T) {
 	for _, c := range []struct {
 		rule  string
@@ -211,5 +212,30 @@ END:VCALENDAR
 	}
 	if ended(cal, testNow) {
 		t.Error("over")
+	}
+}
+
+// A rule whose cycle reaches past the year 9999 is read up to its last
+// second, as a listing reads it. And the zone of a wall time can be
+// further from UTC than a day: ALPS reads an offset of up to 99 hours, 99
+// minutes and 99 seconds. Neither series is over.
+func TestACountedSeriesAtTheEdgesOfItsReadingIsNotOver(t *testing.T) {
+	const zone = "BEGIN:VTIMEZONE\nTZID:Far/West\nBEGIN:STANDARD\nDTSTART:10000101T000000\nTZOFFSETFROM:-3000\nTZOFFSETTO:-3000\nEND:STANDARD\nEND:VTIMEZONE\n"
+	for _, c := range []struct {
+		name, start, end, zone string
+		now                    time.Time
+		next                   time.Time
+	}{
+		{"the last second", "TZID=Europe/Berlin:19991231T235959", "TZID=Europe/Berlin:20000101T005959", "", testNow, time.Date(9999, 12, 31, 22, 59, 59, 0, time.UTC)},
+		{"thirty hours west", "TZID=Far/West:10000601T000000", "TZID=Far/West:10000601T010000", zone, time.Date(9000, 6, 2, 3, 0, 0, 0, time.UTC), time.Date(9000, 6, 2, 6, 0, 0, 0, time.UTC)},
+	} {
+		cal := parseICS(t, "BEGIN:VCALENDAR\nPRODID:-//test//EN\nVERSION:2.0\n"+c.zone+"BEGIN:VEVENT\nUID:series\nDTSTAMP:20260101T000000Z\n"+
+			"DTSTART;"+c.start+"\nDTEND;"+c.end+"\nRRULE:FREQ=YEARLY;INTERVAL=8000;COUNT=2\nSUMMARY:Series\nEND:VEVENT\nEND:VCALENDAR\n")
+		if listed := listedStarts(t, cal, c.next.Add(-time.Hour), c.next.Add(time.Hour)); len(listed) != 1 {
+			t.Fatalf("%s: listed %v around %v", c.name, listed, c.next)
+		}
+		if ended(cal, c.now) {
+			t.Errorf("%s: over", c.name)
+		}
 	}
 }

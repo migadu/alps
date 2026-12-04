@@ -548,29 +548,32 @@ func ruleCycle(options *rrule.ROption) (years int, ok bool) {
 // is, a rule that gives no further date would be read towards the year
 // 9999. On the clock it is written in, a rule's dates come round with the
 // calendar's after ruleCycle's years, so the rule is read here on that
-// clock, without its count or end, for that many years and a week, from a
-// day before after or from its start if that is later. A rule that gives no
-// date there gives none later, and a time zone's clock can only skip some
-// of them. The week is for a weekly rule's first week, which the rule
-// library reads from the series start rather than from the week's first
-// day, so that BYSETPOS can pick fewer dates there than in the same week a
-// cycle later. A rule ruleCycle has no span for, or one that costs more
-// work or gives more dates on the way than a listing reads, may give a
-// date.
+// clock, without its count or end, for that many years and a week, up to
+// the year 9999 at most. The read starts before after by the most a UTC
+// offset can be, or at the rule's start if that is later. A rule that
+// gives no date there gives none later, and a time zone's clock can only
+// skip some of them. The week is for a weekly rule's first week, which the
+// rule library reads from the series start rather than from the week's
+// first day, so that BYSETPOS can pick fewer dates there than in the same
+// week a cycle later. A rule ruleCycle has no span for, or one that costs
+// more work or gives more dates on the way than a listing reads, may give
+// a date.
 func ruleMayGiveDateAfter(options rrule.ROption, wallStart, after time.Time) bool {
 	asDailyRule(&options)
 	years, ok := ruleCycle(&options)
 	if !ok {
 		return true
 	}
-	// A wall time is less than a day from its instant on any clock.
-	from := after.UTC().Add(-24 * time.Hour)
+	// A wall time is less than five days from its instant: a UTC offset is
+	// read as at most 99 hours, 99 minutes and 99 seconds.
+	from := after.UTC().AddDate(0, 0, -5)
 	if wallStart.After(from) {
 		from = wallStart
 	}
+	// Up to the last second of the year 9999, as a listing reads.
 	until := from.AddDate(years, 0, 7)
-	if until.After(lastRecurrenceDate) {
-		until = lastRecurrenceDate
+	if last := lastRecurrenceDate.Add(time.Second); until.After(last) {
+		until = last
 	}
 	options.Count = 0
 	startNear(&options, from)
