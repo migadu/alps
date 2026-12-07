@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/BurntSushi/toml"
 	"github.com/fernet/fernet-go"
@@ -136,6 +137,7 @@ type ServerConfig struct {
 	PushNewMail             bool            `toml:"push_new_mail"`              // Wait on that connection for news of the Inbox (IMAP IDLE) and push it to the pages (default: false)
 	CondStore               bool            `toml:"condstore"`                  // Have the IMAP server number its changes (CONDSTORE) and patch listings with the flags that changed (default: false)
 	PushSubscribedFolders   bool            `toml:"push_subscribed_folders"`    // With push_new_mail, news of the subscribed folders too, where the mail server has NOTIFY (default: false)
+	MasterUserSeparator     string          `toml:"master_user_separator"`      // Between the mailbox and a master user's name in a login, e.g. "@" (sora) or "*" (Dovecot) (default: none, no master logins)
 }
 
 type RateLimitConfig struct {
@@ -541,6 +543,10 @@ func (c *Config) ToOptions() (alps.Options, error) {
 	options.PushNewMail = c.Server.PushNewMail
 	options.CondStore = c.Server.CondStore
 	options.PushSubscribedFolders = c.Server.PushSubscribedFolders
+	if strings.ContainsFunc(c.Server.MasterUserSeparator, unicode.IsSpace) {
+		return alps.Options{}, newConfigError("server.master_user_separator", "the separator %q holds white space", c.Server.MasterUserSeparator)
+	}
+	options.MasterLogin = provider.MasterLogin{Separator: c.Server.MasterUserSeparator}
 
 	// Override rate limiting config from config file
 	if c.Server.RateLimit.Enabled != nil && !*c.Server.RateLimit.Enabled {

@@ -101,6 +101,7 @@ func (p serviceProbe) toServices() (services, error) {
 // Options implements provider.Options for the multi-provider router.
 type Options struct {
 	logger              *slog.Logger
+	masterLogin         provider.MasterLogin
 	DefaultDomain       string
 	Template            string
 	Autodiscover        bool
@@ -124,6 +125,14 @@ type Options struct {
 func (o *Options) SetLogger(logger *slog.Logger) {
 	if o != nil {
 		o.logger = logger
+	}
+}
+
+// SetMasterLogin routes a master user's login by its mailbox, and forwards
+// the settings to every routed backend, which may route by them too.
+func (o *Options) SetMasterLogin(m provider.MasterLogin) {
+	if o != nil {
+		o.masterLogin = m
 	}
 }
 
@@ -314,6 +323,9 @@ func (o *Options) CreateFactory(timeout time.Duration, debug bool) provider.Auth
 			if aware, ok := options.(provider.LoggerAware); ok {
 				aware.SetLogger(o.logger)
 			}
+		}
+		if aware, ok := options.(provider.MasterLoginAware); ok {
+			aware.SetMasterLogin(o.masterLogin)
 		}
 		return options.CreateFactory(timeout, debug)
 	}

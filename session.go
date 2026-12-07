@@ -1403,6 +1403,10 @@ type SessionManager struct {
 	// provider cannot. See Session.Address.
 	addresses provider.AddressResolver
 
+	// masterLogin tells the mailbox of a master user's login from the master
+	// user's name. See Session.Address.
+	masterLogin provider.MasterLogin
+
 	// Whether sessions do the mail work the user is not waiting for on a
 	// background connection, and how long one may go unused before it is
 	// closed. See DoBackgroundMail.
