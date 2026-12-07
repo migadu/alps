@@ -616,8 +616,10 @@ func domainAllowed(allowlist []string, domain string) bool {
 
 // splitUsername separates a login into its local part and domain, applying
 // DefaultDomain when the login carries none. Routing and submission share it
-// so the two cannot disagree about which domain a user belongs to.
+// so the two cannot disagree about which domain a user belongs to. A master
+// user's login is the mailbox's: it is routed to the mailbox's server.
 func (o *Options) splitUsername(username string) (user, domain string, err error) {
+	username, _, _ = o.masterLogin.Split(username)
 	user = username
 	switch strings.Count(username, "@") {
 	case 0:

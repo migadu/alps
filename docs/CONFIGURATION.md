@@ -81,6 +81,17 @@ With `condstore` on:
 
 What it costs: one round trip as each connection signs in, the session's own and its background one. A change made in ALPS moves the number too, so the check after it reads the page again, from the session and with that one `FETCH`.
 
+### 1.6 Master users
+A master user signs in to another user's mailbox with one login that holds the mailbox, a separator and the master user's name: `user@example.com@admin` on Sora, or `user@example.com*admin` on a Dovecot with `auth_master_user_separator = *`. ALPS sends the login to every server as it was given, and the servers decide who may sign in and what a master user may do. A submission server may refuse a master user's login, and then a master user cannot send.
+
+With the separator, ALPS tells the mailbox from the master user's name, and the session's address is the mailbox's: the address a message is sent from and a meeting organized from, where the servers allow it, and the one ALPS recognizes as the user's own. Without it, the whole login is taken for the address, which is no address to send from.
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `master_user_separator` | String | None | The separator between the mailbox and the master user's name, such as `"@"` or `"*"`. It is looked for after a quoted local part. An `"@"` is looked for after the mailbox's own `@`. A login without it is the user's own. Unset, every login is the user's own. |
+
+The multi provider routes a master user's login by the mailbox's domain. A mailbox without a domain is completed with `default_domain`, as a bare login is. The session limits, the login rate limits and the sign-in token still go by the login as given.
+
 ---
 
 ## 2. Rate Limiting (`[server.rate_limit]`)
