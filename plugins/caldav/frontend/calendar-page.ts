@@ -633,6 +633,12 @@ export class CalendarPage extends LitElement {
             background: var(--hover-color);
         }
 
+        /* As tall as the icon. An inline span is a line of text tall and sets
+           the icon on its baseline, above the other toolbar icons. */
+        .invitations-link > span {
+            display: flex;
+        }
+
         .invitations-link svg {
             width: 18px;
             height: 18px;
