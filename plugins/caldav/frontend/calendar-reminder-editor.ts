@@ -35,6 +35,20 @@ export function reminderLabel({ amount, unit, when }: Reminder, i18nStore?: Pick
     return t(OFFSETS[when], { duration });
 }
 
+/**
+ * A task reminder in words, as the editor's presets name one: a task has a
+ * due time, not a start and an end, and its reminders are set against it.
+ */
+export function taskReminderLabel(reminder: Reminder, i18nStore?: Pick<I18nStore, 't' | 'getIntlLanguage'>): string {
+    const { amount, unit, when } = reminder;
+    // Set against a start by another client: worded as an event's.
+    if (!when.endsWith('-end')) return reminderLabel(reminder, i18nStore);
+    const t = (key: string, params?: Record<string, unknown>) => i18nStore?.t(key, params) ?? key;
+    if (amount === 0) return t('calendar.reminders.atDue');
+    const duration = new Intl.NumberFormat(i18nStore?.getIntlLanguage?.(), { style: 'unit', unit, unitDisplay: 'long' }).format(amount);
+    return t(when === 'after-end' ? 'calendar.reminders.offsetAfterDue' : 'calendar.reminders.presetBeforeDue', { duration });
+}
+
 @customElement('calendar-reminder-editor')
 export class CalendarReminderEditor extends LitElement {
     @property({ attribute: false }) reminders: Reminder[] = [];
@@ -95,7 +109,6 @@ export class CalendarReminderEditor extends LitElement {
 
     render() {
         const locked = this.disabled || !this.canAdd;
-        const locale = this.i18nStore?.getIntlLanguage?.();
         const units = Object.keys(UNIT_SECONDS).map(value => ({ value, label: this.t(`units.${value}`) }));
         const relationships = (this.taskMode ? RELATIONSHIPS.slice(2) : RELATIONSHIPS).map(value => ({
             value,
@@ -103,11 +116,7 @@ export class CalendarReminderEditor extends LitElement {
         }));
         const presets = PRESETS.map(preset => ({
             value: `${preset.amount}-${preset.unit}`,
-            label: !this.taskMode ? reminderLabel(preset, this.i18nStore)
-                : preset.amount === 0 ? this.t('atDue')
-                : this.t('presetBeforeDue', {
-                    duration: new Intl.NumberFormat(locale, { style: 'unit', unit: preset.unit, unitDisplay: 'long' }).format(preset.amount),
-                }),
+            label: this.taskMode ? taskReminderLabel({ ...preset, when: 'before-end' }, this.i18nStore) : reminderLabel(preset, this.i18nStore),
         }));
         return html`
             <fieldset>

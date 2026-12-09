@@ -317,9 +317,9 @@ In Day and Week views, timed events that overlap appear side by side within thei
 
 The **Go to date** button in the Calendar toolbar asks for a date; **Go** opens it in Day view. Browser Back returns to the previous view.
 
-**Agenda** lists events and shown tasks for seven days starting at the selected date. Previous and Next move by seven days. Each entry opens the same event or task preview as the grids. In Month, select **+N more** to open Agenda at that day and see the events that did not fit.
+**Agenda** lists events and shown tasks for seven days starting at the selected date. Previous and Next move by seven days. Each entry opens as it does in the grids: an event in its preview, a task in the task panel (see [Tasks](#tasks)). In Month, select **+N more** to open Agenda at that day and see the events that did not fit.
 
-In Month, Week and Day, an event or task on the grid can be focused with Tab and opened with Enter or Space. Escape closes its preview and returns focus to the event or task.
+In Month, Week and Day, an event or task on the grid can be focused with Tab and opened with Enter or Space. Escape closes an event's preview and returns focus to the event.
 
 To add an all-day event, focus a date in Month or the All Day row in Week or Day, then press Enter or Space. To add a timed event, focus the hour grid and use the arrow keys to choose a day and time before pressing Enter or Space.
 
@@ -438,6 +438,8 @@ A message with a calendar part (`text/calendar`, `application/ics` or an `.ics` 
 
 ### Tasks
 Tasks are the VTODOs in the same calendars, served at `GET`/`POST /calendar/tasks`, `POST /calendar/tasks/{path}/edit`, `/complete` and `/respond`, and `DELETE /calendar/tasks/{path}`. Without the caldav plugin there are no tasks.
+
+A task opens in a narrow panel: beside the list on the Tasks page, and in Calendar beside the grid, under the toolbar, when its chip is clicked. The panel first shows the task to be read: its list, due date, repeat, priority, status, reminders, assignees and notes, with a box beside the title that ticks it off. The pen in the panel's toolbar opens the editor in the panel, and Save or Cancel at its foot ends the edit; after a save the panel shows the task as stored. **Add Task** opens the panel straight in the editor. Cancel, closing the panel and opening another task each ask before they discard unsaved changes. On a phone the panel takes the whole screen, with a back arrow that leaves the edit and then the panel. A read-only task opens to be read only.
 
 Use a list's menu on the Tasks page to rename it or delete it. Deleting a list removes all its tasks. If its collection also holds events, the confirmation says that its calendar events will be deleted too. The default list can be renamed when writable. The management menu is available for owned, writable lists.
 

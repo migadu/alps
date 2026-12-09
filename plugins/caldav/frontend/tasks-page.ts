@@ -25,7 +25,8 @@ import { taskTellsSomeone, calendarService, calendarColors, holdsEvents, isDefau
 import { formatDue, inSmartList, isClosed, scopeOf, tasksService } from './tasks-service';
 import type { SmartList, TaskData, TaskList, TaskScope } from './tasks-service';
 import './tasks-list';
-import './task-modal';
+import './task-panel';
+import type { TaskPanel } from './task-panel';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
 const SIDEBAR_WIDTH_DEFAULT = 250;
@@ -47,6 +48,9 @@ const SMART_LISTS: Array<{ id: SmartList; icon: string; label: string }> = [
  * and `?q=` searches. The open work and the finished work are loaded
  * separately (see wantedScope), since finished work only grows and most views
  * never show it.
+ *
+ * A task opens in a narrow panel beside the list, to be read and then edited
+ * (see TaskPanel); on a phone the panel takes the list's place.
  */
 @customElement('tasks-page')
 export class TasksPage extends LitElement {
@@ -69,8 +73,12 @@ export class TasksPage extends LitElement {
     @state() pendingPaths: Set<string> = new Set();
     /** See TasksList.settling. */
     @state() settling: Set<string> = new Set();
-    @state() modalOpen = false;
-    @state() editingTask?: TaskData;
+    /** Whether the panel is open: on `openTask`, or on a new task when there is none. */
+    @state() panelOpen = false;
+    /** The task in the panel, kept as the list reads it again unless it is being edited. */
+    @state() openTask?: TaskData;
+    /** The panel holds the form. */
+    @state() panelEditing = false;
     @state() taskToDelete: TaskData | null = null;
     /** Who tells assignees about changes, as the listing says: the server, or alps by email. */
     @state() scheduling: 'server' | 'email' = 'email';
@@ -249,6 +257,19 @@ export class TasksPage extends LitElement {
                 font-weight: 300;
                 color: var(--text-secondary, #4b5563);
             }
+            task-panel {
+                flex: 0 0 var(--task-panel-width, 340px);
+                min-width: 0;
+                border-inline-start: 1px solid var(--border-color, #e5e7eb);
+            }
+            /* On a phone the open task takes the list's place, as a contact does. */
+            .layout.mobile task-panel {
+                flex: 1;
+                border-inline-start: none;
+            }
+            .layout.mobile.panel-open .main-content {
+                display: none;
+            }
             @media (max-width: 768px) {
                 .toolbar {
                     padding: 0 12px;
@@ -384,6 +405,7 @@ export class TasksPage extends LitElement {
             this.colorOf = calendarColors(listing.calendars);
             this.lists = listing.calendars.map(list => ({ ...list, color: this.colorOf(list.path) }));
             this.tasks = listing.tasks.map(task => ({ ...task, color: this.colorOf(task.calendarPath) }));
+            this.followOpenTask();
             this.loadedScope = scope;
             this.scheduling = listing.scheduling === 'server' ? 'server' : 'email';
             this.settling = new Set();
@@ -429,6 +451,19 @@ export class TasksPage extends LitElement {
         this.mutationEpoch++;
         const row = { ...task, color: this.colorOf(task.calendarPath) };
         this.tasks = this.tasks.map(t => (t.path === path ? row : t));
+        this.followOpenTask();
+    }
+
+    /**
+     * The panel's task as the list now has it. Not while it is edited: the
+     * edit is saved against the version it began from, so that a change made
+     * elsewhere meanwhile is refused (412), not overwritten. A task the list
+     * no longer holds, ticked off out of this view, stays as it was.
+     */
+    private followOpenTask() {
+        const open = this.openTask;
+        if (!open || this.panelEditing) return;
+        this.openTask = this.tasks.find(task => task.path === open.path) ?? open;
     }
 
     async handleToggleComplete(task: TaskData, done: boolean) {
@@ -466,10 +501,12 @@ export class TasksPage extends LitElement {
 
     handleSaved(e: CustomEvent<{ task: TaskData; created: boolean }>) {
         const { task, created } = e.detail;
-        this.closeModal();
         this.mutationEpoch++;
         const row = { ...task, color: this.colorOf(task.calendarPath) };
         this.tasks = created ? [row, ...this.tasks] : this.tasks.map(t => (t.path === row.path ? row : t));
+        // The panel stays, on the task as saved.
+        this.openTask = row;
+        this.panelEditing = false;
         if (this.shows(row)) return;
         if (created) {
             // A new task the view hides the moment it is saved reads as a save
@@ -493,6 +530,7 @@ export class TasksPage extends LitElement {
             if (removed?.sendFailed) this.toast('invitations.notTold', undefined, 'error');
             this.mutationEpoch++;
             this.tasks = this.tasks.filter(t => t.path !== task.path);
+            if (this.openTask?.path === task.path) this.closePanel();
         } catch (e) {
             console.error('Failed to delete task', e);
             this.failed('tasks.deleteFailed', e);
@@ -548,6 +586,7 @@ export class TasksPage extends LitElement {
             this.mutationEpoch++;
             this.lists = this.lists.filter(current => current.path !== list.path);
             this.tasks = this.tasks.filter(task => task.calendarPath !== list.path);
+            if (this.openTask?.calendarPath === list.path) this.closePanel();
             if (!this.isConnected) return;
             if (this.selectedCalendar === list.path && pageHash()?.startsWith('#/tasks')) {
                 // The selected list went away. Keep the current view and
@@ -566,21 +605,49 @@ export class TasksPage extends LitElement {
         return this.lists.some(list => !list.readOnly);
     }
 
-    private openCreate() {
+    /** Whether the panel's task may be left: see TaskPanel.confirmLeave. */
+    private async leavePanel(): Promise<boolean> {
+        const panel = this.renderRoot?.querySelector<TaskPanel>('task-panel');
+        return panel ? panel.confirmLeave() : true;
+    }
+
+    private async openCreate() {
         if (!this.canCreateTask) return;
-        this.editingTask = undefined;
-        this.modalOpen = true;
         this.mobileSidebarOpen = false;
+        if (!await this.leavePanel()) return;
+        if (this.panelOpen && this.panelEditing && !this.openTask) {
+            // A new task already being written, and its changes let go: a
+            // fresh panel, as the form begins again only when it opens.
+            this.panelOpen = false;
+            await this.updateComplete;
+        }
+        this.openTask = undefined;
+        this.panelEditing = true;
+        this.panelOpen = true;
     }
 
-    private openEdit(task: TaskData) {
-        this.editingTask = task;
-        this.modalOpen = true;
+    private async openPanel(task: TaskData) {
+        if (this.panelOpen && this.openTask?.path === task.path) return;
+        if (!await this.leavePanel()) return;
+        this.openTask = task;
+        this.panelEditing = false;
+        this.panelOpen = true;
     }
 
-    private closeModal() {
-        this.modalOpen = false;
-        this.editingTask = undefined;
+    private closePanel() {
+        this.panelOpen = false;
+        this.panelEditing = false;
+        this.openTask = undefined;
+    }
+
+    /** An edit left unsaved: back to the task as it reads now, or, for a new one, closed. */
+    private cancelEdit() {
+        if (!this.openTask) {
+            this.closePanel();
+            return;
+        }
+        this.panelEditing = false;
+        this.followOpenTask();
     }
 
     private selectList(list: SmartList) {
@@ -645,7 +712,7 @@ export class TasksPage extends LitElement {
                 class="app-container ${this.sidebarCollapsed && !this.isMobile ? 'collapsed' : ''} ${this.isSidebarDragging ? 'dragging' : ''}"
                 style="${!this.sidebarCollapsed && !this.isMobile ? `--sidebar-width: ${this.sidebarWidth}px;` : ''}"
             >
-                <div class="layout">
+                <div class="layout ${this.isMobile ? 'mobile' : ''} ${this.panelOpen ? 'panel-open' : ''}">
                     <alps-sidebar
                         class="${this.isMobile ? 'mobile-sidebar' : 'desktop-sidebar'} ${this.mobileSidebarOpen ? 'open' : ''}"
                         .isMobile=${this.isMobile}
@@ -778,29 +845,34 @@ export class TasksPage extends LitElement {
                             .tasks=${this.visibleTasks}
                             .pendingPaths=${this.pendingPaths}
                             .settling=${this.settling}
+                            openPath=${this.panelOpen ? this.openTask?.path ?? '' : ''}
                             ?searching=${!!this.searchQuery}
                             ?loading=${this.loading}
                             @toggle-complete=${(e: CustomEvent) => void this.handleToggleComplete(e.detail.task, e.detail.done)}
-                            @open-task=${(e: CustomEvent) => this.openEdit(e.detail.task)}
+                            @open-task=${(e: CustomEvent) => void this.openPanel(e.detail.task)}
                         ></tasks-list>
                     </div>
+
+                    ${this.panelOpen ? html`
+                        <task-panel
+                            .task=${this.openTask}
+                            ?editing=${this.panelEditing}
+                            ?back=${this.isMobile}
+                            ?pending=${!!this.openTask && this.pendingPaths.has(this.openTask.path)}
+                            .lists=${this.lists}
+                            .defaultList=${defaultList}
+                            .scheduling=${this.scheduling}
+                            @edit=${() => { this.panelEditing = true; }}
+                            @cancel-edit=${() => this.cancelEdit()}
+                            @close=${() => this.closePanel()}
+                            @saved=${this.handleSaved}
+                            @conflict=${() => void this.fetchTasks()}
+                            @toggle-complete=${(e: CustomEvent) => void this.handleToggleComplete(e.detail.task, e.detail.done)}
+                            @delete=${(e: CustomEvent) => { this.taskToDelete = e.detail.task; }}
+                        ></task-panel>
+                    ` : nothing}
                 </div>
             </div>
-
-            <task-modal
-                .open=${this.modalOpen}
-                .task=${this.editingTask}
-                .lists=${this.lists}
-                .defaultList=${defaultList}
-                .scheduling=${this.scheduling}
-                @close=${() => this.closeModal()}
-                @saved=${this.handleSaved}
-                @conflict=${() => void this.fetchTasks()}
-                @delete=${(e: CustomEvent) => {
-                    this.closeModal();
-                    this.taskToDelete = e.detail.task;
-                }}
-            ></task-modal>
 
             ${this.listPromptOpen ? html`
                 <ui-prompt

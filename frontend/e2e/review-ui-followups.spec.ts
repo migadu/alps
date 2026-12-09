@@ -39,8 +39,10 @@ test('entering the task list shows its first keyboard row immediately', async ({
   await expect(row).toContainText('Visible keyboard task', { timeout: 2000 });
   expect(await outline(row)).toMatchObject({ style: 'solid', width: 2 });
   await scroll.press('Enter');
-  await expect(page.getByRole('dialog', { name: 'Edit Task', exact: true })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Visible keyboard task');
+  const panel = page.getByRole('region', { name: 'Visible keyboard task', exact: true });
+  await expect(panel.locator('task-details h2')).toHaveText('Visible keyboard task');
+  await panel.getByRole('button', { name: 'Edit Task', exact: true }).click();
+  await expect(panel.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Visible keyboard task');
 });
 
 test('today stays marked in all calendar grids under forced colors', async ({ page }) => {

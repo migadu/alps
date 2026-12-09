@@ -51,6 +51,8 @@ export class TasksList extends LitElement {
      * with nothing left to untick.
      */
     @property({ attribute: false }) settling: Set<string> = new Set();
+    /** The task open in the panel beside the list, drawn as the open row. */
+    @property({ type: String }) openPath = '';
     @property({ type: Boolean }) searching = false;
     @property({ type: Boolean }) loading = false;
     /** The clock rows are grouped against; the current time when unset. */
@@ -103,6 +105,9 @@ export class TasksList extends LitElement {
         .row:hover,
         .row.focused {
             background: var(--bg-tertiary, #f3f4f6);
+        }
+        .row.open {
+            background: var(--bg-selected, #eff6ff);
         }
         /* The keyboard cursor, drawn as the mail list draws its own: an
            outline, which forced colors keep where they repaint the background. */
@@ -290,7 +295,7 @@ export class TasksList extends LitElement {
         const now = this.now ?? new Date();
         return html`
             <div
-                class="row ${done ? 'done' : ''} ${cancelled ? 'cancelled' : ''} ${this.focusedIndex === index ? 'focused' : ''}"
+                class="row ${done ? 'done' : ''} ${cancelled ? 'cancelled' : ''} ${this.focusedIndex === index ? 'focused' : ''} ${task.path === this.openPath ? 'open' : ''}"
                 @click=${() => {
                     this.focusedIndex = index;
                     this.open(task);

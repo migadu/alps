@@ -1,11 +1,11 @@
 import { browserCalendarZone, calendarZoneContext } from '../../../frontend/src/utils/calendar-zone';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import type { EventData } from './calendar-service';
-import { eventDisplayDate, isAllDayEvent } from './calendar-service';
+import { eventDisplayDate, isAllDayEvent, openTaskChip } from './calendar-service';
 import { pushHighlightStyles } from './calendar-push-highlight';
 import './calendar-event-preview';
 import './calendar-event-state';
@@ -174,10 +174,10 @@ export class CalendarListView extends LitElement {
 
         return html`
             <ol class="list-container" role="list">
-                ${sortedEvents.map(({ event, allDay, instant, date: startDate }) => html`
-                    <li>
-                        <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
-                            <button type="button" slot="trigger" class="event-item ${event.status === 'declined' ? 'declined' : ''}"
+                ${sortedEvents.map(({ event, allDay, instant, date: startDate }) => {
+                    const item = html`
+                            <button type="button" slot=${event.task ? nothing : 'trigger'} class="event-item ${event.status === 'declined' ? 'declined' : ''}"
+                                @click=${event.task ? () => openTaskChip(this, event.task!) : nothing}
                                 ?data-push-updated=${event.pushUpdated}>
                                 <span class="event-date">
                                     <span class="date-day">${startDate.getDate()}</span>
@@ -198,11 +198,18 @@ export class CalendarListView extends LitElement {
                                         </span>
                                     ` : ''}
                                 </span>
-                            </button>
-                            <calendar-event-preview .event=${event}></calendar-event-preview>
-                        </alps-popup>
-                    </li>
-                `)}
+                            </button>`;
+                    return html`
+                        <li>
+                            ${event.task ? item : html`
+                                <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
+                                    ${item}
+                                    <calendar-event-preview .event=${event}></calendar-event-preview>
+                                </alps-popup>
+                            `}
+                        </li>
+                    `;
+                })}
             </ol>
         `;
     }

@@ -29,7 +29,7 @@ import '../src/components/alps-address-input';
 import '../src/components/alps-setting-group';
 import '../src/components/alps-floating-composer';
 import '../../plugins/caldav/frontend/calendar-event-modal';
-import '../../plugins/caldav/frontend/task-modal';
+import '../../plugins/caldav/frontend/task-panel';
 
 vi.mock('unicode-emoji-picker', () => ({ defineUnicodeEmojiPicker: () => {} }));
 
@@ -179,10 +179,10 @@ describe('the event and task editors', () => {
   });
 
   it("focus each of the task's fields from its label", async () => {
-    const el = await mount<El>('task-modal', {
+    const el = await mount<El>('task-panel', {
       i18nStore,
       lists: [{ name: 'Work', description: '', path: '/cal/work/' }],
-      open: true,
+      editing: true,
       task: {
         uid: 'call', title: 'Call', allDay: false, due: '2026-10-01T14:30:00Z', status: 'needs-action',
         path: '/cal/work/call.ics', calendarPath: '/cal/work/', etag: 'call-v1',
@@ -194,7 +194,7 @@ describe('the event and task editors', () => {
       'tasks.repeat', 'tasks.notes', 'tasks.assignTo',
     ]);
     expect(clicked.filter(([, ok]) => !ok)).toEqual([]);
-    expect(el.open).toBe(true);
+    expect(el.editing).toBe(true);
   });
 });
 

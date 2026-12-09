@@ -109,12 +109,13 @@ test("a click on a label in the event and task editors focuses its field, and Ta
   const addTask = page.locator("tasks-page").getByRole("button", { name: "Add Task", exact: true });
   await expect(addTask).toBeEnabled();
   await addTask.click();
-  const task = page.locator("task-modal");
+  const task = page.locator("task-panel");
   await expect(task.locator("alps-input.title-input input")).toBeVisible();
   const taskWrites = await writesDuring(page, async () => {
     await clickLabel(page, task.locator('label[for="task-priority"]'), task.locator("alps-select.priority-select select"), "Priority");
     await clickLabel(page, task.locator('label[for="task-title"]'), task.locator("alps-input.title-input input"), "Title");
   });
   expect(taskWrites).toEqual([]);
-  await expect(task.locator("dialog")).toBeVisible();
+  // Nothing was saved or left along the way: the form is still there.
+  await expect(task.locator("alps-input.title-input input")).toBeVisible();
 });

@@ -34,7 +34,8 @@ import './calendar-storage-dialog';
 import { renderImportCounts, renderImportProgress } from './calendar-import-modal';
 import '../../../frontend/src/components/alps-select';
 import type { AlpsInput } from '../../../frontend/src/components/alps-input';
-import './task-modal';
+import './task-panel';
+import type { TaskPanel } from './task-panel';
 import './calendar-zone-picker';
 import type { ZoneChoice } from './calendar-zone-picker';
 
@@ -280,8 +281,13 @@ export class CalendarPage extends LitElement {
     /** Whether the last read may have left out delegated calendars. */
     private calendarListingPartial = false;
     @state() private showTasks = readShowTasks();
-    @state() private taskModalOpen = false;
-    @state() private editingTask?: TaskData;
+    /** The task open in the panel beside the calendar, and whether it is being edited. */
+    @state() private openTask?: TaskData;
+    @state() private taskPanelEditing = false;
+    /** A tick from the panel on its way to the server. */
+    @state() private completingTask = '';
+    /** Every list a task can be in, events or not, to name the panel's. */
+    @state() private taskLists: CalendarData[] = [];
     @state() searchQuery = '';
     @state() private searchScope?: SearchScope;
     @state() private searchDateFields?: PromptField[];
@@ -527,6 +533,31 @@ export class CalendarPage extends LitElement {
             overflow: hidden;
             background-color: var(--bg-primary, #ffffff);
             justify-content: center;
+        }
+
+        /* The grid, and the task open beside it. Under the toolbar, which
+           needs the whole width for its views and its buttons. */
+        .calendar-row {
+            flex: 1;
+            display: flex;
+            min-height: 0;
+        }
+        .calendar-row > .calendar-body {
+            min-width: 0;
+        }
+        task-panel {
+            flex: 0 0 var(--task-panel-width, 340px);
+            min-width: 0;
+            border-inline-start: 1px solid var(--border-color, #e5e7eb);
+        }
+        /* On a phone the open task takes the calendar's place, toolbar and all. */
+        .layout.mobile task-panel {
+            flex: 1;
+            border-inline-start: none;
+        }
+        .layout.mobile.panel-open .main-content > :not(.calendar-row),
+        .layout.mobile.panel-open .calendar-body {
+            display: none;
         }
 
         .share-invitations {
@@ -1253,6 +1284,8 @@ export class CalendarPage extends LitElement {
             }
             this.loadedEventWindow = evRes.failedCalendars ? undefined : eventWindow;
             this.events = events;
+            this.taskLists = calRes.calendars.map((c: CalendarData) => ({ ...c, color: colorOf(c.path) }));
+            this.followOpenTask();
 
             this.calendars = calRes.calendars.filter(holdsEvents).map((c: any) => ({
                 ...c,
@@ -1394,8 +1427,7 @@ export class CalendarPage extends LitElement {
     private openEditModal(event: EventData, move?: CalendarMove) {
         if (event.readOnly || move && (!canDragEvent(event) || !movedEventTimes(event, event, move, this.displayZone))) return;
         if (event.task) {
-            this.editingTask = event.task;
-            this.taskModalOpen = true;
+            void this.openTaskPanel(event.task, true);
             return;
         }
         if ((event.canEditOccurrence || event.canEditFollowing) && event.recurrenceId && event.etag) {
@@ -1714,6 +1746,7 @@ export class CalendarPage extends LitElement {
             if (event.task) {
                 const removed = await tasksService.deleteTask(event.task.path, { notify, lang: this.i18nStore?.getLanguage?.() });
                 if (removed?.sendFailed) this.reportFailure('invitations.notTold');
+                if (this.openTask?.path === event.task.path) this.closeTaskPanel();
             } else {
                 const removed = await calendarService.deleteEvent(event.path, {
                     notify,
@@ -1798,26 +1831,60 @@ export class CalendarPage extends LitElement {
         }
     }
 
-    private async completeTask(task: TaskData) {
-        if (task.readOnly) return;
+    /** Ticks a task off, or back on, from the panel's box. */
+    private async completeTask(task: TaskData, done = true) {
+        if (task.readOnly || this.completingTask) return;
+        this.completingTask = task.path;
         try {
-            const saved = await tasksService.completeTask(task.path, true, this.i18nStore?.getLanguage?.());
+            const saved = await tasksService.completeTask(task.path, done, this.i18nStore?.getLanguage?.());
             if (saved?.sendFailed) this.reportFailure('invitations.notTold');
+            // Done, its chip goes from the calendar; the panel shows it done.
+            if (this.openTask?.path === task.path && !this.taskPanelEditing) this.openTask = { ...saved, color: this.openTask.color };
             await this.fetchData();
         } catch (err) {
             if (isGone(err)) {
                 this.reportFailure('tasks.deletedElsewhere');
+                if (this.openTask?.path === task.path) this.closeTaskPanel();
                 await this.fetchData();
                 return;
             }
             console.error('Failed to update task', err);
             this.reportFailure('tasks.completeFailed');
+        } finally {
+            this.completingTask = '';
         }
     }
 
-    private closeTaskModal() {
-        this.taskModalOpen = false;
-        this.editingTask = undefined;
+    /**
+     * Opens a task in the panel beside the calendar: to be read from its
+     * chip, and to be edited when it was asked for. The task open before is
+     * left first, its unsaved changes discarded only if the user agrees.
+     */
+    private async openTaskPanel(task: TaskData, editing = false) {
+        if (this.openTask?.path === task.path && this.taskPanelEditing) return;
+        const panel = this.renderRoot?.querySelector<TaskPanel>('task-panel');
+        if (panel && !await panel.confirmLeave()) return;
+        const chip = this.events.find(event => event.task?.path === task.path);
+        this.openTask = { ...task, color: task.color ?? chip?.color };
+        this.taskPanelEditing = editing && !task.readOnly;
+    }
+
+    private closeTaskPanel() {
+        this.openTask = undefined;
+        this.taskPanelEditing = false;
+    }
+
+    /**
+     * The panel's task as the calendar now has it. Not while it is edited:
+     * the edit is saved against the version it began from, so that a change
+     * made elsewhere is refused, not overwritten. A task ticked off has no
+     * chip, and stays as it was.
+     */
+    private followOpenTask() {
+        const open = this.openTask;
+        if (!open || this.taskPanelEditing) return;
+        const chip = this.events.find(event => event.task?.path === open.path);
+        if (chip?.task) this.openTask = { ...chip.task, color: chip.color };
     }
 
     /** A calendar's checkbox, and the Tasks one, answer Space and Enter,
@@ -2350,7 +2417,7 @@ export class CalendarPage extends LitElement {
                 @search-submit=${(e: CustomEvent) => { this.navigate(this.viewMode, this.currentDate, e.detail.value, this.searchScope); }}
             ></app-header>
             <div class="app-container ${this.sidebarCollapsed && !this.isMobile ? 'collapsed' : ''} ${this.isSidebarDragging ? 'dragging' : ''}" style="${!this.sidebarCollapsed && !this.isMobile ? `--sidebar-width: ${this.sidebarWidth}px;` : ''}">
-                <div class="layout">
+                <div class="layout ${this.isMobile ? 'mobile' : ''} ${this.openTask ? 'panel-open' : ''}">
                     <alps-sidebar 
                         class="${this.isMobile ? 'mobile-sidebar' : 'desktop-sidebar'} ${this.mobileSidebarOpen ? 'open' : ''}"
                         .isMobile=${this.isMobile}
@@ -2561,63 +2628,89 @@ export class CalendarPage extends LitElement {
                             ` : ''}
                         </div>
                     ` : ''}
-                    <div class="calendar-body"
-                        @reschedule-event=${(event: CustomEvent<RescheduleEvent>) => this.openEditModal(event.detail.event, event.detail.move)}
-                        @complete-task=${(e: CustomEvent) => void this.completeTask(e.detail.task)}
-                        @respond-event=${(e: CustomEvent) => this.askRespondToEvent(e.detail.event, e.detail.status)}
-                        @resend-invitation=${(e: CustomEvent) => this.askToResend(e.detail)}
-                        @move-event=${(e: CustomEvent) => this.openMoveModal(e.detail.event)}>
-                        ${this.searchQuery || listRange ? html`
-                            <calendar-list-view
-                                .events=${visibleEvents}
-                                .emptyLabel=${listRange ? this.i18nStore?.t('calendar.emptyAgenda') : undefined}
-                                @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
-                                @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
-                            ></calendar-list-view>
-                        ` : html`
-                            ${this.viewMode === 'year' ? html`
-                                <calendar-year-view 
-                                .year=${year}
-                                .events=${visibleEvents}
-                                .weekStart=${this.getFirstDayOfWeek()}
-                                @date-selected=${(e: CustomEvent) => this.handleDateSelected(e.detail.date)}
-                            ></calendar-year-view>
-                        ` : ''}
-                        ${this.viewMode === 'month' ? html`
-                            <calendar-month-view 
-                                .date=${this.currentDate} 
-                                .events=${visibleEvents}
-                                .createAllowed=${this.canCreateEvent}
-                                .weekStart=${this.getFirstDayOfWeek()}
-                                .compact=${this.isMobile}
-                                @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
-                                @show-day-events=${(e: CustomEvent<{ date: Date }>) => this.navigate('agenda', e.detail.date)}
-                                @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
-                                @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
-                            ></calendar-month-view>
-                        ` : ''}
-                        ${this.viewMode === 'week' ? html`
-                            <calendar-week-view 
-                                .date=${this.currentDate} 
-                                .events=${visibleEvents}
-                                .createAllowed=${this.canCreateEvent}
-                                .weekStart=${this.getFirstDayOfWeek()}
-                                @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay, e.detail.hour)}
-                                @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
-                                @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
-                            ></calendar-week-view>
-                        ` : ''}
-                            ${this.viewMode === 'day' ? html`
-                                <calendar-day-view 
+                    <div class="calendar-row">
+                        <div class="calendar-body"
+                            @reschedule-event=${(event: CustomEvent<RescheduleEvent>) => this.openEditModal(event.detail.event, event.detail.move)}
+                            @open-task=${(e: CustomEvent) => void this.openTaskPanel(e.detail.task)}
+                            @respond-event=${(e: CustomEvent) => this.askRespondToEvent(e.detail.event, e.detail.status)}
+                            @resend-invitation=${(e: CustomEvent) => this.askToResend(e.detail)}
+                            @move-event=${(e: CustomEvent) => this.openMoveModal(e.detail.event)}>
+                            ${this.searchQuery || listRange ? html`
+                                <calendar-list-view
+                                    .events=${visibleEvents}
+                                    .emptyLabel=${listRange ? this.i18nStore?.t('calendar.emptyAgenda') : undefined}
+                                    @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
+                                    @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
+                                ></calendar-list-view>
+                            ` : html`
+                                ${this.viewMode === 'year' ? html`
+                                    <calendar-year-view 
+                                    .year=${year}
+                                    .events=${visibleEvents}
+                                    .weekStart=${this.getFirstDayOfWeek()}
+                                    @date-selected=${(e: CustomEvent) => this.handleDateSelected(e.detail.date)}
+                                ></calendar-year-view>
+                            ` : ''}
+                            ${this.viewMode === 'month' ? html`
+                                <calendar-month-view 
                                     .date=${this.currentDate} 
                                     .events=${visibleEvents}
                                     .createAllowed=${this.canCreateEvent}
+                                    .weekStart=${this.getFirstDayOfWeek()}
+                                    .compact=${this.isMobile}
+                                    @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
+                                    @show-day-events=${(e: CustomEvent<{ date: Date }>) => this.navigate('agenda', e.detail.date)}
+                                    @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
+                                    @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
+                                ></calendar-month-view>
+                            ` : ''}
+                            ${this.viewMode === 'week' ? html`
+                                <calendar-week-view 
+                                    .date=${this.currentDate} 
+                                    .events=${visibleEvents}
+                                    .createAllowed=${this.canCreateEvent}
+                                    .weekStart=${this.getFirstDayOfWeek()}
                                     @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay, e.detail.hour)}
                                     @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
                                     @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
-                                ></calendar-day-view>
+                                ></calendar-week-view>
                             ` : ''}
-                        `}
+                                ${this.viewMode === 'day' ? html`
+                                    <calendar-day-view 
+                                        .date=${this.currentDate} 
+                                        .events=${visibleEvents}
+                                        .createAllowed=${this.canCreateEvent}
+                                        @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay, e.detail.hour)}
+                                        @edit-event=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
+                                        @delete-event=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
+                                    ></calendar-day-view>
+                                ` : ''}
+                            `}
+                        </div>
+                        ${this.openTask ? html`
+                            <task-panel
+                                .task=${this.openTask}
+                                ?editing=${this.taskPanelEditing}
+                                ?back=${this.isMobile}
+                                ?pending=${this.completingTask === this.openTask.path}
+                                .lists=${this.taskLists}
+                                .scheduling=${this.scheduling}
+                                @edit=${() => { this.taskPanelEditing = true; }}
+                                @cancel-edit=${() => { this.taskPanelEditing = false; this.followOpenTask(); }}
+                                @close=${() => this.closeTaskPanel()}
+                                @saved=${(e: CustomEvent<{ task: TaskData }>) => {
+                                    this.openTask = { ...e.detail.task, color: this.openTask?.color };
+                                    this.taskPanelEditing = false;
+                                    void this.fetchData();
+                                }}
+                                @conflict=${() => void this.fetchData()}
+                                @toggle-complete=${(e: CustomEvent) => void this.completeTask(e.detail.task, e.detail.done)}
+                                @delete=${(e: CustomEvent) => {
+                                    const task = e.detail.task as TaskData;
+                                    this.eventToDelete = { path: task.path, readOnly: task.readOnly, task };
+                                }}
+                            ></task-panel>
+                        ` : nothing}
                     </div>
                     ${this.isMobile ? html`
                         <div class="mobile-bottom-header">
@@ -2633,21 +2726,8 @@ export class CalendarPage extends LitElement {
                         </div>
                     ` : ''}
                 </div>
-            </div>
 
-            <task-modal
-                .open=${this.taskModalOpen}
-                .task=${this.editingTask}
-                .scheduling=${this.scheduling}
-                @close=${this.closeTaskModal}
-                @saved=${() => { this.closeTaskModal(); void this.fetchData(); }}
-                @conflict=${() => void this.fetchData()}
-                @delete=${(e: CustomEvent) => {
-                    this.closeTaskModal();
-                    const task = e.detail.task as TaskData;
-                    this.eventToDelete = { path: task.path, readOnly: task.readOnly, task };
-                }}
-            ></task-modal>
+            </div>
 
             <calendar-event-modal
                 .open=${!!linkedEditor || this.modalOpen}

@@ -10,7 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-event-modal';
-import '../../plugins/caldav/frontend/task-modal';
+import '../../plugins/caldav/frontend/task-panel';
 import '../../plugins/caldav/frontend/tasks-page';
 import '../../plugins/caldav/frontend/calendar-page';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
@@ -60,10 +60,10 @@ describe('an editor whose event or task was deleted elsewhere', () => {
     expect(errors).not.toHaveBeenCalled();
   });
 
-  it('says so of a task, stays open, and has the page re-read', async () => {
+  it('says so of a task, keeps the form, and has the page re-read', async () => {
     vi.spyOn(tasksService, 'updateTask').mockRejectedValue(gone());
-    const el = await mount<El>('task-modal', {
-      i18nStore, lists: [{ name: 'Work', description: '', path: '/cal/work/' }], task: rent, open: true,
+    const el = await mount<El>('task-panel', {
+      i18nStore, lists: [{ name: 'Work', description: '', path: '/cal/work/' }], task: rent, editing: true,
     });
     const toasts = record<CustomEvent>(window, 'show-toast');
     const rereads = record(el, 'conflict');
@@ -71,7 +71,7 @@ describe('an editor whose event or task was deleted elsewhere', () => {
     await el.handleSave();
 
     expect(toasts.map(t => t.detail.message)).toEqual(['tasks.deletedElsewhere']);
-    expect([rereads.length, el.open]).toEqual([1, true]);
+    expect([rereads.length, el.editing]).toEqual([1, true]);
     expect(errors).not.toHaveBeenCalled();
   });
 });
@@ -116,16 +116,20 @@ describe('the calendar page, for what was deleted elsewhere', () => {
     expect(errors).not.toHaveBeenCalled();
   });
 
-  it('says a task ticked from its chip was deleted, and reads the calendar again', async () => {
+  it('says a task ticked in its panel was deleted, closes the panel, and reads the calendar again', async () => {
     const { el, events } = await calendarPage();
     vi.spyOn(tasksService, 'completeTask').mockRejectedValue(gone());
     const toasts = record<CustomEvent>(window, 'show-toast');
     const before = events.mock.calls.length;
 
-    shadow(el, '.calendar-body').dispatchEvent(new CustomEvent('complete-task', { detail: { task: rent }, bubbles: true, composed: true }));
+    shadow(el, '.calendar-body').dispatchEvent(new CustomEvent('open-task', { detail: { task: rent }, bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(el.openTask?.path).toBe(rent.path));
+    await el.updateComplete;
+    shadow(el, 'task-panel').dispatchEvent(new CustomEvent('toggle-complete', { detail: { task: rent, done: true } }));
 
     await vi.waitFor(() => expect(events.mock.calls.length).toBe(before + 1));
     expect(toasts.map(t => t.detail.message)).toEqual(['tasks.deletedElsewhere']);
+    expect(el.openTask).toBeUndefined();
     expect(errors).not.toHaveBeenCalled();
   });
 });

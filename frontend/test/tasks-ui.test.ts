@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/tasks-list';
-import '../../plugins/caldav/frontend/task-modal';
+import '../../plugins/caldav/frontend/task-panel';
 import '../../plugins/caldav/frontend/tasks-page';
 import '../../plugins/caldav/frontend/calendar-page';
 import { tasksService, type TaskData } from '../../plugins/caldav/frontend/tasks-service';
@@ -180,7 +180,7 @@ describe('the task editor', () => {
         { name: 'Work', description: '', path: '/cal/work/' },
         { name: 'Home', description: '', path: '/cal/home/' },
     ];
-    const editor = (props: Record<string, unknown> = {}) => mount<El>('task-modal', { i18nStore, lists, open: true, ...props });
+    const editor = (props: Record<string, unknown> = {}) => mount<El>('task-panel', { i18nStore, lists, editing: true, ...props });
 
     it('sends a new all-day task as its date at UTC midnight, into the list it was opened for', async () => {
         const el = await editor({ defaultList: '/cal/home/' });
@@ -233,7 +233,7 @@ describe('the task editor', () => {
         expect(shadow<El>(el, '.priority-select').options.map((option: { value: string }) => option.value)).toContain('3');
     });
 
-    it('says a refused edit was changed elsewhere, stays open, and asks for a re-read', async () => {
+    it('says a refused edit was changed elsewhere, keeps the form, and asks for a re-read', async () => {
         vi.spyOn(tasksService, 'updateTask').mockRejectedValue(new HttpStatusError(412, 'Precondition Failed'));
         const el = await editor({ task: task('x') });
         const toasts = record<CustomEvent>(window, 'show-toast');
@@ -243,7 +243,7 @@ describe('the task editor', () => {
         await el.handleSave();
 
         expect(toasts.map(e => e.detail.message)).toEqual(['tasks.saveConflict']);
-        expect([conflicts.length, saves.length, el.open]).toEqual([1, 0, true]);
+        expect([conflicts.length, saves.length, el.editing]).toEqual([1, 0, true]);
     });
 
     it('answers with the task as stored, and whether it is new', async () => {
@@ -256,7 +256,6 @@ describe('the task editor', () => {
         await el.handleSave();
 
         expect(saves.map(e => e.detail)).toEqual([{ task: stored, created: true }]);
-        expect(el.open).toBe(false);
     });
 });
 
