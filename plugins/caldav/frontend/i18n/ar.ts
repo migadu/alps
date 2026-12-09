@@ -209,6 +209,7 @@ export default {
     displayZone: 'المنطقة الزمنية لعرض التقويم',
     browserZone: 'استخدام المنطقة الزمنية للمتصفح',
     defaultView: 'عرض التقويم الافتراضي',
+    lastUsed: 'آخر استخدام',
     reminders: {
         title: 'التذكيرات',
         add: 'إضافة تذكير',

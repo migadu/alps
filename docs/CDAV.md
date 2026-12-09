@@ -368,7 +368,7 @@ The editor can mark an event **Public**, **Private** or **Confidential**. **Defa
 
 ### Default Calendar View
 
-**Settings > Calendar > Default calendar view** sets the view used when opening Calendar without a view in the address. The default is Month. Links that specify a view and date open their own destination.
+**Settings > Calendar > Default calendar view** sets the view used when opening Calendar without a view in the address. **Last used** remembers the most recently displayed view for the account, across browsers. The date still opens on today. Links that specify a view and date open their own destination.
 
 ### New Event Duration
 

@@ -155,6 +155,7 @@ export default {
         displayZone: 'Tidszone til kalendervisning',
         browserZone: 'Brug browserens tidszone',
         defaultView: 'Standardvisning for kalenderen',
+        lastUsed: 'Senest brugt',
         reminders: {
             title: 'Påmindelser',
             add: 'Tilføj påmindelse',

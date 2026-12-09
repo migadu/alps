@@ -204,6 +204,7 @@ export default {
     displayZone: 'Zona waktu tampilan kalender',
     browserZone: 'Gunakan zona waktu peramban',
     defaultView: 'Tampilan kalender bawaan',
+    lastUsed: 'Terakhir digunakan',
     reminders: {
         title: 'Pengingat',
         add: 'Tambah pengingat',

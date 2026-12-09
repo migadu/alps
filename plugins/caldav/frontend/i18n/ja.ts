@@ -204,6 +204,7 @@ export default {
     displayZone: 'カレンダーの表示タイムゾーン',
     browserZone: 'ブラウザーのタイムゾーンを使用',
     defaultView: 'カレンダーの既定の表示',
+    lastUsed: '最後に使用した表示',
     reminders: {
         title: 'リマインダー',
         add: 'リマインダーを追加',

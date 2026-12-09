@@ -10,7 +10,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { consume, provide } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
+import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarLastUsedView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, SPLIT_COPY_CHANGED, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import { announceCalendarMailSubmission } from './invitation-service';
@@ -797,7 +797,8 @@ export class CalendarPage extends LitElement {
             let defaultViewApplied = false;
             if (this.awaitingDefaultView && this.settingsStore.recordRead) {
                 this.awaitingDefaultView = false;
-                const preferred = calendarDefaultView(state.calendarDefaultView);
+                const choice = calendarDefaultView(state.calendarDefaultView);
+                const preferred = choice === 'last-used' ? calendarLastUsedView(state.calendarLastUsedView) : choice;
                 if (this.viewMode !== preferred) {
                     this.viewMode = preferred;
                     if (!isSettingsHash(window.location.hash)) {
@@ -810,6 +811,7 @@ export class CalendarPage extends LitElement {
             if (defaultViewApplied || (weekStartChanged && this.viewMode === 'week')) {
                 void this.fetchData();
             }
+            if (this.settingsStore.recordRead && !this.awaitingDefaultView) this.rememberCalendarView();
             this.requestUpdate();
         }
     };
@@ -824,7 +826,9 @@ export class CalendarPage extends LitElement {
         const bareRoute = /^#\/calendar\/?(?:\?|$)/.test(hash);
         this.initialBrowserDate = bareRoute;
         if (bareRoute) {
-            this.viewMode = calendarDefaultView(this.settingsStore?.getState().calendarDefaultView);
+            const state = this.settingsStore?.getState();
+            const choice = calendarDefaultView(state?.calendarDefaultView);
+            this.viewMode = choice === 'last-used' ? calendarLastUsedView(state?.calendarLastUsedView) : choice;
             this.awaitingDefaultView = Boolean(this.settingsStore && !this.settingsStore.recordRead);
         } else {
             this.awaitingDefaultView = false;
@@ -979,6 +983,8 @@ export class CalendarPage extends LitElement {
             changed = true;
         }
 
+        if (this.settingsStore?.recordRead && !this.awaitingDefaultView) this.rememberCalendarView();
+
         // A bare `#/calendar`, which is what the Calendar tab sets, is completed
         // IN PLACE with the view and date the page is showing. That is not a
         // place the user went, so it must not be a history entry. Assigning the
@@ -1000,6 +1006,16 @@ export class CalendarPage extends LitElement {
             this.fetchData();
         }
     };
+
+    /** Saves the displayed view for the account's Last used default. */
+    private rememberCalendarView() {
+        const store = this.settingsStore;
+        if (!store?.recordRead) return;
+        const lastUsed = calendarLastUsedView(store.getState().calendarLastUsedView);
+        if (lastUsed !== this.viewMode) {
+            void store.updateSettings({ calendarLastUsedView: this.viewMode });
+        }
+    }
 
     private syncEventLink(link?: EventLink) {
         if (JSON.stringify(link) === JSON.stringify(this.eventLink)) return;

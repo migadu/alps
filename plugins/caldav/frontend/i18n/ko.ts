@@ -204,6 +204,7 @@ export default {
     displayZone: '캘린더 표시 시간대',
     browserZone: '브라우저 시간대 사용',
     defaultView: '기본 캘린더 보기',
+    lastUsed: '마지막 사용',
     reminders: {
         title: '알림',
         add: '알림 추가',

@@ -206,6 +206,7 @@ export default {
     displayZone: 'Fuso horário de exibição do calendário',
     browserZone: 'Usar o fuso horário do navegador',
     defaultView: 'Visualização padrão do calendário',
+    lastUsed: 'Última usada',
     reminders: {
         title: 'Lembretes',
         add: 'Adicionar lembrete',

@@ -156,6 +156,7 @@ export default {
         displayZone: 'Zona horaria de la vista del calendario',
         browserZone: 'Usar la zona horaria del navegador',
         defaultView: 'Vista predeterminada del calendario',
+        lastUsed: 'Última utilizada',
         reminders: {
             title: 'Recordatorios',
             add: 'Añadir recordatorio',

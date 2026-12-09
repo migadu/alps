@@ -30,6 +30,16 @@ export function calendarEventDuration(value: unknown): number {
 
 export const CALENDAR_VIEW_CHOICES = ['day', 'week', 'month', 'year'] as const;
 export type CalendarView = typeof CALENDAR_VIEW_CHOICES[number];
+export type CalendarLastUsedView = CalendarView | 'agenda';
+export type CalendarDefaultView = CalendarView | 'last-used';
+
+export const CALENDAR_DEFAULT_VIEW_CHOICES = [...CALENDAR_VIEW_CHOICES, 'last-used'] as const;
+
+export function calendarLastUsedView(value: unknown): CalendarLastUsedView {
+  return value === 'agenda' || CALENDAR_VIEW_CHOICES.some(view => view === value)
+    ? value as CalendarLastUsedView
+    : 'month';
+}
 
 export function calendarDisplayZone(value: unknown): string {
   if (typeof value !== 'string' || !value || value.length > 64) return '';
@@ -41,8 +51,8 @@ export function calendarDisplayZone(value: unknown): string {
   }
 }
 
-export function calendarDefaultView(value: unknown): CalendarView {
-  return CALENDAR_VIEW_CHOICES.find(view => view === value) ?? 'month';
+export function calendarDefaultView(value: unknown): CalendarDefaultView {
+  return value === 'last-used' ? value : CALENDAR_VIEW_CHOICES.find(view => view === value) ?? 'month';
 }
 
 /**
@@ -91,7 +101,8 @@ export interface SettingsState {
   dateFormat: string;
   weekStart: number;
   calendarEventDuration: number;
-  calendarDefaultView: CalendarView;
+  calendarDefaultView: CalendarDefaultView;
+  calendarLastUsedView: CalendarLastUsedView;
   defaultEventCalendar: string;
   calendarDisplayZone: string;
   sortOrder: 'asc' | 'desc';
@@ -166,6 +177,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   weekStart: 1,
   calendarEventDuration: DEFAULT_CALENDAR_EVENT_DURATION,
   calendarDefaultView: 'month',
+  calendarLastUsedView: 'month',
   defaultEventCalendar: '',
   calendarDisplayZone: '',
   sortOrder: 'desc',
@@ -227,6 +239,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   weekStart: { name: 'week_start', value: s => (Number(s.weekStart) === 0 ? 0 : 1) },
   calendarEventDuration: { name: 'calendar_event_duration', value: s => calendarEventDuration(s.calendarEventDuration) },
   calendarDefaultView: { name: 'calendar_default_view', value: s => calendarDefaultView(s.calendarDefaultView) },
+  calendarLastUsedView: { name: 'calendar_last_used_view', value: s => calendarLastUsedView(s.calendarLastUsedView) },
   defaultEventCalendar: { name: 'default_event_calendar', value: s => s.defaultEventCalendar },
   calendarDisplayZone: { name: 'calendar_display_zone', value: s => calendarDisplayZone(s.calendarDisplayZone) },
   sortOrder: { name: 'sort_order', value: s => s.sortOrder },
@@ -605,6 +618,7 @@ export class SettingsStore extends EventTarget {
     }
     mergedState.calendarEventDuration = calendarEventDuration(mergedState.calendarEventDuration);
     mergedState.calendarDefaultView = calendarDefaultView(mergedState.calendarDefaultView);
+    mergedState.calendarLastUsedView = calendarLastUsedView(mergedState.calendarLastUsedView);
     mergedState.calendarDisplayZone = calendarDisplayZone(mergedState.calendarDisplayZone);
 
     return mergedState;
@@ -809,6 +823,7 @@ export class SettingsStore extends EventTarget {
           if (s.week_start !== undefined) updates.weekStart = Number(s.week_start) === 0 ? 0 : 1;
           updates.calendarEventDuration = calendarEventDuration(s.calendar_event_duration);
           updates.calendarDefaultView = calendarDefaultView(s.calendar_default_view);
+          updates.calendarLastUsedView = calendarLastUsedView(s.calendar_last_used_view);
           updates.defaultEventCalendar = typeof s.default_event_calendar === 'string' ? s.default_event_calendar : '';
           updates.calendarDisplayZone = calendarDisplayZone(s.calendar_display_zone);
           if (s.sort_order !== undefined && s.sort_order !== "") updates.sortOrder = s.sort_order;

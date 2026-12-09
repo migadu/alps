@@ -155,6 +155,7 @@ export default {
         displayZone: 'Zeitzone für die Kalenderanzeige',
         browserZone: 'Zeitzone des Browsers verwenden',
         defaultView: 'Standardansicht des Kalenders',
+        lastUsed: 'Zuletzt verwendet',
         reminders: {
             title: 'Erinnerungen',
             add: 'Erinnerung hinzufügen',

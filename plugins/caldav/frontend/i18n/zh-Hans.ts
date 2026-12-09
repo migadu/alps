@@ -154,6 +154,7 @@ export default {
         displayZone: '日历显示时区',
         browserZone: '使用浏览器时区',
         defaultView: '默认日历视图',
+        lastUsed: '最近使用',
         reminders: {
             title: '提醒',
             add: '添加提醒',
