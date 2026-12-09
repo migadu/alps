@@ -11,7 +11,7 @@ import '../../../frontend/src/components/alps-icon-btn';
 import '../../../frontend/src/components/alps-input';
 import '../../../frontend/src/components/alps-select';
 import '../../../frontend/src/components/alps-avatar';
-import '../../../frontend/src/components/alps-toolbar';
+import '../../../frontend/src/components/alps-detail-panel';
 import '../../../frontend/src/components/alps-popup';
 import { popupStyles } from '../../../frontend/src/components/alps-popup';
 import { isolatedCaption } from '../../../frontend/src/utils/bidi';
@@ -103,8 +103,6 @@ export class AlpsContactView extends LitElement {
   @property({ type: Number }) selectedCount = 0;
   @property({ type: Boolean }) allSelectedStarred = false;
 
-  @state() private scrolled = false;
-
   @consume({ context: i18nContext })
   i18nStore!: I18nStore;
 
@@ -148,25 +146,6 @@ export class AlpsContactView extends LitElement {
       background: var(--bg-primary, #ffffff);
     }
     
-    .toolbar {
-      padding: 0 16px;
-      gap: 12px;
-      background: var(--bg-primary, #fff);
-      border-bottom: 1px solid var(--border-color, #e5e7eb);
-      z-index: 10;
-    }
-
-    .toolbar-spacer {
-      flex: 1;
-    }
-
-    .toolbar-separator {
-      width: 1px;
-      height: 20px;
-      background: var(--border-color);
-      margin: 0 8px;
-    }
-    
     .desktop-only {
       display: block;
     }
@@ -174,12 +153,6 @@ export class AlpsContactView extends LitElement {
       .desktop-only {
         display: none !important;
       }
-    }
-
-    .content {
-      flex: 1;
-      padding: 24px;
-      overflow-y: auto;
     }
 
     .empty-state {
@@ -657,15 +630,11 @@ export class AlpsContactView extends LitElement {
     }
 
     return html`
-      <alps-toolbar class="toolbar" ?scrolled=${this.scrolled}>
-        ${this.isMobile ? html`
-          <alps-icon-btn @click=${() => this.dispatchEvent(new CustomEvent('close'))} title="${this.i18nStore?.t('contacts.back')}" icon="arrowLeft"></alps-icon-btn>
-          <div class="toolbar-separator"></div>
-        ` : ''}
-
-        <alps-icon-btn title="${this.i18nStore?.t('contacts.delete')}" @click=${() => this.dispatchEvent(new CustomEvent('delete'))} icon="trash" ?disabled=${this.contact?.isTemporary}></alps-icon-btn>
+      <alps-detail-panel ?back=${this.isMobile} backLabel=${this.i18nStore?.t('contacts.back') ?? ''}
+        @panel-back=${() => this.dispatchEvent(new CustomEvent('close'))}>
+        <alps-icon-btn slot="actions" title="${this.i18nStore?.t('contacts.delete')}" @click=${() => this.dispatchEvent(new CustomEvent('delete'))} icon="trash" ?disabled=${this.contact?.isTemporary}></alps-icon-btn>
         
-        <alps-popup align="end" @popup-close=${() => {}}>
+        <alps-popup slot="actions" align="end" @popup-close=${() => {}}>
           <alps-icon-btn slot="trigger" title="${this.i18nStore?.t('contacts.addToCategory')}" icon="folderOpen" ?disabled=${this.contact?.isTemporary}></alps-icon-btn>
           
           <div style="padding: 8px; display: flex; gap: 8px; cursor: default; min-width: 200px;" @click=${(e: Event) => e.stopPropagation()}>
@@ -711,9 +680,9 @@ export class AlpsContactView extends LitElement {
           ` : ''}
         </alps-popup>
 
-        <div class="toolbar-separator"></div>
+        <div slot="actions" class="toolbar-separator"></div>
         
-        <alps-icon-btn 
+        <alps-icon-btn slot="actions"
           title="${this.i18nStore?.t('contacts.toggleStar')}" 
           @click=${() => this.dispatchEvent(new CustomEvent('toggle-star'))} 
           icon=${this.isStarred ? 'starFourFill' : 'starFour'}
@@ -721,10 +690,8 @@ export class AlpsContactView extends LitElement {
           ?disabled=${this.contact?.isTemporary}
         ></alps-icon-btn>
         
-        <div class="toolbar-spacer"></div>
-        
         ${this.selectedCount > 0 ? '' : html`
-          <alps-icon-btn 
+          <alps-icon-btn slot="end"
             title=${this.isEditing ? this.i18nStore?.t('contacts.cancel') : this.i18nStore?.t('contacts.editContact')} 
             @click=${() => {
               if (this.isEditing) {
@@ -743,14 +710,7 @@ export class AlpsContactView extends LitElement {
             ?active=${this.isEditing}
           ></alps-icon-btn>
         `}
-      </alps-toolbar>
 
-      <div class="content" @scroll=${(e: Event) => {
-        const isScrolled = (e.target as HTMLElement).scrollTop > 0;
-        if (this.scrolled !== isScrolled) {
-          this.scrolled = isScrolled;
-        }
-      }}>
         ${this.selectedCount > 0 ? html`
           <div class="empty-state" style="flex-direction: column; gap: 16px;">
             <div class="selection-icon">${renderIcon('users')}</div>
@@ -857,7 +817,7 @@ export class AlpsContactView extends LitElement {
           </div>
         `}
         `}
-      </div>
+      </alps-detail-panel>
     `;
   }
 }
