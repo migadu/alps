@@ -404,7 +404,7 @@ describe('declined invitations', () => {
     ];
 
     const month = await mount('calendar-month-view', { date: new Date(2024, 8, 10), events: [...timed, ...allDay], i18nStore: i18n });
-    expect(marked(shadowAll(month, '.event-chip'))).toEqual({ 'Declined': true, 'Accepted': false, 'Declined day': true, 'Accepted day': false });
+    expect(marked(shadowAll(month, '.event-chip'), '.event-chip-title')).toEqual({ 'Declined': true, 'Accepted': false, 'Declined day': true, 'Accepted day': false });
 
     const grid = await mount('calendar-time-grid', { days: [new Date(2024, 8, 10)], events: [...timed, ...allDay], i18nStore: i18n });
     expect(marked(shadowAll(grid, '.time-event'), '.time-event-title')).toEqual({ 'Declined': true, 'Accepted': false });
