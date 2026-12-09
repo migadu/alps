@@ -34,6 +34,7 @@ import './calendar-storage-dialog';
 import { renderImportCounts, renderImportProgress } from './calendar-import-modal';
 import '../../../frontend/src/components/alps-select';
 import type { AlpsInput } from '../../../frontend/src/components/alps-input';
+import type { AlpsSelect } from '../../../frontend/src/components/alps-select';
 import './task-modal';
 
 // Import our modular view components
@@ -63,6 +64,7 @@ type CalendarSharingTarget = { calendar: CalendarData; sharees: CalendarSharee[]
 const VIEW_MODES = [...CALENDAR_VIEW_CHOICES, 'agenda'] as const;
 type ViewMode = typeof VIEW_MODES[number];
 const AGENDA_DAYS = 7;
+const SUPPORTED_TIME_ZONES = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 
 function sevenDayRange(date: Date) {
     const year = date.getFullYear(), month = date.getMonth(), day = date.getDate();
@@ -230,6 +232,8 @@ export class CalendarPage extends LitElement {
     @state() events: EventData[] = [];
     @provide({ context: calendarZoneContext })
     @state() private displayZone = browserCalendarZone;
+    /** A toolbar choice overrides the saved display zone until it is reset. */
+    @state() private toolbarDisplayZoneOverride?: string;
     /** The display zone drawn, or being loaded to be drawn. */
     private requestedDisplayZone = '';
     /** The display zone drawn, by the name the settings give it. */
@@ -593,8 +597,58 @@ export class CalendarPage extends LitElement {
         .toolbar-center {
             flex: 1;
             display: flex;
+            align-items: center;
             justify-content: center;
+            gap: 8px;
         }
+
+        .toolbar-zone-control {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            color: var(--text-muted);
+        }
+
+        .toolbar-zone-control svg {
+            inline-size: 16px;
+            block-size: 16px;
+            flex: none;
+        }
+
+        .toolbar-zone-select {
+            inline-size: 190px;
+            flex: none;
+        }
+
+        .mobile-zone-popup { display: none; }
+        .mobile-zone-trigger {
+            display: grid;
+            place-items: center;
+            flex: none;
+            inline-size: 30px;
+            block-size: 30px;
+            padding: 0;
+            border: 0;
+            border-radius: var(--btn-radius, 4px);
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        .mobile-zone-trigger:hover { color: var(--text-primary); background: var(--hover-color); }
+        .mobile-zone-trigger:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+        .mobile-zone-trigger svg { inline-size: 18px; block-size: 18px; }
+        .mobile-zone-content {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            inline-size: min(14rem, calc(100vw - 40px));
+            padding: 12px;
+            color: var(--text-primary);
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .mobile-zone-select { inline-size: 100%; }
 
         .toolbar-right {
             flex: 1;
@@ -687,6 +741,7 @@ export class CalendarPage extends LitElement {
                 flex: 1;
                 min-width: 0;
             }
+            .toolbar-center { display: none; }
             .toolbar-left h2 {
                 font-size: 18px;
                 white-space: nowrap;
@@ -696,6 +751,7 @@ export class CalendarPage extends LitElement {
             .toolbar-left h2 .sub-title {
                 display: none;
             }
+            .mobile-zone-popup { display: inline-block; flex: none; }
             .toolbar-right {
                 flex: unset;
                 gap: 4px;
@@ -749,6 +805,7 @@ export class CalendarPage extends LitElement {
             if (load !== this.displayZoneLoad) return;
             // The calendar stays in the zone it is drawn in, and the next
             // change of settings or return to the page asks again.
+            if (this.toolbarDisplayZoneOverride === name) this.toolbarDisplayZoneOverride = undefined;
             this.requestedDisplayZone = this.appliedDisplayZone;
             console.error('Failed to load the calendar display time zone', e);
             this.reportFailure('calendar.loadFailed');
@@ -769,6 +826,33 @@ export class CalendarPage extends LitElement {
         void this.fetchData();
     }
 
+    private getConfiguredDisplayZone() {
+        return calendarDisplayZone(this.settingsStore?.getState().calendarDisplayZone);
+    }
+
+    private getToolbarDisplayZone() {
+        return this.toolbarDisplayZoneOverride ?? this.getConfiguredDisplayZone();
+    }
+
+    private handleToolbarDisplayZoneChange = (event: Event) => {
+        const select = event.currentTarget as AlpsSelect;
+        const selected = select.value;
+        const configured = this.getConfiguredDisplayZone();
+        this.toolbarDisplayZoneOverride = selected === configured ? undefined : selected;
+        void this.applyDisplayZone(selected);
+        select.closest<AlpsPopup>('alps-popup')?.close();
+    };
+
+    private renderToolbarDisplayZoneSelect(options: Array<{ value: string; label: string }>, className = '') {
+        return html`<alps-select class=${className} label=${this.i18nStore?.t('calendar.displayZone')}
+            .value=${this.getToolbarDisplayZone()} .options=${options}
+            @change=${this.handleToolbarDisplayZoneChange}></alps-select>`;
+    }
+
+    private focusMobileToolbarDisplayZone = () => {
+        this.renderRoot.querySelector<AlpsSelect>('.mobile-zone-select')?.focus();
+    };
+
     private _handleSettingsChange = () => {
         if (this.settingsStore) {
             const state = this.settingsStore.getState();
@@ -776,8 +860,10 @@ export class CalendarPage extends LitElement {
             this.hiddenCalendarPaths = new Set(state.hiddenCalendars);
             if (this.settingsStore.recordRead) {
                 const zone = calendarDisplayZone(state.calendarDisplayZone);
-                if (!zone) this.initialBrowserDate = false;
-                void this.applyDisplayZone(zone);
+                if (this.toolbarDisplayZoneOverride === zone) this.toolbarDisplayZoneOverride = undefined;
+                const activeZone = this.toolbarDisplayZoneOverride ?? zone;
+                if (!activeZone) this.initialBrowserDate = false;
+                void this.applyDisplayZone(activeZone);
             }
 
             const weekStart = this.getFirstDayOfWeek();
@@ -2211,6 +2297,14 @@ export class CalendarPage extends LitElement {
 
     render() {
         const orderedCalendars = this.orderedCalendars;
+        const configuredZone = this.getConfiguredDisplayZone();
+        const browserZoneName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const timeZones = [...new Set(['UTC', browserZoneName, configuredZone, ...SUPPORTED_TIME_ZONES].filter(Boolean))].sort();
+        const timeZoneOptions = [
+            { value: '', label: this.i18nStore?.t('calendar.browserZone') ?? '' },
+            ...timeZones.map(zone => ({ value: zone, label: zone })),
+        ];
+        const timeZoneDescription = `${this.i18nStore?.t('calendar.displayZone')}: ${this.displayZone.name || browserZoneName}`;
         const ownCalendarCount = orderedCalendars.filter(calendar => !calendar.delegated).length;
         const choice = this.scopeChoice;
         const labels = choice && scopeLabels[choice.action];
@@ -2420,17 +2514,35 @@ export class CalendarPage extends LitElement {
                     <div class="toolbar">
                         <div class="toolbar-left">
                             <h2>${title} <span class="sub-title">${this.viewMode !== 'year' && !listRange ? year : ''}</span></h2>
+                            ${this.isMobile ? html`
+                                <alps-popup class="mobile-zone-popup" align="start" position="bottom"
+                                    style="--popup-width: min(16rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
+                                    @popup-open=${this.focusMobileToolbarDisplayZone}>
+                                    <button type="button" slot="trigger" class="mobile-zone-trigger"
+                                        aria-label=${timeZoneDescription} title=${timeZoneDescription}>
+                                        ${renderIcon('globe')}
+                                    </button>
+                                    <div class="mobile-zone-content" role="group" aria-label=${this.i18nStore?.t('calendar.displayZone')}>
+                                        <span>${this.i18nStore?.t('calendar.displayZone')}</span>
+                                        ${this.renderToolbarDisplayZoneSelect(timeZoneOptions, 'mobile-zone-select')}
+                                    </div>
+                                </alps-popup>
+                            ` : ''}
                         </div>
-                        ${!this.isMobile ? html`
                         <div class="toolbar-center">
-                            <alps-toggle 
-                                label=${this.i18nStore?.t('calendar.view')}
-                                .options=${viewOptions}
-                                .value=${this.viewMode}
-                                @change=${(e: CustomEvent) => this.setViewMode(e.detail.value as any)}
-                            ></alps-toggle>
+                            ${!this.isMobile ? html`
+                                <alps-toggle
+                                    label=${this.i18nStore?.t('calendar.view')}
+                                    .options=${viewOptions}
+                                    .value=${this.viewMode}
+                                    @change=${(e: CustomEvent) => this.setViewMode(e.detail.value as any)}
+                                ></alps-toggle>
+                                <div class="toolbar-zone-control">
+                                    ${renderIcon('globe')}
+                                    ${this.renderToolbarDisplayZoneSelect(timeZoneOptions, 'toolbar-zone-select')}
+                                </div>
+                            ` : ''}
                         </div>
-                        ` : ''}
                         <div class="toolbar-right" style="display: flex; align-items: center; gap: 8px;">
                             <alps-popup class="invitations-popup" align="end" position="bottom"
                                 style="--popup-width: min(30rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
