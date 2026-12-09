@@ -203,6 +203,7 @@ export default {
     },
     defaultEventDuration: 'Varsayılan etkinlik süresi',
     displayZone: 'Takvim görüntüleme saat dilimi',
+    displayZoneIs: 'Takvim görüntüleme saat dilimi: {zone}',
     browserZone: 'Tarayıcının saat dilimini kullan',
     defaultView: 'Varsayılan takvim görünümü',
     lastUsed: 'Son kullanılan',

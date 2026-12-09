@@ -152,6 +152,7 @@ export default {
         },
         defaultEventDuration: '默认日程时长',
         displayZone: '日历显示时区',
+        displayZoneIs: '日历显示时区: {zone}',
         browserZone: '使用浏览器时区',
         defaultView: '默认日历视图',
         lastUsed: '最近使用',

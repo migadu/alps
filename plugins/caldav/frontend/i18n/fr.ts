@@ -154,6 +154,7 @@ export default {
         },
         defaultEventDuration: 'Durée par défaut des événements',
         displayZone: 'Fuseau horaire d’affichage du calendrier',
+        displayZoneIs: 'Fuseau horaire d’affichage du calendrier : {zone}',
         browserZone: 'Utiliser le fuseau horaire du navigateur',
         defaultView: 'Vue par défaut du calendrier',
         lastUsed: 'Dernière utilisée',

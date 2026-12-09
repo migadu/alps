@@ -207,6 +207,7 @@ export default {
     },
     defaultEventDuration: 'المدة الافتراضية للحدث',
     displayZone: 'المنطقة الزمنية لعرض التقويم',
+    displayZoneIs: 'المنطقة الزمنية لعرض التقويم: {zone}',
     browserZone: 'استخدام المنطقة الزمنية للمتصفح',
     defaultView: 'عرض التقويم الافتراضي',
     lastUsed: 'آخر استخدام',

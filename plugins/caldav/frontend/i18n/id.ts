@@ -202,6 +202,7 @@ export default {
     },
     defaultEventDuration: 'Durasi standar acara',
     displayZone: 'Zona waktu tampilan kalender',
+    displayZoneIs: 'Zona waktu tampilan kalender: {zone}',
     browserZone: 'Gunakan zona waktu peramban',
     defaultView: 'Tampilan kalender bawaan',
     lastUsed: 'Terakhir digunakan',

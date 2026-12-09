@@ -154,6 +154,7 @@ export default {
         },
         defaultEventDuration: 'Duração predefinida dos eventos',
         displayZone: 'Fuso horário de visualização do calendário',
+        displayZoneIs: 'Fuso horário de visualização do calendário: {zone}',
         browserZone: 'Utilizar o fuso horário do navegador',
         defaultView: 'Vista predefinida do calendário',
         lastUsed: 'Última utilizada',

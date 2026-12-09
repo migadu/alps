@@ -153,6 +153,7 @@ export default {
         },
         defaultEventDuration: 'Standardvarighed for begivenheder',
         displayZone: 'Tidszone til kalendervisning',
+        displayZoneIs: 'Tidszone til kalendervisning: {zone}',
         browserZone: 'Brug browserens tidszone',
         defaultView: 'Standardvisning for kalenderen',
         lastUsed: 'Senest brugt',

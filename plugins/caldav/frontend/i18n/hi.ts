@@ -203,6 +203,7 @@ export default {
     },
     defaultEventDuration: 'इवेंट की डिफ़ॉल्ट अवधि',
     displayZone: 'कैलेंडर दिखाने का समय क्षेत्र',
+    displayZoneIs: 'कैलेंडर दिखाने का समय क्षेत्र: {zone}',
     browserZone: 'ब्राउज़र का समय क्षेत्र इस्तेमाल करें',
     defaultView: 'कैलेंडर का डिफ़ॉल्ट दृश्य',
     lastUsed: 'पिछली बार उपयोग किया गया',

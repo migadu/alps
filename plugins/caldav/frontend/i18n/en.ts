@@ -153,6 +153,7 @@ export default {
         },
         defaultEventDuration: 'Default event duration',
         displayZone: 'Calendar display time zone',
+        displayZoneIs: 'Calendar display time zone: {zone}',
         browserZone: 'Use browser time zone',
         defaultView: 'Default calendar view',
         lastUsed: 'Last used',

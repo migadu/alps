@@ -153,6 +153,7 @@ export default {
         },
         defaultEventDuration: 'Standarddauer für Termine',
         displayZone: 'Zeitzone für die Kalenderanzeige',
+        displayZoneIs: 'Zeitzone für die Kalenderanzeige: {zone}',
         browserZone: 'Zeitzone des Browsers verwenden',
         defaultView: 'Standardansicht des Kalenders',
         lastUsed: 'Zuletzt verwendet',
