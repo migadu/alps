@@ -234,6 +234,10 @@ export class CalendarPage extends LitElement {
     @state() private displayZone = browserCalendarZone;
     /** A toolbar choice overrides the saved display zone until it is reset. */
     @state() private toolbarDisplayZoneOverride?: string;
+    /** The toolbar's zone choices, kept until the zones or the language that name them change. */
+    private toolbarZoneOptions?: { key: string; options: Array<{ value: string; label: string }> };
+    /** The saved display zone last read, so that a new one is told from a repeat. */
+    private savedDisplayZoneSeen?: string;
     /** The display zone drawn, or being loaded to be drawn. */
     private requestedDisplayZone = '';
     /** The display zone drawn, by the name the settings give it. */
@@ -621,22 +625,6 @@ export class CalendarPage extends LitElement {
         }
 
         .mobile-zone-popup { display: none; }
-        .mobile-zone-trigger {
-            display: grid;
-            place-items: center;
-            flex: none;
-            inline-size: 30px;
-            block-size: 30px;
-            padding: 0;
-            border: 0;
-            border-radius: var(--btn-radius, 4px);
-            background: transparent;
-            color: var(--text-muted);
-            cursor: pointer;
-        }
-        .mobile-zone-trigger:hover { color: var(--text-primary); background: var(--hover-color); }
-        .mobile-zone-trigger:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
-        .mobile-zone-trigger svg { inline-size: 18px; block-size: 18px; }
         .mobile-zone-content {
             display: flex;
             flex-direction: column;
@@ -834,6 +822,25 @@ export class CalendarPage extends LitElement {
         return this.toolbarDisplayZoneOverride ?? this.getConfiguredDisplayZone();
     }
 
+    /**
+     * The browser's zone choice, then UTC, the browser and saved zones and
+     * every zone the browser knows, sorted. Rendering reads it often, so the
+     * list of some 400 zones is built again only when its inputs change.
+     */
+    private getToolbarZoneOptions(browserZoneName: string) {
+        const configuredZone = this.getConfiguredDisplayZone();
+        const browserLabel = this.i18nStore?.t('calendar.browserZone') ?? '';
+        const key = [configuredZone, browserZoneName, browserLabel].join('\n');
+        if (this.toolbarZoneOptions?.key !== key) {
+            const zones = [...new Set(['UTC', browserZoneName, configuredZone, ...SUPPORTED_TIME_ZONES].filter(Boolean))].sort();
+            this.toolbarZoneOptions = {
+                key,
+                options: [{ value: '', label: browserLabel }, ...zones.map(zone => ({ value: zone, label: zone }))],
+            };
+        }
+        return this.toolbarZoneOptions.options;
+    }
+
     private handleToolbarDisplayZoneChange = (event: Event) => {
         const select = event.currentTarget as AlpsSelect;
         const selected = select.value;
@@ -860,6 +867,12 @@ export class CalendarPage extends LitElement {
             this.hiddenCalendarPaths = new Set(state.hiddenCalendars);
             if (this.settingsStore.recordRead) {
                 const zone = calendarDisplayZone(state.calendarDisplayZone);
+                // A zone saved in Settings is the user's latest word and ends
+                // the toolbar's choice, as does saving the zone it chose.
+                if (this.savedDisplayZoneSeen !== undefined && zone !== this.savedDisplayZoneSeen) {
+                    this.toolbarDisplayZoneOverride = undefined;
+                }
+                this.savedDisplayZoneSeen = zone;
                 if (this.toolbarDisplayZoneOverride === zone) this.toolbarDisplayZoneOverride = undefined;
                 const activeZone = this.toolbarDisplayZoneOverride ?? zone;
                 if (!activeZone) this.initialBrowserDate = false;
@@ -2297,14 +2310,9 @@ export class CalendarPage extends LitElement {
 
     render() {
         const orderedCalendars = this.orderedCalendars;
-        const configuredZone = this.getConfiguredDisplayZone();
         const browserZoneName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-        const timeZones = [...new Set(['UTC', browserZoneName, configuredZone, ...SUPPORTED_TIME_ZONES].filter(Boolean))].sort();
-        const timeZoneOptions = [
-            { value: '', label: this.i18nStore?.t('calendar.browserZone') ?? '' },
-            ...timeZones.map(zone => ({ value: zone, label: zone })),
-        ];
-        const timeZoneDescription = `${this.i18nStore?.t('calendar.displayZone')}: ${this.displayZone.name || browserZoneName}`;
+        const timeZoneOptions = this.getToolbarZoneOptions(browserZoneName);
+        const timeZoneDescription = this.i18nStore?.t('calendar.displayZoneIs', { zone: this.displayZone.name || browserZoneName }) ?? '';
         const ownCalendarCount = orderedCalendars.filter(calendar => !calendar.delegated).length;
         const choice = this.scopeChoice;
         const labels = choice && scopeLabels[choice.action];
@@ -2518,10 +2526,8 @@ export class CalendarPage extends LitElement {
                                 <alps-popup class="mobile-zone-popup" align="start" position="bottom"
                                     style="--popup-width: min(16rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
                                     @popup-open=${this.focusMobileToolbarDisplayZone}>
-                                    <button type="button" slot="trigger" class="mobile-zone-trigger"
-                                        aria-label=${timeZoneDescription} title=${timeZoneDescription}>
-                                        ${renderIcon('globe')}
-                                    </button>
+                                    <alps-icon-btn slot="trigger" icon="globe" title=${timeZoneDescription}
+                                        aria-haspopup="dialog"></alps-icon-btn>
                                     <div class="mobile-zone-content" role="group" aria-label=${this.i18nStore?.t('calendar.displayZone')}>
                                         <span>${this.i18nStore?.t('calendar.displayZone')}</span>
                                         ${this.renderToolbarDisplayZoneSelect(timeZoneOptions, 'mobile-zone-select')}

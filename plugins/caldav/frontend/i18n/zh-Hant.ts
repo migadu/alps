@@ -202,6 +202,7 @@ export default {
     },
     defaultEventDuration: '預設活動時長',
     displayZone: '行事曆顯示時區',
+    displayZoneIs: '行事曆顯示時區：{zone}',
     browserZone: '使用瀏覽器時區',
     defaultView: '預設行事曆檢視',
     lastUsed: '上次使用',

@@ -154,6 +154,7 @@ export default {
         },
         defaultEventDuration: 'Podrazumevano trajanje događaja',
         displayZone: 'Vremenska zona prikaza kalendara',
+        displayZoneIs: 'Vremenska zona prikaza kalendara: {zone}',
         browserZone: 'Koristi vremensku zonu pregledača',
         defaultView: 'Podrazumevani prikaz kalendara',
         lastUsed: 'Poslednji korišćeni prikaz',

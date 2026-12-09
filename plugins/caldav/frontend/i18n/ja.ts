@@ -202,6 +202,7 @@ export default {
     },
     defaultEventDuration: '予定の既定の長さ',
     displayZone: 'カレンダーの表示タイムゾーン',
+    displayZoneIs: 'カレンダーの表示タイムゾーン：{zone}',
     browserZone: 'ブラウザーのタイムゾーンを使用',
     defaultView: 'カレンダーの既定の表示',
     lastUsed: '最後に使用した表示',
