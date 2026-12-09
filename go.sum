@@ -100,8 +100,8 @@ github.com/migadu/go-sieve v1.5.4 h1:DXXzpo779nI3uwgLoJ9kBYXkC/BH8CLz9U4RmIWQgjE
 github.com/migadu/go-sieve v1.5.4/go.mod h1:xHAx5kMQ5hw/YJziHobNfLDpMK4jjxMJ5sZAHi3uFr8=
 github.com/migadu/go-smtp v1.0.2 h1:IOzZF0mI+UvjMwFSzRe9okjR2joz/BTIzM25O5GUZYQ=
 github.com/migadu/go-smtp v1.0.2/go.mod h1:VkIA0ThjSSMllRcobGEify+UjUIBbtDxsCuWA7jW4qs=
-github.com/migadu/go-webdav v1.0.0 h1:2kUy4zpTz+ax5e62NH6wOzpr+i87U1/EbeKGI35ll64=
-github.com/migadu/go-webdav v1.0.0/go.mod h1:t3iELXCnZviL/3VbNF/+HgQnY1WgIpiNKRCl20eeM0s=
+github.com/migadu/go-webdav v1.0.1 h1:dmmv+BJwsDwuxY0+Uk7idHYBojkrlSuluxeCO4htTes=
+github.com/migadu/go-webdav v1.0.1/go.mod h1:t3iELXCnZviL/3VbNF/+HgQnY1WgIpiNKRCl20eeM0s=
 github.com/philhofer/fwd v1.2.1 h1:UtpS73q8bFgy/yH3gCq8LSNvj5gv/FowNOiWZa7uKwQ=
 github.com/philhofer/fwd v1.2.1/go.mod h1:RqIHx9QI14HlwKwm98g9Re5prTQ6LdeRQn+gXJFxsJM=
 github.com/sean-/seed v0.0.0-20170313163322-e2103e2c3529 h1:nn5Wsu0esKSJiIVhscUtVbo7ada43DJhG55ua/hjS5I=
