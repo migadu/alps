@@ -32,6 +32,11 @@ export class CalendarInvitationsPage extends LitElement {
             color: var(--text-primary);
         }
         :host([compact]) {
+            --btn-font-size: 13px;
+            --btn-padding: 6px 10px;
+            font-family: var(--font-base, 'Inter', sans-serif);
+            font-size: 14px;
+            line-height: 1.45;
             height: auto;
             max-height: min(65vh, 36rem);
             overflow: auto;
@@ -41,7 +46,10 @@ export class CalendarInvitationsPage extends LitElement {
             margin-inline: auto;
             padding: 1rem;
         }
-        :host([compact]) section { padding: .75rem; }
+        :host([compact]) section {
+            max-inline-size: none;
+            padding: .75rem;
+        }
         header, .row, .actions {
             display: flex;
             flex-wrap: wrap;
@@ -55,7 +63,11 @@ export class CalendarInvitationsPage extends LitElement {
             margin-block: .75rem;
             font-size: 1.5rem;
         }
-        :host([compact]) h1 { margin-block: .25rem .5rem; font-size: 1.125rem; }
+        :host([compact]) h1 {
+            margin-block: .125rem .5rem;
+            font-size: 1rem;
+            line-height: 1.4;
+        }
         a {
             color: var(--accent-color);
         }
@@ -80,10 +92,14 @@ export class CalendarInvitationsPage extends LitElement {
             font-size: 1rem;
             overflow-wrap: anywhere;
         }
+        :host([compact]) .summary { font-size: .875rem; line-height: 1.4; }
         .meta {
             color: var(--text-secondary);
             margin-block: .25rem 0;
         }
+        :host([compact]) .meta,
+        :host([compact]) [role="status"] { font-size: .8125rem; }
+        :host([compact]) [role="status"] p { margin-block: .25rem; }
     `;
 
     connectedCallback(): void {
