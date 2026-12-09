@@ -23,7 +23,7 @@ require (
 	github.com/migadu/go-imap v1.4.0
 	github.com/migadu/go-managesieve v1.1.0
 	github.com/migadu/go-smtp v1.0.2
-	github.com/migadu/go-webdav v1.0.0
+	github.com/migadu/go-webdav v1.0.1
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.59.0
 	golang.org/x/text v0.44.0
