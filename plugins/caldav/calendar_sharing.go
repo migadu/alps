@@ -19,7 +19,26 @@ import (
 
 const resourceSharingType = "application/davsharing+xml"
 
-const calendarSharingQuery = `<D:propfind xmlns:D="DAV:"><D:prop><D:current-user-privilege-set/><D:share-access/><D:invite/></D:prop></D:propfind>`
+const calendarServerNS = "http://calendarserver.org/ns/"
+
+// sharingProtocol is the sharing protocol a calendar's server offers.
+type sharingProtocol int
+
+const (
+	noSharing sharingProtocol = iota
+	// resourceSharing is WebDAV Resource Sharing draft-04.
+	resourceSharing
+	// calendarServerSharing is the CalendarServer sharing that Apple
+	// Calendar speaks, the only one some servers offer.
+	calendarServerSharing
+)
+
+func (p sharingProtocol) query() string {
+	if p == calendarServerSharing {
+		return `<D:propfind xmlns:D="DAV:" xmlns:CS="` + calendarServerNS + `"><D:prop><D:current-user-privilege-set/><D:share-access/><CS:invite/></D:prop></D:propfind>`
+	}
+	return `<D:propfind xmlns:D="DAV:"><D:prop><D:current-user-privilege-set/><D:share-access/><D:invite/></D:prop></D:propfind>`
+}
 
 type davShareAccess struct {
 	Choices []struct{ XMLName xml.Name } `xml:",any"`
@@ -44,6 +63,35 @@ type davSharee struct {
 	Pending  *struct{} `xml:"DAV: invite-noresponse"`
 }
 
+// calendarServerSharee is one CS:user of a CS:invite.
+type calendarServerSharee struct {
+	Href   string `xml:"DAV: href"`
+	Name   string `xml:"http://calendarserver.org/ns/ common-name"`
+	Access struct {
+		Read      *struct{} `xml:"http://calendarserver.org/ns/ read"`
+		ReadWrite *struct{} `xml:"http://calendarserver.org/ns/ read-write"`
+	} `xml:"http://calendarserver.org/ns/ access"`
+	Accepted *struct{} `xml:"http://calendarserver.org/ns/ invite-accepted"`
+	Declined *struct{} `xml:"http://calendarserver.org/ns/ invite-declined"`
+	Invalid  *struct{} `xml:"http://calendarserver.org/ns/ invite-invalid"`
+	Pending  *struct{} `xml:"http://calendarserver.org/ns/ invite-noresponse"`
+}
+
+func (s calendarServerSharee) access() string {
+	switch {
+	case s.Access.ReadWrite != nil && s.Access.Read == nil:
+		return "read-write"
+	case s.Access.Read != nil && s.Access.ReadWrite == nil:
+		return "read"
+	default:
+		return ""
+	}
+}
+
+func (s calendarServerSharee) status() string {
+	return inviteStatus(s.Accepted, s.Declined, s.Invalid, s.Pending)
+}
+
 type calendarSharee struct {
 	Href   string `json:"href"`
 	Name   string `json:"name,omitempty"`
@@ -63,8 +111,9 @@ type calendarShareChange struct {
 }
 
 // calendarSharing implements the advertised draft-04 resource-sharing
-// profile. Its targeted POST changes one sharee, so there is no ACL list
-// to rewrite or reconcile when another owner changes a different sharee.
+// profile, or CalendarServer sharing on a server that offers only that. Each
+// POST changes one sharee, so there is no ACL list to rewrite or reconcile
+// when another owner changes a different sharee.
 func (p *plugin) calendarSharing(ctx *alps.Context) error {
 	ctx.Response.Header().Set("Cache-Control", "no-store")
 	changing := ctx.Request.Method == http.MethodPut
@@ -99,13 +148,14 @@ func (p *plugin) calendarSharing(ctx *alps.Context) error {
 	}
 
 	state := calendarSharingState{Sharees: []calendarSharee{}}
+	protocol := noSharing
 	if !calendar.ReadOnly {
-		supported, err := advertisesResourceSharing(request, conn.client, &target)
+		protocol, err = advertisedSharing(request, conn.client, &target)
 		if err != nil {
 			return err
 		}
-		if supported {
-			state, err = readCalendarSharing(request, conn.client, &target)
+		if protocol != noSharing {
+			state, err = readCalendarSharing(request, conn.client, &target, protocol)
 			if err != nil {
 				return err
 			}
@@ -121,42 +171,48 @@ func (p *plugin) calendarSharing(ctx *alps.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := postCalendarSharing(request, conn.client, &target, recipient, change.Access); err != nil {
+	if err := postCalendarSharing(request, conn.client, &target, protocol, recipient, change.Access); err != nil {
 		return err
 	}
-	state, err = readCalendarSharing(request, conn.client, &target)
+	state, err = readCalendarSharing(request, conn.client, &target, protocol)
 	if err != nil || !state.Available {
 		return alps.NewHTTPError(http.StatusBadGateway, "calendar_sharing_unconfirmed")
 	}
 	return ctx.JSON(http.StatusOK, state)
 }
 
-func advertisesResourceSharing(ctx context.Context, client *http.Client, target *url.URL) (bool, error) {
+// advertisedSharing reads the sharing protocol the server lists in its DAV
+// header. Draft-04 resource sharing is preferred where both are offered.
+func advertisedSharing(ctx context.Context, client *http.Client, target *url.URL) (sharingProtocol, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodOptions, target.String(), nil)
 	if err != nil {
-		return false, err
+		return noSharing, err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return false, err
+		return noSharing, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
-		return false, nil
+		return noSharing, nil
 	}
+	protocol := noSharing
 	for _, header := range resp.Header.Values("DAV") {
 		for _, feature := range strings.Split(header, ",") {
-			if strings.EqualFold(strings.TrimSpace(feature), "resource-sharing") {
-				return true, nil
+			switch strings.ToLower(strings.TrimSpace(feature)) {
+			case "resource-sharing":
+				return resourceSharing, nil
+			case "calendarserver-sharing":
+				protocol = calendarServerSharing
 			}
 		}
 	}
-	return false, nil
+	return protocol, nil
 }
 
-func readCalendarSharing(ctx context.Context, client *http.Client, target *url.URL) (calendarSharingState, error) {
+func readCalendarSharing(ctx context.Context, client *http.Client, target *url.URL, protocol sharingProtocol) (calendarSharingState, error) {
 	state := calendarSharingState{Sharees: []calendarSharee{}}
-	req, err := http.NewRequestWithContext(ctx, "PROPFIND", target.String(), strings.NewReader(calendarSharingQuery))
+	req, err := http.NewRequestWithContext(ctx, "PROPFIND", target.String(), strings.NewReader(protocol.query()))
 	if err != nil {
 		return state, err
 	}
@@ -186,6 +242,9 @@ func readCalendarSharing(ctx context.Context, client *http.Client, target *url.U
 					Invite *struct {
 						Sharees []davSharee `xml:"DAV: sharee"`
 					} `xml:"DAV: invite"`
+					CalendarServerInvite *struct {
+						Sharees []calendarServerSharee `xml:"http://calendarserver.org/ns/ user"`
+					} `xml:"http://calendarserver.org/ns/ invite"`
 				} `xml:"DAV: prop"`
 			} `xml:"DAV: propstat"`
 		} `xml:"DAV: response"`
@@ -223,10 +282,20 @@ func readCalendarSharing(ctx context.Context, client *http.Client, target *url.U
 					}
 				}
 			}
+			if prop.CalendarServerInvite != nil && protocol == calendarServerSharing {
+				readInvite = true
+				for _, sharee := range prop.CalendarServerInvite.Sharees {
+					if level := sharee.access(); sharee.Href != "" && level != "" {
+						state.Sharees = append(state.Sharees, calendarSharee{sharee.Href, sharee.Name, level, sharee.status()})
+					}
+				}
+			}
 		}
 	}
 	// A received share is not managed from this instance. DAV:share-access
-	// can be absent on an as-yet unshared calendar.
+	// can be absent on an as-yet unshared calendar, and a server with only
+	// CalendarServer sharing has none: there the DAV:share privilege, which
+	// only the owner holds, tells the two apart.
 	level := access.value()
 	if canShare && !accessRefused && (level == "not-shared" || access == nil || (level == "shared-owner" && readInvite)) {
 		state.Available = true
@@ -236,14 +305,18 @@ func readCalendarSharing(ctx context.Context, client *http.Client, target *url.U
 }
 
 func (s davSharee) status() string {
+	return inviteStatus(s.Accepted, s.Declined, s.Invalid, s.Pending)
+}
+
+func inviteStatus(accepted, declined, invalid, pending *struct{}) string {
 	switch {
-	case s.Accepted != nil:
+	case accepted != nil:
 		return "accepted"
-	case s.Declined != nil:
+	case declined != nil:
 		return "declined"
-	case s.Invalid != nil:
+	case invalid != nil:
 		return "invalid"
-	case s.Pending != nil:
+	case pending != nil:
 		return "pending"
 	default:
 		return ""
@@ -272,19 +345,8 @@ func calendarShareRecipient(change calendarShareChange, sharees []calendarSharee
 	return "mailto:" + url.PathEscape(email), nil
 }
 
-func postCalendarSharing(ctx context.Context, client *http.Client, target *url.URL, href, access string) error {
-	var body struct {
-		XMLName xml.Name `xml:"DAV: share-resource"`
-		Sharee  struct {
-			Href   string `xml:"DAV: href"`
-			Access struct {
-				Level struct{ XMLName xml.Name } `xml:",any"`
-			} `xml:"DAV: share-access"`
-		} `xml:"DAV: sharee"`
-	}
-	body.Sharee.Href = href
-	body.Sharee.Access.Level.XMLName = xml.Name{Space: "DAV:", Local: access}
-	data, err := xml.Marshal(body)
+func postCalendarSharing(ctx context.Context, client *http.Client, target *url.URL, protocol sharingProtocol, href, access string) error {
+	data, contentType, err := sharingChange(protocol, href, access)
 	if err != nil {
 		return err
 	}
@@ -292,7 +354,7 @@ func postCalendarSharing(ctx context.Context, client *http.Client, target *url.U
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", resourceSharingType)
+	req.Header.Set("Content-Type", contentType)
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
@@ -307,4 +369,44 @@ func postCalendarSharing(ctx context.Context, client *http.Client, target *url.U
 	default:
 		return fmt.Errorf("CalDAV sharing did not confirm the change: %s", resp.Status)
 	}
+}
+
+// sharingChange is the body that gives href the access named, or removes
+// it for no-access, and its media type.
+func sharingChange(protocol sharingProtocol, href, access string) ([]byte, string, error) {
+	if protocol == calendarServerSharing {
+		type entry struct {
+			Href      string    `xml:"DAV: href"`
+			Read      *struct{} `xml:"http://calendarserver.org/ns/ read,omitempty"`
+			ReadWrite *struct{} `xml:"http://calendarserver.org/ns/ read-write,omitempty"`
+		}
+		var body struct {
+			XMLName xml.Name `xml:"http://calendarserver.org/ns/ share"`
+			Set     *entry   `xml:"http://calendarserver.org/ns/ set,omitempty"`
+			Remove  *entry   `xml:"http://calendarserver.org/ns/ remove,omitempty"`
+		}
+		switch access {
+		case "no-access":
+			body.Remove = &entry{Href: href}
+		case "read-write":
+			body.Set = &entry{Href: href, ReadWrite: &struct{}{}}
+		default:
+			body.Set = &entry{Href: href, Read: &struct{}{}}
+		}
+		data, err := xml.Marshal(body)
+		return data, "application/xml; charset=utf-8", err
+	}
+	var body struct {
+		XMLName xml.Name `xml:"DAV: share-resource"`
+		Sharee  struct {
+			Href   string `xml:"DAV: href"`
+			Access struct {
+				Level struct{ XMLName xml.Name } `xml:",any"`
+			} `xml:"DAV: share-access"`
+		} `xml:"DAV: sharee"`
+	}
+	body.Sharee.Href = href
+	body.Sharee.Access.Level.XMLName = xml.Name{Space: "DAV:", Local: access}
+	data, err := xml.Marshal(body)
+	return data, resourceSharingType, err
 }
