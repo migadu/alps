@@ -1,4 +1,4 @@
-import{S as e,_ as t,b as n,d as r,f as i,o as a,p as o,u as s,v as c}from"./lit-C1JpwTAY.js";import{a as l,t as u}from"./alps-button-CCkJSz6E.js";import{b as d}from"./settings-store-CRWQPJCH.js";import{c as f,o as p,s as m}from"./fetch-utils-B5PSAQmF.js";import{Gt as h,Wt as g,ft as _,qt as v}from"./index-M_EBOyNd.js";var y=class extends t{constructor(...e){super(...e),this.compact=!1,this.loading=!0,this.responding=!1,this.loadError=``,this.answerNotice=``,this.reviewedMessages=new Set,this.generation=0}static{this.styles=e`
+import{S as e,_ as t,b as n,d as r,f as i,o as a,p as o,u as s,v as c}from"./lit-C1JpwTAY.js";import{a as l,t as u}from"./alps-button-CCkJSz6E.js";import{b as d}from"./settings-store-CRWQPJCH.js";import{c as f,o as p,s as m}from"./fetch-utils-B5PSAQmF.js";import{Gt as h,Wt as g,ft as _,qt as v}from"./index-BeODsKfJ.js";var y=class extends t{constructor(...e){super(...e),this.compact=!1,this.loading=!0,this.responding=!1,this.loadError=``,this.answerNotice=``,this.reviewedMessages=new Set,this.generation=0}static{this.styles=e`
         :host {
             display: block;
             height: 100%;

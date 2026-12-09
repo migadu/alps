@@ -964,10 +964,12 @@ describe('jump to date', () => {
     await el.updateComplete;
 
     const form = el.shadowRoot.querySelector('.jump-date-form') as HTMLFormElement;
-    const input = form.querySelector('input[type="date"]') as HTMLInputElement;
+    const input = form.querySelector('alps-input') as any;
     input.value = '2026-02-30';
+    await input.updateComplete;
     expect(input.checkValidity()).toBe(false);
     input.value = '2030-02-16';
+    await input.updateComplete;
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(window.location.hash).toBe('#/calendar/day/2030-02-16');
     await waitFor(() => el.viewMode === 'day', 'day view after jump');

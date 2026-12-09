@@ -25,6 +25,7 @@ import '../../../frontend/src/components/alps-toggle';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-toolbar';
 import '../../../frontend/src/components/alps-create-button';
+import '../../../frontend/src/components/alps-input';
 import './calendar-event-modal';
 import './calendar-event-preview';
 import { CalendarInvitationsPage } from './calendar-invitations-page';
@@ -32,6 +33,7 @@ import './calendar-share-dialog';
 import './calendar-storage-dialog';
 import { renderImportCounts, renderImportProgress } from './calendar-import-modal';
 import '../../../frontend/src/components/alps-select';
+import type { AlpsInput } from '../../../frontend/src/components/alps-input';
 import './task-modal';
 
 // Import our modular view components
@@ -629,15 +631,15 @@ export class CalendarPage extends LitElement {
         }
 
         .jump-date-form {
-            display: flex;
-            flex-direction: column;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: end;
             gap: 8px;
             padding: 12px;
             color: var(--text-primary);
         }
-        .jump-date-form label { font-weight: 500; }
-        .jump-date-form input { font: inherit; padding: 8px; }
-        .jump-date-form alps-button { align-self: flex-end; }
+        .jump-date-form alps-input { min-inline-size: 0; }
+        .jump-date-form alps-button { align-self: end; }
 
         .invitation-count {
             position: absolute;
@@ -1478,7 +1480,7 @@ export class CalendarPage extends LitElement {
     }
 
     private focusJumpDate = () => {
-        const input = this.renderRoot.querySelector<HTMLInputElement>('#calendar-jump-date');
+        const input = this.renderRoot.querySelector<AlpsInput>('.jump-date-form alps-input');
         if (!input) return;
         input.value = localDateKey(this.currentDate);
         input.focus();
@@ -1486,7 +1488,9 @@ export class CalendarPage extends LitElement {
 
     private submitJumpDate(event: SubmitEvent) {
         event.preventDefault();
-        const value = new FormData(event.currentTarget as HTMLFormElement).get('date')?.toString() ?? '';
+        const input = (event.currentTarget as HTMLFormElement).querySelector<AlpsInput>('alps-input[name="date"]');
+        if (!input?.reportValidity()) return;
+        const value = input.value;
         const date = dateFromPicker(value);
         if (!date) return;
         this.renderRoot.querySelector<AlpsPopup>('.jump-date-popup')?.close();
@@ -2447,13 +2451,15 @@ export class CalendarPage extends LitElement {
                             `}
                             ${this.push.render()}
                             <alps-popup class="jump-date-popup" align="end" position="bottom"
+                                style="--popup-width: min(22rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
                                 @popup-open=${this.focusJumpDate}>
                                 <alps-icon-btn slot="trigger" icon="calendarBlank" title=${this.i18nStore?.t('calendar.jumpToDate')}
                                     aria-haspopup="dialog"></alps-icon-btn>
                                 <form class="jump-date-form" role="dialog" aria-label=${this.i18nStore?.t('calendar.jumpToDate')}
                                     @submit=${this.submitJumpDate}>
-                                    <label for="calendar-jump-date">${this.i18nStore?.t('calendar.date')}</label>
-                                    <input id="calendar-jump-date" name="date" type="date" required .value=${localDateKey(this.currentDate)}>
+                                    <alps-input inputId="calendar-jump-date" name="date" type="date"
+                                        label=${this.i18nStore?.t('calendar.date')} required
+                                        .value=${localDateKey(this.currentDate)}></alps-input>
                                     <alps-button type="submit" variant="primary">${this.i18nStore?.t('calendar.jumpToDate')}</alps-button>
                                 </form>
                             </alps-popup>
