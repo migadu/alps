@@ -72,6 +72,9 @@ func newServer(logger Logger, options *Options) (*Server, error) {
 	if aware, ok := options.Provider.(provider.LoggerAware); ok {
 		aware.SetLogger(s.Logger().Slog())
 	}
+	if aware, ok := options.Provider.(provider.MasterLoginAware); ok {
+		aware.SetMasterLogin(options.MasterLogin)
+	}
 	providerFactory := options.Provider.CreateFactory(options.ProviderTimeout, options.Debug)
 
 	s.Sessions = newSessionManager(providerFactory, s.dialSMTP, logger, options.CacheTTL, options.CacheEnabled, options.LoginKey, options.SessionDuration, options.MaxSessionDuration, options.MaxSessions, options.MaxSessionsPerUser, options.MaxAttachmentMiB, options.MaxSessionAttachmentMiB, options.MaxGlobalAttachmentMiB)
@@ -85,6 +88,7 @@ func newServer(logger Logger, options *Options) (*Server, error) {
 	if r, ok := options.Provider.(provider.AddressResolver); ok {
 		s.Sessions.addresses = r
 	}
+	s.Sessions.masterLogin = options.MasterLogin
 	// Set after construction rather than as a fourteenth positional argument to
 	// newSessionManager, which every session test already calls.
 	if options.AbsoluteSessionDuration != 0 {
@@ -467,6 +471,9 @@ type Options struct {
 	Plugins                 map[string]PluginConfig // Generic plugin configuration
 	Provider                provider.Options        // Mail provider configuration
 	ClusterBroadcaster      ClusterBroadcaster      // Optional interface for cluster message broadcasting
+	// How a master user's login names the mailbox it signs in to. The zero
+	// value has no master logins. See provider.MasterLogin.
+	MasterLogin provider.MasterLogin
 	// If true, each session does all its mail work on one connection. By
 	// default a session opens a second one, when it is first needed, for the
 	// work the user is not waiting for: see Session.DoBackgroundMail.

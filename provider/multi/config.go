@@ -101,6 +101,7 @@ func (p serviceProbe) toServices() (services, error) {
 // Options implements provider.Options for the multi-provider router.
 type Options struct {
 	logger              *slog.Logger
+	masterLogin         provider.MasterLogin
 	DefaultDomain       string
 	Template            string
 	Autodiscover        bool
@@ -124,6 +125,14 @@ type Options struct {
 func (o *Options) SetLogger(logger *slog.Logger) {
 	if o != nil {
 		o.logger = logger
+	}
+}
+
+// SetMasterLogin routes a master user's login by its mailbox, and forwards
+// the settings to every routed backend, which may route by them too.
+func (o *Options) SetMasterLogin(m provider.MasterLogin) {
+	if o != nil {
+		o.masterLogin = m
 	}
 }
 
@@ -314,6 +323,9 @@ func (o *Options) CreateFactory(timeout time.Duration, debug bool) provider.Auth
 			if aware, ok := options.(provider.LoggerAware); ok {
 				aware.SetLogger(o.logger)
 			}
+		}
+		if aware, ok := options.(provider.MasterLoginAware); ok {
+			aware.SetMasterLogin(o.masterLogin)
 		}
 		return options.CreateFactory(timeout, debug)
 	}
@@ -604,8 +616,10 @@ func domainAllowed(allowlist []string, domain string) bool {
 
 // splitUsername separates a login into its local part and domain, applying
 // DefaultDomain when the login carries none. Routing and submission share it
-// so the two cannot disagree about which domain a user belongs to.
+// so the two cannot disagree about which domain a user belongs to. A master
+// user's login is the mailbox's: it is routed to the mailbox's server.
 func (o *Options) splitUsername(username string) (user, domain string, err error) {
+	username, _, _ = o.masterLogin.Split(username)
 	user = username
 	switch strings.Count(username, "@") {
 	case 0:

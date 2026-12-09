@@ -272,11 +272,13 @@ func (s *Session) Username() string {
 	return s.username
 }
 
-// Address returns the user's email address, worked out once, at sign-in. A
-// login with an "@" is its own address. One without is a user name, which
-// some IMAP servers sign users in with and which the multi provider completes
-// with its default_domain to choose a backend: the provider names the address
-// it stands for when it can. Otherwise the login is all there is.
+// Address returns the user's email address, worked out once, at sign-in,
+// from the mailbox: a master user's login stands for the mailbox they sign
+// in to (see Options.MasterLogin). A mailbox with an "@" is its own address.
+// One without is a user name, which some IMAP servers sign users in with and
+// which the multi provider completes with its default_domain to choose a
+// backend: the provider names the address it stands for when it can.
+// Otherwise the mailbox is all there is.
 func (s *Session) Address() string {
 	if s.address == "" {
 		return s.username
@@ -1403,6 +1405,10 @@ type SessionManager struct {
 	// provider cannot. See Session.Address.
 	addresses provider.AddressResolver
 
+	// masterLogin tells the mailbox of a master user's login from the master
+	// user's name. See Session.Address.
+	masterLogin provider.MasterLogin
+
 	// Whether sessions do the mail work the user is not waiting for on a
 	// background connection, and how long one may go unused before it is
 	// closed. See DoBackgroundMail.
@@ -1644,13 +1650,14 @@ func (sm *SessionManager) connectProvider(username, password string) (provider.M
 // addressOf is the email address of the user who signs in as username: see
 // Session.Address.
 func (sm *SessionManager) addressOf(username string) string {
-	if strings.Contains(username, "@") || sm.addresses == nil {
-		return username
+	mailbox, _, _ := sm.masterLogin.Split(username)
+	if strings.Contains(mailbox, "@") || sm.addresses == nil {
+		return mailbox
 	}
-	if addr := sm.addresses.AddressOf(username); addr != "" {
+	if addr := sm.addresses.AddressOf(mailbox); addr != "" {
 		return addr
 	}
-	return username
+	return mailbox
 }
 
 func (sm *SessionManager) get(token string) (*Session, error) {

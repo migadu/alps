@@ -2,6 +2,7 @@ package alps
 
 import (
 	"github.com/migadu/alps/provider/providertest"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,7 +28,8 @@ func (r *domainResolver) AddressOf(username string) string {
 
 // The user's address is worked out once, at sign-in. A login that is an
 // address is the address, whatever the provider would say; a bare login is
-// completed by the provider when it can be, and is the login otherwise.
+// completed by the provider when it can be, and is the login otherwise. A
+// master user's login stands for the mailbox in it.
 func TestSessionManager_AddressOfTheLogin(t *testing.T) {
 	mockProvider := &providertest.MockProvider{}
 	mockStore := &providertest.MockStore{}
@@ -37,15 +39,20 @@ func TestSessionManager_AddressOfTheLogin(t *testing.T) {
 	connect := func(string, string) (provider.MailProvider, error) { return mockProvider, nil }
 
 	for _, c := range []struct {
-		name     string
-		resolver *domainResolver
-		login    string
-		want     string
+		name      string
+		resolver  *domainResolver
+		separator string
+		login     string
+		want      string
 	}{
-		{"an address", &domainResolver{domain: "example.com"}, "ada@example.org", "ada@example.org"},
-		{"a bare login the provider completes", &domainResolver{domain: "example.com"}, "jdoe", "jdoe@example.com"},
-		{"a bare login the provider cannot complete", &domainResolver{}, "jdoe", "jdoe"},
-		{"a bare login and a provider that does not complete", nil, "jdoe", "jdoe"},
+		{"an address", &domainResolver{domain: "example.com"}, "", "ada@example.org", "ada@example.org"},
+		{"a bare login the provider completes", &domainResolver{domain: "example.com"}, "", "jdoe", "jdoe@example.com"},
+		{"a bare login the provider cannot complete", &domainResolver{}, "", "jdoe", "jdoe"},
+		{"a bare login and a provider that does not complete", nil, "", "jdoe", "jdoe"},
+		{"a master login, with master logins off", nil, "", "ada@example.org@admin", "ada@example.org@admin"},
+		{"a master login with an @", &domainResolver{domain: "example.com"}, "@", "ada@example.org@admin", "ada@example.org"},
+		{"a master login with a *", &domainResolver{domain: "example.com"}, "*", "ada@example.org*admin", "ada@example.org"},
+		{"a master login to a bare mailbox", &domainResolver{domain: "example.com"}, "*", "jdoe*admin", "jdoe@example.com"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			sm := newSessionManager(connect, nil, &NilLogger{}, 0, false, nil, 30*time.Minute, time.Hour, 0, 0, 0, 0, 0)
@@ -53,6 +60,7 @@ func TestSessionManager_AddressOfTheLogin(t *testing.T) {
 			if c.resolver != nil {
 				sm.addresses = c.resolver
 			}
+			sm.masterLogin = provider.MasterLogin{Separator: c.separator}
 			s, err := sm.Put(c.login, "pass")
 			if err != nil {
 				t.Fatal(err)
@@ -60,7 +68,7 @@ func TestSessionManager_AddressOfTheLogin(t *testing.T) {
 			defer s.Close()
 			assert.Equal(t, c.login, s.Username())
 			assert.Equal(t, c.want, s.Address())
-			if c.resolver != nil && c.login == "ada@example.org" {
+			if c.resolver != nil && strings.Contains(c.want, "@example.org") {
 				assert.Empty(t, c.resolver.asked, "an address is not the provider's to change")
 			}
 		})

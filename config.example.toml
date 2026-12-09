@@ -262,6 +262,16 @@ max_sessions_per_user = 10
 # docs/CONFIGURATION.md, section 1.4).
 # push_subscribed_folders = false
 
+# Master users (default: none)
+# A master user signs in to another user's mailbox as the mailbox, a separator
+# and the master user's name: user@example.com@admin on Sora, or
+# user@example.com*admin on a Dovecot with auth_master_user_separator = *.
+# The login goes to the servers as given, and they decide what a master user
+# may do. With the separator, ALPS takes the mailbox for the session's
+# address. Unset, every login is the user's own. docs/CONFIGURATION.md
+# (section 1.6, "Master users") has the details.
+# master_user_separator = "@"
+
 # Attachment limits. See docs/ATTACHMENTS.md.
 # An upload is refused when it would take its own composer over
 # max_attachment_mib, when the files of one request are together larger than
