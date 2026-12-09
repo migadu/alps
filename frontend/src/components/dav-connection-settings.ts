@@ -510,7 +510,9 @@ export class CalDAVSettings extends DavConnectionSettings {
       ${super.render()}
       <alps-setting-group label=${viewLabel}>
         <alps-select label=${viewLabel} .value=${calendarDefaultView(this.settingsStore?.getState().calendarDefaultView)}
-          .options=${CALENDAR_DEFAULT_VIEW_CHOICES.map(value => ({ value, label: this.i18nStore?.t(`calendar.${value}`) }))}
+          .options=${CALENDAR_DEFAULT_VIEW_CHOICES.map(value => ({
+            value, label: this.i18nStore?.t(value === 'last-used' ? 'calendar.lastUsed' : `calendar.${value}`),
+          }))}
           @change=${(event: Event) => void this.settingsStore?.updateSettings({
             calendarDefaultView: calendarDefaultView((event.currentTarget as AlpsSelect).value),
           })}

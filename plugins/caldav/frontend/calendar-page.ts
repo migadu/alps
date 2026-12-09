@@ -1007,11 +1007,16 @@ export class CalendarPage extends LitElement {
         }
     };
 
-    /** Saves the displayed view for the account's Last used default. */
+    /**
+     * Saves the displayed view while the account's default is Last used. A
+     * fixed default has no use for it, so changing views then writes nothing.
+     */
     private rememberCalendarView() {
         const store = this.settingsStore;
         if (!store?.recordRead) return;
-        const lastUsed = calendarLastUsedView(store.getState().calendarLastUsedView);
+        const state = store.getState();
+        if (calendarDefaultView(state.calendarDefaultView) !== 'last-used') return;
+        const lastUsed = calendarLastUsedView(state.calendarLastUsedView);
         if (lastUsed !== this.viewMode) {
             void store.updateSettings({ calendarLastUsedView: this.viewMode });
         }
