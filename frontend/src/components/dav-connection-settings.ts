@@ -79,6 +79,8 @@ export class DavConnectionSettings extends LitElement implements UnsavedChanges 
     }
     input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    form > alps-setting-group:last-of-type { margin-block-end: 16px; }
+    form .actions { margin-block-end: 36px; }
     .error { color: var(--danger-color, #dc2626); font-size: 13px; margin-block: 0 16px; }
     bdi { overflow-wrap: anywhere; }
   `;
