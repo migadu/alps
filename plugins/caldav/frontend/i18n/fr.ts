@@ -156,6 +156,7 @@ export default {
         displayZone: 'Fuseau horaire d’affichage du calendrier',
         browserZone: 'Utiliser le fuseau horaire du navigateur',
         defaultView: 'Vue par défaut du calendrier',
+        lastUsed: 'Dernière utilisée',
         reminders: {
             title: 'Rappels',
             add: 'Ajouter un rappel',

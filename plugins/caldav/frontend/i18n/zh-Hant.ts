@@ -204,6 +204,7 @@ export default {
     displayZone: '行事曆顯示時區',
     browserZone: '使用瀏覽器時區',
     defaultView: '預設行事曆檢視',
+    lastUsed: '上次使用',
     reminders: {
         title: '提醒',
         add: '新增提醒',

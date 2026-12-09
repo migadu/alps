@@ -205,6 +205,7 @@ export default {
     displayZone: 'Takvim görüntüleme saat dilimi',
     browserZone: 'Tarayıcının saat dilimini kullan',
     defaultView: 'Varsayılan takvim görünümü',
+    lastUsed: 'Son kullanılan',
     reminders: {
         title: 'Hatırlatıcılar',
         add: 'Hatırlatıcı ekle',

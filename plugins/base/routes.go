@@ -4643,6 +4643,7 @@ type Settings struct {
 	// Calendar preferences, with duration in whole minutes.
 	CalendarEventDuration int    `json:"calendar_event_duration,omitempty"`
 	CalendarDefaultView   string `json:"calendar_default_view,omitempty"`
+	CalendarLastUsedView  string `json:"calendar_last_used_view,omitempty"`
 	// The collection preferred for new calendar events. Empty selects automatically.
 	DefaultEventCalendar string `json:"default_event_calendar,omitempty"`
 	CalendarDisplayZone  string `json:"calendar_display_zone,omitempty"`
@@ -4998,6 +4999,7 @@ func handleSettings(ctx *alps.Context) error {
 
 				CalendarEventDuration *int    `json:"calendar_event_duration"`
 				CalendarDefaultView   *string `json:"calendar_default_view"`
+				CalendarLastUsedView  *string `json:"calendar_last_used_view"`
 				DefaultEventCalendar  *string `json:"default_event_calendar"`
 				CalendarDisplayZone   *string `json:"calendar_display_zone"`
 			}
@@ -5158,10 +5160,18 @@ func handleSettings(ctx *alps.Context) error {
 			}
 			if req.CalendarDefaultView != nil {
 				switch *req.CalendarDefaultView {
-				case "day", "week", "month", "year":
+				case "day", "week", "month", "year", "last-used":
 					settings.CalendarDefaultView = *req.CalendarDefaultView
 				default:
 					return alps.NewHTTPError(http.StatusBadRequest, "invalid default calendar view")
+				}
+			}
+			if req.CalendarLastUsedView != nil {
+				switch *req.CalendarLastUsedView {
+				case "day", "week", "month", "year", "agenda":
+					settings.CalendarLastUsedView = *req.CalendarLastUsedView
+				default:
+					return alps.NewHTTPError(http.StatusBadRequest, "invalid last-used calendar view")
 				}
 			}
 			if req.DefaultEventCalendar != nil {

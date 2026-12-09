@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, flush, mount, record, shadow, shadowAll, text, waitFor } from './helpers/dom';
 import '../src/components/dav-connection-settings';
+import calendarEn from '../../plugins/caldav/frontend/i18n/en';
 
 type El = HTMLElement & Record<string, any>;
 type Service = 'caldav' | 'carddav';
@@ -102,6 +103,29 @@ describe('DAV settings using the shared settings controls', () => {
     select.dispatchEvent(new Event('change', { bubbles: true }));
     expect(save).toHaveBeenCalledWith({ calendarEventDuration: 30 });
     expect(puts()).toEqual([]);
+  });
+
+  it('names every default calendar view, Last used included, with a calendar dictionary key', async () => {
+    const save = vi.fn();
+    const store = settingsStore();
+    Object.assign(store, { updateSettings: save });
+
+    const el = await open('caldav', store);
+    const picker = shadow<El>(el, 'alps-select[label="calendar.defaultView"]');
+    const options = picker.options as { value: string; label: string }[];
+    expect(options.map(option => option.value)).toEqual(['day', 'week', 'month', 'year', 'last-used']);
+    for (const { label } of options) {
+      const [scope, key] = label.split('.');
+      expect(scope).toBe('calendar');
+      expect((calendarEn.calendar as Record<string, unknown>)[key], label).toEqual(expect.any(String));
+    }
+    expect(options.at(-1)?.label).toBe('calendar.lastUsed');
+
+    await picker.updateComplete;
+    const select = shadow<HTMLSelectElement>(picker, 'select');
+    select.value = 'last-used';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(save).toHaveBeenCalledWith({ calendarDefaultView: 'last-used' });
   });
 
   it.each(['caldav', 'carddav'] as Service[])('edits %s with the same setting group/input layout as Identity', async service => {

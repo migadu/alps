@@ -156,6 +156,7 @@ export default {
         displayZone: 'Vremenska zona prikaza kalendara',
         browserZone: 'Koristi vremensku zonu pregledača',
         defaultView: 'Podrazumevani prikaz kalendara',
+        lastUsed: 'Poslednji korišćeni prikaz',
         reminders: {
             title: 'Podsetnici',
             add: 'Dodaj podsetnik',

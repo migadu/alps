@@ -848,6 +848,7 @@ describe('default calendar view', () => {
     const store = Object.assign(new EventTarget(), {
       recordRead: false,
       state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
+      updateSettings: vi.fn().mockResolvedValue(undefined),
       getState() { return this.state; },
     });
     vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars: [] });
@@ -871,6 +872,7 @@ describe('default calendar view', () => {
     const store = Object.assign(new EventTarget(), {
       recordRead: false,
       state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
+      updateSettings: vi.fn().mockResolvedValue(undefined),
       getState() { return this.state; },
     });
     vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars: [] });
@@ -887,6 +889,53 @@ describe('default calendar view', () => {
     expect(el.viewMode).toBe('day');
     expect(window.location.hash).toBe('#/calendar/day/2026-09-16');
   });
+
+  function lastUsedStore(calendarDefaultView: string) {
+    const updateSettings = vi.fn(async (updates: Record<string, unknown>) => {
+      store.state = { ...store.state, ...updates };
+    });
+    const store = Object.assign(new EventTarget(), {
+      recordRead: true,
+      state: {
+        sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0,
+        calendarDefaultView, calendarLastUsedView: 'week',
+      } as Record<string, unknown>,
+      getState() { return this.state; },
+      updateSettings,
+    });
+    vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars: [] });
+    vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+    vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+    return { store, updateSettings };
+  }
+
+  it('opens a bare #/calendar on the last used view and remembers the view the user moves to', async () => {
+    const { store, updateSettings } = lastUsedStore('last-used');
+    history.replaceState(null, '', '#/calendar');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    expect(el.viewMode).toBe('week');
+    expect(updateSettings).not.toHaveBeenCalled();
+
+    window.location.hash = '#/calendar/agenda/2026-09-16';
+    await waitFor(() => el.viewMode === 'agenda', 'agenda view');
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    expect(updateSettings).toHaveBeenCalledWith({ calendarLastUsedView: 'agenda' });
+  });
+
+  it('saves no view while the default is a fixed view', async () => {
+    const { store, updateSettings } = lastUsedStore('month');
+    history.replaceState(null, '', '#/calendar');
+
+    const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
+    expect(el.viewMode).toBe('month');
+
+    window.location.hash = '#/calendar/day/2026-09-16';
+    await waitFor(() => el.viewMode === 'day', 'day view');
+    store.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    expect(updateSettings).not.toHaveBeenCalled();
+  });
 });
 
 describe('jump to date', () => {
@@ -900,6 +949,7 @@ describe('jump to date', () => {
     const store = Object.assign(new EventTarget(), {
       recordRead: true,
       state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
+      updateSettings: vi.fn().mockResolvedValue(undefined),
       getState() { return this.state; },
     });
     vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars: [] });
@@ -936,6 +986,7 @@ describe('agenda view', () => {
     const store = Object.assign(new EventTarget(), {
       recordRead: true,
       state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
+      updateSettings: vi.fn().mockResolvedValue(undefined),
       getState() { return this.state; },
     });
     vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
@@ -1016,6 +1067,7 @@ describe('calendar keyboard shortcuts', () => {
     const store = Object.assign(new EventTarget(), {
       recordRead: true,
       state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month', keyboardShortcuts: true },
+      updateSettings: vi.fn().mockResolvedValue(undefined),
       getState() { return this.state; },
     });
     vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({

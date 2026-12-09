@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
-import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, calendarEventDuration, settingsContext, SettingsStore } from '../store/settings-store';
+import { activeUsername, CALENDAR_DEFAULT_VIEW_CHOICES, calendarDefaultView, calendarDisplayZone, calendarEventDuration, settingsContext, SettingsStore } from '../store/settings-store';
 import type { UnsavedChanges } from './settings-window';
 import type { AlpsInput } from './alps-input';
 import type { AlpsSelect } from './alps-select';
@@ -510,7 +510,9 @@ export class CalDAVSettings extends DavConnectionSettings {
       ${super.render()}
       <alps-setting-group label=${viewLabel}>
         <alps-select label=${viewLabel} .value=${calendarDefaultView(this.settingsStore?.getState().calendarDefaultView)}
-          .options=${CALENDAR_VIEW_CHOICES.map(value => ({ value, label: this.i18nStore?.t(`calendar.${value}`) }))}
+          .options=${CALENDAR_DEFAULT_VIEW_CHOICES.map(value => ({
+            value, label: this.i18nStore?.t(value === 'last-used' ? 'calendar.lastUsed' : `calendar.${value}`),
+          }))}
           @change=${(event: Event) => void this.settingsStore?.updateSettings({
             calendarDefaultView: calendarDefaultView((event.currentTarget as AlpsSelect).value),
           })}
