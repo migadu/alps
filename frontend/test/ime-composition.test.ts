@@ -88,6 +88,7 @@ describe('every handler that acts on Enter', () => {
     'src/components/app-header.ts',
     'src/components/folder-share-dialog.ts',
     'src/components/ui-prompt.ts',
+    'plugins/caldav/frontend/calendar-zone-picker.ts',
     'plugins/carddav/frontend/contact-view.ts',
   ];
   const NOT_TEXT = [

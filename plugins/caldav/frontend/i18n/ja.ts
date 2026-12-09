@@ -204,6 +204,7 @@ export default {
     displayZone: 'カレンダーの表示タイムゾーン',
     displayZoneIs: 'カレンダーの表示タイムゾーン：{zone}',
     browserZone: 'ブラウザーのタイムゾーンを使用',
+    noZones: '検索条件に一致するタイムゾーンがありません。',
     defaultView: 'カレンダーの既定の表示',
     lastUsed: '最後に使用した表示',
     reminders: {

@@ -154,6 +154,7 @@ export default {
         displayZone: '日历显示时区',
         displayZoneIs: '日历显示时区: {zone}',
         browserZone: '使用浏览器时区',
+        noZones: '未找到符合搜索条件的时区。',
         defaultView: '默认日历视图',
         lastUsed: '最近使用',
         reminders: {

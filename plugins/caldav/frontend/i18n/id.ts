@@ -204,6 +204,7 @@ export default {
     displayZone: 'Zona waktu tampilan kalender',
     displayZoneIs: 'Zona waktu tampilan kalender: {zone}',
     browserZone: 'Gunakan zona waktu peramban',
+    noZones: 'Tidak ada zona waktu yang cocok dengan pencarian Anda.',
     defaultView: 'Tampilan kalender bawaan',
     lastUsed: 'Terakhir digunakan',
     reminders: {

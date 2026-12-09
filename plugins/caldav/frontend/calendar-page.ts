@@ -34,8 +34,9 @@ import './calendar-storage-dialog';
 import { renderImportCounts, renderImportProgress } from './calendar-import-modal';
 import '../../../frontend/src/components/alps-select';
 import type { AlpsInput } from '../../../frontend/src/components/alps-input';
-import type { AlpsSelect } from '../../../frontend/src/components/alps-select';
 import './task-modal';
+import './calendar-zone-picker';
+import type { ZoneChoice } from './calendar-zone-picker';
 
 // Import our modular view components
 import './calendar-mini-month';
@@ -235,7 +236,7 @@ export class CalendarPage extends LitElement {
     /** A toolbar choice overrides the saved display zone until it is reset. */
     @state() private toolbarDisplayZoneOverride?: string;
     /** The toolbar's zone choices, kept until the zones or the language that name them change. */
-    private toolbarZoneOptions?: { key: string; options: Array<{ value: string; label: string }> };
+    private toolbarZoneChoices?: { key: string; choices: ZoneChoice[] };
     /** The saved display zone last read, so that a new one is told from a repeat. */
     private savedDisplayZoneSeen?: string;
     /** The display zone drawn, or being loaded to be drawn. */
@@ -601,42 +602,8 @@ export class CalendarPage extends LitElement {
         .toolbar-center {
             flex: 1;
             display: flex;
-            align-items: center;
             justify-content: center;
-            gap: 8px;
         }
-
-        .toolbar-zone-control {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            color: var(--text-muted);
-        }
-
-        .toolbar-zone-control svg {
-            inline-size: 16px;
-            block-size: 16px;
-            flex: none;
-        }
-
-        .toolbar-zone-select {
-            inline-size: 190px;
-            flex: none;
-        }
-
-        .mobile-zone-popup { display: none; }
-        .mobile-zone-content {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            inline-size: min(14rem, calc(100vw - 40px));
-            padding: 12px;
-            color: var(--text-primary);
-            font-size: 14px;
-            font-weight: 500;
-        }
-
-        .mobile-zone-select { inline-size: 100%; }
 
         .toolbar-right {
             flex: 1;
@@ -664,6 +631,12 @@ export class CalendarPage extends LitElement {
         .invitations-link:hover {
             color: var(--text-primary);
             background: var(--hover-color);
+        }
+
+        /* As tall as the icon. An inline span is a line of text tall and sets
+           the icon on its baseline, above the other toolbar icons. */
+        .invitations-link > span {
+            display: flex;
         }
 
         .invitations-link svg {
@@ -729,7 +702,6 @@ export class CalendarPage extends LitElement {
                 flex: 1;
                 min-width: 0;
             }
-            .toolbar-center { display: none; }
             .toolbar-left h2 {
                 font-size: 18px;
                 white-space: nowrap;
@@ -739,7 +711,6 @@ export class CalendarPage extends LitElement {
             .toolbar-left h2 .sub-title {
                 display: none;
             }
-            .mobile-zone-popup { display: inline-block; flex: none; }
             .toolbar-right {
                 flex: unset;
                 gap: 4px;
@@ -823,41 +794,34 @@ export class CalendarPage extends LitElement {
     }
 
     /**
-     * The browser's zone choice, then UTC, the browser and saved zones and
-     * every zone the browser knows, sorted. Rendering reads it often, so the
-     * list of some 400 zones is built again only when its inputs change.
+     * The browser's zone choice, which names the zone it stands for, then UTC,
+     * the browser's and the saved zone, then every other zone the browser
+     * knows, sorted. Rendering reads it often, so the list of some 400 zones
+     * is built again only when its inputs change.
      */
-    private getToolbarZoneOptions(browserZoneName: string) {
+    private getToolbarZoneChoices(browserZoneName: string) {
         const configuredZone = this.getConfiguredDisplayZone();
         const browserLabel = this.i18nStore?.t('calendar.browserZone') ?? '';
         const key = [configuredZone, browserZoneName, browserLabel].join('\n');
-        if (this.toolbarZoneOptions?.key !== key) {
-            const zones = [...new Set(['UTC', browserZoneName, configuredZone, ...SUPPORTED_TIME_ZONES].filter(Boolean))].sort();
-            this.toolbarZoneOptions = {
+        if (this.toolbarZoneChoices?.key !== key) {
+            const first = [...new Set(['UTC', browserZoneName, configuredZone].filter(Boolean))];
+            const rest = SUPPORTED_TIME_ZONES.filter(zone => !first.includes(zone)).sort();
+            this.toolbarZoneChoices = {
                 key,
-                options: [{ value: '', label: browserLabel }, ...zones.map(zone => ({ value: zone, label: zone }))],
+                choices: [
+                    { value: '', label: browserLabel, detail: browserZoneName },
+                    ...[...first, ...rest].map(zone => ({ value: zone, label: zone })),
+                ],
             };
         }
-        return this.toolbarZoneOptions.options;
+        return this.toolbarZoneChoices.choices;
     }
 
-    private handleToolbarDisplayZoneChange = (event: Event) => {
-        const select = event.currentTarget as AlpsSelect;
-        const selected = select.value;
+    private handleToolbarDisplayZoneChange = (event: CustomEvent<{ zone: string }>) => {
+        const selected = event.detail.zone;
         const configured = this.getConfiguredDisplayZone();
         this.toolbarDisplayZoneOverride = selected === configured ? undefined : selected;
         void this.applyDisplayZone(selected);
-        select.closest<AlpsPopup>('alps-popup')?.close();
-    };
-
-    private renderToolbarDisplayZoneSelect(options: Array<{ value: string; label: string }>, className = '') {
-        return html`<alps-select class=${className} label=${this.i18nStore?.t('calendar.displayZone')}
-            .value=${this.getToolbarDisplayZone()} .options=${options}
-            @change=${this.handleToolbarDisplayZoneChange}></alps-select>`;
-    }
-
-    private focusMobileToolbarDisplayZone = () => {
-        this.renderRoot.querySelector<AlpsSelect>('.mobile-zone-select')?.focus();
     };
 
     private _handleSettingsChange = () => {
@@ -2311,7 +2275,7 @@ export class CalendarPage extends LitElement {
     render() {
         const orderedCalendars = this.orderedCalendars;
         const browserZoneName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-        const timeZoneOptions = this.getToolbarZoneOptions(browserZoneName);
+        const timeZoneChoices = this.getToolbarZoneChoices(browserZoneName);
         const timeZoneDescription = this.i18nStore?.t('calendar.displayZoneIs', { zone: this.displayZone.name || browserZoneName }) ?? '';
         const ownCalendarCount = orderedCalendars.filter(calendar => !calendar.delegated).length;
         const choice = this.scopeChoice;
@@ -2522,34 +2486,22 @@ export class CalendarPage extends LitElement {
                     <div class="toolbar">
                         <div class="toolbar-left">
                             <h2>${title} <span class="sub-title">${this.viewMode !== 'year' && !listRange ? year : ''}</span></h2>
-                            ${this.isMobile ? html`
-                                <alps-popup class="mobile-zone-popup" align="start" position="bottom"
-                                    style="--popup-width: min(16rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
-                                    @popup-open=${this.focusMobileToolbarDisplayZone}>
-                                    <alps-icon-btn slot="trigger" icon="globe" title=${timeZoneDescription}
-                                        aria-haspopup="dialog"></alps-icon-btn>
-                                    <div class="mobile-zone-content" role="group" aria-label=${this.i18nStore?.t('calendar.displayZone')}>
-                                        <span>${this.i18nStore?.t('calendar.displayZone')}</span>
-                                        ${this.renderToolbarDisplayZoneSelect(timeZoneOptions, 'mobile-zone-select')}
-                                    </div>
-                                </alps-popup>
-                            ` : ''}
                         </div>
+                        ${!this.isMobile ? html`
                         <div class="toolbar-center">
-                            ${!this.isMobile ? html`
-                                <alps-toggle
-                                    label=${this.i18nStore?.t('calendar.view')}
-                                    .options=${viewOptions}
-                                    .value=${this.viewMode}
-                                    @change=${(e: CustomEvent) => this.setViewMode(e.detail.value as any)}
-                                ></alps-toggle>
-                                <div class="toolbar-zone-control">
-                                    ${renderIcon('globe')}
-                                    ${this.renderToolbarDisplayZoneSelect(timeZoneOptions, 'toolbar-zone-select')}
-                                </div>
-                            ` : ''}
+                            <alps-toggle
+                                label=${this.i18nStore?.t('calendar.view')}
+                                .options=${viewOptions}
+                                .value=${this.viewMode}
+                                @change=${(e: CustomEvent) => this.setViewMode(e.detail.value as any)}
+                            ></alps-toggle>
                         </div>
+                        ` : ''}
                         <div class="toolbar-right" style="display: flex; align-items: center; gap: 8px;">
+                            <calendar-zone-picker .value=${this.getToolbarDisplayZone()} .choices=${timeZoneChoices}
+                                label=${this.i18nStore?.t('calendar.displayZone') ?? ''} description=${timeZoneDescription}
+                                empty=${this.i18nStore?.t('calendar.noZones') ?? ''}
+                                @zone-change=${this.handleToolbarDisplayZoneChange}></calendar-zone-picker>
                             <alps-popup class="invitations-popup" align="end" position="bottom"
                                 style="--popup-width: min(30rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
                                 @invitations-updated=${() => void this.refreshInvitationCount(false)}

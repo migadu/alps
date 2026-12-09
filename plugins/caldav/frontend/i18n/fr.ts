@@ -156,6 +156,7 @@ export default {
         displayZone: 'Fuseau horaire d’affichage du calendrier',
         displayZoneIs: 'Fuseau horaire d’affichage du calendrier : {zone}',
         browserZone: 'Utiliser le fuseau horaire du navigateur',
+        noZones: 'Aucun fuseau horaire ne correspond à votre recherche.',
         defaultView: 'Vue par défaut du calendrier',
         lastUsed: 'Dernière utilisée',
         reminders: {

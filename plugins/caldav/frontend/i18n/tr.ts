@@ -205,6 +205,7 @@ export default {
     displayZone: 'Takvim görüntüleme saat dilimi',
     displayZoneIs: 'Takvim görüntüleme saat dilimi: {zone}',
     browserZone: 'Tarayıcının saat dilimini kullan',
+    noZones: 'Aramanızla eşleşen saat dilimi bulunamadı.',
     defaultView: 'Varsayılan takvim görünümü',
     lastUsed: 'Son kullanılan',
     reminders: {

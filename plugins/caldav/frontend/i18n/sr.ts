@@ -156,6 +156,7 @@ export default {
         displayZone: 'Vremenska zona prikaza kalendara',
         displayZoneIs: 'Vremenska zona prikaza kalendara: {zone}',
         browserZone: 'Koristi vremensku zonu pregledača',
+        noZones: 'Nijedna vremenska zona ne odgovara pretrazi.',
         defaultView: 'Podrazumevani prikaz kalendara',
         lastUsed: 'Poslednji korišćeni prikaz',
         reminders: {

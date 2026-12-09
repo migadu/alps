@@ -155,6 +155,7 @@ export default {
         displayZone: 'Zeitzone für die Kalenderanzeige',
         displayZoneIs: 'Zeitzone für die Kalenderanzeige: {zone}',
         browserZone: 'Zeitzone des Browsers verwenden',
+        noZones: 'Keine Zeitzonen entsprechen Ihrer Suche.',
         defaultView: 'Standardansicht des Kalenders',
         lastUsed: 'Zuletzt verwendet',
         reminders: {
