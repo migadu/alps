@@ -1,16 +1,18 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
+import type { PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-utils';
-import '../../../frontend/src/components/ui-modal';
+import '../../../frontend/src/components/alps-detail-panel';
+import '../../../frontend/src/components/alps-icon-btn';
 import '../../../frontend/src/components/alps-input';
 import '../../../frontend/src/components/alps-select';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-address-input';
 import type { AlpsAddressInput } from '../../../frontend/src/components/alps-address-input';
 import '../../../frontend/src/components/ui-confirm';
-import { modalButtonStyles } from '../../../frontend/src/components/ui-modal';
+import './task-details';
 import { dueOf, tasksService } from './tasks-service';
 import type { Reminder } from './calendar-service';
 import type { AlpsInput } from '../../../frontend/src/components/alps-input';
@@ -35,20 +37,34 @@ function repeatOf(rrule: string): string {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * Creates or edits one task.
+ * One task, in a narrow panel beside the list or calendar it was opened from.
  *
- * Fires `saved` with the task as stored (and whether it was created), `delete`
- * with the task when asked to delete it, `conflict` when the server refused an
- * edit because the task changed elsewhere, and `close`.
+ * A task opens to be read, with the bin and the pen in the toolbar and the box
+ * that ticks it off beside its title. The pen, or the page for a new task, sets
+ * `editing`, and the panel holds the form instead, which Save or Cancel at its
+ * foot ends. On a phone, where the panel takes the screen, `back` puts an arrow
+ * in place of the close button.
+ *
+ * The page keeps which task is open and whether it is edited. The panel fires
+ * `edit` for the pen, `cancel-edit` and `close` when an edit is left or the
+ * panel is closed (each once unsaved changes are discarded, see confirmLeave),
+ * `saved` with the task as stored and whether it was created, `delete` with the
+ * task when asked to delete it, `conflict` when the server refused an edit
+ * because the task changed elsewhere, and `toggle-complete` from the box.
  */
-@customElement('task-modal')
-export class TaskModal extends LitElement {
+@customElement('task-panel')
+export class TaskPanel extends LitElement {
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
 
-    @property({ type: Boolean }) open = false;
-    /** The task being edited; none for a new one. */
+    /** The task shown; none for a new one. */
     @property({ attribute: false }) task?: TaskData;
+    /** The form, in place of the task as it reads. */
+    @property({ type: Boolean }) editing = false;
+    /** A back arrow in place of the close button, for a phone. */
+    @property({ type: Boolean }) back = false;
+    /** A tick on its way to the server: the box waits for it. */
+    @property({ type: Boolean }) pending = false;
     @property({ type: Array }) lists: TaskList[] = [];
     /** Where a new task goes unless another list is picked. */
     @property({ type: String }) defaultList = '';
@@ -70,6 +86,11 @@ export class TaskModal extends LitElement {
     @state() attendees: string[] = [];
     /** Asking whether to email the assignees the changes. */
     @state() askNotify = false;
+    /** Asking whether to discard unsaved changes; see confirmLeave. */
+    @state() askDiscard = false;
+    private answerDiscard?: (discard: boolean) => void;
+    /** The form as it opened, to tell whether anything was changed. */
+    private opened = '';
     @state() reminders: Reminder[] = [];
     private remindersChanged = false;
 
@@ -79,8 +100,23 @@ export class TaskModal extends LitElement {
 
     static styles = [
         motionStyles,
-        modalButtonStyles,
         css`
+            :host {
+                display: block;
+                height: 100%;
+                min-height: 0;
+            }
+            alps-detail-panel {
+                --detail-panel-padding: 20px 16px;
+            }
+            .heading {
+                margin: 0;
+                overflow: hidden;
+                font-size: 16px;
+                font-weight: 600;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
             .form-group {
                 margin-bottom: 16px;
                 flex: 1;
@@ -148,6 +184,7 @@ export class TaskModal extends LitElement {
             }
             .actions {
                 display: flex;
+                justify-content: flex-end;
                 gap: 8px;
                 width: 100%;
             }
@@ -157,11 +194,35 @@ export class TaskModal extends LitElement {
         `,
     ];
 
-    willUpdate(changed: Map<string, unknown>) {
-        if (changed.has('open') && this.open) this.reset();
-        else if (this.open && !this.task && changed.has('lists') && !this.canSaveToList) {
+    willUpdate(changed: PropertyValues<this>) {
+        // A new form for every edit begun, and for another task: the page
+        // leaves the one being edited first (see confirmLeave). The same task
+        // read again, by the page's refresh, keeps what was typed.
+        const another = changed.has('task') && changed.get('task')?.path !== this.task?.path;
+        if (this.editing && (changed.has('editing') || another)) this.reset();
+        else if (this.editing && !this.task && changed.has('lists') && !this.canSaveToList) {
             this.calendarPath = this.newTaskList();
         }
+    }
+
+    protected updated(changed: PropertyValues<this>) {
+        const heading = this.task ? this.task.title || this.t('tasks.untitled') : this.t('tasks.newTask');
+        if (this.getAttribute('aria-label') !== heading) this.setAttribute('aria-label', heading);
+        // An edit begun starts in the title, as the dialog it replaces did.
+        if (changed.has('editing') && this.editing && this.formShown) {
+            const title = this.shadowRoot?.querySelector<AlpsInput>('#task-title');
+            // Once the field has drawn the input it hands the focus to.
+            if (title) void title.updateComplete.then(() => title.focus());
+        }
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+        if (!this.hasAttribute('role')) this.setAttribute('role', 'region');
+    }
+
+    private t(key: string): string {
+        return this.i18nStore?.t(key) ?? key;
     }
 
     private newTaskList(): string {
@@ -172,6 +233,11 @@ export class TaskModal extends LitElement {
     private get readOnly(): boolean {
         const task = this.task;
         return !!task && (task.readOnly === true || this.lists.some(list => list.path === task.calendarPath && list.readOnly));
+    }
+
+    /** Whether the form is shown: a task that cannot be changed is only read. */
+    private get formShown(): boolean {
+        return this.editing && !this.readOnly;
     }
 
     private get canSaveToList(): boolean {
@@ -201,6 +267,45 @@ export class TaskModal extends LitElement {
         this.askNotify = false;
         this.reminders = task?.reminders ?? [];
         this.remindersChanged = false;
+        this.opened = this.formState();
+    }
+
+    /** What the form holds, to compare with what it opened with. */
+    private formState(): string {
+        return JSON.stringify([
+            this.title, this.description, this.dueDate, this.dueTime, this.allDay, this.status, this.priority,
+            this.percent, this.repeat, this.calendarPath, this.attendees, this.reminders,
+        ]);
+    }
+
+    /** Whether the form holds a change not yet saved. */
+    get dirty(): boolean {
+        if (!this.formShown) return false;
+        const typed = this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.assignees')?.hasPendingAddress ?? false;
+        return typed || this.formState() !== this.opened;
+    }
+
+    /**
+     * Whether the edit may be left: at once when nothing is unsaved, and
+     * otherwise once the user agrees to discard the changes. Not while a save
+     * is on its way, which the page would otherwise lose track of.
+     *
+     * The page asks before it opens another task or closes the panel; the
+     * panel asks before its own Cancel, close and back.
+     */
+    confirmLeave(): Promise<boolean> {
+        if (this.saving) return Promise.resolve(false);
+        if (!this.dirty) return Promise.resolve(true);
+        this.answerDiscard?.(false);
+        this.askDiscard = true;
+        return new Promise(resolve => { this.answerDiscard = resolve; });
+    }
+
+    private settleDiscard(discard: boolean) {
+        this.askDiscard = false;
+        const answer = this.answerDiscard;
+        this.answerDiscard = undefined;
+        answer?.(discard);
     }
 
     private get remindersNeedDue(): boolean {
@@ -249,9 +354,17 @@ export class TaskModal extends LitElement {
         this.status = status;
     }
 
-    private close() {
-        this.open = false;
-        this.dispatchEvent(new CustomEvent('close'));
+    private async close() {
+        if (await this.confirmLeave()) this.dispatchEvent(new CustomEvent('close'));
+    }
+
+    private async cancelEdit() {
+        if (await this.confirmLeave()) this.dispatchEvent(new CustomEvent('cancel-edit'));
+    }
+
+    /** The phone's back arrow: out of an edit, and then out of the panel. */
+    private handleBack() {
+        void (this.formShown ? this.cancelEdit() : this.close());
     }
 
     private requestDelete() {
@@ -301,7 +414,6 @@ export class TaskModal extends LitElement {
                     detail: { message: this.i18nStore?.t('invitations.notTold'), type: 'error', duration: 8000 },
                 }));
             }
-            this.open = false;
             this.dispatchEvent(new CustomEvent('saved', { detail: { task: saved, created } }));
         } catch (e) {
             // Refused, not failed: see the event editor, which answers the same
@@ -337,20 +449,72 @@ export class TaskModal extends LitElement {
     }
 
     render() {
-        if (!this.open) return html``;
-        const t = (key: string) => this.i18nStore?.t(key) ?? key;
-        const hasDue = !!this.dueDate;
+        const t = (key: string) => this.t(key);
         const task = this.task;
         const readOnly = this.readOnly;
+        const editing = this.formShown;
+        return html`
+            <alps-detail-panel ?back=${this.back} backLabel=${t('tasks.back')} @panel-back=${this.handleBack}>
+                ${editing ? html`
+                    <h2 slot="actions" class="heading">${t(task ? 'tasks.editTask' : 'tasks.newTask')}</h2>
+                ` : task && !readOnly ? html`
+                    <alps-icon-btn slot="actions" class="delete-btn" icon="trash" title=${t('tasks.deleteTask')} @click=${this.requestDelete}></alps-icon-btn>
+                ` : nothing}
+                ${!editing && task && !readOnly ? html`
+                    <alps-icon-btn slot="end" class="edit-btn" icon="pen" title=${t('tasks.editTask')}
+                        @click=${() => this.dispatchEvent(new CustomEvent('edit'))}></alps-icon-btn>
+                ` : nothing}
+                ${this.back ? nothing : html`
+                    <alps-icon-btn slot="end" class="close-btn" icon="x" title=${t('general.close')} ?disabled=${this.saving}
+                        @click=${this.close}></alps-icon-btn>
+                `}
+                ${editing ? this.renderForm() : html`
+                    <task-details
+                        .i18nStore=${this.i18nStore}
+                        .task=${task}
+                        .lists=${this.lists}
+                        ?readOnly=${readOnly}
+                        ?pending=${this.pending}
+                        @toggle-complete=${(e: CustomEvent) => this.dispatchEvent(new CustomEvent('toggle-complete', { detail: e.detail }))}
+                    ></task-details>
+                `}
+            </alps-detail-panel>
+
+            ${this.askNotify ? html`
+                <ui-confirm
+                    heading=${t('invitations.notifyTitle')}
+                    message=${t('tasks.notifyChanges')}
+                    confirmText=${t('invitations.send')}
+                    secondaryText=${t('invitations.dontSend')}
+                    @confirm=${() => this.save(true)}
+                    @secondary=${() => this.save(false)}
+                    @cancel=${() => { this.askNotify = false; }}
+                ></ui-confirm>
+            ` : ''}
+
+            ${this.askDiscard ? html`
+                <ui-confirm
+                    class="discard"
+                    heading=${t('tasks.discardTitle')}
+                    message=${t('tasks.discardMessage')}
+                    confirmText=${t('tasks.discard')}
+                    cancelText=${t('tasks.keepEditing')}
+                    isDanger
+                    @confirm=${() => this.settleDiscard(true)}
+                    @cancel=${() => this.settleDiscard(false)}
+                ></ui-confirm>
+            ` : ''}
+        `;
+    }
+
+    /** The form, with Save and Cancel at the panel's foot. */
+    private renderForm() {
+        const t = (key: string) => this.t(key);
+        const hasDue = !!this.dueDate;
+        const task = this.task;
         const choices = writableCalendars(this.lists);
 
         return html`
-            <ui-modal
-                heading=${t(readOnly ? 'calendar.readOnly' : task ? 'tasks.editTask' : 'tasks.newTask')}
-                width="460px"
-                ?dismissible=${!this.saving}
-                @cancel=${this.close}
-            >
                 <div class="form-group">
                     <!-- Each label names its field: a bare one was tied to nothing. -->
                     <label for="task-title">${t('tasks.titleField')}</label>
@@ -358,7 +522,6 @@ export class TaskModal extends LitElement {
                         id="task-title"
                         label=${t('tasks.titleField')}
                         class="title-input"
-                        ?disabled=${readOnly}
                         .value=${this.title}
                         placeholder=${t('tasks.titlePlaceholder')}
                         @input=${(e: Event) => { this.title = (e.target as HTMLInputElement).value; }}
@@ -386,7 +549,6 @@ export class TaskModal extends LitElement {
                             id="task-due"
                             label=${t('tasks.due')}
                             class="due-date"
-                            ?disabled=${readOnly}
                             type="date"
                             ?required=${this.remindersNeedDue}
                             .value=${this.dueDate}
@@ -400,7 +562,6 @@ export class TaskModal extends LitElement {
                                 id="task-time"
                                 label=${t('tasks.time')}
                                 class="due-time"
-                                ?disabled=${readOnly}
                                 type="time"
                                 .value=${this.dueTime}
                                 @input=${(e: Event) => { this.dueTime = (e.target as HTMLInputElement).value; }}
@@ -413,7 +574,6 @@ export class TaskModal extends LitElement {
                         <input
                             class="all-day"
                             type="checkbox"
-                            ?disabled=${readOnly}
                             .checked=${this.allDay}
                             @change=${(e: Event) => {
                                 this.allDay = (e.target as HTMLInputElement).checked;
@@ -431,7 +591,6 @@ export class TaskModal extends LitElement {
                             <alps-select
                                 id="task-status"
                                 class="status-select"
-                                ?disabled=${readOnly}
                                 label=${t('tasks.status')}
                                 .value=${this.status}
                                 .options=${[
@@ -449,7 +608,6 @@ export class TaskModal extends LitElement {
                         <alps-select
                             id="task-priority"
                             class="priority-select"
-                            ?disabled=${readOnly}
                             label=${t('tasks.priority')}
                             .value=${String(this.priority)}
                             .options=${this.priorityOptions()}
@@ -470,7 +628,7 @@ export class TaskModal extends LitElement {
                                 max="100"
                                 step="1"
                                 .value=${String(this.status === 'completed' ? 100 : this.percent)}
-                                ?disabled=${readOnly || this.status === 'completed'}
+                                ?disabled=${this.status === 'completed'}
                                 @change=${(e: Event) => {
                                     const raw = Number((e.target as HTMLInputElement).value);
                                     this.percent = Math.max(0, Math.min(100, Math.round(raw || 0)));
@@ -484,7 +642,6 @@ export class TaskModal extends LitElement {
                             <alps-select
                                 id="task-repeat"
                                 class="repeat-select"
-                                ?disabled=${readOnly}
                                 label=${t('tasks.repeat')}
                                 .value=${this.repeat}
                                 .options=${[
@@ -505,7 +662,6 @@ export class TaskModal extends LitElement {
                     <label for="task-notes">${t('tasks.notes')}</label>
                     <textarea dir="auto"
                         id="task-notes"
-                        ?readonly=${readOnly}
                         .value=${this.description}
                         placeholder=${t('tasks.addNotes')}
                         @input=${(e: Event) => { this.description = (e.target as HTMLTextAreaElement).value; }}
@@ -515,7 +671,6 @@ export class TaskModal extends LitElement {
                 <calendar-reminder-editor .taskMode=${true}
                     .i18nStore=${this.i18nStore}
                     .canAdd=${hasDue}
-                    ?disabled=${readOnly}
                     .reminders=${this.reminders}
                     .otherReminders=${task?.otherReminders ?? false}
                     @reminders-changed=${(event: CustomEvent<Reminder[]>) => {
@@ -534,7 +689,6 @@ export class TaskModal extends LitElement {
                         <alps-address-input
                             id="task-assignees"
                             class="assignees"
-                            ?disabled=${readOnly}
                             label=${t('tasks.assignTo')}
                             .addresses=${this.attendees}
                             @addresses-changed=${(e: CustomEvent) => { this.attendees = e.detail.addresses; }}
@@ -547,34 +701,21 @@ export class TaskModal extends LitElement {
                     ` : ''}
                 `}
 
-                <div slot="actions" class="actions">
-                    ${task && !readOnly ? html`
+                <div slot="footer" class="actions">
+                    ${task ? html`
                         <alps-button class="delete" variant="danger" ?disabled=${this.saving} @click=${this.requestDelete}>
                             ${t('tasks.delete')}
                         </alps-button>
                     ` : ''}
-                    <alps-button variant="text" ?disabled=${this.saving} @click=${this.close}>${t(readOnly ? 'general.close' : 'general.cancel')}</alps-button>
-                    ${readOnly ? '' : html`<alps-button
+                    <alps-button class="cancel" variant="text" ?disabled=${this.saving} @click=${this.cancelEdit}>${t('general.cancel')}</alps-button>
+                    <alps-button
                         class="save"
                         variant="primary"
                         ?disabled=${this.saving || !this.title.trim() || !this.calendarPath || !this.canSaveToList}
                         ?spinning=${this.saving}
                         @click=${this.handleSave}
-                    >${t('general.save')}</alps-button>`}
+                    >${t('general.save')}</alps-button>
                 </div>
-            </ui-modal>
-
-            ${this.askNotify ? html`
-                <ui-confirm
-                    heading=${t('invitations.notifyTitle')}
-                    message=${t('tasks.notifyChanges')}
-                    confirmText=${t('invitations.send')}
-                    secondaryText=${t('invitations.dontSend')}
-                    @confirm=${() => this.save(true)}
-                    @secondary=${() => this.save(false)}
-                    @cancel=${() => { this.askNotify = false; }}
-                ></ui-confirm>
-            ` : ''}
         `;
     }
 }

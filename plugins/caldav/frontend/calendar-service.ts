@@ -787,6 +787,14 @@ export function localDateKey(date: Date): string {
  * repeating task shows once, on the date it is due now; ticked off, it moves
  * to its next.
  */
+/**
+ * Opens the task a chip stands for, in the page's panel: a task's chip has no
+ * preview, as an event's has. Sent from the view, which the page listens on.
+ */
+export function openTaskChip(view: HTMLElement, task: TaskData) {
+    view.dispatchEvent(new CustomEvent('open-task', { detail: { task }, bubbles: true, composed: true }));
+}
+
 export function taskChips(tasks: TaskData[]): EventData[] {
     const chips: EventData[] = [];
     for (const task of tasks) {

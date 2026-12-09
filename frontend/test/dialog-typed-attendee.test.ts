@@ -9,7 +9,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-event-modal';
-import '../../plugins/caldav/frontend/task-modal';
+import '../../plugins/caldav/frontend/task-panel';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
 import { cleanup, mount, shadow } from './helpers/dom';
@@ -57,7 +57,7 @@ async function eventEditor() {
 }
 
 async function taskEditor() {
-  const el = await mount<El>('task-modal', { i18nStore, lists: [{ name: 'Tasks', path: '/cal/tasks/' }], open: true });
+  const el = await mount<El>('task-panel', { i18nStore, lists: [{ name: 'Tasks', path: '/cal/tasks/' }], editing: true });
   el.title = 'Call';
   await el.updateComplete;
   return { el, field: shadow<El>(el, 'alps-address-input.assignees') };

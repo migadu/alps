@@ -2,7 +2,7 @@
  * Assigned tasks: whom a task is assigned to, and who is told what.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/task-modal';
+import '../../plugins/caldav/frontend/task-panel';
 import '../../plugins/caldav/frontend/tasks-list';
 import '../../plugins/caldav/frontend/tasks-page';
 import '../../plugins/caldav/frontend/calendar-page';
@@ -47,7 +47,7 @@ describe('taskTellsSomeone', () => {
 });
 
 describe('the task editor\'s assignees', () => {
-    const editor = (props: Record<string, unknown>) => mount<El>('task-modal', { i18nStore, lists, defaultList: '/cal/work/', open: true, ...props });
+    const editor = (props: Record<string, unknown>) => mount<El>('task-panel', { i18nStore, lists, defaultList: '/cal/work/', editing: true, ...props });
 
     it('assigns a new task without asking, in the reader\'s language', async () => {
         const create = vi.spyOn(tasksService, 'createTask').mockResolvedValue(task());
@@ -180,7 +180,7 @@ describe('the tasks page', () => {
 });
 
 describe('the calendar page', () => {
-    it('says when ticking off a task chip was an answer that could not be sent', async () => {
+    it('says when ticking off a task in its panel was an answer that could not be sent', async () => {
         vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars: lists, scheduling: 'email' });
         vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
         vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
@@ -188,7 +188,9 @@ describe('the calendar page', () => {
         const toasts = record<CustomEvent>(window, 'show-toast');
         const el = await mount<El>('calendar-page', { i18nStore });
         await waitFor(() => el.calendars.length === 1, 'the calendars');
-        shadow(el, '.calendar-body').dispatchEvent(new CustomEvent('complete-task', { detail: { task: theirs }, bubbles: true, composed: true }));
+        shadow(el, '.calendar-body').dispatchEvent(new CustomEvent('open-task', { detail: { task: theirs }, bubbles: true, composed: true }));
+        await waitFor(() => !!el.shadowRoot?.querySelector('task-panel'), 'the panel');
+        shadow(el, 'task-panel').dispatchEvent(new CustomEvent('toggle-complete', { detail: { task: theirs, done: true } }));
         await waitFor(() => toasts.length > 0, 'the report');
         expect(complete).toHaveBeenCalledWith(theirs.path, true, 'de');
         expect(toasts.map(t => t.detail.message)).toContain('invitations.notTold');

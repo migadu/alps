@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/task-modal';
+import '../../plugins/caldav/frontend/task-panel';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
 import { cleanup, mount, shadow } from './helpers/dom';
 
@@ -15,7 +15,7 @@ it('adds a task reminder only after a due date is chosen', async () => {
     const create = vi.spyOn(tasksService, 'createTask').mockResolvedValue({
         uid: 'review', title: 'Review notes', status: 'needs-action', allDay: true, calendarPath: list.path, path: `${list.path}review.ics`,
     });
-    const modal = await mount<El>('task-modal', { i18nStore: { t: (key: string) => key }, lists: [list], open: true });
+    const modal = await mount<El>('task-panel', { i18nStore: { t: (key: string) => key }, lists: [list], editing: true });
     const editor = shadow<El>(modal, 'calendar-reminder-editor');
     const picker = shadow<El>(editor, '.add-reminder');
     await picker.updateComplete;
@@ -41,10 +41,10 @@ it('adds a task reminder only after a due date is chosen', async () => {
     }));
 });
 
-it('disables reminder controls on a read-only task without showing the missing-due hint', async () => {
+it('words the reminders of a read-only task, and offers nothing to change them', async () => {
     const list = { path: '/cal/shared/', name: 'Shared', description: '', readOnly: true };
-    const modal = await mount<El>('task-modal', {
-        i18nStore: { t: (key: string) => key },
+    const modal = await mount<El>('task-panel', {
+        i18nStore: { t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key), getIntlLanguage: () => 'en' },
         lists: [list],
         task: {
             uid: 'ro',
@@ -55,17 +55,22 @@ it('disables reminder controls on a read-only task without showing the missing-d
             calendarPath: list.path,
             path: `${list.path}ro.ics`,
             readOnly: true,
-            reminders: [{ index: 0, amount: 15, unit: 'minute', when: 'before-end' }],
+            reminders: [
+                { index: 0, amount: 15, unit: 'minute', when: 'before-end' },
+                { index: 1, amount: 0, unit: 'minute', when: 'before-end' },
+                { index: 2, amount: 1, unit: 'day', when: 'after-end' },
+            ],
         },
-        open: true,
+        editing: true,
     });
-    const editor = shadow<El>(modal, 'calendar-reminder-editor');
-    await editor.updateComplete;
-    const amount = shadow<HTMLInputElement>(editor, '#reminder-amount-0');
-    const picker = shadow<El>(editor, '.add-reminder');
-    await picker.updateComplete;
-    expect(amount.disabled).toBe(true);
-    expect(shadow<HTMLSelectElement>(picker, 'select').disabled).toBe(true);
-    expect(editor.shadowRoot?.querySelector('alps-icon-btn[icon="trash"]')).toBeNull();
-    expect(editor.shadowRoot?.textContent).not.toContain('calendar.reminders.taskNeedsDue');
+    const details = shadow<El>(modal, 'task-details');
+    await details.updateComplete;
+    expect(modal.shadowRoot?.querySelector('calendar-reminder-editor')).toBeNull();
+    const reminders = [...details.shadowRoot!.querySelectorAll('.detail-group')]
+        .find(group => group.querySelector('.group-label')?.textContent === 'calendar.reminders.title');
+    expect([...reminders!.querySelectorAll('.group-value > div')].map(line => line.textContent)).toEqual([
+        'calendar.reminders.presetBeforeDue {"duration":"15 minutes"}',
+        'calendar.reminders.atDue',
+        'calendar.reminders.offsetAfterDue {"duration":"1 day"}',
+    ]);
 });
