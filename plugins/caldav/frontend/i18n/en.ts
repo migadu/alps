@@ -155,6 +155,7 @@ export default {
         displayZone: 'Calendar display time zone',
         displayZoneIs: 'Calendar display time zone: {zone}',
         browserZone: 'Use browser time zone',
+        noZones: 'No time zones match your search.',
         defaultView: 'Default calendar view',
         lastUsed: 'Last used',
         reminders: {

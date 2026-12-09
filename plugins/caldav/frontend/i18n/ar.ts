@@ -209,6 +209,7 @@ export default {
     displayZone: 'المنطقة الزمنية لعرض التقويم',
     displayZoneIs: 'المنطقة الزمنية لعرض التقويم: {zone}',
     browserZone: 'استخدام المنطقة الزمنية للمتصفح',
+    noZones: 'لا توجد مناطق زمنية تطابق بحثك.',
     defaultView: 'عرض التقويم الافتراضي',
     lastUsed: 'آخر استخدام',
     reminders: {

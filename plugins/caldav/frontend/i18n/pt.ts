@@ -156,6 +156,7 @@ export default {
         displayZone: 'Fuso horário de visualização do calendário',
         displayZoneIs: 'Fuso horário de visualização do calendário: {zone}',
         browserZone: 'Utilizar o fuso horário do navegador',
+        noZones: 'Nenhum fuso horário corresponde à sua pesquisa.',
         defaultView: 'Vista predefinida do calendário',
         lastUsed: 'Última utilizada',
         reminders: {

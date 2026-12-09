@@ -156,6 +156,7 @@ export default {
         displayZone: 'Zona horaria de la vista del calendario',
         displayZoneIs: 'Zona horaria de la vista del calendario: {zone}',
         browserZone: 'Usar la zona horaria del navegador',
+        noZones: 'Ninguna zona horaria coincide con tu búsqueda.',
         defaultView: 'Vista predeterminada del calendario',
         lastUsed: 'Última utilizada',
         reminders: {

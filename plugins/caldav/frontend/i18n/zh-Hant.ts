@@ -204,6 +204,7 @@ export default {
     displayZone: '行事曆顯示時區',
     displayZoneIs: '行事曆顯示時區：{zone}',
     browserZone: '使用瀏覽器時區',
+    noZones: '沒有符合搜尋條件的時區。',
     defaultView: '預設行事曆檢視',
     lastUsed: '上次使用',
     reminders: {

@@ -19,7 +19,7 @@ const DIRECTIONAL_ICONS = new Set([
 export function renderIcon(name: string): TemplateResult {
   return html`
     <svg class="icon" style=${DIRECTIONAL_ICONS.has(name) ? 'scale: var(--ui-inline-direction, 1) 1' : nothing}>
-      <use href="/assets/icons/sprite.svg?v=14#${name}"></use>
+      <use href="/assets/icons/sprite.svg?v=15#${name}"></use>
     </svg>
   `;
 }

@@ -155,6 +155,7 @@ export default {
         displayZone: 'Tidszone til kalendervisning',
         displayZoneIs: 'Tidszone til kalendervisning: {zone}',
         browserZone: 'Brug browserens tidszone',
+        noZones: 'Ingen tidszoner matcher din søgning.',
         defaultView: 'Standardvisning for kalenderen',
         lastUsed: 'Senest brugt',
         reminders: {
