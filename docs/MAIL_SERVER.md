@@ -194,7 +194,7 @@ Because `MAIL FROM` is the chosen From address, the submission server must let t
 
 **Retries.** A send is tried up to 3 times in all, with pauses of 1 second and then 2 seconds, and on a fresh connection each time. It is tried again only after a failed connection or a temporary (4xx) reply. These are not tried again:
 
-- refused credentials, which is any error reply to AUTH, 4xx included. The send gets 403 `{"error":"Forbidden"}`.
+- refused credentials, which is any error reply to AUTH, 4xx included. The send gets 403 `{"error":"Forbidden"}`, and the server's reply is logged as a warning with the login it refused.
 - a permanent (5xx) reply.
 - a connection lost after the message was written, since the server may already have it, and a second attempt could deliver it twice.
 - a send whose browser request has already gone away. Each attempt checks this before `MAIL FROM`.

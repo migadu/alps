@@ -822,6 +822,9 @@ func (s *Session) doSMTP(f func(*smtp.Client) error) error {
 	if err := c.Auth(auth); err != nil {
 		var smtpErr *smtp.SMTPError
 		if errors.As(err, &smtpErr) {
+			// The browser is told only that the send was forbidden, so the
+			// server's reason is kept here, for whoever runs the servers.
+			s.manager.logger.Warnf("SMTP refused the sign-in of %s: %v", s.username, err)
 			return provider.AuthError{Cause: err}
 		}
 		return err
