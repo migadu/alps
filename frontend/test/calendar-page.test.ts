@@ -896,7 +896,7 @@ describe('jump to date', () => {
     window.location.hash = '';
   });
 
-  it('opens a date prompt, rejects invalid dates, and jumps to the chosen day', async () => {
+  it('opens the date popover, rejects invalid dates, and jumps to the chosen day', async () => {
     const store = Object.assign(new EventTarget(), {
       recordRead: true,
       state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
@@ -913,13 +913,12 @@ describe('jump to date', () => {
     jumpBtn.click();
     await el.updateComplete;
 
-    const prompt = shadow<any>(el, 'ui-prompt');
-    expect(prompt.fields).toHaveLength(1);
-    expect(prompt.fields[0].validate('')).toBeTruthy();
-    expect(prompt.fields[0].validate('2026-02-30')).toBeTruthy();
-    expect(prompt.fields[0].validate('2030-02-16')).toBeUndefined();
-
-    prompt.dispatchEvent(new CustomEvent('submit', { detail: { 'jump-date': '2030-02-16' } }));
+    const form = el.shadowRoot.querySelector('.jump-date-form') as HTMLFormElement;
+    const input = form.querySelector('input[type="date"]') as HTMLInputElement;
+    input.value = '2026-02-30';
+    expect(input.checkValidity()).toBe(false);
+    input.value = '2030-02-16';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(window.location.hash).toBe('#/calendar/day/2030-02-16');
     await waitFor(() => el.viewMode === 'day', 'day view after jump');
     expect(el.viewMode).toBe('day');

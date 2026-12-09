@@ -1,6 +1,7 @@
 import { calendarDragStyles, canDragEvent, dropEvent, enterEventDrop, leaveEventDrop, startEventDrag, stopEventDrag } from './calendar-drag';
 import { browserCalendarZone, calendarZoneContext, nextCalendarDay } from '../../../frontend/src/utils/calendar-zone';
 import { renderIcon } from '../../../frontend/src/utils/ui';
+import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
@@ -17,6 +18,8 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 
 @customElement('calendar-month-view')
 export class CalendarMonthView extends LitElement {
+    private clock = new TimeFormatController(this);
+
     @consume({ context: calendarZoneContext, subscribe: true })
     @state() private displayZone = browserCalendarZone;
 
@@ -191,7 +194,9 @@ export class CalendarMonthView extends LitElement {
         }
 
         .event-chip {
-            display: block;
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
             inline-size: 100%;
             border: 0;
             font-family: inherit;
@@ -207,6 +212,15 @@ export class CalendarMonthView extends LitElement {
             cursor: pointer;
             box-shadow: 0 1px 2px rgba(0,0,0,0.1);
             opacity: 0.9;
+        }
+        .event-chip-title {
+            min-inline-size: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .event-chip-time {
+            flex: none;
+            font-weight: 600;
         }
         /* An invitation the user declined stays in view, so it can be taken
            back, but reads as not happening. */
@@ -300,6 +314,10 @@ export class CalendarMonthView extends LitElement {
     render() {
         const grid = this.getMonthGrid();
         const locale = this.i18nStore?.getIntlLanguage?.();
+        const clock = new Intl.DateTimeFormat(locale, {
+            hour: '2-digit', minute: '2-digit', hour12: this.clock.hour12,
+            timeZone: this.displayZone.name,
+        });
         const dayLabel = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
         const countLabel = new Intl.NumberFormat(locale);
         const firstDayOfWeek = this.getFirstDayOfWeek();
@@ -364,7 +382,13 @@ export class CalendarMonthView extends LitElement {
                                             title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                             ${e.task ? renderIcon('checkCircle') : html`
                                                 <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
-                                            `}<bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
+                                            `}<bdi class="event-chip-title">${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
+                                            ${!isAllDayEvent(e) ? html`
+                                                <bdi class="event-chip-time">${clock.formatRange(
+                                                    this.displayZone.parseEventTime(e.start, e.floating),
+                                                    this.displayZone.parseEventTime(e.end, e.floating),
+                                                )}</bdi>
+                                            ` : ''}
                                         </button>
                                         <calendar-event-preview .event=${e}></calendar-event-preview>
                                     </alps-popup>

@@ -86,7 +86,7 @@ describe('what is written on a calendar\'s colour', () => {
 
   it('is black on a pale colour and white on a dark one, in the month', async () => {
     const el = await mount('calendar-month-view', { date: day, events: [timed('pale', pale), timed('dark', dark)], i18nStore });
-    const chips = Object.fromEntries(shadowAll(el, '.event-chip').map(chip => [chip.textContent!.trim(), written(chip)]));
+    const chips = Object.fromEntries(shadowAll(el, '.event-chip').map(chip => [chip.querySelector('.event-chip-title')!.textContent!.trim(), written(chip)]));
     expect(chips).toEqual({ pale: '#000', dark: '#fff' });
   });
 
