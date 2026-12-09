@@ -136,8 +136,9 @@ export class AlpsPopup extends LitElement {
       /* What the dialog it was in gave it, and a popover gives it too. */
       color: CanvasText;
       z-index: 40010;
-      min-width: 160px;
-      max-width: 320px;
+      min-width: var(--popup-min-width, 160px);
+      width: var(--popup-width, auto);
+      max-width: var(--popup-max-width, 320px);
       background: var(--bg-primary, #ffffff);
       border: 1px solid var(--border-color, #e5e7eb);
       border-radius: 6px;

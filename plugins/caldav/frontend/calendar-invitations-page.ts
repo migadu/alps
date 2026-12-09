@@ -1,6 +1,6 @@
 import { consume } from '@lit/context';
 import { LitElement, css, html, nothing } from 'lit';
-import { customElement, state } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import '../../../frontend/src/components/alps-button';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
@@ -14,6 +14,7 @@ import { invitationService, pendingInvitationCount, type InvitationInboxItem, ty
 @customElement('calendar-invitations-page')
 export class CalendarInvitationsPage extends LitElement {
     @consume({ context: i18nContext, subscribe: true }) i18nStore?: I18nStore;
+    @property({ type: Boolean, reflect: true }) compact = false;
     @state() private view?: InvitationInboxView;
     @state() private loading = true;
     @state() private responding = false;
@@ -30,11 +31,17 @@ export class CalendarInvitationsPage extends LitElement {
             background: var(--bg-primary);
             color: var(--text-primary);
         }
+        :host([compact]) {
+            height: auto;
+            max-height: min(65vh, 36rem);
+            overflow: auto;
+        }
         section {
             max-inline-size: 52rem;
             margin-inline: auto;
             padding: 1rem;
         }
+        :host([compact]) section { padding: .75rem; }
         header, .row, .actions {
             display: flex;
             flex-wrap: wrap;
@@ -48,6 +55,7 @@ export class CalendarInvitationsPage extends LitElement {
             margin-block: .75rem;
             font-size: 1.5rem;
         }
+        :host([compact]) h1 { margin-block: .25rem .5rem; font-size: 1.125rem; }
         a {
             color: var(--accent-color);
         }
@@ -84,7 +92,7 @@ export class CalendarInvitationsPage extends LitElement {
         this.answerNotice = '';
         this.responding = false;
         this.reviewedMessages = new Set();
-        void this.load();
+        if (!this.compact) void this.load();
     }
 
     disconnectedCallback(): void {
@@ -108,6 +116,8 @@ export class CalendarInvitationsPage extends LitElement {
         }
     }
 
+    refresh() { void this.load(); }
+
     private async respond(item: InvitationInboxItem, status: string) {
         if (!item.copy || this.responding || this.loading) return;
         const generation = this.generation;
@@ -119,6 +129,7 @@ export class CalendarInvitationsPage extends LitElement {
             if (generation !== this.generation) return;
             this.answerNotice = 'invitations.saved';
             this.renderRoot.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+            this.dispatchEvent(new Event('invitations-updated', { bubbles: true, composed: true }));
         } catch (error) {
             if (generation !== this.generation || isSessionExpiry(error)) return;
             this.answerNotice = isGone(error) ? 'calendar.deletedElsewhere'
@@ -144,6 +155,7 @@ export class CalendarInvitationsPage extends LitElement {
                         @invitation-saved=${(event: CustomEvent<string>) => {
                             this.answerNotice = event.detail;
                             this.renderRoot.querySelector('h1')?.focus({ preventScroll: true });
+                            this.dispatchEvent(new Event('invitations-updated', { bubbles: true, composed: true }));
                             void this.load();
                         }}
                     ></calendar-invitation-banner>
@@ -191,10 +203,10 @@ export class CalendarInvitationsPage extends LitElement {
         const status = this.loading ? 'messageList.loading' : this.loadError || (partial ? 'invitations.inboxPartial'
             : this.view?.items.length ? '' : 'invitations.inboxEmpty');
         return html`<section aria-labelledby="inbox-title">
-            <header>
+            ${this.compact ? nothing : html`<header>
                 <a href="#/calendar">${t('navigation.calendar')}</a>
                 <alps-button ?disabled=${this.loading || this.responding} @click=${() => this.load()}>${t('mailboxPage.refresh')}</alps-button>
-            </header>
+            </header>`}
             <h1 id="inbox-title" tabindex="-1">${t('invitations.inboxTitle')}</h1>
             <div role="status">
                 ${this.answerNotice ? html`<p>${t(this.answerNotice)}</p>` : ''}
