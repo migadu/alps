@@ -250,6 +250,7 @@ export default {
     eventLinkUnavailable: 'Bu etkinlik veya tekrar kullanılamıyor.',
     loadingEventLink: 'Etkinlik açılıyor…',
     backToCalendar: 'Takvime dön',
+    menuBack: 'Geri',
     discardMessage: 'Bu etkinlikteki değişiklikleriniz kaydedilmedi.',
     deleteEvent: 'Etkinliği Sil',
     move: 'Taşı',

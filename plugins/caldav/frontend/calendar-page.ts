@@ -128,6 +128,8 @@ interface EventEdit {
     initialAllDay?: boolean;
 }
 
+type ToolbarMenuView = 'menu' | 'zone' | 'invitations';
+
 /** An event dropped on the calendar, in the scope chosen, whose save waits on a question. */
 interface PendingMove {
     event: EventData;
@@ -306,6 +308,10 @@ export class CalendarPage extends LitElement {
     private linkedRead?: AbortController;
     @state() private scopeChoice?: OccurrenceScope;
     @state() private pendingMove?: PendingMove;
+    /** What the toolbar's menu shows: its items, the zones or the invitations. */
+    @state() private toolbarMenuView: ToolbarMenuView = 'menu';
+    /** The invitations beside the title are open. */
+    @state() private invitationsOpen = false;
     @state() private resendChoice?: { event: EventData; recipient: string };
     @state() private hiddenCalendarPaths = new Set<string>();
     /** The paths of the event calendars the last read listed. */
@@ -653,13 +659,64 @@ export class CalendarPage extends LitElement {
             flex: 1;
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 8px;
+            min-width: 0;
         }
 
         .toolbar-left h2 {
+            min-inline-size: 0;
             margin: 0;
             font-size: 24px;
             font-weight: 600;
+        }
+
+        /* The title opens Go to date. Block boxes down to the button, so a
+           long title ends in an ellipsis rather than pushing the rest out. */
+        .title alps-popup {
+            display: block;
+            min-inline-size: 0;
+        }
+
+        .title-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            max-inline-size: 100%;
+            padding: 2px 6px;
+            margin-inline-start: -6px;
+            border: 0;
+            border-radius: var(--btn-radius, 4px);
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .title-button:hover {
+            background: var(--hover-color);
+        }
+
+        .title-text {
+            min-inline-size: 0;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        .title-caret, .title-icon {
+            display: flex;
+            flex: none;
+            color: var(--text-muted);
+        }
+
+        .title-caret svg, .title-icon svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        .title-icon {
+            display: none;
         }
 
         .toolbar-left .sub-title {
@@ -694,14 +751,8 @@ export class CalendarPage extends LitElement {
                 padding: 0 16px;
                 gap: 12px;
             }
-            .toolbar-left {
-                min-width: 0;
-            }
             .toolbar-left h2 {
                 font-size: 20px;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
             .toolbar-center, .toolbar-right {
                 flex: none;
@@ -729,50 +780,67 @@ export class CalendarPage extends LitElement {
             }
         }
         /* No room left for the title: it is still the heading screen readers
-           find, and the month beside the sidebar names what is shown. */
+           find, and the name of Go to date, which a calendar icon stands for. */
         @container calendar-main (max-width: 480px) {
             .toolbar-left {
                 flex: none;
             }
-            .toolbar-left h2 {
+            .title-text {
                 position: absolute;
                 inline-size: 1px;
                 block-size: 1px;
                 overflow: hidden;
                 clip-path: inset(50%);
             }
+            .title-caret {
+                display: none;
+            }
+            .title-icon {
+                display: flex;
+            }
+            .zone-chip {
+                display: none;
+            }
         }
 
-        .invitations-link {
-            display: inline-grid;
-            place-items: center;
+        /* Invitations waiting for an answer, beside the title. */
+        .invitations-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
             flex: none;
-            position: relative;
-            width: 30px;
-            height: 30px;
-            color: var(--text-muted);
-            border-radius: var(--btn-radius, 4px);
-            padding: 0;
-            border: 0;
-            background: transparent;
+            block-size: 26px;
+            padding-inline: 8px;
+            box-sizing: border-box;
+            border: 1px solid transparent;
+            border-radius: 13px;
+            background: color-mix(in srgb, var(--btn-primary-bg, #2563eb) 12%, transparent);
+            color: var(--btn-primary-bg, #2563eb);
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 600;
             cursor: pointer;
         }
 
-        .invitations-link:hover {
-            color: var(--text-primary);
-            background: var(--hover-color);
+        .invitations-pill:hover {
+            background: color-mix(in srgb, var(--btn-primary-bg, #2563eb) 20%, transparent);
         }
 
-        /* As tall as the icon. An inline span is a line of text tall and sets
-           the icon on its baseline, above the other toolbar icons. */
-        .invitations-link > span {
-            display: flex;
-        }
-
-        .invitations-link svg {
-            width: 18px;
-            height: 18px;
+        .invitations-pill svg {
+            width: 14px;
+            height: 14px;
             fill: currentColor;
+        }
+
+        .toolbar-menu .item-detail {
+            max-inline-size: 10rem;
+            margin-inline-start: auto;
+            padding-inline-start: 16px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            font-size: 12px;
+            color: var(--text-muted, #6b7280);
         }
 
         .jump-date-form {
@@ -785,24 +853,6 @@ export class CalendarPage extends LitElement {
         }
         .jump-date-form alps-input { min-inline-size: 0; }
         .jump-date-form alps-button { align-self: end; }
-
-        .invitation-count {
-            position: absolute;
-            inset-block-start: -2px;
-            inset-inline-end: -2px;
-            display: grid;
-            place-items: center;
-            min-inline-size: 1rem;
-            min-block-size: 1rem;
-            padding-inline: 3px;
-            box-sizing: border-box;
-            border-radius: 1rem;
-            background: var(--btn-primary-bg, #2563eb);
-            color: var(--btn-primary-text, #fff);
-            font-size: .65rem;
-            font-weight: 600;
-            pointer-events: none;
-        }
 
         .mobile-bottom-header {
             height: 57px;
@@ -834,9 +884,6 @@ export class CalendarPage extends LitElement {
             }
             .toolbar-left h2 {
                 font-size: 18px;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
             .toolbar-left h2 .sub-title {
                 display: none;
@@ -2044,6 +2091,101 @@ export class CalendarPage extends LitElement {
         this.navigate('day', this.displayZone.date(new Date()));
     }
 
+    /**
+     * The toolbar's menu: the display time zone, live updates, and the
+     * invitations while none wait for an answer (the pill beside the title
+     * has them then). The zones and the invitations open in the menu, in
+     * place of its items, with a way back to them.
+     */
+    private renderToolbarMenu(choices: ZoneChoice[], description: string) {
+        const t = (key: string) => this.i18nStore?.t(key) ?? '';
+        const view = this.toolbarMenuView;
+        const width = view === 'zone' ? 'min(18rem, calc(100vw - 24px))'
+            : view === 'invitations' ? 'min(30rem, calc(100vw - 24px))' : 'auto';
+        const zone = this.getToolbarDisplayZone();
+        const chosen = choices.find(choice => choice.value === zone);
+        const zoneName = chosen ? (chosen.value ? chosen.label : chosen.detail ?? chosen.label) : zone;
+        return html`
+            <alps-popup class="toolbar-menu" align="end" position="bottom"
+                style="--popup-width: ${width}; --popup-max-width: calc(100vw - 24px);"
+                @popup-close=${this.resetToolbarMenu}
+                @invitations-updated=${() => void this.refreshInvitationCount(false)}>
+                <alps-icon-btn slot="trigger" class="toolbar-menu-btn" icon="dotsThreeVertical" title=${t('general.moreOptions')}></alps-icon-btn>
+                ${view === 'menu' ? html`
+                    <button type="button" class="dropdown-item" data-view="zone" @click=${() => void this.showToolbarMenu('zone')}>
+                        ${renderIcon('clock')}<span class="item-text">${t('calendar.displayZone')}</span><bdi class="item-detail">${zoneName}</bdi>
+                    </button>
+                    ${this.push.renderMenuItem()}
+                    ${this.invitationCount ? '' : html`
+                        <button type="button" class="dropdown-item" data-view="invitations" @click=${() => void this.showToolbarMenu('invitations')}>
+                            ${renderIcon('tray')}<span class="item-text">${t('invitations.inboxTitle')}</span>
+                        </button>
+                    `}
+                ` : html`
+                    <button type="button" class="dropdown-item menu-back" @click=${() => void this.showToolbarMenu('menu')}>
+                        ${renderIcon('caretLeft')}<span class="item-text">${t('calendar.menuBack')}</span>
+                    </button>
+                    <hr class="dropdown-divider">
+                    ${view === 'zone' ? html`
+                        <calendar-zone-picker inline .value=${zone} .choices=${choices}
+                            label=${t('calendar.displayZone')} description=${description} empty=${t('calendar.noZones')}
+                            @zone-change=${this.chooseToolbarZone}></calendar-zone-picker>
+                    ` : html`<calendar-invitations-page compact></calendar-invitations-page>`}
+                `}
+            </alps-popup>
+        `;
+    }
+
+    /** Shows `view` in the toolbar's menu, the focus going where it is to be used next. */
+    private async showToolbarMenu(view: ToolbarMenuView) {
+        const from = this.toolbarMenuView;
+        this.toolbarMenuView = view;
+        await this.updateComplete;
+        const menu = this.renderRoot.querySelector<AlpsPopup>('.toolbar-menu');
+        if (view === 'invitations') {
+            menu?.querySelector<CalendarInvitationsPage>('calendar-invitations-page')?.refresh();
+            menu?.querySelector<HTMLElement>('.menu-back')?.focus();
+        } else if (view === 'menu') {
+            menu?.querySelector<HTMLElement>(`[data-view="${from}"]`)?.focus();
+        }
+        // The zones put the focus in their search themselves.
+    }
+
+    /** The menu closed: it opens on its items again. Not a menu inside it closing. */
+    private resetToolbarMenu = (event: Event) => {
+        if (event.composedPath()[0] === event.currentTarget) this.toolbarMenuView = 'menu';
+    };
+
+    /** A zone chosen in the menu, or in the chip beside the title, which both close. */
+    private chooseToolbarZone = async (event: CustomEvent<{ zone: string }>) => {
+        this.renderRoot.querySelector<AlpsPopup>('.toolbar-menu')?.close();
+        this.handleToolbarDisplayZoneChange(event);
+        await this.keepToolbarFocus();
+    };
+
+    private openInvitations = (event: Event) => {
+        if (event.composedPath()[0] !== event.currentTarget) return;
+        this.invitationsOpen = true;
+        this.renderRoot.querySelector<CalendarInvitationsPage>('.invitations-popup calendar-invitations-page')?.refresh();
+    };
+
+    /** The pill stays while its invitations are open, the last one answered too. */
+    private closeInvitations = async (event: Event) => {
+        if (event.composedPath()[0] !== event.currentTarget) return;
+        this.invitationsOpen = false;
+        await this.keepToolbarFocus();
+    };
+
+    /**
+     * The pill beside the title, or the zone chip, went with the focus on it:
+     * none left to answer, or the saved zone in use again. The focus goes to
+     * the toolbar's menu, where they are now.
+     */
+    private async keepToolbarFocus() {
+        await this.updateComplete;
+        if (focusIsLost()) this.renderRoot.querySelector<HTMLElement>('.toolbar-menu-btn')?.focus();
+    }
+
     private focusJumpDate = () => {
         const input = this.renderRoot.querySelector<AlpsInput>('.jump-date-form alps-input');
         if (!input) return;
@@ -3022,7 +3164,47 @@ export class CalendarPage extends LitElement {
                     ${this.renderShareInvitations()}
                     <div class="toolbar">
                         <div class="toolbar-left">
-                            <h2>${title} <span class="sub-title">${this.viewMode !== 'year' && !listRange ? year : ''}</span></h2>
+                            <h2 class="title">
+                                <alps-popup class="jump-date-popup" align="start" position="bottom"
+                                    style="--popup-width: min(22rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
+                                    @popup-open=${this.focusJumpDate}>
+                                    <button type="button" slot="trigger" class="title-button" title=${this.i18nStore?.t('calendar.jumpToDate')}
+                                        aria-haspopup="dialog">
+                                        <span class="title-text">${title} <span class="sub-title">${this.viewMode !== 'year' && !listRange ? year : ''}</span></span>
+                                        <span class="title-caret" aria-hidden="true">${renderIcon('caretDown')}</span>
+                                        <span class="title-icon" aria-hidden="true">${renderIcon('calendarBlank')}</span>
+                                    </button>
+                                    <form class="jump-date-form" role="dialog" aria-label=${this.i18nStore?.t('calendar.jumpToDate')}
+                                        @submit=${this.submitJumpDate}>
+                                        <alps-input inputId="calendar-jump-date" name="date" type="date"
+                                            label=${this.i18nStore?.t('calendar.date')} required
+                                            .value=${localDateKey(this.currentDate)}></alps-input>
+                                        <alps-button type="submit" variant="primary">${this.i18nStore?.t('calendar.jumpToDate')}</alps-button>
+                                    </form>
+                                </alps-popup>
+                            </h2>
+                            ${this.invitationCount || this.invitationsOpen ? html`
+                                <alps-popup class="invitations-popup" align="start" position="bottom"
+                                    style="--popup-width: min(30rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
+                                    @invitations-updated=${() => void this.refreshInvitationCount(false)}
+                                    @popup-open=${this.openInvitations}
+                                    @popup-close=${this.closeInvitations}>
+                                    <button type="button" slot="trigger" class="invitations-pill"
+                                        aria-label=${this.i18nStore?.t('invitations.inboxPending', { count: this.invitationCount ?? 0 }) ?? ''}
+                                        title=${this.i18nStore?.t('invitations.inboxTitle')}
+                                        aria-haspopup="dialog">
+                                        ${renderIcon('tray')}
+                                        <span class="invitation-count">${(this.invitationCount ?? 0).toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>
+                                    </button>
+                                    <calendar-invitations-page compact></calendar-invitations-page>
+                                </alps-popup>
+                            ` : ''}
+                            ${this.toolbarDisplayZoneOverride === undefined ? '' : html`
+                                <calendar-zone-picker class="zone-chip" .value=${this.getToolbarDisplayZone()} .choices=${timeZoneChoices}
+                                    label=${this.i18nStore?.t('calendar.displayZone') ?? ''} description=${timeZoneDescription}
+                                    empty=${this.i18nStore?.t('calendar.noZones') ?? ''}
+                                    @zone-change=${this.chooseToolbarZone}></calendar-zone-picker>
+                            `}
                         </div>
                         ${!this.isMobile ? html`
                         <div class="toolbar-center">
@@ -3041,41 +3223,12 @@ export class CalendarPage extends LitElement {
                         </div>
                         ` : ''}
                         <div class="toolbar-right">
-                            <calendar-zone-picker .value=${this.getToolbarDisplayZone()} .choices=${timeZoneChoices}
-                                label=${this.i18nStore?.t('calendar.displayZone') ?? ''} description=${timeZoneDescription}
-                                empty=${this.i18nStore?.t('calendar.noZones') ?? ''}
-                                @zone-change=${this.handleToolbarDisplayZoneChange}></calendar-zone-picker>
-                            <alps-popup class="invitations-popup" align="end" position="bottom"
-                                style="--popup-width: min(30rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
-                                @invitations-updated=${() => void this.refreshInvitationCount(false)}
-                                @popup-open=${() => this.renderRoot.querySelector<CalendarInvitationsPage>('calendar-invitations-page')?.refresh()}>
-                            <button type="button" slot="trigger" class="invitations-link"
-                                aria-label=${this.i18nStore?.t('invitations.inboxTitle')}
-                                aria-haspopup="dialog"
-                                aria-describedby=${ifDefined(this.invitationCount === undefined ? undefined : 'invitation-count-description')}
-                                title=${this.i18nStore?.t('invitations.inboxTitle')}>
-                                <span aria-hidden="true">${renderIcon('tray')}</span>
-                                ${this.invitationCount ? html`<span class="invitation-count" aria-hidden="true">${this.invitationCount.toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>` : ''}
-                            </button>
-                            <calendar-invitations-page compact></calendar-invitations-page>
-                            </alps-popup>
-                            ${this.invitationCount === undefined ? '' : html`
-                                <span hidden id="invitation-count-description">${this.i18nStore?.t('invitations.inboxPending', { count: this.invitationCount })}</span>
-                            `}
-                            ${this.push.render()}
-                            <alps-popup class="jump-date-popup" align="end" position="bottom"
-                                style="--popup-width: min(22rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
-                                @popup-open=${this.focusJumpDate}>
-                                <alps-icon-btn slot="trigger" icon="calendarBlank" title=${this.i18nStore?.t('calendar.jumpToDate')}
-                                    aria-haspopup="dialog"></alps-icon-btn>
-                                <form class="jump-date-form" role="dialog" aria-label=${this.i18nStore?.t('calendar.jumpToDate')}
-                                    @submit=${this.submitJumpDate}>
-                                    <alps-input inputId="calendar-jump-date" name="date" type="date"
-                                        label=${this.i18nStore?.t('calendar.date')} required
-                                        .value=${localDateKey(this.currentDate)}></alps-input>
-                                    <alps-button type="submit" variant="primary">${this.i18nStore?.t('calendar.jumpToDateSubmit')}</alps-button>
-                                </form>
-                            </alps-popup>
+                            <alps-nav-buttons 
+                                label="${this.i18nStore?.t('calendar.today')}"
+                                @previous=${() => this.changeDate(-1)}
+                                @center=${() => this.goToToday()}
+                                @next=${() => this.changeDate(1)}
+                            ></alps-nav-buttons>
                             <alps-icon-btn 
                                 icon="arrowsClockwise" 
                                 title="${this.i18nStore?.t('mailboxPage.refresh')}" 
@@ -3083,12 +3236,7 @@ export class CalendarPage extends LitElement {
                                 @animationiteration=${this.handleSpinIteration}
                                 @click=${() => { void this.fetchData(); void this.refreshInvitationCount(false); }}
                             ></alps-icon-btn>
-                            <alps-nav-buttons 
-                                label="${this.i18nStore?.t('calendar.today')}"
-                                @previous=${() => this.changeDate(-1)}
-                                @center=${() => this.goToToday()}
-                                @next=${() => this.changeDate(1)}
-                            ></alps-nav-buttons>
+                            ${this.renderToolbarMenu(timeZoneChoices, timeZoneDescription)}
                         </div>
                     </div>
 

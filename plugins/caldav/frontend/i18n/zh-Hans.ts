@@ -199,6 +199,7 @@ export default {
         eventLinkUnavailable: '此日程或重复实例不可用。',
         loadingEventLink: '正在打开日程…',
         backToCalendar: '返回日历',
+        menuBack: '返回',
         discardMessage: '对此活动的更改尚未保存。',
         deleteEvent: '删除活动',
         move: '移动',

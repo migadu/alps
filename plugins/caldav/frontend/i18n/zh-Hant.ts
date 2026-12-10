@@ -249,6 +249,7 @@ export default {
     eventLinkUnavailable: '此行程或重複項目無法使用。',
     loadingEventLink: '正在開啟行程…',
     backToCalendar: '返回日曆',
+    menuBack: '返回',
     discardMessage: '對此行程的變更尚未儲存。',
     deleteEvent: '刪除行程',
     move: '移動',

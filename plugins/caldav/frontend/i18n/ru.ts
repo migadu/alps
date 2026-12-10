@@ -252,6 +252,7 @@ export default {
     eventLinkUnavailable: 'Это событие или его повторение недоступно.',
     loadingEventLink: 'Открываем событие…',
     backToCalendar: 'Вернуться в календарь',
+    menuBack: 'Назад',
     discardMessage: 'Изменения в этом событии не сохранены.',
     deleteEvent: 'Удалить событие',
     move: 'Переместить',

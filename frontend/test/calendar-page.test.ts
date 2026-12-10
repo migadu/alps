@@ -976,7 +976,7 @@ describe('jump to date', () => {
     history.replaceState(null, '', '#/calendar/month/2026-09');
 
     const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
-    const jumpBtn = el.shadowRoot.querySelector('alps-icon-btn[icon="calendarBlank"]');
+    const jumpBtn = el.shadowRoot.querySelector('.title-button');
     expect(jumpBtn).not.toBeNull();
     jumpBtn.click();
     await el.updateComplete;

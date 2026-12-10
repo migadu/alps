@@ -249,6 +249,7 @@ export default {
     eventLinkUnavailable: 'Acara atau kejadian ini tidak tersedia.',
     loadingEventLink: 'Membuka acara…',
     backToCalendar: 'Kembali ke kalender',
+    menuBack: 'Kembali',
     discardMessage: 'Perubahan Anda pada acara ini belum disimpan.',
     deleteEvent: 'Hapus Acara',
     move: 'Pindahkan',

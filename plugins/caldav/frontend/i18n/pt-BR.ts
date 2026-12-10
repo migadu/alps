@@ -251,6 +251,7 @@ export default {
     eventLinkUnavailable: 'Este evento ou ocorrência não está disponível.',
     loadingEventLink: 'Abrindo o evento…',
     backToCalendar: 'Voltar para o calendário',
+    menuBack: 'Voltar',
     discardMessage: 'Suas alterações neste evento não foram salvas.',
     deleteEvent: 'Excluir evento',
     move: 'Mover',

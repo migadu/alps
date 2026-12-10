@@ -1,10 +1,11 @@
 /**
  * The display time zone chosen in the Calendar toolbar.
  *
- * A clock button opens the zones, to search and choose from. A zone chosen
- * there changes the zone the calendar is drawn in for this tab and leaves the
- * saved preference alone, until the saved zone is chosen again or Settings
- * save a different one.
+ * The toolbar's menu names the zone in use and opens the zones, to search and
+ * choose from. A zone chosen there changes the zone the calendar is drawn in
+ * for this tab and leaves the saved preference alone, until the saved zone is
+ * chosen again or Settings save a different one. While it is in use, a chip
+ * beside the title names it and opens the zones as well.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-page';
@@ -66,12 +67,18 @@ async function calendarPage(store = settings()): Promise<El> {
   return el;
 }
 
-function picker(el: El) {
-  return shadow<El>(el, 'calendar-zone-picker');
+function menu(el: El) {
+  return shadow<El>(el, '.toolbar-menu');
 }
 
-function clockButton(el: El) {
-  return shadow<El>(picker(el), 'alps-icon-btn[slot="trigger"]');
+/** The zones, drawn in the toolbar's menu once asked for there. */
+function picker(el: El) {
+  return shadow<El>(el, '.toolbar-menu calendar-zone-picker');
+}
+
+/** The chip beside the title, while a zone chosen in the toolbar is in use. */
+function chip(el: El) {
+  return el.shadowRoot!.querySelector<El>('.toolbar-left .zone-chip');
 }
 
 function zones(el: El) {
@@ -87,13 +94,16 @@ function search(el: El) {
 }
 
 function isOpen(el: El) {
-  return shadow<El>(picker(el), 'alps-popup').openState as boolean;
+  return menu(el).openState as boolean;
 }
 
-/** Opens the zones from the clock button, as a user does. */
+/** Opens the zones from the toolbar's menu, as a user does. */
 async function openZones(el: El) {
-  await picker(el).updateComplete;
-  clockButton(el).click();
+  await el.updateComplete;
+  shadow(el, '.toolbar-menu-btn').click();
+  await waitFor(() => isOpen(el), 'the menu open');
+  shadow(el, '.toolbar-menu [data-view="zone"]').click();
+  await waitFor(() => !!el.shadowRoot!.querySelector('.toolbar-menu calendar-zone-picker'), 'the zones drawn');
   await waitFor(() => zones(el).length > 0, 'the zones listed');
   await waitFor(() => picker(el).shadowRoot!.activeElement === search(el), 'the focus in the search field');
 }
@@ -110,7 +120,7 @@ async function press(el: El, key: string, init: KeyboardEventInit = {}) {
   await picker(el).updateComplete;
 }
 
-/** Chooses `zone` from the clock button's list with a click, as a user does. */
+/** Chooses `zone` from the toolbar menu's list with a click, as a user does. */
 async function choose(el: El, zone: string) {
   await openZones(el);
   const option = zones(el).find(option => option.querySelector('.name')!.textContent!.trim() === zone);
@@ -118,37 +128,40 @@ async function choose(el: El, zone: string) {
   option!.click();
 }
 
+/** The zone in use, as the toolbar's menu names it. */
 function toolbarValue(el: El) {
-  return picker(el).value;
+  return text(el, '.toolbar-menu [data-view="zone"] .item-detail');
 }
 
-it('has a clock button instead of a zone list always on show, named for the zone in use', async () => {
+it('keeps the zone in the toolbar menu, named for the zone in use, and a chip beside the title while a chosen one is', async () => {
   const el = await calendarPage();
 
-  const clock = clockButton(el);
-  expect(clock.getAttribute('icon')).toBe('clock');
-  expect(clock.getAttribute('aria-haspopup')).toBe('dialog');
-  expect(clock.title).toBe(`calendar.displayZoneIs ${JSON.stringify({ zone: saved })}`);
-  expect(el.shadowRoot!.querySelector('.toolbar-right alps-select')).toBeNull();
+  expect(toolbarValue(el)).toBe(saved);
+  expect(chip(el)).toBeNull();
   expect(isOpen(el)).toBe(false);
-  // Closed, it carries nothing named like the zone field Settings draws over the calendar.
-  expect(picker(el).shadowRoot!.querySelector('[role="dialog"], input, [role="listbox"]')).toBeNull();
+  // Closed, the menu carries nothing named like the zone field Settings draws over the calendar.
+  expect(el.shadowRoot!.querySelector('calendar-zone-picker')).toBeNull();
 
   await choose(el, 'Asia/Tokyo');
   await waitFor(() => el.displayZone.name === 'Asia/Tokyo', 'the calendar drawn in Asia/Tokyo');
   await el.updateComplete;
-  await picker(el).updateComplete;
-  expect(clock.title).toBe(`calendar.displayZoneIs ${JSON.stringify({ zone: 'Asia/Tokyo' })}`);
   expect(isOpen(el)).toBe(false);
+  expect(toolbarValue(el)).toBe('Asia/Tokyo');
+  // The menu is drawn on its items again.
+  expect(el.shadowRoot!.querySelector('.toolbar-menu calendar-zone-picker')).toBeNull();
+
+  const named = chip(el)!;
+  await named.updateComplete;
+  const button = shadow<HTMLButtonElement>(named, 'button.chip');
+  expect(button.textContent!.trim()).toBe('Asia/Tokyo');
+  expect(button.title).toBe(`calendar.displayZoneIs ${JSON.stringify({ zone: 'Asia/Tokyo' })}`);
+  expect(button.getAttribute('aria-haspopup')).toBe('dialog');
 });
 
-it('has the same clock button on a narrow screen', async () => {
+it('has the same menu on a narrow screen', async () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 400 });
   const el = await calendarPage();
   await el.updateComplete;
-
-  expect(el.shadowRoot!.querySelectorAll('calendar-zone-picker')).toHaveLength(1);
-  expect(clockButton(el).getAttribute('icon')).toBe('clock');
 
   await choose(el, 'Asia/Tokyo');
   await waitFor(() => el.displayZone.name === 'Asia/Tokyo', 'the calendar drawn in Asia/Tokyo');
@@ -235,8 +248,8 @@ it('starts a new search each time it opens', async () => {
   await type(el, 'tokyo');
   await press(el, 'Escape');
   await waitFor(() => !isOpen(el), 'the zones closed');
-  await picker(el).updateComplete;
-  expect(zones(el)).toEqual([]);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('calendar-zone-picker')).toBeNull();
 
   await openZones(el);
   expect(search(el).value).toBe('');
@@ -276,14 +289,20 @@ it('keeps the toolbar zone through other settings changes, and drops it when Set
   expect(el.displayZone.name).toBe('Europe/Paris');
 });
 
-it('returns to the saved preference when the saved zone is chosen again', async () => {
+it('returns to the saved preference when the saved zone is chosen again, from the chip, which then goes', async () => {
   const store = settings();
   const el = await calendarPage(store);
   await choose(el, 'Asia/Tokyo');
   await waitFor(() => el.displayZone.name === 'Asia/Tokyo', 'the calendar drawn in Asia/Tokyo');
 
-  await choose(el, saved);
+  await waitFor(() => !!chip(el), 'the chip');
+  const named = chip(el)!;
+  await named.updateComplete;
+  shadow(named, 'button.chip').click();
+  await waitFor(() => shadowAll(named, '[role="option"]').length > 0, 'the chip\'s zones');
+  shadowAll(named, '[role="option"]').find(option => option.querySelector('.name')!.textContent!.trim() === saved)!.click();
   await waitFor(() => el.displayZone.name === saved, `the calendar drawn in ${saved} again`);
+  await waitFor(() => !chip(el), 'the chip gone');
 
   // A later save of another zone in Settings now applies as it always did.
   store.save({ calendarDisplayZone: 'Europe/Paris' });

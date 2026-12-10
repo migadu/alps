@@ -200,6 +200,7 @@ export default {
         eventLinkUnavailable: 'Dieser Termin oder Einzeltermin ist nicht verfügbar.',
         loadingEventLink: 'Termin wird geöffnet…',
         backToCalendar: 'Zurück zum Kalender',
+        menuBack: 'Zurück',
         discardMessage: 'Ihre Änderungen an diesem Ereignis wurden nicht gespeichert.',
         deleteEvent: 'Ereignis löschen',
         move: 'Verschieben',

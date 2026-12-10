@@ -254,6 +254,7 @@ export default {
     eventLinkUnavailable: 'هذا الحدث أو التكرار غير متاح.',
     loadingEventLink: 'جارٍ فتح الحدث…',
     backToCalendar: 'العودة إلى التقويم',
+    menuBack: 'رجوع',
     discardMessage: 'لم تُحفظ تغييراتك على هذا الحدث.',
     deleteEvent: 'حذف الحدث',
     move: 'نقل',

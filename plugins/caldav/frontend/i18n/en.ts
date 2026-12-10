@@ -200,6 +200,7 @@ export default {
         eventLinkUnavailable: 'This event or occurrence is unavailable.',
         loadingEventLink: 'Opening the event…',
         backToCalendar: 'Back to calendar',
+        menuBack: 'Back',
         discardMessage: 'Your changes to this event have not been saved.',
         deleteEvent: 'Delete Event',
         move: 'Move',

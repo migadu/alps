@@ -732,8 +732,9 @@ test("the invitation inbox counts requests, shows conflicts and files the answer
   await login(page);
   expect(inboxReads).toBe(0);
   await page.goto(`/#/calendar/month/${month}`);
-  const launcher = page.getByRole("link", { name: "Invitation inbox", exact: true });
-  await expect(launcher).toHaveAccessibleDescription("1 pending invitation");
+  const launcher = page.locator("calendar-page .invitations-pill");
+  await expect(launcher).toHaveAccessibleName("1 pending invitation");
+  await expect(launcher).toHaveAccessibleDescription("Invitation inbox");
   await expect(launcher.locator(".invitation-count")).toHaveText("1");
   expect(inboxReads).toBe(1);
   await page.locator('calendar-page alps-icon-btn[title="Add Calendar"]').click();
@@ -784,12 +785,18 @@ test("the invitation inbox counts requests, shows conflicts and files the answer
   expect(part.ics).toContain("METHOD:REPLY");
   expect(part.ics).toMatch(new RegExp(`ATTENDEE[^\\r\\n]*PARTSTAT=ACCEPTED[^\\r\\n]*:mailto:${USER.address}`, "i"));
 
+  // Closing the inbox with none left to answer takes the pill away.
+  await page.keyboard.press("Escape");
+  await expect(launcher).toHaveCount(0);
+
   // And the event it filed, read back from the calendar server.
   const readsAfterAnswer = inboxReads;
   const events = page.waitForResponse((r) => new URL(r.url()).pathname === "/calendar/events");
   await page.goto(`/#/calendar/month/${month}`);
-  await expect(launcher).toHaveAccessibleDescription("0 pending invitations");
-  await expect(launcher.locator(".invitation-count")).toHaveCount(0);
+  await expect(launcher).toHaveCount(0);
+  await page.locator("calendar-page .toolbar-menu-btn").click();
+  await expect(page.locator("calendar-page .toolbar-menu").getByRole("button", { name: "Invitation inbox" })).toBeVisible();
+  await page.keyboard.press("Escape");
   expect(inboxReads).toBe(readsAfterAnswer);
   await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toBeVisible({ timeout: 15_000 });
   const result = await (await events).json();
@@ -803,7 +810,7 @@ test("the invitation inbox counts requests, shows conflicts and files the answer
     .replace(`Message-ID: <${uid}@far.example>`, `Message-ID: <updated-${uid}@far.example>`)
     .replace("SEQUENCE:2", "SEQUENCE:3") });
   await page.locator('calendar-page alps-icon-btn[title="Refresh"]').click();
-  await expect(launcher).toHaveAccessibleDescription("1 pending invitation");
+  await expect(launcher).toHaveAccessibleName("1 pending invitation");
   await launcher.click();
   const updateRow = inbox.getByRole("listitem").filter({ has: page.getByRole("link", { name: updated, exact: true }) });
   await updateRow.getByText("Review invitation", { exact: true }).press("Enter");

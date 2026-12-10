@@ -200,6 +200,7 @@ export default {
         eventLinkUnavailable: 'Denne begivenhed eller forekomst er ikke tilgængelig.',
         loadingEventLink: 'Åbner begivenheden…',
         backToCalendar: 'Tilbage til kalenderen',
+        menuBack: 'Tilbage',
         discardMessage: 'Dine ændringer af begivenheden er ikke gemt.',
         deleteEvent: 'Slet begivenhed',
         move: 'Flyt',

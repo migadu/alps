@@ -249,6 +249,7 @@ export default {
     eventLinkUnavailable: 'この予定または繰り返しの回は利用できません。',
     loadingEventLink: '予定を開いています…',
     backToCalendar: 'カレンダーに戻る',
+    menuBack: '戻る',
     discardMessage: 'この予定への変更は保存されていません。',
     deleteEvent: '予定を削除',
     move: '移動',

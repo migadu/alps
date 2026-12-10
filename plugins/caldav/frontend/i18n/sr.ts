@@ -201,6 +201,7 @@ export default {
         eventLinkUnavailable: 'Ovaj događaj ili ponavljanje nije dostupno.',
         loadingEventLink: 'Otvaranje događaja…',
         backToCalendar: 'Nazad na kalendar',
+        menuBack: 'Nazad',
         discardMessage: 'Vaše izmene ovog događaja nisu sačuvane.',
         deleteEvent: 'Obriši događaj',
         move: 'Premesti',

@@ -1,6 +1,7 @@
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from 'lit';
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
 import '../../../frontend/src/components/alps-icon-btn';
+import { renderIcon } from '../../../frontend/src/utils/ui';
 
 const pushNamespace = 'https://bitfire.at/webdav-push';
 const retryDelay = 60_000;
@@ -114,13 +115,31 @@ export class CalendarPushController implements ReactiveController {
         document.removeEventListener('visibilitychange', this.onVisibility);
     }
 
+    /** The switch, a button in the Tasks toolbar. */
     render() {
-        const scope = this.discovery?.scope;
-        if (!scope || !this.discovery?.collections.length || Notification.permission === 'denied') return nothing;
-        const enabled = optedIn(scope) && Notification.permission === 'granted';
+        const enabled = this.enabled();
+        if (enabled === undefined) return nothing;
         return html`<alps-icon-btn class="calendar-push" icon="arrowsLeftRight"
             title=${this.t(enabled ? 'calendar.push.disable' : 'calendar.push.enable') ?? ''}
             .active=${enabled} .disabled=${this.changing} @click=${this.toggle}></alps-icon-btn>`;
+    }
+
+    /** The switch, an item of the Calendar toolbar's menu, which it closes. */
+    renderMenuItem() {
+        const enabled = this.enabled();
+        if (enabled === undefined) return nothing;
+        return html`<button type="button" class="dropdown-item calendar-push" ?disabled=${this.changing}
+            @click=${(click: Event) => {
+                (click.currentTarget as HTMLElement).closest<HTMLElement & { close(): void }>('alps-popup')?.close();
+                void this.toggle();
+            }}>${renderIcon('arrowsLeftRight')}<span class="item-text">${this.t(enabled ? 'calendar.push.disable' : 'calendar.push.enable')}</span></button>`;
+    }
+
+    /** Whether this browser gets live updates, or nothing when it cannot. */
+    private enabled(): boolean | undefined {
+        const scope = this.discovery?.scope;
+        if (!scope || !this.discovery?.collections.length || Notification.permission === 'denied') return undefined;
+        return optedIn(scope) && Notification.permission === 'granted';
     }
 
     private onOnline = () => { void this.sync(); };

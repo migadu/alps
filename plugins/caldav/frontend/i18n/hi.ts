@@ -250,6 +250,7 @@ export default {
     eventLinkUnavailable: 'यह इवेंट या इसकी आवृत्ति उपलब्ध नहीं है।',
     loadingEventLink: 'इवेंट खुल रहा है…',
     backToCalendar: 'कैलेंडर पर वापस जाएँ',
+    menuBack: 'वापस',
     discardMessage: 'इस इवेंट में किए गए आपके बदलाव सहेजे नहीं गए हैं।',
     deleteEvent: 'इवेंट हटाएँ',
     move: 'स्थानांतरित करें',

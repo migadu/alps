@@ -249,6 +249,7 @@ export default {
     eventLinkUnavailable: '이 일정이나 반복 일정을 열 수 없습니다.',
     loadingEventLink: '일정을 여는 중…',
     backToCalendar: '캘린더로 돌아가기',
+    menuBack: '뒤로',
     discardMessage: '이 일정의 변경 사항이 저장되지 않았습니다.',
     deleteEvent: '일정 삭제',
     move: '이동',

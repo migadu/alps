@@ -5,17 +5,20 @@ test.use({ timezoneId: 'America/Anchorage' });
 test('go to date opens a distant local day and supports back navigation', async ({ page }) => {
   await login(page);
   await page.goto('/#/calendar/month/2026-09');
-  const go = page.getByRole('button', { name: 'Go to date', exact: true });
-  await expect(go).toBeVisible();
+  const go = page.locator('calendar-page .title-button');
+  await expect(go).toHaveAccessibleName(/September 2026/);
+  await expect(go).toHaveAccessibleDescription('Go to date');
   await go.focus();
   await page.keyboard.press('Enter');
 
   const dialog = page.locator('calendar-page .jump-date-popup').getByRole('dialog', { name: 'Go to date' });
   await expect(dialog).toBeVisible();
   const date = dialog.getByLabel('Date', { exact: true });
+  await expect(date).toBeFocused();
   await expect(date).toHaveValue('2026-09-01');
   await date.fill('');
   await dialog.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(dialog).toBeVisible();
   await expect.poll(() => date.evaluate((input: HTMLInputElement) => input.validity.valueMissing)).toBe(true);
   await expect(page).toHaveURL(/#\/calendar\/month\/2026-09$/);
   await date.fill('2030-02-16');
