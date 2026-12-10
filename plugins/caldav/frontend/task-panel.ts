@@ -200,9 +200,6 @@ export class TaskPanel extends LitElement {
                 gap: 8px;
                 width: 100%;
             }
-            .actions .delete {
-                margin-inline-end: auto;
-            }
         `,
     ];
 
@@ -739,11 +736,6 @@ export class TaskPanel extends LitElement {
                 `}
 
                 <div slot="footer" class="actions">
-                    ${task ? html`
-                        <alps-button class="delete" variant="danger" ?disabled=${this.saving} @click=${this.requestDelete}>
-                            ${t('tasks.delete')}
-                        </alps-button>
-                    ` : ''}
                     <alps-button class="cancel" variant="text" ?disabled=${this.saving} @click=${this.cancelEdit}>${t('general.cancel')}</alps-button>
                     <alps-button
                         class="save"

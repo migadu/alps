@@ -132,12 +132,13 @@ describe('the task panel, reading', () => {
 });
 
 describe('the task panel, editing', () => {
-    it('holds the form, Save and Cancel at its foot in place of the close button, and starts in the title', async () => {
+    it('holds the form, Cancel and Save alone at its foot in place of the close button, and starts in the title', async () => {
         const el = await panel({ editing: true });
         expect(slotted(el)).toEqual([['actions', 'heading'], ['footer', 'actions']]);
         expect(shadowAll(el, '.close-btn')).toEqual([]);
         expect(shadow(el, '.heading').textContent).toBe('tasks.editTask');
-        expect(shadowAll(el, '.actions alps-button').map(button => button.className)).toEqual(['delete', 'cancel', 'save']);
+        // The bin deletes a task while it is read; the editor has no Delete.
+        expect(shadowAll(el, '.actions alps-button').map(button => button.className)).toEqual(['cancel', 'save']);
         await waitFor(() => el.shadowRoot?.activeElement?.id === 'task-title', 'the title focused');
     });
 
