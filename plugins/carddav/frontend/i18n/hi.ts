@@ -53,6 +53,7 @@ export default {
     favorites: 'पसंदीदा',
     addContact: 'संपर्क जोड़ें',
     newContact: 'नया संपर्क',
+    nothingToSave: 'इस संपर्क को सहेजने के लिए कोई नाम या अन्य विवरण दर्ज करें।',
     createCategory: 'श्रेणी बनाएँ',
     categoryName: 'श्रेणी का नाम',
     renameCategory: 'श्रेणी का नाम बदलें',

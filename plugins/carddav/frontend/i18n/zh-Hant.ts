@@ -45,6 +45,7 @@ export default {
     favorites: '收藏',
     addContact: '新增聯絡人',
     newContact: '新聯絡人',
+    nothingToSave: '請輸入姓名或其他資訊以儲存此聯絡人。',
     createCategory: '建立類別',
     categoryName: '類別名稱',
     renameCategory: '重新命名類別',

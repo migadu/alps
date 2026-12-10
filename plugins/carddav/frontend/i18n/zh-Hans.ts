@@ -45,6 +45,7 @@ export default {
     favorites: '收藏夹',
     addContact: '添加联系人',
     newContact: '新联系人',
+    nothingToSave: '请输入姓名或其他信息以保存此联系人。',
     createCategory: '创建分类',
     categoryName: '分类名称',
     renameCategory: '重命名分类',

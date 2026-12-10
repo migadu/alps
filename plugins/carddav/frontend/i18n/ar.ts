@@ -85,6 +85,7 @@ export default {
     favorites: 'المفضلة',
     addContact: 'إضافة جهة اتصال',
     newContact: 'جهة اتصال جديدة',
+    nothingToSave: 'أدخل اسمًا أو أي تفصيل آخر لحفظ جهة الاتصال هذه.',
     createCategory: 'إنشاء فئة',
     categoryName: 'اسم الفئة',
     renameCategory: 'إعادة تسمية الفئة',

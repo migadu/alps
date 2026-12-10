@@ -130,7 +130,7 @@ it('keeps the form until Save is answered, then shows the card as stored', async
   await waitFor(() => edit.mock.calls.length === 1, 'the save', 2000);
   const view = el.shadowRoot!.querySelector('alps-contact-view') as El;
   expect(el.isEditing).toBe(true);
-  expect((view.shadowRoot!.querySelector('alps-button.save') as El).spinning).toBe(true);
+  expect((view.shadowRoot!.querySelector('alps-button.save') as El).busy).toBe(true);
   finish({ ok: 'true', path: bob.path, etag: 'b2' });
   await waitFor(() => !el.saveRunning, 'completed save queue'); await settle(el);
   expect(el.isEditing).toBe(false);

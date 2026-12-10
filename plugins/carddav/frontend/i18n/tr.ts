@@ -53,6 +53,7 @@ export default {
     favorites: 'Sık Kullanılanlar',
     addContact: 'Kişi Ekle',
     newContact: 'Yeni Kişi',
+    nothingToSave: 'Bu kişiyi kaydetmek için bir ad veya başka bir bilgi girin.',
     createCategory: 'Kategori Oluştur',
     categoryName: 'Kategori Adı',
     renameCategory: 'Kategoriyi Yeniden Adlandır',

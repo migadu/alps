@@ -45,6 +45,7 @@ export default {
     favorites: '즐겨찾기',
     addContact: '연락처 추가',
     newContact: '새 연락처',
+    nothingToSave: '이 연락처를 저장하려면 이름이나 다른 정보를 입력하세요.',
     createCategory: '카테고리 만들기',
     categoryName: '카테고리 이름',
     renameCategory: '카테고리 이름 변경',

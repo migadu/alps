@@ -53,6 +53,7 @@ export default {
     favorites: 'Favoritter',
     addContact: 'Tilføj kontakt',
     newContact: 'Ny kontakt',
+    nothingToSave: 'Indtast et navn eller en anden oplysning for at gemme kontakten.',
     createCategory: 'Opret kategori',
     categoryName: 'Kategorinavn',
     renameCategory: 'Omdøb kategori',

@@ -69,6 +69,7 @@ export default {
     favorites: 'Избранное',
     addContact: 'Добавить контакт',
     newContact: 'Новый контакт',
+    nothingToSave: 'Введите имя или другие данные, чтобы сохранить этот контакт.',
     createCategory: 'Создать категорию',
     categoryName: 'Название категории',
     renameCategory: 'Переименовать категорию',
