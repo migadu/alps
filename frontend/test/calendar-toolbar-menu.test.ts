@@ -73,9 +73,13 @@ it('opens Go to date from the title, which stays the heading, and keeps the days
 
 it('shows the invitations waiting for an answer beside the title, and counts them in the menu too', async () => {
   const { el } = await calendarPage([pending('1'), pending('2')]);
-  const pill = shadow<HTMLButtonElement>(el, '.toolbar-left .invitations-pill');
-  expect(pill.getAttribute('aria-label')).toBe('invitations.inboxPending {"count":2}');
-  expect([pill.title, pill.querySelector('.invitation-count')!.textContent]).toEqual(['calendar.menuInvitations', '2']);
+  const pill = shadow<El>(el, '.toolbar-left alps-button.invitations-pill');
+  await pill.updateComplete;
+  // The shared button, named for the count, its text the number alone.
+  const button = shadow<HTMLButtonElement>(pill, 'button');
+  expect([button.getAttribute('aria-label'), button.title]).toEqual(['invitations.inboxPending {"count":2}', 'calendar.menuInvitations']);
+  expect(pill.querySelector('.invitation-count')!.textContent).toBe('2');
+  expect(pill.getAttribute('icon')).toBe('tray');
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
   expect(text(el, '.toolbar-menu [data-view="invitations"] .item-text')).toBe('calendar.menuInvitations');
   expect(text(el, '.toolbar-menu [data-view="invitations"] .item-count')).toBe('2');
@@ -108,9 +112,12 @@ it('lists the invitations waiting for an answer from the pill, each a link to wh
 it('keeps the pill while its list is open with none left, and gives the focus to the menu once it goes', async () => {
   const { el, inbox } = await calendarPage([pending('1')]);
   inbox.mockResolvedValue({ items: [] });
-  const pill = shadow<HTMLButtonElement>(el, '.invitations-pill');
+  const pill = shadow<El>(el, '.invitations-pill');
+  await pill.updateComplete;
   pill.focus();
+  expect(pill.shadowRoot!.activeElement).toBe(shadow(pill, 'button'));
   pill.click();
+  await waitFor(() => shadow(pill, 'button').getAttribute('aria-expanded') === 'true', 'the pill marked open');
   await waitFor(() => el.invitationCount === 0, 'none left, answered elsewhere');
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('.invitations-pill')).not.toBeNull();

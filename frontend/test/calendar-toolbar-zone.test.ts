@@ -142,7 +142,7 @@ async function chipZone(el: El) {
   const named = chip(el);
   if (!named) return undefined;
   await named.updateComplete;
-  return shadow(named, 'button.chip').textContent!.trim();
+  return shadow(named, 'alps-button.chip').textContent!.trim();
 }
 
 it('keeps the zone in the toolbar menu, and a chip beside the title naming a chosen one while it is in use', async () => {
@@ -165,10 +165,12 @@ it('keeps the zone in the toolbar menu, and a chip beside the title naming a cho
 
   const named = chip(el)!;
   await named.updateComplete;
-  const button = shadow<HTMLButtonElement>(named, 'button.chip');
+  // The shared button, with the clock, naming the zone.
+  const button = shadow<El>(named, 'alps-button.chip');
+  await button.updateComplete;
   expect(button.textContent!.trim()).toBe('Asia/Tokyo');
-  expect(button.title).toBe(`calendar.displayZoneIs ${JSON.stringify({ zone: 'Asia/Tokyo' })}`);
-  expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(button.getAttribute('icon')).toBe('clock');
+  expect(shadow<HTMLButtonElement>(button, 'button').title).toBe(`calendar.displayZoneIs ${JSON.stringify({ zone: 'Asia/Tokyo' })}`);
 });
 
 it('names the browser default while no zone is saved or chosen', async () => {
@@ -322,7 +324,7 @@ it('returns to the saved preference when the saved zone is chosen again, from th
   await waitFor(() => !!chip(el), 'the chip');
   const named = chip(el)!;
   await named.updateComplete;
-  shadow(named, 'button.chip').click();
+  shadow(named, 'alps-button.chip').click();
   await waitFor(() => shadowAll(named, '[role="option"]').length > 0, 'the chip\'s zones');
   shadowAll(named, '[role="option"]').find(option => option.querySelector('.name')!.textContent!.trim() === saved)!.click();
   await waitFor(() => el.displayZone.name === saved, `the calendar drawn in ${saved} again`);

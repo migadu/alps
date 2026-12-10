@@ -732,10 +732,11 @@ test("the invitation inbox counts requests, shows conflicts and files the answer
   await login(page);
   expect(inboxReads).toBe(0);
   await page.goto(`/#/calendar/month/${month}`);
-  const launcher = page.locator("calendar-page .invitations-pill");
+  // The pill is an alps-button; its name and state are on the button inside.
+  const launcher = page.locator("calendar-page .invitations-pill button");
   await expect(launcher).toHaveAccessibleName("1 pending invitation");
   await expect(launcher).toHaveAccessibleDescription("Invitations");
-  await expect(launcher.locator(".invitation-count")).toHaveText("1");
+  await expect(page.locator("calendar-page .invitations-pill .invitation-count")).toHaveText("1");
   expect(inboxReads).toBe(1);
   await page.locator('calendar-page alps-icon-btn[title="Add Calendar"]').click();
   const prompt = page.locator("calendar-page ui-prompt");

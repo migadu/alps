@@ -785,6 +785,13 @@ export class CalendarPage extends LitElement {
                 inline-size: 7rem;
             }
         }
+        /* The zone chip gives up its name before the title gives up any of its
+           own: the clock alone, the zone in its name and in the menu. */
+        @container calendar-main (max-width: 1240px) {
+            .zone-chip::part(chip-name) {
+                display: none;
+            }
+        }
         /* No room left for the title: it is still the heading screen readers
            find, and the name of Go to date, which a calendar icon stands for. */
         @container calendar-main (max-width: 480px) {
@@ -810,32 +817,17 @@ export class CalendarPage extends LitElement {
         }
 
         /* Invitations waiting for an answer, beside the title. */
+        /* A compact alps-button, the height of the toolbar's other controls. */
         .invitations-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
             flex: none;
-            block-size: 26px;
-            padding-inline: 8px;
-            box-sizing: border-box;
-            border: 1px solid transparent;
-            border-radius: 13px;
-            background: color-mix(in srgb, var(--btn-primary-bg, #2563eb) 12%, transparent);
-            color: var(--btn-primary-bg, #2563eb);
-            font-family: inherit;
-            font-size: 12px;
+            --btn-padding: 5px 10px;
+            --btn-gap: 6px;
+            --btn-font-size: 13px;
+        }
+
+        .invitation-count {
             font-weight: 600;
-            cursor: pointer;
-        }
-
-        .invitations-pill:hover {
-            background: color-mix(in srgb, var(--btn-primary-bg, #2563eb) 20%, transparent);
-        }
-
-        .invitations-pill svg {
-            width: 14px;
-            height: 14px;
-            fill: currentColor;
+            font-variant-numeric: tabular-nums;
         }
 
         /* The zones and the invitations open beside the menu, from its items. */
@@ -3303,12 +3295,10 @@ export class CalendarPage extends LitElement {
                                     style="--popup-width: min(20rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
                                     @popup-open=${this.openInvitations}
                                     @popup-close=${this.closeInvitations}>
-                                    <button type="button" slot="trigger" class="invitations-pill"
-                                        aria-label=${this.i18nStore?.t('invitations.inboxPending', { count: this.invitationCount ?? 0 }) ?? ''}
-                                        title=${this.i18nStore?.t('calendar.menuInvitations')}>
-                                        ${renderIcon('tray')}
-                                        <span class="invitation-count">${(this.invitationCount ?? 0).toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>
-                                    </button>
+                                    <alps-button slot="trigger" class="invitations-pill" icon="tray"
+                                        label=${this.i18nStore?.t('invitations.inboxPending', { count: this.invitationCount ?? 0 }) ?? ''}
+                                        title=${this.i18nStore?.t('calendar.menuInvitations') ?? ''}><span
+                                        class="invitation-count">${(this.invitationCount ?? 0).toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span></alps-button>
                                     ${this.invitationsOpen ? this.renderInvitationList() : ''}
                                 </alps-popup>
                             ` : ''}

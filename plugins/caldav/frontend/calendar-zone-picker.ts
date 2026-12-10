@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import '../../../frontend/src/components/alps-popup';
+import '../../../frontend/src/components/alps-button';
 import type { AlpsPopup } from '../../../frontend/src/components/alps-popup';
 import { isComposingKey } from '../../../frontend/src/utils/active-element';
 import { motionStyles } from '../../../frontend/src/utils/motion';
@@ -72,37 +73,16 @@ export class CalendarZonePicker extends LitElement {
             display: block;
         }
 
+        /* A compact alps-button, the height of the toolbar's other controls. */
         .chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
             max-inline-size: 12rem;
-            block-size: 26px;
-            padding-inline: 8px;
-            box-sizing: border-box;
-            border: 1px solid var(--border-color, #e5e7eb);
-            border-radius: 13px;
-            background: transparent;
-            color: var(--text-secondary, #4b5563);
-            font-family: inherit;
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
-        }
-
-        .chip:hover {
-            color: var(--text-primary, #111827);
-            background: var(--hover-color, #f3f4f6);
-        }
-
-        .chip svg {
-            flex: none;
-            inline-size: 14px;
-            block-size: 14px;
-            fill: currentColor;
+            --btn-padding: 5px 10px;
+            --btn-gap: 6px;
+            --btn-font-size: 13px;
         }
 
         .chip bdi {
+            display: block;
             overflow: hidden;
             white-space: nowrap;
             text-overflow: ellipsis;
@@ -345,8 +325,8 @@ export class CalendarZonePicker extends LitElement {
             <alps-popup align="start" position="bottom"
                 style="--popup-width: min(18rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
                 @popup-open=${this.handleOpen} @popup-close=${this.handleClose}>
-                <button type="button" slot="trigger" class="chip" title=${this.description}
-                    aria-haspopup="dialog">${renderIcon('clock')}<bdi>${name}</bdi></button>
+                <alps-button slot="trigger" class="chip" icon="clock" label=${this.description} title=${this.description}><bdi
+                    part="chip-name">${name}</bdi></alps-button>
                 ${this.open ? this.renderPicker() : nothing}
             </alps-popup>
         `;
