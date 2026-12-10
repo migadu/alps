@@ -2,7 +2,7 @@
  * The open contact card.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, mount, record, shadowAll, waitFor } from './helpers/dom';
+import { cleanup, mount, record, shadowAll } from './helpers/dom';
 import '../../plugins/carddav/frontend/contact-view';
 
 type View = HTMLElement & Record<string, any>;
@@ -151,7 +151,8 @@ describe('the birthday in the editor', () => {
       const note = shadowAll<HTMLTextAreaElement>(el, 'textarea')[0];
       note.value = 'Met at the conference';
       note.dispatchEvent(new Event('input'));
-      await waitFor(() => saves.length > 0, 'the autosave', 2000);
+      (el.shadowRoot!.querySelector('alps-button.save') as HTMLElement).click();
+      expect(saves).toHaveLength(1);
       expect(saves[0].detail.birthday, raw).toBe(raw);
       cleanup();
     }

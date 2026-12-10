@@ -44,6 +44,7 @@ export default {
     allContacts: '모든 연락처',
     favorites: '즐겨찾기',
     addContact: '연락처 추가',
+    newContact: '새 연락처',
     createCategory: '카테고리 만들기',
     categoryName: '카테고리 이름',
     renameCategory: '카테고리 이름 변경',
@@ -65,6 +66,10 @@ export default {
     editContact: '연락처 편집',
     save: '저장',
     cancel: '취소',
+    discardTitle: '변경 사항을 버릴까요?',
+    discardMessage: '이 연락처의 변경 사항이 저장되지 않았습니다.',
+    discard: '버리기',
+    keepEditing: '계속 편집',
     noContacts: '연락처가 없습니다',
     selectContact: '세부정보를 볼 연락처를 선택하세요',
     selectedContacts: {

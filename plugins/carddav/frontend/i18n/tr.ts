@@ -52,6 +52,7 @@ export default {
     allContacts: 'Tüm Kişiler',
     favorites: 'Sık Kullanılanlar',
     addContact: 'Kişi Ekle',
+    newContact: 'Yeni Kişi',
     createCategory: 'Kategori Oluştur',
     categoryName: 'Kategori Adı',
     renameCategory: 'Kategoriyi Yeniden Adlandır',
@@ -73,6 +74,10 @@ export default {
     editContact: 'Kişiyi Düzenle',
     save: 'Kaydet',
     cancel: 'İptal',
+    discardTitle: 'Değişiklikler atılsın mı?',
+    discardMessage: 'Bu kişideki değişiklikleriniz kaydedilmedi.',
+    discard: 'Değişiklikleri at',
+    keepEditing: 'Düzenlemeye devam et',
     noContacts: 'Kişi bulunamadı',
     selectContact: 'Ayrıntıları görmek için bir kişi seçin',
     selectedContacts: {

@@ -34,11 +34,17 @@ async function type(el: El, value: string) {
   const input = host.shadowRoot!.querySelector('input')!;
   input.value = value; input.dispatchEvent(new Event('input', { bubbles: true, composed: true })); await settle(el);
 }
+/** Save, at the editor's foot. */
+async function save(el: El) {
+  const view = el.shadowRoot!.querySelector('alps-contact-view') as El;
+  await view.updateComplete;
+  (view.shadowRoot!.querySelector('alps-button.save') as HTMLElement).click(); await settle(el);
+}
 it('a delayed create updates its own row without replacing the newly opened card', async () => {
   let finish!: (answer: any) => void;
   const create = vi.spyOn(contactsService, 'createContact').mockReturnValue(new Promise(resolve => { finish = resolve; }) as any);
   const el = await page();
-  el.handleCreateNew(); await settle(el); await type(el, 'Ada');
+  el.handleCreateNew(); await settle(el); await type(el, 'Ada'); await save(el);
   await waitFor(() => create.mock.calls.length === 1, 'create', 2000);
   await el.selectContact(bob, false); await settle(el);
   expect(el.selectedContact).toMatchObject(bob);
@@ -84,7 +90,7 @@ it.each(['disconnect', 'account change'])('does not send queued writes or paint 
   expect(el.contacts.some((c: any) => c.path === '/book/ada.vcf')).toBe(false);
 });
 
-it('sends a previous editor\'s pending debounce to its own card', async () => {
+it('writes nothing for a form left without Save', async () => {
   const edit = vi.spyOn(contactsService, 'updateContact').mockResolvedValue({ ok: 'true', path: bob.path, etag: 'b2' });
   const create = vi.spyOn(contactsService, 'createContact').mockResolvedValue({ ok: 'true', path: '/book/ada.vcf', etag: 'a1' });
   const el = await page();
@@ -92,12 +98,12 @@ it('sends a previous editor\'s pending debounce to its own card', async () => {
   await el.selectContact(bob, false); await settle(el);
   await new Promise(resolve => setTimeout(resolve, 600));
   expect(edit).not.toHaveBeenCalled();
-  expect(create).toHaveBeenCalledTimes(1);
-  expect(create.mock.calls[0][0]).toMatchObject({ name: 'Ada', allow_duplicate: true });
+  expect(create).not.toHaveBeenCalled();
   expect(el.selectedContact).toMatchObject(bob);
+  expect(el.contacts.map((c: any) => c.path)).toEqual([bob.path]);
 });
 
-it.each(['context event', 'stored identity'])('does not send an old editor\'s pending debounce under another account (%s)', async mode => {
+it.each(['context event', 'stored identity'])('does not send an old editor\'s form under another account (%s)', async mode => {
   const create = vi.spyOn(contactsService, 'createContact').mockResolvedValue({ ok: 'true', path: '/book/ada.vcf', etag: 'a1' });
   const el = await page();
   let username = 'ada@example.test';
@@ -114,20 +120,19 @@ it.each(['context event', 'stored identity'])('does not send an old editor\'s pe
   expect(create).not.toHaveBeenCalled();
 });
 
-it('shows the successful stored-card save after the edit pen is closed', async () => {
+it('keeps the form until Save is answered, then shows the card as stored', async () => {
   let finish!: (answer: any) => void;
-  const edit = vi.spyOn(contactsService, 'updateContact')
-    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
-    .mockResolvedValue({ ok: 'true', path: bob.path, etag: 'b3' });
+  const edit = vi.spyOn(contactsService, 'updateContact').mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
   const el = await page();
   await el.selectContact(bob, false); await el.handleEdit(); await settle(el);
   await type(el, 'Robert');
-  await waitFor(() => edit.mock.calls.length === 1, 'first stored-card save', 2000);
+  await save(el);
+  await waitFor(() => edit.mock.calls.length === 1, 'the save', 2000);
   const view = el.shadowRoot!.querySelector('alps-contact-view') as El;
-  const done = Array.from(view.shadowRoot!.querySelectorAll('alps-icon-btn')).find((button) => (button as El).title === 'contacts.cancel') as El;
-  done.click(); await settle(el);
-  expect(el.isEditing).toBe(false);
+  expect(el.isEditing).toBe(true);
+  expect((view.shadowRoot!.querySelector('alps-button.save') as El).spinning).toBe(true);
   finish({ ok: 'true', path: bob.path, etag: 'b2' });
   await waitFor(() => !el.saveRunning, 'completed save queue'); await settle(el);
-  expect(el.selectedContact).toMatchObject({ path: bob.path, name: 'Robert', etag: 'b3' });
+  expect(el.isEditing).toBe(false);
+  expect(el.selectedContact).toMatchObject({ path: bob.path, name: 'Robert', etag: 'b2' });
 });

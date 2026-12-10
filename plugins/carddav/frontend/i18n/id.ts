@@ -44,6 +44,7 @@ export default {
     allContacts: 'Semua Kontak',
     favorites: 'Favorit',
     addContact: 'Tambah Kontak',
+    newContact: 'Kontak Baru',
     createCategory: 'Buat Kategori',
     categoryName: 'Nama Kategori',
     renameCategory: 'Ubah Nama Kategori',
@@ -65,6 +66,10 @@ export default {
     editContact: 'Edit Kontak',
     save: 'Simpan',
     cancel: 'Batal',
+    discardTitle: 'Buang perubahan?',
+    discardMessage: 'Perubahan Anda pada kontak ini belum disimpan.',
+    discard: 'Buang',
+    keepEditing: 'Lanjutkan mengedit',
     noContacts: 'Tidak ada kontak ditemukan',
     selectContact: 'Pilih kontak untuk melihat detail',
     selectedContacts: {

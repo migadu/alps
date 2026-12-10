@@ -44,6 +44,7 @@ export default {
     allContacts: 'すべての連絡先',
     favorites: 'お気に入り',
     addContact: '連絡先を追加',
+    newContact: '新しい連絡先',
     createCategory: 'カテゴリーを作成',
     categoryName: 'カテゴリー名',
     renameCategory: 'カテゴリー名を変更',
@@ -65,6 +66,10 @@ export default {
     editContact: '連絡先を編集',
     save: '保存',
     cancel: 'キャンセル',
+    discardTitle: '変更を破棄しますか？',
+    discardMessage: 'この連絡先への変更は保存されていません。',
+    discard: '破棄',
+    keepEditing: '編集を続ける',
     noContacts: '連絡先が見つかりません',
     selectContact: '連絡先を選ぶと詳細が表示されます',
     selectedContacts: {

@@ -9,7 +9,7 @@
  * each, and the save sends them with what the page last held of them.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, mount, record, shadowAll, waitFor } from './helpers/dom';
+import { cleanup, mount, record, shadowAll } from './helpers/dom';
 import '../../plugins/carddav/frontend/contact-view';
 import '../../plugins/carddav/frontend/contacts-page';
 import { contactsService } from '../../plugins/carddav/frontend/contacts-service';
@@ -58,6 +58,11 @@ function addressFields(el: El): El[] {
   return shadowAll<El>(el, 'alps-input').filter(f => labels.includes(f.label));
 }
 
+/** Save, at the editor's foot. */
+function save(el: El): void {
+  (el.shadowRoot!.querySelector('alps-button.save') as HTMLElement).click();
+}
+
 async function type(el: El, label: string, value: string): Promise<void> {
   const host = addressFields(el).find(f => f.label === label)!;
   await host.updateComplete;
@@ -90,7 +95,8 @@ describe('the address in the editor', () => {
     const saves = record<CustomEvent>(el, 'save');
     await type(el, LABELS.region, '');
     await type(el, LABELS.locality, 'Evanston');
-    await waitFor(() => saves.length > 0, 'the autosave', 2000);
+    save(el);
+    expect(saves).toHaveLength(1);
     expect(saves[0].detail.address_parts).toEqual({ ...parts, region: '', locality: 'Evanston' });
     // The open card is not edited in place.
     expect(el.contact.address_parts).toEqual(parts);
@@ -100,7 +106,8 @@ describe('the address in the editor', () => {
     const el = await card({}, true);
     const saves = record<CustomEvent>(el, 'save');
     await type(el, LABELS.street, '1 Main St');
-    await waitFor(() => saves.length > 0, 'the autosave', 2000);
+    save(el);
+    expect(saves).toHaveLength(1);
     expect(saves[0].detail.address_parts).toEqual({ street: '1 Main St' });
   });
 });

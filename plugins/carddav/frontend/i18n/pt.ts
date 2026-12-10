@@ -52,6 +52,7 @@ export default {
     allContacts: 'Todos os contactos',
     favorites: 'Favoritos',
     addContact: 'Adicionar contacto',
+    newContact: 'Novo contacto',
     createCategory: 'Criar categoria',
     categoryName: 'Nome da categoria',
     renameCategory: 'Mudar o nome da categoria',
@@ -73,6 +74,10 @@ export default {
     editContact: 'Editar contacto',
     save: 'Guardar',
     cancel: 'Cancelar',
+    discardTitle: 'Descartar alterações?',
+    discardMessage: 'As suas alterações a este contacto não foram guardadas.',
+    discard: 'Descartar',
+    keepEditing: 'Continuar a editar',
     noContacts: 'Nenhum contacto encontrado',
     selectContact: 'Selecione um contacto para ver os detalhes',
     selectedContacts: {

@@ -84,6 +84,7 @@ export default {
     allContacts: 'كل جهات الاتصال',
     favorites: 'المفضلة',
     addContact: 'إضافة جهة اتصال',
+    newContact: 'جهة اتصال جديدة',
     createCategory: 'إنشاء فئة',
     categoryName: 'اسم الفئة',
     renameCategory: 'إعادة تسمية الفئة',
@@ -105,6 +106,10 @@ export default {
     editContact: 'تعديل جهة الاتصال',
     save: 'حفظ',
     cancel: 'إلغاء',
+    discardTitle: 'تجاهل التغييرات؟',
+    discardMessage: 'لم تُحفظ تغييراتك على جهة الاتصال هذه.',
+    discard: 'تجاهل',
+    keepEditing: 'متابعة التعديل',
     noContacts: 'لم يُعثَر على جهات اتصال',
     selectContact: 'اختر جهة اتصال لعرض تفاصيلها',
     selectedContacts: {

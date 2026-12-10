@@ -44,6 +44,7 @@ export default {
     allContacts: '所有聯絡人',
     favorites: '收藏',
     addContact: '新增聯絡人',
+    newContact: '新聯絡人',
     createCategory: '建立類別',
     categoryName: '類別名稱',
     renameCategory: '重新命名類別',
@@ -65,6 +66,10 @@ export default {
     editContact: '編輯聯絡人',
     save: '儲存',
     cancel: '取消',
+    discardTitle: '捨棄變更？',
+    discardMessage: '對此聯絡人的變更尚未儲存。',
+    discard: '捨棄',
+    keepEditing: '繼續編輯',
     noContacts: '未找到聯絡人',
     selectContact: '選擇聯絡人以查看詳情',
     selectedContacts: {

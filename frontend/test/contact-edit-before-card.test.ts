@@ -71,7 +71,7 @@ async function pressEdit(el: El): Promise<void> {
   await settle(el);
 }
 
-/** Types a nickname and waits for the autosave. */
+/** Types a nickname, presses Save and waits for the save. */
 async function typeNickname(el: El, saved: ReturnType<typeof vi.spyOn>): Promise<any> {
   await view(el).updateComplete;
   const nickname = Array.from(view(el).shadowRoot!.querySelectorAll('alps-input')).find((f) => (f as El).placeholder === 'contacts.nickname') as El;
@@ -79,7 +79,9 @@ async function typeNickname(el: El, saved: ReturnType<typeof vi.spyOn>): Promise
   const input = nickname.shadowRoot!.querySelector('input')!;
   input.value = 'Amazing Grace';
   input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-  await waitFor(() => saved.mock.calls.length > 0, 'the autosave', 2000);
+  await view(el).updateComplete;
+  (view(el).shadowRoot!.querySelector('alps-button.save') as HTMLElement).click();
+  await waitFor(() => saved.mock.calls.length > 0, 'the save', 2000);
   return saved.mock.calls[0][1];
 }
 

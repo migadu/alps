@@ -302,6 +302,10 @@ An IP address is refused. The list is built in and cannot be configured. The Cal
 
 Day and Week open near the current time when they include today. Refreshing the same dates keeps the current scroll position.
 
+### Editing Contacts
+
+A contact opens to be read beside the list. The pen in its toolbar opens the editor, and Save or Cancel at its foot ends the edit. Nothing is written until Save, and after a save the card is shown as stored. **Add Contact** opens an empty editor filed under the open category; the list shows the contact once it is saved. The contact stays beside the list until another is opened, as a message does beside its folder, so the card has no close button. In the editor, Cancel returns to the contact as stored, or to the list for a new contact. `Escape` does what Cancel does in the editor, and returns to the list outside it. Cancel, `Escape`, the phone's back arrow, opening another contact or category, **Add Contact**, and Back or Forward to another address each ask before they discard unsaved changes. While the editor is open, its heading takes the place of the delete, category and star buttons; the star in the list still works. A save refused because the card changed or was deleted elsewhere keeps the form as typed, and Save gives the reason again until the edit is cancelled.
+
 ### Address Suggestions and Saved Recipients
 With carddav on and a CardDAV server for the account, every To, Cc and Bcc recipient of a sent message is saved to the user's first address book. A recipient whose address is already in it (matched ignoring case) is left alone.
 
