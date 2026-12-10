@@ -75,15 +75,17 @@ test('Web Push opts in and refreshes Calendar only for registered topics in this
   const more = calendar.locator('.toolbar-menu-btn');
   await expect(more).toHaveAccessibleName('More options');
   await more.click();
-  const live = calendar.getByRole('switch', { name: 'Live updates', exact: true });
-  await expect(live).not.toBeChecked();
+  const live = calendar.getByRole('button', { name: 'Live updates', exact: true });
+  await expect(live).toHaveAttribute('aria-pressed', 'false');
+  await expect(live).toContainText('Off');
   const monthView = page.locator('calendar-month-view');
   await expect(monthView.locator('.event-chip', { hasText: series })).toHaveCount(3);
   expect(registrations).toBe(0);
   await live.click();
   await expect.poll(() => registrations).toBe(1);
-  // The switch takes effect at once, and the menu stays open on it.
-  await expect(live).toBeChecked();
+  // It takes effect at once, and the menu stays open on it.
+  await expect(live).toHaveAttribute('aria-pressed', 'true');
+  await expect(live).toContainText('On');
   await expect(live).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(live).toBeHidden();

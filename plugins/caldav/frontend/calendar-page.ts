@@ -2,7 +2,7 @@ import { canDragEvent, movedEventTimes, stopEventDrag, type CalendarMove, type R
 import { CalendarPushController } from './calendar-push';
 import { changedPushEvents, pushEventKey } from './calendar-push-highlight';
 import { isCalDAVNotConfigured } from './dav-state';
-import { invitationService, pendingInvitationCount } from './invitation-service';
+import { invitationService, pendingInvitationCount, type InvitationInboxItem } from './invitation-service';
 import '../../../frontend/src/components/alps-banner';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
@@ -31,7 +31,6 @@ import './calendar-event-editor';
 import type { CalendarEventEditor } from './calendar-event-editor';
 import './event-panel';
 import type { EditScope, EventPanel } from './event-panel';
-import { CalendarInvitationsPage } from './calendar-invitations-page';
 import './calendar-share-dialog';
 import './calendar-storage-dialog';
 import { renderImportCounts, renderImportProgress } from './calendar-import-modal';
@@ -62,7 +61,7 @@ import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/
 import { motionStyles } from '../../../frontend/src/utils/motion';
 import { browserCalendarZone, calendarZoneContext, loadCalendarZone, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
-import { isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
+import { isolatedCaption, isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
 import { focusIsLost, hasFocusWithin } from '../../../frontend/src/utils/active-element';
 
 type EditableCalendarProperty = 'description' | 'color';
@@ -277,6 +276,10 @@ export class CalendarPage extends LitElement {
     private displayZoneLoad = 0;
     private initialBrowserDate = false;
     @state() private invitationCount?: number;
+    /** The invitations waiting for an answer, as last read. */
+    @state() private pendingInvitations: InvitationInboxItem[] = [];
+    /** A list of them is open, and they are being read again. */
+    @state() private invitationsUpdating = false;
     private invitationCountSeq = 0;
     @state() private pushUpdatedEvents = new Set<string>();
     private pushHighlightTimer?: ReturnType<typeof setTimeout>;
@@ -862,39 +865,42 @@ export class CalendarPage extends LitElement {
             color: var(--btn-primary-bg, #2563eb);
         }
 
-        /* Live updates, on or off, take effect at once: a switch. */
-        .toolbar-menu .item-switch {
-            position: relative;
-            inline-size: 28px;
-            block-size: 16px;
-            border-radius: 8px;
-            background: var(--border-color, #d1d5db);
-            transition: background-color 0.15s ease;
-        }
-
-        .toolbar-menu .item-switch::after {
-            content: '';
-            position: absolute;
-            inset-block-start: 2px;
-            inset-inline-start: 2px;
-            inline-size: 12px;
-            block-size: 12px;
-            border-radius: 50%;
-            background: var(--bg-primary, #ffffff);
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-            transition: inset-inline-start 0.15s ease;
-        }
-
-        .toolbar-menu [aria-checked="true"] .item-switch {
-            background: var(--btn-primary-bg, #2563eb);
-        }
-
-        .toolbar-menu [aria-checked="true"] .item-switch::after {
-            inset-inline-start: 14px;
-        }
-
         .toolbar-menu [aria-disabled="true"] {
             cursor: progress;
+        }
+
+        /* The invitations waiting for an answer, as links in a menu. */
+        .invitation-list .menu-status {
+            margin: 0;
+            padding: 8px 16px;
+            font-size: 13px;
+            color: var(--text-muted, #6b7280);
+        }
+
+        .invitation-list .menu-status[hidden] {
+            display: none;
+        }
+
+        .invitation-list .invitation-item {
+            text-decoration: none;
+        }
+
+        .invitation-list .invitation-item .item-text {
+            display: flex;
+            flex-direction: column;
+            min-inline-size: 0;
+        }
+
+        .invitation-list .invitation-title,
+        .invitation-list .invitation-meta {
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        .invitation-list .invitation-meta {
+            font-size: 12px;
+            color: var(--text-muted, #6b7280);
         }
 
         .jump-date-form {
@@ -1181,6 +1187,7 @@ export class CalendarPage extends LitElement {
         this.fetchSeq++;
         this.invitationCountSeq++;
         this.invitationCount = undefined;
+        this.pendingInvitations = [];
         this.loadedEventWindow = undefined;
         this.clearPushHighlights();
     }
@@ -1193,10 +1200,49 @@ export class CalendarPage extends LitElement {
             const inbox = await invitationService.fetchInbox({ useRecent });
             if (seq === this.invitationCountSeq && account === activeUsername()) {
                 this.invitationCount = pendingInvitationCount(inbox.items);
+                this.pendingInvitations = inbox.items.filter(item => item.canRespond);
             }
         } catch {
-            if (seq === this.invitationCountSeq) this.invitationCount = undefined;
+            if (seq === this.invitationCountSeq) {
+                this.invitationCount = undefined;
+                this.pendingInvitations = [];
+            }
         }
+    }
+
+    /** A list of the invitations opened: they are read again, and it says so meanwhile. */
+    private async updateInvitations() {
+        this.invitationsUpdating = true;
+        try {
+            await this.refreshInvitationCount(false);
+        } finally {
+            this.invitationsUpdating = false;
+        }
+    }
+
+    /**
+     * The invitations waiting for an answer, each a link to where it is
+     * answered: its message, or the invitation inbox for one the calendar
+     * server holds. Those already read stay while they are read again.
+     */
+    private renderInvitationList() {
+        const t = (key: string, params?: Record<string, unknown>) => this.i18nStore?.t(key, params) ?? '';
+        const status = this.invitationsUpdating ? t('calendar.menuUpdating')
+            : this.invitationCount === undefined ? t('invitations.inboxFailed')
+            : this.pendingInvitations.length ? '' : t('invitations.inboxEmpty');
+        return html`
+            <p class="menu-status" role="status" ?hidden=${!status}>${status}</p>
+            ${this.pendingInvitations.map(item => {
+                const kind = item.state === 'update' ? 'updated' : 'invitation';
+                const href = item.messageUid ? `#/mailbox/INBOX?${new URLSearchParams({ uid: item.messageUid })}` : '#/calendar/invitations';
+                return html`<a class="dropdown-item invitation-item" href=${href}>
+                    <span class="item-text">
+                        <bdi class="invitation-title">${item.summary || t('calendar.noTitle')}</bdi>
+                        <span class="invitation-meta">${t(`invitations.kinds.${kind}`)}${item.person ? html` · ${isolatedCaption(item.person.name, item.person.email)}` : ''}</span>
+                    </span>
+                </a>`;
+            })}
+        `;
     }
 
     /** Says a write failed. Deleting a calendar, deleting an event and saving a
@@ -2156,8 +2202,7 @@ export class CalendarPage extends LitElement {
         const zoneName = zone ? choices.find(choice => choice.value === zone)?.label ?? zone : t('calendar.menuBrowserZone');
         const open = this.toolbarSubmenu;
         return html`
-            <alps-popup class="toolbar-menu" align="end" position="bottom"
-                @invitations-updated=${() => void this.refreshInvitationCount(false)}>
+            <alps-popup class="toolbar-menu" align="end" position="bottom">
                 <alps-icon-btn slot="trigger" class="toolbar-menu-btn" icon="dotsThreeVertical" title=${t('general.moreOptions')}></alps-icon-btn>
                 <alps-popup class="toolbar-submenu" data-submenu="zone" data-rem="18"
                     style="--popup-width: min(18rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
@@ -2174,15 +2219,15 @@ export class CalendarPage extends LitElement {
                     ` : ''}
                 </alps-popup>
                 ${this.push.renderMenuItem()}
-                <alps-popup class="toolbar-submenu" data-submenu="invitations" data-rem="30"
-                    style="--popup-width: min(30rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
+                <alps-popup class="toolbar-submenu invitation-list" data-submenu="invitations" data-rem="20"
+                    style="--popup-width: min(20rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
                     @popup-close=${this.closeToolbarSubmenu}>
-                    <button type="button" slot="trigger" class="dropdown-item" data-view="invitations" aria-haspopup="dialog"
+                    <button type="button" slot="trigger" class="dropdown-item" data-view="invitations"
                         @click=${this.openToolbarSubmenu}>
                         ${renderIcon('tray')}<span class="item-text">${t('calendar.menuInvitations')}</span>
                         ${this.invitationCount ? html`<span class="item-end item-count">${this.invitationCount.toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>` : ''}
                     </button>
-                    ${open === 'invitations' ? html`<calendar-invitations-page compact></calendar-invitations-page>` : ''}
+                    ${open === 'invitations' ? this.renderInvitationList() : ''}
                 </alps-popup>
             </alps-popup>
         `;
@@ -2208,15 +2253,15 @@ export class CalendarPage extends LitElement {
         submenu.position = beside ? 'inline-start' : 'bottom';
         submenu.align = beside ? 'top' : 'end';
         this.toolbarSubmenu = which;
+        if (which === 'invitations') void this.updateInvitations();
         await this.updateComplete;
-        const content = submenu.querySelector<LitElement>('calendar-zone-picker, calendar-invitations-page');
-        await content?.updateComplete;
+        const picker = submenu.querySelector<LitElement>('calendar-zone-picker');
+        await picker?.updateComplete;
         // Where Escape gives the focus back to, a click in Safari not having put it there.
         item.focus();
         submenu.open();
         await submenu.updateComplete;
-        if (which === 'invitations') (content as CalendarInvitationsPage | null)?.refresh();
-        else content?.focus();
+        picker?.focus();
     };
 
     /** The zones or the invitations closed, not a popup inside them. */
@@ -2236,7 +2281,7 @@ export class CalendarPage extends LitElement {
     private openInvitations = (event: Event) => {
         if (event.composedPath()[0] !== event.currentTarget) return;
         this.invitationsOpen = true;
-        this.renderRoot.querySelector<CalendarInvitationsPage>('.invitations-popup calendar-invitations-page')?.refresh();
+        void this.updateInvitations();
     };
 
     /** The pill stays while its invitations are open, the last one answered too. */
@@ -3254,19 +3299,17 @@ export class CalendarPage extends LitElement {
                                 </alps-popup>
                             </h2>
                             ${this.invitationCount || this.invitationsOpen ? html`
-                                <alps-popup class="invitations-popup" align="start" position="bottom"
-                                    style="--popup-width: min(30rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
-                                    @invitations-updated=${() => void this.refreshInvitationCount(false)}
+                                <alps-popup class="invitations-popup invitation-list" align="start" position="bottom"
+                                    style="--popup-width: min(20rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
                                     @popup-open=${this.openInvitations}
                                     @popup-close=${this.closeInvitations}>
                                     <button type="button" slot="trigger" class="invitations-pill"
                                         aria-label=${this.i18nStore?.t('invitations.inboxPending', { count: this.invitationCount ?? 0 }) ?? ''}
-                                        title=${this.i18nStore?.t('invitations.inboxTitle')}
-                                        aria-haspopup="dialog">
+                                        title=${this.i18nStore?.t('calendar.menuInvitations')}>
                                         ${renderIcon('tray')}
                                         <span class="invitation-count">${(this.invitationCount ?? 0).toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>
                                     </button>
-                                    <calendar-invitations-page compact></calendar-invitations-page>
+                                    ${this.invitationsOpen ? this.renderInvitationList() : ''}
                                 </alps-popup>
                             ` : ''}
                             ${this.toolbarDisplayZoneOverride === undefined ? '' : html`

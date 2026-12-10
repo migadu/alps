@@ -19,7 +19,11 @@ const i18nStore = {
   getIntlLanguage: () => 'en',
 };
 
-const pending = (uid: string) => ({ mailbox: 'INBOX', uid, canRespond: true }) as unknown as InvitationInboxItem;
+const pending = (uid: string, more: Partial<InvitationInboxItem> = {}) => ({
+  summary: `Meeting ${uid}`, kind: 'event', method: 'request', state: 'new', source: 'email', messageUid: uid,
+  person: { name: 'Ada', email: 'ada@example.org' }, canRespond: true, ...more,
+}) as InvitationInboxItem;
+const answered = (uid: string) => pending(uid, { canRespond: false, method: 'reply' });
 
 afterEach(() => {
   cleanup();
@@ -44,7 +48,7 @@ async function calendarPage(invitations: InvitationInboxItem[] = []) {
 }
 
 const menu = (el: El) => shadow<El>(el, '.toolbar-menu');
-const menuItems = (el: El) => shadowAll(el, '.toolbar-menu > .dropdown-item, .toolbar-menu > .toolbar-submenu > .dropdown-item')
+const menuItems = (el: El) => shadowAll(el, '.toolbar-menu > .dropdown-item, .toolbar-menu > .toolbar-submenu > .dropdown-item[slot="trigger"]')
   .map(item => item.getAttribute('data-view') ?? item.className);
 const invitationsSubmenu = (el: El) => shadow<El>(el, '.toolbar-menu .toolbar-submenu[data-submenu="invitations"]');
 
@@ -71,24 +75,46 @@ it('shows the invitations waiting for an answer beside the title, and counts the
   const { el } = await calendarPage([pending('1'), pending('2')]);
   const pill = shadow<HTMLButtonElement>(el, '.toolbar-left .invitations-pill');
   expect(pill.getAttribute('aria-label')).toBe('invitations.inboxPending {"count":2}');
-  expect([pill.title, pill.querySelector('.invitation-count')!.textContent]).toEqual(['invitations.inboxTitle', '2']);
+  expect([pill.title, pill.querySelector('.invitation-count')!.textContent]).toEqual(['calendar.menuInvitations', '2']);
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
   expect(text(el, '.toolbar-menu [data-view="invitations"] .item-text')).toBe('calendar.menuInvitations');
   expect(text(el, '.toolbar-menu [data-view="invitations"] .item-count')).toBe('2');
 });
 
-it('keeps the pill while its invitations are open, the last one answered, and gives the focus to the menu once it goes', async () => {
+it('lists the invitations waiting for an answer from the pill, each a link to where it is answered', async () => {
+  const { el, inbox } = await calendarPage([pending('1'), answered('2'), pending('3', { source: 'server', messageUid: undefined, state: 'update' })]);
+  let read!: (view: { items: InvitationInboxItem[] }) => void;
+  inbox.mockImplementation(() => new Promise(resolve => { read = resolve; }));
+  shadow(el, '.invitations-pill').click();
+  await waitFor(() => shadow<El>(el, '.invitations-popup').openState, 'the invitations open');
+  await el.updateComplete;
+  // Read again: those already read stay, and it says it is updating.
+  expect(text(el, '.invitations-popup .menu-status')).toBe('calendar.menuUpdating');
+  expect(shadowAll(el, '.invitations-popup .invitation-item')).toHaveLength(2);
+
+  read({ items: [pending('1'), answered('2'), pending('3', { source: 'server', messageUid: undefined, state: 'update' })] });
+  await waitFor(() => shadow(el, '.invitations-popup .menu-status').hidden === true, 'read');
+  const links = shadowAll<HTMLAnchorElement>(el, '.invitations-popup a.invitation-item.dropdown-item');
+  expect(links.map(link => [link.querySelector('.invitation-title')!.textContent, link.getAttribute('href')])).toEqual([
+    ['Meeting 1', '#/mailbox/INBOX?uid=1'],
+    ['Meeting 3', '#/calendar/invitations'],
+  ]);
+  expect(links.map(link => link.querySelector('.invitation-meta')!.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+    expect.stringMatching(/^invitations\.kinds\.invitation · .*Ada/),
+    expect.stringMatching(/^invitations\.kinds\.updated · .*Ada/),
+  ]);
+});
+
+it('keeps the pill while its list is open with none left, and gives the focus to the menu once it goes', async () => {
   const { el, inbox } = await calendarPage([pending('1')]);
+  inbox.mockResolvedValue({ items: [] });
   const pill = shadow<HTMLButtonElement>(el, '.invitations-pill');
   pill.focus();
   pill.click();
-  await waitFor(() => shadow<El>(el, '.invitations-popup').openState, 'the invitations open');
-
-  inbox.mockResolvedValue({ items: [] });
-  shadow(el, '.invitations-popup calendar-invitations-page').dispatchEvent(new CustomEvent('invitations-updated', { bubbles: true, composed: true }));
-  await waitFor(() => el.invitationCount === 0, 'none left');
+  await waitFor(() => el.invitationCount === 0, 'none left, answered elsewhere');
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('.invitations-pill')).not.toBeNull();
+  expect(text(el, '.invitations-popup .menu-status')).toBe('invitations.inboxEmpty');
 
   shadow<El>(el, '.invitations-popup').close();
   await waitFor(() => !el.shadowRoot!.querySelector('.invitations-pill'), 'the pill gone');
@@ -96,21 +122,31 @@ it('keeps the pill while its invitations are open, the last one answered, and gi
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
 });
 
+it('says when the invitations cannot be read', async () => {
+  const { el, inbox } = await calendarPage([pending('1')]);
+  inbox.mockRejectedValue(new Error('offline'));
+  shadow(el, '.invitations-pill').click();
+  await waitFor(() => el.invitationCount === undefined, 'the read failed');
+  await el.updateComplete;
+  expect(text(el, '.invitations-popup .menu-status')).toBe('invitations.inboxFailed');
+  expect(shadowAll(el, '.invitations-popup .invitation-item')).toHaveLength(0);
+});
+
 it('opens the invitations beside the menu, which stays open under them', async () => {
-  const { el } = await calendarPage();
-  expect(el.shadowRoot!.querySelector('.invitations-pill')).toBeNull();
+  const { el, inbox } = await calendarPage([pending('1')]);
   await openMenu(el);
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
   expect(text(el, '.toolbar-menu [data-view="zone"] .item-text')).toBe('calendar.menuTimeZone');
-  expect(text(el, '.toolbar-menu [data-view="invitations"]')).toBe('calendar.menuInvitations');
-  expect(el.shadowRoot!.querySelector('.toolbar-menu calendar-invitations-page')).toBeNull();
+  expect(text(el, '.toolbar-menu [data-view="invitations"] .item-text')).toBe('calendar.menuInvitations');
+  expect(el.shadowRoot!.querySelector('.toolbar-menu .invitation-item')).toBeNull();
 
-  const refresh = vi.spyOn(customElements.get('calendar-invitations-page')!.prototype, 'refresh');
+  const reads = inbox.mock.calls.length;
   const item = shadow<HTMLButtonElement>(el, '.toolbar-menu [data-view="invitations"]');
-  item.focus();
   item.click();
   await waitFor(() => invitationsSubmenu(el).openState, 'the invitations open');
-  await waitFor(() => refresh.mock.calls.length > 0, 'the invitations read');
+  expect(inbox.mock.calls.length).toBe(reads + 1);
+  await waitFor(() => shadow(el, '.toolbar-menu .menu-status').hidden === true, 'read');
+  expect(shadowAll(el, '.toolbar-menu .invitation-item').map(link => link.getAttribute('href'))).toEqual(['#/mailbox/INBOX?uid=1']);
   expect(item.getAttribute('aria-expanded')).toBe('true');
   expect(menu(el).openState).toBe(true);
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
@@ -118,10 +154,10 @@ it('opens the invitations beside the menu, which stays open under them', async (
   expect([invitationsSubmenu(el).position, invitationsSubmenu(el).align]).toEqual(['bottom', 'end']);
 
   // Escape closes the invitations alone, and the focus goes back to their item.
-  shadow(el, '.toolbar-menu calendar-invitations-page').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+  shadow(el, '.toolbar-menu .invitation-item').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
   await waitFor(() => !invitationsSubmenu(el).openState, 'the invitations closed');
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector('.toolbar-menu calendar-invitations-page')).toBeNull();
+  expect(el.shadowRoot!.querySelector('.toolbar-menu .invitation-item')).toBeNull();
   expect(menu(el).openState).toBe(true);
   await waitFor(() => el.shadowRoot!.activeElement === item, 'the focus on Invitations');
 
