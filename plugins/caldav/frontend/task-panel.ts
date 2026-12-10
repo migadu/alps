@@ -23,6 +23,7 @@ import { statusKey } from './invitation-service';
 import { isolatedCaption, isolatedSentence } from '../../../frontend/src/utils/bidi';
 import type { TaskData, TaskInput, TaskList, TaskStatus } from './tasks-service';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { UnsavedEditHold } from '../../../frontend/src/utils/kept-edits';
 
 const PRESETS = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const;
 
@@ -88,6 +89,9 @@ export class TaskPanel extends LitElement {
     @state() askNotify = false;
     /** Asking whether to discard unsaved changes; see confirmLeave. */
     @state() askDiscard = false;
+    /** An unsaved edit holds automatic reloads back, and the browser asks
+     * before the tab goes. */
+    readonly unsavedEdit = new UnsavedEditHold(this, () => this.dirty);
     private answerDiscard?: (discard: boolean) => void;
     /** The form as it opened, to tell whether anything was changed. */
     private opened = '';
