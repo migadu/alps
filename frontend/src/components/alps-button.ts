@@ -22,6 +22,15 @@ export class AlpsButton extends LitElement {
   @property({ type: String }) type: ButtonType = 'button';
   @property({ type: String }) title = '';
   @property({ type: Boolean, attribute: 'full-width', reflect: true }) fullWidth = false;
+  /** The button's name where its text alone does not say it, as a count does. */
+  @property({ type: String }) label = '';
+  /** Whether the menu it opens is open, set by the alps-popup it is the trigger of. */
+  @property({ attribute: false }) expanded?: boolean;
+
+  /** Focuses the button inside, which is what takes the keys. */
+  override focus(options?: FocusOptions): void {
+    this.renderRoot.querySelector('button')?.focus(options);
+  }
 
   constructor() {
     super();
@@ -208,6 +217,8 @@ export class AlpsButton extends LitElement {
         title=${this.title}
         ?disabled=${this.disabled || this.spinning}
         aria-disabled=${this.busy ? 'true' : nothing}
+        aria-label=${this.label || nothing}
+        aria-expanded=${this.expanded === undefined ? nothing : String(this.expanded)}
         part="button"
       >
         ${this.spinning || this.busy ? html`
