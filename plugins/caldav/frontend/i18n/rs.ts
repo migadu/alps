@@ -323,6 +323,7 @@ export default {
         untitled: '(Без наслова)',
         titleField: 'Наслов',
         titlePlaceholder: 'Шта треба урадити?',
+        titleRequired: 'Унесите наслов да бисте сачували овај задатак.',
         notes: 'Белешке',
         addNotes: 'Додај белешке',
         due: 'Рок',

@@ -323,6 +323,7 @@ export default {
         untitled: '(Senza titolo)',
         titleField: 'Titolo',
         titlePlaceholder: 'Cosa c\'è da fare?',
+        titleRequired: 'Inserisci un titolo per salvare questa attività.',
         notes: 'Note',
         addNotes: 'Aggiungi note',
         due: 'Scadenza',

@@ -317,6 +317,7 @@ export default {
         untitled: '(No title)',
         titleField: 'Title',
         titlePlaceholder: 'What needs doing?',
+        titleRequired: 'Enter a title to save this task.',
         notes: 'Notes',
         addNotes: 'Add notes',
         due: 'Due',

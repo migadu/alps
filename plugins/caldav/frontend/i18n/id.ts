@@ -361,6 +361,7 @@ export default {
     untitled: '(Tanpa judul)',
     titleField: 'Judul',
     titlePlaceholder: 'Apa yang perlu dikerjakan?',
+    titleRequired: 'Masukkan judul untuk menyimpan tugas ini.',
     notes: 'Catatan',
     addNotes: 'Tambah catatan',
     due: 'Tenggat',

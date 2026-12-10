@@ -91,6 +91,8 @@ export class TaskPanel extends LitElement {
     @state() askNotify = false;
     /** Asking whether to discard unsaved changes; see confirmLeave. */
     @state() askDiscard = false;
+    /** Save was pressed without a title: the field says so until one is typed. */
+    @state() titleMissing = false;
     /** An unsaved edit holds automatic reloads back, and the browser asks
      * before the tab goes. */
     readonly unsavedEdit = new UnsavedEditHold(this, () => this.dirty);
@@ -267,6 +269,7 @@ export class TaskPanel extends LitElement {
     private reset() {
         const task = this.task;
         this.title = task?.title ?? '';
+        this.titleMissing = false;
         this.description = task?.description ?? '';
         this.status = task?.status ?? 'needs-action';
         this.priority = task?.priority ?? 0;
@@ -400,7 +403,12 @@ export class TaskPanel extends LitElement {
         // As in the event editor: an assignee typed and not yet a pill is
         // saved with the task, wherever the focus is.
         this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.assignees')?.commitPending();
-        if (this.saving || !this.title.trim() || !this.calendarPath || !this.canSaveToList) return;
+        if (this.saving || !this.calendarPath || !this.canSaveToList) return;
+        if (!this.title.trim()) {
+            this.titleMissing = true;
+            this.shadowRoot?.querySelector<AlpsInput>('#task-title')?.focus();
+            return;
+        }
         if (this.remindersNeedDue && !this.dueDate) {
             this.shadowRoot?.querySelector<AlpsInput>('#task-due')?.reportValidity();
             return;
@@ -546,9 +554,14 @@ export class TaskPanel extends LitElement {
                         id="task-title"
                         label=${t('tasks.titleField')}
                         class="title-input"
+                        required
                         .value=${this.title}
+                        .errorMessage=${this.titleMissing ? t('tasks.titleRequired') : undefined}
                         placeholder=${t('tasks.titlePlaceholder')}
-                        @input=${(e: Event) => { this.title = (e.target as HTMLInputElement).value; }}
+                        @input=${(e: Event) => {
+                            this.title = (e.target as HTMLInputElement).value;
+                            if (this.title.trim()) this.titleMissing = false;
+                        }}
                     ></alps-input>
                 </div>
 
@@ -735,8 +748,8 @@ export class TaskPanel extends LitElement {
                     <alps-button
                         class="save"
                         variant="primary"
-                        ?disabled=${this.saving || !this.title.trim() || !this.calendarPath || !this.canSaveToList}
-                        ?spinning=${this.saving}
+                        ?disabled=${!this.calendarPath || !this.canSaveToList}
+                        ?busy=${this.saving}
                         @click=${this.handleSave}
                     >${t('general.save')}</alps-button>
                 </div>

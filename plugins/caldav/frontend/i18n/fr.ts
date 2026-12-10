@@ -323,6 +323,7 @@ export default {
         untitled: '(Sans titre)',
         titleField: 'Titre',
         titlePlaceholder: 'Que faut-il faire ?',
+        titleRequired: 'Saisissez un titre pour enregistrer cette tâche.',
         notes: 'Notes',
         addNotes: 'Ajouter des notes',
         due: 'Échéance',

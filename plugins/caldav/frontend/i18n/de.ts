@@ -317,6 +317,7 @@ export default {
         untitled: '(Kein Titel)',
         titleField: 'Titel',
         titlePlaceholder: 'Was ist zu tun?',
+        titleRequired: 'Geben Sie einen Titel ein, um diese Aufgabe zu speichern.',
         notes: 'Notizen',
         addNotes: 'Notizen hinzufügen',
         due: 'Fällig',

@@ -379,6 +379,7 @@ export default {
     untitled: '(Без названия)',
     titleField: 'Название',
     titlePlaceholder: 'Что нужно сделать?',
+    titleRequired: 'Введите название, чтобы сохранить эту задачу.',
     notes: 'Заметки',
     addNotes: 'Добавить заметки',
     due: 'Срок',

@@ -391,6 +391,7 @@ export default {
     untitled: '(بلا عنوان)',
     titleField: 'العنوان',
     titlePlaceholder: 'ما الذي ينبغي إنجازه؟',
+    titleRequired: 'أدخل عنوانًا لحفظ هذه المهمة.',
     notes: 'ملاحظات',
     addNotes: 'إضافة ملاحظات',
     due: 'موعد الاستحقاق',

@@ -367,6 +367,7 @@ export default {
     untitled: '(Başlık yok)',
     titleField: 'Başlık',
     titlePlaceholder: 'Ne yapılması gerekiyor?',
+    titleRequired: 'Bu görevi kaydetmek için bir başlık girin.',
     notes: 'Notlar',
     addNotes: 'Not ekle',
     due: 'Son tarih',

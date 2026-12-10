@@ -317,6 +317,7 @@ export default {
         untitled: '(Ingen titel)',
         titleField: 'Titel',
         titlePlaceholder: 'Hvad skal gøres?',
+        titleRequired: 'Indtast en titel for at gemme opgaven.',
         notes: 'Noter',
         addNotes: 'Tilføj noter',
         due: 'Forfalder',

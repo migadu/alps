@@ -367,6 +367,7 @@ export default {
     untitled: '(बिना शीर्षक)',
     titleField: 'शीर्षक',
     titlePlaceholder: 'क्या करना है?',
+    titleRequired: 'इस कार्य को सहेजने के लिए शीर्षक दर्ज करें।',
     notes: 'नोट',
     addNotes: 'नोट जोड़ें',
     due: 'अंतिम तारीख',

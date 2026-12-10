@@ -361,6 +361,7 @@ export default {
     untitled: '（無標題）',
     titleField: '標題',
     titlePlaceholder: '需要做什麼？',
+    titleRequired: '請輸入標題以儲存此工作。',
     notes: '備註',
     addNotes: '新增備註',
     due: '截止時間',

@@ -361,6 +361,7 @@ export default {
     untitled: '(제목 없음)',
     titleField: '제목',
     titlePlaceholder: '무엇을 해야 하나요?',
+    titleRequired: '이 작업을 저장하려면 제목을 입력하세요.',
     notes: '메모',
     addNotes: '메모 추가',
     due: '기한',
