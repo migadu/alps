@@ -63,11 +63,6 @@ export default {
     saveCalendarFailed: 'カレンダーを保存できませんでした。',
     saveEventFailed: '予定を保存できませんでした。',
     availability: {
-      check: 'ゲストの空き状況を確認',
-      loading: 'ゲストの空き状況を確認しています…',
-      unsupported: 'このカレンダーサーバーはゲストの空き状況の確認に対応していません。',
-      unavailable: '空き状況を取得できません。',
-      restricted: '権限により空き状況の確認が制限されています。',
       busy: '予定あり',
       free: '空き',
     },

@@ -64,11 +64,6 @@ export default {
     saveCalendarFailed: 'Takvim kaydedilemedi.',
     saveEventFailed: 'Etkinlik kaydedilemedi.',
     availability: {
-      check: 'Konukların uygunluğunu kontrol et',
-      loading: 'Konukların uygunluğu kontrol ediliyor…',
-      unsupported: 'Bu takvim sunucusu konukların uygunluğunu kontrol etmeyi desteklemiyor.',
-      unavailable: 'Uygunluk bilgisi alınamıyor.',
-      restricted: 'İzinler uygunluk bilgisine erişimi kısıtlıyor.',
       busy: 'Meşgul',
       free: 'Uygun',
     },

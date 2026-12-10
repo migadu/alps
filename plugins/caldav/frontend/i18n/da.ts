@@ -64,11 +64,6 @@ export default {
       saveCalendarFailed: 'Kalenderen kunne ikke gemmes.',
       saveEventFailed: 'Begivenheden kunne ikke gemmes.',
       availability: {
-        check: 'Tjek gæsternes tilgængelighed',
-        loading: 'Tjekker gæsternes tilgængelighed…',
-        unsupported: 'Denne kalenderserver understøtter ikke gæstetilgængelighed.',
-        unavailable: 'Tilgængelighedsoplysninger kan ikke hentes.',
-        restricted: 'Adgangen til tilgængelighedsoplysninger er begrænset.',
         busy: 'Optaget',
         free: 'Ledig',
       },

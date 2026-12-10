@@ -64,11 +64,6 @@ export default {
       saveCalendarFailed: 'The calendar could not be saved.',
       saveEventFailed: 'The event could not be saved.',
       availability: {
-        check: 'Check guest availability',
-        loading: 'Checking guest availability…',
-        unsupported: 'This calendar server does not support guest availability.',
-        unavailable: 'Availability unavailable.',
-        restricted: 'Availability restricted by permissions.',
         busy: 'Busy',
         free: 'Free',
       },

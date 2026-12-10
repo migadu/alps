@@ -63,11 +63,6 @@ export default {
       saveCalendarFailed: '无法保存日历。',
       saveEventFailed: '无法保存活动。',
       availability: {
-        check: '检查来宾空闲状态',
-        loading: '正在检查来宾空闲状态…',
-        unsupported: '此日历服务器不支持检查来宾空闲状态。',
-        unavailable: '无法获取空闲状态。',
-        restricted: '权限限制了对空闲状态的访问。',
         busy: '忙碌',
         free: '空闲',
       },

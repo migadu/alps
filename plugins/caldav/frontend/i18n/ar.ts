@@ -68,11 +68,6 @@ export default {
     saveCalendarFailed: 'تعذر حفظ التقويم.',
     saveEventFailed: 'تعذر حفظ الحدث.',
     availability: {
-      check: 'التحقق من توفر الضيوف',
-      loading: 'جارٍ التحقق من توفر الضيوف…',
-      unsupported: 'لا يدعم خادم التقويم هذا التحقق من توفر الضيوف.',
-      unavailable: 'معلومات التوفر غير متاحة.',
-      restricted: 'عرض معلومات التوفر مقيد بالأذونات.',
       busy: 'مشغول',
       free: 'متاح',
     },

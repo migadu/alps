@@ -63,11 +63,6 @@ export default {
     saveCalendarFailed: '無法儲存行事曆。',
     saveEventFailed: '無法儲存行程。',
     availability: {
-      check: '檢查來賓空閒狀態',
-      loading: '正在檢查來賓空閒狀態…',
-      unsupported: '此日曆伺服器不支援檢查來賓空閒狀態。',
-      unavailable: '無法取得空閒狀態。',
-      restricted: '權限限制了對空閒狀態的存取。',
       busy: '忙碌',
       free: '空閒',
     },

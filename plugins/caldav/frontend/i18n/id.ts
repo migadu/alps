@@ -63,11 +63,6 @@ export default {
     saveCalendarFailed: 'Kalender tidak dapat disimpan.',
     saveEventFailed: 'Acara tidak dapat disimpan.',
     availability: {
-      check: 'Periksa ketersediaan tamu',
-      loading: 'Memeriksa ketersediaan tamu…',
-      unsupported: 'Server kalender ini tidak mendukung pemeriksaan ketersediaan tamu.',
-      unavailable: 'Informasi ketersediaan tidak tersedia.',
-      restricted: 'Akses ke informasi ketersediaan dibatasi oleh izin.',
       busy: 'Sibuk',
       free: 'Luang',
     },

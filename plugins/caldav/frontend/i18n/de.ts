@@ -64,11 +64,6 @@ export default {
       saveCalendarFailed: 'Der Kalender konnte nicht gespeichert werden.',
       saveEventFailed: 'Der Termin konnte nicht gespeichert werden.',
       availability: {
-        check: 'Verfügbarkeit der Gäste prüfen',
-        loading: 'Verfügbarkeit der Gäste wird geprüft…',
-        unsupported: 'Dieser Kalenderserver unterstützt die Verfügbarkeitsprüfung für Gäste nicht.',
-        unavailable: 'Keine Verfügbarkeitsdaten verfügbar.',
-        restricted: 'Der Zugriff auf Verfügbarkeitsdaten ist eingeschränkt.',
         busy: 'Beschäftigt',
         free: 'Frei',
       },

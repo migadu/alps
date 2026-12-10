@@ -394,7 +394,7 @@ The event editor offers presets and custom display reminders before or after the
 
 ## 5. Scheduling, Invitations and Tasks
 
-**Check guest availability** in the event editor uses the signed-in calendar principal’s scheduling outbox. ALPS sends a free/busy request for the current guest list and time range. The result shows free or busy intervals and distinguishes unavailable data, permission restrictions, and servers without a compatible outbox. The editor can save the event independently of the lookup. See [RFC 6638 §5](https://www.rfc-editor.org/rfc/rfc6638.html#section-5).
+The event editor reads the guests’ availability by itself, through the signed-in calendar principal’s scheduling outbox: a moment after the guest list or the time last changed, ALPS sends a free/busy request for that list and time range, and each guest’s pill says **Free** or **Busy**. A change to the guests or the time takes the old answer away until the new one comes. A guest whose availability the server withholds or cannot give, and a server without a compatible outbox, show nothing on the pills. The editor can save the event independently of the lookup. See [RFC 6638 §5](https://www.rfc-editor.org/rfc/rfc6638.html#section-5).
 
 ### Who Sends Invitations
 Who sends invitations and replies depends only on the CalDAV server:

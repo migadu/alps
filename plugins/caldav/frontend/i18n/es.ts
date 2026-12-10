@@ -65,11 +65,6 @@ export default {
       saveCalendarFailed: 'No se pudo guardar el calendario.',
       saveEventFailed: 'No se pudo guardar el evento.',
       availability: {
-        check: 'Consultar la disponibilidad de los invitados',
-        loading: 'Consultando la disponibilidad de los invitados…',
-        unsupported: 'Este servidor de calendario no admite la consulta de disponibilidad de invitados.',
-        unavailable: 'Información de disponibilidad no disponible.',
-        restricted: 'Los permisos limitan el acceso a la disponibilidad.',
         busy: 'Ocupado',
         free: 'Libre',
       },

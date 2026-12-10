@@ -154,8 +154,14 @@ export class CalendarEventEditor extends LitElement {
     private calendarChosen = false;
     @state() private conflict?: ConflictReview;
     private clock = new TimeFormatController(this);
-    @state() private availability?: { key: string; result?: AvailabilityResult };
+    /** The guests' availability for the guests and times it was read for. */
+    @state() private availability?: { key: string; result: AvailabilityResult };
     private availabilityRead?: AbortController;
+    /** The guests and times whose availability is being read, or was. */
+    private availabilityKey?: string;
+    private availabilityTimer?: ReturnType<typeof setTimeout>;
+    /** How long after the guests or the times last changed their availability is read. */
+    static availabilityDelay = 600;
     /** Asking whether to discard unsaved changes; see confirmLeave. */
     @state() private askDiscard = false;
     private answerDiscard?: (discard: boolean) => void;
@@ -305,10 +311,6 @@ export class CalendarEventEditor extends LitElement {
                 white-space: pre-wrap;
                 overflow-wrap: anywhere;
             }
-            .check-availability { margin-block-start: 8px; }
-            .availability-result { margin-block-start: 8px; }
-            .availability-guests { padding-inline-start: 20px; }
-            .availability-guests li { margin-block: 4px; }
         `
     ];
 
@@ -467,16 +469,56 @@ export class CalendarEventEditor extends LitElement {
                 this.renderRoot.querySelector<HTMLElement>('#event-conflict-heading')?.focus();
             }
         }
-        if (this.availability && this.availability.key !== JSON.stringify(this.availabilityInput())) {
-            this.availabilityRead?.abort();
-            this.availability = undefined;
-        }
+        this.followAvailability();
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        clearTimeout(this.availabilityTimer);
         this.availabilityRead?.abort();
+        this.availabilityKey = undefined;
         this.availability = undefined;
+    }
+
+    /**
+     * The guests' availability is read by itself, a moment after the guests or
+     * the times last changed, and shown on their pills. A change makes what was
+     * read stale, so it goes at once.
+     */
+    private followAvailability() {
+        const input = this.readsAvailability ? this.availabilityInput() : undefined;
+        const key = input && JSON.stringify(input);
+        if (key === this.availabilityKey) return;
+        this.availabilityKey = key;
+        clearTimeout(this.availabilityTimer);
+        this.availabilityRead?.abort();
+        if (this.availability) this.availability = undefined;
+        if (!input || !key) return;
+        this.availabilityTimer = setTimeout(() => void this.readAvailability(input, key),
+            (this.constructor as typeof CalendarEventEditor).availabilityDelay);
+    }
+
+    private get readsAvailability(): boolean {
+        return this.canChangeGuests && !(!this.editingOccurrence && this.event?.seriesDetailsOnly);
+    }
+
+    private async readAvailability(input: AvailabilityInput, key: string) {
+        const request = new AbortController();
+        this.availabilityRead = request;
+        try {
+            const result = await calendarService.checkAvailability(input, request.signal);
+            if (!request.signal.aborted) this.availability = { key, result };
+        } catch {
+            // A hint, not an answer: none is shown when it cannot be read.
+        }
+    }
+
+    /** Free or Busy, for a guest whose availability the calendar server gave. */
+    private availabilityNote(email: string): string | undefined {
+        const result = this.availability?.key === this.availabilityKey ? this.availability?.result : undefined;
+        if (result?.status !== 'ok') return undefined;
+        const status = result.guests?.find(guest => guest.email.toLowerCase() === email)?.status;
+        return status === 'free' || status === 'busy' ? this.i18nStore?.t(`calendar.availability.${status}`) : undefined;
     }
 
     /** What the form holds, to compare with what it opened with. The
@@ -572,52 +614,6 @@ export class CalendarEventEditor extends LitElement {
         }
         if (!(start < end)) return undefined;
         return { start: start.toISOString(), end: end.toISOString(), attendees };
-    }
-
-    private async checkAvailability() {
-        this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.guests')?.commitPending();
-        if (!this.isAllDay && (!this.commitTime('start') || !this.commitTime('end'))) return;
-        const input = this.availabilityInput();
-        if (!input) return;
-        this.availabilityRead?.abort();
-        const request = new AbortController();
-        this.availabilityRead = request;
-        const key = JSON.stringify(input);
-        this.availability = { key };
-        try {
-            const result = await calendarService.checkAvailability(input, request.signal);
-            if (!request.signal.aborted) this.availability = { key, result };
-        } catch {
-            if (!request.signal.aborted) this.availability = { key, result: { status: 'unavailable' } };
-        }
-    }
-
-    private renderAvailability() {
-        const t = (key: string) => this.i18nStore?.t(`calendar.availability.${key}`) ?? '';
-        const input = this.availabilityInput();
-        const current = this.availability?.key === JSON.stringify(input) ? this.availability : undefined;
-        const result = current?.result;
-        const loading = !!current && !result;
-        const timeZone = this.creatingTimedEvent ? this.creationZone : this.fieldZone.name;
-        const format = new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), {
-            dateStyle: 'medium', timeStyle: 'short', ...(timeZone ? { timeZone } : {}),
-        });
-        return html`
-            <alps-button class="check-availability" ?disabled=${!input || loading}
-                ?spinning=${loading} @click=${this.checkAvailability}>${t('check')}</alps-button>
-            <div class="availability-result" aria-live="polite">
-                ${loading ? t('loading') : ''}
-                ${result?.status === 'ok' ? html`
-                    <ul class="availability-guests">
-                        ${result.guests?.map(guest => html`<li>
-                            <bdi>${guest.email}</bdi> · ${t(guest.status)}
-                            ${guest.busy?.length ? html`<ul class="availability-guests">
-                                ${guest.busy.map(period => html`<li>${format.format(new Date(period.start))} – ${format.format(new Date(period.end))}</li>`)}
-                            </ul>` : ''}
-                        </li>`)}
-                    </ul>`
-                    : result ? t(result.status) : ''}
-            </div>`;
     }
 
     /** The form's start and end, as the server takes them. */
@@ -1267,6 +1263,13 @@ export class CalendarEventEditor extends LitElement {
             const status = guestNotes.get(email);
             guestNotes.set(email, status ? `${label} · ${status}` : label);
         }
+        for (const address of this.attendees) {
+            const email = personFromAddress(address)?.email.toLowerCase();
+            const free = email && this.availabilityNote(email);
+            if (!email || !free) continue;
+            const note = guestNotes.get(email);
+            guestNotes.set(email, note ? `${note} · ${free}` : free);
+        }
 
         const classifications = Array.from(EVENT_CLASSIFICATIONS, ([value, key]) => ({
             value, label: this.i18nStore?.t(key) ?? key,
@@ -1323,6 +1326,7 @@ export class CalendarEventEditor extends LitElement {
                         <alps-address-input
                             id="event-guests"
                             class="guests"
+                            outlined
                             contact-groups
                             .extraSuggestions=${this.suggestGuests}
                             label=${this.i18nStore?.t('invitations.guests')}
@@ -1332,7 +1336,6 @@ export class CalendarEventEditor extends LitElement {
                             @addresses-changed=${(e: CustomEvent) => this.setGuestAddresses(e.detail.addresses)}
                             @suggestion-selected=${this.selectGuest}
                         ></alps-address-input>
-                        ${detailsOnly ? '' : this.renderAvailability()}
                     </div>
                 ` : ''}
 

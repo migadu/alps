@@ -65,11 +65,6 @@ export default {
       saveCalendarFailed: 'Le calendrier n\'a pas pu être enregistré.',
       saveEventFailed: 'L\'événement n\'a pas pu être enregistré.',
       availability: {
-        check: 'Vérifier la disponibilité des invités',
-        loading: 'Vérification de la disponibilité des invités…',
-        unsupported: 'Ce serveur de calendrier ne permet pas de vérifier la disponibilité des invités.',
-        unavailable: 'Informations de disponibilité indisponibles.',
-        restricted: 'Les autorisations limitent l’accès aux disponibilités.',
         busy: 'Occupé',
         free: 'Libre',
       },
