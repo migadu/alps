@@ -1,8 +1,8 @@
 /**
  * The Calendar toolbar: the title, which opens Go to date; the invitations
  * waiting for an answer, beside it; and on the other side the days, Refresh
- * and one menu, which holds the display time zone, live updates, and the
- * invitations while none wait.
+ * and one menu, which holds the display time zone, live updates and the
+ * invitations, counted.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-page';
@@ -65,12 +65,14 @@ it('opens Go to date from the title, which stays the heading, and keeps the days
   expect(shadow(el, '.jump-date-form').getAttribute('aria-label')).toBe('calendar.jumpToDate');
 });
 
-it('shows the invitations waiting for an answer beside the title, and leaves them out of the menu', async () => {
+it('shows the invitations waiting for an answer beside the title, and counts them in the menu too', async () => {
   const { el } = await calendarPage([pending('1'), pending('2')]);
   const pill = shadow<HTMLButtonElement>(el, '.toolbar-left .invitations-pill');
   expect(pill.getAttribute('aria-label')).toBe('invitations.inboxPending {"count":2}');
   expect([pill.title, pill.querySelector('.invitation-count')!.textContent]).toEqual(['invitations.inboxTitle', '2']);
-  expect(menuItems(el)).toEqual(['zone']);
+  expect(menuItems(el)).toEqual(['zone', 'invitations']);
+  expect(text(el, '.toolbar-menu [data-view="invitations"] .item-text')).toBe('calendar.menuInvitations');
+  expect(text(el, '.toolbar-menu [data-view="invitations"] .item-count')).toBe('2');
 });
 
 it('keeps the pill while its invitations are open, the last one answered, and gives the focus to the menu once it goes', async () => {
@@ -97,7 +99,8 @@ it('opens the invitations in the menu while none wait, with a way back to its it
   expect(el.shadowRoot!.querySelector('.invitations-pill')).toBeNull();
   await openMenu(el);
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
-  expect(text(el, '.toolbar-menu [data-view="invitations"] .item-text')).toBe('invitations.inboxTitle');
+  expect(text(el, '.toolbar-menu [data-view="zone"]')).toBe('calendar.menuTimeZone');
+  expect(text(el, '.toolbar-menu [data-view="invitations"]')).toBe('calendar.menuInvitations');
 
   const refresh = vi.spyOn(customElements.get('calendar-invitations-page')!.prototype, 'refresh');
   shadow(el, '.toolbar-menu [data-view="invitations"]').click();

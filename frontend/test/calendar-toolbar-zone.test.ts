@@ -128,15 +128,18 @@ async function choose(el: El, zone: string) {
   option!.click();
 }
 
-/** The zone in use, as the toolbar's menu names it. */
-function toolbarValue(el: El) {
-  return text(el, '.toolbar-menu [data-view="zone"] .item-detail');
+/** The zone the chip beside the title names, while one chosen in the toolbar is in use. */
+async function chipZone(el: El) {
+  const named = chip(el);
+  if (!named) return undefined;
+  await named.updateComplete;
+  return shadow(named, 'button.chip').textContent!.trim();
 }
 
-it('keeps the zone in the toolbar menu, named for the zone in use, and a chip beside the title while a chosen one is', async () => {
+it('keeps the zone in the toolbar menu, and a chip beside the title naming a chosen one while it is in use', async () => {
   const el = await calendarPage();
 
-  expect(toolbarValue(el)).toBe(saved);
+  expect(text(el, '.toolbar-menu [data-view="zone"]')).toBe('calendar.menuTimeZone');
   expect(chip(el)).toBeNull();
   expect(isOpen(el)).toBe(false);
   // Closed, the menu carries nothing named like the zone field Settings draws over the calendar.
@@ -146,7 +149,6 @@ it('keeps the zone in the toolbar menu, named for the zone in use, and a chip be
   await waitFor(() => el.displayZone.name === 'Asia/Tokyo', 'the calendar drawn in Asia/Tokyo');
   await el.updateComplete;
   expect(isOpen(el)).toBe(false);
-  expect(toolbarValue(el)).toBe('Asia/Tokyo');
   // The menu is drawn on its items again.
   expect(el.shadowRoot!.querySelector('.toolbar-menu calendar-zone-picker')).toBeNull();
 
@@ -259,13 +261,13 @@ it('starts a new search each time it opens', async () => {
 it('draws a zone chosen in the toolbar without saving it', async () => {
   const store = settings();
   const el = await calendarPage(store);
-  expect(toolbarValue(el)).toBe(saved);
+  expect(await chipZone(el)).toBeUndefined();
 
   await choose(el, 'Asia/Tokyo');
   await waitFor(() => el.displayZone.name === 'Asia/Tokyo', 'the calendar drawn in Asia/Tokyo');
   await el.updateComplete;
 
-  expect(toolbarValue(el)).toBe('Asia/Tokyo');
+  expect(await chipZone(el)).toBe('Asia/Tokyo');
   expect(store.updateSettings).not.toHaveBeenCalled();
 });
 
@@ -282,7 +284,8 @@ it('keeps the toolbar zone through other settings changes, and drops it when Set
   store.save({ calendarDisplayZone: 'Europe/Paris' });
   await waitFor(() => el.displayZone.name === 'Europe/Paris', 'the calendar drawn in the newly saved Europe/Paris');
   await el.updateComplete;
-  expect(toolbarValue(el)).toBe('Europe/Paris');
+  // The newly saved zone is in use, and the chip goes with the chosen one.
+  expect(await chipZone(el)).toBeUndefined();
 
   store.save({ hiddenCalendars: [] });
   await el.updateComplete;
@@ -322,5 +325,5 @@ it('keeps the zone it was showing when the chosen zone cannot be loaded', async 
 
   expect(toasts.map(toast => toast.detail.message)).toEqual(['calendar.loadFailed']);
   expect(el.displayZone.name).toBe(saved);
-  expect(toolbarValue(el)).toBe(saved);
+  expect(await chipZone(el)).toBeUndefined();
 });

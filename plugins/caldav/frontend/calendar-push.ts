@@ -124,15 +124,19 @@ export class CalendarPushController implements ReactiveController {
             .active=${enabled} .disabled=${this.changing} @click=${this.toggle}></alps-icon-btn>`;
     }
 
-    /** The switch, an item of the Calendar toolbar's menu, which it closes. */
+    /**
+     * The switch, an item of the Calendar toolbar's menu, which it closes:
+     * Live updates, ticked while they are on.
+     */
     renderMenuItem() {
         const enabled = this.enabled();
         if (enabled === undefined) return nothing;
-        return html`<button type="button" class="dropdown-item calendar-push" ?disabled=${this.changing}
+        return html`<button type="button" class="dropdown-item calendar-push" aria-pressed=${enabled} ?disabled=${this.changing}
             @click=${(click: Event) => {
                 (click.currentTarget as HTMLElement).closest<HTMLElement & { close(): void }>('alps-popup')?.close();
                 void this.toggle();
-            }}>${renderIcon('arrowsLeftRight')}<span class="item-text">${this.t(enabled ? 'calendar.push.disable' : 'calendar.push.enable')}</span></button>`;
+            }}>${renderIcon('arrowsLeftRight')}<span class="item-text">${this.t('calendar.menuLiveUpdates')}</span>${
+                enabled ? html`<span class="item-end item-check" aria-hidden="true">${renderIcon('check')}</span>` : nothing}</button>`;
     }
 
     /** Whether this browser gets live updates, or nothing when it cannot. */

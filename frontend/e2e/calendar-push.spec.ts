@@ -75,7 +75,7 @@ test('Web Push opts in and refreshes Calendar only for registered topics in this
   const more = calendar.locator('.toolbar-menu-btn');
   await expect(more).toHaveAccessibleName('More options');
   await more.click();
-  const enable = calendar.getByRole('button', { name: 'Enable live calendar updates' });
+  const enable = calendar.getByRole('button', { name: 'Live updates', exact: true, pressed: false });
   await expect(enable).toBeVisible();
   const monthView = page.locator('calendar-month-view');
   await expect(monthView.locator('.event-chip', { hasText: series })).toHaveCount(3);
@@ -84,7 +84,7 @@ test('Web Push opts in and refreshes Calendar only for registered topics in this
   await expect.poll(() => registrations).toBe(1);
   await expect(enable).toBeHidden();
   await more.click();
-  await expect(calendar.getByRole('button', { name: 'Disable live calendar updates' })).toBeEnabled();
+  await expect(calendar.getByRole('button', { name: 'Live updates', exact: true, pressed: true })).toBeEnabled();
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => sessionStorage.getItem('test-vapid'))).toBe(vapidKey);
   const registration = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations())[0].scope);

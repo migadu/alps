@@ -835,14 +835,17 @@ export class CalendarPage extends LitElement {
             fill: currentColor;
         }
 
-        .toolbar-menu .item-detail {
-            max-inline-size: 10rem;
+        /* A count, or the tick of a switch that is on, at the item's end. */
+        .toolbar-menu .item-end {
+            display: flex;
             margin-inline-start: auto;
             padding-inline-start: 16px;
-            overflow: hidden;
-            white-space: nowrap;
-            text-overflow: ellipsis;
+        }
+
+        .toolbar-menu .item-count {
             font-size: 12px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
             color: var(--text-muted, #6b7280);
         }
 
@@ -2095,10 +2098,10 @@ export class CalendarPage extends LitElement {
     }
 
     /**
-     * The toolbar's menu: the display time zone, live updates, and the
-     * invitations while none wait for an answer (the pill beside the title
-     * has them then). The zones and the invitations open in the menu, in
-     * place of its items, with a way back to them.
+     * The toolbar's menu, in short words: Time zone, Live updates (ticked
+     * while on) and Invitations (counted while some wait, as the pill beside
+     * the title is). The zones and the invitations open in the menu, in place
+     * of its items, with a way back to them.
      */
     private renderToolbarMenu(choices: ZoneChoice[], description: string) {
         const t = (key: string) => this.i18nStore?.t(key) ?? '';
@@ -2106,8 +2109,6 @@ export class CalendarPage extends LitElement {
         const width = view === 'zone' ? 'min(18rem, calc(100vw - 24px))'
             : view === 'invitations' ? 'min(30rem, calc(100vw - 24px))' : 'auto';
         const zone = this.getToolbarDisplayZone();
-        const chosen = choices.find(choice => choice.value === zone);
-        const zoneName = chosen ? (chosen.value ? chosen.label : chosen.detail ?? chosen.label) : zone;
         return html`
             <alps-popup class="toolbar-menu" align="end" position="bottom"
                 style="--popup-width: ${width}; --popup-max-width: calc(100vw - 24px);"
@@ -2116,14 +2117,13 @@ export class CalendarPage extends LitElement {
                 <alps-icon-btn slot="trigger" class="toolbar-menu-btn" icon="dotsThreeVertical" title=${t('general.moreOptions')}></alps-icon-btn>
                 ${view === 'menu' ? html`
                     <button type="button" class="dropdown-item" data-view="zone" @click=${() => void this.showToolbarMenu('zone')}>
-                        ${renderIcon('clock')}<span class="item-text">${t('calendar.displayZone')}</span><bdi class="item-detail">${zoneName}</bdi>
+                        ${renderIcon('clock')}<span class="item-text">${t('calendar.menuTimeZone')}</span>
                     </button>
                     ${this.push.renderMenuItem()}
-                    ${this.invitationCount ? '' : html`
-                        <button type="button" class="dropdown-item" data-view="invitations" @click=${() => void this.showToolbarMenu('invitations')}>
-                            ${renderIcon('tray')}<span class="item-text">${t('invitations.inboxTitle')}</span>
-                        </button>
-                    `}
+                    <button type="button" class="dropdown-item" data-view="invitations" @click=${() => void this.showToolbarMenu('invitations')}>
+                        ${renderIcon('tray')}<span class="item-text">${t('calendar.menuInvitations')}</span>
+                        ${this.invitationCount ? html`<span class="item-end item-count">${this.invitationCount.toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>` : ''}
+                    </button>
                 ` : html`
                     <button type="button" class="dropdown-item menu-back" @click=${() => void this.showToolbarMenu('menu')}>
                         ${renderIcon('caretLeft')}<span class="item-text">${t('calendar.menuBack')}</span>
