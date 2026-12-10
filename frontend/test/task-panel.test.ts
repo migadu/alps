@@ -241,6 +241,27 @@ describe('the task panel, editing', () => {
         expect([anyEditKept(), unload()]).toEqual([false, false]);
     });
 
+    it('hands the focus to the pen when the edit ends with the focus in it, and leaves it alone elsewhere', async () => {
+        const el = await panel({ editing: true });
+        await waitFor(() => el.shadowRoot?.activeElement?.id === 'task-title', 'the title focused');
+        // As the page does on Cancel or a save.
+        el.editing = false;
+        await el.updateComplete;
+        const pen = shadow<El>(el, '.edit-btn');
+        await waitFor(() => pen.shadowRoot?.activeElement?.localName === 'button', 'the pen focused');
+
+        el.editing = true;
+        await el.updateComplete;
+        await waitFor(() => el.shadowRoot?.activeElement?.id === 'task-title', 'the title focused');
+        const list = document.body.appendChild(document.createElement('button'));
+        list.focus();
+        el.editing = false;
+        await el.updateComplete;
+        await new Promise(resolve => setTimeout(resolve));
+        expect(document.activeElement).toBe(list);
+        list.remove();
+    });
+
     it('keeps what was typed when the page reads the task again, and starts afresh for another', async () => {
         const el = await panel({ editing: true });
         el.title = 'Typed';
@@ -251,6 +272,14 @@ describe('the task panel, editing', () => {
         el.task = task('other');
         await el.updateComplete;
         expect([el.title, el.dirty]).toEqual(['other', false]);
+    });
+
+    it('on a phone starts a new task in its title, not on the back arrow', async () => {
+        const el = await panel({ task: undefined, editing: true, back: true });
+        await waitFor(() => el.shadowRoot?.activeElement?.id === 'task-title', 'the title focused');
+        await shadow<El>(shadow<El>(el, 'alps-detail-panel'), '.back-btn').updateComplete;
+        await new Promise(resolve => setTimeout(resolve));
+        expect(el.shadowRoot?.activeElement?.id).toBe('task-title');
     });
 
     it('on a phone has a back arrow for close: out of the edit, then out of the panel', async () => {
@@ -374,6 +403,22 @@ describe('the tasks page and its panel', () => {
         opened.dispatchEvent(new CustomEvent('close'));
         await el.updateComplete;
         expect([shadowAll(el, 'task-panel').length, anyEditKept()]).toEqual([0, false]);
+    });
+
+    it('puts the focus back in the list when the close button closes the panel', async () => {
+        const { el } = await tasksPage();
+        const list = shadow<El>(el, 'tasks-list');
+        await list.updateComplete;
+        const rows = shadow<HTMLElement>(list, '.scroll');
+        rows.focus();
+        const opened = await openRow(el, 'milk');
+        const close = shadow<El>(opened, '.close-btn');
+        await close.updateComplete;
+        close.focus();
+        expect(close.shadowRoot!.activeElement?.localName).toBe('button');
+        close.click();
+        await waitFor(() => !el.shadowRoot?.querySelector('task-panel'), 'the panel closed');
+        expect(list.shadowRoot!.activeElement).toBe(rows);
     });
 
     it('reads a saved task as stored, back out of the form, and closes on its deletion', async () => {

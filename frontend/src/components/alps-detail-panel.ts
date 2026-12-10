@@ -2,8 +2,9 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import './alps-toolbar';
 import './alps-icon-btn';
+import type { AlpsIconBtn } from './alps-icon-btn';
 import { motionStyles } from '../utils/motion';
-import { isComposingKey } from '../utils/active-element';
+import { deepActiveElement, focusIsLost, hasFocusWithin, isComposingKey } from '../utils/active-element';
 import { topModal } from '../utils/modal-layers';
 import { isSettingsHash } from '../utils/routes';
 
@@ -20,6 +21,12 @@ import { isSettingsHash } from '../utils/routes';
  * `panel-escape`, for the page to step back: out of an edit, as its Cancel
  * does, or else out of the item.
  *
+ * The focus goes back where it was when the item opened, as a dialog's does,
+ * once the page takes the item away while the focus is in it or nowhere: the
+ * close button pressed is gone, and the next Tab would start from the top of
+ * the page. On a phone the item takes the list's place, list and focus
+ * together, and the back arrow takes the focus as the item opens.
+ *
  * The buttons are the page's own, the pen among them: a contact is saved as
  * it is typed, an event only when its editing ends.
  */
@@ -32,6 +39,10 @@ export class AlpsDetailPanel extends LitElement {
 
   @state() private scrolled = false;
   @state() private hasFooter = false;
+  /** What had the focus as the item opened: the focus goes back there. */
+  private opener: HTMLElement | null = null;
+  /** Whether the focus went into the item, and has not gone elsewhere. */
+  private focusInside = false;
 
   static styles = [motionStyles, css`
     :host {
@@ -99,12 +110,45 @@ export class AlpsDetailPanel extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     document.addEventListener('keydown', this.onDocumentKeydown);
+    this.addEventListener('focusin', this.onFocusIn);
+    this.addEventListener('focusout', this.onFocusOut);
+    // Opened, not shown again with its page: its opener is still the one.
+    if (!this.hasUpdated) {
+      const active = deepActiveElement();
+      this.opener = active instanceof HTMLElement && !focusIsLost() ? active : null;
+    }
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     document.removeEventListener('keydown', this.onDocumentKeydown);
+    this.removeEventListener('focusin', this.onFocusIn);
+    this.removeEventListener('focusout', this.onFocusOut);
+    // Its page gone, the opener went with it, and nothing is to be put back.
+    const opener = this.opener;
+    if (opener?.isConnected && (this.focusInside || focusIsLost()) && !hasFocusWithin(opener)) {
+      opener.focus();
+    }
+    this.focusInside = false;
   }
+
+  /** On a phone: the back arrow, once it has drawn its button, unless the
+   * page has put the focus in the item itself, as an editor does. */
+  protected firstUpdated() {
+    const back = this.back ? this.renderRoot.querySelector<AlpsIconBtn>('.back-btn') : null;
+    if (back) void back.updateComplete.then(() => { if (!this.focusInside) back.focus(); });
+  }
+
+  private onFocusIn = () => {
+    this.focusInside = true;
+  };
+
+  /** The focus moved on to something outside. Not when the element that had
+   * it went: it was in the item, and the item is what the page takes away. */
+  private onFocusOut = (e: FocusEvent) => {
+    const next = e.relatedTarget;
+    if (next instanceof Node && next !== this && !this.contains(next)) this.focusInside = false;
+  };
 
   /**
    * Escape, on the document: the focus is as often in the list beside the
@@ -125,7 +169,7 @@ export class AlpsDetailPanel extends LitElement {
     return html`
       <alps-toolbar ?scrolled=${this.scrolled}>
         ${this.back ? html`
-          <alps-icon-btn icon="arrowLeft" title=${this.backLabel} @click=${this.handleBack}></alps-icon-btn>
+          <alps-icon-btn class="back-btn" icon="arrowLeft" title=${this.backLabel} @click=${this.handleBack}></alps-icon-btn>
           <div class="separator"></div>
         ` : nothing}
         <slot name="actions"></slot>

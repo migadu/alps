@@ -1,12 +1,14 @@
 /**
  * The frame of an item opened beside its list: a toolbar of the page's own
  * buttons, a back arrow on a phone, the item scrolling beneath, a foot for
- * the buttons that end an edit, and Escape to step back.
+ * the buttons that end an edit, Escape to step back, and the focus put back
+ * where it was when the item opened.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { html, render } from 'lit';
 import '../src/components/alps-detail-panel';
 import { modalClosed, modalOpened } from '../src/utils/modal-layers';
+import { deepActiveElement } from '../src/utils/active-element';
 import '../../plugins/carddav/frontend/contact-view';
 import { cleanup, mount, record, shadow, shadowAll, waitFor } from './helpers/dom';
 
@@ -139,6 +141,60 @@ describe('alps-detail-panel', () => {
     el.remove();
     press();
     expect(escapes).toHaveLength(2);
+  });
+});
+
+describe('the focus around the item', () => {
+  /** A button outside the panel, focused, as a list row is when it opens the item. */
+  function opener(): HTMLButtonElement {
+    const button = document.body.appendChild(document.createElement('button'));
+    button.focus();
+    return button;
+  }
+
+  it('goes back to what opened the item once the page takes it away with the focus in it', async () => {
+    const row = opener();
+    const el = await panel();
+    el.querySelector<HTMLElement>('#end')!.focus();
+    el.remove();
+    expect(document.activeElement).toBe(row);
+    row.remove();
+  });
+
+  it('goes back when nothing had it, and stays where it went outside the item', async () => {
+    const row = opener();
+    let el = await panel();
+    (document.activeElement as HTMLElement).blur();
+    el.remove();
+    expect(document.activeElement).toBe(row);
+
+    el = await panel();
+    el.querySelector<HTMLElement>('#end')!.focus();
+    const search = document.body.appendChild(document.createElement('input'));
+    search.focus();
+    el.remove();
+    expect(document.activeElement).toBe(search);
+    row.remove();
+    search.remove();
+  });
+
+  it('stays out of a page that went, opener and item together', async () => {
+    const page = document.body.appendChild(document.createElement('div'));
+    const row = page.appendChild(document.createElement('button'));
+    row.focus();
+    const el = await panel();
+    page.appendChild(el);
+    el.querySelector<HTMLElement>('#end')!.focus();
+    page.remove();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('goes to the back arrow as the item opens on a phone, where the list it was in is hidden', async () => {
+    const row = opener();
+    const el = await panel({ back: true });
+    const arrow = shadow<El>(el, '.back-btn');
+    await waitFor(() => deepActiveElement() === arrow.shadowRoot!.querySelector('button'), 'the arrow focused');
+    row.remove();
   });
 });
 
