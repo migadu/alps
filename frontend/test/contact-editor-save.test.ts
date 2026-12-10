@@ -107,13 +107,15 @@ async function answer(el: El, discard: boolean): Promise<void> {
 }
 
 describe('a new contact', () => {
-  it('opens as an empty form under its own heading, with nothing in the list', async () => {
+  it('opens as an empty form under its own heading, in its name, with nothing in the list', async () => {
     const el = await contactsPage();
     await el.handleCreateNew();
     await settle(el);
 
     expect(inView(el, '.heading')?.textContent).toBe('contacts.newContact');
     expect((await field(el, 'contacts.name')).value).toBe('');
+    const name = inView<El>(el, '.edit-form alps-input')!;
+    await waitFor(() => name.shadowRoot?.activeElement?.localName === 'input', 'the name focused');
     // The toolbar's gestures are for a stored card, and wait for the edit to end.
     expect(inView(el, '.edit-btn')).toBeNull();
     expect(inView(el, 'alps-icon-btn[icon="trash"]')).toBeNull();
@@ -199,6 +201,26 @@ describe('an edit', () => {
     await press(el, 'alps-button.save');
     await waitFor(() => !el.isEditing, 'the save');
     expect(anyEditKept()).toBe(false);
+  });
+
+  it('starts in the name, and hands the focus to the pen when it ends with the focus in it', async () => {
+    const el = await contactsPage();
+    await editGrace(el);
+    const name = inView<El>(el, '.edit-form alps-input')!;
+    await waitFor(() => name.shadowRoot?.activeElement?.localName === 'input', 'the name focused');
+    await press(el, 'alps-button.cancel');
+    const pen = inView<El>(el, '.edit-btn')!;
+    await waitFor(() => pen.shadowRoot?.activeElement?.localName === 'button', 'the pen focused');
+
+    // Not when the focus has gone elsewhere, to the list say.
+    await press(el, '.edit-btn');
+    await waitFor(() => el.isEditing, 'the edit');
+    const list = document.body.appendChild(document.createElement('button'));
+    list.focus();
+    await press(el, 'alps-button.cancel');
+    await settle(el);
+    expect(document.activeElement).toBe(list);
+    list.remove();
   });
 
   it('writes nothing on Save when nothing changed, and ends', async () => {
