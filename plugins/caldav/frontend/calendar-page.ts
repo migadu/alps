@@ -663,9 +663,13 @@ export class CalendarPage extends LitElement {
             min-width: 0;
         }
 
+        /* The button's padding hangs into the toolbar's, so its text lines up
+           with the rest. The heading, not the button, takes the margin: the
+           button may fill the heading, and no more. */
         .toolbar-left h2 {
             min-inline-size: 0;
             margin: 0;
+            margin-inline-start: -6px;
             font-size: 24px;
             font-weight: 600;
         }
@@ -683,7 +687,6 @@ export class CalendarPage extends LitElement {
             gap: 6px;
             max-inline-size: 100%;
             padding: 2px 6px;
-            margin-inline-start: -6px;
             border: 0;
             border-radius: var(--btn-radius, 4px);
             background: transparent;
