@@ -133,6 +133,7 @@ export default {
         view: 'Ansicht',
         today: 'Heute',
         jumpToDate: 'Zum Datum springen',
+        jumpToDateSubmit: 'Los',
         date: 'Datum',
         invalidDate: 'Geben Sie ein gültiges Datum ein.',
         allDay: 'Ganztägig',

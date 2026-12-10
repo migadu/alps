@@ -134,6 +134,7 @@ export default {
         view: 'Prikaz',
         today: 'Danas',
         jumpToDate: 'Idi na datum',
+        jumpToDateSubmit: 'Idi',
         date: 'Datum',
         invalidDate: 'Unesite ispravan datum.',
         allDay: 'Ceo dan',

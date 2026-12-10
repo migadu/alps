@@ -182,6 +182,7 @@ export default {
     view: 'Tampilan',
     today: 'Hari Ini',
     jumpToDate: 'Buka tanggal',
+    jumpToDateSubmit: 'Buka',
     date: 'Tanggal',
     invalidDate: 'Masukkan tanggal yang valid.',
     allDay: 'Sepanjang Hari',

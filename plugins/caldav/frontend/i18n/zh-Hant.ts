@@ -182,6 +182,7 @@ export default {
     view: '檢視',
     today: '今天',
     jumpToDate: '跳至日期',
+    jumpToDateSubmit: '前往',
     date: '日期',
     invalidDate: '請輸入有效日期。',
     allDay: '全天',

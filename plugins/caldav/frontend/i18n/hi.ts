@@ -183,6 +183,7 @@ export default {
     view: 'दृश्य',
     today: 'आज',
     jumpToDate: 'तारीख़ पर जाएँ',
+    jumpToDateSubmit: 'जाएँ',
     date: 'तारीख़',
     invalidDate: 'सही तारीख़ डालें।',
     allDay: 'पूरे दिन',

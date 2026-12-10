@@ -182,6 +182,7 @@ export default {
     view: '보기',
     today: '오늘',
     jumpToDate: '날짜로 이동',
+    jumpToDateSubmit: '이동',
     date: '날짜',
     invalidDate: '유효한 날짜를 입력하세요.',
     allDay: '종일',

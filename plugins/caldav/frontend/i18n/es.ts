@@ -134,6 +134,7 @@ export default {
         view: 'Vista',
         today: 'Hoy',
         jumpToDate: 'Ir a una fecha',
+        jumpToDateSubmit: 'Ir',
         date: 'Fecha',
         invalidDate: 'Introduce una fecha válida.',
         allDay: 'Todo el día',

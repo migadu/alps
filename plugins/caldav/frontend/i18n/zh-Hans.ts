@@ -132,6 +132,7 @@ export default {
         view: '视图',
         today: '今天',
         jumpToDate: '跳转到日期',
+        jumpToDateSubmit: '跳转',
         date: '日期',
         invalidDate: '请输入有效日期。',
         allDay: '全天',

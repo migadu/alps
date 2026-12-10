@@ -187,6 +187,7 @@ export default {
     view: 'العرض',
     today: 'اليوم',
     jumpToDate: 'الانتقال إلى تاريخ',
+    jumpToDateSubmit: 'انتقال',
     date: 'التاريخ',
     invalidDate: 'أدخل تاريخًا صالحًا.',
     allDay: 'طوال اليوم',

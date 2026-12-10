@@ -133,6 +133,7 @@ export default {
         view: 'Visning',
         today: 'I dag',
         jumpToDate: 'Gå til dato',
+        jumpToDateSubmit: 'Gå',
         date: 'Dato',
         invalidDate: 'Indtast en gyldig dato.',
         allDay: 'Hele dagen',
