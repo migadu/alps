@@ -141,6 +141,48 @@ describe('the task panel, editing', () => {
         await waitFor(() => el.shadowRoot?.activeElement?.id === 'task-title', 'the title focused');
     });
 
+    it('says beside the title why a task without one is not saved', async () => {
+        const create = vi.spyOn(tasksService, 'createTask');
+        const el = await panel({ task: undefined, editing: true });
+        const title = shadow<El>(el, '#task-title');
+        expect([shadow<El>(el, '.save').disabled, title.required, title.errorMessage]).toEqual([false, true, undefined]);
+
+        shadow<El>(el, '.save').click();
+        await el.updateComplete;
+        expect([create.mock.calls.length, title.errorMessage]).toEqual([0, 'tasks.titleRequired']);
+        expect(el.shadowRoot?.activeElement?.id).toBe('task-title');
+
+        const input = shadow<HTMLInputElement>(title, 'input');
+        input.value = 'Milk';
+        input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        await el.updateComplete;
+        expect([el.title, title.errorMessage]).toEqual(['Milk', undefined]);
+        create.mockRestore();
+    });
+
+    it('keeps the focus on Save while it saves, and takes no second press', async () => {
+        let finish!: (task: TaskData) => void;
+        const update = vi.spyOn(tasksService, 'updateTask').mockReturnValue(new Promise(resolve => { finish = resolve; }));
+        const el = await panel({ editing: true });
+        el.title = 'Quarterly report';
+        await el.updateComplete;
+        const save = shadow<El>(el, '.save');
+        await save.updateComplete;
+        const button = shadow<HTMLButtonElement>(save, 'button');
+        button.focus();
+        save.click();
+        await el.updateComplete;
+        await save.updateComplete;
+        expect([el.saving, save.busy, button.disabled, button.getAttribute('aria-disabled')]).toEqual([true, true, false, 'true']);
+        expect(save.shadowRoot!.activeElement).toBe(button);
+        save.click();
+        expect(update).toHaveBeenCalledTimes(1);
+
+        finish({ ...report, title: 'Quarterly report' });
+        await waitFor(() => !el.saving, 'the save');
+        update.mockRestore();
+    });
+
     it('leaves an unchanged edit at once', async () => {
         const el = await panel({ editing: true });
         const cancels = record(el, 'cancel-edit');

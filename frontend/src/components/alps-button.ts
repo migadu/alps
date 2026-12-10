@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { renderIcon } from '../utils/ui';
 import { motionStyles } from '../utils/motion';
@@ -12,24 +12,27 @@ export class AlpsButton extends LitElement {
   @property({ type: String }) icon = '';
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean, reflect: true }) spinning = false;
+  /**
+   * At work, as `spinning` is, but the button keeps the focus: a Save the
+   * keyboard pressed stays where the keyboard left it, where a spinning one,
+   * turned off, would lose it to the page. A press meanwhile is refused, and
+   * assistive technology hears the button as unavailable.
+   */
+  @property({ type: Boolean, reflect: true }) busy = false;
   @property({ type: String }) type: ButtonType = 'button';
   @property({ type: String }) title = '';
   @property({ type: Boolean, attribute: 'full-width', reflect: true }) fullWidth = false;
 
-  connectedCallback() {
-    super.connectedCallback();
+  constructor() {
+    super();
+    // Before the listeners the page adds, so that a refused press reaches none.
     this.addEventListener('click', this.handleClick);
   }
 
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this.removeEventListener('click', this.handleClick);
-  }
-
   private handleClick = (e: Event) => {
-    if (this.disabled || this.spinning) {
+    if (this.disabled || this.spinning || this.busy) {
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       return;
     }
 
@@ -89,6 +92,16 @@ export class AlpsButton extends LitElement {
     button:disabled {
       opacity: 0.5;
       cursor: not-allowed;
+    }
+
+    /* Busy: drawn as turned off, with its spinner, and still focusable. */
+    :host([busy]) {
+      cursor: progress;
+    }
+
+    :host([busy]) button {
+      opacity: 0.5;
+      pointer-events: none;
     }
 
     button:active:not(:disabled) {
@@ -194,9 +207,10 @@ export class AlpsButton extends LitElement {
         type=${this.type}
         title=${this.title}
         ?disabled=${this.disabled || this.spinning}
+        aria-disabled=${this.busy ? 'true' : nothing}
         part="button"
       >
-        ${this.spinning ? html`
+        ${this.spinning || this.busy ? html`
           <span class="icon-container spinner">
             ${renderIcon('edelweiss')}
           </span>

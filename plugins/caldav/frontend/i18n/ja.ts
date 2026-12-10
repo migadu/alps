@@ -362,6 +362,7 @@ export default {
     untitled: '（タイトルなし）',
     titleField: 'タイトル',
     titlePlaceholder: '何をする必要がありますか？',
+    titleRequired: 'このタスクを保存するには、タイトルを入力してください。',
     notes: 'メモ',
     addNotes: 'メモを追加',
     due: '期限',

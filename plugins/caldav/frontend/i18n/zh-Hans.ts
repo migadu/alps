@@ -312,6 +312,7 @@ export default {
         untitled: '(无标题)',
         titleField: '标题',
         titlePlaceholder: '需要做什么？',
+        titleRequired: '请输入标题以保存此任务。',
         notes: '备注',
         addNotes: '添加备注',
         due: '截止时间',

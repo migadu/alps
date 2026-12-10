@@ -324,6 +324,7 @@ export default {
         untitled: '(Bez naslova)',
         titleField: 'Naslov',
         titlePlaceholder: 'Šta treba uraditi?',
+        titleRequired: 'Unesite naslov da biste sačuvali ovaj zadatak.',
         notes: 'Beleške',
         addNotes: 'Dodaj beleške',
         due: 'Rok',
