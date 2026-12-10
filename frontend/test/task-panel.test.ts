@@ -9,6 +9,7 @@ import '../../plugins/caldav/frontend/task-panel';
 import '../../plugins/caldav/frontend/tasks-page';
 import { tasksService, type TaskData } from '../../plugins/caldav/frontend/tasks-service';
 import { cleanup, installDialogSupport, mount, record, shadow, shadowAll, waitFor } from './helpers/dom';
+import { anyEditKept } from '../src/utils/kept-edits';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -211,6 +212,35 @@ describe('the task panel, editing', () => {
         expect(closes).toHaveLength(1);
     });
 
+    it('holds automatic reloads back, and has the browser ask before the tab goes, while an edit is unsaved', async () => {
+        const unload = () => {
+            const event = new Event('beforeunload', { cancelable: true });
+            window.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        const el = await panel({ editing: true });
+        expect([anyEditKept(), unload()]).toEqual([false, false]);
+        el.title = 'Quarterly report';
+        await el.updateComplete;
+        expect([anyEditKept(), unload()]).toEqual([true, true]);
+        shadow<El>(el, '.cancel').click();
+        await el.updateComplete;
+        shadow<El>(el, 'ui-confirm.discard').dispatchEvent(new CustomEvent('confirm'));
+        await waitFor(() => !el.askDiscard, 'the answer');
+        el.editing = false;
+        await el.updateComplete;
+        expect([anyEditKept(), unload()]).toEqual([false, false]);
+
+        // The session's end takes its edits with it.
+        el.editing = true;
+        await el.updateComplete;
+        el.title = 'Quarterly report';
+        await el.updateComplete;
+        expect(anyEditKept()).toBe(true);
+        window.dispatchEvent(new Event('session-cleared'));
+        expect([anyEditKept(), unload()]).toEqual([false, false]);
+    });
+
     it('keeps what was typed when the page reads the task again, and starts afresh for another', async () => {
         const el = await panel({ editing: true });
         el.title = 'Typed';
@@ -320,6 +350,30 @@ describe('the tasks page and its panel', () => {
         await opened.updateComplete;
         shadow<El>(opened, '.close-btn').click();
         await waitFor(() => !el.shadowRoot?.querySelector('task-panel'), 'the panel closed');
+    });
+
+    it('keeps an unsaved edit held while the page is away, and lets it go once the page takes the panel away', async () => {
+        const { el } = await tasksPage();
+        const opened = await openRow(el, 'milk');
+        shadow<El>(opened, '.edit-btn').click();
+        await waitFor(() => el.panelEditing === true, 'the edit');
+        await opened.updateComplete;
+        opened.title = 'Oat milk';
+        await opened.updateComplete;
+        expect(anyEditKept()).toBe(true);
+
+        // Another page in its place: the page keeps the edit for its next visit.
+        const parent = el.parentNode!;
+        el.remove();
+        expect(anyEditKept()).toBe(true);
+        parent.appendChild(el);
+        await el.updateComplete;
+        expect([el.panelEditing, shadow<El>(el, 'task-panel').title, anyEditKept()]).toEqual([true, 'Oat milk', true]);
+
+        // As when the open task is deleted.
+        opened.dispatchEvent(new CustomEvent('close'));
+        await el.updateComplete;
+        expect([shadowAll(el, 'task-panel').length, anyEditKept()]).toEqual([0, false]);
     });
 
     it('reads a saved task as stored, back out of the form, and closes on its deletion', async () => {

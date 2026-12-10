@@ -248,7 +248,8 @@ export class AppRoot extends LitElement {
     window.addEventListener(UPDATE_AVAILABLE_EVENT, this._handleUpdateAvailable);
     // A reload waits while a composer is open, and while a Settings form
     // holds an edit its Save has not stored: in the open window, or kept for
-    // the form's next visit after the window went. Asked of this element
+    // the form's next visit after the window went. A task or a contact edited
+    // in its panel and not saved counts as a kept edit. Asked of this element
     // because the composers and the window render inside its shadow root,
     // out of a document query's reach.
     registerBusyProbe(() => this.composeStore.getState().activeComposers.length > 0
