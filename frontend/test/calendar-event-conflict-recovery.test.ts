@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
 import { I18nStore } from '../src/store/i18n-store';
 import { encodePathParam, HttpStatusError } from '../src/utils/fetch-utils';
@@ -29,7 +29,7 @@ it('keeps the draft and reviews the latest revision again after a second conflic
         .mockRejectedValueOnce(conflict)
         .mockRejectedValueOnce(conflict)
         .mockResolvedValueOnce({ ok: 'true', path });
-    const modal = await mount<El>('calendar-event-modal', { i18nStore: { t: (key: string) => key }, event, open: true });
+    const modal = await mount<El>('calendar-event-editor', { i18nStore: { t: (key: string) => key }, event });
     await modal.updateComplete;
     const title = shadow<El>(modal, '#event-summary');
     title.value = 'My draft title';
@@ -66,7 +66,7 @@ it('keeps the draft and reviews the latest revision again after a second conflic
     await select('summary', 'draft');
     await select('location', 'latest');
     shadow(modal, '.conflict-save').click();
-    await waitFor(() => !modal.open, 'the successful save');
+    await waitFor(() => modal.finished, 'the successful save');
     expect(save).toHaveBeenNthCalledWith(3, path, expect.objectContaining({ etag: 'v3', resolveFields: ['summary'], summary: 'My draft title' }));
 });
 
@@ -101,7 +101,7 @@ it('reconciles meeting link, visibility, reminders, and repeat edits on conflict
         .mockRejectedValueOnce(new HttpStatusError(412, 'Changed elsewhere'))
         .mockResolvedValueOnce({ ok: 'true', path });
 
-    const modal = await mount<El>('calendar-event-modal', { i18nStore: { t: (key: string) => key }, event, open: true });
+    const modal = await mount<El>('calendar-event-editor', { i18nStore: { t: (key: string) => key }, event });
     await modal.updateComplete;
 
     modal.conferenceLink = 'https://meet.example.com/draft';
@@ -132,7 +132,7 @@ it('reconciles meeting link, visibility, reminders, and repeat edits on conflict
     await select('rrule', 'draft');
 
     shadow(modal, '.conflict-save').click();
-    await waitFor(() => !modal.open, 'resolved extended save');
+    await waitFor(() => modal.finished, 'resolved extended save');
     expect(save).toHaveBeenNthCalledWith(2, path, expect.objectContaining({
         etag: 'v2',
         resolveFields: ['conferenceLink', 'classification', 'reminders', 'rrule'].filter(k => k !== 'classification'),
@@ -169,12 +169,11 @@ it('preserves following scope when resolving a range edit conflict', async () =>
         .mockRejectedValueOnce(new HttpStatusError(412, 'Changed elsewhere'))
         .mockResolvedValueOnce({ ok: 'true', path });
 
-    const modal = await mount<El>('calendar-event-modal', {
+    const modal = await mount<El>('calendar-event-editor', {
         i18nStore: { t: (key: string) => key },
         event,
         editingOccurrence: true,
         editingFollowing: true,
-        open: true,
     });
     await modal.updateComplete;
 
@@ -198,7 +197,7 @@ it('preserves following scope when resolving a range edit conflict', async () =>
     await select('summary', 'draft');
     await select('location', 'latest');
     shadow(modal, '.conflict-save').click();
-    await waitFor(() => !modal.open, 'resolved range edit save');
+    await waitFor(() => modal.finished, 'resolved range edit save');
 
     expect(save).toHaveBeenNthCalledWith(2, path, expect.objectContaining({
         etag: 'v2',
@@ -221,9 +220,8 @@ it('saves a resolved series without sending when its update cannot be sent', asy
         .mockRejectedValueOnce(new HttpStatusError(412, 'Changed elsewhere'))
         .mockRejectedValueOnce(new HttpStatusError(409, 'calendar_series_notify_unavailable'))
         .mockResolvedValueOnce({ ok: 'true', path });
-    const modal = await mount<El>('calendar-event-modal', {
-        i18nStore: { t: (key: string) => key }, event, editingSeries: true, editingOccurrence: false, scheduling: 'email', open: true,
-    });
+    const modal = await mount<El>('calendar-event-editor', {
+        i18nStore: { t: (key: string) => key }, event, editingSeries: true, editingOccurrence: false, scheduling: 'email', });
     await modal.updateComplete;
     const title = shadow<El>(modal, '#event-summary');
     title.value = 'My draft title';
@@ -248,7 +246,7 @@ it('saves a resolved series without sending when its update cannot be sent', asy
     expect(save.mock.calls[1][1]).toEqual(expect.objectContaining({ etag: 'v2', resolveFields: ['summary'], notify: true }));
 
     shadow(modal, 'ui-confirm').dispatchEvent(new CustomEvent('confirm'));
-    await waitFor(() => !modal.open, 'the resolved save without sending');
+    await waitFor(() => modal.finished, 'the resolved save without sending');
     expect(save.mock.calls[2][1]).toEqual(expect.objectContaining({
         etag: 'v2', resolveFields: ['summary'], summary: 'My draft title', notify: false,
     }));
@@ -281,7 +279,7 @@ describe('the review of a changed repeat and reminders', () => {
     }
 
     it('says them as the editor does', async () => {
-        const modal = await mount<El>('calendar-event-modal', { i18nStore: new I18nStore(), event, open: true });
+        const modal = await mount<El>('calendar-event-editor', { i18nStore: new I18nStore(), event });
         modal.repeatInterval = '3';
         modal.repeatEnd = 'until';
         modal.repeatUntil = '2026-12-31';
@@ -303,7 +301,7 @@ describe('the review of a changed repeat and reminders', () => {
     });
 
     it('names the repeat a draft keeps from the version it opened', async () => {
-        const modal = await mount<El>('calendar-event-modal', { i18nStore: new I18nStore(), event, open: true });
+        const modal = await mount<El>('calendar-event-editor', { i18nStore: new I18nStore(), event });
         modal.summary = 'Sprint planning';
         await modal.updateComplete;
         await review(modal, { repeat: undefined, rrule: 'FREQ=MONTHLY;BYDAY=2TU' });
@@ -313,7 +311,7 @@ describe('the review of a changed repeat and reminders', () => {
 
     it('tells apart two rules the editor calls Custom by the rules themselves', async () => {
         const custom = { ...event, repeat: undefined, rrule: 'FREQ=MONTHLY;BYDAY=2TU' };
-        const modal = await mount<El>('calendar-event-modal', { i18nStore: new I18nStore(), event: custom, open: true });
+        const modal = await mount<El>('calendar-event-editor', { i18nStore: new I18nStore(), event: custom });
         modal.summary = 'Sprint planning';
         await modal.updateComplete;
         await review(modal, { repeat: undefined, rrule: 'FREQ=MONTHLY;BYDAY=3TU' });

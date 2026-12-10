@@ -26,8 +26,11 @@ export interface EventTimes {
 }
 
 const eventType = 'application/x-alps-calendar-event';
-let dragged: { event: EventData; day: Date; minuteOffset: number } | undefined;
+let dragged: { event: EventData; day: Date; minuteOffset: number; source?: HTMLElement } | undefined;
 let destination: HTMLElement | undefined;
+
+/** How far the chip in hand leans, in degrees, toward the end of the line. */
+const DRAG_TILT = 3;
 
 export const calendarDragStyles = css`
     button[draggable="true"] {
@@ -38,6 +41,17 @@ export const calendarDragStyles = css`
     [data-event-drop] {
         outline: 2px solid var(--accent-color, #2563eb);
         outline-offset: -2px;
+    }
+    /* The chip in hand leaves a faded copy where it was. */
+    [draggable="true"][data-event-dragged] {
+        opacity: 0.4;
+    }
+    .event-drag-image {
+        position: fixed;
+        inset-block-start: -10000px;
+        inset-inline-start: 0;
+        padding: 12px;
+        pointer-events: none;
     }
     @media (forced-colors: active) {
         [data-event-drop] { outline-color: Highlight; }
@@ -58,10 +72,45 @@ export function startEventDrag(input: DragEvent, event: EventData, day: Date, mi
         input.preventDefault();
         return;
     }
-    dragged = { event, day, minuteOffset };
+    const source = input.currentTarget instanceof HTMLElement ? input.currentTarget : undefined;
+    dragged = { event, day, minuteOffset, source };
     // The event and its opened version stay in this document.
     input.dataTransfer.setData(eventType, '1');
     input.dataTransfer.effectAllowed = 'move';
+    if (source) {
+        tiltDragImage(input, source);
+        source.setAttribute('data-event-dragged', '');
+    }
+}
+
+/**
+ * The chip in hand leans a little, as a card lifted off the page does. The
+ * browser draws the drag image from an element once dragstart returns, and
+ * draws a transform only within that element, so a tilted copy goes in a
+ * holder beside the chip, where the same styles reach it, and away again
+ * straight after.
+ */
+function tiltDragImage(input: DragEvent, source: HTMLElement) {
+    const root = source.getRootNode();
+    if (typeof input.dataTransfer?.setDragImage !== 'function' || !(root instanceof ShadowRoot || root instanceof Document)) return;
+    const box = source.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const holder = document.createElement('div');
+    holder.className = 'event-drag-image';
+    holder.setAttribute('aria-hidden', 'true');
+    const copy = source.cloneNode(true) as HTMLElement;
+    copy.removeAttribute('id');
+    copy.style.inlineSize = `${box.width}px`;
+    copy.style.blockSize = `${box.height}px`;
+    const rtl = getComputedStyle(source).direction === 'rtl';
+    copy.style.transform = `rotate(${rtl ? -DRAG_TILT : DRAG_TILT}deg)`;
+    copy.style.margin = '0';
+    copy.style.boxShadow = '0 6px 16px rgba(0, 0, 0, 0.25)';
+    holder.append(copy);
+    (root instanceof Document ? root.body : root).append(holder);
+    const padding = 12;
+    input.dataTransfer.setDragImage(holder, input.clientX - box.left + padding, input.clientY - box.top + padding);
+    setTimeout(() => holder.remove());
 }
 
 function setDestination(target?: HTMLElement) {
@@ -72,6 +121,7 @@ function setDestination(target?: HTMLElement) {
 }
 
 export function stopEventDrag() {
+    dragged?.source?.removeAttribute('data-event-dragged');
     dragged = undefined;
     setDestination(undefined);
 }

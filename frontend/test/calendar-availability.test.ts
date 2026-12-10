@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import { cleanup, mount, shadow, waitFor } from './helpers/dom';
 
 type Modal = HTMLElement & Record<string, any>;
@@ -18,11 +18,10 @@ it('reports each guest’s availability and clears results after the event time 
         ],
     }));
     vi.stubGlobal('fetch', fetch);
-    const modal = await mount<Modal>('calendar-event-modal', {
+    const modal = await mount<Modal>('calendar-event-editor', {
         i18nStore: { t: (key: string) => key },
         calendars: [{ name: 'Work', path: '/work/', description: '' }],
         initialDate: new Date(2026, 8, 21, 9),
-        open: true,
     });
     modal.summary = 'Meeting';
     modal.attendees = ['grace@example.org', 'private@example.org'];
@@ -45,11 +44,10 @@ it('sends the chosen event time zone for new timed events and clears results whe
         guests: [{ email: 'grace@example.org', status: 'free' }],
     }));
     vi.stubGlobal('fetch', fetch);
-    const modal = await mount<Modal>('calendar-event-modal', {
+    const modal = await mount<Modal>('calendar-event-editor', {
         i18nStore: { t: (key: string) => key },
         calendars: [{ name: 'Work', path: '/work/', description: '' }],
         initialDate: new Date(2026, 8, 21, 9),
-        open: true,
     });
     modal.attendees = ['grace@example.org'];
     await modal.updateComplete;

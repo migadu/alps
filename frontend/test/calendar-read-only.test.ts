@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('read-only calendar actions', () => {
     it('offers only writable event destinations, including when a server omits the flag', async () => {
-        const el = await mount<El>('calendar-event-modal', { i18nStore, open: true, calendars: [shared, home, work] });
+        const el = await mount<El>('calendar-event-editor', { i18nStore, calendars: [shared, home, work] });
         const picker = shadow<El>(el, 'alps-select');
         await picker.updateComplete;
         const select = picker.shadowRoot!.querySelector('select')!;

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
 import { cleanup, mount, shadow } from './helpers/dom';
 
@@ -23,13 +23,12 @@ it('adds a preset and edits a custom reminder without losing existing alarms', a
     const path = '/cal/work/review.ics';
     const original = { index: 0, amount: 15, when: 'before-start', unit: 'minute' };
     const save = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path });
-    const modal = await mount<El>('calendar-event-modal', {
+    const modal = await mount<El>('calendar-event-editor', {
         i18nStore: { t: (key: string) => key },
         event: {
             uid: 'review', summary: 'Review', start: '2026-09-16T08:00:00Z', end: '2026-09-16T09:00:00Z',
             path, calendarPath: '/cal/work/', reminders: [original], otherReminders: true,
         },
-        open: true,
     });
     await modal.updateComplete;
     const editor = shadow<El>(modal, 'calendar-reminder-editor');

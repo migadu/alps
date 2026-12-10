@@ -39,7 +39,8 @@ for (const scheduling of ['server', 'email'] as const) {
     shadow(page, 'calendar-month-view').dispatchEvent(new CustomEvent('open-event', { detail: { event }, bubbles: true, composed: true }));
     await waitFor(() => !!page.shadowRoot?.querySelector('event-panel')?.shadowRoot?.querySelector('.edit-btn'), 'the event panel');
     shadow(shadow(page, 'event-panel'), '.edit-btn').click();
-    const editor = shadow<EventEditor>(page, 'calendar-event-modal');
+    await waitFor(() => !!page.shadowRoot?.querySelector('calendar-event-editor'), 'the editor in the panel');
+    const editor = shadow<EventEditor>(page, 'calendar-event-editor');
     await waitFor(() => !!editor.shadowRoot?.querySelector('alps-button[variant="primary"]'), 'the editor to open');
     await click(shadow(editor, 'alps-button[variant="primary"]'));
 

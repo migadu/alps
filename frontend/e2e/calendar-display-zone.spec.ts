@@ -58,7 +58,7 @@ test('new timed events start in the saved calendar zone and let the author choos
   const savedObjects: string[] = [];
   const save = async () => {
     const sent = page.waitForResponse(res => res.request().method() === 'POST' && new URL(res.url()).pathname === '/calendar/events');
-    await page.locator('calendar-event-modal').getByRole('button', { name: 'Save', exact: true }).click();
+    await page.locator('calendar-event-editor').getByRole('button', { name: 'Save', exact: true }).click();
     const response = await sent;
     expect(response.ok()).toBe(true);
     const { path } = await response.json() as { path: string };
@@ -72,7 +72,7 @@ test('new timed events start in the saved calendar zone and let the author choos
     await page.goto('/#/calendar/month/2026-10');
     await page.reload();
     const add = page.locator('calendar-page').getByRole('button', { name: 'Add Event', exact: true });
-    const editor = page.locator('calendar-event-modal');
+    const editor = page.locator('calendar-event-editor');
     const zone = editor.getByRole('combobox', { name: 'Event time zone', exact: true });
     for (const repeating of [false, true]) {
       await add.click();
@@ -89,7 +89,7 @@ test('new timed events start in the saved calendar zone and let the author choos
       expect(object).toContain(`DTSTART;TZID=${selected}:20261025T090000`);
       expect(object).toContain(`DTEND;TZID=${selected}:20261025T100000`);
       expect(object).toContain(`TZID:${selected}`);
-      await expect(editor.getByRole('dialog')).toHaveCount(0);
+      await expect(editor).toHaveCount(0);
     }
 
     await page.goto('/#/calendar/day/2026-03-29');
@@ -105,6 +105,9 @@ test('new timed events start in the saved calendar zone and let the author choos
     await expect(toast(page, 'Choose start and end times that occur once in the selected time zone.')).toBeVisible();
     await expect(start).toHaveValue('2:00 AM');
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+    // The title typed is asked about first.
+    await editor.locator('ui-confirm.discard').getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(editor).toHaveCount(0);
 
     await page.locator('calendar-time-grid button.all-day-create').press('Enter');
     await editor.getByLabel('Summary', { exact: true }).fill('Berlin all-day appointment');
@@ -135,7 +138,7 @@ test('the editor shows and saves an existing timed event in the saved calendar z
     await page.reload();
     await page.getByRole('button', { name: new RegExp(event.summary) }).click();
     await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit Event' }).click();
-    const editor = page.locator('calendar-event-modal');
+    const editor = page.locator('calendar-event-editor');
     const start = editor.getByLabel('Start Time', { exact: true });
     const end = editor.getByLabel('End Time', { exact: true });
     await expect(start).toHaveValue('9:00 AM');
@@ -149,7 +152,7 @@ test('the editor shows and saves an existing timed event in the saved calendar z
     const saved = page.waitForResponse(res => res.request().method() === 'POST' && new URL(res.url()).pathname.endsWith('/edit'));
     await editor.getByRole('button', { name: 'Save', exact: true }).click();
     expect((await saved).ok()).toBe(true);
-    await expect(editor.getByRole('dialog')).toHaveCount(0);
+    await expect(editor).toHaveCount(0);
     const stored = await readCalendarObject(event.uid);
     expect(stored).toMatch(/DTSTART:20261210T083000Z\r?\n/);
     expect(stored).toMatch(/DTEND:20261210T093000Z\r?\n/);

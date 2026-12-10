@@ -95,6 +95,7 @@ export default {
       save: 'حفظ التغييرات المحددة',
     },
     deletedElsewhere: 'حُذف هذا الحدث على جهاز آخر.',
+    moveChangedElsewhere: 'تغيّر هذا الحدث على جهاز آخر، لذا لم يُنقل.',
     loadFailed: 'تعذر تحميل تقويمك. تحقق من الاتصال وأعد المحاولة.',
     months: {
       '0': 'يناير',
@@ -253,6 +254,7 @@ export default {
     eventLinkUnavailable: 'هذا الحدث أو التكرار غير متاح.',
     loadingEventLink: 'جارٍ فتح الحدث…',
     backToCalendar: 'العودة إلى التقويم',
+    discardMessage: 'لم تُحفظ تغييراتك على هذا الحدث.',
     deleteEvent: 'حذف الحدث',
     move: 'نقل',
     moveEvent: 'نقل الحدث',

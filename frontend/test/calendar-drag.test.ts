@@ -1,6 +1,6 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { browserCalendarZone, loadCalendarZone, type CalendarZone } from '../src/utils/calendar-zone';
-import { movedEventTimes, type RescheduleEvent } from '../../plugins/caldav/frontend/calendar-drag';
+import { movedEventTimes, stopEventDrag, type RescheduleEvent } from '../../plugins/caldav/frontend/calendar-drag';
 import type { EventData } from '../../plugins/caldav/frontend/calendar-service';
 import { I18nStore } from '../src/store/i18n-store';
 import { cleanup, mount, record, shadowAll } from './helpers/dom';
@@ -27,6 +27,10 @@ class FakeDataTransfer {
     getData(type: string) {
         return this.data[type] ?? '';
     }
+    dragImage?: { image: Element; x: number; y: number };
+    setDragImage(image: Element, x: number, y: number) {
+        this.dragImage = { image, x, y };
+    }
 }
 
 /** A drag event at `clientY`, which jsdom cannot construct either. */
@@ -38,7 +42,7 @@ function dragEvent(type: string, dataTransfer: FakeDataTransfer, clientY = 0) {
 
 /**
  * Drags `chip` onto `target` as a pointer would, and gives the times the
- * editor is then offered. jsdom lays nothing out, so every box is at the top
+ * drop then saves. jsdom lays nothing out, so every box is at the top
  * of the page and `clientY` is the pointer's place in the box it is over.
  */
 function dragAndDrop(view: HTMLElement, chip: Element, target: Element, zone: CalendarZone, grabY = 0, dropY = 0) {
@@ -136,4 +140,44 @@ it('moves an overnight event by the distance from the segment it was picked up b
     });
     // Put down where it was, it does not move.
     expect(dragAndDrop(grid, segment, secondDay, zone, 0, 0)).toBeUndefined();
+});
+
+it('lifts the chip in hand as a tilted copy, and fades the one left behind until the drag ends', async () => {
+    vi.useFakeTimers();
+    try {
+        const lunch: EventData = {
+            uid: 'lunch', summary: 'Lunch', start: '2026-06-08T11:00:00Z', end: '2026-06-08T12:00:00Z',
+            path: '/cal/personal/lunch.ics', calendarPath: '/cal/personal/', etag: 'v1',
+        };
+        const month = await mount('calendar-month-view', {
+            date: new Date(2026, 5, 1), events: [lunch], i18nStore: new I18nStore(),
+        });
+        const chip = shadowAll(month, '.event-chip').find(node => node.textContent?.includes('Lunch'))!;
+        // jsdom lays nothing out: the chip is given its box.
+        chip.getBoundingClientRect = () => ({ left: 100, top: 40, width: 120, height: 18 }) as DOMRect;
+        const data = new FakeDataTransfer();
+        const start = dragEvent('dragstart', data, 50);
+        Object.defineProperty(start, 'clientX', { value: 130 });
+        chip.dispatchEvent(start);
+
+        // The image is a copy of the chip, leaning, offset by its holder's padding.
+        const holder = data.dragImage!.image as HTMLElement;
+        expect(holder.className).toBe('event-drag-image');
+        expect(holder.parentNode).toBe(month.shadowRoot);
+        const copy = holder.firstElementChild as HTMLElement;
+        expect(copy.textContent).toBe(chip.textContent);
+        expect([copy.style.transform, copy.style.inlineSize]).toEqual(['rotate(3deg)', '120px']);
+        expect([data.dragImage!.x, data.dragImage!.y]).toEqual([42, 22]);
+        expect(chip.hasAttribute('data-event-dragged')).toBe(true);
+        expect(copy.hasAttribute('data-event-dragged')).toBe(false);
+
+        // Drawn, the copy goes; the chip stays faded while it is in hand.
+        vi.runAllTimers();
+        expect(holder.isConnected).toBe(false);
+        expect(chip.hasAttribute('data-event-dragged')).toBe(true);
+        stopEventDrag();
+        expect(chip.hasAttribute('data-event-dragged')).toBe(false);
+    } finally {
+        vi.useRealTimers();
+    }
 });

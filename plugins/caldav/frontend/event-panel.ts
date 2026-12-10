@@ -3,9 +3,32 @@ import { customElement, property } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import '../../../frontend/src/components/alps-detail-panel';
+import { popupStyles, type AlpsPopup } from '../../../frontend/src/components/alps-popup';
+import { motionStyles } from '../../../frontend/src/utils/motion';
 import '../../../frontend/src/components/alps-icon-btn';
+import type { AlpsIconBtn } from '../../../frontend/src/components/alps-icon-btn';
 import './calendar-event-preview';
 import type { EventData } from './calendar-service';
+
+/** Which occurrences of a series an edit is of. */
+export type EditScope = 'occurrence' | 'following' | 'series';
+
+const SCOPE_LABELS: Record<EditScope, string> = {
+    occurrence: 'calendar.editOccurrence',
+    following: 'calendar.editFollowing',
+    series: 'calendar.editSeries',
+};
+
+/** The occurrences an edit of `e` can be of, when there is a choice: none
+ * for an event that is not an occurrence, or one only its series changes. */
+export function editScopes(e: EventData): EditScope[] {
+    if (!(e.canEditOccurrence || e.canEditFollowing) || !e.recurrenceId || !e.etag) return [];
+    return [
+        ...(e.canEditOccurrence ? ['occurrence' as const] : []),
+        ...(e.canEditFollowing ? ['following' as const] : []),
+        'series',
+    ];
+}
 
 /**
  * One event, in the narrow panel beside the calendar, where the task panel
@@ -21,7 +44,10 @@ import type { EventData } from './calendar-service';
  * The page keeps which event is open, in the address. The panel fires `edit`,
  * `delete` and `move` with the event, and `close` for the close button, the
  * back arrow and Escape. Until the page has the event, `event` is unset and
- * the panel says it is opening it, or, with `failed`, that it cannot.
+ * the panel says it is opening it, or, with `failed`, that it cannot. The pen
+ * opens the event's editor (see CalendarEventEditor) in the panel's place; on
+ * an occurrence of a series it is a menu of what to edit, and `edit` carries
+ * the `scope` chosen.
  */
 @customElement('event-panel')
 export class EventPanel extends LitElement {
@@ -35,7 +61,7 @@ export class EventPanel extends LitElement {
     /** A back arrow in place of the close button, for a phone. */
     @property({ type: Boolean }) back = false;
 
-    static styles = css`
+    static styles = [motionStyles, popupStyles, css`
         :host {
             display: block;
             height: 100%;
@@ -49,7 +75,7 @@ export class EventPanel extends LitElement {
             color: var(--text-secondary, #4b5563);
             font-size: 13px;
         }
-    `;
+    `];
 
     connectedCallback() {
         super.connectedCallback();
@@ -65,8 +91,25 @@ export class EventPanel extends LitElement {
         return this.i18nStore?.t(key) ?? key;
     }
 
+    /** The focus on the pen, once drawn, as an edit ends with the focus in
+     * it: to edit again from where the edit began. An event that cannot be
+     * changed has the close button, or on a phone the back arrow. */
+    async focusPen() {
+        await this.updateComplete;
+        const button = this.renderRoot.querySelector<AlpsIconBtn>('.edit-btn, .close-btn');
+        if (button) {
+            await button.updateComplete;
+            button.focus();
+        }
+    }
+
     private send(type: 'edit' | 'delete' | 'move' | 'close') {
         this.dispatchEvent(new CustomEvent(type, { detail: { event: this.event } }));
+    }
+
+    private edit(click: Event, scope: EditScope) {
+        (click.currentTarget as HTMLElement).closest<AlpsPopup>('alps-popup')?.close();
+        this.dispatchEvent(new CustomEvent('edit', { detail: { event: this.event, scope } }));
     }
 
     private renderActions(e: EventData) {
@@ -75,6 +118,7 @@ export class EventPanel extends LitElement {
         const seriesEditOnly = e.seriesMaster && !e.canEditOccurrence && !e.canEditFollowing;
         const canDeleteFollowing = e.role === 'organizer' ? !!e.canCancelFollowing : !!(e.canEditOccurrence || e.canEditFollowing);
         const seriesDeleteOnly = e.seriesMaster && !e.canEditOccurrence && !e.canCancelOccurrence && !canDeleteFollowing;
+        const scopes = editScopes(e);
         return html`
             <alps-icon-btn slot="actions" class="delete-btn" icon="trash"
                 title=${t(seriesDeleteOnly ? 'calendar.deleteSeries' : 'calendar.deleteEvent')}
@@ -84,9 +128,21 @@ export class EventPanel extends LitElement {
                     title=${t(e.seriesMaster && !e.canMoveFollowing ? 'calendar.moveSeries' : 'calendar.moveEvent')}
                     @click=${() => this.send('move')}></alps-icon-btn>
             ` : nothing}
-            <alps-icon-btn slot="end" class="edit-btn" icon="pen"
-                title=${t(seriesEditOnly ? 'calendar.editSeries' : 'calendar.editEvent')}
-                @click=${() => this.send('edit')}></alps-icon-btn>
+            ${scopes.length ? html`
+                <!-- What to edit is asked here, by the pen: the panel keeps the edit beside the calendar. -->
+                <alps-popup slot="end" class="edit-menu" align="end" position="bottom">
+                    <alps-icon-btn slot="trigger" class="edit-btn" icon="pen" title=${t('calendar.editEvent')}></alps-icon-btn>
+                    ${scopes.map(scope => html`
+                        <button type="button" class="dropdown-item" data-scope=${scope} @click=${(click: Event) => this.edit(click, scope)}>
+                            <span class="item-text">${t(SCOPE_LABELS[scope])}</span>
+                        </button>
+                    `)}
+                </alps-popup>
+            ` : html`
+                <alps-icon-btn slot="end" class="edit-btn" icon="pen"
+                    title=${t(seriesEditOnly ? 'calendar.editSeries' : 'calendar.editEvent')}
+                    @click=${() => this.send('edit')}></alps-icon-btn>
+            `}
         `;
     }
 

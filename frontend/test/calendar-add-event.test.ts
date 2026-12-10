@@ -12,7 +12,7 @@ import '../../plugins/caldav/frontend/calendar-page';
 import type { AlpsSidebar } from '../src/components/alps-sidebar';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
-import { cleanup, flush, mount, shadow, update, waitFor } from './helpers/dom';
+import { cleanup, flush, mount, shadow, shadowAll, update, waitFor } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -55,8 +55,10 @@ describe('Add event', () => {
     shadow(el, 'alps-sidebar alps-create-button').click();
     await settle(el);
 
-    expect(shadow<El>(el, 'calendar-event-modal').open).toBe(true);
-    // The drawer stayed open behind the editor, and over the calendar once
+    // The editor takes the screen, in the panel, a new event's.
+    expect(shadow<El>(el, 'calendar-event-editor').event).toBeUndefined();
+    expect(shadowAll(el, '.layout.panel-open')).toHaveLength(1);
+    // The drawer stayed open over the editor, and over the calendar once
     // the editor was gone.
     expect(bar.isOpen).toBe(false);
     expect(bar.classList.contains('open')).toBe(false);

@@ -2,7 +2,7 @@
  * The event editor's calendar picker, and its start and end.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
 import { I18nStore } from '../src/store/i18n-store';
 import { browserCalendarZone, loadCalendarZone, type CalendarZone } from '../src/utils/calendar-zone';
@@ -23,7 +23,7 @@ describe('the event editor', () => {
         ['/cal/tasks/', '/cal/work/'],
         ['/cal/deleted/', '/cal/work/'],
     ])('selects the default event calendar or an eligible fallback for %s', async (preferred, expected) => {
-        const el = await mount<El>('calendar-event-modal', {
+        const el = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key },
             calendars: [
                 { name: 'Shared', description: '', path: '/cal/shared/', readOnly: true },
@@ -32,7 +32,6 @@ describe('the event editor', () => {
                 { name: 'Personal', description: '', path: '/cal/personal/' },
             ],
             defaultEventCalendar: preferred,
-            open: true,
         });
         const picker = shadow<El>(el, '#event-calendar');
         await picker.updateComplete;
@@ -43,14 +42,13 @@ describe('the event editor', () => {
 
     it('creates an event in the calendar picked for it', async () => {
         const create = vi.spyOn(calendarService, 'createEvent').mockResolvedValue({ ok: 'true', path: '/cal/home/dentist.ics' });
-        const el = await mount<El>('calendar-event-modal', {
+        const el = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key },
             calendars: [
                 { name: 'Work', description: '', path: '/cal/work/' },
                 { name: 'Home', description: '', path: '/cal/home/' },
             ],
             initialDate: new Date(2026, 8, 14, 10, 0),
-            open: true,
         });
         const picker = shadow<El>(el, 'alps-select');
         await picker.updateComplete;
@@ -82,7 +80,7 @@ describe('the event editor', () => {
         // The server keeps an event in its calendar when it is updated. The
         // picker could be changed all the same, and the save then ignored
         // the calendar picked and said nothing.
-        const el = await mount<El>('calendar-event-modal', {
+        const el = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key },
             calendars: [
                 { name: 'Work', description: '', path: '/cal/work/' },
@@ -93,7 +91,6 @@ describe('the event editor', () => {
                 uid: 'review', summary: 'Review', start: '2026-09-16T08:00:00Z', end: '2026-09-16T09:00:00Z',
                 path: '/cal/home/review.ics', calendarPath: '/cal/home/', etag: 'v1',
             },
-            open: true,
         });
         const picker = shadow<El>(el, 'alps-select');
         await picker.updateComplete;
@@ -104,7 +101,7 @@ describe('the event editor', () => {
     });
 
     it('shows each saved guest’s answer next to their name while editing', async () => {
-        const el = await mount<El>('calendar-event-modal', {
+        const el = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key },
             event: {
                 uid: 'review', summary: 'Review', start: '2026-09-16T08:00:00Z', end: '2026-09-16T09:00:00Z',
@@ -116,7 +113,6 @@ describe('the event editor', () => {
                     { email: 'dorothy@example.com', name: 'Dorothy', status: 'needs-action' },
                 ],
             },
-            open: true,
         });
         const guests = shadow<El>(el, '#event-guests');
         await el.updateComplete;
@@ -163,10 +159,9 @@ describe('the event editor', () => {
     }
 
     it('takes the end along when the start moves past it', async () => {
-        const el = await mount<El>('calendar-event-modal', {
+        const el = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key },
             initialDate: new Date(2026, 8, 14, 10, 0),
-            open: true,
         });
         expect([el.startDate, el.startTime, el.endDate, el.endTime]).toEqual(['2026-09-14', '10:00', '2026-09-14', '11:00']);
 
@@ -184,10 +179,9 @@ describe('the event editor', () => {
     it('refuses to save an event that ends before it starts, and says so', async () => {
         const create = vi.spyOn(calendarService, 'createEvent').mockResolvedValue({ ok: 'true', path: '/cal/work/x.ics' });
         const toasts = record<CustomEvent>(window, 'show-toast');
-        const el = await mount<El>('calendar-event-modal', {
+        const el = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key },
             initialDate: new Date(2026, 8, 14, 10, 0),
-            open: true,
         });
         el.summary = 'Review';
         await type(el, 'end', 'time', '9:00 AM');
@@ -199,7 +193,7 @@ describe('the event editor', () => {
 
         expect(create).not.toHaveBeenCalled();
         expect(toasts.map(t => t.detail.message)).toEqual(['calendar.endBeforeStart', 'calendar.endBeforeStart']);
-        expect(el.open).toBe(true);
+        expect(el.finished).toBe(false);
     });
 
     describe('in a display time zone other than the browser\'s', () => {
@@ -217,12 +211,11 @@ describe('the event editor', () => {
 
         async function editor(event: Record<string, unknown>, options: { i18nStore?: unknown; zone?: CalendarZone } = {}) {
             process.env.TZ = 'Europe/Berlin';
-            return mount<El>('calendar-event-modal', {
+            return mount<El>('calendar-event-editor', {
                 i18nStore: options.i18nStore ?? { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
                 displayZone: options.zone ?? await loadCalendarZone('America/New_York'),
                 calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
                 event: { uid: 'standup', summary: 'Standup', path, calendarPath: '/cal/work/', etag: '"v1"', ...event },
-                open: true,
             });
         }
 
@@ -464,21 +457,19 @@ describe('the event editor', () => {
     });
 
     it('opens an all-day event written with no length as its one day', async () => {
-        const el = await mount<El>('calendar-event-modal', {
+        const el = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key },
             event: { uid: 'u', summary: 'Holiday', start: '2026-09-14T00:00:00Z', end: '2026-09-14T00:00:00Z', allDay: true, path: '/cal/work/u.ics', calendarPath: '/cal/work/' },
-            open: true,
         });
         expect([el.startDate, el.endDate]).toEqual(['2026-09-14', '2026-09-14']);
     });
 
     it('uses the saved duration for new timed events through midnight', async () => {
-        const el = await mount<El>('calendar-event-modal', {
+        const el = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key },
             settingsStore: { getState: () => ({ calendarEventDuration: 45 }) },
             initialDate: new Date(2026, 8, 14, 23, 45),
             initialAllDay: false,
-            open: true,
         });
 
         expect([el.startDate, el.startTime, el.endDate, el.endTime]).toEqual(['2026-09-14', '23:45', '2026-09-15', '00:30']);
@@ -486,11 +477,10 @@ describe('the event editor', () => {
 
     it('authors a weekly interval and selected weekdays with a count', async () => {
         const create = vi.spyOn(calendarService, 'createEvent').mockResolvedValue({ ok: 'true', path: '/cal/work/plan.ics' });
-        const el = await mount<El>('calendar-event-modal', {
+        const el = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key },
             calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
             initialDate: new Date(2026, 8, 14, 9),
-            open: true,
         });
         el.summary = 'Planning';
         const select = shadow<El>(el, '#event-repeat');
@@ -527,9 +517,8 @@ describe('the event editor', () => {
             repeat: { frequency: 'DAILY', interval: 2, untilDate: '2026-09-23' },
             repeatZone: 'Europe/Berlin',
         };
-        const el = await mount<El>('calendar-event-modal', {
-            i18nStore: { t: (key: string) => key }, event, open: true,
-        });
+        const el = await mount<El>('calendar-event-editor', {
+            i18nStore: { t: (key: string) => key }, event, });
         const field = shadow<HTMLInputElement>(el, '#event-repeat-until');
         expect(field.value).toBe('2026-09-23');
         field.value = '2026-09-24';
@@ -547,7 +536,7 @@ describe('the event editor', () => {
             rrule: 'BYDAY=-1MO;FREQ=MONTHLY;BYSETPOS=1',
         };
         const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path: event.path });
-        const el = await mount<El>('calendar-event-modal', { i18nStore: { t: (key: string) => key }, event, open: true });
+        const el = await mount<El>('calendar-event-editor', { i18nStore: { t: (key: string) => key }, event });
         expect(shadow<El>(el, '#event-repeat').value).toBe('CUSTOM');
         expect(el.shadowRoot!.querySelector('#event-repeat-interval')).toBeNull();
         el.summary = 'New title';
@@ -562,11 +551,10 @@ describe('the event editor', () => {
         });
         const create = vi.spyOn(calendarService, 'createEvent').mockResolvedValue({ ok: 'true', path: '/cal/work/weekly.ics' });
         for (const zone of ['Europe/Berlin', 'UTC']) {
-            const el = await mount<El>('calendar-event-modal', {
+            const el = await mount<El>('calendar-event-editor', {
                 i18nStore: { t: (key: string) => key },
                 calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
             initialDate: new Date(2026, 9, 18, 9),
-                open: true,
             });
             el.summary = 'Weekly meeting';
             const repeat = shadow<El>(el, '#event-repeat');
@@ -585,11 +573,10 @@ describe('the event editor', () => {
     });
 
     it('accepts shorthand times and replaces a stale end draft when start moves past it', async () => {
-        const el = await mount<El>('calendar-event-modal', {
+        const el = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
             calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
             initialDate: new Date(2026, 8, 14, 10, 0),
-            open: true,
         });
         await el.updateComplete;
         const endField = shadow<El>(el, '#event-end-time');
@@ -628,13 +615,12 @@ describe('the event editor', () => {
             organizer: { email: 'ada@example.com' },
             attendees: [{ email: 'grace@example.org', status: 'accepted' }],
         };
-        const single = await mount<El>('calendar-event-modal', {
+        const single = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
             calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
             event: meeting,
             editingOccurrence: true,
             editingFollowing: false,
-            open: true,
         });
         await single.updateComplete;
         const singleGuests = single.shadowRoot?.querySelector('#event-guests') as El | null;
@@ -642,25 +628,23 @@ describe('the event editor', () => {
         expect(singleGuests?.disabled).toBeFalsy();
         cleanup();
 
-        const range = await mount<El>('calendar-event-modal', {
+        const range = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
             calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
             event: meeting,
             editingOccurrence: true,
             editingFollowing: true,
-            open: true,
         });
         await range.updateComplete;
         expect(range.shadowRoot?.querySelector('#event-guests')).toBeNull();
         cleanup();
 
-        const series = await mount<El>('calendar-event-modal', {
+        const series = await mount<El>('calendar-event-editor', {
             i18nStore: { t: (key: string) => key, getIntlLanguage: () => 'en-US' },
             calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
             event: { ...meeting, recurrenceId: undefined, seriesDetailsOnly: true },
             editingSeries: true,
             editingOccurrence: false,
-            open: true,
         });
         await series.updateComplete;
         const seriesGuests = series.shadowRoot?.querySelector('#event-guests') as El | null;

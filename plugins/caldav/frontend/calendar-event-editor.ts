@@ -13,6 +13,7 @@ import { eventDifferences, guardedResolution } from './event-conflict';
 import './calendar-reminder-editor';
 import type { CalendarReminderEditor } from './calendar-reminder-editor';
 import '../../../frontend/src/components/ui-modal';
+import '../../../frontend/src/components/alps-detail-panel';
 import '../../../frontend/src/components/alps-input';
 import type { AlpsInput } from '../../../frontend/src/components/alps-input';
 import '../../../frontend/src/components/alps-select';
@@ -20,11 +21,11 @@ import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-address-input';
 import type { AlpsAddressInput } from '../../../frontend/src/components/alps-address-input';
 import '../../../frontend/src/components/ui-confirm';
-import { modalButtonStyles } from '../../../frontend/src/components/ui-modal';
 import { isolatedCaption, isolatedSentence } from '../../../frontend/src/utils/bidi';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { calendarTimeEntry } from './calendar-time-entry';
+import { UnsavedEditHold } from '../../../frontend/src/utils/kept-edits';
 
 type TimeField = 'start' | 'end';
 
@@ -68,8 +69,24 @@ function strongVersion(etag?: string): etag is string {
     return !!version && !version.startsWith('W/');
 }
 
-@customElement('calendar-event-modal')
-export class CalendarEventModal extends LitElement {
+/**
+ * An event's editor, in the narrow panel beside the calendar where the event
+ * is read (see EventPanel). It opens on `event`, or on a new event from
+ * `initialDate`, `initialHour` and `initialAllDay`; the page draws a new
+ * editor for every edit begun.
+ *
+ * As in the task panel, the toolbar names what is edited, and Save or Cancel
+ * at the panel's foot end the edit; there is no close button. Escape and a
+ * phone's back arrow do what Cancel does. Leaving an edit with changes not
+ * yet saved asks first (see confirmLeave).
+ *
+ * Sends `saved` once the event is stored, with the `path` it is stored at
+ * (none when the version stored was kept as it was), `cancel-edit` once the
+ * edit is left without saving, and `conflict` when the server refused a save
+ * because the event changed or went elsewhere.
+ */
+@customElement('calendar-event-editor')
+export class CalendarEventEditor extends LitElement {
     @consume({ context: calendarZoneContext, subscribe: true })
     @state() private displayZone = browserCalendarZone;
 
@@ -79,7 +96,6 @@ export class CalendarEventModal extends LitElement {
     settingsStore!: SettingsStore;
 
     @property({ type: Object }) event?: EventData;
-    @property({ attribute: false }) proposedTimes?: EventTimes;
     /** The zone shown by the fields and the exact instants they were drawn from. */
     private fieldZone = browserCalendarZone;
     private drawn?: { fields: EventTimes & { allDay: boolean }; times: EventTimes };
@@ -94,7 +110,8 @@ export class CalendarEventModal extends LitElement {
     @property({ type: Boolean }) initialAllDay?: boolean;
     @property({ type: Array }) calendars: CalendarData[] = [];
     @property({ type: String }) defaultEventCalendar = '';
-    @property({ type: Boolean }) open = false;
+    /** A back arrow in the toolbar, for a phone, where the panel takes the screen. */
+    @property({ type: Boolean }) back = false;
     /** Who tells the guests about a change: the calendar server, or alps by email. */
     @property({ type: String }) scheduling: 'server' | 'email' = 'email';
 
@@ -139,11 +156,42 @@ export class CalendarEventModal extends LitElement {
     private clock = new TimeFormatController(this);
     @state() private availability?: { key: string; result?: AvailabilityResult };
     private availabilityRead?: AbortController;
+    /** Asking whether to discard unsaved changes; see confirmLeave. */
+    @state() private askDiscard = false;
+    private answerDiscard?: (discard: boolean) => void;
+    /** Saved: the page takes the editor away, and nothing here is saved again. */
+    @state() private finished = false;
+    /** The form as it opened, to tell whether anything was changed. */
+    private opened = '';
+    /** An unsaved edit holds automatic reloads back, and the browser asks
+     * before the tab goes. */
+    readonly unsavedEdit = new UnsavedEditHold(this, () => this.dirty);
 
     static styles = [
         motionStyles,
-        modalButtonStyles,
         css`
+            :host {
+                display: block;
+                height: 100%;
+                min-height: 0;
+            }
+            alps-detail-panel {
+                --detail-panel-padding: 20px 16px;
+            }
+            .heading {
+                margin: 0;
+                overflow: hidden;
+                font-size: 16px;
+                font-weight: 600;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .actions {
+                display: flex;
+                justify-content: flex-end;
+                gap: 8px;
+                width: 100%;
+            }
             .form-group {
                 margin-bottom: 16px;
             }
@@ -244,15 +292,6 @@ export class CalendarEventModal extends LitElement {
                 border-color: var(--accent-color, #2563eb);
                 box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
             }
-            .event-editor::part(dialog) { block-size: 100dvh; }
-            .event-editor::part(card) {
-                box-sizing: border-box;
-                max-inline-size: calc(100% - 32px);
-                max-block-size: calc(100vh - 32px);
-                max-block-size: calc(100dvh - 32px);
-                overflow: auto;
-                overscroll-behavior: contain;
-            }
             .conflict-review { margin-block-end: 12px; }
             .conflict-review h3 { font-size: 15px; margin-block: 0 8px; }
             .conflict-review .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -273,9 +312,12 @@ export class CalendarEventModal extends LitElement {
         `
     ];
 
-    willUpdate(changedProperties: Map<string, any>) {
-        if (this.fieldZone === this.displayZone || !this.open || changedProperties.has('open')
-            || !this.event || this.event.floating || !this.startDate || !this.endDate) return;
+    willUpdate() {
+        if (!this.hasUpdated) {
+            this.start();
+            return;
+        }
+        if (this.fieldZone === this.displayZone || !this.event || this.event.floating || !this.startDate || !this.endDate) return;
 
         // An all-day event's dates are the same in every zone, and so is the
         // 00:00 kept behind them for when it is made timed: the zone follows
@@ -289,124 +331,143 @@ export class CalendarEventModal extends LitElement {
         // Keep pending text and its zone label together. Committing the
         // last draft requests another update, which can redraw both fields.
         if (this.timeDrafts.start !== undefined || this.timeDrafts.end !== undefined) return;
+        // The same times, spelled in another zone: not a change of the user's.
+        const untouched = this.formState() === this.opened;
         const times = this.formTimes();
         this.fieldZone = this.displayZone;
         this.showTimes(times);
         this.drawn = { fields: this.timeFields(), times };
+        if (untouched) this.opened = this.formState();
+    }
+
+    /** Fills the form from the event, or for a new one from where it was asked for. */
+    private start() {
+        this.fieldZone = this.displayZone;
+        const pad = (n: number) => n.toString().padStart(2, '0');
+        this.calendarChosen = false;
+
+        this.askNotify = false;
+        this.notifyRefused = undefined;
+        this.conversion = undefined;
+        this.conflict = undefined;
+        this.timeDrafts = {};
+        this.invalidTimes = {};
+        this.announcedTimeError = undefined;
+        this.browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        this.creationZone = calendarDisplayZone(this.settingsStore?.getState().calendarDisplayZone) || this.browserZone;
+        this.creationZoneOptions = [...new Set([this.creationZone, this.browserZone, 'UTC', ...namedTimeZones])].sort()
+            .map(zone => ({ value: zone, label: zone }));
+        this.resetRepeat();
+        this.attendees = (this.event?.attendees ?? []).map(addressOfPerson);
+        const types = new Map<string, CalendarResourceType>();
+        for (const attendee of this.event?.attendees ?? []) {
+            if (attendee.userType) types.set(attendee.email.toLowerCase(), attendee.userType);
+        }
+        this.resourceTypes = types;
+        this.conferenceLink = this.event?.conferenceLink ?? '';
+        this.classification = this.event?.classification ?? '';
+        this.reminders = this.event?.reminders ?? [];
+        this.remindersChanged = false;
+        if (this.event) {
+            const dates = this.event;
+            this.summary = this.event.summary || '';
+            this.location = this.event.location || '';
+            this.description = this.event.description || '';
+            this.calendarPath = this.event.calendarPath || (this.calendars.length > 0 ? this.calendars[0].path : '');
+            const isAllDay = isAllDayEvent(this.event);
+            this.isAllDay = isAllDay;
+
+            if (isAllDay) {
+                const start = new Date(dates.start);
+                this.startDate = `${start.getUTCFullYear()}-${pad(start.getUTCMonth() + 1)}-${pad(start.getUTCDate())}`;
+                this.startTime = '00:00';
+
+                const end = new Date(dates.end);
+                end.setUTCDate(end.getUTCDate() - 1);
+                this.endDate = `${end.getUTCFullYear()}-${pad(end.getUTCMonth() + 1)}-${pad(end.getUTCDate())}`;
+                // An event another client wrote with no length would
+                // otherwise open ending the day before it starts.
+                if (this.endDate < this.startDate) this.endDate = this.startDate;
+                this.endTime = '00:00';
+            } else if (this.event.floating) {
+                this.startDate = dates.start.slice(0, 10);
+                this.startTime = dates.start.slice(11, 16);
+                this.endDate = dates.end.slice(0, 10);
+                this.endTime = dates.end.slice(11, 16);
+            } else {
+                this.showTimes(dates);
+            }
+        } else {
+            this.summary = '';
+            this.location = '';
+            this.description = '';
+            this.calendarPath = this.initialCalendarPath();
+            const now = new Date();
+            let day = this.initialDate ?? this.displayZone.date(now);
+
+            // Stated by the view that was clicked. A midnight start is only the
+            // fallback for a caller that does not say; read on its own, it made
+            // the 00:00 row of the week and day grids open the all-day form.
+            const isFullDayClick = this.initialAllDay !== undefined
+                ? this.initialAllDay
+                : this.initialDate && this.initialHour === undefined && day.getHours() === 0 && day.getMinutes() === 0;
+
+            if (isFullDayClick) {
+                this.isAllDay = true;
+                this.startDate = localDateKey(day);
+                this.startTime = '00:00';
+                this.endDate = this.startDate;
+                this.endTime = '00:00';
+            } else {
+                this.isAllDay = false;
+                const minutesPerDay = 24 * 60;
+                const clock = (minutes: number) => `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
+                const start = this.initialDate
+                    ? (this.initialHour ?? day.getHours()) * 60 + (this.initialHour === undefined ? day.getMinutes() : 0)
+                    : (Math.floor(this.displayZone.minutes(now) / 60) + 1) * 60;
+                if (start >= minutesPerDay) day = nextCalendarDay(day);
+                const end = start % minutesPerDay + calendarEventDuration(this.settingsStore?.getState().calendarEventDuration);
+                this.startDate = localDateKey(day);
+                this.startTime = clock(start);
+                this.endDate = localDateKey(end >= minutesPerDay ? nextCalendarDay(day) : day);
+                this.endTime = clock(end);
+            }
+        }
+        const timed = !!this.event && !this.isAllDay && !this.event.floating;
+        const shown = timed ? { start: instant(this.event!.start), end: instant(this.event!.end) } : undefined;
+        this.drawn = shown && { fields: this.timeFields(), times: shown };
+        this.hasTimedFields = !this.isAllDay;
+        this.opened = this.formState();
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+        if (!this.hasAttribute('role')) this.setAttribute('role', 'region');
+    }
+
+    /** An edit begun starts in the title, as the dialog it replaces did. */
+    firstUpdated() {
+        const summary = this.renderRoot.querySelector<AlpsInput>('#event-summary');
+        // Once the field has drawn the input it hands the focus to.
+        if (summary) void summary.updateComplete.then(() => summary.focus());
     }
 
     updated(changedProperties: Map<string, any>) {
-        if (changedProperties.has('open') && this.open) {
-            this.fieldZone = this.displayZone;
-            const pad = (n: number) => n.toString().padStart(2, '0');
-            this.calendarChosen = false;
-            
-            this.askNotify = false;
-            this.notifyRefused = undefined;
-            this.conversion = undefined;
-            this.conflict = undefined;
-            this.timeDrafts = {};
-            this.invalidTimes = {};
-            this.announcedTimeError = undefined;
-            this.browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-            this.creationZone = calendarDisplayZone(this.settingsStore?.getState().calendarDisplayZone) || this.browserZone;
-            this.creationZoneOptions = [...new Set([this.creationZone, this.browserZone, 'UTC', ...namedTimeZones])].sort()
-                .map(zone => ({ value: zone, label: zone }));
-            this.resetRepeat();
-            this.attendees = (this.event?.attendees ?? []).map(addressOfPerson);
-            const types = new Map<string, CalendarResourceType>();
-            for (const attendee of this.event?.attendees ?? []) {
-                if (attendee.userType) types.set(attendee.email.toLowerCase(), attendee.userType);
-            }
-            this.resourceTypes = types;
-            this.conferenceLink = this.event?.conferenceLink ?? '';
-            this.classification = this.event?.classification ?? '';
-            this.reminders = this.event?.reminders ?? [];
-            this.remindersChanged = false;
-            if (this.event) {
-                const dates = this.proposedTimes ?? this.event;
-                this.summary = this.event.summary || '';
-                this.location = this.event.location || '';
-                this.description = this.event.description || '';
-                this.calendarPath = this.event.calendarPath || (this.calendars.length > 0 ? this.calendars[0].path : '');
-                const isAllDay = isAllDayEvent(this.event);
-                this.isAllDay = isAllDay;
-                
-
-                if (isAllDay) {
-                    const start = new Date(dates.start);
-                    this.startDate = `${start.getUTCFullYear()}-${pad(start.getUTCMonth() + 1)}-${pad(start.getUTCDate())}`;
-                    this.startTime = '00:00';
-
-                    const end = new Date(dates.end);
-                    end.setUTCDate(end.getUTCDate() - 1);
-                    this.endDate = `${end.getUTCFullYear()}-${pad(end.getUTCMonth() + 1)}-${pad(end.getUTCDate())}`;
-                    // An event another client wrote with no length would
-                    // otherwise open ending the day before it starts.
-                    if (this.endDate < this.startDate) this.endDate = this.startDate;
-                    this.endTime = '00:00';
-                } else if (this.event.floating) {
-                    this.startDate = dates.start.slice(0, 10);
-                    this.startTime = dates.start.slice(11, 16);
-                    this.endDate = dates.end.slice(0, 10);
-                    this.endTime = dates.end.slice(11, 16);
-                } else {
-                    this.showTimes(dates);
-                }
-            } else {
-                this.summary = '';
-                this.location = '';
-                this.description = '';
-                this.calendarPath = this.initialCalendarPath();
-                const now = new Date();
-                let day = this.initialDate ?? this.displayZone.date(now);
-
-                // Stated by the view that was clicked. A midnight start is only the
-                // fallback for a caller that does not say; read on its own, it made
-                // the 00:00 row of the week and day grids open the all-day form.
-                const isFullDayClick = this.initialAllDay !== undefined
-                    ? this.initialAllDay
-                    : this.initialDate && this.initialHour === undefined && day.getHours() === 0 && day.getMinutes() === 0;
-                
-                if (isFullDayClick) {
-                    this.isAllDay = true;
-                    this.startDate = localDateKey(day);
-                    this.startTime = '00:00';
-                    this.endDate = this.startDate;
-                    this.endTime = '00:00';
-                } else {
-                    this.isAllDay = false;
-                    const minutesPerDay = 24 * 60;
-                    const clock = (minutes: number) => `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
-                    const start = this.initialDate
-                        ? (this.initialHour ?? day.getHours()) * 60 + (this.initialHour === undefined ? day.getMinutes() : 0)
-                        : (Math.floor(this.displayZone.minutes(now) / 60) + 1) * 60;
-                    if (start >= minutesPerDay) day = nextCalendarDay(day);
-                    const end = start % minutesPerDay + calendarEventDuration(this.settingsStore?.getState().calendarEventDuration);
-                    this.startDate = localDateKey(day);
-                    this.startTime = clock(start);
-                    this.endDate = localDateKey(end >= minutesPerDay ? nextCalendarDay(day) : day);
-                    this.endTime = clock(end);
-                }
-            }
-            const timed = !!this.event && !this.isAllDay && !this.event.floating;
-            const shown = this.proposedTimes
-                ?? (timed ? { start: instant(this.event!.start), end: instant(this.event!.end) } : undefined);
-            this.drawn = shown && { fields: this.timeFields(), times: shown };
-            this.hasTimedFields = !this.isAllDay;
-        } else if (this.open && !this.event && (changedProperties.has('calendars') || changedProperties.has('defaultEventCalendar'))) {
+        const label = this.event ? this.event.summary || this.i18nStore?.t('calendar.noTitle') : this.i18nStore?.t('calendar.newEvent');
+        if (label && this.getAttribute('aria-label') !== label) this.setAttribute('aria-label', label);
+        if (!this.event && (changedProperties.has('calendars') || changedProperties.has('defaultEventCalendar'))) {
             if (!this.calendarChosen || !this.canSaveToCalendar) {
                 this.calendarChosen = false;
                 this.calendarPath = this.initialCalendarPath();
             }
         }
-        if (this.open && changedProperties.has('conflict')) {
+        if (changedProperties.has('conflict')) {
             const previous = changedProperties.get('conflict') as ConflictReview | undefined;
             if (this.conflict && (!previous || Boolean(previous.latest) !== Boolean(this.conflict.latest))) {
                 this.renderRoot.querySelector<HTMLElement>('#event-conflict-heading')?.focus();
             }
         }
-        if (this.availability && (!this.open || this.availability.key !== JSON.stringify(this.availabilityInput()))) {
+        if (this.availability && this.availability.key !== JSON.stringify(this.availabilityInput())) {
             this.availabilityRead?.abort();
             this.availability = undefined;
         }
@@ -418,10 +479,52 @@ export class CalendarEventModal extends LitElement {
         this.availability = undefined;
     }
 
-    private handleCancel() {
-        this.open = false;
-        this.dispatchEvent(new CustomEvent('close'));
+    /** What the form holds, to compare with what it opened with. The
+     * calendar counts once it is picked: until then it follows the list. */
+    private formState(): string {
+        return JSON.stringify([
+            this.summary, this.location, this.conferenceLink, this.classification, this.description,
+            this.calendarChosen && this.calendarPath, this.startDate, this.startTime, this.endDate, this.endTime,
+            this.timeDrafts, this.isAllDay, this.rruleFreq, this.repeatInterval, this.repeatDays, this.repeatEnd,
+            this.repeatCount, this.repeatUntil, this.creationZone, this.reminders, this.attendees,
+        ]);
     }
+
+    /** Whether the form holds a change not yet saved. */
+    get dirty(): boolean {
+        if (!this.hasUpdated || this.finished) return false;
+        const typed = this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.guests')?.hasPendingAddress ?? false;
+        return typed || this.formState() !== this.opened;
+    }
+
+    /**
+     * Whether the edit may be left: at once when nothing is unsaved, and
+     * otherwise once the user agrees to discard the changes. Not while a save
+     * is on its way, which the page would otherwise lose track of.
+     *
+     * The page asks before it opens another event or task, or follows the
+     * address elsewhere; the editor asks before its own Cancel and back.
+     */
+    confirmLeave(): Promise<boolean> {
+        if (this.isSaving) return Promise.resolve(false);
+        if (!this.dirty) return Promise.resolve(true);
+        this.answerDiscard?.(false);
+        this.askDiscard = true;
+        return new Promise(resolve => { this.answerDiscard = resolve; });
+    }
+
+    private settleDiscard(discard: boolean) {
+        this.askDiscard = false;
+        const answer = this.answerDiscard;
+        this.answerDiscard = undefined;
+        answer?.(discard);
+    }
+
+    /** Cancel, Escape and a phone's back arrow: out of the edit, once nothing
+     * the user wants is lost. */
+    private handleCancel = async () => {
+        if (await this.confirmLeave()) this.dispatchEvent(new CustomEvent('cancel-edit'));
+    };
 
     /**
      * Draws a timed event's start and end in the display zone, as the grid,
@@ -528,10 +631,10 @@ export class CalendarEventModal extends LitElement {
             return { start: `${this.startDate}T00:00:00.000Z`, end: endD.toISOString() };
         }
         if (this.event?.floating) {
-            const original = this.proposedTimes ?? this.event;
+            const { start: stored, end: storedEnd } = this.event;
             return {
-                start: original.start.slice(0, 16) === start ? original.start : `${start}:00`,
-                end: original.end.slice(0, 16) === end ? original.end : `${end}:00`,
+                start: stored.slice(0, 16) === start ? stored : `${start}:00`,
+                end: storedEnd.slice(0, 16) === end ? storedEnd : `${end}:00`,
             };
         }
         const inZone = (date: string, time: string) => {
@@ -746,7 +849,7 @@ export class CalendarEventModal extends LitElement {
     }
 
     private async handleSave() {
-        if (this.conflict || this.isSaving) return;
+        if (this.conflict || this.isSaving || this.finished) return;
         // A guest typed and not yet a pill is one the user means to invite,
         // whether or not the press on Save took the focus from the field.
         this.shadowRoot?.querySelector<AlpsAddressInput>('alps-address-input.guests')?.commitPending();
@@ -845,14 +948,14 @@ export class CalendarEventModal extends LitElement {
         void this.save(false, resolution && { ...resolution, notify: false });
     }
 
-    private finishSave() {
-        this.open = false;
-        this.dispatchEvent(new CustomEvent('saved'));
+    private finishSave(path?: string) {
+        this.finished = true;
+        this.dispatchEvent(new CustomEvent('saved', { detail: { path } }));
     }
 
     private async save(notify?: boolean, resolution?: EventResolution) {
         this.askNotify = false;
-        if (!this.canSaveToCalendar) return;
+        if (!this.canSaveToCalendar || this.finished) return;
         this.isSaving = true;
         let draft = this.conflict?.draft;
 
@@ -865,7 +968,7 @@ export class CalendarEventModal extends LitElement {
                 : await calendarService.createEvent(draft);
 
             announceCalendarMailSubmission(saved, key => this.i18nStore?.t(key));
-            this.finishSave();
+            this.finishSave(saved.path);
         } catch (e) {
             if (this.event?.path && draft && isVersionConflict(e)) {
                 this.conflict = { draft, choices: {} };
@@ -930,8 +1033,7 @@ export class CalendarEventModal extends LitElement {
                         detail: { message: this.i18nStore?.t('invitations.notTold'), type: 'error', duration: 8000 }
                     }));
                 }
-                this.open = false;
-                this.dispatchEvent(new CustomEvent('saved'));
+                this.finishSave(event.path);
             } else {
                 const preview = await calendarService.convertSeriesZone(event.path, input, false);
                 this.conversion = { timeZone: preview.timeZone, wallTime: preview.wallTime, preview };
@@ -1079,12 +1181,12 @@ export class CalendarEventModal extends LitElement {
         this.conflict = pending;
         try {
             const latest = await calendarService.fetchEvent(event.path, conflict.draft.recurrenceId);
-            if (!this.open || this.conflict !== pending) return;
+            if (!this.isConnected || this.conflict !== pending) return;
             this.conflict = latest.uid === event.uid && latest.recurrenceId === conflict.draft.recurrenceId
                 ? { draft: conflict.draft, latest, choices: {} }
                 : { draft: conflict.draft, choices: {}, error: 'calendar.deletedElsewhere' };
         } catch (error) {
-            if (!this.open || this.conflict !== pending) return;
+            if (!this.isConnected || this.conflict !== pending) return;
             this.conflict = { ...conflict, loading: false, error: isGone(error) ? 'calendar.deletedElsewhere' : 'calendar.conflict.reviewFailed' };
         }
     }
@@ -1147,8 +1249,6 @@ export class CalendarEventModal extends LitElement {
     }
 
     render() {
-        if (!this.open) return html``;
-        if (this.conversion) return this.renderConversion(this.conversion);
         const detailsOnly = !this.editingOccurrence && !!this.event?.seriesDetailsOnly;
         const heading = this.editingFollowing ? 'calendar.editFollowing' : this.editingOccurrence ? 'calendar.editOccurrence'
             : this.editingSeries ? 'calendar.editSeries' : this.event ? 'calendar.editEvent' : 'calendar.newEvent';
@@ -1177,12 +1277,9 @@ export class CalendarEventModal extends LitElement {
         }
 
         return html`
-            <ui-modal class="event-editor"
-                heading="${this.i18nStore?.t(heading)}"
-                width="450px"
-                ?dismissible=${!this.isSaving}
-                @cancel=${this.handleCancel}
-            >
+            <alps-detail-panel ?back=${this.back} backLabel=${this.i18nStore?.t('general.cancel') ?? ''}
+                @panel-back=${this.handleCancel} @panel-escape=${this.handleCancel}>
+                <h2 slot="actions" class="heading">${this.i18nStore?.t(heading)}</h2>
                 ${this.conflict ? this.renderConflict(this.conflict) : ''}
                 <div ?hidden=${!!this.conflict}>
                 <div class="form-group">
@@ -1383,8 +1480,8 @@ export class CalendarEventModal extends LitElement {
                 ></calendar-reminder-editor>
                 </div>
 
-                <div slot="actions">
-                    <alps-button variant="text" @click=${this.handleCancel} ?disabled=${this.isSaving}>
+                <div slot="footer" class="actions">
+                    <alps-button class="cancel" variant="text" @click=${this.handleCancel} ?disabled=${this.isSaving || this.finished}>
                         ${this.i18nStore?.t('general.cancel')}
                     </alps-button>
                     ${this.conflict ? html`
@@ -1394,11 +1491,13 @@ export class CalendarEventModal extends LitElement {
                         ${this.conflict.latest ? html`<alps-button class="conflict-save" variant="primary" @click=${this.saveResolution}
                             ?disabled=${this.isSaving || this.differences(this.conflict).some(({ key }) => !this.conflict?.choices[key])}
                             ?spinning=${this.isSaving}>${this.i18nStore?.t('calendar.conflict.save')}</alps-button>` : ''}
-                    ` : html`<alps-button variant="primary" @click=${this.handleSave} ?disabled=${this.isSaving || !this.summary || !this.canSaveToCalendar} ?spinning=${this.isSaving}>
+                    ` : html`<alps-button class="save" variant="primary" @click=${this.handleSave} ?disabled=${this.isSaving || this.finished || !this.summary || !this.canSaveToCalendar} ?spinning=${this.isSaving}>
                         ${this.i18nStore?.t('general.save')}
                     </alps-button>`}
                 </div>
-            </ui-modal>
+            </alps-detail-panel>
+
+            ${this.conversion ? this.renderConversion(this.conversion) : ''}
 
             ${this.askNotify ? html`
                 <ui-confirm
@@ -1421,6 +1520,26 @@ export class CalendarEventModal extends LitElement {
                     @cancel=${() => { this.notifyRefused = undefined; }}
                 ></ui-confirm>
             ` : ''}
+
+            ${this.askDiscard ? html`
+                <!-- The title and buttons are the task panel's, which ask the same. -->
+                <ui-confirm
+                    class="discard"
+                    heading=${this.i18nStore?.t('tasks.discardTitle')}
+                    message=${this.i18nStore?.t('calendar.discardMessage')}
+                    confirmText=${this.i18nStore?.t('tasks.discard')}
+                    cancelText=${this.i18nStore?.t('tasks.keepEditing')}
+                    isDanger
+                    @confirm=${() => this.settleDiscard(true)}
+                    @cancel=${() => this.settleDiscard(false)}
+                ></ui-confirm>
+            ` : ''}
         `;
+    }
+}
+
+declare global {
+    interface HTMLElementTagNameMap {
+        'calendar-event-editor': CalendarEventEditor;
     }
 }

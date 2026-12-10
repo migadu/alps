@@ -38,7 +38,7 @@ test("an occurrence link opens the exact event beside the calendar, and its edit
   await page.reload();
   await expect(panel.getByRole("heading", { name: chosen, exact: true })).toBeVisible();
   await page.evaluate(hash => { window.location.hash = hash; }, `${link}&edit=1`);
-  const editor = page.locator("calendar-page calendar-event-modal");
+  const editor = page.locator("calendar-page calendar-event-editor");
   await expect(editor.getByLabel("Summary", { exact: true })).toHaveValue(chosen);
   await expect(editor.getByLabel("Start Date", { exact: true })).toHaveValue("2026-08-01");
   await page.reload();

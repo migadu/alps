@@ -10,7 +10,7 @@ test("guest availability without a scheduling outbox still lets the editor save"
   await page.goto("/#/calendar/month/2026-06");
   await expect(page.getByRole("checkbox", { name: "Calendar", exact: true })).toBeVisible();
   await page.locator("calendar-page alps-create-button").click();
-  const modal = page.locator("calendar-page calendar-event-modal");
+  const modal = page.locator("calendar-page calendar-event-editor");
   await modal.getByLabel("Summary", { exact: true }).fill(title);
   await modal.getByLabel("All Day").check();
   await modal.getByLabel("Start Date").fill("2026-06-16");

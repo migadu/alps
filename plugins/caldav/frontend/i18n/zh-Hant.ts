@@ -90,6 +90,7 @@ export default {
       save: '儲存選取的變更',
     },
     deletedElsewhere: '此行程已在其他裝置上刪除。',
+    moveChangedElsewhere: '此行程已在其他裝置上變更，因此未移動。',
     loadFailed: '無法載入您的行事曆。請檢查連線後重試。',
     months: {
       '0': '一月',
@@ -248,6 +249,7 @@ export default {
     eventLinkUnavailable: '此行程或重複項目無法使用。',
     loadingEventLink: '正在開啟行程…',
     backToCalendar: '返回日曆',
+    discardMessage: '對此行程的變更尚未儲存。',
     deleteEvent: '刪除行程',
     move: '移動',
     moveEvent: '移動行程',

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import '../../plugins/caldav/frontend/calendar-event-preview';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
 import { cleanup, mount, shadow } from './helpers/dom';
@@ -35,7 +35,7 @@ describe('calendar meeting links', () => {
 
     it('lets the organizer edit a conference link already on the event', async () => {
         const save = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path: event.path });
-        const dialog = await mount<El>('calendar-event-modal', { i18nStore, event: { ...event, conferenceLink, eventUrl }, open: true });
+        const dialog = await mount<El>('calendar-event-editor', { i18nStore, event: { ...event, conferenceLink, eventUrl } });
         await dialog.updateComplete;
 
         const input = shadow<El>(dialog, '#event-conference-link');

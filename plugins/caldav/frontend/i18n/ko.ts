@@ -90,6 +90,7 @@ export default {
       save: '선택한 변경사항 저장',
     },
     deletedElsewhere: '다른 기기에서 이 일정이 삭제되었습니다.',
+    moveChangedElsewhere: '다른 기기에서 이 일정이 변경되어 옮기지 않았습니다.',
     loadFailed: '캘린더를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
     months: {
       '0': '1월',
@@ -248,6 +249,7 @@ export default {
     eventLinkUnavailable: '이 일정이나 반복 일정을 열 수 없습니다.',
     loadingEventLink: '일정을 여는 중…',
     backToCalendar: '캘린더로 돌아가기',
+    discardMessage: '이 일정의 변경 사항이 저장되지 않았습니다.',
     deleteEvent: '일정 삭제',
     move: '이동',
     moveEvent: '일정 이동',

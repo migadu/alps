@@ -90,6 +90,7 @@ export default {
       save: 'Simpan perubahan yang dipilih',
     },
     deletedElsewhere: 'Acara ini dihapus di perangkat lain.',
+    moveChangedElsewhere: 'Acara ini diubah di perangkat lain, jadi tidak dipindahkan.',
     loadFailed: 'Tidak dapat memuat kalender Anda. Periksa koneksi dan coba lagi.',
     months: {
       '0': 'Januari',
@@ -248,6 +249,7 @@ export default {
     eventLinkUnavailable: 'Acara atau kejadian ini tidak tersedia.',
     loadingEventLink: 'Membuka acara…',
     backToCalendar: 'Kembali ke kalender',
+    discardMessage: 'Perubahan Anda pada acara ini belum disimpan.',
     deleteEvent: 'Hapus Acara',
     move: 'Pindahkan',
     moveEvent: 'Pindahkan acara',

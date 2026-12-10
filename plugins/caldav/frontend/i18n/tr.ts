@@ -91,6 +91,7 @@ export default {
       save: 'Seçilen değişiklikleri kaydet',
     },
     deletedElsewhere: 'Bu etkinlik başka bir cihazda silindi.',
+    moveChangedElsewhere: 'Bu etkinlik başka bir cihazda değiştirildiği için taşınmadı.',
     loadFailed: 'Takviminiz yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.',
     months: {
       '0': 'Ocak',
@@ -249,6 +250,7 @@ export default {
     eventLinkUnavailable: 'Bu etkinlik veya tekrar kullanılamıyor.',
     loadingEventLink: 'Etkinlik açılıyor…',
     backToCalendar: 'Takvime dön',
+    discardMessage: 'Bu etkinlikteki değişiklikleriniz kaydedilmedi.',
     deleteEvent: 'Etkinliği Sil',
     move: 'Taşı',
     moveEvent: 'Etkinliği taşı',

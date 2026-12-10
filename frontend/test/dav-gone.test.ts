@@ -9,7 +9,7 @@
  * editor stays open, so what was typed is not lost with it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import '../../plugins/caldav/frontend/task-panel';
 import '../../plugins/caldav/frontend/tasks-page';
 import '../../plugins/caldav/frontend/calendar-page';
@@ -47,16 +47,15 @@ afterEach(() => {
 describe('an editor whose event or task was deleted elsewhere', () => {
   it('says so of an event, stays open, and has the page re-read', async () => {
     vi.spyOn(calendarService, 'updateEvent').mockRejectedValue(gone());
-    const el = await mount<El>('calendar-event-modal', {
-      i18nStore, calendars: [{ name: 'Work', description: '', path: '/cal/work/' }], event, open: true,
-    });
+    const el = await mount<El>('calendar-event-editor', {
+      i18nStore, calendars: [{ name: 'Work', description: '', path: '/cal/work/' }], event, });
     const toasts = record<CustomEvent>(window, 'show-toast');
     const rereads = record(el, 'conflict');
 
     await el.handleSave();
 
     expect(toasts.map(t => t.detail.message)).toEqual(['calendar.deletedElsewhere']);
-    expect([rereads.length, el.open]).toEqual([1, true]);
+    expect([rereads.length, el.finished]).toEqual([1, false]);
     expect(errors).not.toHaveBeenCalled();
   });
 

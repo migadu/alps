@@ -1,6 +1,7 @@
 /**
  * An event in the panel beside the calendar: the panel itself, and the
- * Calendar page opening it, naming it in the address, and closing it.
+ * Calendar page opening it, naming it in the address, editing it there, and
+ * closing it.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/event-panel';
@@ -8,6 +9,8 @@ import '../../plugins/caldav/frontend/calendar-page';
 import { calendarService, type EventData } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService, type TaskData } from '../../plugins/caldav/frontend/tasks-service';
 import { cleanup, installDialogSupport, mount, record, shadow, shadowAll, text, waitFor } from './helpers/dom';
+import { hasFocusWithin } from '../src/utils/active-element';
+import { HttpStatusError } from '../src/utils/fetch-utils';
 
 type El = HTMLElement & Record<string, any>;
 const i18nStore = { t: (key: string) => key, getLanguage: () => 'en' };
@@ -67,6 +70,36 @@ describe('the event panel', () => {
     it('has no folder for an event that cannot move', async () => {
         const el = await mount<El>('event-panel', { i18nStore, event: lunch });
         expect(slotted(el)).toEqual([['actions', 'trash'], ['end', 'pen'], ['end', 'x']]);
+    });
+
+    it('asks what to edit of an occurrence of a series from the pen, in a menu', async () => {
+        const occurrence = {
+            ...review, recurrenceId: '2026-09-16T08:00:00Z', canEditOccurrence: true, canEditFollowing: true,
+        };
+        const el = await mount<El>('event-panel', { i18nStore, event: occurrence });
+        const menu = shadow<El>(el, 'alps-popup.edit-menu');
+        expect(menu.getAttribute('slot')).toBe('end');
+        expect(menu.querySelector('[slot="trigger"]')?.getAttribute('icon')).toBe('pen');
+        const choices = shadowAll(el, '.edit-menu .dropdown-item');
+        expect(choices.map(choice => [choice.dataset.scope, choice.textContent?.trim()])).toEqual([
+            ['occurrence', 'calendar.editOccurrence'],
+            ['following', 'calendar.editFollowing'],
+            ['series', 'calendar.editSeries'],
+        ]);
+
+        const edits = record<CustomEvent>(el, 'edit');
+        menu.open();
+        await menu.updateComplete;
+        expect(menu.openState).toBe(true);
+        choices[1].click();
+        expect(edits.map(e => [e.detail.event, e.detail.scope])).toEqual([[occurrence, 'following']]);
+        expect(menu.openState).toBe(false);
+    });
+
+    it('has a plain pen for an occurrence that can be edited only as a whole series', async () => {
+        const el = await mount<El>('event-panel', { i18nStore, event: { ...review, recurrenceId: '2026-09-16T08:00:00Z' } });
+        expect(el.shadowRoot?.querySelector('.edit-menu')).toBeNull();
+        expect(slotted(el)).toEqual([['actions', 'trash'], ['actions', 'folder'], ['end', 'pen'], ['end', 'x']]);
     });
 
     it('has a back arrow on a phone in place of the close button, and closes from it', async () => {
@@ -234,5 +267,224 @@ describe('the calendar page, with an event open beside it', () => {
         window.location.hash = `#/calendar/month/2026-09?${new URLSearchParams({ task: rent.path })}`;
         await waitFor(() => el.shadowRoot?.querySelector<El>('task-panel')?.task?.path === rent.path, 'the task a link names');
         expect(shadowAll(el, 'event-panel')).toHaveLength(0);
+    });
+
+    /** The editor in the panel, once it is drawn. */
+    async function editorIn(el: El): Promise<El> {
+        await waitFor(() => !!el.shadowRoot?.querySelector('calendar-event-editor'), 'the editor');
+        const editor = shadow<El>(el, 'calendar-event-editor');
+        await editor.updateComplete;
+        return editor;
+    }
+
+    async function editChip(el: El, summary: string): Promise<El> {
+        const panel = await openChip(el, summary);
+        await panel.updateComplete;
+        shadow(panel, '.edit-btn').click();
+        return editorIn(el);
+    }
+
+    const chip = (el: El, summary: string) => shadowAll(shadow<El>(el, 'calendar-month-view'), '.event-chip')
+        .find(node => node.textContent?.includes(summary))!;
+
+    it('edits an event in the panel from its pen, and reads it again on Cancel, the focus on the pen', async () => {
+        const { el } = await calendarPage();
+        const editor = await editChip(el, 'Review');
+        expect(shadowAll(el, 'event-panel')).toHaveLength(0);
+        expect(editor.event.uid).toBe('review');
+        expect(editor.previousElementSibling?.classList.contains('main-content')).toBe(true);
+        // The toolbar names the edit, with no close button; Save and Cancel end it at the foot.
+        expect(shadow(editor, '.heading').getAttribute('slot')).toBe('actions');
+        expect(editor.shadowRoot?.querySelector('.close-btn')).toBeNull();
+        expect(shadowAll(editor, '[slot="footer"] alps-button').map(button => button.className)).toEqual(['cancel', 'save']);
+        // The address names the event, as it did while it was read.
+        expect(window.location.hash).toBe(named(review));
+
+        shadow(editor, 'alps-button.cancel').click();
+        await waitFor(() => el.shadowRoot?.querySelector<El>('event-panel')?.event?.uid === 'review', 'the event read again');
+        const pen = shadow(shadow<El>(el, 'event-panel'), '.edit-btn');
+        await waitFor(() => hasFocusWithin(pen), 'the focus on the pen');
+        expect(window.location.hash).toBe(named(review));
+        expect(back).not.toHaveBeenCalled();
+    });
+
+    it('opens a new event in the panel, in no address, which Escape closes', async () => {
+        const { el } = await calendarPage();
+        await openChip(el, 'Review');
+        shadow(el, 'alps-sidebar alps-create-button').click();
+        const editor = await editorIn(el);
+        expect(editor.event).toBeUndefined();
+        expect(shadowAll(el, 'event-panel')).toHaveLength(0);
+        // The event read before goes Back out of the address.
+        expect(back).toHaveBeenCalledTimes(1);
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await waitFor(() => !el.shadowRoot?.querySelector('calendar-event-editor'), 'the editor closed');
+        expect(shadowAll(el, '.layout.panel-open')).toHaveLength(0);
+    });
+
+    it('reads a new event, once saved, in the panel, and names it in the address', async () => {
+        const { el, fetchEvents } = await calendarPage();
+        const plan = { ...lunch, uid: 'plan', summary: 'Plan', path: '/cal/work/plan.ics' };
+        const create = vi.spyOn(calendarService, 'createEvent').mockResolvedValue({ ok: 'true', path: plan.path });
+        shadow(el, 'alps-sidebar alps-create-button').click();
+        const editor = await editorIn(el);
+        fetchEvents.mockResolvedValue({ events: [review, lunch, plan] });
+        editor.summary = 'Plan';
+        await editor.handleSave();
+        await waitFor(() => el.shadowRoot?.querySelector<El>('event-panel')?.event?.uid === 'plan', 'the event as stored');
+        expect(create).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Plan', calendarPath: work.path }));
+        expect(el.shadowRoot?.querySelector('calendar-event-editor')).toBeNull();
+        expect(window.location.hash).toBe(named(plan));
+    });
+
+    it('reads an event saved in place as the calendar has it again', async () => {
+        const { el, fetchEvents } = await calendarPage();
+        const editor = await editChip(el, 'Review');
+        const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path: review.path });
+        fetchEvents.mockResolvedValue({ events: [{ ...review, summary: 'Quarterly review', etag: 'v2' }, lunch] });
+        editor.summary = 'Quarterly review';
+        await editor.handleSave();
+        await waitFor(() => el.shadowRoot?.querySelector<El>('event-panel')?.event?.summary === 'Quarterly review', 'the event as stored');
+        expect(update).toHaveBeenCalledWith(review.path, expect.objectContaining({ summary: 'Quarterly review', etag: 'v1' }));
+        expect(window.location.hash).toBe(named(review));
+    });
+
+    it('follows occurrences saved as a series of their own to where they are stored', async () => {
+        const { el, fetchEvents } = await calendarPage();
+        const editor = await editChip(el, 'Review');
+        const split = { ...review, uid: 'review-on', path: '/cal/work/review-on.ics' };
+        vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path: split.path });
+        fetchEvents.mockResolvedValue({ events: [lunch, split] });
+        await editor.handleSave();
+        await waitFor(() => el.shadowRoot?.querySelector<El>('event-panel')?.event?.uid === 'review-on', 'the new series');
+        expect(window.location.hash).toBe(named(split));
+    });
+
+    it('asks before an edit with changes is left, and keeps it, address and all, when asked to', async () => {
+        const { el } = await calendarPage();
+        const editor = await editChip(el, 'Review');
+        editor.summary = 'Quarterly review';
+        await editor.updateComplete;
+        const answer = async (reply: 'confirm' | 'cancel') => {
+            await waitFor(() => !!editor.shadowRoot?.querySelector('ui-confirm.discard'), 'the question');
+            shadow(editor, 'ui-confirm.discard').dispatchEvent(new CustomEvent(reply));
+            await el.updateComplete;
+        };
+
+        chip(el, 'Lunch').click();
+        await answer('cancel');
+        expect(shadow(el, 'calendar-event-editor')).toBe(editor);
+        expect(editor.summary).toBe('Quarterly review');
+
+        // Back, too; kept, the address names the event edited again.
+        window.location.hash = '#/calendar/month/2026-09';
+        await answer('cancel');
+        await waitFor(() => window.location.hash === named(review), 'the address back on the event');
+        expect(shadow(el, 'calendar-event-editor')).toBe(editor);
+
+        // Discarded, the event the chip names opens.
+        chip(el, 'Lunch').click();
+        await answer('confirm');
+        await waitFor(() => el.shadowRoot?.querySelector<El>('event-panel')?.event?.uid === 'lunch', 'lunch open');
+    });
+
+    /** Drops `event` on 24 September, as the month view does at the end of a drag. */
+    const drop = (el: El, event: EventData) => shadow(el, 'calendar-month-view').dispatchEvent(new CustomEvent('reschedule-event', {
+        detail: { event, move: { date: new Date(2026, 8, 24) } }, bubbles: true, composed: true,
+    }));
+    const onThe24th = { start: '2026-09-24T08:00:00.000Z', end: '2026-09-24T09:00:00.000Z' };
+
+    it('moves a dropped event at once, its times alone, and reads it in the panel where it went', async () => {
+        const { el, fetchEvents } = await calendarPage();
+        let stored!: () => void;
+        const update = vi.spyOn(calendarService, 'updateEvent')
+            .mockImplementation(() => new Promise(resolve => { stored = () => resolve({ ok: 'true', path: review.path }); }));
+        drop(el, review);
+        await waitFor(() => update.mock.calls.length > 0, 'the save');
+        expect(update).toHaveBeenCalledWith(review.path, {
+            etag: 'v1', resolveFields: ['time'], ...onThe24th, allDay: false,
+            recurrenceId: undefined, following: undefined, notify: undefined, lang: 'en',
+        });
+        // The chip is where it was put down before the save is done, with no editor.
+        expect(el.events.find((e: EventData) => e.uid === 'review').start).toBe(onThe24th.start);
+        expect(el.shadowRoot?.querySelector('calendar-event-editor')).toBeNull();
+        expect(el.shadowRoot?.querySelector('ui-confirm')).toBeNull();
+
+        fetchEvents.mockResolvedValue({ events: [{ ...review, ...onThe24th, etag: 'v2' }, lunch] });
+        stored();
+        await waitFor(() => el.shadowRoot?.querySelector<El>('event-panel')?.event?.etag === 'v2', 'the event as stored');
+        expect(shadow<El>(el, 'event-panel').event.start).toBe(onThe24th.start);
+        expect(window.location.hash).toBe(named(review));
+    });
+
+    it('asks a meeting\'s organizer about the guests before a drop moves it', async () => {
+        const meeting = { ...review, role: 'organizer' as const, organizer: { email: 'me@example.test' }, attendees: [{ email: 'guest@example.test' }] };
+        const { el } = await calendarPage([meeting, lunch]);
+        const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path: review.path });
+        drop(el, meeting);
+        await waitFor(() => !!el.shadowRoot?.querySelector('ui-confirm.move-notify'), 'the question');
+        expect(shadow(el, 'ui-confirm.move-notify').getAttribute('heading')).toBe('invitations.notifyTitle');
+        shadow(el, 'ui-confirm.move-notify').dispatchEvent(new CustomEvent('cancel'));
+        await el.updateComplete;
+        expect(update).not.toHaveBeenCalled();
+        expect(el.events.find((e: EventData) => e.uid === 'review').start).toBe(review.start);
+
+        drop(el, meeting);
+        await waitFor(() => !!el.shadowRoot?.querySelector('ui-confirm.move-notify'), 'the question again');
+        shadow(el, 'ui-confirm.move-notify').dispatchEvent(new CustomEvent('secondary'));
+        await waitFor(() => update.mock.calls.length > 0, 'the save');
+        expect(update).toHaveBeenCalledWith(review.path, expect.objectContaining({ resolveFields: ['time'], notify: false }));
+    });
+
+    it('says a move was refused for a change made elsewhere, and shows the calendar as stored', async () => {
+        const { el, fetchEvents } = await calendarPage();
+        const toasts = record<CustomEvent>(window, 'show-toast');
+        const update = vi.spyOn(calendarService, 'updateEvent').mockRejectedValue(new HttpStatusError(412, 'changed elsewhere since it was opened'));
+        const reads = fetchEvents.mock.calls.length;
+        drop(el, review);
+        await waitFor(() => toasts.length > 0, 'the refusal');
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(toasts.map(toast => toast.detail.message)).toEqual(['calendar.moveChangedElsewhere']);
+        await waitFor(() => fetchEvents.mock.calls.length > reads, 'the calendar read again');
+        await waitFor(() => el.events.find((e: EventData) => e.uid === 'review')?.start === review.start, 'the chip back');
+        expect(el.shadowRoot?.querySelector('event-panel')).toBeNull();
+    });
+
+    it('leaves an edit with changes before a drop, only once the user agrees', async () => {
+        const { el } = await calendarPage();
+        const editor = await editChip(el, 'Lunch');
+        editor.summary = 'Long lunch';
+        await editor.updateComplete;
+        const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path: review.path });
+        const answer = async (reply: 'confirm' | 'cancel') => {
+            await waitFor(() => !!editor.shadowRoot?.querySelector('ui-confirm.discard'), 'the question');
+            shadow(editor, 'ui-confirm.discard').dispatchEvent(new CustomEvent(reply));
+            await el.updateComplete;
+        };
+
+        drop(el, review);
+        await answer('cancel');
+        expect(update).not.toHaveBeenCalled();
+        expect(shadow(el, 'calendar-event-editor')).toBe(editor);
+
+        drop(el, review);
+        await answer('confirm');
+        await waitFor(() => update.mock.calls.length > 0, 'the save');
+        await waitFor(() => el.shadowRoot?.querySelector<El>('event-panel')?.event?.uid === 'review', 'the moved event read');
+        expect(el.shadowRoot?.querySelector('calendar-event-editor')).toBeNull();
+    });
+
+    it('opens the editor from a link with edit=1, and leaves it as Back drops it', async () => {
+        const { el } = await calendarPage();
+        window.location.hash = named(review);
+        await waitFor(() => !!el.shadowRoot?.querySelector('event-panel'), 'the event');
+        window.location.hash = `${named(review)}&edit=1`;
+        const editor = await editorIn(el);
+        expect(editor.event.uid).toBe('review');
+
+        window.location.hash = named(review);
+        await waitFor(() => !el.shadowRoot?.querySelector('calendar-event-editor'), 'the editor left');
+        expect(shadow<El>(el, 'event-panel').event.uid).toBe('review');
     });
 });

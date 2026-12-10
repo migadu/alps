@@ -134,7 +134,7 @@ describe('the calendar page', () => {
     it('opens a chip in the task panel to be read, in its list colour, and deletes it from there as a task', async () => {
         const { el } = await calendarPage();
         const panel = await openChip(el, 'rent');
-        expect([panel.task.path, panel.editing, el.modalOpen, panel.task.color]).toEqual([rent.path, false, false, el.events.find((e: any) => e.task?.title === 'rent').color]);
+        expect([panel.task.path, panel.editing, !!el.shadowRoot?.querySelector('calendar-event-editor'), panel.task.color]).toEqual([rent.path, false, false, el.events.find((e: any) => e.task?.title === 'rent').color]);
         expect(panel.lists.map((list: { path: string }) => list.path)).toEqual(['/cal/work/', '/cal/reminders/']);
         expect(shadowAll(el, '.layout.panel-open')).toHaveLength(1);
 

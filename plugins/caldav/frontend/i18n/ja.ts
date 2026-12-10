@@ -90,6 +90,7 @@ export default {
       save: '選択した変更を保存',
     },
     deletedElsewhere: 'この予定は別の端末で削除されました。',
+    moveChangedElsewhere: 'この予定は別の端末で変更されたため、移動されませんでした。',
     loadFailed: 'カレンダーを読み込めませんでした。接続を確認して、もう一度お試しください。',
     months: {
       '0': '1月',
@@ -248,6 +249,7 @@ export default {
     eventLinkUnavailable: 'この予定または繰り返しの回は利用できません。',
     loadingEventLink: '予定を開いています…',
     backToCalendar: 'カレンダーに戻る',
+    discardMessage: 'この予定への変更は保存されていません。',
     deleteEvent: '予定を削除',
     move: '移動',
     moveEvent: '予定を移動',

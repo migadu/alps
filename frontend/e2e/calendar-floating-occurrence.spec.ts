@@ -15,8 +15,8 @@ test('calendar keeps the floating hour and original slot when editing one occurr
   await expect(opening).toBeVisible();
   await opening.click();
   await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit Event' }).click();
-  await page.getByRole('button', { name: 'Edit this occurrence', exact: true }).click();
-  const modal = page.locator('calendar-event-modal');
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit this occurrence', exact: true }).click();
+  const modal = page.locator('calendar-event-editor');
   const start = modal.getByLabel('Start Time', { exact: true });
   const end = modal.getByLabel('End Time', { exact: true });
   await expect(start).toHaveValue(/^(?:00:30|12:30\s*AM)$/i);
@@ -26,7 +26,7 @@ test('calendar keeps the floating hour and original slot when editing one occurr
   await expect(end).toHaveValue(/^0?1:05(?:\s*AM)?$/i);
   await end.fill('1:45 AM');
   await modal.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(modal.locator('dialog')).toHaveCount(0);
+  await expect(modal).toHaveCount(0);
 
   const stored = await readCalendarObject(uid);
   expect(stored).toMatch(/DTSTART:20260608T010500\r?\n/);

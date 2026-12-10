@@ -148,7 +148,7 @@ test("a calendar made in the sidebar takes events, and is renamed and deleted", 
   await expect(row.getByRole("checkbox")).toBeChecked();
 
   await page.locator("calendar-page alps-create-button").click();
-  const modal = page.locator("calendar-page calendar-event-modal");
+  const modal = page.locator("calendar-page calendar-event-editor");
   await modal.getByLabel("Summary", { exact: true }).fill(summary);
   // Offered beside the account's own calendar, now that there are two.
   await modal.getByLabel("Calendar", { exact: true }).selectOption({ label: name });
@@ -217,7 +217,7 @@ test("an existing event stays in its calendar, and the editor does not offer ano
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await chip.click();
   await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
-  const modal = page.locator("calendar-page calendar-event-modal");
+  const modal = page.locator("calendar-page calendar-event-editor");
   const picker = modal.getByLabel("Calendar", { exact: true });
   // The server keeps an event in its calendar when it is saved. The picker
   // could be changed all the same, and the change was ignored, unannounced.
@@ -226,7 +226,7 @@ test("an existing event stays in its calendar, and the editor does not offer ano
 
   await modal.getByLabel("Location", { exact: true }).fill("Room 4");
   await modal.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(modal.locator("dialog")).toHaveCount(0);
+  await expect(modal).toHaveCount(0);
   // Saved where it was, and shown with the other calendar hidden.
   expect(await readCalendarObject(uid)).toContain("LOCATION:Room 4");
   await calendarRow(page, other).getByRole("checkbox").click();
@@ -259,7 +259,7 @@ test("an imported meeting link can be opened and edited", async ({ page }) => {
   await expect(eventLink).toHaveAttribute("href", details);
   await preview.locator("alps-icon-btn.edit-btn").click();
 
-  const modal = page.locator("calendar-page calendar-event-modal");
+  const modal = page.locator("calendar-page calendar-event-editor");
   const link = modal.getByLabel("Meeting link", { exact: true });
   const save = modal.getByRole("button", { name: "Save", exact: true });
   await expect(link).toHaveValue(original);
@@ -270,7 +270,7 @@ test("an imported meeting link can be opened and edited", async ({ page }) => {
 
   await link.fill(edited);
   await save.click();
-  await expect(modal.locator("dialog")).toHaveCount(0);
+  await expect(modal).toHaveCount(0);
   expect(await readCalendarObject(uid)).toContain(`CONFERENCE;VALUE=URI:${edited}`);
   expect(await readCalendarObject(uid)).toContain(`URL:${details}`);
 });
@@ -350,12 +350,12 @@ test("an event's classification is saved and shown after a reload", async ({ pag
   const preview = page.locator("calendar-page event-panel");
   await preview.locator("alps-icon-btn.edit-btn").click();
 
-  const modal = page.locator("calendar-page calendar-event-modal");
+  const modal = page.locator("calendar-page calendar-event-editor");
   const picker = modal.getByLabel("Event classification", { exact: true });
   await expect(picker).toHaveValue("");
   await picker.selectOption({ label: "Private" });
   await modal.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(modal.locator("dialog")).toHaveCount(0);
+  await expect(modal).toHaveCount(0);
   expect(await readCalendarObject(uid)).toContain("CLASS:PRIVATE");
 
   await page.reload();
@@ -382,7 +382,7 @@ test("the account's default duration applies to a new timed event", async ({ pag
     await page.clock.setFixedTime(morning);
     await page.goto("/#/calendar/day/2026-06-16");
     await page.getByRole("button", { name: "Add Event", exact: true }).click();
-    const modal = page.locator("calendar-page calendar-event-modal");
+    const modal = page.locator("calendar-page calendar-event-editor");
     await expect(modal.getByLabel("Start Time", { exact: true })).toHaveValue(/^0?9:00(?:\s*AM)?$/i);
     await expect(modal.getByLabel("End Time", { exact: true })).toHaveValue(/^0?9:45(?:\s*AM)?$/i);
   } finally {
@@ -408,7 +408,7 @@ test("editing a display reminder preserves an absolute alarm", async ({ page }) 
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await chip.click();
   await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).click();
-  const modal = page.locator("calendar-page calendar-event-modal");
+  const modal = page.locator("calendar-page calendar-event-editor");
   const editor = modal.locator("calendar-reminder-editor");
   await expect(editor.getByText("Other reminders are kept on this event.")).toBeVisible();
   const row = editor.locator(".reminder-row").first();
@@ -418,7 +418,7 @@ test("editing a display reminder preserves an absolute alarm", async ({ page }) 
   await row.getByLabel("When", { exact: true }).selectOption("before-end");
   await editor.getByLabel("Add reminder", { exact: true }).selectOption("30-minute");
   await modal.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(modal.locator("dialog")).toHaveCount(0);
+  await expect(modal).toHaveCount(0);
 
   const stored = await readCalendarObject(uid);
   expect(stored).toContain("TRIGGER;RELATED=END:-PT5M");
@@ -449,7 +449,7 @@ test("the preferred event calendar survives reload and can be overridden", async
   await expect(preferredRow.getByRole("img", { name: "Default for new events" })).toBeVisible();
 
   await page.locator("calendar-page alps-create-button").click();
-  const modal = page.locator("calendar-page calendar-event-modal");
+  const modal = page.locator("calendar-page calendar-event-editor");
   const picker = modal.getByLabel("Calendar", { exact: true });
   await expect(picker.locator("option:checked")).toHaveText(preferred);
   await picker.selectOption({ label: "Calendar" });
@@ -487,7 +487,7 @@ for (const height of [700, 420]) {
     await page.goto("/#/calendar/month/2026-06");
     await page.locator("calendar-month-view .event-chip", { hasText: summary }).click();
     await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
-    const modal = page.locator("calendar-page calendar-event-modal");
+    const modal = page.locator("calendar-page calendar-event-editor");
     await modal.getByLabel("Summary", { exact: true }).fill(draft);
 
     const original = await readCalendarObject(uid);
@@ -519,7 +519,7 @@ for (const height of [700, 420]) {
     await save.click();
     await compare("Room C");
     await save.click();
-    await expect(modal.locator("dialog")).toHaveCount(0);
+    await expect(modal).toHaveCount(0);
     const stored = await readCalendarObject(uid);
     expect(stored).toContain(`SUMMARY:${draft}`);
     expect(stored).toContain("LOCATION:Room C");

@@ -92,6 +92,7 @@ export default {
       save: 'Salvar as alterações selecionadas',
     },
     deletedElsewhere: 'Este evento foi excluído em outro dispositivo.',
+    moveChangedElsewhere: 'Este evento foi alterado em outro dispositivo, então não foi movido.',
     loadFailed: 'Não foi possível carregar seu calendário. Verifique a conexão e tente novamente.',
     months: {
       '0': 'Janeiro',
@@ -250,6 +251,7 @@ export default {
     eventLinkUnavailable: 'Este evento ou ocorrência não está disponível.',
     loadingEventLink: 'Abrindo o evento…',
     backToCalendar: 'Voltar para o calendário',
+    discardMessage: 'Suas alterações neste evento não foram salvas.',
     deleteEvent: 'Excluir evento',
     move: 'Mover',
     moveEvent: 'Mover evento',

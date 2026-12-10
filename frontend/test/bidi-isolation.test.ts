@@ -19,7 +19,7 @@ import '../../plugins/caldav/frontend/task-panel';
 import '../../plugins/caldav/frontend/tasks-list';
 import '../../plugins/carddav/frontend/contact-view';
 import '../../plugins/caldav/frontend/calendar-invitation-banner';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import { cleanup, mount, shadow, shadowAll, text, update, waitFor } from './helpers/dom';
 import { generateQuote } from '../src/utils/email-quote';
 import { I18nStore } from '../src/store/i18n-store';
@@ -346,13 +346,13 @@ describe('names in invitation sentences', () => {
       organizer: { email: 'grace@example.org', name: OVERRIDE }, attendees: [],
     };
     const calendars = [{ name: 'Work', description: '', path: '/cal/work/' }];
-    const named = await mount<HTMLElement>('calendar-event-modal', { i18nStore, calendars, open: true, event });
+    const named = await mount<HTMLElement>('calendar-event-editor', { i18nStore, calendars, event });
     expect(pairs(shadow(named, '.organized-by'))).toEqual([[OVERRIDE, null]]);
     expect(text(named, '.organized-by')).toBe(`Organized by ${OVERRIDE}`);
     cleanup();
 
-    const unnamed = await mount<HTMLElement>('calendar-event-modal', {
-      i18nStore, calendars, open: true, event: { ...event, organizer: { email: 'שלום@example.com' } },
+    const unnamed = await mount<HTMLElement>('calendar-event-editor', {
+      i18nStore, calendars, event: { ...event, organizer: { email: 'שלום@example.com' } },
     });
     expect(pairs(shadow(unnamed, '.organized-by'))).toEqual([['שלום@example.com', 'ltr']]);
     expect(text(unnamed, '.organized-by')).toBe('Organized by שלום@example.com');

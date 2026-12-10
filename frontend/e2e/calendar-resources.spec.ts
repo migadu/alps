@@ -11,7 +11,7 @@ test('Calendar identifies a room suggestion and saves it with its room user type
   await login(page);
   await page.goto('/#/calendar/month/2026-09');
   await page.getByRole('button', { name: 'Add Event', exact: true }).click();
-  const editor = page.locator('calendar-event-modal');
+  const editor = page.locator('calendar-event-editor');
   await editor.getByLabel('Summary', { exact: true }).fill('Planning in Atlas Hall');
   const field = editor.locator('alps-address-input.guests');
   const guests = field.getByRole('textbox', { name: 'Guests', exact: true });

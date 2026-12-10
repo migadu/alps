@@ -35,14 +35,18 @@ test('calendar shortcuts control the view and respect focused fields, dialogs an
   await expect(query).toBeFocused();
   await page.keyboard.press('c');
   await expect(query).toHaveValue('c');
-  await expect(page.getByRole('dialog', { name: 'New Event' })).toHaveCount(0);
+  const editor = page.locator('calendar-page calendar-event-editor');
+  await expect(editor).toHaveCount(0);
   await query.blur();
   await page.keyboard.press('c');
-  const editor = page.getByRole('dialog', { name: 'New Event' });
-  await expect(editor).toBeVisible();
+  await expect(editor.getByRole('heading', { name: 'New Event' })).toBeVisible();
+  // The editor's title has the focus, and the keys are its own.
+  await expect(editor.getByLabel('Summary', { exact: true })).toBeFocused();
   await page.keyboard.press('m');
   await expect(page).toHaveURL(/#\/calendar\/agenda\/2026-09-08$/);
+  // What was typed is asked about before Escape discards it.
   await page.keyboard.press('Escape');
+  await editor.locator('ui-confirm.discard').getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(editor).toHaveCount(0);
 
   await page.keyboard.press('?');

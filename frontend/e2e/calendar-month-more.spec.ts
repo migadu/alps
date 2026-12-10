@@ -20,7 +20,7 @@ test('month overflow opens the full list for that day', async ({ page }) => {
   await expect(button).toBeVisible();
   await button.press('Enter');
   await expect(page).toHaveURL(/#\/calendar\/agenda\/2026-09-16$/);
-  await expect(page.getByRole('dialog', { name: 'New Event' })).toHaveCount(0);
+  await expect(page.locator('calendar-page calendar-event-editor')).toHaveCount(0);
   await expect(page.locator('calendar-list-view .event-title')).toHaveText(titles);
 
   await page.goBack();

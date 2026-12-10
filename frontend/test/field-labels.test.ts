@@ -43,7 +43,7 @@ import '../src/components/toast-notification';
 import '../src/components/ui-prompt';
 import '../src/components/alps-floating-composer';
 import '../src/components/settings-window';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import '../../plugins/caldav/frontend/task-panel';
 import '../../plugins/carddav/frontend/contact-view';
 import '../../plugins/managesieve/frontend/visual-editor';
@@ -239,12 +239,11 @@ describe("the composer's address fields", () => {
 
 describe('the event and task editors', () => {
   it('name every field by the label above it', async () => {
-    const el = await mount<El>('calendar-event-modal', {
+    const el = await mount<El>('calendar-event-editor', {
       i18nStore,
       initialDate: new Date(2026, 8, 14, 10, 0),
       // Two calendars, so the calendar picker is shown too.
       calendars: [{ name: 'Home', path: '/cal/home/' }, { name: 'Work', path: '/cal/work/' }],
-      open: true,
     });
     // Both time fields are labelled "Time"; each is named for which it is.
     expect(labelledFields(el.shadowRoot!)).toEqual([

@@ -99,11 +99,13 @@ test("a personal series can edit and delete one occurrence", async ({ page }) =>
   await chips.nth(1).click();
   const edit = page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true });
   await expect(edit).toHaveAttribute("title", "Edit Event");
+  // The pen on an occurrence asks what to edit in its menu.
   await edit.click();
+  await page.locator("calendar-page event-panel").getByRole("button", { name: "Edit this occurrence", exact: true }).click();
+  await expect(page.locator("calendar-page ui-confirm")).toHaveCount(0);
   const chooseScope = page.locator("calendar-page ui-confirm");
-  await chooseScope.getByRole("button", { name: "Edit this occurrence", exact: true }).click();
-  const editor = page.locator("calendar-event-modal");
-  const editDialog = editor.getByRole("dialog", { name: "Edit this occurrence" });
+  const editor = page.locator("calendar-event-editor");
+  const editDialog = editor.getByRole("heading", { name: "Edit this occurrence" });
   await expect(editDialog).toBeVisible();
   const renamed = `Renamed ${summary}`;
   await editor.getByLabel("Summary", { exact: true }).fill(renamed);
@@ -266,9 +268,9 @@ test("an organizer edits and notifies for one meeting occurrence", async ({ page
   await chips.nth(1).click();
   await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).click();
 
-  await page.locator("calendar-page ui-confirm").getByRole("button", { name: "Edit this occurrence", exact: true }).click();
-  const editor = page.locator("calendar-event-modal");
-  await expect(editor.getByRole("dialog", { name: "Edit this occurrence" })).toBeVisible();
+  await page.locator("calendar-page event-panel").getByRole("button", { name: "Edit this occurrence", exact: true }).click();
+  const editor = page.locator("calendar-event-editor");
+  await expect(editor.getByRole("heading", { name: "Edit this occurrence" })).toBeVisible();
   await editor.getByLabel("Summary", { exact: true }).fill(revised);
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editor.getByRole("dialog", { name: "Send updates to the guests?" })).toBeVisible();
@@ -293,7 +295,7 @@ test("the event editor authors a bounded weekly repeat", async ({ page }) => {
   await login(page);
   await page.goto("/#/calendar/month/2026-06");
   await page.locator("calendar-page").getByRole("button", { name: "Add Event", exact: true }).click();
-  const editor = page.locator("calendar-event-modal");
+  const editor = page.locator("calendar-event-editor");
   await editor.getByLabel("Summary", { exact: true }).fill(summary);
   await editor.getByLabel("All Day").check();
   await editor.getByLabel("Start Date", { exact: true }).fill("2026-06-01");
@@ -305,7 +307,7 @@ test("the event editor authors a bounded weekly repeat", async ({ page }) => {
   await editor.getByLabel("After a number of occurrences", { exact: true }).check();
   await editor.getByLabel("Number of occurrences", { exact: true }).fill("3");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(editor.locator("dialog")).toHaveCount(0);
+  await expect(editor).toHaveCount(0);
   await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toHaveCount(3);
 });
 
@@ -317,7 +319,7 @@ test.describe("creating a timed repeat in Berlin", () => {
     await login(page);
     await page.goto("/#/calendar/month/2026-10");
     await page.locator("calendar-page").getByRole("button", { name: "Add Event", exact: true }).click();
-    const editor = page.locator("calendar-event-modal");
+    const editor = page.locator("calendar-event-editor");
     await editor.getByLabel("Summary", { exact: true }).fill(summary);
     await editor.getByLabel("Start Date", { exact: true }).fill("2026-10-18");
     await editor.getByLabel("Start Time", { exact: true }).fill("9:00 AM");
@@ -339,7 +341,7 @@ test.describe("creating a timed repeat in Berlin", () => {
     expect(object).toContain("BEGIN:VTIMEZONE");
     expect(object).toContain("TZID:Europe/Berlin");
 
-    await expect(editor.locator("dialog")).toHaveCount(0);
+    await expect(editor).toHaveCount(0);
     await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toHaveCount(2);
     const listed = await page.request.get("/calendar/events?start=2026-10-17T00:00:00Z&end=2026-10-27T00:00:00Z&instances=1");
     expect(listed.ok()).toBe(true);
@@ -362,9 +364,9 @@ test("the editor previews and converts a legacy UTC series", async ({ page }) =>
   await expect(chips.first()).toBeVisible();
   await chips.first().click();
   await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).click();
-  await page.locator("calendar-page ui-confirm").getByRole("button", { name: "Edit entire series", exact: true }).click();
+  await page.locator("calendar-page event-panel").getByRole("button", { name: "Edit entire series", exact: true }).click();
 
-  const editor = page.locator("calendar-event-modal");
+  const editor = page.locator("calendar-event-editor");
   await editor.getByRole("button", { name: "Convert to local time", exact: true }).click();
   await editor.getByLabel("Time zone for this series", { exact: true }).fill("Europe/Berlin");
   await editor.getByLabel("Start Time", { exact: true }).fill("09:00");
@@ -375,7 +377,7 @@ test("the editor previews and converts a legacy UTC series", async ({ page }) =>
     response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/convert-time-zone"));
   await editor.getByRole("button", { name: "Convert series", exact: true }).click();
   expect((await saved).ok()).toBe(true);
-  await expect(editor.locator("dialog")).toHaveCount(0);
+  await expect(editor).toHaveCount(0);
   expect(await readCalendarObject(uid)).toContain("DTSTART;TZID=Europe/Berlin:20261018T090000");
 });
 
@@ -545,7 +547,7 @@ test("an event deleted elsewhere while it is being edited says so when saved", a
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await chip.click();
   await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
-  const modal = page.locator("calendar-page calendar-event-modal");
+  const modal = page.locator("calendar-page calendar-event-editor");
   const location = modal.getByLabel("Location", { exact: true });
   await location.fill("Room 4");
 
@@ -645,7 +647,7 @@ test("creating an invitation reports SMTP acceptance", async ({ page }) => {
   await login(page);
   await page.goto(`/#/calendar/month/${day.slice(0, 7)}`);
   await page.locator("calendar-page").getByRole("button", { name: "Add Event", exact: true }).click();
-  const editor = page.locator("calendar-event-modal");
+  const editor = page.locator("calendar-event-editor");
   await editor.getByLabel("Summary", { exact: true }).fill(summary);
   await editor.getByLabel("All Day").check();
   await editor.getByLabel("Start Date", { exact: true }).fill(day);

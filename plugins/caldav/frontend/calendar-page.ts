@@ -1,17 +1,18 @@
-import { canDragEvent, movedEventTimes, stopEventDrag, type CalendarMove, type EventTimes, type RescheduleEvent } from './calendar-drag';
+import { canDragEvent, movedEventTimes, stopEventDrag, type CalendarMove, type RescheduleEvent } from './calendar-drag';
 import { CalendarPushController } from './calendar-push';
 import { changedPushEvents, pushEventKey } from './calendar-push-highlight';
 import { isCalDAVNotConfigured } from './dav-state';
 import { invitationService, pendingInvitationCount } from './invitation-service';
 import '../../../frontend/src/components/alps-banner';
-import { LitElement, html, css, nothing } from 'lit';
+import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { consume, provide } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarLastUsedView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
-import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, holdsEvents, isDefaultCalendarPath, localDateKey, SPLIT_COPY_CHANGED, taskChips, weekStart } from './calendar-service';
+import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, EventWallTimeError, holdsEvents, isAllDayEvent, isDefaultCalendarPath, localDateKey, SERIES_NOTIFY_UNAVAILABLE, SPLIT_COPY_CHANGED, taskChips, weekStart } from './calendar-service';
 import { tasksService, type TaskData } from './tasks-service';
 import { announceCalendarMailSubmission } from './invitation-service';
 import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarShareAction, CalendarSharee, CalendarShareInvitation, EventData } from './calendar-service';
@@ -26,8 +27,10 @@ import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-toolbar';
 import '../../../frontend/src/components/alps-create-button';
 import '../../../frontend/src/components/alps-input';
-import './calendar-event-modal';
+import './calendar-event-editor';
+import type { CalendarEventEditor } from './calendar-event-editor';
 import './event-panel';
+import type { EditScope, EventPanel } from './event-panel';
 import { CalendarInvitationsPage } from './calendar-invitations-page';
 import './calendar-share-dialog';
 import './calendar-storage-dialog';
@@ -60,6 +63,7 @@ import { motionStyles } from '../../../frontend/src/utils/motion';
 import { browserCalendarZone, calendarZoneContext, loadCalendarZone, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
 import { isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
+import { focusIsLost, hasFocusWithin } from '../../../frontend/src/utils/active-element';
 
 type EditableCalendarProperty = 'description' | 'color';
 type CalendarSharingTarget = { calendar: CalendarData; sharees: CalendarSharee[] };
@@ -110,14 +114,38 @@ interface CalendarImportJob {
     errorKey?: string;
 }
 
+/** An edit open in the panel beside the calendar. */
+interface EventEdit {
+    /** The event or occurrence edited, as it opened; none for a new event. */
+    event?: EventData;
+    /** Whether the edit is of the occurrence, not the whole series. */
+    occurrence: boolean;
+    /** Whether it is of this occurrence and the ones after it. */
+    following: boolean;
+    /** Where a new event was asked for: see CalendarEventEditor. */
+    initialDate?: Date;
+    initialHour?: number;
+    initialAllDay?: boolean;
+}
+
+/** An event dropped on the calendar, in the scope chosen, whose save waits on a question. */
+interface PendingMove {
+    event: EventData;
+    occurrence: boolean;
+    following: boolean;
+    move: CalendarMove;
+    /** Whether to tell the guests, or, the server unable to, whether to save without. */
+    ask?: 'notify' | 'refused';
+}
+
 type OccurrenceScope = { event: EventData } & (
-    | { action: 'edit'; move?: CalendarMove }
+    | { action: 'move'; move: CalendarMove }
     | { action: 'delete' }
     | { action: 'respond'; status: string }
 );
 
 const scopeLabels = {
-    edit: { heading: 'calendar.editEvent', occurrence: 'calendar.editOccurrence', following: 'calendar.editFollowing', series: 'calendar.editSeries' },
+    move: { heading: 'calendar.editEvent', occurrence: 'calendar.editOccurrence', following: 'calendar.editFollowing', series: 'calendar.editSeries' },
     delete: { heading: 'calendar.deleteEvent', occurrence: 'calendar.deleteOccurrence', following: 'calendar.deleteFollowing', series: 'calendar.deleteSeries' },
     respond: { heading: 'invitations.yourAnswer', occurrence: 'calendar.answerOccurrence', following: undefined, series: 'calendar.answerSeries' },
 };
@@ -256,8 +284,9 @@ export class CalendarPage extends LitElement {
     @state() loading = true;
     @state() isSpinning = false;
 
-    @state() modalOpen = false;
-    @state() selectedEvent?: EventData;
+    /** The edit open in the panel: of the event the address names, or of a
+     * new event, which no address names. */
+    @state() private eventEdit?: EventEdit;
     @state() private eventToMove?: EventData;
     @state() private moveCalendarPath = '';
     @state() private moveScope: '' | 'series' | 'following' = '';
@@ -266,20 +295,18 @@ export class CalendarPage extends LitElement {
     /** The event the address names: open in the panel beside the calendar,
      * and with `edit` in the editor too. */
     @state() private eventLink?: EventLink;
+    /** The event the address names, which an edit open beside the calendar
+     * waits on the user to leave for: see followAddress. */
+    private addressEvent?: EventLink;
     /** That event, once the calendar or a read of the link has it. */
     @state() private linkedEvent?: EventData;
     /** The link could not be read: the event is gone, or not the user's to see. */
     @state() private eventLinkFailed = false;
     /** The read of the link under way, if one is. */
     private linkedRead?: AbortController;
-    @state() private proposedTimes?: EventTimes;
-    @state() private editingOccurrence = false;
-    @state() private editingFollowing = false;
     @state() private scopeChoice?: OccurrenceScope;
+    @state() private pendingMove?: PendingMove;
     @state() private resendChoice?: { event: EventData; recipient: string };
-    @state() initialDate?: Date;
-    @state() private initialHour?: number;
-    @state() initialAllDay?: boolean;
     @state() private hiddenCalendarPaths = new Set<string>();
     /** The paths of the event calendars the last read listed. */
     private listedCalendarPaths = new Set<string>();
@@ -556,13 +583,13 @@ export class CalendarPage extends LitElement {
 
         /* The event or task open beside the calendar, the whole height of
            it: the panel's toolbar in line with the calendar's. */
-        task-panel, event-panel {
+        task-panel, event-panel, calendar-event-editor {
             flex: 0 0 var(--task-panel-width, 340px);
             min-width: 0;
             border-inline-start: 1px solid var(--border-color, #e5e7eb);
         }
         /* On a phone the open event or task takes the calendar's place. */
-        .layout.mobile task-panel, .layout.mobile event-panel {
+        .layout.mobile task-panel, .layout.mobile event-panel, .layout.mobile calendar-event-editor {
             flex: 1;
             border-inline-start: none;
         }
@@ -1152,7 +1179,10 @@ export class CalendarPage extends LitElement {
         if (open && 'task' in open) task = open.task;
         else if (open) eventLink = open.event;
         this.addressTask = task;
-        this.syncEventLink(eventLink);
+        this.addressEvent = eventLink;
+        // An edit open beside the calendar is left only once the user agrees:
+        // see followAddress.
+        if (!this.eventEdit || this.addressKeepsEditor()) this.syncEventLink(eventLink);
         if (this.searchQuery !== query) {
             this.searchQuery = query;
             changed = true;
@@ -1266,13 +1296,13 @@ export class CalendarPage extends LitElement {
      * The open event as the calendar now has it, after a read: changed,
      * answered, or moved elsewhere. One the calendar does not show, being
      * on another date, is read again from its link. A link that failed stays
-     * failed until it is opened again. Not while the link has it in the
-     * editor: the edit is saved against the version it began from, so that a
-     * change made elsewhere is refused, not overwritten.
+     * failed until it is opened again. Not while the editor has it: the edit
+     * is saved against the version it began from, so that a change made
+     * elsewhere is refused, not overwritten.
      */
     private followLinkedEvent() {
         const link = this.eventLink;
-        if (!link || link.edit || this.eventLinkFailed) return;
+        if (!link || this.eventEdit || this.eventLinkFailed) return;
         const loaded = this.loadedEvent(link);
         if (loaded) {
             this.linkedRead?.abort();
@@ -1335,15 +1365,22 @@ export class CalendarPage extends LitElement {
 
     /**
      * Opens an event in the panel beside the calendar, in place of the event
-     * or task open there; a task being edited is left only if the user agrees.
+     * or task open there; an edit is left only if the user agrees. The event
+     * open already, being read or edited, stays as it is.
      */
     private async openEventPanel(event: EventData) {
+        if (!this.openTask && this.eventLink && linksTo(this.eventLink, event)) return;
+        if (!await this.leavePanel()) return;
+        this.showEvent(event);
+    }
+
+    /** Puts `event` in the panel to be read, and names it in the address. */
+    private showEvent(event: EventData) {
         const link = linkToEvent(event);
-        if (!this.openTask && this.eventLink && !this.eventLink.edit && linksTo(this.eventLink, event)) return;
-        if (!await this.leaveTaskPanel()) return;
         this.openTask = undefined;
         this.taskPanelEditing = false;
         this.addressTask = '';
+        this.eventEdit = undefined;
         this.linkedRead?.abort();
         this.linkedRead = undefined;
         this.eventLink = link;
@@ -1352,10 +1389,24 @@ export class CalendarPage extends LitElement {
         this.showItemInAddress({ event: link });
     }
 
-    /** Whether the task panel may go: it has no edit the user wants to keep. */
-    private leaveTaskPanel(): Promise<boolean> {
-        const panel = this.renderRoot?.querySelector<TaskPanel>('task-panel');
+    /** Whether the panel may go: it has no edit the user wants to keep. */
+    private leavePanel(): Promise<boolean> {
+        const panel = this.renderRoot?.querySelector<TaskPanel | CalendarEventEditor>('task-panel, calendar-event-editor');
         return panel ? panel.confirmLeave() : Promise.resolve(true);
+    }
+
+    /**
+     * Whether the address still names what the editor has open: the event
+     * edited, or nothing for a new event. An address that drops the `edit=1`
+     * the editor was opened from, as Back from it does, does not.
+     */
+    private addressKeepsEditor(): boolean {
+        const wanted = this.addressEvent;
+        const open = this.eventLink;
+        if (this.addressTask) return false;
+        if (!open) return !wanted;
+        return !!wanted && wanted.path === open.path && wanted.uid === open.uid
+            && wanted.occurrence === open.occurrence && (wanted.edit || !open.edit);
     }
 
     /**
@@ -1368,6 +1419,7 @@ export class CalendarPage extends LitElement {
         const named = !!this.openItem;
         this.openTask = undefined;
         this.taskPanelEditing = false;
+        this.eventEdit = undefined;
         this.addressTask = '';
         this.linkedRead?.abort();
         this.linkedRead = undefined;
@@ -1385,17 +1437,27 @@ export class CalendarPage extends LitElement {
     }
 
     /**
-     * Opens or closes the task panel as the address now says: Back, Forward,
-     * or a link. A changed edit is asked about first, and kept, the address
-     * goes back to naming its task. A task the calendar has no chip for, once
-     * it has read (`read`, or no read under way), leaves the address.
+     * Opens or closes the panel as the address now says: Back, Forward, or a
+     * link. A changed edit is asked about first, and kept, the address goes
+     * back to naming what is edited. A task the calendar has no chip for,
+     * once it has read (`read`, or no read under way), leaves the address.
      */
     private async followAddress(read = false) {
+        if (this.eventEdit && !this.addressKeepsEditor()) {
+            if (!await this.leavePanel()) {
+                this.replaceAddress(calendarItemHash(this.viewHash(), this.openItem));
+                return;
+            }
+            if (this.eventEdit && !this.addressKeepsEditor()) {
+                this.eventEdit = undefined;
+                this.syncEventLink(this.addressEvent);
+            }
+        }
         const wanted = this.addressTask;
         const open = this.openTask?.path ?? '';
         if (wanted === open) return;
         if (open) {
-            if (!await this.leaveTaskPanel()) {
+            if (!await this.leavePanel()) {
                 this.replaceAddress(calendarItemHash(this.viewHash(), { task: open }));
                 return;
             }
@@ -1635,6 +1697,9 @@ export class CalendarPage extends LitElement {
     private handleShortcut = (e: KeyboardEvent) => {
         const hash = window.location.hash;
         if (!matchesTabRoute(hash, 'calendar') || !characterShortcutAllowed(e)) return;
+        // The event editor's keys are its form's, a checkbox's or a button's
+        // too, as they were while it was a dialog.
+        if (e.composedPath().some(node => node instanceof HTMLElement && node.localName === 'calendar-event-editor')) return;
         if (e.shiftKey && e.key !== '/') return;
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
             if (e.composedPath().some(node => node instanceof HTMLElement && node.tabIndex >= 0)) return;
@@ -1653,7 +1718,7 @@ export class CalendarPage extends LitElement {
         } else if (e.key === 't') {
             this.goToToday();
         } else if (e.key === 'c' && this.canCreateEvent) {
-            this.openCreateModal();
+            this.openNewEvent();
         } else if (e.key === '/') {
             this.renderRoot.querySelector<AppHeader>('app-header')?.focusSearch();
         } else {
@@ -1685,35 +1750,130 @@ export class CalendarPage extends LitElement {
         return this.calendars.some(calendar => !calendar.readOnly);
     }
 
-    private openCreateModal(date?: Date, allDay?: boolean, hour?: number) {
+    /**
+     * Opens the editor of a new event in the panel beside the calendar, in
+     * place of what is open there; an edit is left only if the user agrees.
+     */
+    private async openNewEvent(date?: Date, allDay?: boolean, hour?: number) {
         if (!this.canCreateEvent) return;
-        this.selectedEvent = undefined;
-        this.proposedTimes = undefined;
-        this.editingOccurrence = false;
-        this.editingFollowing = false;
-        this.initialDate = date;
-        this.initialHour = hour;
-        this.initialAllDay = allDay;
-        this.modalOpen = true;
         // Add event is in the sidebar, which on a phone is a drawer: shut it,
         // as New task and Compose do, instead of leaving it over the calendar
         // once the editor is gone.
         if (this.isMobile) {
             this.mobileSidebarOpen = false;
         }
+        if (!await this.leavePanel()) return;
+        // The event or task read before leaves the address: a new event is in none.
+        this.closePanel('back');
+        this.eventEdit = { occurrence: false, following: false, initialDate: date, initialHour: hour, initialAllDay: allDay };
     }
 
-    private openEditModal(event: EventData, move?: CalendarMove) {
-        if (event.readOnly || move && (!canDragEvent(event) || !movedEventTimes(event, event, move, this.displayZone))) return;
+    /**
+     * Opens an event's editor in the panel beside the calendar, from its pen.
+     * An edit open there is left first, only if the user agrees. An
+     * occurrence of a series is edited in the `scope` the pen's menu chose.
+     */
+    private async openEventEditor(event: EventData, scope?: EditScope) {
+        if (event.readOnly) return;
         if (event.task) {
             void this.openTaskPanel(event.task, true);
             return;
         }
-        if ((event.canEditOccurrence || event.canEditFollowing) && event.recurrenceId && event.etag) {
-            this.scopeChoice = { event, action: 'edit', move };
+        if (!await this.leavePanel()) return;
+        this.showEventEditor(event, !!scope && scope !== 'series' && !!event.recurrenceId, scope === 'following');
+    }
+
+    /**
+     * A drop on the calendar moves the event there, with no editor: the new
+     * times are saved alone, and the panel then reads the event where it
+     * went. An occurrence of a series asks which occurrences move first. An
+     * edit open beside the calendar is left first, only if the user agrees.
+     */
+    private async rescheduleEvent(event: EventData, move: CalendarMove) {
+        if (!canDragEvent(event) || !movedEventTimes(event, event, move, this.displayZone)) return;
+        if (!await this.leavePanel()) return;
+        if (this.eventEdit) this.leaveEventEditor();
+        if (this.taskPanelEditing) {
+            this.taskPanelEditing = false;
+            this.followOpenTask();
+        }
+        if ((event.canEditOccurrence || event.canEditFollowing) && event.recurrenceId) {
+            this.scopeChoice = { event, action: 'move', move };
             return;
         }
-        this.showEventEditor(event, false, false, move);
+        void this.saveMove({ event, occurrence: false, following: false, move });
+    }
+
+    /**
+     * Saves the times a drop proposed, for the event or for the occurrences
+     * in the scope chosen, and nothing else of it: what else it holds stays
+     * as stored. A meeting's guests are asked about first, as the editor asks.
+     * The chip moves at once; the panel reads the event once it is stored.
+     */
+    private async saveMove(drop: PendingMove, notify?: boolean) {
+        this.pendingMove = undefined;
+        const { event, occurrence, following, move } = drop;
+        const edited = occurrence ? event : event.seriesMaster ?? event;
+        // A series that keeps its times saves them as stored: the move would
+        // be reported done and change nothing.
+        if (!occurrence && edited.seriesDetailsOnly) {
+            this.reportFailure('calendar.seriesCannotMove');
+            return;
+        }
+        const times = movedEventTimes(edited, event, move, this.displayZone);
+        // Where the chip dropped lands, the occurrence the panel then reads.
+        const landed = movedEventTimes(event, event, move, this.displayZone);
+        if (!times || !landed || !edited.etag) return;
+        if (notify === undefined) {
+            // An event that is over, and stays over, tells nobody.
+            const ended = following ? event.seriesMaster?.ended : edited.ended;
+            const staysOver = !!ended && new Date(times.end) <= new Date();
+            if (tellsSomeone({ ...edited, ended: staysOver }, this.scheduling)) {
+                this.pendingMove = { ...drop, ask: 'notify' };
+                return;
+            }
+        }
+        const dropped = (e: EventData) => e === event || (e.path === event.path && e.uid === event.uid
+            && e.recurrenceId === event.recurrenceId && e.start === event.start && !e.task);
+        this.events = this.events.map(e => dropped(e) ? { ...e, ...landed } : e);
+        try {
+            const saved = await calendarService.updateEvent(edited.path, {
+                etag: edited.etag,
+                resolveFields: ['time'],
+                start: times.start,
+                end: times.end,
+                allDay: isAllDayEvent(edited),
+                recurrenceId: occurrence ? edited.recurrenceId : undefined,
+                following: following || undefined,
+                notify,
+                lang: this.i18nStore?.getLanguage?.(),
+            });
+            announceCalendarMailSubmission(saved, key => this.i18nStore?.t(key));
+            await this.fetchData();
+            // Occurrences moved from this one on are a series of their own,
+            // stored at another path.
+            const path = saved.path || edited.path;
+            const stored = this.events.filter(e => e.path === path && !e.task)
+                .sort((a, b) => Math.abs(Date.parse(a.start) - Date.parse(landed.start)) - Math.abs(Date.parse(b.start) - Date.parse(landed.start)))[0]
+                ?? await calendarService.fetchEvent(path).catch(() => undefined);
+            // An edit opened meanwhile stays.
+            if (stored && !this.eventEdit && !this.taskPanelEditing) this.showEvent(stored);
+        } catch (error) {
+            if (error instanceof HttpStatusError && error.message === SERIES_NOTIFY_UNAVAILABLE) {
+                this.pendingMove = { ...drop, ask: 'refused' };
+            } else {
+                const gone = isGone(error);
+                const conflict = isVersionConflict(error);
+                const badWallTime = error instanceof EventWallTimeError;
+                const copyChanged = error instanceof HttpStatusError && error.message === SPLIT_COPY_CHANGED;
+                if (!gone && !conflict && !badWallTime && !copyChanged) console.error('Failed to move event', error);
+                this.reportFailure(gone ? 'calendar.deletedElsewhere'
+                    : conflict ? 'calendar.moveChangedElsewhere'
+                    : badWallTime ? 'calendar.eventWallTimeInvalid'
+                    : copyChanged ? 'calendar.splitCopyChanged' : 'calendar.saveEventFailed');
+            }
+            await this.fetchData();
+        }
     }
 
     private openMoveModal(event: EventData) {
@@ -1765,46 +1925,73 @@ export class CalendarPage extends LitElement {
         }
     }
 
-    private showEventEditor(event: EventData, occurrence: boolean, following = false, move?: CalendarMove) {
-        const edited = occurrence ? event : event.seriesMaster ?? event;
-        // The entire-series editor of a series that keeps its times shows
-        // them disabled and saves the stored ones: a move staged there would
-        // be reported saved and change nothing.
-        if (move && !occurrence && edited.seriesDetailsOnly) {
-            this.reportFailure('calendar.seriesCannotMove');
+    private showEventEditor(event: EventData, occurrence: boolean, following = false) {
+        if (this.openTask || !this.eventLink || !linksTo(this.eventLink, event)) this.showEvent(event);
+        this.eventEdit = { event, occurrence, following };
+    }
+
+    /** Whether the edit ends with the focus in the editor: it goes to the pen then. */
+    private editorHasFocus(): boolean {
+        const editor = this.renderRoot.querySelector('calendar-event-editor');
+        return !!editor && (hasFocusWithin(editor) || focusIsLost());
+    }
+
+    /** The focus on the event panel's pen, once the panel is drawn again. */
+    private async focusEventPen() {
+        await this.updateComplete;
+        await this.renderRoot.querySelector<EventPanel>('event-panel')?.focusPen();
+    }
+
+    /** The editor was left without saving: the event it opened on is read
+     * again, and a new event's panel closes. */
+    private leaveEventEditor = () => {
+        const refocus = this.editorHasFocus();
+        this.eventEdit = undefined;
+        this.leaveEditLink();
+        this.followLinkedEvent();
+        if (refocus) void this.focusEventPen();
+    };
+
+    /**
+     * The editor saved, and the panel reads the event as stored: the
+     * calendar's copy once it is read again (see followLinkedEvent). A new
+     * event, and occurrences that became a series of their own, are stored
+     * at another path, where the panel finds them; until then the editor
+     * stays, saved.
+     */
+    private handleEventSaved = async (e: CustomEvent<{ path?: string }>) => {
+        const edit = this.eventEdit;
+        if (!edit) return;
+        const refocus = this.editorHasFocus();
+        const path = e.detail?.path;
+        if (!path || path === edit.event?.path) {
+            this.eventEdit = undefined;
+            this.leaveEditLink();
+            if (refocus) void this.focusEventPen();
+            await this.fetchData();
             return;
         }
-        this.proposedTimes = move && movedEventTimes(edited, event, move, this.displayZone);
-        if (move && !this.proposedTimes) return;
-        this.selectedEvent = event;
-        this.editingOccurrence = occurrence;
-        this.editingFollowing = following;
-        this.initialDate = undefined;
-        this.initialAllDay = undefined;
-        this.modalOpen = true;
-    }
-
-    private handleModalClose() {
-        this.leaveEditLink();
-        this.modalOpen = false;
-        this.selectedEvent = undefined;
-        this.proposedTimes = undefined;
-        this.editingOccurrence = false;
-        this.editingFollowing = false;
-        this.initialDate = undefined;
-        this.initialAllDay = undefined;
-    }
-
-    private async handleModalSaved() {
-        this.leaveEditLink();
-        this.modalOpen = false;
-        this.selectedEvent = undefined;
-        this.proposedTimes = undefined;
-        this.editingOccurrence = false;
-        this.editingFollowing = false;
-        this.initialDate = undefined;
-        this.initialAllDay = undefined;
         await this.fetchData();
+        const stored = this.events.filter(event => event.path === path && !event.task)
+            .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())[0]
+            ?? await calendarService.fetchEvent(path).catch(() => undefined);
+        if (this.eventEdit !== edit) return;
+        if (!stored) {
+            this.closePanel();
+            return;
+        }
+        this.showEvent(stored);
+        if (refocus) void this.focusEventPen();
+    };
+
+    /** A link with `edit=1` opens its event in the editor, once the page has the event. */
+    protected willUpdate(changed: PropertyValues<this>) {
+        super.willUpdate(changed);
+        const event = this.linkedEvent;
+        if (this.eventLink?.edit && event && !event.readOnly && !this.eventEdit && !this.openTask) {
+            const following = !event.canEditOccurrence && !!event.canEditFollowing;
+            this.eventEdit = { event, occurrence: !!event.canEditOccurrence || following, following };
+        }
     }
 
     /** Does the period currently on screen include `date`? */
@@ -2011,8 +2198,8 @@ export class CalendarPage extends LitElement {
         const choice = this.scopeChoice;
         this.scopeChoice = undefined;
         if (!choice || (occurrence && !choice.event.recurrenceId)) return;
-        if (choice.action === 'edit') {
-            this.showEventEditor(choice.event, occurrence, following, choice.move);
+        if (choice.action === 'move') {
+            void this.saveMove({ event: choice.event, occurrence, following, move: choice.move });
         } else if (choice.action === 'respond') {
             void this.respondToEvent(choice.event, choice.status, occurrence ? choice.event.recurrenceId : undefined);
         } else if (!occurrence) {
@@ -2146,7 +2333,7 @@ export class CalendarPage extends LitElement {
      */
     private async openTaskPanel(task: TaskData, editing = false) {
         if (this.openTask?.path === task.path && this.taskPanelEditing) return;
-        if (!await this.leaveTaskPanel()) return;
+        if (!await this.leavePanel()) return;
         const chip = this.events.find(event => event.task?.path === task.path);
         this.linkedRead?.abort();
         this.linkedRead = undefined;
@@ -2643,7 +2830,7 @@ export class CalendarPage extends LitElement {
         const followingOnly = choice != null && choice.action !== 'respond' && !canTargetSingle;
         // A drag on a series that keeps its times is offered only the scopes
         // that can move it.
-        const seriesFixed = choice?.action === 'edit' && !!choice.move && !!(choice.event.seriesMaster ?? choice.event).seriesDetailsOnly;
+        const seriesFixed = choice?.action === 'move' && !!(choice.event.seriesMaster ?? choice.event).seriesDetailsOnly;
         const showFollowingExtra = choice != null && choice.action !== 'respond'
             && !followingOnly && canTargetFollowing;
         const deleteOne = this.eventToDelete?.deleteOccurrenceId;
@@ -2687,10 +2874,8 @@ export class CalendarPage extends LitElement {
         const dateWindow = this.currentSearchWindow();
         const defaultEventCalendar = this.settingsStore?.getState()?.defaultEventCalendar ?? '';
         const defaultCalendarLabel = this.i18nStore?.t('calendar.defaultForNewEvents');
-        const linkedEditor = this.eventLink?.edit && this.linkedEvent && !this.linkedEvent.readOnly ? this.linkedEvent : undefined;
-        const openFollowing = linkedEditor ? (!linkedEditor.canEditOccurrence && !!linkedEditor.canEditFollowing) : this.editingFollowing;
-        const openOccurrence = linkedEditor ? (!!linkedEditor.canEditOccurrence || openFollowing) : this.editingOccurrence;
-        const editing = linkedEditor ?? this.selectedEvent;
+        const edit = this.eventEdit;
+        const edited = edit?.event && (edit.occurrence ? edit.event : edit.event.seriesMaster ?? edit.event);
 
         return html`
             <app-header 
@@ -2702,7 +2887,7 @@ export class CalendarPage extends LitElement {
                 @search-submit=${(e: CustomEvent) => { this.navigate(this.viewMode, this.currentDate, e.detail.value, this.searchScope); }}
             ></app-header>
             <div class="app-container ${this.sidebarCollapsed && !this.isMobile ? 'collapsed' : ''} ${this.isSidebarDragging ? 'dragging' : ''}" style="${!this.sidebarCollapsed && !this.isMobile ? `--sidebar-width: ${this.sidebarWidth}px;` : ''}">
-                <div class="layout ${this.isMobile ? 'mobile' : ''} ${this.openTask || this.eventLink ? 'panel-open' : ''}">
+                <div class="layout ${this.isMobile ? 'mobile' : ''} ${this.openTask || this.eventLink || edit ? 'panel-open' : ''}">
                     <alps-sidebar 
                         class="${this.isMobile ? 'mobile-sidebar' : 'desktop-sidebar'} ${this.mobileSidebarOpen ? 'open' : ''}"
                         .isMobile=${this.isMobile}
@@ -2745,7 +2930,7 @@ export class CalendarPage extends LitElement {
                             <alps-create-button 
                                 icon="calendarPlus" 
                                 ?disabled=${!this.canCreateEvent}
-                                @click=${() => this.openCreateModal()}
+                                @click=${() => this.openNewEvent()}
                             >${this.i18nStore?.t('calendar.addEvent')}</alps-create-button>
                         </alps-toolbar>
                         <alps-sidebar-content class="sidebar-content">
@@ -2920,7 +3105,7 @@ export class CalendarPage extends LitElement {
                         </div>
                     ` : ''}
                     <div class="calendar-body"
-                        @reschedule-event=${(event: CustomEvent<RescheduleEvent>) => this.openEditModal(event.detail.event, event.detail.move)}
+                        @reschedule-event=${(event: CustomEvent<RescheduleEvent>) => void this.rescheduleEvent(event.detail.event, event.detail.move)}
                         @open-task=${(e: CustomEvent) => void this.openTaskPanel(e.detail.task)}
                         @open-event=${(e: CustomEvent) => void this.openEventPanel(e.detail.event)}>
                         ${this.searchQuery || listRange ? html`
@@ -2944,7 +3129,7 @@ export class CalendarPage extends LitElement {
                                 .createAllowed=${this.canCreateEvent}
                                 .weekStart=${this.getFirstDayOfWeek()}
                                 .compact=${this.isMobile}
-                                @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay)}
+                                @create-event=${(e: CustomEvent) => this.openNewEvent(e.detail.date, e.detail.allDay)}
                                 @show-day-events=${(e: CustomEvent<{ date: Date }>) => this.navigate('agenda', e.detail.date)}
                             ></calendar-month-view>
                         ` : ''}
@@ -2954,7 +3139,7 @@ export class CalendarPage extends LitElement {
                                 .events=${visibleEvents}
                                 .createAllowed=${this.canCreateEvent}
                                 .weekStart=${this.getFirstDayOfWeek()}
-                                @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay, e.detail.hour)}
+                                @create-event=${(e: CustomEvent) => this.openNewEvent(e.detail.date, e.detail.allDay, e.detail.hour)}
                             ></calendar-week-view>
                         ` : ''}
                             ${this.viewMode === 'day' ? html`
@@ -2962,7 +3147,7 @@ export class CalendarPage extends LitElement {
                                     .date=${this.currentDate} 
                                     .events=${visibleEvents}
                                     .createAllowed=${this.canCreateEvent}
-                                    @create-event=${(e: CustomEvent) => this.openCreateModal(e.detail.date, e.detail.allDay, e.detail.hour)}
+                                    @create-event=${(e: CustomEvent) => this.openNewEvent(e.detail.date, e.detail.allDay, e.detail.hour)}
                                 ></calendar-day-view>
                             ` : ''}
                         `}
@@ -3004,12 +3189,29 @@ export class CalendarPage extends LitElement {
                             this.eventToDelete = { path: task.path, readOnly: task.readOnly, task };
                         }}
                     ></task-panel>
-                ` : this.eventLink ? html`
+                ` : edit ? keyed(edit, html`
+                    <calendar-event-editor
+                        .event=${edited}
+                        .editingSeries=${!edit.occurrence && !!edit.event?.seriesMaster}
+                        .editingOccurrence=${edit.occurrence}
+                        .editingFollowing=${edit.following}
+                        .initialDate=${edit.initialDate}
+                        .initialHour=${edit.initialHour}
+                        .initialAllDay=${edit.initialAllDay}
+                        .calendars=${this.calendars}
+                        .defaultEventCalendar=${defaultEventCalendar}
+                        .scheduling=${this.scheduling}
+                        ?back=${this.isMobile}
+                        @cancel-edit=${this.leaveEventEditor}
+                        @saved=${this.handleEventSaved}
+                        @conflict=${() => void this.fetchData()}
+                    ></calendar-event-editor>
+                `) : this.eventLink ? html`
                     <event-panel
                         .event=${this.linkedEvent}
                         ?failed=${this.eventLinkFailed}
                         ?back=${this.isMobile}
-                        @edit=${(e: CustomEvent) => this.openEditModal(e.detail.event)}
+                        @edit=${(e: CustomEvent) => this.openEventEditor(e.detail.event, e.detail.scope)}
                         @delete=${(e: CustomEvent) => this.askDeleteEvent(e.detail.event)}
                         @move=${(e: CustomEvent) => this.openMoveModal(e.detail.event)}
                         @close=${() => this.closePanel('back')}
@@ -3018,24 +3220,6 @@ export class CalendarPage extends LitElement {
                     ></event-panel>
                 ` : nothing}
             </div>
-
-            <calendar-event-modal
-                .open=${!!linkedEditor || this.modalOpen}
-                .event=${openOccurrence ? editing : editing?.seriesMaster ?? editing}
-                .proposedTimes=${linkedEditor ? undefined : this.proposedTimes}
-                .editingSeries=${!openOccurrence && !!editing?.seriesMaster}
-                .editingOccurrence=${openOccurrence}
-                .editingFollowing=${openFollowing}
-                .initialDate=${this.initialDate}
-                .initialHour=${this.initialHour}
-                .initialAllDay=${this.initialAllDay}
-                .calendars=${this.calendars}
-                .defaultEventCalendar=${defaultEventCalendar}
-                .scheduling=${this.scheduling}
-                @close=${this.handleModalClose}
-                @saved=${this.handleModalSaved}
-                @conflict=${() => void this.fetchData()}
-            ></calendar-event-modal>
 
             ${this.eventToMove ? this.renderMoveDialog(this.eventToMove) : ''}
 
@@ -3067,6 +3251,28 @@ export class CalendarPage extends LitElement {
                         </alps-button>
                     ` : ''}
                 </ui-confirm>
+            ` : ''}
+
+            ${this.pendingMove?.ask === 'notify' ? html`
+                <ui-confirm
+                    class="move-notify"
+                    heading=${this.i18nStore?.t('invitations.notifyTitle')}
+                    message=${this.i18nStore?.t('invitations.notifyChanges')}
+                    confirmText=${this.i18nStore?.t('invitations.send')}
+                    secondaryText=${this.i18nStore?.t('invitations.dontSend')}
+                    @confirm=${() => void this.saveMove(this.pendingMove!, true)}
+                    @secondary=${() => void this.saveMove(this.pendingMove!, false)}
+                    @cancel=${() => this.pendingMove = undefined}
+                ></ui-confirm>
+            ` : this.pendingMove?.ask === 'refused' ? html`
+                <ui-confirm
+                    class="move-notify"
+                    heading=${this.i18nStore?.t('invitations.notifyUnavailableTitle')}
+                    message=${this.i18nStore?.t('invitations.notifyUnavailable')}
+                    confirmText=${this.i18nStore?.t('invitations.saveWithoutSending')}
+                    @confirm=${() => void this.saveMove(this.pendingMove!, false)}
+                    @cancel=${() => this.pendingMove = undefined}
+                ></ui-confirm>
             ` : ''}
 
             ${this.searchDateFields ? html`

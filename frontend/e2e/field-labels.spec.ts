@@ -86,7 +86,7 @@ test("a click on a label in the event and task editors focuses its field, and Ta
   const addEvent = page.locator("calendar-page").getByRole("button", { name: "Add Event", exact: true });
   await expect(addEvent).toBeEnabled();
   await addEvent.click();
-  const event = page.locator("calendar-event-modal");
+  const event = page.locator("calendar-event-editor");
   const row = (label: string) => event.locator(".form-group").filter({ has: page.locator(`label:text-is("${label}")`) }).first();
   await expect(row("Summary").locator("alps-input input")).toBeVisible();
 
@@ -101,9 +101,9 @@ test("a click on a label in the event and task editors focuses its field, and Ta
   });
   expect(writes).toEqual([]);
   // Nothing was saved or closed along the way.
-  await expect(event.locator("dialog")).toBeVisible();
+  await expect(event).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(event.locator("dialog")).toHaveCount(0);
+  await expect(event).toHaveCount(0);
 
   await page.goto("/#/tasks");
   const addTask = page.locator("tasks-page").getByRole("button", { name: "Add Task", exact: true });
