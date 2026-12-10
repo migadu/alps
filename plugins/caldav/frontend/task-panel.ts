@@ -723,6 +723,7 @@ export class TaskPanel extends LitElement {
                         <alps-address-input
                             id="task-assignees"
                             class="assignees"
+                            outlined
                             label=${t('tasks.assignTo')}
                             .addresses=${this.attendees}
                             @addresses-changed=${(e: CustomEvent) => { this.attendees = e.detail.addresses; }}

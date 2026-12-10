@@ -40,6 +40,12 @@ export class AlpsAddressInput extends LitElement {
    * caption beside this element cannot name the input in this shadow root.
    */
   @property({ type: String }) label = '';
+  /**
+   * Drawn in a field's box, as alps-input is, for a form: its border, its
+   * corners and its focus ring. Without it the field has no box of its own,
+   * for the composer, whose header rows draw the lines between its fields.
+   */
+  @property({ type: Boolean, reflect: true }) outlined = false;
   
   @state() private inputText = '';
   @state() private suggestions: Suggestion[] = [];
@@ -365,6 +371,23 @@ export class AlpsAddressInput extends LitElement {
       gap: 8px;
       min-height: 32px;
       cursor: text;
+    }
+
+    /* alps-input's box, its focus ring included. */
+    :host([outlined]) .address-container {
+      min-height: 36px;
+      box-sizing: border-box;
+      padding-block: 3px;
+      padding-inline: 8px;
+      gap: 6px;
+      background: var(--alps-input-bg, var(--bg-primary, #ffffff));
+      border: 1px solid var(--border-color, #e5e7eb);
+      border-radius: var(--input-radius, 6px);
+    }
+
+    :host([outlined]) .address-container:focus-within {
+      border-color: var(--accent-color, #005A9E);
+      box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
     }
 
     .pill {
