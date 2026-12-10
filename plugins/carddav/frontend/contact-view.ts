@@ -20,6 +20,7 @@ import { writtenAddress } from '../../../frontend/src/utils/address-display';
 import { isComposingKey } from '../../../frontend/src/utils/active-element';
 import { ADDRESS_PARTS, type AddressParts } from './contacts-service';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { UnsavedEditHold } from '../../../frontend/src/utils/kept-edits';
 
 /** The label of each part of a postal address. */
 const ADDRESS_PART_LABELS: Record<keyof AddressParts, string> = {
@@ -418,6 +419,9 @@ export class AlpsContactView extends LitElement {
   /** The card the form was opened on, retained until its save is answered. */
   private editContact: any;
   private editUsername = '';
+  /** An unsaved edit holds automatic reloads back, and the browser asks
+   * before the tab goes. */
+  readonly unsavedEdit = new UnsavedEditHold(this, () => this.dirty);
 
   disconnectedCallback() {
     super.disconnectedCallback();

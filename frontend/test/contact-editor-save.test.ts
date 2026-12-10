@@ -17,6 +17,7 @@ import '../../plugins/carddav/frontend/contact-view';
 import { contactsService } from '../../plugins/carddav/frontend/contacts-service';
 import { HttpStatusError } from '../src/utils/fetch-utils';
 import { cleanup, flush, installDialogSupport, record, waitFor } from './helpers/dom';
+import { anyEditKept } from '../src/utils/kept-edits';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -177,6 +178,27 @@ describe('an edit', () => {
     expect(inView(el, '.heading')).toBeNull();
     expect(inView(el, '.edit-btn')).not.toBeNull();
     expect(inView(el, 'alps-icon-btn[icon="trash"]')).not.toBeNull();
+  });
+
+  it('holds automatic reloads back while it is unsaved, the page away included, until it is saved', async () => {
+    vi.spyOn(contactsService, 'updateContact').mockResolvedValue({ ok: 'true', path: grace.path, etag: 'v2' });
+    const el = await contactsPage();
+    await editGrace(el);
+    expect(anyEditKept()).toBe(false);
+    await type(el, 'contacts.nickname', 'Amazing Grace');
+    expect(anyEditKept()).toBe(true);
+
+    // Another page in its place: the page keeps the edit for its next visit.
+    const parent = el.parentNode!;
+    el.remove();
+    expect(anyEditKept()).toBe(true);
+    parent.appendChild(el);
+    await settle(el);
+    expect([el.isEditing, anyEditKept()]).toEqual([true, true]);
+
+    await press(el, 'alps-button.save');
+    await waitFor(() => !el.isEditing, 'the save');
+    expect(anyEditKept()).toBe(false);
   });
 
   it('writes nothing on Save when nothing changed, and ends', async () => {
