@@ -128,7 +128,7 @@ interface EventEdit {
     initialAllDay?: boolean;
 }
 
-type ToolbarMenuView = 'menu' | 'zone' | 'invitations';
+type ToolbarSubmenu = 'zone' | 'invitations';
 
 /** An event dropped on the calendar, in the scope chosen, whose save waits on a question. */
 interface PendingMove {
@@ -308,8 +308,8 @@ export class CalendarPage extends LitElement {
     private linkedRead?: AbortController;
     @state() private scopeChoice?: OccurrenceScope;
     @state() private pendingMove?: PendingMove;
-    /** What the toolbar's menu shows: its items, the zones or the invitations. */
-    @state() private toolbarMenuView: ToolbarMenuView = 'menu';
+    /** What is open beside the toolbar's menu: the zones or the invitations. */
+    @state() private toolbarSubmenu?: ToolbarSubmenu;
     /** The invitations beside the title are open. */
     @state() private invitationsOpen = false;
     @state() private resendChoice?: { event: EventData; recipient: string };
@@ -835,18 +835,66 @@ export class CalendarPage extends LitElement {
             fill: currentColor;
         }
 
-        /* A count, or the tick of a switch that is on, at the item's end. */
+        /* The zones and the invitations open beside the menu, from its items. */
+        .toolbar-submenu {
+            display: block;
+        }
+
+        /* What an item is at: the zone in use, a switch, how many wait. */
         .toolbar-menu .item-end {
-            display: flex;
-            margin-inline-start: auto;
-            padding-inline-start: 16px;
+            flex: none;
+            margin-inline-start: 8px;
+        }
+
+        .toolbar-menu .item-detail {
+            max-inline-size: 10rem;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            font-size: 12px;
+            color: var(--text-muted, #6b7280);
         }
 
         .toolbar-menu .item-count {
             font-size: 12px;
             font-weight: 600;
             font-variant-numeric: tabular-nums;
-            color: var(--text-muted, #6b7280);
+            color: var(--btn-primary-bg, #2563eb);
+        }
+
+        /* Live updates, on or off, take effect at once: a switch. */
+        .toolbar-menu .item-switch {
+            position: relative;
+            inline-size: 28px;
+            block-size: 16px;
+            border-radius: 8px;
+            background: var(--border-color, #d1d5db);
+            transition: background-color 0.15s ease;
+        }
+
+        .toolbar-menu .item-switch::after {
+            content: '';
+            position: absolute;
+            inset-block-start: 2px;
+            inset-inline-start: 2px;
+            inline-size: 12px;
+            block-size: 12px;
+            border-radius: 50%;
+            background: var(--bg-primary, #ffffff);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+            transition: inset-inline-start 0.15s ease;
+        }
+
+        .toolbar-menu [aria-checked="true"] .item-switch {
+            background: var(--btn-primary-bg, #2563eb);
+        }
+
+        .toolbar-menu [aria-checked="true"] .item-switch::after {
+            inset-inline-start: 14px;
+        }
+
+        .toolbar-menu [aria-disabled="true"] {
+            cursor: progress;
         }
 
         .jump-date-form {
@@ -2098,65 +2146,84 @@ export class CalendarPage extends LitElement {
     }
 
     /**
-     * The toolbar's menu, in short words: Time zone, Live updates (ticked
-     * while on) and Invitations (counted while some wait, as the pill beside
-     * the title is). The zones and the invitations open in the menu, in place
-     * of its items, with a way back to them.
+     * The toolbar's menu, in short words, each item saying its state: Time
+     * zone and the zone in use, Live updates and a switch, Invitations and
+     * how many wait. The zones and the invitations open beside the menu.
      */
     private renderToolbarMenu(choices: ZoneChoice[], description: string) {
         const t = (key: string) => this.i18nStore?.t(key) ?? '';
-        const view = this.toolbarMenuView;
-        const width = view === 'zone' ? 'min(18rem, calc(100vw - 24px))'
-            : view === 'invitations' ? 'min(30rem, calc(100vw - 24px))' : 'auto';
         const zone = this.getToolbarDisplayZone();
+        const zoneName = zone ? choices.find(choice => choice.value === zone)?.label ?? zone : t('calendar.menuBrowserZone');
+        const open = this.toolbarSubmenu;
         return html`
             <alps-popup class="toolbar-menu" align="end" position="bottom"
-                style="--popup-width: ${width}; --popup-max-width: calc(100vw - 24px);"
-                @popup-close=${this.resetToolbarMenu}
                 @invitations-updated=${() => void this.refreshInvitationCount(false)}>
                 <alps-icon-btn slot="trigger" class="toolbar-menu-btn" icon="dotsThreeVertical" title=${t('general.moreOptions')}></alps-icon-btn>
-                ${view === 'menu' ? html`
-                    <button type="button" class="dropdown-item" data-view="zone" @click=${() => void this.showToolbarMenu('zone')}>
+                <alps-popup class="toolbar-submenu" data-submenu="zone" data-rem="18"
+                    style="--popup-width: min(18rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
+                    @popup-close=${this.closeToolbarSubmenu}>
+                    <button type="button" slot="trigger" class="dropdown-item" data-view="zone" aria-haspopup="dialog"
+                        @click=${this.openToolbarSubmenu}>
                         ${renderIcon('clock')}<span class="item-text">${t('calendar.menuTimeZone')}</span>
+                        <bdi class="item-end item-detail">${zoneName}</bdi>
                     </button>
-                    ${this.push.renderMenuItem()}
-                    <button type="button" class="dropdown-item" data-view="invitations" @click=${() => void this.showToolbarMenu('invitations')}>
-                        ${renderIcon('tray')}<span class="item-text">${t('calendar.menuInvitations')}</span>
-                        ${this.invitationCount ? html`<span class="item-end item-count">${this.invitationCount.toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>` : ''}
-                    </button>
-                ` : html`
-                    <button type="button" class="dropdown-item menu-back" @click=${() => void this.showToolbarMenu('menu')}>
-                        ${renderIcon('caretLeft')}<span class="item-text">${t('calendar.menuBack')}</span>
-                    </button>
-                    <hr class="dropdown-divider">
-                    ${view === 'zone' ? html`
+                    ${open === 'zone' ? html`
                         <calendar-zone-picker inline .value=${zone} .choices=${choices}
                             label=${t('calendar.displayZone')} description=${description} empty=${t('calendar.noZones')}
                             @zone-change=${this.chooseToolbarZone}></calendar-zone-picker>
-                    ` : html`<calendar-invitations-page compact></calendar-invitations-page>`}
-                `}
+                    ` : ''}
+                </alps-popup>
+                ${this.push.renderMenuItem()}
+                <alps-popup class="toolbar-submenu" data-submenu="invitations" data-rem="30"
+                    style="--popup-width: min(30rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
+                    @popup-close=${this.closeToolbarSubmenu}>
+                    <button type="button" slot="trigger" class="dropdown-item" data-view="invitations" aria-haspopup="dialog"
+                        @click=${this.openToolbarSubmenu}>
+                        ${renderIcon('tray')}<span class="item-text">${t('calendar.menuInvitations')}</span>
+                        ${this.invitationCount ? html`<span class="item-end item-count">${this.invitationCount.toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>` : ''}
+                    </button>
+                    ${open === 'invitations' ? html`<calendar-invitations-page compact></calendar-invitations-page>` : ''}
+                </alps-popup>
             </alps-popup>
         `;
     }
 
-    /** Shows `view` in the toolbar's menu, the focus going where it is to be used next. */
-    private async showToolbarMenu(view: ToolbarMenuView) {
-        const from = this.toolbarMenuView;
-        this.toolbarMenuView = view;
+    /**
+     * Opens the zones or the invitations beside the menu: on the side away
+     * from the window's edge where there is room, else below the item, as on
+     * a phone. They are drawn before the popup opens, so it is placed for
+     * their size.
+     */
+    private openToolbarSubmenu = async (click: Event) => {
+        const item = click.currentTarget as HTMLElement;
+        const submenu = item.closest<AlpsPopup>('alps-popup.toolbar-submenu');
+        if (!submenu || submenu.openState) return;
+        // Not the popup's own toggle: it opens once its content is drawn.
+        click.stopPropagation();
+        const which = submenu.dataset.submenu as ToolbarSubmenu;
+        const rect = item.getBoundingClientRect();
+        const room = getComputedStyle(item).direction === 'rtl' ? window.innerWidth - rect.right : rect.left;
+        const needed = Number(submenu.dataset.rem) * parseFloat(getComputedStyle(document.documentElement).fontSize) + 12;
+        const beside = room >= needed;
+        submenu.position = beside ? 'inline-start' : 'bottom';
+        submenu.align = beside ? 'top' : 'end';
+        this.toolbarSubmenu = which;
         await this.updateComplete;
-        const menu = this.renderRoot.querySelector<AlpsPopup>('.toolbar-menu');
-        if (view === 'invitations') {
-            menu?.querySelector<CalendarInvitationsPage>('calendar-invitations-page')?.refresh();
-            menu?.querySelector<HTMLElement>('.menu-back')?.focus();
-        } else if (view === 'menu') {
-            menu?.querySelector<HTMLElement>(`[data-view="${from}"]`)?.focus();
-        }
-        // The zones put the focus in their search themselves.
-    }
+        const content = submenu.querySelector<LitElement>('calendar-zone-picker, calendar-invitations-page');
+        await content?.updateComplete;
+        // Where Escape gives the focus back to, a click in Safari not having put it there.
+        item.focus();
+        submenu.open();
+        await submenu.updateComplete;
+        if (which === 'invitations') (content as CalendarInvitationsPage | null)?.refresh();
+        else content?.focus();
+    };
 
-    /** The menu closed: it opens on its items again. Not a menu inside it closing. */
-    private resetToolbarMenu = (event: Event) => {
-        if (event.composedPath()[0] === event.currentTarget) this.toolbarMenuView = 'menu';
+    /** The zones or the invitations closed, not a popup inside them. */
+    private closeToolbarSubmenu = (event: Event) => {
+        if (event.composedPath()[0] !== event.currentTarget) return;
+        const which = (event.currentTarget as HTMLElement).dataset.submenu;
+        if (this.toolbarSubmenu === which) this.toolbarSubmenu = undefined;
     };
 
     /** A zone chosen in the menu, or in the chip beside the title, which both close. */

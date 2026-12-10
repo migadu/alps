@@ -63,7 +63,9 @@ async function calendarPage(store = settings()): Promise<El> {
   vi.spyOn(invitationService, 'fetchInbox').mockResolvedValue({ items: [] });
   window.location.hash = '#/calendar/week/2026-06-08';
   const el = await mount<El>('calendar-page', { i18nStore, settingsStore: store });
-  await waitFor(() => el.displayZone.name === saved, `the calendar drawn in ${saved}`);
+  const zone = store.state.calendarDisplayZone as string;
+  await waitFor(() => !el.loading && (!zone || el.displayZone.name === zone), `the calendar drawn in ${zone || 'the browser zone'}`);
+  await el.updateComplete;
   return el;
 }
 
@@ -71,9 +73,14 @@ function menu(el: El) {
   return shadow<El>(el, '.toolbar-menu');
 }
 
-/** The zones, drawn in the toolbar's menu once asked for there. */
+/** The zones, drawn beside the toolbar's menu once asked for there. */
 function picker(el: El) {
   return shadow<El>(el, '.toolbar-menu calendar-zone-picker');
+}
+
+/** The popup beside the menu that holds the zones. */
+function zoneSubmenu(el: El) {
+  return shadow<El>(el, '.toolbar-menu .toolbar-submenu[data-submenu="zone"]');
 }
 
 /** The chip beside the title, while a zone chosen in the toolbar is in use. */
@@ -100,10 +107,12 @@ function isOpen(el: El) {
 /** Opens the zones from the toolbar's menu, as a user does. */
 async function openZones(el: El) {
   await el.updateComplete;
-  shadow(el, '.toolbar-menu-btn').click();
-  await waitFor(() => isOpen(el), 'the menu open');
+  if (!isOpen(el)) {
+    shadow(el, '.toolbar-menu-btn').click();
+    await waitFor(() => isOpen(el), 'the menu open');
+  }
   shadow(el, '.toolbar-menu [data-view="zone"]').click();
-  await waitFor(() => !!el.shadowRoot!.querySelector('.toolbar-menu calendar-zone-picker'), 'the zones drawn');
+  await waitFor(() => zoneSubmenu(el).openState, 'the zones open beside the menu');
   await waitFor(() => zones(el).length > 0, 'the zones listed');
   await waitFor(() => picker(el).shadowRoot!.activeElement === search(el), 'the focus in the search field');
 }
@@ -139,7 +148,8 @@ async function chipZone(el: El) {
 it('keeps the zone in the toolbar menu, and a chip beside the title naming a chosen one while it is in use', async () => {
   const el = await calendarPage();
 
-  expect(text(el, '.toolbar-menu [data-view="zone"]')).toBe('calendar.menuTimeZone');
+  expect(text(el, '.toolbar-menu [data-view="zone"] .item-text')).toBe('calendar.menuTimeZone');
+  expect(text(el, '.toolbar-menu [data-view="zone"] .item-detail')).toBe(saved);
   expect(chip(el)).toBeNull();
   expect(isOpen(el)).toBe(false);
   // Closed, the menu carries nothing named like the zone field Settings draws over the calendar.
@@ -149,7 +159,8 @@ it('keeps the zone in the toolbar menu, and a chip beside the title naming a cho
   await waitFor(() => el.displayZone.name === 'Asia/Tokyo', 'the calendar drawn in Asia/Tokyo');
   await el.updateComplete;
   expect(isOpen(el)).toBe(false);
-  // The menu is drawn on its items again.
+  expect(text(el, '.toolbar-menu [data-view="zone"] .item-detail')).toBe('Asia/Tokyo');
+  // The zones are drawn again only when asked for.
   expect(el.shadowRoot!.querySelector('.toolbar-menu calendar-zone-picker')).toBeNull();
 
   const named = chip(el)!;
@@ -158,6 +169,13 @@ it('keeps the zone in the toolbar menu, and a chip beside the title naming a cho
   expect(button.textContent!.trim()).toBe('Asia/Tokyo');
   expect(button.title).toBe(`calendar.displayZoneIs ${JSON.stringify({ zone: 'Asia/Tokyo' })}`);
   expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+});
+
+it('names the browser default while no zone is saved or chosen', async () => {
+  const store = settings();
+  store.state = { ...store.state, calendarDisplayZone: '' };
+  const el = await calendarPage(store);
+  expect(text(el, '.toolbar-menu [data-view="zone"] .item-detail')).toBe('calendar.menuBrowserZone');
 });
 
 it('has the same menu on a narrow screen', async () => {
@@ -249,9 +267,12 @@ it('starts a new search each time it opens', async () => {
   await openZones(el);
   await type(el, 'tokyo');
   await press(el, 'Escape');
-  await waitFor(() => !isOpen(el), 'the zones closed');
+  await waitFor(() => !zoneSubmenu(el).openState, 'the zones closed');
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('calendar-zone-picker')).toBeNull();
+  // Escape closes the zones alone, and the focus goes back to their item.
+  expect(isOpen(el)).toBe(true);
+  await waitFor(() => el.shadowRoot!.activeElement === shadow(el, '.toolbar-menu [data-view="zone"]'), 'the focus on Time zone');
 
   await openZones(el);
   expect(search(el).value).toBe('');

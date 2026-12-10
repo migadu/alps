@@ -44,7 +44,9 @@ async function calendarPage(invitations: InvitationInboxItem[] = []) {
 }
 
 const menu = (el: El) => shadow<El>(el, '.toolbar-menu');
-const menuItems = (el: El) => shadowAll(el, '.toolbar-menu > .dropdown-item').map(item => item.getAttribute('data-view') ?? item.className);
+const menuItems = (el: El) => shadowAll(el, '.toolbar-menu > .dropdown-item, .toolbar-menu > .toolbar-submenu > .dropdown-item')
+  .map(item => item.getAttribute('data-view') ?? item.className);
+const invitationsSubmenu = (el: El) => shadow<El>(el, '.toolbar-menu .toolbar-submenu[data-submenu="invitations"]');
 
 async function openMenu(el: El) {
   shadow(el, '.toolbar-menu-btn').click();
@@ -94,30 +96,38 @@ it('keeps the pill while its invitations are open, the last one answered, and gi
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
 });
 
-it('opens the invitations in the menu while none wait, with a way back to its items', async () => {
+it('opens the invitations beside the menu, which stays open under them', async () => {
   const { el } = await calendarPage();
   expect(el.shadowRoot!.querySelector('.invitations-pill')).toBeNull();
   await openMenu(el);
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
-  expect(text(el, '.toolbar-menu [data-view="zone"]')).toBe('calendar.menuTimeZone');
+  expect(text(el, '.toolbar-menu [data-view="zone"] .item-text')).toBe('calendar.menuTimeZone');
   expect(text(el, '.toolbar-menu [data-view="invitations"]')).toBe('calendar.menuInvitations');
+  expect(el.shadowRoot!.querySelector('.toolbar-menu calendar-invitations-page')).toBeNull();
 
   const refresh = vi.spyOn(customElements.get('calendar-invitations-page')!.prototype, 'refresh');
-  shadow(el, '.toolbar-menu [data-view="invitations"]').click();
-  await waitFor(() => !!el.shadowRoot!.querySelector('.toolbar-menu calendar-invitations-page'), 'the invitations in the menu');
-  expect(refresh).toHaveBeenCalled();
-  expect(menuItems(el)).toEqual(['dropdown-item menu-back']);
-  await waitFor(() => el.shadowRoot!.activeElement === shadow(el, '.toolbar-menu .menu-back'), 'the focus on Back');
+  const item = shadow<HTMLButtonElement>(el, '.toolbar-menu [data-view="invitations"]');
+  item.focus();
+  item.click();
+  await waitFor(() => invitationsSubmenu(el).openState, 'the invitations open');
+  await waitFor(() => refresh.mock.calls.length > 0, 'the invitations read');
+  expect(item.getAttribute('aria-expanded')).toBe('true');
   expect(menu(el).openState).toBe(true);
-
-  shadow(el, '.toolbar-menu .menu-back').click();
-  await waitFor(() => !el.shadowRoot!.querySelector('.toolbar-menu calendar-invitations-page'), 'the items again');
-  await waitFor(() => el.shadowRoot!.activeElement === shadow(el, '.toolbar-menu [data-view="invitations"]'), 'the focus where it was');
-
-  // Closed in a view of its own, the menu opens on its items again.
-  shadow(el, '.toolbar-menu [data-view="invitations"]').click();
-  await waitFor(() => !!el.shadowRoot!.querySelector('.toolbar-menu calendar-invitations-page'), 'the invitations again');
-  menu(el).close();
-  await el.updateComplete;
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
+  // On a narrow window, as jsdom's, there is no room beside the menu: below the item.
+  expect([invitationsSubmenu(el).position, invitationsSubmenu(el).align]).toEqual(['bottom', 'end']);
+
+  // Escape closes the invitations alone, and the focus goes back to their item.
+  shadow(el, '.toolbar-menu calendar-invitations-page').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+  await waitFor(() => !invitationsSubmenu(el).openState, 'the invitations closed');
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('.toolbar-menu calendar-invitations-page')).toBeNull();
+  expect(menu(el).openState).toBe(true);
+  await waitFor(() => el.shadowRoot!.activeElement === item, 'the focus on Invitations');
+
+  // Closing the menu closes them too.
+  item.click();
+  await waitFor(() => invitationsSubmenu(el).openState, 'the invitations open again');
+  menu(el).close();
+  await waitFor(() => !invitationsSubmenu(el).openState, 'the invitations closed with the menu');
 });

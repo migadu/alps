@@ -22,9 +22,9 @@ const fold = (text: string) => text.toLocaleLowerCase().replace(/_/g, ' ');
 
 /**
  * The display time zone of the Calendar toolbar, to search and choose from:
- * drawn `inline` in the toolbar's menu, or as a chip that names the zone in
- * use and opens the zones, beside the title while a zone chosen there, not the
- * saved one, is in use.
+ * drawn `inline` in the popup that opens beside the toolbar's menu, or as a
+ * chip that names the zone in use and opens the zones, beside the title while
+ * a zone chosen there, not the saved one, is in use.
  *
  * The search field is a combobox over the list. The focus stays in it while
  * the arrow keys move through the zones, and Enter chooses one. What the
@@ -292,6 +292,12 @@ export class CalendarZonePicker extends LitElement {
 
     protected firstUpdated() {
         if (this.inline) void this.handleOpen();
+    }
+
+    /** The focus goes to the search, where the zones are looked for. */
+    override focus(options?: FocusOptions) {
+        if (this.input) this.input.focus(options);
+        else super.focus(options);
     }
 
     private handleSearch = (event: Event) => {

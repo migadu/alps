@@ -125,18 +125,22 @@ export class CalendarPushController implements ReactiveController {
     }
 
     /**
-     * The switch, an item of the Calendar toolbar's menu, which it closes:
-     * Live updates, ticked while they are on.
+     * The switch, an item of the Calendar toolbar's menu: Live updates, on or
+     * off. It takes effect at once, and the menu stays open on it. Refused
+     * notifications take the item away, and the focus goes to the menu's
+     * first item.
      */
     renderMenuItem() {
         const enabled = this.enabled();
         if (enabled === undefined) return nothing;
-        return html`<button type="button" class="dropdown-item calendar-push" aria-pressed=${enabled} ?disabled=${this.changing}
-            @click=${(click: Event) => {
-                (click.currentTarget as HTMLElement).closest<HTMLElement & { close(): void }>('alps-popup')?.close();
-                void this.toggle();
-            }}>${renderIcon('arrowsLeftRight')}<span class="item-text">${this.t('calendar.menuLiveUpdates')}</span>${
-                enabled ? html`<span class="item-end item-check" aria-hidden="true">${renderIcon('check')}</span>` : nothing}</button>`;
+        return html`<button type="button" role="switch" class="dropdown-item calendar-push" aria-checked=${enabled}
+            aria-disabled=${this.changing ? 'true' : nothing}
+            @click=${async (click: Event) => {
+                const menu = (click.currentTarget as HTMLElement).closest('alps-popup');
+                await this.toggle();
+                await this.host.updateComplete;
+                if (menu && !menu.querySelector('.calendar-push')) menu.querySelector<HTMLElement>('.dropdown-item')?.focus();
+            }}>${renderIcon('arrowsLeftRight')}<span class="item-text">${this.t('calendar.menuLiveUpdates')}</span><span class="item-end item-switch" aria-hidden="true"></span></button>`;
     }
 
     /** Whether this browser gets live updates, or nothing when it cannot. */

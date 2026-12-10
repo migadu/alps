@@ -22,19 +22,19 @@ function menuItem(permission: NotificationPermission) {
   return root.querySelector<HTMLButtonElement>('button.calendar-push');
 }
 
-it('names Live updates alone, with no tick while they are off', () => {
+it('is a switch named Live updates, off until they are on', () => {
   const item = menuItem('default')!;
+  expect(item.getAttribute('role')).toBe('switch');
   expect(item.querySelector('.item-text')!.textContent).toBe('calendar.menuLiveUpdates');
-  expect(item.getAttribute('aria-pressed')).toBe('false');
-  expect(item.querySelector('.item-check')).toBeNull();
+  expect(item.getAttribute('aria-checked')).toBe('false');
+  expect(item.querySelector('.item-switch')!.getAttribute('aria-hidden')).toBe('true');
 });
 
-it('ticks Live updates while they are on', () => {
+it('is on while they are', () => {
   localStorage.setItem(`alps.calendarPush.${scope}`, 'enabled');
   const item = menuItem('granted')!;
-  expect(item.querySelector('.item-text')!.textContent).toBe('calendar.menuLiveUpdates');
-  expect(item.getAttribute('aria-pressed')).toBe('true');
-  expect(item.querySelector('.item-check use')!.getAttribute('href')).toMatch(/#check$/);
+  expect(item.getAttribute('aria-checked')).toBe('true');
+  expect(item.hasAttribute('aria-disabled')).toBe(false);
 });
 
 it('leaves the item out where notifications are refused', () => {
