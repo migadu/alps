@@ -114,10 +114,11 @@ it('keeps an editor opened while the address book refresh was in flight', async 
   let finish!: (value:any)=>void;
   vi.spyOn(contactsService,'fetchContacts').mockReturnValue(new Promise(resolve=>{finish=resolve;}));
   const loading=el.fetchContacts();
-  el.handleCreateNew();
+  await el.handleCreateNew();
   const created=el.selectedContact;
   finish({contacts:[]}); await loading;
   expect(el.selectedContact).toBe(created);
   expect(el.isEditing).toBe(true);
-  expect(el.contacts).toContain(created);
+  // The list shows nothing for it until it is saved.
+  expect(el.contacts).toEqual([]);
 });

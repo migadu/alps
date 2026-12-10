@@ -27,8 +27,7 @@ import { isSettingsHash } from '../utils/routes';
  * the page. On a phone the item takes the list's place, list and focus
  * together, and the back arrow takes the focus as the item opens.
  *
- * The buttons are the page's own, the pen among them: a contact is saved as
- * it is typed, an event only when its editing ends.
+ * The buttons are the page's own, the pen among them.
  */
 @customElement('alps-detail-panel')
 export class AlpsDetailPanel extends LitElement {

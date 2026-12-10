@@ -92,7 +92,7 @@ describe('saving a contact', () => {
     expect(update).toHaveBeenCalledWith('/book/new.vcf', expect.objectContaining({ name: 'Ada', etag: 'v1' }));
   });
 
-  it('reports a refusal once, and sends nothing more until the edit is cancelled', async () => {
+  it('reports a refusal on each Save, and sends nothing more until the edit is cancelled', async () => {
     const el = contactsPage(grace());
     const failures = vi.spyOn(el, 'reportFailure').mockImplementation(() => {});
     const update = vi.spyOn(contactsService, 'updateContact').mockRejectedValue(refused());
@@ -101,7 +101,7 @@ describe('saving a contact', () => {
     await el.handleSave({ path: '/book/grace.vcf', name: 'Mine', categories: '' });
     await el.handleSave({ path: '/book/grace.vcf', name: 'Mine too', categories: '' });
     expect(update).toHaveBeenCalledTimes(1);
-    expect(failures.mock.calls).toEqual([['contacts.saveConflict']]);
+    expect(failures.mock.calls).toEqual([['contacts.saveConflict'], ['contacts.saveConflict']]);
 
     // Cancelling shows what the other device wrote...
     el.handleCancelEdit();

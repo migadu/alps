@@ -52,6 +52,7 @@ export default {
     allContacts: 'Alle kontakter',
     favorites: 'Favoritter',
     addContact: 'Tilføj kontakt',
+    newContact: 'Ny kontakt',
     createCategory: 'Opret kategori',
     categoryName: 'Kategorinavn',
     renameCategory: 'Omdøb kategori',
@@ -73,6 +74,10 @@ export default {
     editContact: 'Rediger kontakt',
     save: 'Gem',
     cancel: 'Annuller',
+    discardTitle: 'Kassér ændringer?',
+    discardMessage: 'Dine ændringer af kontakten er ikke gemt.',
+    discard: 'Kassér',
+    keepEditing: 'Fortsæt redigering',
     noContacts: 'Ingen kontakter fundet',
     selectContact: 'Vælg en kontakt for at se detaljer',
     selectedContacts: {

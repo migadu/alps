@@ -60,6 +60,7 @@ export default {
     allContacts: 'Сви контакти',
     favorites: 'Омиљени',
     addContact: 'Додај контакт',
+    newContact: 'Нови контакт',
     createCategory: 'Направи категорију',
     categoryName: 'Име категорије',
     renameCategory: 'Преименуј категорију',
@@ -81,6 +82,10 @@ export default {
     editContact: 'Измени контакт',
     save: 'Сачувај',
     cancel: 'Откажи',
+    discardTitle: 'Одбацити измене?',
+    discardMessage: 'Ваше измене овог контакта нису сачуване.',
+    discard: 'Одбаци',
+    keepEditing: 'Настави уређивање',
     noContacts: 'Нема пронађених контаката',
     selectContact: 'Изаберите контакт за приказ детаља',
     selectedContacts: {

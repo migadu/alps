@@ -68,6 +68,7 @@ export default {
     allContacts: 'Все контакты',
     favorites: 'Избранное',
     addContact: 'Добавить контакт',
+    newContact: 'Новый контакт',
     createCategory: 'Создать категорию',
     categoryName: 'Название категории',
     renameCategory: 'Переименовать категорию',
@@ -89,6 +90,10 @@ export default {
     editContact: 'Изменить контакт',
     save: 'Сохранить',
     cancel: 'Отмена',
+    discardTitle: 'Отменить изменения?',
+    discardMessage: 'Изменения в этом контакте не сохранены.',
+    discard: 'Отменить изменения',
+    keepEditing: 'Продолжить редактирование',
     noContacts: 'Контакты не найдены',
     selectContact: 'Выберите контакт для просмотра',
     selectedContacts: {

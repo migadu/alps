@@ -18,11 +18,14 @@ test('a committed create whose response is lost is edited without making a secon
   await expect(page.locator('contacts-page alps-initial-loader')).toBeHidden();
   await page.locator('alps-contacts-categories alps-create-button').click();
   const name = page.locator('alps-contact-view input[placeholder="Name"]');
+  const save = page.locator('alps-contact-view alps-button.save');
   await name.fill('Ada first');
+  await save.click();
   await expect.poll(async () => id ? readContact(id) : null).toContain('FN:Ada first');
   await expect(page.locator('alps-contacts-list .contact-item', { hasText: 'Ada first' })).toHaveCount(1);
   const saved = page.waitForResponse(r => /\/contacts\/.+\/edit$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST');
   await name.fill('Ada later');
+  await save.click();
   expect((await saved).status()).toBe(200);
   const contacts = await (await page.request.get('/contacts')).json();
   expect(contacts.contacts).toHaveLength(1);

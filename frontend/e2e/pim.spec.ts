@@ -581,15 +581,18 @@ test("an Apple birthday without a year stays without one through an edit", async
   // Another field's edit saves the card, birthday and all.
   const saved = page.waitForResponse((r) => r.request().method() === "POST" && /\/contacts\/.+\/edit/.test(r.url()));
   await view.getByPlaceholder("Notes").fill("Wrote the first program");
+  await view.locator("alps-button.save").click();
   expect((await saved).status()).toBe(200);
   const card = (await readContact(uid)) ?? "";
   expect(card).toContain("Wrote the first program");
   expect(card).toMatch(/^BDAY;X-APPLE-OMIT-YEAR=1604:1604-12-10\r?$/m);
 });
 
-test("a star given while editing a contact stays through the edit's next save", async ({ page }) => {
+test("a star given while editing a contact stays through the edit's save", async ({ page }) => {
   // The editor's form held the categories it was opened with and sent them
-  // back on every save, so the first keystroke after a star took it away.
+  // back on every save, so the save after a star took it away. While the
+  // editor is open the star is the list's: its toolbar holds the form's
+  // heading.
   const name = `Hopper Star E2E ${run}`;
   const uid = `e2e-hopper-star-${run}`;
   await seedContact({ uid, name, email: `hopper.star.${run}@example.test`, lines: ["CATEGORIES:Navy"] });
@@ -601,10 +604,11 @@ test("a star given while editing a contact stays through the edit's next save", 
   await view.locator('alps-icon-btn[title="Edit Contact"]').click();
 
   const starred = page.waitForResponse((r) => r.request().method() === "POST" && /\/contacts\/.+\/categories/.test(r.url()));
-  await view.locator('alps-icon-btn[title="Toggle Star"]').click();
+  await page.locator("alps-contacts-list .contact-item", { hasText: name }).locator(".star-btn").click();
   expect((await starred).status()).toBe(200);
   const saved = page.waitForResponse((r) => r.request().method() === "POST" && /\/contacts\/.+\/edit/.test(r.url()));
   await view.locator('input[placeholder="Nickname"]').fill("Amazing Grace");
+  await view.locator("alps-button.save").click();
   expect((await saved).status()).toBe(200);
 
   const card = (await readContact(uid)) ?? "";

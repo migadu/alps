@@ -52,6 +52,7 @@ export default {
     allContacts: 'सभी संपर्क',
     favorites: 'पसंदीदा',
     addContact: 'संपर्क जोड़ें',
+    newContact: 'नया संपर्क',
     createCategory: 'श्रेणी बनाएँ',
     categoryName: 'श्रेणी का नाम',
     renameCategory: 'श्रेणी का नाम बदलें',
@@ -73,6 +74,10 @@ export default {
     editContact: 'संपर्क बदलें',
     save: 'सहेजें',
     cancel: 'रद्द करें',
+    discardTitle: 'बदलाव छोड़ें?',
+    discardMessage: 'इस संपर्क में किए गए आपके बदलाव सहेजे नहीं गए हैं।',
+    discard: 'छोड़ें',
+    keepEditing: 'संपादन जारी रखें',
     noContacts: 'कोई संपर्क नहीं मिला',
     selectContact: 'जानकारी देखने के लिए संपर्क चुनें',
     selectedContacts: {

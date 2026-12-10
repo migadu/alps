@@ -64,6 +64,13 @@ async function toolbarButton(el: El, title: string): Promise<El> {
   return Array.from(view(el).shadowRoot!.querySelectorAll('alps-icon-btn')).find((b) => (b as El).title === title) as El;
 }
 
+/** Save, at the editor's foot. */
+async function save(el: El): Promise<void> {
+  await view(el).updateComplete;
+  (view(el).shadowRoot!.querySelector('alps-button.save') as HTMLElement).click();
+  await settle(el);
+}
+
 async function type(el: El, placeholder: string, value: string): Promise<void> {
   await view(el).updateComplete;
   const host = Array.from(view(el).shadowRoot!.querySelectorAll('alps-input')).find((f) => (f as El).placeholder === placeholder) as El;
@@ -74,8 +81,8 @@ async function type(el: El, placeholder: string, value: string): Promise<void> {
   await settle(el);
 }
 
-it('leaves the categories to the toolbar, so a star made while editing stays', async () => {
-  vi.spyOn(contactsService, 'bulkUpdateCategories').mockResolvedValue({ total: 1, done: 1, failed: 0, uncertain: 0, etags: { [card.path]: 'v2' } } as any);
+it('leaves the categories to the star, so a star made while editing stays', async () => {
+  vi.spyOn(contactsService, 'updateCategories').mockResolvedValue({ etag: 'v2' } as any);
   const edit = vi.spyOn(contactsService, 'updateContact').mockResolvedValue({ ok: 'true', path: card.path, etag: 'v3' });
   const el = await contactsPage();
   await el.selectContact(el.contacts[0], false);
@@ -83,10 +90,12 @@ it('leaves the categories to the toolbar, so a star made while editing stays', a
   (await toolbarButton(el, 'contacts.editContact')).click();
   await settle(el);
 
-  (await toolbarButton(el, 'contacts.toggleStar')).click();
+  // The list's star: the editor's toolbar has none while it edits.
+  await el.handleToggleStar(new Event('click'), el.contacts[0]);
   await settle(el);
   await type(el, 'contacts.nickname', 'Amazing Grace');
-  await waitFor(() => edit.mock.calls.length > 0, 'the autosave', 2000);
+  await save(el);
+  await waitFor(() => edit.mock.calls.length > 0, 'the save', 2000);
 
   const sent = edit.mock.calls[0][1];
   expect(sent).toMatchObject({ nickname: 'Amazing Grace', etag: 'v2' });
@@ -98,9 +107,10 @@ it('creates a contact in a category whose name holds a comma', async () => {
   const create = vi.spyOn(contactsService, 'createContact').mockResolvedValue({ ok: 'true', path: '/book/new.vcf', etag: 'v1' });
   const el = await contactsPage();
   el.selectedCategory = 'Clients, EMEA';
-  el.handleCreateNew();
+  await el.handleCreateNew();
   await settle(el);
   await type(el, 'contacts.name', 'Ada Lovelace');
+  await save(el);
   await waitFor(() => create.mock.calls.length > 0, 'the create', 2000);
 
   expect(create.mock.calls[0][0].categories).toEqual(['Clients, EMEA']);
