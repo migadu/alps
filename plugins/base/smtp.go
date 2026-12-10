@@ -328,7 +328,8 @@ func (msg *OutgoingMessage) write(w io.Writer, withBcc bool) (int64, error) {
 
 	if len(msg.Attachments) == 0 && !hasHTML {
 		h.Set("Content-Type", "text/plain; charset=utf-8")
-		mw, err := message.CreateWriter(cw, h.Header)
+		// Sets quoted-printable: see writeTextPart.
+		mw, err := mail.CreateSingleInlineWriter(cw, h)
 		if err != nil {
 			return cw.n, fmt.Errorf("failed to create mail writer: %v", err)
 		}
@@ -351,32 +352,11 @@ func (msg *OutgoingMessage) write(w io.Writer, withBcc bool) (int64, error) {
 			return cw.n, fmt.Errorf("failed to create mail writer: %v", err)
 		}
 
-		var textHeader message.Header
-		textHeader.Set("Content-Type", "text/plain; charset=utf-8")
-		textHeader.Set("Content-Disposition", "inline")
-		tw, err := mw.CreatePart(textHeader)
-		if err != nil {
-			return cw.n, fmt.Errorf("failed to create text part: %v", err)
+		if err := writeTextPart(mw, "text/plain", msg.Text); err != nil {
+			return cw.n, err
 		}
-		if _, err := io.WriteString(tw, msg.Text); err != nil {
-			return cw.n, fmt.Errorf("failed to write text part: %v", err)
-		}
-		if err := tw.Close(); err != nil {
-			return cw.n, fmt.Errorf("failed to close text part: %v", err)
-		}
-
-		var htmlHeader message.Header
-		htmlHeader.Set("Content-Type", "text/html; charset=utf-8")
-		htmlHeader.Set("Content-Disposition", "inline")
-		hw, err := mw.CreatePart(htmlHeader)
-		if err != nil {
-			return cw.n, fmt.Errorf("failed to create html part: %v", err)
-		}
-		if _, err := io.WriteString(hw, msg.HTML); err != nil {
-			return cw.n, fmt.Errorf("failed to write html part: %v", err)
-		}
-		if err := hw.Close(); err != nil {
-			return cw.n, fmt.Errorf("failed to close html part: %v", err)
+		if err := writeTextPart(mw, "text/html", msg.HTML); err != nil {
+			return cw.n, err
 		}
 
 		if err := mw.Close(); err != nil {
@@ -542,6 +522,10 @@ func (msg *OutgoingMessage) writeRelated(w io.Writer, h mail.Header, images, fil
 	return nil
 }
 
+// writeTextPart writes a body as quoted-printable, which keeps every line under
+// RFC 5322's 998 octets. Without an encoding go-message writes the body as it
+// is, and a composer's HTML is often one long line: a relay that enforces the
+// limit (Exim's message_linelength_limit) bounces the message.
 func writeTextPart(parent *message.Writer, mediaType, body string) error {
 	var h message.Header
 	h.SetContentType(mediaType, map[string]string{"charset": "utf-8"})

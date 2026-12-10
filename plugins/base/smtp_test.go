@@ -551,3 +551,48 @@ func TestOutgoingMessage_RelatedPartsKeepTheirContent(t *testing.T) {
 		}
 	}
 }
+
+// RFC 5322 §2.1.1 caps a line at 998 octets, and a relay that enforces the cap
+// (Exim's message_linelength_limit) bounces the message. A composer's HTML is
+// often a single line, so every body is encoded to keep its lines short, and
+// decodes back to exactly what was written.
+func TestOutgoingMessage_NoLineExceedsTheRFC5322Limit(t *testing.T) {
+	long := strings.Repeat("word ", 2400) + "end"
+	html := "<p>" + long + `<img src="cid:chart@remote.test"></p>`
+	pdf := memAttachment{name: "report.pdf", mimeType: "application/pdf", body: []byte("%PDF")}
+
+	for name, tc := range map[string]struct {
+		html        string
+		attachments []Attachment
+	}{
+		"text only":         {},
+		"text and HTML":     {html: html},
+		"text and a file":   {attachments: []Attachment{pdf}},
+		"HTML and a file":   {html: html, attachments: []Attachment{pdf}},
+		"HTML and an image": {html: html, attachments: []Attachment{chartImage("chart@remote.test")}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			msg := outgoing()
+			msg.Text = long
+			msg.HTML = tc.html
+			msg.Attachments = tc.attachments
+			_, parts, raw := render(t, msg)
+			for i, line := range strings.Split(raw, "\r\n") {
+				if len(line) > 998 {
+					t.Errorf("line %d is %d octets", i+1, len(line))
+				}
+			}
+			var text, html bool
+			for _, p := range parts {
+				text = text || p.contentType == "text/plain" && p.body == long
+				html = html || p.contentType == "text/html" && p.body == tc.html
+			}
+			if !text {
+				t.Error("the text did not survive the round trip")
+			}
+			if tc.html != "" && !html {
+				t.Error("the HTML did not survive the round trip")
+			}
+		})
+	}
+}
