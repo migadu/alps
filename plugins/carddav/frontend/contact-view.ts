@@ -397,6 +397,7 @@ export class AlpsContactView extends LitElement {
   }
 
   updated(changedProperties: Map<string, any>) {
+    this.nameRegion();
     this.moveFocus(changedProperties);
     if (changedProperties.has('contact') || changedProperties.has('isEditing')) {
       // From the card each time editing STARTS, as well as on a different card:
@@ -429,6 +430,25 @@ export class AlpsContactView extends LitElement {
         this.opened = this.formState();
       }
     }
+  }
+
+  /**
+   * A region named for what it shows, as a task's panel is: the contact, a
+   * new one, or the contacts ticked. Empty, it is no region.
+   */
+  private nameRegion() {
+    const t = (key: string, params?: Record<string, number>) => this.i18nStore?.t(key, params) ?? key;
+    const label = this.selectedCount > 0 ? t('contacts.selectedContacts', { count: this.selectedCount })
+      : this.contact?.isTemporary ? t('contacts.newContact')
+      : this.contact ? this.contact.name || this.contact.email || t('contacts.unnamedContact')
+      : '';
+    if (!label) {
+      this.removeAttribute('role');
+      this.removeAttribute('aria-label');
+      return;
+    }
+    if (this.getAttribute('role') !== 'region') this.setAttribute('role', 'region');
+    if (this.getAttribute('aria-label') !== label) this.setAttribute('aria-label', label);
   }
 
   /**

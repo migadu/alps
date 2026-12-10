@@ -218,3 +218,36 @@ describe('the birthday in the editor', () => {
     expect(month.options.find((o: { value: string }) => o.value === '10')?.label).toBe('Oktober');
   });
 });
+
+describe('the pane', () => {
+  const i18nStore = { t: (key: string, params?: Record<string, number>) => params ? `${key}:${params.count}` : key };
+  const named = (el: View) => [el.getAttribute('role'), el.getAttribute('aria-label')];
+
+  it('is a region named for what it shows, and no region while empty', async () => {
+    const el = await mount<View>('alps-contact-view', { i18nStore, contact: { path: '/c/ada.vcf', name: 'Ada Lovelace' } });
+    expect(named(el)).toEqual(['region', 'Ada Lovelace']);
+
+    el.contact = { path: '/c/x.vcf', email: 'x@example.test' };
+    await el.updateComplete;
+    expect(named(el)).toEqual(['region', 'x@example.test']);
+
+    el.contact = { path: '/c/y.vcf' };
+    await el.updateComplete;
+    expect(named(el)).toEqual(['region', 'contacts.unnamedContact']);
+
+    el.contact = { path: '', isTemporary: true };
+    el.isEditing = true;
+    await el.updateComplete;
+    expect(named(el)).toEqual(['region', 'contacts.newContact']);
+
+    el.isEditing = false;
+    el.contact = null;
+    el.selectedCount = 2;
+    await el.updateComplete;
+    expect(named(el)).toEqual(['region', 'contacts.selectedContacts:2']);
+
+    el.selectedCount = 0;
+    await el.updateComplete;
+    expect(named(el)).toEqual([null, null]);
+  });
+});
