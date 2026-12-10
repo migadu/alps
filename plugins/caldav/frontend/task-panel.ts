@@ -23,6 +23,8 @@ import { statusKey } from './invitation-service';
 import { isolatedCaption, isolatedSentence } from '../../../frontend/src/utils/bidi';
 import type { TaskData, TaskInput, TaskList, TaskStatus } from './tasks-service';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { focusIsLost, hasFocusWithin } from '../../../frontend/src/utils/active-element';
+import type { AlpsIconBtn } from '../../../frontend/src/components/alps-icon-btn';
 import { UnsavedEditHold } from '../../../frontend/src/utils/kept-edits';
 
 const PRESETS = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const;
@@ -92,6 +94,10 @@ export class TaskPanel extends LitElement {
     /** An unsaved edit holds automatic reloads back, and the browser asks
      * before the tab goes. */
     readonly unsavedEdit = new UnsavedEditHold(this, () => this.dirty);
+    /** Whether the form was drawn last time; see willUpdate. */
+    private formWasShown = false;
+    /** The edit ended with the focus in it, on Save or Cancel or a field. */
+    private focusToPen = false;
     private answerDiscard?: (discard: boolean) => void;
     /** The form as it opened, to tell whether anything was changed. */
     private opened = '';
@@ -199,6 +205,10 @@ export class TaskPanel extends LitElement {
     ];
 
     willUpdate(changed: PropertyValues<this>) {
+        // An edit ending takes the button or field that had the focus away
+        // with it: the pen takes it then, to edit again from where the edit
+        // began. Not when the focus is somewhere else, the list's say.
+        if (this.formWasShown && !this.formShown) this.focusToPen = hasFocusWithin(this) || focusIsLost();
         // A new form for every edit begun, and for another task: the page
         // leaves the one being edited first (see confirmLeave). The same task
         // read again, by the page's refresh, keeps what was typed.
@@ -217,6 +227,12 @@ export class TaskPanel extends LitElement {
             const title = this.shadowRoot?.querySelector<AlpsInput>('#task-title');
             // Once the field has drawn the input it hands the focus to.
             if (title) void title.updateComplete.then(() => title.focus());
+        }
+        this.formWasShown = this.formShown;
+        if (this.focusToPen) {
+            this.focusToPen = false;
+            const button = this.shadowRoot?.querySelector<AlpsIconBtn>('.edit-btn, .close-btn');
+            if (button) void button.updateComplete.then(() => button.focus());
         }
     }
 

@@ -35,4 +35,6 @@ The period arrows follow the reading direction. Each navigation shortcut uses th
 
 For a task open beside the Tasks list or the Calendar grid, `Escape` does in the editor what Cancel does: it returns to the task as stored, or closes the panel for a new task, and asks first when the editor holds unsaved changes. While the task is read, it closes the panel as the close button does. An open menu or dialog, the Settings window and a floating composer take the key before the panel does.
 
+When an edit ends, the focus goes to the panel's pen, to edit again; when the panel closes, it goes back to the list row or the grid's task that opened it. Neither happens when the focus has moved outside the panel. On a phone, where the panel takes the list's place, the back arrow takes the focus as the panel opens, or the title for a new task.
+
 The **Enable character shortcuts** switch controls `?` and the character keys listed for Mail and Calendar. It is on by default, and the account's choice is saved in `base.settings.ui.keyboardShortcuts` through IMAP METADATA. Like other interface preferences, the browser also remembers the choice while settings load. Arrow keys, `Enter`, `Space` and `Escape` remain available when character shortcuts are off.

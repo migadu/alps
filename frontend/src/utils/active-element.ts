@@ -47,3 +47,21 @@ export function deepActiveElement(): Element | null {
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
   return el;
 }
+
+/** Whether the focus is in `el`, inside its shadow root and those within it too. */
+export function hasFocusWithin(el: Element): boolean {
+  for (let node: Node | null = deepActiveElement(); node; node = node instanceof ShadowRoot ? node.host : node.parentNode) {
+    if (node === el) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether nothing has the focus. The element that had it was removed, or
+ * turned off, and the page's body took it, where the next Tab starts again
+ * from the top of the page.
+ */
+export function focusIsLost(): boolean {
+  const active = deepActiveElement();
+  return !active || active === document.body || active === document.documentElement;
+}
