@@ -354,6 +354,15 @@ describe('the tasks page and its panel', () => {
         return { el, fetchTasks };
     }
 
+    /** Back, stood in for: jsdom's would land in the next test. */
+    let back: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+        back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    });
+
+    /** The view's address naming `path` as the open task. */
+    const named = (path: string, list = 'all') => `#/tasks/${list}?${new URLSearchParams({ task: path })}`;
+
     async function openRow(el: El, title: string): Promise<El> {
         const list = shadow<El>(el, 'tasks-list');
         await list.updateComplete;
@@ -461,6 +470,70 @@ describe('the tasks page and its panel', () => {
         close.click();
         await waitFor(() => !el.shadowRoot?.querySelector('task-panel'), 'the panel closed');
         expect(list.shadowRoot!.activeElement).toBe(rows);
+    });
+
+    it('names the open task in the address, and goes Back to the list when it is closed', async () => {
+        const { el } = await tasksPage();
+        const opened = await openRow(el, 'milk');
+        expect(window.location.hash).toBe(named(milk.path));
+        // Another task read takes the same entry.
+        await openRow(el, 'bread');
+        expect(window.location.hash).toBe(named(bread.path));
+
+        await waitFor(() => !!shadow<El>(el, 'task-panel').shadowRoot?.querySelector('.close-btn'), 'the close button');
+        shadow<El>(shadow<El>(el, 'task-panel'), '.close-btn').click();
+        await waitFor(() => !el.shadowRoot?.querySelector('task-panel'), 'the panel closed');
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(opened.isConnected).toBe(false);
+    });
+
+    it('closes the panel on Back to the list, and opens the task a link names', async () => {
+        const { el } = await tasksPage();
+        await openRow(el, 'milk');
+        window.location.hash = '#/tasks/all';
+        await waitFor(() => !el.panelOpen, 'the panel closed');
+
+        window.location.hash = named(bread.path);
+        await waitFor(() => el.openTask?.path === bread.path, 'bread open');
+        expect([el.panelOpen, el.panelEditing]).toEqual([true, false]);
+
+        // A task the list does not have leaves the address to the one open,
+        // or to none.
+        window.location.hash = named('/cal/work/gone.ics');
+        await waitFor(() => window.location.hash === named(bread.path), 'the address back on bread');
+        window.location.hash = '#/tasks/all';
+        await waitFor(() => !el.panelOpen, 'the panel closed');
+        window.location.hash = named('/cal/work/gone.ics');
+        await waitFor(() => window.location.hash === '#/tasks/all', 'the address without it');
+        expect(el.panelOpen).toBe(false);
+    });
+
+    it('asks before Back leaves an unsaved edit, and kept, the address names its task again', async () => {
+        const { el } = await tasksPage();
+        const opened = await openRow(el, 'milk');
+        el.panelEditing = true;
+        await el.updateComplete;
+        await opened.updateComplete;
+        opened.title = 'Oat milk';
+        await opened.updateComplete;
+
+        window.location.hash = '#/tasks/all';
+        await waitFor(() => !!opened.shadowRoot?.querySelector('ui-confirm.discard'), 'the question');
+        shadow<El>(opened, 'ui-confirm.discard').dispatchEvent(new CustomEvent('cancel'));
+        await waitFor(() => window.location.hash === named(milk.path), 'the address back');
+        expect([el.panelEditing, opened.title]).toEqual([true, 'Oat milk']);
+    });
+
+    it('keeps the open task in the address on another list, and on the Tasks tab', async () => {
+        const { el } = await tasksPage();
+        await openRow(el, 'milk');
+        el.navigate('today');
+        await waitFor(() => window.location.hash === named(milk.path, 'today'), 'Today, with the task');
+        expect(el.openTask?.path).toBe(milk.path);
+
+        window.location.hash = '#/tasks';
+        await waitFor(() => window.location.hash === named(milk.path), 'All, with the task');
+        expect(el.openTask?.path).toBe(milk.path);
     });
 
     it('reads a saved task as stored, back out of the form, and closes on its deletion', async () => {
