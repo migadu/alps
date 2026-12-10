@@ -207,13 +207,14 @@ describe('a new contact', () => {
 });
 
 describe('an edit', () => {
-  it('shows its heading and its form buttons, and the bin, star and pen once it ends', async () => {
+  it('shows its heading and Cancel and Save alone, and the bin, star and pen once it ends', async () => {
     const el = await contactsPage();
     await editGrace(el);
 
     expect(inView(el, '.heading')?.textContent).toBe('contacts.editContact');
     expect(inView(el, '.edit-btn')).toBeNull();
-    expect(['delete', 'cancel', 'save'].map(name => !!inView(el, `alps-button.${name}`))).toEqual([true, true, true]);
+    // The bin deletes a contact while it is read; the editor has no Delete.
+    expect([...inView(el, '[slot="footer"]')!.querySelectorAll('alps-button')].map(button => button.className)).toEqual(['cancel', 'save']);
 
     await press(el, 'alps-button.cancel');
     expect(el.isEditing).toBe(false);

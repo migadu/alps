@@ -379,9 +379,6 @@ export class AlpsContactView extends LitElement {
       gap: 8px;
       width: 100%;
     }
-    .actions .delete {
-      margin-inline-end: auto;
-    }
   `];
 
   /** The edit ended with the focus in it, on Save or Cancel or a field. */
@@ -938,10 +935,6 @@ export class AlpsContactView extends LitElement {
 
         ${editing ? html`
           <div slot="footer" class="actions">
-            ${isNew ? '' : html`
-              <alps-button class="delete" variant="danger" ?disabled=${this.saving}
-                @click=${() => this.dispatchEvent(new CustomEvent('delete'))}>${this.i18nStore?.t('contacts.delete')}</alps-button>
-            `}
             <alps-button class="cancel" variant="text" ?disabled=${this.saving} @click=${this.cancelEdit}>${this.i18nStore?.t('contacts.cancel')}</alps-button>
             <alps-button class="save" variant="primary"
               ?busy=${this.saving}
