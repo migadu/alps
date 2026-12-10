@@ -53,6 +53,7 @@ export default {
     favorites: 'Preferiti',
     addContact: 'Aggiungi contatto',
     newContact: 'Nuovo contatto',
+    nothingToSave: 'Inserisci un nome o un altro dato per salvare questo contatto.',
     createCategory: 'Crea categoria',
     categoryName: 'Nome categoria',
     renameCategory: 'Rinomina categoria',

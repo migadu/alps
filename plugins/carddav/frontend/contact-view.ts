@@ -386,8 +386,13 @@ export class AlpsContactView extends LitElement {
 
   /** The edit ended with the focus in it, on Save or Cancel or a field. */
   private focusToPen = false;
+  /** Save was pressed on a new contact with nothing typed: the name says
+   * what Save needs, until something is typed. */
+  @state() private nothingTyped = false;
 
   willUpdate(changedProperties: Map<string, any>) {
+    // Anything typed, in any field, is something to save.
+    if (this.nothingTyped && this.dirty) this.nothingTyped = false;
     // An edit ending takes the button or field that had the focus away with
     // it: the pen takes it then, as a task's does. Not when the focus is
     // somewhere else, in the list say.
@@ -457,6 +462,7 @@ export class AlpsContactView extends LitElement {
    */
   private moveFocus(changedProperties: Map<string, any>) {
     if (changedProperties.has('isEditing') && this.isEditing && this.selectedCount === 0) {
+      this.nothingTyped = false;
       const name = this.shadowRoot?.querySelector<AlpsInput>('.edit-form alps-input');
       if (name) void name.updateComplete.then(() => name.focus());
     }
@@ -613,7 +619,13 @@ export class AlpsContactView extends LitElement {
   private handleSave() {
     if (this.saving) return;
     if (!this.dirty) {
-      if (!this.contact?.isTemporary) this.dispatchEvent(new CustomEvent('cancel-edit'));
+      if (!this.contact?.isTemporary) {
+        this.dispatchEvent(new CustomEvent('cancel-edit'));
+        return;
+      }
+      // Nothing to save yet: said beside the name, where the focus goes.
+      this.nothingTyped = true;
+      this.shadowRoot?.querySelector<AlpsInput>('.edit-form alps-input')?.focus();
       return;
     }
     this.dispatchEvent(Object.assign(new CustomEvent('save', {
@@ -831,6 +843,7 @@ export class AlpsContactView extends LitElement {
             <alps-input 
               placeholder="${this.i18nStore?.t('contacts.name')}" 
               .value=${this.editForm.name || ''} 
+              .errorMessage=${this.nothingTyped ? this.i18nStore?.t('contacts.nothingToSave') : undefined}
               @input=${(e: any) => this.handleInput('name', e.target.value)}>
             </alps-input>
             <alps-input placeholder="${this.i18nStore?.t('contacts.nickname')}" .value=${this.editForm.nickname || ''} @input=${(e: any) => this.handleInput('nickname', e.target.value)}></alps-input>
@@ -931,8 +944,7 @@ export class AlpsContactView extends LitElement {
             `}
             <alps-button class="cancel" variant="text" ?disabled=${this.saving} @click=${this.cancelEdit}>${this.i18nStore?.t('contacts.cancel')}</alps-button>
             <alps-button class="save" variant="primary"
-              ?disabled=${this.saving || (isNew && !this.dirty)}
-              ?spinning=${this.saving}
+              ?busy=${this.saving}
               @click=${this.handleSave}>${this.i18nStore?.t('contacts.save')}</alps-button>
           </div>
         ` : ''}

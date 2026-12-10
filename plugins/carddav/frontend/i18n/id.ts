@@ -45,6 +45,7 @@ export default {
     favorites: 'Favorit',
     addContact: 'Tambah Kontak',
     newContact: 'Kontak Baru',
+    nothingToSave: 'Masukkan nama atau detail lain untuk menyimpan kontak ini.',
     createCategory: 'Buat Kategori',
     categoryName: 'Nama Kategori',
     renameCategory: 'Ubah Nama Kategori',

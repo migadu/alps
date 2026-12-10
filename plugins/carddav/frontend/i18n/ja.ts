@@ -45,6 +45,7 @@ export default {
     favorites: 'お気に入り',
     addContact: '連絡先を追加',
     newContact: '新しい連絡先',
+    nothingToSave: 'この連絡先を保存するには、名前またはその他の情報を入力してください。',
     createCategory: 'カテゴリーを作成',
     categoryName: 'カテゴリー名',
     renameCategory: 'カテゴリー名を変更',

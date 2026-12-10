@@ -61,6 +61,7 @@ export default {
     favorites: 'Омиљени',
     addContact: 'Додај контакт',
     newContact: 'Нови контакт',
+    nothingToSave: 'Унесите име или неки други податак да бисте сачували овај контакт.',
     createCategory: 'Направи категорију',
     categoryName: 'Име категорије',
     renameCategory: 'Преименуј категорију',

@@ -38,6 +38,9 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  // A page taken away with an edit open keeps it, as a page shown again
+  // later does; the session's end lets it go, as signing out does.
+  window.dispatchEvent(new Event('session-cleared'));
   vi.restoreAllMocks();
   history.replaceState(null, '', '#/');
 });
@@ -119,10 +122,47 @@ describe('a new contact', () => {
     // The toolbar's gestures are for a stored card, and wait for the edit to end.
     expect(inView(el, '.edit-btn')).toBeNull();
     expect(inView(el, 'alps-icon-btn[icon="trash"]')).toBeNull();
-    // Nothing to delete yet, and nothing to save until something is typed.
+    // Nothing to delete yet.
     expect(inView(el, 'alps-button.delete')).toBeNull();
-    expect(inView<El>(el, 'alps-button.save')!.disabled).toBe(true);
     expect(el.contacts.map((c: any) => c.path)).toEqual([grace.path, ada.path]);
+  });
+
+  it('says beside the name why Save keeps it while nothing is typed, until anything is', async () => {
+    const create = vi.spyOn(contactsService, 'createContact');
+    const el = await contactsPage();
+    await el.handleCreateNew();
+    await settle(el);
+    const name = inView<El>(el, '.edit-form alps-input')!;
+    expect([inView<El>(el, 'alps-button.save')!.disabled, name.errorMessage]).toEqual([false, undefined]);
+
+    await press(el, 'alps-button.save');
+    expect([create.mock.calls.length, el.isEditing, name.errorMessage]).toEqual([0, true, 'contacts.nothingToSave']);
+    expect(name.shadowRoot!.activeElement?.localName).toBe('input');
+
+    // An email typed counts as much as a name.
+    await type(el, 'contacts.email', 'katherine@example.test');
+    expect(name.errorMessage).toBeUndefined();
+  });
+
+  it('keeps the focus on Save while it saves, and takes no second press', async () => {
+    let finish!: (answer: any) => void;
+    const create = vi.spyOn(contactsService, 'createContact').mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    const el = await contactsPage();
+    await el.handleCreateNew();
+    await settle(el);
+    await type(el, 'contacts.name', 'Katherine Johnson');
+    const save = inView<El>(el, 'alps-button.save')!;
+    const button = save.shadowRoot!.querySelector('button')!;
+    button.focus();
+    save.click();
+    await settle(el);
+    expect([save.busy, button.disabled, button.getAttribute('aria-disabled')]).toEqual([true, false, 'true']);
+    expect(save.shadowRoot!.activeElement).toBe(button);
+    save.click();
+    expect(create).toHaveBeenCalledTimes(1);
+
+    finish({ ok: 'true', path: '/book/new.vcf', etag: 'n1' });
+    await waitFor(() => !el.isEditing, 'the save');
   });
 
   it('is created by Save, which ends the edit and shows it in the list', async () => {
