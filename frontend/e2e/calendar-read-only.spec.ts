@@ -44,11 +44,14 @@ test("Calendar and Tasks still open read-only items without offering writes", as
   await expect(calendar.getByRole("button", { name: "Add Event", exact: true })).toBeDisabled();
   await expect(calendar.getByRole("button", { name: /^Add event (?:on|at) /i })).toHaveCount(0);
   const month = calendar.locator("calendar-month-view");
-  const preview = month.locator("calendar-event-preview").filter({ visible: true });
+  // An event's chip opens it beside the calendar, with nothing to change.
   await month.locator(".event-chip", { hasText: meeting }).click();
-  await expect(preview.locator(".title")).toHaveText(meeting);
-  await expect(preview.locator(".edit-btn, .delete-btn, .answers")).toHaveCount(0);
-  await preview.press("Escape");
+  const eventPanel = calendar.getByRole("region", { name: meeting });
+  await expect(eventPanel.locator(".title")).toHaveText(meeting);
+  await expect(eventPanel.getByText("Read-only", { exact: true })).toBeVisible();
+  await expect(eventPanel.locator(".edit-btn, .delete-btn, .move-btn, .answers")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(eventPanel).toHaveCount(0);
   // A task's chip opens the task beside the calendar, to be read only.
   await month.locator(".event-chip", { hasText: task }).click();
   const taskPanel = calendar.getByRole("region", { name: task });

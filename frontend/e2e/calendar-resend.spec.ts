@@ -31,7 +31,7 @@ test("a calendar organizer confirms resending to one named guest", async ({ page
     await page.goto("/#/calendar/month/2099-06");
     const month = page.locator("calendar-month-view");
     const chip = month.locator(".event-chip", { hasText: title });
-    const preview = month.locator("calendar-event-preview").filter({ visible: true });
+    const preview = page.locator("calendar-page event-panel");
     await chip.click();
     await expect(preview.getByText("Declined", { exact: true })).toBeVisible();
     await expect(preview.getByRole("button", { name: `Resend invitation to ${other}` })).toHaveCount(0);

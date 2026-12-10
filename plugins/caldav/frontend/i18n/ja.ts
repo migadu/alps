@@ -245,8 +245,6 @@ export default {
     },
     notes: 'メモ',
     editEvent: '予定を編集',
-    openEventLink: '予定のリンクを開く',
-    eventDetails: '予定の詳細',
     eventLinkUnavailable: 'この予定または繰り返しの回は利用できません。',
     loadingEventLink: '予定を開いています…',
     backToCalendar: 'カレンダーに戻る',

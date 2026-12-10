@@ -197,8 +197,6 @@ export default {
         },
         notes: 'Белешке',
         editEvent: 'Измени догађај',
-        openEventLink: 'Отвори везу догађаја',
-        eventDetails: 'Детаљи догађаја',
         eventLinkUnavailable: 'Овај догађај или понављање није доступно.',
         loadingEventLink: 'Отварање догађаја…',
         backToCalendar: 'Назад на календар',

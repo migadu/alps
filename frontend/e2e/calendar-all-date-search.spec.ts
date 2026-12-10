@@ -31,7 +31,12 @@ test('all-date search shows the archived event and opens the next occurrence of 
   const hit = results.getByRole('button', { name: new RegExp(series) });
   await expect(hit.locator('.date-day')).toHaveText('14');
   await hit.click();
-  await expect(results.locator('calendar-event-preview:visible .title')).toHaveText(series);
+  const panel = page.locator('calendar-page event-panel');
+  await expect(panel.locator('.title')).toHaveText(series);
+  // Back closes the event, then leaves the search of all dates.
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/&scope=all$/);
   await page.goBack();
   await expect(results.locator('.no-results')).toBeVisible();
 });

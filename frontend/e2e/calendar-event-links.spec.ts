@@ -4,7 +4,7 @@ test.afterEach(async () => {
   await resetDav();
 });
 
-test("an occurrence link opens the exact event and editor across reload and Back", async ({ page }) => {
+test("an occurrence link opens the exact event beside the calendar, and its editor, across reload and Back", async ({ page }) => {
   const uid = `e2e-event-link-${Date.now()}`;
   const chosen = `Linked occurrence ${uid}`;
   const calendarView = "#/calendar/month/2026-07";
@@ -25,26 +25,28 @@ test("an occurrence link opens the exact event and editor across reload and Back
   await login(page);
   await page.goto("/#/calendar/month/2026-08");
   await page.locator("calendar-month-view .event-chip", { hasText: chosen }).click();
-  const anchor = page.locator("calendar-event-preview").getByRole("link", { name: "Open event link" });
-  await expect(anchor).toHaveAttribute("href", /occurrence=2026-06-23T09%3A00%3A00Z/);
+  // The address names the occurrence open beside the calendar.
+  await expect(page).toHaveURL(/occurrence=2026-06-23T09%3A00%3A00Z/);
 
   await page.goto(`/${calendarView}`);
   await expect(page.locator("calendar-month-view")).toBeVisible();
   await page.evaluate(hash => { window.location.hash = hash; }, link);
 
-  const details = page.locator("calendar-page ui-modal.event-link-modal");
-  await expect(details.getByRole("heading", { name: chosen, exact: true })).toBeVisible();
+  // July does not show the occurrence, which moved to August: it is read from its link.
+  const panel = page.locator("calendar-page event-panel");
+  await expect(panel.getByRole("heading", { name: chosen, exact: true })).toBeVisible();
   await page.reload();
-  await expect(details.getByRole("heading", { name: chosen, exact: true })).toBeVisible();
-  await details.getByRole("button", { name: "Edit Event", exact: true }).click();
+  await expect(panel.getByRole("heading", { name: chosen, exact: true })).toBeVisible();
+  await page.evaluate(hash => { window.location.hash = hash; }, `${link}&edit=1`);
   const editor = page.locator("calendar-page calendar-event-modal");
   await expect(editor.getByLabel("Summary", { exact: true })).toHaveValue(chosen);
   await expect(editor.getByLabel("Start Date", { exact: true })).toHaveValue("2026-08-01");
   await page.reload();
   await expect(editor.getByLabel("Summary", { exact: true })).toHaveValue(chosen);
   await page.goBack();
-  await expect(details.getByRole("heading", { name: chosen, exact: true })).toBeVisible();
+  await expect(editor.getByLabel("Summary", { exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("heading", { name: chosen, exact: true })).toBeVisible();
   await page.goBack();
-  await expect(details).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`${calendarView}$`));
 });

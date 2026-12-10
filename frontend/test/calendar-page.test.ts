@@ -663,11 +663,21 @@ describe('rendering a recurring event', () => {
     return { el, month, master, moved };
   }
 
+  /** Opens the occurrence in the panel beside the calendar and presses its pen or its bin. */
+  async function press(el: any, month: HTMLElement & { events: EventData[] }, button: '.edit-btn' | '.delete-btn') {
+    month.dispatchEvent(new CustomEvent('open-event', { detail: { event: month.events[0] }, bubbles: true, composed: true }));
+    await waitFor(() => !!el.shadowRoot.querySelector('event-panel'), 'the event panel');
+    const panel = shadow<any>(el, 'event-panel');
+    await panel.updateComplete;
+    shadow(panel, button).click();
+    await el.updateComplete;
+  }
+
   it('shows the moved occurrence and edits from the original series anchor', async () => {
     const { el, month, master, moved } = await laterOccurrencePage();
     expect(month.events[0]).toMatchObject(moved);
 
-    month.dispatchEvent(new CustomEvent('edit-event', { detail: { event: month.events[0] } }));
+    await press(el, month, '.edit-btn');
     await el.updateComplete;
     expect(shadow<HTMLElement & { event: EventData }>(el, 'calendar-event-modal').event).toEqual(master);
   });
@@ -678,7 +688,7 @@ describe('rendering a recurring event', () => {
     const modal = shadow<any>(el, 'calendar-event-modal');
     modal.i18nStore = el.i18nStore;
 
-    month.dispatchEvent(new CustomEvent('edit-event', { detail: { event: month.events[0] } }));
+    await press(el, month, '.edit-btn');
     await el.updateComplete;
     await modal.updateComplete;
     expect(shadow<HTMLElement & { heading: string }>(modal, 'ui-modal').heading).toBe('Edit entire series');
@@ -694,9 +704,9 @@ describe('rendering a recurring event', () => {
   it('spells out that deleting a later occurrence removes every occurrence and waits for confirmation', async () => {
     const { el, month, master } = await laterOccurrencePage();
     const remove = vi.spyOn(calendarService, 'deleteEvent').mockResolvedValue({ ok: 'true' });
-    const chooseDelete = () => month.dispatchEvent(new CustomEvent('delete-event', { detail: { event: month.events[0] } }));
+    const chooseDelete = () => press(el, month, '.delete-btn');
 
-    chooseDelete();
+    await chooseDelete();
     await el.updateComplete;
     const confirm = shadow<any>(el, 'ui-confirm');
     expect(confirm.heading).toBe('Delete entire series');
@@ -708,7 +718,7 @@ describe('rendering a recurring event', () => {
     await el.updateComplete;
     expect(remove).not.toHaveBeenCalled();
 
-    chooseDelete();
+    await chooseDelete();
     await el.updateComplete;
     const apply = shadow<any>(el, 'ui-confirm');
     await apply.updateComplete;
@@ -720,7 +730,7 @@ describe('rendering a recurring event', () => {
     const { el, month } = await laterOccurrencePage({
       role: 'organizer', attendees: [{ email: 'guest@example.test' }],
     }, { role: undefined, attendees: [] });
-    month.dispatchEvent(new CustomEvent('delete-event', { detail: { event: month.events[0] } }));
+    await press(el, month, '.delete-btn');
     await el.updateComplete;
     expect(shadow(el, 'ui-confirm.delete-meeting').getAttribute('heading')).toBe('Delete entire series');
   });
@@ -732,7 +742,7 @@ describe('rendering a recurring event', () => {
     const modal = shadow<any>(el, 'calendar-event-modal');
     modal.i18nStore = el.i18nStore;
 
-    month.dispatchEvent(new CustomEvent('edit-event', { detail: { event: month.events[0] } }));
+    await press(el, month, '.edit-btn');
     await el.updateComplete;
     const scope = shadow<any>(el, 'ui-confirm');
     expect(scope.confirmText).toBe('Edit this occurrence');
@@ -814,9 +824,9 @@ describe('rendering a recurring event', () => {
     const editable = { etag: 'v2', canEditOccurrence: true };
     const { el, month, master, moved } = await laterOccurrencePage({}, editable);
     const remove = vi.spyOn(calendarService, 'deleteEvent').mockResolvedValue({ ok: 'true' });
-    const choose = () => month.dispatchEvent(new CustomEvent('delete-event', { detail: { event: month.events[0] } }));
+    const choose = () => press(el, month, '.delete-btn');
 
-    choose();
+    await choose();
     await el.updateComplete;
     let scope = shadow<any>(el, 'ui-confirm');
     expect(scope.confirmText).toBe('Delete this occurrence');
@@ -827,7 +837,7 @@ describe('rendering a recurring event', () => {
     shadow(el, 'ui-confirm').dispatchEvent(new CustomEvent('cancel'));
     await el.updateComplete;
 
-    choose();
+    await choose();
     await el.updateComplete;
     scope = shadow<any>(el, 'ui-confirm');
     scope.dispatchEvent(new CustomEvent('confirm'));

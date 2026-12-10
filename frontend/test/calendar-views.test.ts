@@ -217,13 +217,13 @@ describe('time grid', () => {
     // 01:00 to 04:00 on 10 March 2024 in New York is two real hours and three on the clock.
     inZone('America/New_York');
     const el = await grid([new Date(2024, 2, 10)], [event({ start: '2024-03-10T01:00:00', end: '2024-03-10T04:00:00' })]);
-    expect(shadowAll(el, '.time-event-popup').map(placement)).toEqual([{ top: 48, height: 144 }]);
+    expect(shadowAll(el, '.time-event-place').map(placement)).toEqual([{ top: 48, height: 144 }]);
   });
 
   it('clips an event that crosses midnight to each day it is on', async () => {
     inZone('Europe/Belgrade');
     const el = await grid([new Date(2024, 8, 10), new Date(2024, 8, 11)], [event({ start: '2024-09-10T23:00:00', end: '2024-09-11T01:00:00' })]);
-    const [first, second] = shadowAll(el, '.time-column').map((col) => placement(col.querySelector('.time-event-popup')!));
+    const [first, second] = shadowAll(el, '.time-column').map((col) => placement(col.querySelector('.time-event-place')!));
     expect(first).toEqual({ top: 23 * 48, height: 48 });
     expect(second).toEqual({ top: 0, height: 48 });
   });
@@ -231,14 +231,14 @@ describe('time grid', () => {
   it('runs an event that ends at midnight to the foot of the day', async () => {
     inZone('Europe/Belgrade');
     const el = await grid([new Date(2024, 8, 10)], [event({ start: '2024-09-10T22:00:00', end: '2024-09-11T00:00:00' })]);
-    expect(shadowAll(el, '.time-event-popup').map(placement)).toEqual([{ top: 22 * 48, height: 96 }]);
+    expect(shadowAll(el, '.time-event-place').map(placement)).toEqual([{ top: 22 * 48, height: 96 }]);
   });
 
   it('starts an event from the day before at the head of a day whose midnight the clocks skip', async () => {
     // Santiago's 8 September 2024 began at 01:00.
     inZone('America/Santiago');
     const el = await grid([new Date(2024, 8, 8)], [event({ start: '2024-09-07T22:00:00', end: '2024-09-08T02:00:00' })]);
-    expect(shadowAll(el, '.time-event-popup').map(placement)).toEqual([{ top: 0, height: 96 }]);
+    expect(shadowAll(el, '.time-event-place').map(placement)).toEqual([{ top: 0, height: 96 }]);
   });
 
   it('sizes an event inside the hour a fall-back night repeats by its real length', async () => {
@@ -246,13 +246,13 @@ describe('time grid', () => {
     // 02:30 summer time to 02:15 winter time is three quarters of an hour.
     inZone('Europe/Belgrade');
     const el = await grid([new Date(2024, 9, 27)], [event({ start: '2024-10-27T00:30:00Z', end: '2024-10-27T01:15:00Z' })]);
-    expect(shadowAll(el, '.time-event-popup').map(placement)).toEqual([{ top: 2.5 * 48, height: 36 }]);
+    expect(shadowAll(el, '.time-event-place').map(placement)).toEqual([{ top: 2.5 * 48, height: 36 }]);
   });
 
   it('keeps a very short event visible', async () => {
     inZone('Europe/Belgrade');
     const el = await grid([new Date(2024, 8, 10)], [event({ start: '2024-09-10T10:00:00', end: '2024-09-10T10:05:00' })]);
-    expect(placement(shadowAll(el, '.time-event-popup')[0]).height).toBe(20);
+    expect(placement(shadowAll(el, '.time-event-place')[0]).height).toBe(20);
   });
 
   it('places overlapping timed events side by side while giving solo events the full width', async () => {
@@ -265,7 +265,7 @@ describe('time grid', () => {
       event({ uid: 's1', summary: 'Short 1', start: '2024-09-10T16:00:00', end: '2024-09-10T16:05:00' }),
       event({ uid: 's2', summary: 'Short 2', start: '2024-09-10T16:10:00', end: '2024-09-10T16:15:00' }),
     ]);
-    const columns = Object.fromEntries(shadowAll(el, '.time-event-popup').map((popup) => {
+    const columns = Object.fromEntries(shadowAll(el, '.time-event-place').map((popup) => {
       const style = popup.getAttribute('style') || '';
       const start = /--event-start:\s*([\d.]+)%/.exec(style)?.[1];
       const width = /--event-width:\s*([\d.]+)%/.exec(style)?.[1];
@@ -284,7 +284,7 @@ describe('time grid', () => {
   it('keeps all-day events out of the hour columns', async () => {
     inZone('Europe/Belgrade');
     const el = await grid([new Date(2024, 8, 10)], [event({ allDay: true, start: '2024-09-10T00:00:00Z', end: '2024-09-11T00:00:00Z' })]);
-    expect(shadowAll(el, '.time-event-popup')).toHaveLength(0);
+    expect(shadowAll(el, '.time-event-place')).toHaveLength(0);
   });
 
   it('asks for a timed event from an hour, even the midnight row', async () => {

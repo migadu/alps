@@ -14,7 +14,7 @@ test('calendar keeps the floating hour and original slot when editing one occurr
   const opening = page.getByRole('button', { name: new RegExp(summary) });
   await expect(opening).toBeVisible();
   await opening.click();
-  await page.locator('calendar-event-preview').filter({ visible: true }).getByRole('button', { name: 'Edit Event' }).click();
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit Event' }).click();
   await page.getByRole('button', { name: 'Edit this occurrence', exact: true }).click();
   const modal = page.locator('calendar-event-modal');
   const start = modal.getByLabel('Start Time', { exact: true });

@@ -245,8 +245,6 @@ export default {
     },
     notes: 'Catatan',
     editEvent: 'Edit Acara',
-    openEventLink: 'Buka tautan acara',
-    eventDetails: 'Detail acara',
     eventLinkUnavailable: 'Acara atau kejadian ini tidak tersedia.',
     loadingEventLink: 'Membuka acara…',
     backToCalendar: 'Kembali ke kalender',

@@ -248,8 +248,6 @@ export default {
     },
     notes: 'Заметки',
     editEvent: 'Изменить событие',
-    openEventLink: 'Открыть ссылку на событие',
-    eventDetails: 'Сведения о событии',
     eventLinkUnavailable: 'Это событие или его повторение недоступно.',
     loadingEventLink: 'Открываем событие…',
     backToCalendar: 'Вернуться в календарь',

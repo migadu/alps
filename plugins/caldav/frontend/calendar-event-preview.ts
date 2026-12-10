@@ -3,8 +3,6 @@ import { TimeFormatController } from '../../../frontend/src/utils/time-format-co
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
-import '../../../frontend/src/components/alps-icon-btn';
-import type { AlpsPopup } from '../../../frontend/src/components/alps-popup';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { EVENT_CLASSIFICATIONS, isAllDayEvent, meetingWebHref } from './calendar-service';
@@ -12,8 +10,6 @@ import { statusKey } from './invitation-service';
 import './calendar-event-state';
 import '../../../frontend/src/components/alps-button';
 import { isolatedCaption, stripBidiControls } from '../../../frontend/src/utils/bidi';
-import { pageHash } from '../../../frontend/src/utils/settings-history';
-import { eventLinkHash, linkToEvent } from './event-links';
 
 function schedulingStatusLabel(code: string): string | undefined {
     switch (code) {
@@ -26,6 +22,16 @@ function schedulingStatusLabel(code: string): string | undefined {
     return undefined;
 }
 
+/**
+ * An event as it reads in the panel beside the calendar (see EventPanel): its
+ * title, its times, the links it carries, who it involves, where it is, its
+ * notes and how private it is.
+ *
+ * An invitation still to come can be answered here: Accept, Maybe and Decline
+ * for a guest, which send `respond-event`, and Resend beside a guest for the
+ * organizer, which sends `resend-invitation`. An event the user cannot change
+ * offers neither.
+ */
 @customElement('calendar-event-preview')
 export class CalendarEventPreview extends LitElement {
     private clock = new TimeFormatController(this);
@@ -36,32 +42,18 @@ export class CalendarEventPreview extends LitElement {
     @consume({ context: i18nContext })
     i18nStore!: I18nStore;
     @property({ type: Object }) event!: EventData;
-    @property({ type: Boolean }) showActions = true;
 
     static styles = css`
         :host {
             display: block;
-            padding: 12px;
-            min-width: 280px;
-            max-width: 320px;
             white-space: normal;
-            cursor: default;
-            box-sizing: border-box;
-            background: var(--bg-primary, #ffffff);
-            border-radius: 8px;
         }
 
         .header {
             display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            padding: 4px 4px 12px 4px;
-        }
-
-        .title-container {
-            display: flex;
             gap: 12px;
             align-items: flex-start;
+            padding: 0 4px 12px;
         }
 
         /* The event's calendar, by its colour. Drawn by its background
@@ -70,24 +62,20 @@ export class CalendarEventPreview extends LitElement {
             width: 12px;
             height: 12px;
             border-radius: 50%;
-            margin-top: 5px;
+            margin-block-start: 8px;
             flex-shrink: 0;
             forced-color-adjust: none;
         }
 
         .title {
+            flex: 1;
+            min-width: 0;
             margin: 0;
-            font-size: 16px;
+            font-size: 20px;
             font-weight: 600;
             color: var(--text-primary, #111827);
-            word-break: break-word;
+            overflow-wrap: anywhere;
             line-height: 1.4;
-        }
-
-        .edit-btn {
-            color: var(--text-secondary, #6b7280);
-            margin-inline-start: 12px;
-            flex-shrink: 0;
         }
 
         .card {
@@ -250,73 +238,26 @@ export class CalendarEventPreview extends LitElement {
         return `${s.toLocaleTimeString(undefined, timeOptions)} - ${this.i18nStore?.t(`calendar.monthsShort.${endDate.getMonth()}`)} ${endDate.getDate()} ${e.toLocaleTimeString(undefined, timeOptions)}`;
     }
 
-    private handleEdit(ev: Event) {
-        ev.stopPropagation();
-        const popup = this.closest('alps-popup') as any;
-        if (popup) popup.close();
-        
-        setTimeout(() => {
-            this.dispatchEvent(new CustomEvent('edit-event', {
-                detail: { event: this.event },
-                bubbles: true,
-                composed: true
-            }));
-        }, 10);
-    }
-
-    private handleDelete(ev: Event) {
-        ev.stopPropagation();
-        const popup = this.closest('alps-popup') as any;
-        if (popup) popup.close();
-        
-        setTimeout(() => {
-            this.dispatchEvent(new CustomEvent('delete-event', {
-                detail: { event: this.event },
-                bubbles: true,
-                composed: true
-            }));
-        }, 10);
-    }
-
-    private handleMove(ev: Event) {
-        ev.stopPropagation();
-        const popup = this.closest('alps-popup') as AlpsPopup | null;
-        popup?.close();
-        this.dispatchEvent(new CustomEvent('move-event', {
-            detail: { event: this.event },
+    /** Answers an invitation the calendar holds; the calendar page does the writing. */
+    private handleRespond(status: string) {
+        this.dispatchEvent(new CustomEvent('respond-event', {
+            detail: { event: this.event, status },
             bubbles: true,
             composed: true,
         }));
     }
 
-    /** Answers an invitation the calendar holds; the calendar page does the writing. */
-    private handleRespond(ev: Event, status: string) {
-        ev.stopPropagation();
-        const popup = this.closest('alps-popup') as any;
-        if (popup) popup.close();
-
-        setTimeout(() => {
-            this.dispatchEvent(new CustomEvent('respond-event', {
-                detail: { event: this.event, status },
-                bubbles: true,
-                composed: true
-            }));
-        }, 10);
-    }
-
-    private handleResend(ev: Event, recipient: string) {
-        ev.stopPropagation();
+    private handleResend(recipient: string) {
         this.dispatchEvent(new CustomEvent('resend-invitation', {
             detail: { event: this.event, recipient },
             bubbles: true,
             composed: true,
         }));
-        this.closest<HTMLElement & { close(): void }>('alps-popup')?.close();
     }
 
     /** An invitation can be answered from an occurrence still to come. */
     private answerable(e: EventData): boolean {
-        return this.showActions && !e.readOnly && !e.ended && new Date(e.end) > new Date();
+        return !e.readOnly && !e.ended && new Date(e.end) > new Date();
     }
 
     /** Who a meeting involves, and the user's own answer when they are invited. */
@@ -331,7 +272,7 @@ export class CalendarEventPreview extends LitElement {
                 class="answer-${status}"
                 variant=${e.status === status ? 'primary' : 'normal'}
                 aria-pressed=${e.status === status ? 'true' : 'false'}
-                @click=${(ev: Event) => this.handleRespond(ev, status)}
+                @click=${() => this.handleRespond(status)}
             >${t(label)}</alps-button>
         `;
         return html`
@@ -356,7 +297,7 @@ export class CalendarEventPreview extends LitElement {
                                 ${a.canResend && e.role === 'organizer' && this.answerable(e) ? html`
                                     <button type="button" class="guest-resend"
                                         aria-label=${this.i18nStore?.t('invitations.resendTo', { recipient: stripBidiControls(a.email) })}
-                                        @click=${(event: Event) => this.handleResend(event, a.email)}>
+                                        @click=${() => this.handleResend(a.email)}>
                                         ${t('invitations.resend')}
                                     </button>
                                 ` : ''}
@@ -383,23 +324,13 @@ export class CalendarEventPreview extends LitElement {
         if (!this.event) return html``;
 
         const e = this.event;
-        const seriesEditOnly = e.seriesMaster && !e.canEditOccurrence && !e.canEditFollowing;
-        const canDeleteFollowing = e.role === 'organizer' ? !!e.canCancelFollowing : !!(e.canEditOccurrence || e.canEditFollowing);
-        const seriesDeleteOnly = e.seriesMaster && !e.canEditOccurrence && !e.canCancelOccurrence && !canDeleteFollowing;
         const conferenceLink = meetingWebHref(e.conferenceLink);
         const eventLink = meetingWebHref(e.eventUrl);
         const classificationKey = EVENT_CLASSIFICATIONS.get(e.classification ?? '');
         return html`
             <div class="header">
-                <div class="title-container">
-                    <div class="color-dot" style="background-color: ${e.color || 'var(--accent-color, #2563eb)'}"></div>
-                    <h3 class="title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></h3>
-                </div>
-                ${!this.showActions || e.readOnly ? '' : html`<div style="display: flex; gap: 4px;">
-                    <alps-icon-btn class="edit-btn" icon="pen" title=${this.i18nStore?.t(seriesEditOnly ? 'calendar.editSeries' : 'calendar.editEvent')} @click=${this.handleEdit}></alps-icon-btn>
-                    ${e.canMove ? html`<alps-icon-btn icon="folder" title=${this.i18nStore?.t(e.seriesMaster && !e.canMoveFollowing ? 'calendar.moveSeries' : 'calendar.moveEvent')} @click=${this.handleMove}></alps-icon-btn>` : ''}
-                    <alps-icon-btn class="delete-btn" icon="trash" title=${this.i18nStore?.t(seriesDeleteOnly ? 'calendar.deleteSeries' : 'calendar.deleteEvent')} @click=${this.handleDelete} style="color: var(--error, #ef4444);"></alps-icon-btn>
-                </div>`}
+                <div class="color-dot" style="background-color: ${e.color || 'var(--accent-color, #2563eb)'}"></div>
+                <h2 class="title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></h2>
             </div>
 
             <div class="card">
@@ -436,19 +367,6 @@ export class CalendarEventPreview extends LitElement {
                 </div>
             ` : ''}
 
-            ${this.showActions && e.path && e.uid ? html`
-                <div class="card event-links">
-                    <a href=${eventLinkHash(pageHash() ?? '#/calendar', linkToEvent(e))}
-                        @click=${(event: MouseEvent) => this.followEventLink(event)}
-                    >${this.i18nStore?.t('calendar.openEventLink')}</a>
-                </div>
-            ` : ''}
         `;
-    }
-
-    private followEventLink(event: MouseEvent) {
-        event.stopPropagation();
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        (this.closest('alps-popup') as AlpsPopup | null)?.close();
     }
 }

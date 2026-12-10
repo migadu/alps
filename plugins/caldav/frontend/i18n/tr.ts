@@ -246,8 +246,6 @@ export default {
     },
     notes: 'Notlar',
     editEvent: 'Etkinliği Düzenle',
-    openEventLink: 'Etkinlik bağlantısını aç',
-    eventDetails: 'Etkinlik ayrıntıları',
     eventLinkUnavailable: 'Bu etkinlik veya tekrar kullanılamıyor.',
     loadingEventLink: 'Etkinlik açılıyor…',
     backToCalendar: 'Takvime dön',

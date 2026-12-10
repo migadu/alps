@@ -21,7 +21,7 @@ test("the event preview can move a saved event to another calendar", async ({ pa
 
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await chip.click();
-  await page.locator("calendar-event-preview").getByRole("button", { name: "Move event", exact: true }).click();
+  await page.locator("calendar-page event-panel").getByRole("button", { name: "Move event", exact: true }).click();
   const move = page.locator("calendar-page ui-modal.move-event-modal");
   await expect(move.getByRole("dialog", { name: "Move event" })).toBeVisible();
   await move.getByLabel("Calendar", { exact: true }).selectOption({ label: destination });
@@ -53,7 +53,7 @@ test("a personal series can move only this and following occurrences", async ({ 
   const chips = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await expect(chips).toHaveCount(4);
   await chips.nth(1).click();
-  const preview = page.locator("calendar-event-preview").filter({ visible: true });
+  const preview = page.locator("calendar-page event-panel");
   await preview.getByRole("button", { name: /^Move (event|entire series)$/ }).click();
   const move = page.locator("calendar-page ui-modal.move-event-modal");
   const scope = move.getByLabel("Choose which occurrences this action applies to.", { exact: true });

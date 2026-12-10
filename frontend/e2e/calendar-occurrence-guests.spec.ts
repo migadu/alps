@@ -18,7 +18,7 @@ test('an organizer can invite a guest to one occurrence', async ({ page }) => {
   const chips = grid.locator('.event-chip', { hasText: summary });
   await expect(chips).toHaveCount(3);
   await chips.nth(1).click();
-  await grid.locator('calendar-event-preview').filter({ visible: true }).getByRole('button', { name: 'Edit Event' }).click();
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit Event' }).click();
   await page.getByRole('button', { name: 'Edit this occurrence', exact: true }).click();
   const editor = page.locator('calendar-event-modal');
   const guests = editor.locator('alps-address-input.guests input');

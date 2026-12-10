@@ -195,8 +195,6 @@ export default {
         },
         notes: '备注',
         editEvent: '编辑活动',
-        openEventLink: '打开日程链接',
-        eventDetails: '日程详情',
         eventLinkUnavailable: '此日程或重复实例不可用。',
         loadingEventLink: '正在打开日程…',
         backToCalendar: '返回日历',

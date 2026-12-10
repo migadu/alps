@@ -196,8 +196,6 @@ export default {
         },
         notes: 'Notizen',
         editEvent: 'Ereignis bearbeiten',
-        openEventLink: 'Terminlink öffnen',
-        eventDetails: 'Termindetails',
         eventLinkUnavailable: 'Dieser Termin oder Einzeltermin ist nicht verfügbar.',
         loadingEventLink: 'Termin wird geöffnet…',
         backToCalendar: 'Zurück zum Kalender',

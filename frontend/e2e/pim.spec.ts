@@ -97,7 +97,7 @@ test("a personal series can edit and delete one occurrence", async ({ page }) =>
   await expect(chips).toHaveCount(4);
 
   await chips.nth(1).click();
-  const edit = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true });
+  const edit = page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true });
   await expect(edit).toHaveAttribute("title", "Edit Event");
   await edit.click();
   const chooseScope = page.locator("calendar-page ui-confirm");
@@ -117,7 +117,7 @@ test("a personal series can edit and delete one occurrence", async ({ page }) =>
   expect(saved).toMatch(/RECURRENCE-ID(?:;[^:\r\n]+)?:20260608T090000Z/);
 
   await changed.click();
-  const remove = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.delete-btn").filter({ visible: true });
+  const remove = page.locator("calendar-page event-panel alps-icon-btn.delete-btn").filter({ visible: true });
   await expect(remove).toHaveAttribute("title", "Delete Event");
   await remove.click();
   const confirm = page.locator("calendar-page ui-confirm");
@@ -158,9 +158,9 @@ test("an organizer deletes and notifies for one meeting occurrence", async ({ pa
   const chips = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await expect(chips).toHaveCount(3);
   await chips.nth(1).click();
-  const edit = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true });
+  const edit = page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true });
   await expect(edit).toHaveAttribute("title", "Edit Event");
-  const remove = page.locator("calendar-month-view calendar-event-preview alps-icon-btn.delete-btn").filter({ visible: true });
+  const remove = page.locator("calendar-page event-panel alps-icon-btn.delete-btn").filter({ visible: true });
   await remove.click();
 
   const confirm = page.locator("calendar-page ui-confirm");
@@ -219,7 +219,7 @@ test('an organizer can cancel this and following meeting occurrences', async ({ 
   const chips = monthView.locator('.event-chip', { hasText: summary });
   await expect(chips).toHaveCount(3);
   await chips.nth(1).click();
-  const preview = monthView.locator('calendar-event-preview').filter({ visible: true });
+  const preview = page.locator('calendar-page event-panel');
   await preview.getByRole('button', { name: 'Delete Event', exact: true }).click();
   const confirm = calendar.locator('ui-confirm');
   const following = 'Delete this and following occurrences';
@@ -264,7 +264,7 @@ test("an organizer edits and notifies for one meeting occurrence", async ({ page
   const chips = calendar.locator(".event-chip", { hasText: summary });
   await expect(chips).toHaveCount(3);
   await chips.nth(1).click();
-  await calendar.locator("calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).click();
+  await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).click();
 
   await page.locator("calendar-page ui-confirm").getByRole("button", { name: "Edit this occurrence", exact: true }).click();
   const editor = page.locator("calendar-event-modal");
@@ -361,7 +361,7 @@ test("the editor previews and converts a legacy UTC series", async ({ page }) =>
   const chips = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await expect(chips.first()).toBeVisible();
   await chips.first().click();
-  await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).click();
+  await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).click();
   await page.locator("calendar-page ui-confirm").getByRole("button", { name: "Edit entire series", exact: true }).click();
 
   const editor = page.locator("calendar-event-modal");
@@ -395,7 +395,7 @@ test("an attendee answers one occurrence from the calendar", async ({ page }) =>
   const occurrences = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await expect(occurrences).toHaveCount(2);
   await occurrences.nth(1).click();
-  const preview = page.locator("calendar-event-preview").filter({ visible: true });
+  const preview = page.locator("calendar-page event-panel");
   await preview.getByRole("button", { name: "Maybe", exact: true }).click();
 
   const chooseScope = page.locator("calendar-page ui-confirm");
@@ -425,7 +425,7 @@ test("a personal series can delete this and following occurrences", async ({ pag
   const chips = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await expect(chips).toHaveCount(4);
   await chips.nth(2).click();
-  await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.delete-btn").filter({ visible: true }).click();
+  await page.locator("calendar-page event-panel alps-icon-btn.delete-btn").filter({ visible: true }).click();
   const dialog = page.locator("calendar-page ui-confirm");
   const saved = page.waitForResponse(response => {
     const request = new URL(response.url());
@@ -544,7 +544,7 @@ test("an event deleted elsewhere while it is being edited says so when saved", a
   await page.goto("/#/calendar/month/2026-06");
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await chip.click();
-  await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
+  await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
   const modal = page.locator("calendar-page calendar-event-modal");
   const location = modal.getByLabel("Location", { exact: true });
   await location.fill("Room 4");

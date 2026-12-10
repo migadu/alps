@@ -9,8 +9,8 @@ import { topModal } from '../utils/modal-layers';
 import { isSettingsHash } from '../utils/routes';
 
 /**
- * The frame of an item opened beside its list: a contact or a task now, and
- * the events that are to open the same way.
+ * The frame of an item opened beside its list or its calendar: a contact, a
+ * task or an event.
  *
  * A toolbar over the item, which takes a shadow once the item scrolls under
  * it. The `actions` slot fills its start and the `end` slot its end. On a

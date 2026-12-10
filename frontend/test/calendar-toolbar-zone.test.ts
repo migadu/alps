@@ -129,7 +129,7 @@ it('has a clock button instead of a zone list always on show, named for the zone
   expect(clock.getAttribute('icon')).toBe('clock');
   expect(clock.getAttribute('aria-haspopup')).toBe('dialog');
   expect(clock.title).toBe(`calendar.displayZoneIs ${JSON.stringify({ zone: saved })}`);
-  expect(el.shadowRoot!.querySelector('.toolbar alps-select')).toBeNull();
+  expect(el.shadowRoot!.querySelector('.toolbar-right alps-select')).toBeNull();
   expect(isOpen(el)).toBe(false);
   // Closed, it carries nothing named like the zone field Settings draws over the calendar.
   expect(picker(el).shadowRoot!.querySelector('[role="dialog"], input, [role="listbox"]')).toBeNull();

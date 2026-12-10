@@ -196,8 +196,6 @@ export default {
         },
         notes: 'Notes',
         editEvent: 'Edit Event',
-        openEventLink: 'Open event link',
-        eventDetails: 'Event details',
         eventLinkUnavailable: 'This event or occurrence is unavailable.',
         loadingEventLink: 'Opening the event…',
         backToCalendar: 'Back to calendar',

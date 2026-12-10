@@ -250,8 +250,6 @@ export default {
     },
     notes: 'ملاحظات',
     editEvent: 'تعديل الحدث',
-    openEventLink: 'فتح رابط الحدث',
-    eventDetails: 'تفاصيل الحدث',
     eventLinkUnavailable: 'هذا الحدث أو التكرار غير متاح.',
     loadingEventLink: 'جارٍ فتح الحدث…',
     backToCalendar: 'العودة إلى التقويم',

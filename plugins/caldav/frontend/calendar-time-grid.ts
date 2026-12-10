@@ -5,11 +5,9 @@ import { renderIcon } from '../../../frontend/src/utils/ui';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
-import { calendarRangeFilter, isAllDayEvent, openTaskChip, textOnCalendarColor } from './calendar-service';
+import { calendarRangeFilter, isAllDayEvent, openChip, textOnCalendarColor } from './calendar-service';
 import { pushHighlightStyles } from './calendar-push-highlight';
-import '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/alps-icon-btn';
-import './calendar-event-preview';
 import './calendar-week-number';
 import './calendar-event-state';
 
@@ -301,7 +299,9 @@ export class CalendarTimeGrid extends LitElement {
             outline-offset: -2px;
         }
 
-        alps-popup.time-event-popup {
+        /* Where an event sits in its day: its hours, and its share of the
+           column beside the events it overlaps. */
+        .time-event-place {
             position: absolute;
             inset-inline-start: var(--event-start);
             inline-size: var(--event-width);
@@ -309,13 +309,6 @@ export class CalendarTimeGrid extends LitElement {
             box-sizing: border-box;
             display: block;
             z-index: 5;
-        }
-        alps-popup.time-event-popup::part(trigger) {
-            block-size: 100%;
-        }
-        .task-chip {
-            display: block;
-            width: 100%;
         }
         .time-event, .event-chip {
             border: 0;
@@ -571,10 +564,9 @@ export class CalendarTimeGrid extends LitElement {
                                                     aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: dateLabels[day] })}
                                                     @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleAllDayCellClick(d); }}></button>
                                             ` : nothing}
-                                            ${allDayEvents.map(e => {
-                                                const chip = html`
-                                                    <button type="button" slot=${e.task ? nothing : 'trigger'}
-                                                        @click=${e.task ? () => openTaskChip(this, e.task!) : nothing}
+                                            ${allDayEvents.map(e => html`
+                                                    <button type="button"
+                                                        @click=${(event: Event) => openChip(this, e, event)}
                                                         class="event-chip ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"
                                                         draggable=${canDragEvent(e) ? 'true' : 'false'}
                                                         @dragstart=${(event: DragEvent) => startEventDrag(event, e, d)} @dragend=${stopEventDrag}
@@ -584,16 +576,8 @@ export class CalendarTimeGrid extends LitElement {
                                                         ${e.task ? renderIcon('checkCircle') : html`
                                                             <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
                                                         `}<bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
-                                                    </button>`;
-                                                return e.task ? html`
-                                                    <div class="task-chip" @click=${(ev: Event) => ev.stopPropagation()}>${chip}</div>
-                                                ` : html`
-                                                    <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
-                                                        ${chip}
-                                                        <calendar-event-preview .event=${e}></calendar-event-preview>
-                                                    </alps-popup>
-                                                `;
-                                            })}
+                                                    </button>
+                                            `)}
                                         </div>
                                     `;
                                 })}
@@ -641,13 +625,11 @@ export class CalendarTimeGrid extends LitElement {
                                             <div class="now-line" style="top: ${this.displayZone.minutes(this.now) / 60 * 48}px"></div>
                                         ` : ''}
                                         ${layoutTimedEvents(timedEvents, dayStart, dayEnd, this.displayZone).map(({ event: e, start, end, top, height, column, columns }) => html`
-                                                <alps-popup 
-                                                    class="time-event-popup"
-                                                    align="start" position="bottom" 
-                                                    style="top: ${top}px; height: ${height}px; --event-start: ${column * 100 / columns}%; --event-width: ${100 / columns}%;"
-                                                    @click=${(ev: Event) => ev.stopPropagation()}>
-                                                    <button type="button" slot="trigger"
+                                                <div class="time-event-place"
+                                                    style="top: ${top}px; height: ${height}px; --event-start: ${column * 100 / columns}%; --event-width: ${100 / columns}%;">
+                                                    <button type="button"
                                                         class="time-event ${e.status === 'declined' ? 'declined' : ''}"
+                                                        @click=${(event: Event) => openChip(this, e, event)}
                                                         draggable=${canDragEvent(e) ? 'true' : 'false'}
                                                         @dragstart=${(event: DragEvent) => startEventDrag(event, e, d, this.pointerMinutes(event))}
                                                         @dragend=${stopEventDrag}
@@ -660,8 +642,7 @@ export class CalendarTimeGrid extends LitElement {
                                                         </span>
                                                         <bdi class="time-event-hours">${end >= start ? clock.formatRange(start, end) : clock.format(start)}</bdi>
                                                     </button>
-                                                    <calendar-event-preview .event=${e}></calendar-event-preview>
-                                                </alps-popup>
+                                                </div>
                                             `)}
                                     </div>
                                 `;

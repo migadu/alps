@@ -28,7 +28,7 @@ test('the organizer can change the whole series title without moving the master 
   const originalChips = chips.filter({ hasText: original });
   await expect(originalChips).toHaveCount(2);
   await originalChips.last().click();
-  await monthView.locator('calendar-event-preview').filter({ visible: true }).getByRole('button', { name: 'Edit Event', exact: true }).click();
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit Event', exact: true }).click();
   await calendar.locator('ui-confirm').getByRole('button', { name: 'Edit entire series', exact: true }).click();
   const editor = calendar.locator('calendar-event-modal');
   const dialog = editor.getByRole('dialog', { name: 'Edit entire series', exact: true });

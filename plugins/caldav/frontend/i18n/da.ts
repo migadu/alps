@@ -196,8 +196,6 @@ export default {
         },
         notes: 'Noter',
         editEvent: 'Rediger begivenhed',
-        openEventLink: 'Åbn begivenhedslink',
-        eventDetails: 'Begivenhedsdetaljer',
         eventLinkUnavailable: 'Denne begivenhed eller forekomst er ikke tilgængelig.',
         loadingEventLink: 'Åbner begivenheden…',
         backToCalendar: 'Tilbage til kalenderen',

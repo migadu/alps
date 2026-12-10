@@ -4,7 +4,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-page';
-import '../../plugins/caldav/frontend/calendar-event-preview';
 import '../../plugins/caldav/frontend/calendar-month-view';
 import '../../plugins/caldav/frontend/calendar-time-grid';
 import '../../plugins/caldav/frontend/calendar-list-view';
@@ -193,7 +192,7 @@ describe('the calendar page', () => {
 describe('a task chip', () => {
     const [chip] = taskChips([task('rent', { due: '2026-09-15T00:00:00Z', allDay: true, description: 'The standing order failed' })]);
 
-    it('opens the task in the page\'s panel, with no preview, in the month, the grids and the list', async () => {
+    it('opens the task, and an event, in the page\'s panel from the month, the grids and the list', async () => {
         const offsite = {
             uid: 'offsite', summary: 'Offsite', start: '2026-09-15T00:00:00Z', end: '2026-09-16T00:00:00Z', allDay: true,
             path: '/cal/work/offsite.ics', calendarPath: '/cal/work/', color: '#2563eb',
@@ -206,12 +205,15 @@ describe('a task chip', () => {
         ];
         for (const view of views) {
             const opened = record<CustomEvent>(view, 'open-task');
+            const openedEvents = record<CustomEvent>(view, 'open-event');
             const creates = record(view, 'create-event');
-            expect(shadowAll(view, 'calendar-event-preview')).toHaveLength(1);
-            const item = shadowAll(view, '.event-chip.task, .event-item').find(button => button.textContent?.includes('rent'))!;
-            expect(item.getAttribute('slot')).toBeNull();
-            item.click();
+            const items = shadowAll(view, '.event-chip, .event-item');
+            items.find(button => button.textContent?.includes('rent'))!.click();
             expect(opened.map(e => e.detail.task.description)).toEqual(['The standing order failed']);
+            expect(openedEvents).toHaveLength(0);
+            items.find(button => button.textContent?.includes('Offsite'))!.click();
+            expect(openedEvents.map(e => e.detail.event.uid)).toEqual(['offsite']);
+            expect(opened).toHaveLength(1);
             expect(creates).toHaveLength(0);
         }
     });

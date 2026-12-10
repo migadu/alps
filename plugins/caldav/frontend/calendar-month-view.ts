@@ -5,11 +5,9 @@ import { TimeFormatController } from '../../../frontend/src/utils/time-format-co
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { EventData } from './calendar-service';
-import { calendarRangeFilter, isAllDayEvent, openTaskChip, textOnCalendarColor, weekNumber } from './calendar-service';
+import { calendarRangeFilter, isAllDayEvent, openChip, textOnCalendarColor, weekNumber } from './calendar-service';
 import { pushHighlightStyles } from './calendar-push-highlight';
-import '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/alps-icon-btn';
-import './calendar-event-preview';
 import './calendar-week-number';
 import './calendar-event-state';
 
@@ -193,10 +191,6 @@ export class CalendarMonthView extends LitElement {
             }
         }
 
-        .task-chip {
-            display: block;
-            width: 100%;
-        }
         .event-chip {
             display: flex;
             align-items: baseline;
@@ -375,10 +369,9 @@ export class CalendarMonthView extends LitElement {
                                         @click=${(event: MouseEvent) => this.showDayEvents(event, d)}
                                     ><span id=${countId}>${countLabel.format(dayEvents.length)}</span></button>
                                 ` : ''}
-                                ${this.compact ? '' : dayEvents.slice(0, 4).map(e => {
-                                    const chip = html`
-                                        <button type="button" slot=${e.task ? nothing : 'trigger'}
-                                            @click=${e.task ? () => openTaskChip(this, e.task!) : nothing}
+                                ${this.compact ? '' : dayEvents.slice(0, 4).map(e => html`
+                                        <button type="button"
+                                            @click=${(event: Event) => openChip(this, e, event)}
                                             class="event-chip ${isAllDayEvent(e) ? 'all-day' : ''} ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"
                                             draggable=${canDragEvent(e) ? 'true' : 'false'}
                                             @dragstart=${(event: DragEvent) => startEventDrag(event, e, d)} @dragend=${stopEventDrag}
@@ -394,16 +387,8 @@ export class CalendarMonthView extends LitElement {
                                                     this.displayZone.parseEventTime(e.end, e.floating),
                                                 )}</bdi>
                                             ` : ''}
-                                        </button>`;
-                                    return e.task ? html`
-                                        <div class="task-chip" @click=${(ev: Event) => ev.stopPropagation()}>${chip}</div>
-                                    ` : html`
-                                        <alps-popup align="start" position="bottom" style="width: 100%; display: block;" @click=${(ev: Event) => ev.stopPropagation()}>
-                                            ${chip}
-                                            <calendar-event-preview .event=${e}></calendar-event-preview>
-                                        </alps-popup>
-                                    `;
-                                })}
+                                        </button>
+                                `)}
                             </div>
                         `;
                     })}

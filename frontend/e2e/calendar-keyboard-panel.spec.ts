@@ -3,7 +3,7 @@ import { expect, login, resetDav, seedCalendarObject, seedEvent, test } from './
 test.use({ timezoneId: 'UTC' });
 test.afterEach(async () => { await resetDav(); });
 
-test('month, week and day event chips open previews from the keyboard', async ({ page }) => {
+test('month, week and day event chips open the event beside the calendar from the keyboard', async ({ page }) => {
   const run = Date.now();
   const timed = `Timed plan ${run}`;
   const allDay = `Day off ${run}`;
@@ -27,11 +27,14 @@ test('month, week and day event chips open previews from the keyboard', async ({
       await chip.focus();
       await expect(chip).toBeFocused();
       await page.keyboard.press('Enter');
-      await expect(chip).toHaveAttribute('aria-expanded', 'true');
-      const preview = page.locator('calendar-event-preview').filter({ visible: true });
-      await expect(preview).toContainText(summary);
+      const panel = page.getByRole('region', { name: summary });
+      await expect(panel).toContainText(summary);
+      await expect(page).toHaveURL(/[?&]eventPath=/);
+      // The chip keeps the focus, and Escape closes the event.
+      await expect(chip).toBeFocused();
       await page.keyboard.press('Escape');
-      await expect(preview).toHaveCount(0);
+      await expect(panel).toHaveCount(0);
+      await expect(page).not.toHaveURL(/[?&]eventPath=/);
       await expect(chip).toBeFocused();
     }
   }

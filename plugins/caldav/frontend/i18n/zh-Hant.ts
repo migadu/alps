@@ -245,8 +245,6 @@ export default {
     },
     notes: '備註',
     editEvent: '編輯行程',
-    openEventLink: '開啟行程連結',
-    eventDetails: '行程詳細資料',
     eventLinkUnavailable: '此行程或重複項目無法使用。',
     loadingEventLink: '正在開啟行程…',
     backToCalendar: '返回日曆',

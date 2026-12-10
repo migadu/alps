@@ -245,8 +245,6 @@ export default {
     },
     notes: '메모',
     editEvent: '일정 편집',
-    openEventLink: '일정 링크 열기',
-    eventDetails: '일정 세부정보',
     eventLinkUnavailable: '이 일정이나 반복 일정을 열 수 없습니다.',
     loadingEventLink: '일정을 여는 중…',
     backToCalendar: '캘린더로 돌아가기',

@@ -107,9 +107,11 @@ describe('the calendar page, for what was deleted elsewhere', () => {
     const { el, events } = await calendarPage();
     vi.spyOn(calendarService, 'respondToEvent').mockRejectedValue(gone());
     const toasts = record<CustomEvent>(window, 'show-toast');
+    shadow(el, '.calendar-body').dispatchEvent(new CustomEvent('open-event', { detail: { event }, bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector('event-panel')?.shadowRoot?.querySelector('calendar-event-preview')).toBeTruthy());
     const before = events.mock.calls.length;
 
-    shadow(el, '.calendar-body').dispatchEvent(new CustomEvent('respond-event', { detail: { event, status: 'accepted' }, bubbles: true, composed: true }));
+    shadow(shadow(el, 'event-panel'), 'calendar-event-preview').dispatchEvent(new CustomEvent('respond-event', { detail: { event, status: 'accepted' }, bubbles: true, composed: true }));
 
     await vi.waitFor(() => expect(events.mock.calls.length).toBe(before + 1));
     expect(toasts.map(t => t.detail.message)).toEqual(['calendar.deletedElsewhere']);

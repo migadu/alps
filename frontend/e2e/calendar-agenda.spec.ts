@@ -34,8 +34,13 @@ test('Agenda lists a week from the selected day and pages through dates', async 
   const planning = page.getByRole('button', { name: new RegExp(`Planning ${run}`) });
   await planning.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('calendar-event-preview').filter({ visible: true })).toContainText(`Planning ${run}`);
+  const panel = page.locator('calendar-page event-panel');
+  await expect(panel).toContainText(`Planning ${run}`);
+  await expect(page).toHaveURL(/#\/calendar\/agenda\/2026-09-16\?eventPath=/);
   await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/calendar\/agenda\/2026-09-16$/);
+  await expect(planning).toBeFocused();
 
   await page.locator('alps-nav-buttons').getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page).toHaveURL(/#\/calendar\/agenda\/2026-09-23$/);

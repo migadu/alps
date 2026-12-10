@@ -216,7 +216,7 @@ test("an existing event stays in its calendar, and the editor does not offer ano
 
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await chip.click();
-  await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
+  await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
   const modal = page.locator("calendar-page calendar-event-modal");
   const picker = modal.getByLabel("Calendar", { exact: true });
   // The server keeps an event in its calendar when it is saved. The picker
@@ -250,9 +250,10 @@ test("an imported meeting link can be opened and edited", async ({ page }) => {
 
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await chip.click();
-  const preview = page.locator("calendar-month-view calendar-event-preview").filter({ visible: true });
+  const preview = page.locator("calendar-page event-panel");
   await expect(preview.getByRole("link", { name: "Join meeting" })).toHaveAttribute("href", original);
-  await expect(preview.getByRole("link", { name: "Open event link", exact: true })).toHaveAttribute("href", /[?&]eventPath=/);
+  // The address names the event open, as a link to it.
+  await expect(page).toHaveURL(/[?&]eventPath=/);
   const eventLink = preview.getByRole("link", { name: "Event link", exact: true });
   await expect(eventLink).toHaveCount(1);
   await expect(eventLink).toHaveAttribute("href", details);
@@ -346,7 +347,7 @@ test("an event's classification is saved and shown after a reload", async ({ pag
 
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await chip.click();
-  const preview = page.locator("calendar-month-view calendar-event-preview").filter({ visible: true });
+  const preview = page.locator("calendar-page event-panel");
   await preview.locator("alps-icon-btn.edit-btn").click();
 
   const modal = page.locator("calendar-page calendar-event-modal");
@@ -406,7 +407,7 @@ test("editing a display reminder preserves an absolute alarm", async ({ page }) 
 
   const chip = page.locator("calendar-month-view .event-chip", { hasText: summary });
   await chip.click();
-  await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).click();
+  await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).click();
   const modal = page.locator("calendar-page calendar-event-modal");
   const editor = modal.locator("calendar-reminder-editor");
   await expect(editor.getByText("Other reminders are kept on this event.")).toBeVisible();
@@ -485,7 +486,7 @@ for (const height of [700, 420]) {
     await login(page);
     await page.goto("/#/calendar/month/2026-06");
     await page.locator("calendar-month-view .event-chip", { hasText: summary }).click();
-    await page.locator("calendar-month-view calendar-event-preview alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
+    await page.locator("calendar-page event-panel alps-icon-btn.edit-btn").filter({ visible: true }).first().click();
     const modal = page.locator("calendar-page calendar-event-modal");
     await modal.getByLabel("Summary", { exact: true }).fill(draft);
 

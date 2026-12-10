@@ -247,8 +247,6 @@ export default {
     },
     notes: 'Anotações',
     editEvent: 'Editar evento',
-    openEventLink: 'Abrir link do evento',
-    eventDetails: 'Detalhes do evento',
     eventLinkUnavailable: 'Este evento ou ocorrência não está disponível.',
     loadingEventLink: 'Abrindo o evento…',
     backToCalendar: 'Voltar para o calendário',

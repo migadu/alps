@@ -32,7 +32,7 @@ test('a saved display zone places events on its own days and keeps all-day dates
 
     await page.goto('/#/calendar/day/2026-10-25');
     const grid = page.locator('calendar-time-grid');
-    const timed = (summary: string) => grid.locator('.time-event-popup').filter({ hasText: summary });
+    const timed = (summary: string) => grid.locator('.time-event-place').filter({ hasText: summary });
     await expect(timed(midnight.summary)).toHaveCSS('top', '0px');
     await expect(timed(summer.summary)).toHaveCSS('top', '624px');
     await expect(grid.locator('.all-day-cell .event-chip').filter({ hasText: allDay.summary })).toBeVisible();
@@ -134,7 +134,7 @@ test('the editor shows and saves an existing timed event in the saved calendar z
     await page.goto('/#/calendar/day/2026-12-10');
     await page.reload();
     await page.getByRole('button', { name: new RegExp(event.summary) }).click();
-    await page.locator('calendar-event-preview').filter({ visible: true }).getByRole('button', { name: 'Edit Event' }).click();
+    await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit Event' }).click();
     const editor = page.locator('calendar-event-modal');
     const start = editor.getByLabel('Start Time', { exact: true });
     const end = editor.getByLabel('End Time', { exact: true });
