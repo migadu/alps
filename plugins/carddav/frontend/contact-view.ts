@@ -17,7 +17,9 @@ import '../../../frontend/src/components/ui-confirm';
 import { popupStyles } from '../../../frontend/src/components/alps-popup';
 import { isolatedCaption } from '../../../frontend/src/utils/bidi';
 import { writtenAddress } from '../../../frontend/src/utils/address-display';
-import { isComposingKey } from '../../../frontend/src/utils/active-element';
+import { focusIsLost, hasFocusWithin, isComposingKey } from '../../../frontend/src/utils/active-element';
+import type { AlpsInput } from '../../../frontend/src/components/alps-input';
+import type { AlpsIconBtn } from '../../../frontend/src/components/alps-icon-btn';
 import { ADDRESS_PARTS, type AddressParts } from './contacts-service';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 import { UnsavedEditHold } from '../../../frontend/src/utils/kept-edits';
@@ -382,7 +384,20 @@ export class AlpsContactView extends LitElement {
     }
   `];
 
+  /** The edit ended with the focus in it, on Save or Cancel or a field. */
+  private focusToPen = false;
+
+  willUpdate(changedProperties: Map<string, any>) {
+    // An edit ending takes the button or field that had the focus away with
+    // it: the pen takes it then, as a task's does. Not when the focus is
+    // somewhere else, in the list say.
+    if (changedProperties.has('isEditing') && changedProperties.get('isEditing') && !this.isEditing) {
+      this.focusToPen = hasFocusWithin(this) || focusIsLost();
+    }
+  }
+
   updated(changedProperties: Map<string, any>) {
+    this.moveFocus(changedProperties);
     if (changedProperties.has('contact') || changedProperties.has('isEditing')) {
       // From the card each time editing STARTS, as well as on a different card:
       // editing the same card again kept the previous form, so after a refused
@@ -413,6 +428,22 @@ export class AlpsContactView extends LitElement {
         }
         this.opened = this.formState();
       }
+    }
+  }
+
+  /**
+   * An edit begun starts in the name, as a task's does in its title; one
+   * ended hands the focus to the pen (see willUpdate).
+   */
+  private moveFocus(changedProperties: Map<string, any>) {
+    if (changedProperties.has('isEditing') && this.isEditing && this.selectedCount === 0) {
+      const name = this.shadowRoot?.querySelector<AlpsInput>('.edit-form alps-input');
+      if (name) void name.updateComplete.then(() => name.focus());
+    }
+    if (this.focusToPen) {
+      this.focusToPen = false;
+      const pen = this.shadowRoot?.querySelector<AlpsIconBtn>('.edit-btn');
+      if (pen) void pen.updateComplete.then(() => pen.focus());
     }
   }
 
