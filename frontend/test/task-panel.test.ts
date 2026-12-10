@@ -131,9 +131,10 @@ describe('the task panel, reading', () => {
 });
 
 describe('the task panel, editing', () => {
-    it('holds the form, Save and Cancel at its foot, and starts in the title', async () => {
+    it('holds the form, Save and Cancel at its foot in place of the close button, and starts in the title', async () => {
         const el = await panel({ editing: true });
-        expect(slotted(el)).toEqual([['actions', 'heading'], ['end', 'x'], ['footer', 'actions']]);
+        expect(slotted(el)).toEqual([['actions', 'heading'], ['footer', 'actions']]);
+        expect(shadowAll(el, '.close-btn')).toEqual([]);
         expect(shadow(el, '.heading').textContent).toBe('tasks.editTask');
         expect(shadowAll(el, '.actions alps-button').map(button => button.className)).toEqual(['delete', 'cancel', 'save']);
         await waitFor(() => el.shadowRoot?.activeElement?.id === 'task-title', 'the title focused');
@@ -168,23 +169,46 @@ describe('the task panel, editing', () => {
         await waitFor(() => cancels.length === 1, 'the cancel');
     });
 
-    it('asks the same before closing, and the page before it leaves the task', async () => {
+    it('asks the page the same before it leaves the task', async () => {
         const el = await panel({ editing: true });
         expect(await el.confirmLeave()).toBe(true);
         el.description = 'More';
         await el.updateComplete;
 
-        const closes = record(el, 'close');
-        shadow<El>(el, '.close-btn').click();
+        const kept = el.confirmLeave();
         await el.updateComplete;
         shadow<El>(el, 'ui-confirm.discard').dispatchEvent(new CustomEvent('cancel'));
-        await el.updateComplete;
-        expect(closes).toHaveLength(0);
+        expect(await kept).toBe(false);
 
         const leaving = el.confirmLeave();
         await el.updateComplete;
         shadow<El>(el, 'ui-confirm.discard').dispatchEvent(new CustomEvent('confirm'));
         expect(await leaving).toBe(true);
+    });
+
+    it('steps back on Escape: out of the edit, as Cancel does, then out of the panel', async () => {
+        const el = await panel({ editing: true });
+        const cancels = record(el, 'cancel-edit');
+        const closes = record(el, 'close');
+        const escape = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        escape();
+        await waitFor(() => cancels.length === 1, 'the edit left');
+        el.editing = false;
+        await el.updateComplete;
+        escape();
+        await waitFor(() => closes.length === 1, 'the close');
+
+        // Unsaved changes are asked about first.
+        el.editing = true;
+        await el.updateComplete;
+        el.description = 'More';
+        await el.updateComplete;
+        escape();
+        await waitFor(() => !!el.shadowRoot?.querySelector('ui-confirm.discard'), 'the question');
+        expect(cancels).toHaveLength(1);
+        shadow<El>(el, 'ui-confirm.discard').dispatchEvent(new CustomEvent('confirm'));
+        await waitFor(() => cancels.length === 2, 'the edit left');
+        expect(closes).toHaveLength(1);
     });
 
     it('keeps what was typed when the page reads the task again, and starts afresh for another', async () => {
@@ -254,6 +278,14 @@ describe('the tasks page and its panel', () => {
         expect(shadowAll(el, 'task-panel')).toEqual([]);
     });
 
+    it('closes the panel on Escape', async () => {
+        const { el } = await tasksPage();
+        await openRow(el, 'milk');
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await waitFor(() => !el.shadowRoot?.querySelector('task-panel'), 'the panel closed');
+        expect(el.openTask).toBeUndefined();
+    });
+
     it('opens Add Task in the form, and closes a new task on Cancel', async () => {
         const { el } = await tasksPage();
         shadow<El>(el, 'alps-create-button').click();
@@ -264,6 +296,30 @@ describe('the tasks page and its panel', () => {
         opened.dispatchEvent(new CustomEvent('cancel-edit'));
         await el.updateComplete;
         expect(shadowAll(el, 'task-panel')).toEqual([]);
+    });
+
+    it('closes a new task on Escape, which has no task to go back to', async () => {
+        const { el } = await tasksPage();
+        shadow<El>(el, 'alps-create-button').click();
+        await waitFor(() => !!el.shadowRoot?.querySelector('task-panel'), 'the panel');
+        await shadow<El>(el, 'task-panel').updateComplete;
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await waitFor(() => !el.shadowRoot?.querySelector('task-panel'), 'the panel closed');
+    });
+
+    it('goes back from an edit to the task on Escape, and closes from its close button there', async () => {
+        const { el } = await tasksPage();
+        const opened = await openRow(el, 'milk');
+        shadow<El>(opened, '.edit-btn').click();
+        await waitFor(() => el.panelEditing === true, 'the edit');
+        await opened.updateComplete;
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await waitFor(() => el.panelEditing === false, 'the edit left');
+        expect(el.openTask?.path).toBe(milk.path);
+
+        await opened.updateComplete;
+        shadow<El>(opened, '.close-btn').click();
+        await waitFor(() => !el.shadowRoot?.querySelector('task-panel'), 'the panel closed');
     });
 
     it('reads a saved task as stored, back out of the form, and closes on its deletion', async () => {

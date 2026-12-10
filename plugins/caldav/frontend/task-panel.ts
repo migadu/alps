@@ -42,8 +42,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
  * A task opens to be read, with the bin and the pen in the toolbar and the box
  * that ticks it off beside its title. The pen, or the page for a new task, sets
  * `editing`, and the panel holds the form instead, which Save or Cancel at its
- * foot ends. On a phone, where the panel takes the screen, `back` puts an arrow
- * in place of the close button.
+ * foot ends; the close button is there only while the task is read. On a
+ * phone, where the panel takes the screen, `back` puts an arrow in its place.
  *
  * The page keeps which task is open and whether it is edited. The panel fires
  * `edit` for the pen, `cancel-edit` and `close` when an edit is left or the
@@ -362,7 +362,11 @@ export class TaskPanel extends LitElement {
         if (await this.confirmLeave()) this.dispatchEvent(new CustomEvent('cancel-edit'));
     }
 
-    /** The phone's back arrow: out of an edit, and then out of the panel. */
+    /**
+     * The phone's back arrow and Escape: out of an edit, as Cancel does, and
+     * then out of the panel. A new task has no stored task to go back to, and
+     * its Cancel closes the panel.
+     */
     private handleBack() {
         void (this.formShown ? this.cancelEdit() : this.close());
     }
@@ -454,7 +458,7 @@ export class TaskPanel extends LitElement {
         const readOnly = this.readOnly;
         const editing = this.formShown;
         return html`
-            <alps-detail-panel ?back=${this.back} backLabel=${t('tasks.back')} @panel-back=${this.handleBack}>
+            <alps-detail-panel ?back=${this.back} backLabel=${t('tasks.back')} @panel-back=${this.handleBack} @panel-escape=${this.handleBack}>
                 ${editing ? html`
                     <h2 slot="actions" class="heading">${t(task ? 'tasks.editTask' : 'tasks.newTask')}</h2>
                 ` : task && !readOnly ? html`
@@ -464,8 +468,8 @@ export class TaskPanel extends LitElement {
                     <alps-icon-btn slot="end" class="edit-btn" icon="pen" title=${t('tasks.editTask')}
                         @click=${() => this.dispatchEvent(new CustomEvent('edit'))}></alps-icon-btn>
                 ` : nothing}
-                ${this.back ? nothing : html`
-                    <alps-icon-btn slot="end" class="close-btn" icon="x" title=${t('general.close')} ?disabled=${this.saving}
+                ${this.back || editing ? nothing : html`
+                    <alps-icon-btn slot="end" class="close-btn" icon="x" title=${t('general.close')}
                         @click=${this.close}></alps-icon-btn>
                 `}
                 ${editing ? this.renderForm() : html`

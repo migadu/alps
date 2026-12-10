@@ -31,4 +31,8 @@ Character shortcuts do not act while typing in a field or composing text with an
 
 The period arrows follow the reading direction. Each navigation shortcut uses the date selected by the preceding command. The Calendar shortcut list is available through `?` and the account menu while Calendar is open.
 
+## Tasks
+
+For a task open beside the Tasks list or the Calendar grid, `Escape` does in the editor what Cancel does: it returns to the task as stored, or closes the panel for a new task, and asks first when the editor holds unsaved changes. While the task is read, it closes the panel as the close button does. An open menu or dialog, the Settings window and a floating composer take the key before the panel does.
+
 The **Enable character shortcuts** switch controls `?` and the character keys listed for Mail and Calendar. It is on by default, and the account's choice is saved in `base.settings.ui.keyboardShortcuts` through IMAP METADATA. Like other interface preferences, the browser also remembers the choice while settings load. Arrow keys, `Enter`, `Space` and `Escape` remain available when character shortcuts are off.

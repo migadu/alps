@@ -1,11 +1,12 @@
 /**
  * The frame of an item opened beside its list: a toolbar of the page's own
- * buttons, a back arrow on a phone, the item scrolling beneath, and a foot
- * for the buttons that end an edit.
+ * buttons, a back arrow on a phone, the item scrolling beneath, a foot for
+ * the buttons that end an edit, and Escape to step back.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { html, render } from 'lit';
 import '../src/components/alps-detail-panel';
+import { modalClosed, modalOpened } from '../src/utils/modal-layers';
 import '../../plugins/carddav/frontend/contact-view';
 import { cleanup, mount, record, shadow, shadowAll, waitFor } from './helpers/dom';
 
@@ -95,6 +96,49 @@ describe('alps-detail-panel', () => {
 
     buttons.remove();
     await waitFor(() => footer.hidden === true, 'the footer gone');
+  });
+
+  it('sends panel-escape for Escape pressed anywhere, unless something else takes the key', async () => {
+    const el = await panel();
+    const escapes = record(el, 'panel-escape');
+    const press = (target: EventTarget = document.body, init: KeyboardEventInit = {}) => {
+      const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true, ...init });
+      target.dispatchEvent(key);
+      return key;
+    };
+    // From the list beside the panel as well as from inside it.
+    expect(press().defaultPrevented).toBe(true);
+    expect(press(el.querySelector('#first')!).defaultPrevented).toBe(true);
+    expect(escapes).toHaveLength(2);
+
+    press(document.body, { key: 'Enter' });
+    press(document.body, { isComposing: true });
+    // A field that answered the key itself, as a list of suggestions does.
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.addEventListener('keydown', key => key.preventDefault());
+    press(field);
+    // A menu or a dialog open anywhere: the press closes that.
+    const menu = document.createElement('div');
+    document.body.append(menu);
+    modalOpened(menu);
+    press();
+    modalClosed(menu);
+    // A composer floating over the page.
+    const composer = document.createElement('alps-floating-composer');
+    const draft = composer.appendChild(document.createElement('textarea'));
+    document.body.append(composer);
+    press(draft);
+    // The Settings window over the page.
+    history.replaceState(null, '', '#/settings/general');
+    press();
+    history.replaceState(null, '', '#/');
+    expect(escapes).toHaveLength(2);
+
+    // Gone from the page, it listens no more.
+    el.remove();
+    press();
+    expect(escapes).toHaveLength(2);
   });
 });
 
