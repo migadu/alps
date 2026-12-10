@@ -3,6 +3,9 @@ import { customElement, property, state } from 'lit/decorators.js';
 import './alps-toolbar';
 import './alps-icon-btn';
 import { motionStyles } from '../utils/motion';
+import { isComposingKey } from '../utils/active-element';
+import { topModal } from '../utils/modal-layers';
+import { isSettingsHash } from '../utils/routes';
 
 /**
  * The frame of an item opened beside its list: a contact or a task now, and
@@ -13,7 +16,9 @@ import { motionStyles } from '../utils/motion';
  * phone, where the item takes the whole screen, `back` puts an arrow before
  * the actions, which sends `panel-back`. The item, in the default slot,
  * scrolls below the toolbar. The `footer` slot, for the buttons that end an
- * edit, stays under it, and takes no room while it is empty.
+ * edit, stays under it, and takes no room while it is empty. Escape sends
+ * `panel-escape`, for the page to step back: out of an edit, as its Cancel
+ * does, or else out of the item.
  *
  * The buttons are the page's own, the pen among them: a contact is saved as
  * it is typed, an event only when its editing ends.
@@ -89,6 +94,31 @@ export class AlpsDetailPanel extends LitElement {
 
   private handleBack = () => {
     this.dispatchEvent(new CustomEvent('panel-back'));
+  };
+
+  connectedCallback() {
+    super.connectedCallback();
+    document.addEventListener('keydown', this.onDocumentKeydown);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    document.removeEventListener('keydown', this.onDocumentKeydown);
+  }
+
+  /**
+   * Escape, on the document: the focus is as often in the list beside the
+   * panel as in it. Not a key something else has taken: a menu or a dialog
+   * open anywhere, which one press closes; the Settings window over the
+   * page; a composer floating above it; or a field that answered the key
+   * itself, as a list of suggestions does.
+   */
+  private onDocumentKeydown = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || isComposingKey(e)) return;
+    if (topModal() || isSettingsHash(window.location.hash)) return;
+    if (e.composedPath().some(node => node instanceof HTMLElement && node.localName === 'alps-floating-composer')) return;
+    e.preventDefault();
+    this.dispatchEvent(new CustomEvent('panel-escape'));
   };
 
   render() {
