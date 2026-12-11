@@ -333,8 +333,10 @@ describe('on a phone', () => {
     row(el, 'palette').focus();
     el.category = 'appearance';
     await el.updateComplete;
-    const back = shadow<HTMLButtonElement>(el, '.back-to-sections');
-    expect(deepActiveElement()).toBe(back);
+    // The shared button, focused through to its own button once it is drawn.
+    const back = shadow<HTMLElement & { updateComplete: Promise<unknown> }>(el, '.back-to-sections');
+    await back.updateComplete;
+    expect(deepActiveElement()).toBe(shadow(back, 'button'));
 
     // Back to the list lands on the section just left, not on General.
     back.focus();

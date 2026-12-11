@@ -60,7 +60,7 @@ describe('shortcut help', () => {
     expect(modal.heading).toBe('Keyboard shortcuts');
     expect(el.shadowRoot!.textContent).toContain('Mark as read');
     expect(el.shadowRoot!.textContent).toContain('Archive');
-    shadow<HTMLButtonElement>(el, 'button').click();
+    shadow<HTMLElement>(el, 'alps-button[slot="actions"]').click();
     await app.updateComplete;
     expect(help(app)).toBeNull();
   });
@@ -73,7 +73,7 @@ describe('shortcut help', () => {
     expect(check.checked).toBe(true);
     check.click();
     expect(save).toHaveBeenCalledWith({ keyboardShortcuts: false });
-    shadow<HTMLButtonElement>(el, 'button').click();
+    shadow<HTMLElement>(el, 'alps-button[slot="actions"]').click();
     await app.updateComplete;
     expect(press(document.body).defaultPrevented).toBe(false);
     expect(help(app)).toBeNull();

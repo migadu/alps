@@ -2,7 +2,7 @@ import { LitElement, html, css, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume, provide } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
-import { renderIcon } from '../utils/ui';
+import './alps-button';
 import './alps-icon-btn';
 import { AlpsSidebarContent, sidebarStripContext } from './alps-sidebar-strip';
 import { motionStyles } from '../utils/motion';
@@ -358,26 +358,8 @@ export class AlpsSidebar extends LitElement {
     }
 
     .mobile-return-btn {
-      background: transparent;
-      border: none;
-      color: var(--text-primary);
-      font-weight: 500;
-      font-size: 14px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px;
-      border-radius: 6px;
-      font-family: inherit;
-    }
-    .mobile-return-btn:hover {
-      background: var(--hover-color, #e5e7eb);
-    }
-    .mobile-return-btn svg {
-      width: 18px;
-      height: 18px;
-      fill: currentColor;
+      --btn-padding: 8px;
+      --btn-gap: 6px;
     }
   `];
 
@@ -582,9 +564,7 @@ export class AlpsSidebar extends LitElement {
         </div>
         <div class="sidebar-footer">
           ${this.isMobile && this.showMobileBack ? html`
-            <button class="mobile-return-btn" @click=${() => window.location.hash = ''}>
-              ${renderIcon('arrowLeft')} <span class="return-text">${this.i18nStore?.t('messageReader.back') || 'Back'}</span>
-            </button>
+            <alps-button class="mobile-return-btn" variant="text" icon="arrowLeft" @click=${() => window.location.hash = ''}>${this.i18nStore?.t('messageReader.back') || 'Back'}</alps-button>
           ` : (!this.isMobile ? html`
             <alps-icon-btn 
               class="collapse-btn"

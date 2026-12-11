@@ -30,10 +30,18 @@ export class AlpsButton extends LitElement {
   @property({ type: String }) haspopup = '';
   /** A caret after the text, the mark of a button that opens a popup. */
   @property({ type: Boolean, reflect: true }) caret = false;
+  /** A toggle's state, as aria-pressed; left unset, it is no toggle. */
+  @property({ attribute: false }) pressed?: boolean;
+  /** The id of the form a submit button sends, where it is not inside it:
+   * a dialog's action, beside the form it submits. */
+  @property({ type: String }) form = '';
 
-  /** Focuses the button inside, which is what takes the keys. */
+  /** Focuses the button inside, which is what takes the keys: once it is
+   * drawn, where the page asks in the update that adds the button. */
   override focus(options?: FocusOptions): void {
-    this.renderRoot.querySelector('button')?.focus(options);
+    const button = this.renderRoot?.querySelector('button');
+    if (button) button.focus(options);
+    else void this.updateComplete.then(() => this.renderRoot.querySelector('button')?.focus(options));
   }
 
   constructor() {
@@ -50,7 +58,9 @@ export class AlpsButton extends LitElement {
     }
 
     if (this.type === 'submit') {
-      const form = this.closest('form');
+      const form = this.form
+        ? (this.getRootNode() as Document | ShadowRoot).getElementById(this.form) as HTMLFormElement | null
+        : this.closest('form');
       if (form) {
         e.preventDefault();
         form.requestSubmit();
@@ -220,6 +230,13 @@ export class AlpsButton extends LitElement {
       min-inline-size: 0;
     }
 
+    /* A toggle switched on: in the accent, as a selected choice is, over
+       whichever variant it has. */
+    :host([variant]) button[aria-pressed="true"] {
+      color: var(--accent-color, #005a9e);
+      border-color: currentColor;
+    }
+
     .caret {
       display: flex;
       flex: none;
@@ -243,6 +260,7 @@ export class AlpsButton extends LitElement {
         aria-label=${this.label || nothing}
         aria-expanded=${this.expanded === undefined ? nothing : String(this.expanded)}
         aria-haspopup=${this.haspopup || nothing}
+        aria-pressed=${this.pressed === undefined ? nothing : String(this.pressed)}
         part="button"
       >
         ${this.spinning || this.busy ? html`

@@ -5,7 +5,7 @@ import { settingsContext, SettingsStore } from '../store/settings-store';
 import type { SettingsState } from '../store/settings-store';
 import { themeFamily } from '../store/themes';
 import { i18nContext, I18nStore, intlTag } from '../store/i18n-store';
-import { renderIcon } from '../utils/ui';
+import './alps-button';
 import { deepActiveElement, isComposingKey } from '../utils/active-element';
 import './alps-category-item';
 import './alps-icon-btn';
@@ -176,28 +176,12 @@ export class SettingsWindow extends LitElement {
       color: var(--text-primary);
     }
 
+    /* The shared button, its arrow on the edge of the section's text. */
     .back-to-sections {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
       margin: 0 0 12px;
-      padding-block: 4px;
-      padding-inline: 4px 8px;
-      border: none;
-      border-radius: 6px;
-      background: none;
-      color: var(--text-primary);
-      font: inherit;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .back-to-sections:hover {
-      background: var(--hover-color);
-    }
-    .back-to-sections svg {
-      width: 18px;
-      height: 18px;
-      fill: currentColor;
+      margin-inline-start: -4px;
+      --btn-padding: 4px 8px 4px 4px;
+      --btn-gap: 6px;
     }
 
     /* A phone shows the whole screen, one column at a time: the list, or one
@@ -575,9 +559,7 @@ export class SettingsWindow extends LitElement {
             <main class="main-view">
               <div class="settings-content-wrapper">
                 ${this.isMobile ? html`
-                  <button class="back-to-sections" @click=${() => this.selectCategory('')}>
-                    ${renderIcon('arrowLeft')} ${title}
-                  </button>` : ''}
+                  <alps-button class="back-to-sections" variant="text" icon="arrowLeft" @click=${() => this.selectCategory('')}>${title}</alps-button>` : ''}
                 <h1 class="category-title">${this.getCategoryLabel(category)}</h1>
                 ${this.renderContent(category)}
               </div>

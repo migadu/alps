@@ -113,7 +113,7 @@ const moving = Object.entries(SOURCES).filter(([, src]) => {
 
 describe('the components', () => {
   it('found the moving ones, so an empty list cannot pass', () => {
-    expect(MOVING_SHEETS).toEqual(expect.arrayContaining(['modalButtonStyles', 'popupStyles', 'sidebarLayoutStyles']));
+    expect(MOVING_SHEETS).toEqual(expect.arrayContaining(['popupStyles', 'sidebarLayoutStyles']));
     expect(moving.length).toBeGreaterThan(40);
   });
 

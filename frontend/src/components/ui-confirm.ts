@@ -2,7 +2,6 @@ import { LitElement, html } from 'lit';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { customElement, property } from 'lit/decorators.js';
-import { modalButtonStyles } from './ui-modal';
 import './ui-modal';
 import './alps-button';
 import { motionStyles } from '../utils/motion';
@@ -23,7 +22,7 @@ export class UIConfirm extends LitElement {
   @property({ type: Boolean }) isDanger: boolean = false;
   @property({ type: Boolean }) dismissible: boolean = false;
 
-  static styles = [motionStyles, modalButtonStyles];
+  static styles = [motionStyles];
 
   private _handleCancel(e: Event) {
     e.stopPropagation();

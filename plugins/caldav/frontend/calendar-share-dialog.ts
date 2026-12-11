@@ -3,8 +3,9 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { modalButtonStyles } from '../../../frontend/src/components/ui-modal';
 import '../../../frontend/src/components/ui-confirm';
+import '../../../frontend/src/components/alps-button';
+import '../../../frontend/src/components/alps-icon-btn';
 import { HttpStatusError } from '../../../frontend/src/utils/fetch-utils';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 import { calendarService, type CalendarData, type CalendarShareAccess, type CalendarShareChange, type CalendarSharee } from './calendar-service';
@@ -26,7 +27,7 @@ export class CalendarShareDialog extends LitElement {
     @state() private confirmed = false;
     @state() private revoking?: CalendarSharee;
 
-    static styles = [motionStyles, modalButtonStyles, css`
+    static styles = [motionStyles, css`
         form {
             display: grid;
             gap: 8px;
@@ -42,7 +43,7 @@ export class CalendarShareDialog extends LitElement {
             border-radius: 6px;
         }
 
-        form button {
+        form .grant {
             justify-self: start;
         }
 
@@ -157,7 +158,7 @@ export class CalendarShareDialog extends LitElement {
                     <input type="email" name="email" id="calendar-share-email" required ?disabled=${this.busy}>
                     <label for="calendar-share-access">${this.t('folderShare.level')}</label>
                     <select name="access" id="calendar-share-access" ?disabled=${this.busy}>${this.accessOptions()}</select>
-                    <button type="submit" class="btn-confirm" ?disabled=${this.busy}>${this.t('folderShare.grant')}</button>
+                    <alps-button type="submit" class="grant" variant="primary" ?disabled=${this.busy}>${this.t('folderShare.grant')}</alps-button>
                 </form>
                 <div class="access">
                     <h4 id="calendar-share-heading">${this.t('folderShare.currentAccess')}</h4>
@@ -176,9 +177,9 @@ export class CalendarShareDialog extends LitElement {
                                         })}>
                                         ${this.accessOptions(sharee.access)}
                                     </select>
-                                    <button class="btn-cancel" type="button" ?disabled=${this.busy}
-                                        aria-label=${this.t('folderShare.revokeFor', { who: this.nameOf(sharee) })}
-                                        @click=${() => { this.revoking = sharee; }}>${this.t('folderShare.revoke')}</button>
+                                    <alps-icon-btn class="revoke" icon="trash" ?disabled=${this.busy}
+                                        title=${this.t('folderShare.revokeFor', { who: this.nameOf(sharee) })}
+                                        @click=${() => { this.revoking = sharee; }}></alps-icon-btn>
                                 </li>
                             `)}
                         </ul>
@@ -186,8 +187,8 @@ export class CalendarShareDialog extends LitElement {
                 </div>
                 <p class="status" role="status">${this.confirmed ? this.t('calendar.sharing.updated') : nothing}</p>
                 <p class="error" role="alert">${this.errorKey ? this.t(this.errorKey) : nothing}</p>
-                <button class="btn-cancel" type="button" slot="actions" ?disabled=${this.busy}
-                    @click=${this.close}>${this.t('folderShare.done')}</button>
+                <alps-button slot="actions" variant="normal" ?disabled=${this.busy}
+                    @click=${this.close}>${this.t('folderShare.done')}</alps-button>
             </ui-modal>
             ${this.revoking ? html`
                 <ui-confirm

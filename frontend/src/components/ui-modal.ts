@@ -3,45 +3,6 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { motionStyles } from '../utils/motion';
 
-export const modalButtonStyles = css`
-  .btn-cancel {
-    background: transparent;
-    border: none;
-    color: var(--text-muted, #6b7280);
-    font-family: inherit;
-    font-size: 14px;
-    cursor: pointer;
-    font-weight: 500;
-    padding: 8px 16px;
-    transition: color 0.2s;
-  }
-  .btn-cancel:hover { color: var(--text-primary, #111827); }
-  
-  .btn-confirm {
-    background-color: transparent;
-    color: var(--text-primary, #111827);
-    border: 1px solid var(--border-color, #e5e7eb);
-    border-radius: 4px;
-    font-family: inherit;
-    padding: 8px 16px;
-    font-weight: 500;
-    font-size: 14px;
-    cursor: pointer;
-    transition: background-color 0.2s, color 0.2s;
-  }
-  .btn-confirm:hover { 
-    background-color: var(--bg-tertiary, #f3f4f6);
-  }
-  .btn-confirm.danger {
-    color: var(--error, #ef4444);
-    border-color: var(--error, #ef4444);
-  }
-  .btn-confirm.danger:hover {
-    background-color: var(--error, #ef4444);
-    color: #ffffff;
-  }
-`;
-
 @customElement('ui-modal')
 export class UIModal extends LitElement {
   /** The dialog's heading, and its name. Not `title`: that is HTML's global

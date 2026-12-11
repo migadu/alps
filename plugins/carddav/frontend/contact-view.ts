@@ -272,14 +272,12 @@ export class AlpsContactView extends LitElement {
     }
     .add-field-btn {
       align-self: flex-start;
-      background: none;
-      border: none;
-      color: var(--link-color, var(--primary, #2563eb));
-      font-size: 13px;
-      cursor: pointer;
-      padding: 2px 4px;
       margin-top: -8px;
       margin-bottom: 4px;
+      --btn-padding: 2px 6px;
+      --btn-font-size: 13px;
+      --btn-icon-size: 14px;
+      --btn-gap: 4px;
     }
     .add-field-btn:hover {
       text-decoration: underline;
@@ -866,9 +864,7 @@ export class AlpsContactView extends LitElement {
                 ` : ''}
               </div>
             `)}
-            <button type="button" class="add-field-btn" @click=${() => this.addMultiField('emails')}>
-              + ${this.i18nStore?.t('contacts.addEmail') || 'Add Email'}
-            </button>
+            <alps-button class="add-field-btn" variant="text" icon="plusBold" @click=${() => this.addMultiField('emails')}>${this.i18nStore?.t('contacts.addEmail') || 'Add Email'}</alps-button>
 
             ${(this.editForm.phones || []).map((ph: any, index: number) => html`
               <div class="multi-field-row">
@@ -889,9 +885,7 @@ export class AlpsContactView extends LitElement {
                 ` : ''}
               </div>
             `)}
-            <button type="button" class="add-field-btn" @click=${() => this.addMultiField('phones')}>
-              + ${this.i18nStore?.t('contacts.addPhone') || 'Add Phone'}
-            </button>
+            <alps-button class="add-field-btn" variant="text" icon="plusBold" @click=${() => this.addMultiField('phones')}>${this.i18nStore?.t('contacts.addPhone') || 'Add Phone'}</alps-button>
 
             ${this.renderAddress()}
             <alps-input placeholder="${this.i18nStore?.t('contacts.url')}" type="url" .value=${this.editForm.url || ''} @input=${(e: any) => this.handleInput('url', e.target.value)}></alps-input>

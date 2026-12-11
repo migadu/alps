@@ -1,7 +1,8 @@
 /**
  * alps-button as the trigger of an alps-popup: named apart from its text when
  * asked, marked open while its menu is, saying what it opens and showing a
- * caret when asked, and focused through to its button.
+ * caret when asked, a toggle when given a pressed state, submitting the form
+ * it names, and focused through to its button, once drawn.
  */
 import { afterEach, expect, it } from 'vitest';
 import '../src/components/alps-button';
@@ -53,4 +54,45 @@ it('says what it opens, and shows a caret after its text when asked', async () =
   expect(caret.previousElementSibling?.className).toBe('content');
   expect([caret.getAttribute('aria-hidden'), caret.getAttribute('part')]).toEqual(['true', 'caret']);
   expect(caret.querySelector('use')?.getAttribute('href')?.split('#')[1]).toBe('caretDown');
+});
+
+it('is a toggle only when given a pressed state, and says it', async () => {
+  const plain = await mount<El>('alps-button');
+  expect(shadow(plain, 'button').hasAttribute('aria-pressed')).toBe(false);
+  const toggle = await mount<El>('alps-button', { pressed: false });
+  expect(shadow(toggle, 'button').getAttribute('aria-pressed')).toBe('false');
+  toggle.pressed = true;
+  await toggle.updateComplete;
+  expect(shadow(toggle, 'button').getAttribute('aria-pressed')).toBe('true');
+});
+
+it('submits the form it names, from outside it', async () => {
+  const host = document.createElement('div');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = '<form id="import-form"></form><alps-button type="submit" form="import-form">Import</alps-button>';
+  document.body.append(host);
+  try {
+    const form = root.querySelector('form')!;
+    let sent = 0;
+    form.addEventListener('submit', (e) => { e.preventDefault(); sent++; });
+    const button = root.querySelector<El>('alps-button')!;
+    await button.updateComplete;
+    button.click();
+    expect(sent).toBe(1);
+  } finally {
+    host.remove();
+  }
+});
+
+it('takes the focus asked for before it is drawn, once it is', async () => {
+  const el = document.createElement('alps-button') as El;
+  document.body.append(el);
+  try {
+    el.focus();
+    await el.updateComplete;
+    await Promise.resolve();
+    expect(el.shadowRoot!.activeElement).toBe(shadow(el, 'button'));
+  } finally {
+    el.remove();
+  }
 });

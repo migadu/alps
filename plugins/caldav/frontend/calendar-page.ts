@@ -965,19 +965,9 @@ export class CalendarPage extends LitElement {
             color: var(--text-secondary);
         }
 
+        /* A toggle: the shared button, pressed while every date is searched. */
         .search-scope {
-            padding: 6px 10px;
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            background: var(--bg-secondary);
-            color: var(--text-primary);
-            font: inherit;
-            cursor: pointer;
-        }
-
-        .search-scope[aria-pressed="true"] {
-            border-color: currentColor;
-            color: var(--accent-color);
+          --btn-padding: 6px 10px;
         }
 
         .calendar-body {
@@ -3361,10 +3351,8 @@ export class CalendarPage extends LitElement {
                     ${this.searchQuery ? html`
                         <div class="search-dates">
                             <alps-button @click=${this.openSearchDates}>${this.i18nStore?.t('calendar.searchDates')}</alps-button>
-                            <button type="button" class="search-scope" aria-pressed=${this.searchScope === 'all'}
-                                @click=${() => this.navigate(this.viewMode, this.currentDate, this.searchQuery, this.searchScope === 'all' ? undefined : 'all')}>
-                                ${this.i18nStore?.t('calendar.searchAllDates')}
-                            </button>
+                            <alps-button class="search-scope" variant="normal" .pressed=${this.searchScope === 'all'}
+                                @click=${() => this.navigate(this.viewMode, this.currentDate, this.searchQuery, this.searchScope === 'all' ? undefined : 'all')}>${this.i18nStore?.t('calendar.searchAllDates')}</alps-button>
                             ${dateWindow ? html`
                                 <bdi>${new Intl.DateTimeFormat(this.i18nStore?.getIntlLanguage?.(), { dateStyle: 'medium' }).formatRange(dateWindow.start, dateWindow.last)}</bdi>
                             ` : ''}

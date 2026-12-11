@@ -3,7 +3,6 @@ import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { customElement, property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { modalButtonStyles } from './ui-modal';
 import './alps-button';
 import './alps-input';
 import type { AlpsInput } from './alps-input';
@@ -71,7 +70,6 @@ export class UIPrompt extends LitElement {
 
   static styles = [
     motionStyles,
-    modalButtonStyles,
     css`
       .prompt-message {
         margin: 0 0 16px;
