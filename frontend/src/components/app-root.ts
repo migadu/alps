@@ -145,6 +145,20 @@ export class AppRoot extends LitElement {
        else in the app ever requests. Which made the one icon shown BECAUSE the
        network is down the one icon guaranteed not to be in cache: a fresh
        fetch, while offline, that cannot succeed. */
+    .offline {
+      text-align: center;
+      padding: 16px 0;
+    }
+    .offline-title {
+      font-weight: 500;
+      font-size: 16px;
+      margin-bottom: 8px;
+      color: var(--text-primary, #111827);
+    }
+    .offline-detail {
+      color: var(--text-secondary, #4b5563);
+      font-size: 14px;
+    }
     .offline-icon {
       color: var(--text-muted, #9ca3af);
       margin-bottom: 16px;
@@ -1183,12 +1197,12 @@ export class AppRoot extends LitElement {
 
       ${this.isOffline ? html`
         <ui-modal heading=${this.i18nStore.t('offline.title')} .dismissible=${false} width="400px">
-          <div style="text-align: center; padding: 16px 0;">
+          <div class="offline">
             <div class="offline-icon">${renderIcon('wifiSlash')}</div>
-            <div style="font-weight: 500; font-size: 16px; margin-bottom: 8px; color: var(--text-primary, #111827);">
+            <div class="offline-title">
               ${this.i18nStore.t('offline.description')}
             </div>
-            <div style="color: var(--text-secondary, #4b5563); font-size: 14px;">
+            <div class="offline-detail">
               ${this.i18nStore.t('offline.tryingAgain', { count: this.offlineCountdown })}
             </div>
           </div>

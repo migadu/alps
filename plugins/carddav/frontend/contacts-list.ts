@@ -175,6 +175,15 @@ export class AlpsContactsList extends LitElement {
     .list-content:focus {
       outline: none;
     }
+    /* The old rows dim while a new search is answered, and come back. */
+    .list-content {
+      transition: opacity 0.2s ease-in-out;
+    }
+    /* A contact not saved yet cannot be starred. */
+    .star-btn.pending {
+      opacity: 0.5;
+      pointer-events: none;
+    }
     .list-content:focus-within .contact-item.focused {
       outline: 2px solid var(--accent-color);
       outline-offset: -2px;
@@ -373,7 +382,7 @@ export class AlpsContactsList extends LitElement {
         </alps-toolbar>
       ` : ''}
       
-      <div class="list-content" tabindex="0" @keydown=${this.handleKeyDown} @scroll=${this.handleListScroll} style="flex: 1; overflow-y: auto; transition: opacity 0.2s ease-in-out; opacity: ${this.loading && this.contacts.length > 0 ? 0.5 : 1}; pointer-events: ${this.loading ? 'none' : 'auto'};">
+      <div class="list-content ${this.loading && this.contacts.length > 0 ? 'loading-overlay' : ''}" tabindex="0" @keydown=${this.handleKeyDown} @scroll=${this.handleListScroll}>
         ${this.loading && this.contacts.length === 0
         ? html`<alps-loader full-height .text=${this.i18nStore?.t('messageList.loading')}></alps-loader>`
         : html`
@@ -411,7 +420,7 @@ export class AlpsContactsList extends LitElement {
                       <div class="contact-header-row">
                         <div class="contact-header-inner">
                           <div class="contact-sender"><bdi>${c.name || c.email || this.i18nStore?.t('contacts.unnamedContact')}</bdi></div>
-                          <div @click=${(e: Event) => { e.stopPropagation(); this.dispatchEvent(new CustomEvent('toggle-star', { detail: { contact: c } })); }} class="star-btn ${c.categories?.includes('Favorites') ? 'starred' : ''}" style="${c.isTemporary ? 'opacity: 0.5; pointer-events: none;' : ''}">
+                          <div @click=${(e: Event) => { e.stopPropagation(); this.dispatchEvent(new CustomEvent('toggle-star', { detail: { contact: c } })); }} class="star-btn ${c.categories?.includes('Favorites') ? 'starred' : ''} ${c.isTemporary ? 'pending' : ''}">
                             ${renderIcon(c.categories?.includes('Favorites') ? 'starFourFill' : 'starFour')}
                           </div>
                         </div>

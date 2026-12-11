@@ -517,6 +517,11 @@ export class CalendarPage extends LitElement {
             background-color: var(--cal-color);
         }
 
+        /* Tasks have no calendar colour of their own. */
+        .calendar-checkbox.tasks {
+            --cal-color: var(--text-secondary, #4b5563);
+        }
+
         .calendar-checkbox svg {
             width: 12px;
             height: 12px;
@@ -3252,7 +3257,7 @@ export class CalendarPage extends LitElement {
                                             aria-checked=${this.showTasks ? 'true' : 'false'}
                                             @keydown=${(e: KeyboardEvent) => this.handleCheckboxKeyDown(e, () => this.toggleTasks())}
                                         >
-                                            <div class="calendar-checkbox ${this.showTasks ? 'checked' : ''}" style="--cal-color: var(--text-secondary, #4b5563)">
+                                            <div class="calendar-checkbox tasks ${this.showTasks ? 'checked' : ''}">
                                                 ${this.showTasks ? renderIcon('check') : ''}
                                             </div>
                                             <span>${this.i18nStore?.t('tasks.title')}</span>

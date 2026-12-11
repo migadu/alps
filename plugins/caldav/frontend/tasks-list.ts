@@ -8,6 +8,7 @@ import { renderIcon } from '../../../frontend/src/utils/ui';
 import { isolatedCaption } from '../../../frontend/src/utils/bidi';
 import '../../../frontend/src/components/alps-loader';
 import '../../../frontend/src/components/alps-round-checkbox';
+import '../../../frontend/src/components/alps-color-dot';
 import { compareClosed, compareTasks, formatDue, groupOf, priorityBand, TASK_GROUP_ORDER } from './tasks-service';
 import type { TaskData, TaskGroup } from './tasks-service';
 
@@ -143,14 +144,9 @@ export class TasksList extends LitElement {
             font-size: 12px;
             color: var(--text-secondary, #4b5563);
         }
-        /* Which list a task is in: its colour is the only mark of it in the
-           row. Drawn by its background alone, which forced colors repaint as
-           the page: kept. */
+        /* Which list a task is in: its colour is the only mark of it in the row. */
         .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            forced-color-adjust: none;
+            --color-dot-size: 8px;
         }
         .due.overdue {
             color: var(--error, #ef4444);
@@ -289,7 +285,7 @@ export class TasksList extends LitElement {
                 <div class="body">
                     <div class="title"><bdi>${task.title || t('tasks.untitled')}</bdi></div>
                     <div class="meta">
-                        ${task.color ? html`<span class="dot" style="background: ${task.color}"></span>` : ''}
+                        ${task.color ? html`<alps-color-dot class="dot" color=${task.color}></alps-color-dot>` : ''}
                         ${cancelled ? html`<span class="chip">${t('tasks.statuses.cancelled')}</span>` : ''}
                         ${task.due
                             ? html`<span class="due ${group === 'overdue' ? 'overdue' : ''}">${formatDue(

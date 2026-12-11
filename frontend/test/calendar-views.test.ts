@@ -183,7 +183,7 @@ describe('mini month', () => {
     });
     const days = shadowAll(el, '.mini-day');
     expect(days).toHaveLength(42);
-    const current = days.filter((d) => !(d.getAttribute('style') || '').includes('opacity'));
+    const current = days.filter((d) => !d.classList.contains('other-month'));
     expect(current.map(dayNumber)).toEqual(Array.from({ length: 30 }, (_, i) => String(i + 1)));
     expect(current.filter((d) => d.classList.contains('has-event')).map(dayNumber)).toEqual(['18']);
     expect(current.filter((d) => d.classList.contains('weekend')).map(dayNumber).slice(0, 2)).toEqual(['1', '7']);
@@ -208,10 +208,10 @@ describe('mini month', () => {
 
 describe('time grid', () => {
   const grid = (days: Date[], events: EventData[]) => mount('calendar-time-grid', { days, events, i18nStore: i18n });
-  const placement = (popup: Element) => {
-    const style = popup.getAttribute('style') || '';
-    return { top: parseFloat(/top:\s*([\d.]+)px/.exec(style)![1]), height: parseFloat(/height:\s*([\d.]+)px/.exec(style)![1]) };
-  };
+  const placement = (popup: HTMLElement) => ({
+    top: parseFloat(popup.style.getPropertyValue('--event-top')),
+    height: parseFloat(popup.style.getPropertyValue('--event-height')),
+  });
 
   it('sizes a timed event by the wall clock on a spring-forward day', async () => {
     // 01:00 to 04:00 on 10 March 2024 in New York is two real hours and three on the clock.
@@ -223,7 +223,7 @@ describe('time grid', () => {
   it('clips an event that crosses midnight to each day it is on', async () => {
     inZone('Europe/Belgrade');
     const el = await grid([new Date(2024, 8, 10), new Date(2024, 8, 11)], [event({ start: '2024-09-10T23:00:00', end: '2024-09-11T01:00:00' })]);
-    const [first, second] = shadowAll(el, '.time-column').map((col) => placement(col.querySelector('.time-event-place')!));
+    const [first, second] = shadowAll(el, '.time-column').map((col) => placement(col.querySelector<HTMLElement>('.time-event-place')!));
     expect(first).toEqual({ top: 23 * 48, height: 48 });
     expect(second).toEqual({ top: 0, height: 48 });
   });

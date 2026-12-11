@@ -14,6 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nStore } from '../src/store/i18n-store';
 import '../../plugins/caldav/frontend/calendar-time-grid';
+import { paintOf } from './helpers/styles';
 
 const AUGUST_20 = new Date(2026, 7, 20);
 const AUGUST_21 = new Date(2026, 7, 21);
@@ -57,7 +58,7 @@ describe('the now-line', () => {
     const [line, ...extra] = lines(el);
     expect(extra).toHaveLength(0);
     expect(columnOf(line, el)).toBe(0);
-    expect(line.style.top).toBe(`${9.5 * 48}px`);
+    expect(paintOf(line, 'top')).toBe(`${9.5 * 48}px`);
   });
 
   it('is not drawn when today is not among the days', async () => {
@@ -74,7 +75,7 @@ describe('the now-line', () => {
     vi.advanceTimersByTime(30 * 60_000);
     await el.updateComplete;
 
-    expect(lines(el)[0].style.top).toBe(`${10 * 48}px`);
+    expect(paintOf(lines(el)[0], 'top')).toBe(`${10 * 48}px`);
   });
 
   it('crosses into the next column at midnight, and the header follows', async () => {

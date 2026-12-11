@@ -22,6 +22,7 @@ import './alps-button';
 import './alps-avatar';
 import './alps-sender-auth-badge';
 import './alps-tag';
+import './alps-color-dot';
 import './alps-banner';
 import { MessageCache, type CachedMessage } from '../utils/message-cache';
 import { sanitizeMessageHTML } from '../utils/html-sanitizer';
@@ -713,16 +714,11 @@ export class MessageReader extends LitElement {
       color: var(--text-secondary, #9ca3af);
     }
 
-    /* A tag's colour, as its pill in the list wears it. Drawn by its
-       background alone, which forced colors repaint as the page: kept. */
+    /* A tag's colour, as its pill in the list wears it. */
     .tag-dot {
-      display: inline-block;
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
+      --color-dot-size: 12px;
       margin-inline-end: 12px;
       opacity: 0.9;
-      forced-color-adjust: none;
     }
 
     .toolbar {
@@ -916,6 +912,10 @@ export class MessageReader extends LitElement {
       color: var(--text-muted);
     }
 
+    .empty-reader-state.bulk {
+      gap: 16px;
+    }
+
     /* Decoration, drawn as alps-icon-btn draws its icon, without the button. */
     .selection-icon {
       display: flex;
@@ -1072,8 +1072,8 @@ export class MessageReader extends LitElement {
 
       .mobile-date-container {
         display: flex;
-        flex-direction: column;
-        margin-top: 4px;
+        align-items: baseline;
+        gap: 8px;
       }
 
       .mobile-date {
@@ -1081,6 +1081,7 @@ export class MessageReader extends LitElement {
         font-weight: normal;
         font-size: 13px;
         line-height: 1.2;
+        color: var(--text-primary);
       }
 
       .mobile-size {
@@ -2887,7 +2888,7 @@ export class MessageReader extends LitElement {
 
       return html`
               <button class="dropdown-item ${isActive ? 'active' : ''}" @click=${() => this._handleTag(tag)}>
-                <span class="tag-dot" style="background: ${getTagColor(tag)}"></span>
+                <alps-color-dot class="tag-dot" color=${getTagColor(tag)}></alps-color-dot>
                 <span class="item-text">${getTagName(tag, this.i18nStore)}</span>
               </button>
             `;
@@ -2896,7 +2897,7 @@ export class MessageReader extends LitElement {
             <div class="dropdown-divider"></div>
             ${otherTags.map(tag => html`
               <button class="dropdown-item active" title=${this.i18nStore?.t('messageReader.removeTag')} @click=${() => this._handleTag(tag)}>
-                <span class="tag-dot" style="background: ${getTagColor(tag)}"></span>
+                <alps-color-dot class="tag-dot" color=${getTagColor(tag)}></alps-color-dot>
                 <span class="item-text">${getTagName(tag, this.i18nStore)}</span>
                 ${renderIcon('x')}
               </button>
@@ -3006,7 +3007,7 @@ export class MessageReader extends LitElement {
       
       ${isBulk ? html`
         <div class="reader-body">
-          <div class="empty-reader-state" style="flex-direction: column; gap: 16px;">
+          <div class="empty-reader-state bulk">
             ${this.bulkProcessing ? html`
               <div class="bulk-spinner-container">
                 <alps-loader></alps-loader>
@@ -3104,8 +3105,8 @@ export class MessageReader extends LitElement {
               
               <div class="reader-recipients mobile-only">
                 <span class="reader-recipients-label">${this.i18nStore?.t('messageReader.date') || 'Date:'}</span>
-                <div class="reader-recipients-list mobile-date-container" style="flex-direction: row; align-items: baseline; gap: 8px; margin-top: 0;">
-                  <span class="reader-date mobile-date" style="color: var(--text-primary);"><bdi>${dateStr}</bdi></span>
+                <div class="reader-recipients-list mobile-date-container">
+                  <span class="reader-date mobile-date"><bdi>${dateStr}</bdi></span>
                   ${msg.RFC822Size ? html`<span class="reader-size mobile-size">(<bdi>${formatSize(msg.RFC822Size, this.i18nStore)}</bdi>)</span>` : ''}
                 </div>
               </div>

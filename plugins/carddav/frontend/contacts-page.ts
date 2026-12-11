@@ -141,12 +141,18 @@ export class ContactsPage extends LitElement {
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    /* --list-width is what the resizer was dragged to. */
     .contact-list-pane {
+      width: var(--list-width);
+      flex-shrink: 0;
       background: var(--bg-primary, #ffffff);
       display: flex;
       flex-direction: column;
       position: relative;
       border-inline-end: 1px solid var(--border-color, #e5e7eb);
+    }
+    .app-container.mobile-view .contact-list-pane {
+      width: 100%;
     }
     .resizer {
       background: transparent;
@@ -1989,7 +1995,7 @@ export class ContactsPage extends LitElement {
           ></alps-icon-btn>
         </alps-sidebar>
         <div class="main-view">
-          <div class="contact-list-pane" style="width: ${this.isMobile ? '100%' : this.listWidth + 'px'}; display: flex; flex-direction: column; flex-shrink: 0;">
+          <div class="contact-list-pane" style="--list-width: ${this.listWidth}px">
             ${this.listError ? html`<alps-banner variant=${this.listError === 'contacts.notConfigured' ? 'info' : 'error'} role="status">${this.i18nStore?.t(this.listError)}</alps-banner>` : ''}
             <alps-contacts-list
               .contacts=${this.contacts}
@@ -2017,7 +2023,7 @@ export class ContactsPage extends LitElement {
             ></alps-contacts-list>
           </div>
           ${!this.isMobile ? html`<div class="resizer ${this.isPaneDragging ? 'dragging' : ''}" @mousedown=${this.startResize}></div>` : ''}
-          <div class="contact-reader-pane" style="padding: 0; flex: 1;">
+          <div class="contact-reader-pane">
             <alps-contact-view
               .contact=${this.selectedContact}
               .selectedCount=${this.selectedContacts.size}

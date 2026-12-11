@@ -10,6 +10,7 @@ import '../../plugins/caldav/frontend/calendar-list-view';
 import { calendarService, taskChips } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService, type TaskData } from '../../plugins/caldav/frontend/tasks-service';
 import { cleanup, mount, record, shadow, shadowAll } from './helpers/dom';
+import { paintOf } from './helpers/styles';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -233,7 +234,9 @@ describe('a task chip', () => {
             expect(chips).toHaveLength(2);
             expect(tasks).toHaveLength(1);
             expect(tasks[0].querySelector('svg')).not.toBeNull();
-            expect(tasks[0].getAttribute('style')).toBe('border-color: #16a34a');
+            // Outlined in its list's colour, on the page's background.
+            expect(paintOf(tasks[0], 'border')).toBe('1px solid #16a34a');
+            expect(paintOf(tasks[0], 'background-color')).toBe('#ffffff');
         }
     });
 });

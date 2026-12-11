@@ -130,7 +130,21 @@ export class AlpsToast extends LitElement {
       flex-shrink: 0;
     }
 
-    /* Action button is now an alps-button and styled via custom properties inline */
+    /* The buttons in the toast's own colours, on its dark background. */
+    .toast-container > alps-button {
+      --text-primary: var(--toast-fg, #fff);
+      --border-color: currentColor;
+      --bg-tertiary: rgba(255, 255, 255, 0.15);
+      --btn-padding: 4px 10px;
+      --btn-font-size: 12px;
+    }
+
+    .dismiss-btn {
+      --btn-color: var(--toast-fg, rgba(255, 255, 255, 0.7));
+      --btn-hover-bg: rgba(255, 255, 255, 0.15);
+      --text-primary: var(--toast-fg, #fff);
+      --btn-icon-size: 16px;
+    }
   `];
 
   render() {
@@ -141,7 +155,6 @@ export class AlpsToast extends LitElement {
           <alps-button 
             variant="normal" 
             @click=${this.handleAction}
-            style="--text-primary: var(--toast-fg, #fff); --border-color: currentColor; --bg-tertiary: rgba(255, 255, 255, 0.15); --btn-padding: 4px 10px; --btn-font-size: 12px;"
           >
             ${this.actionLabel}
           </alps-button>
@@ -153,7 +166,6 @@ export class AlpsToast extends LitElement {
           icon="x" 
           title="${this.i18nStore?.t('toast.dismiss')}" 
           @click=${this.dismiss}
-          style="--btn-color: var(--toast-fg, rgba(255, 255, 255, 0.7)); --btn-hover-bg: rgba(255, 255, 255, 0.15); --text-primary: var(--toast-fg, #fff); --btn-icon-size: 16px;"
         ></alps-icon-btn>
       </div>
     `;

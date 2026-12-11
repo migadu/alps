@@ -140,6 +140,7 @@ export class AlpsStorageUsage extends LitElement {
     }
 
     .fill {
+      width: var(--share, 0%);
       height: 100%;
       background: var(--accent-color, #2563eb);
       transition: width 0.3s;
@@ -267,7 +268,7 @@ export class AlpsStorageUsage extends LitElement {
           <span class="percent"><bdi>${this.i18nStore?.t('storage.percent', { percent }) ?? `${percent}%`}</bdi></span>
         </div>
         <div class="track" aria-hidden="true">
-          <div class="fill ${this.severity}" style="width: ${share * 100}%"></div>
+          <div class="fill ${this.severity}" style="--share: ${share * 100}%"></div>
         </div>
       </div>
     `;

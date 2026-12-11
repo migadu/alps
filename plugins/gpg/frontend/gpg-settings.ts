@@ -58,6 +58,16 @@ export class AlpsGpgSettings extends LitElement {
         alps-textarea {
             --textarea-min-height: 150px;
         }
+        /* The import form's note and key boxes, spaced inside their group. */
+        .import-part {
+            margin-bottom: 24px;
+        }
+        .import-error {
+            padding: 16px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 13px;
+        }
         .actions {
             display: flex;
             gap: 12px;
@@ -343,14 +353,14 @@ export class AlpsGpgSettings extends LitElement {
                 </alps-setting-group>
             ` : this.viewState === 'import' ? html`
                 <alps-setting-group label="${this.i18nStore?.t('gpg.importExistingKeys')}">
-                    <alps-setting-group description="${this.i18nStore?.t('gpg.importUnencryptedDesc')}" style="margin-bottom: 24px;"></alps-setting-group>
+                    <alps-setting-group class="import-part" description="${this.i18nStore?.t('gpg.importUnencryptedDesc')}"></alps-setting-group>
                     
-                    <alps-setting-group label="${this.i18nStore?.t('gpg.publicKeyBlock')}" style="margin-bottom: 24px;">
+                    <alps-setting-group class="import-part" label="${this.i18nStore?.t('gpg.publicKeyBlock')}">
                         <alps-textarea code input-dir="ltr" label=${this.i18nStore?.t('gpg.publicKeyBlock') ?? ''} .value=${this.pubKeyInput}
                             @input=${(e: Event) => this.pubKeyInput = (e.target as HTMLTextAreaElement).value}></alps-textarea>
                     </alps-setting-group>
 
-                    <alps-setting-group label="${this.i18nStore?.t('gpg.privateKeyBlock')}" style="margin-bottom: 24px;">
+                    <alps-setting-group class="import-part" label="${this.i18nStore?.t('gpg.privateKeyBlock')}">
                         <alps-textarea code input-dir="ltr" label=${this.i18nStore?.t('gpg.privateKeyBlock') ?? ''} .value=${this.privKeyInput}
                             @input=${(e: Event) => this.privKeyInput = (e.target as HTMLTextAreaElement).value}></alps-textarea>
                     </alps-setting-group>
@@ -394,7 +404,7 @@ export class AlpsGpgSettings extends LitElement {
             `) : ''}
             ${this.importError ? html`
                 <ui-modal heading="${this.i18nStore?.t('gpg.importFailedTitle')}" @cancel=${this.clearError}>
-                    <div style="padding: 16px; white-space: pre-wrap; font-family: monospace; font-size: 13px;">${this.importError}</div>
+                    <div class="import-error">${this.importError}</div>
                     <alps-button slot="actions" @click=${this.clearError}>${this.i18nStore?.t('attachment.close')}</alps-button>
                 </ui-modal>
             ` : ''}

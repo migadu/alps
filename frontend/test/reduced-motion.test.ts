@@ -83,9 +83,11 @@ describe('the document', () => {
   });
 
   it('keeps the account-switch spinner, drawn in the document, turning', () => {
-    // An inline animation loses to the !important reset unless it is exempt.
+    // Its animation is in the style element it takes into the document, where
+    // it loses to the !important reset unless it is exempt.
     const overlay = SOURCES['src/components/user-profile-menu.ts'];
-    expect(overlay).toMatch(/class="spinner" style="[^"]*animation:[^"]*infinite/);
+    expect(overlay).toMatch(/\.switch-overlay \.spinner \{[^}]*animation:[^}]*infinite/);
+    expect(overlay).toMatch(/<div class="spinner">/);
     expect(INDEX_CSS).toMatch(/\.spinner,[\s\S]{0,200}animation-iteration-count:\s*infinite/);
   });
 });
@@ -152,9 +154,10 @@ describe('a spinner', () => {
   });
 
   it('found them all', () => {
-    // Nine in stylesheets, and one inline on the account-switch overlay.
-    expect(spinners.filter((s) => !s.tag).length).toBeGreaterThanOrEqual(9);
-    expect(spinners.filter((s) => s.tag).length).toBeGreaterThanOrEqual(1);
+    // Ten, the account-switch overlay's among them, in the style element it
+    // takes into the document.
+    expect(spinners.length).toBeGreaterThanOrEqual(10);
+    expect(spinners.map((s) => s.path)).toContain('src/components/user-profile-menu.ts');
   });
 
   it('keeps turning, because a stopped one reads as a hung page', () => {

@@ -127,6 +127,10 @@ export class RawEditor extends LitElement {
 			gap: 12px;
 			align-items: center;
 		}
+		/* Validate at the start, Save at the end. */
+		.actions .spacer {
+			flex: 1;
+		}
 	`;
 
 	willUpdate(changedProperties: Map<string, any>) {
@@ -236,7 +240,7 @@ export class RawEditor extends LitElement {
 					<alps-button variant="text" ?spinning=${this.isValidating} ?disabled=${this.isSaving} @click=${this.validate}>
 						${this.i18nStore.t('managesieve.raw.validate')}
 					</alps-button>
-					<div style="flex: 1;"></div>
+					<div class="spacer"></div>
 					<alps-button variant="primary" ?spinning=${this.isSaving} ?disabled=${this.isValidating || !this.isDirty} @click=${this.save}>
 						${this.i18nStore.t('managesieve.raw.save')}
 					</alps-button>

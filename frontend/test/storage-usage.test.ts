@@ -23,6 +23,7 @@ import { I18nStore } from '../src/store/i18n-store';
 import '../src/components/alps-storage-usage';
 import type { StorageChange } from '../src/components/alps-storage-usage';
 import { cleanup, flush, mount, record, shadow, shadowAll, text, waitFor } from './helpers/dom';
+import { paintOf } from './helpers/styles';
 
 type Section = HTMLElement & { updateComplete: Promise<unknown>; refresh: (force?: boolean) => Promise<void> };
 
@@ -83,7 +84,7 @@ describe('with a storage limit', () => {
     const el = await section();
     expect(text(el, '.percent')).toBe('100%');
     expect(severity(el)).toBe('critical');
-    expect(shadow<HTMLElement>(el, '.fill').style.width).toBe('100%');
+    expect(paintOf(shadow(el, '.fill'), 'width')).toBe('100%');
   });
 
   it('shows what is used of the limit, and the share', async () => {
@@ -100,7 +101,7 @@ describe('with a storage limit', () => {
   it('draws the fill in proportion', async () => {
     limited(25 * MB, 100 * MB);
     const el = await section();
-    expect(shadow(el, '.fill').style.width).toBe('25%');
+    expect(paintOf(shadow(el, '.fill'), 'width')).toBe('25%');
   });
 
   it('stays neutral below the warning', async () => {
@@ -136,7 +137,7 @@ describe('with a storage limit', () => {
     // fill wider than its track spills out of the menu.
     limited(150, 100);
     const el = await section();
-    expect(shadow(el, '.fill').style.width).toBe('100%');
+    expect(paintOf(shadow(el, '.fill'), 'width')).toBe('100%');
     expect(text(el, '.percent')).toBe('100%');
     expect(severity(el)).toBe('critical');
   });

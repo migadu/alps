@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, click, flush, mount, record, shadow, shadowAll, text, waitFor } from './helpers/dom';
 import '../src/components/alps-attachment-preview';
+import { paintOf } from './helpers/styles';
 
 /**
  * Nothing in this file may reach the real network.
@@ -114,11 +115,11 @@ describe('alps-attachment-preview', () => {
     });
     await click(shadow(el, '.zoom-in'), el);
     await click(shadow(el, '.rotate'), el);
-    expect(shadow<HTMLElement>(el, 'img.preview-image').style.transform).toBe('scale(1.25) rotate(90deg)');
+    expect(paintOf(shadow(el, 'img.preview-image'), 'transform')).toBe('scale(1.25) rotate(90deg)');
 
     await click(shadow(el, 'button.nav-arrow.next'), el);
     await flush();
-    expect(shadow<HTMLElement>(el, 'img.preview-image').style.transform).toBe('scale(1) rotate(0deg)');
+    expect(paintOf(shadow(el, 'img.preview-image'), 'transform')).toBe('scale(1) rotate(0deg)');
   });
 
   it('plays audio and video from the part URL', async () => {

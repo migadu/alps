@@ -13,6 +13,8 @@ export class AlpsTag extends LitElement {
     }
 
     .tag-pill {
+      background-color: var(--tag-color);
+      color: var(--tag-text);
       display: inline-flex;
       align-items: center;
       padding-block: 0;
@@ -41,7 +43,7 @@ export class AlpsTag extends LitElement {
     // The name is written in black or white, whichever reads on the colour;
     // the pill is opaque, as faded it took on the page behind it.
     return html`
-      <div class="tag-pill" style="background-color: ${this.color}; color: ${getTagTextColor(this.color)}" title=${this.name}>
+      <div class="tag-pill" style="--tag-color: ${this.color}; --tag-text: ${getTagTextColor(this.color)}" title=${this.name}>
         ${this.name}
       </div>
     `;

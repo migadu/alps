@@ -9,6 +9,7 @@ import { contactsService } from '../../plugins/carddav/frontend/contacts-service
 import { endBoot } from '../src/utils/boot-splash';
 import { HttpStatusError } from '../src/utils/fetch-utils';
 import { cleanup, flush, mount, shadow, waitFor } from './helpers/dom';
+import { paintOf } from './helpers/styles';
 
 type Page = HTMLElement & Record<string, any>;
 type List = HTMLElement & { updateComplete: Promise<unknown> };
@@ -73,8 +74,8 @@ function holdNextRead() {
 async function useExistingRow(page: Page): Promise<void> {
   const list = shadow<List>(page, 'alps-contacts-list');
   const content = shadow<HTMLElement>(list, '.list-content');
-  expect(content.style.pointerEvents).not.toBe('none');
-  expect(content.style.opacity).toBe('1');
+  expect(paintOf(content, 'pointer-events')).not.toBe('none');
+  expect(paintOf(content, 'opacity') || '1').toBe('1');
   shadow<HTMLElement>(list, '.contact-item').click();
   await waitFor(() => page.selectedContact?.path === ADA.path, 'the existing card to open');
 }
@@ -234,7 +235,7 @@ describe('refreshing a loaded contact list', () => {
     await render(page);
 
     const list = shadow<List>(page, 'alps-contacts-list');
-    expect(shadow<HTMLElement>(list, '.list-content').style.pointerEvents).toBe('none');
+    expect(paintOf(shadow(list, '.list-content'), 'pointer-events')).toBe('none');
     release([ADA]);
     await waitFor(() => !page.loading, 'the search result');
     await render(page);

@@ -86,6 +86,11 @@ export class CalendarMiniMonth extends LitElement {
         .mini-day.weekend {
             opacity: 0.65;
         }
+        /* After the weekend's, which it overrides: a day of another month is
+           the faintest, whichever day of the week it is. */
+        .mini-day.other-month {
+            opacity: 0.3;
+        }
 
         .mini-day:hover {
             background-color: var(--bg-tertiary, #f3f4f6);
@@ -248,8 +253,7 @@ export class CalendarMiniMonth extends LitElement {
                     
                     return html`
                         <div 
-                            class="mini-day ${isToday ? 'today' : ''} ${hasEvent ? 'has-event' : ''} ${isWeekend ? 'weekend' : ''}"
-                            style="${isOtherMonth ? 'opacity: 0.3' : ''}"
+                            class="mini-day ${isToday ? 'today' : ''} ${hasEvent ? 'has-event' : ''} ${isWeekend ? 'weekend' : ''} ${isOtherMonth ? 'other-month' : ''}"
                             role="button"
                             tabindex=${d.getTime() === tabStop ? '0' : '-1'}
                             aria-label=${fullDate.format(d)}

@@ -209,6 +209,15 @@ export class CalendarEventEditor extends LitElement {
                 margin-bottom: 6px;
                 color: var(--text-primary, #111827);
             }
+            .form-group.all-day {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .form-group.all-day label {
+                margin-bottom: 0;
+                cursor: pointer;
+            }
             .form-row {
                 display: flex;
                 gap: 12px;
@@ -1356,11 +1365,11 @@ export class CalendarEventEditor extends LitElement {
                     </div>
                 ` : ''}
 
-                <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
+                <div class="form-group all-day">
                     <input type="checkbox" id="allday-checkbox" .checked=${this.isAllDay}
                         ?disabled=${detailsOnly || this.editingFollowing || (this.editingOccurrence && this.event?.role === 'organizer')}
                         @change=${(e: any) => this.setStart({ isAllDay: e.target.checked })}>
-                    <label for="allday-checkbox" style="margin-bottom: 0; cursor: pointer;">${this.i18nStore?.t('calendar.allDay')}</label>
+                    <label for="allday-checkbox">${this.i18nStore?.t('calendar.allDay')}</label>
                 </div>
 
                 ${!this.editingOccurrence || this.followingRepeatSource ? html`<div class="form-group">

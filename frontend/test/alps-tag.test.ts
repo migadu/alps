@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import '../src/components/alps-tag';
 import { getTagColor } from '../src/utils/flags';
 import { cleanup, mount, shadow, update } from './helpers/dom';
-import { ruleMatches, shadowRulesOf } from './helpers/styles';
+import { paintOf } from './helpers/styles';
 
 afterEach(cleanup);
 
@@ -46,30 +46,17 @@ function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-/** The rules of a tag's shadow root, parsed once: they do not change. */
-const sheets = new WeakMap<HTMLElement, CSSStyleRule[]>();
-function shadowRules(tag: HTMLElement): CSSStyleRule[] {
-  let rules = sheets.get(tag);
-  if (!rules) {
-    rules = shadowRulesOf(tag);
-    sheets.set(tag, rules);
-  }
-  return rules;
-}
-
 /**
- * How the pill is painted: its own style first, then the rules of its shadow
- * root that reach it, read by hand, as jsdom leaves a shadow root's rules out
- * of getComputedStyle.
+ * How the pill is painted, by the rules of its shadow root and the colours the
+ * tag hands them, read by hand, as jsdom leaves a shadow root's rules out of
+ * getComputedStyle.
  */
 function paint(tag: HTMLElement) {
   const pill = shadow(tag, '.tag-pill');
-  const rules = shadowRules(tag).filter((rule) => ruleMatches(pill, rule));
-  const ruled = (property: string) => rules.map((rule) => rule.style.getPropertyValue(property)).filter(Boolean).at(-1) ?? '';
   return {
-    text: pill.style.color || ruled('color'),
-    background: pill.style.backgroundColor,
-    opacity: Number(pill.style.opacity || ruled('opacity') || 1),
+    text: paintOf(pill, 'color'),
+    background: paintOf(pill, 'background-color'),
+    opacity: Number(paintOf(pill, 'opacity') || 1),
   };
 }
 

@@ -180,6 +180,10 @@ export class LoginPage extends LitElement {
       outline: none;
     }
 
+    .submit-btn alps-loader {
+      --loader-size: 16px;
+    }
+
     .submit-btn:focus-visible {
       outline: 2px solid var(--accent-color, #005A9E);
       outline-offset: 2px;
@@ -482,7 +486,7 @@ export class LoginPage extends LitElement {
             type="submit" 
             class="submit-btn"
             ?disabled=${this.isSubmitting || this.isRateLimited}>
-            ${this.isSubmitting ? html`<alps-loader style="--loader-size: 16px;"></alps-loader>` : ''}
+            ${this.isSubmitting ? html`<alps-loader></alps-loader>` : ''}
             <span>${this.isRateLimited ? `${this.i18nStore?.t('login.wait')} ${this.formatRetryTime(this.retryAfter)}` : this.i18nStore?.t('login.signIn')}</span>
           </button>
         </form>

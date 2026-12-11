@@ -111,6 +111,9 @@ under `frontend/src` or `plugins/*/frontend` is finished only when the dist is r
 - Stylesheets use logical properties (`margin-inline-start`, `inset-inline-end`,
   `text-align: start`). `frontend/test/rtl-interface.test.ts` fails on a new physical side. See
   [docs/LOCALIZATION.md](docs/LOCALIZATION.md#right-to-left-layout).
+- A component's look is in its stylesheet. A `style` attribute in a template sets only custom
+  properties, for values the stylesheet cannot know ahead (`style="--event-color: ${e.color}"`),
+  and never with `styleMap`. `frontend/test/inline-styles.test.ts` fails on anything else.
 - A plugin page or settings tab registers with `load: () => import(…)`, not a static import, so
   it stays out of the first download.
 - `alps-input` sends `change` only when a value is committed. A consumer that wants every

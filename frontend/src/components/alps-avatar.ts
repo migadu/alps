@@ -1,6 +1,5 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
 import { consume } from '@lit/context';
 import { settingsContext, SettingsStore } from '../store/settings-store';
 import { getAvatarColor } from '../utils/ui';
@@ -45,6 +44,10 @@ export class AlpsAvatar extends LitElement {
       flex-shrink: 0;
     }
     .avatar {
+      width: var(--avatar-size);
+      height: var(--avatar-size);
+      font-size: var(--avatar-font-size);
+      background-color: var(--avatar-color);
       border-radius: 50%;
       color: white;
       display: flex;
@@ -88,15 +91,9 @@ export class AlpsAvatar extends LitElement {
     const effectiveInitialsSeed = isSelf ? (loginName || loginUser || this.name) : this.name;
 
     const fontSize = Math.round(this.size / 2.3);
-    const styles = {
-      width: `${this.size}px`,
-      height: `${this.size}px`,
-      fontSize: `${fontSize}px`,
-      backgroundColor: getAvatarColor(effectiveAvatarSeed)
-    };
 
     return html`
-      <div class="avatar" style="${styleMap(styles)}">
+      <div class="avatar" style="--avatar-size: ${this.size}px; --avatar-font-size: ${fontSize}px; --avatar-color: ${getAvatarColor(effectiveAvatarSeed)}">
         ${this.src && !this.imageError
           ? html`<img src="${this.src}" alt="${this.name}" @error="${() => this.imageError = true}" />`
           : this.getInitials(effectiveInitialsSeed)

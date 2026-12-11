@@ -40,6 +40,23 @@ const isOutage = (answer: Answer) => answer.status >= 500 || (answer.ok && answe
 @customElement('login-webauthn-page')
 export class LoginWebAuthnPage extends LitElement {
   static styles = css`
+    alps-auth-card {
+      --auth-card-icon-color: var(--accent-color, #2563eb);
+      --auth-card-icon-size: 64px;
+    }
+
+    /* As tall as the sign-in page's button, the page this one follows. */
+    alps-button {
+      height: 36px;
+      margin-top: 8px;
+    }
+    alps-button.first {
+      margin-top: 4px;
+    }
+    alps-button.code-submit {
+      margin-top: 16px;
+    }
+
     .status {
       margin-bottom: 24px;
       padding: 8px 12px;
@@ -412,7 +429,7 @@ export class LoginWebAuthnPage extends LitElement {
       <alps-button
         variant="primary"
         full-width
-        style="height: 36px; margin-top: 16px;"
+        class="code-submit"
         @click=${() => this._submitCode()}
         ?disabled=${this.codeBusy || this.isSuccess}
         ?spinning=${this.codeBusy}
@@ -423,7 +440,6 @@ export class LoginWebAuthnPage extends LitElement {
       <alps-button
         variant="text"
         full-width
-        style="height: 36px; margin-top: 8px;"
         @click=${this._useKey}
         ?disabled=${this.codeBusy || this.isSuccess}
       >
@@ -438,7 +454,6 @@ export class LoginWebAuthnPage extends LitElement {
         icon="fingerprint"
         title="${this.i18nStore?.t('webauthn.title')}"
         subtitle="${this.i18nStore?.t(this.usingCode ? 'webauthn.recovery.instruction' : 'webauthn.instruction')}"
-        style="--auth-card-icon-color: var(--accent-color, #2563eb); --auth-card-icon-size: 64px;"
       >
         ${this.statusMessage ? html`
           <div class="status ${this.statusType}">
@@ -450,7 +465,7 @@ export class LoginWebAuthnPage extends LitElement {
           <alps-button 
             variant="primary"
             full-width
-            style="height: 36px; margin-top: 4px;"
+            class="first"
             @click=${this._handleVerify} 
             ?disabled=${this.isLoading || this.isSuccess || !isWebAuthnSupported()}
             ?spinning=${this.isLoading}
@@ -465,7 +480,6 @@ export class LoginWebAuthnPage extends LitElement {
           <alps-button
             variant="text"
             full-width
-            style="height: 36px; margin-top: 8px;"
             @click=${this._useCode}
             ?disabled=${this.isSuccess}
           >
@@ -477,7 +491,6 @@ export class LoginWebAuthnPage extends LitElement {
         <alps-button 
           variant="text"
           full-width
-          style="height: 36px; margin-top: 8px;"
           @click=${this._backToLogin}
         >
           ← ${this.i18nStore?.t('webauthn.back_to_login')}

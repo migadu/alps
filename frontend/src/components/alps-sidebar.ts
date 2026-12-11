@@ -344,6 +344,11 @@ export class AlpsSidebar extends LitElement {
       gap: 8px;
       background: var(--bg-secondary, #f9fafb);
     }
+    .footer-actions {
+      display: flex;
+      flex: 1;
+      justify-content: flex-start;
+    }
     .footer-divider {
       width: 1px;
       height: 20px;
@@ -574,7 +579,7 @@ export class AlpsSidebar extends LitElement {
             ></alps-icon-btn>
           ` : '')}
           ${(!this.hideFooterDivider && (!this.isMobile || this.showMobileBack)) ? html`<div class="footer-divider"></div>` : ''}
-          <div style="display: flex; flex: 1; justify-content: flex-start;">
+          <div class="footer-actions">
             <slot name="footer-actions"></slot>
           </div>
         </div>

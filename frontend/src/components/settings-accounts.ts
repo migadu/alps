@@ -39,11 +39,41 @@ export class SettingsAccounts extends LitElement {
             margin-bottom: 8px;
         }
 
+        /* A row's name and icon at the start, its date and actions at the end. */
+        .row-main {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .row-names {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .row-sub {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+        .row-end {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .row-meta {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
         .add-form {
             display: flex;
             flex-direction: column;
             gap: 16px;
-            margin-top: 16px;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
         }
 
         .form-row {
@@ -136,16 +166,16 @@ export class SettingsAccounts extends LitElement {
                 accounts.length === 0 ? html`<div class="empty-state">${this.i18nStore?.t('linkedAccounts.noAccounts')}</div>` :
                     accounts.map(account => html`
                         <div class="setting-row">
-                            <div style="display: flex; align-items: center; gap: 8px;">
+                            <div class="row-main">
                                 <alps-avatar .name=${account.display_name || account.username} .size=${24}></alps-avatar>
-                                <div style="display: flex; flex-direction: column; gap: 2px;">
+                                <div class="row-names">
                                     <strong><bdi>${account.display_name || account.username}</bdi></strong>
-                                    ${account.display_name ? html`<div style="font-size: 13px; color: var(--text-secondary);"><bdi dir="ltr">${account.username}</bdi></div>` : ''}
+                                    ${account.display_name ? html`<div class="row-sub"><bdi dir="ltr">${account.username}</bdi></div>` : ''}
                                 </div>
                             </div>
-                            <div style="display: flex; align-items: center; gap: 16px;">
+                            <div class="row-end">
                                 ${account.added_at && new Date(account.added_at).getFullYear() > 1970 ? html`
-                                    <div style="font-size: 13px; color: var(--text-muted);">
+                                    <div class="row-meta">
                                         ${this.i18nStore?.t('webauthn.settings.added')} ${new Date(account.added_at).toLocaleString()}
                                     </div>
                                 ` : ''}
@@ -166,7 +196,7 @@ export class SettingsAccounts extends LitElement {
             <alps-setting-group 
                 label="${this.i18nStore?.t('linkedAccounts.addTitle')}"
                 description="${this.i18nStore?.t('linkedAccounts.description')}">
-                <form class="add-form" style="margin-top: 0;" @submit=${this.handleAdd}>
+                <form class="add-form" @submit=${this.handleAdd}>
                     <div class="form-row">
                         <alps-input 
                             type="email" 
@@ -198,7 +228,7 @@ export class SettingsAccounts extends LitElement {
 
                     ${this.error ? html`<div class="error-message">${this.error}</div>` : ''}
 
-                    <div style="display: flex; gap: 8px; margin-top: 8px;">
+                    <div class="form-actions">
                         <alps-button variant="primary" ?disabled=${this.isSubmitting || !this.newUsername || !this.newPassword} ?spinning=${this.isSubmitting} @click=${this.handleAdd}>
                             ${this.i18nStore?.t('linkedAccounts.linkAccount')}
                         </alps-button>

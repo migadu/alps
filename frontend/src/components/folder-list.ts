@@ -442,6 +442,11 @@ export class FolderList extends LitElement {
        :focus-within, which holds while the focus moves from the name to the
        menu; keyed on the name's :focus-visible alone, the menu was hidden
        again before Tab reached it. */
+    /* Kept in the row, so that every folder name starts at its depth. */
+    .folder-toggle-btn.leaf {
+      visibility: hidden;
+    }
+
     .folder-item:focus-within:not(:has(.folder-name:focus:not(:focus-visible), .folder-toggle-btn:focus)) .folder-actions {
       display: flex;
     }
@@ -1189,10 +1194,9 @@ export class FolderList extends LitElement {
             @drop=${(e: DragEvent) => this.handleDrop(e, node.fullName, node.mb)}
           >
             <alps-icon-btn 
-              class="folder-toggle-btn" 
+              class="folder-toggle-btn ${hasChildren ? '' : 'leaf'}"
               title=${this.i18nStore?.t(isExpanded ? 'general.collapse' : 'general.expand')}
               icon=${isExpanded ? 'caretDown' : 'caretRight'}
-              style="visibility: ${hasChildren ? 'visible' : 'hidden'};"
               @click=${(e: Event) => {
             e.stopPropagation();
             if (hasChildren) this.toggleFolder(e, node.fullName);

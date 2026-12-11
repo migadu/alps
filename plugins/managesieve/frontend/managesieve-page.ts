@@ -49,6 +49,12 @@ export class ManageSievePage extends LitElement {
 	private loadRequest = 0;
 
 	static styles = css`
+		.loading {
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			min-height: 300px;
+		}
 		.container {
 			display: flex;
 			flex-direction: column;
@@ -243,7 +249,7 @@ export class ManageSievePage extends LitElement {
 			<div class="container">
 				<alps-setting-group label="${this.i18nStore.t('managesieve.title')}" description="${this.i18nStore.t('managesieve.description')}">
 					${this.isLoading ? html`
-						<div style="display: flex; justify-content: center; align-items: center; min-height: 300px;">
+						<div class="loading">
 							<alps-loader></alps-loader>
 						</div>
 					` : this.loadFailed ? html`

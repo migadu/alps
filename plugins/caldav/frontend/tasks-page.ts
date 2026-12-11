@@ -1,6 +1,7 @@
 import { CalendarPushController } from './calendar-push';
 import { isCalDAVNotConfigured } from './dav-state';
 import '../../../frontend/src/components/alps-banner';
+import '../../../frontend/src/components/alps-color-dot';
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
@@ -223,16 +224,10 @@ export class TasksPage extends LitElement {
             .task-list-row .delete-list svg {
                 color: var(--error, #ef4444);
             }
-            /* A list's colour, the one its tasks' dots wear. Drawn by its
-               background alone, which forced colors repaint as the page:
-               kept. */
+            /* A list's colour, the one its tasks' dots wear. */
             .list-dot {
-                flex-shrink: 0;
-                width: 10px;
-                height: 10px;
+                --color-dot-size: 10px;
                 margin: 0 4px;
-                border-radius: 50%;
-                forced-color-adjust: none;
             }
             .main-content {
                 flex: 1;
@@ -890,7 +885,7 @@ export class TasksPage extends LitElement {
                                                         aria-current=${list.path === this.selectedCalendar ? 'true' : nothing}
                                                         @click=${() => this.selectCalendar(list.path)}
                                                     >
-                                                        <span class="list-dot" style="background: ${list.color}"></span>
+                                                        <alps-color-dot class="list-dot" color=${list.color}></alps-color-dot>
                                                         <span class="label">
                                                             <bdi>${list.name}</bdi>
                                                             ${list.delegated ? html`<span class="list-delegation">${t('calendar.delegated')}</span>` : nothing}
