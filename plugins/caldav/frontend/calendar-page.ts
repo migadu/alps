@@ -2451,6 +2451,11 @@ export class CalendarPage extends LitElement {
             await calendarService.deleteCalendar(calendar.path);
             this.calendars = this.calendars.filter(c => c.path !== calendar.path);
             this.listedCalendarPaths.delete(calendar.path);
+            // The event or task open beside the calendar went with it. Left
+            // open, the panel read its link again and showed it as gone.
+            const collection = calendar.path.endsWith('/') ? calendar.path : `${calendar.path}/`;
+            const inDeleted = (path?: string) => !!path && path.startsWith(collection);
+            if (inDeleted(this.eventLink?.path) || inDeleted(this.openTask?.path)) this.closePanel();
             if (this.username === username && this.hiddenCalendarPaths.has(calendar.path)
                 && (!this.settingsStore || this.settingsStore.recordRead)) {
                 this.saveHiddenCalendars([...this.hiddenCalendarPaths].filter(path => path !== calendar.path));

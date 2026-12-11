@@ -271,6 +271,47 @@ describe('the calendar page, with an event open beside it', () => {
         expect(shadowAll(el, 'event-panel')).toHaveLength(0);
     });
 
+    it('closes the event of a calendar deleted, and reads nothing for it', async () => {
+        const { el, fetchEvents, linked } = await calendarPage([review]);
+        vi.spyOn(calendarService, 'deleteCalendar').mockResolvedValue({ ok: 'ok' });
+        linked.mockRejectedValue(new HttpStatusError(404, 'gone'));
+        await openChip(el, 'Review');
+
+        // Another calendar deleted: the event stays open.
+        el.handleDeleteCalendar(home);
+        await el._executeDeleteCalendar();
+        await el.updateComplete;
+        expect(shadow<El>(el, 'event-panel').event.uid).toBe('review');
+        expect(window.location.hash).toBe(named(review));
+
+        // Its own: the panel goes, and the address lets go of the event.
+        vi.mocked(calendarService.fetchCalendars).mockResolvedValue({ calendars: [home] });
+        fetchEvents.mockResolvedValue({ events: [] });
+        el.handleDeleteCalendar(work);
+        await el._executeDeleteCalendar();
+        await el.updateComplete;
+        expect(shadowAll(el, 'event-panel')).toHaveLength(0);
+        expect(window.location.hash).toBe('#/calendar/month/2026-09');
+        expect(linked).not.toHaveBeenCalled();
+    });
+
+    it('closes the task of a calendar deleted', async () => {
+        const { el } = await calendarPage([review], [rent]);
+        vi.spyOn(calendarService, 'deleteCalendar').mockResolvedValue({ ok: 'ok' });
+        const month = shadow<El>(el, 'calendar-month-view');
+        await month.updateComplete;
+        shadowAll(month, '.event-chip.task')[0].click();
+        await waitFor(() => !!el.shadowRoot?.querySelector('task-panel'), 'the task open');
+
+        vi.mocked(calendarService.fetchCalendars).mockResolvedValue({ calendars: [home] });
+        vi.mocked(tasksService.fetchTasks).mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+        el.handleDeleteCalendar(work);
+        await el._executeDeleteCalendar();
+        await el.updateComplete;
+        expect(shadowAll(el, 'task-panel')).toHaveLength(0);
+        expect(window.location.hash).toBe('#/calendar/month/2026-09');
+    });
+
     /** The editor in the panel, once it is drawn. */
     async function editorIn(el: El): Promise<El> {
         await waitFor(() => !!el.shadowRoot?.querySelector('calendar-event-editor'), 'the editor');
