@@ -93,7 +93,7 @@ export class CalendarMiniMonth extends LitElement {
         }
 
         .mini-day:hover {
-            background-color: var(--bg-tertiary, #f3f4f6);
+            background-color: var(--hover-color, rgba(0, 0, 0, 0.05));
         }
 
         .mini-day.today {

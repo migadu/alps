@@ -451,8 +451,9 @@ export class CalendarPage extends LitElement {
             transition: background 0.15s;
         }
 
+        /* As a folder in the mail sidebar is, on any ground. */
         .calendar-item:hover {
-            background-color: var(--bg-tertiary, #f3f4f6);
+            background-color: var(--hover-color, rgba(0, 0, 0, 0.05));
         }
 
         .calendar-order-status {

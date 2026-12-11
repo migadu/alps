@@ -182,11 +182,13 @@ export class TasksPage extends LitElement {
                 cursor: pointer;
                 user-select: none;
             }
+            /* Marked as a folder in the mail sidebar is, on any ground. */
             .nav-item:hover {
-                background: var(--bg-tertiary, #f3f4f6);
+                background: var(--hover-color, rgba(0, 0, 0, 0.05));
             }
             .nav-item.active {
-                background: var(--bg-tertiary, #f3f4f6);
+                background: var(--bg-selected, #eff6ff);
+                color: var(--accent-hover, #1d4ed8);
                 font-weight: 600;
             }
             .nav-item svg {
@@ -220,7 +222,7 @@ export class TasksPage extends LitElement {
                 margin-block-end: 2px;
             }
             .task-list-row:has(.active) {
-                background: var(--bg-tertiary, #f3f4f6);
+                background: var(--bg-selected, #eff6ff);
             }
             .task-list-row .task-list {
                 flex: 1;
