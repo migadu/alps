@@ -3301,7 +3301,7 @@ export class CalendarPage extends LitElement {
                                         <alps-input inputId="calendar-jump-date" name="date" type="date"
                                             label=${this.i18nStore?.t('calendar.date')} required
                                             .value=${localDateKey(this.currentDate)}></alps-input>
-                                        <alps-button type="submit" variant="primary">${this.i18nStore?.t('calendar.jumpToDate')}</alps-button>
+                                        <alps-button type="submit" variant="primary">${this.i18nStore?.t('calendar.jumpToDateSubmit')}</alps-button>
                                     </form>
                                 </alps-popup>
                             </h2>
