@@ -122,7 +122,9 @@ describe('the event panel', () => {
     it('says it is opening the event, and when it cannot', async () => {
         const el = await mount<El>('event-panel', { i18nStore });
         expect(slotted(el)).toEqual([['end', 'x']]);
-        expect(text(el, '[role="status"]')).toBe('calendar.loadingEventLink');
+        const loader = shadow<HTMLElement & { text: string }>(el, 'alps-loader');
+        expect(loader.getAttribute('role')).toBe('status');
+        expect(loader.text).toBe('calendar.loadingEventLink');
         expect(el.getAttribute('aria-label')).toBe('calendar.loadingEventLink');
 
         el.failed = true;

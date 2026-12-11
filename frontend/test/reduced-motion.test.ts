@@ -82,13 +82,12 @@ describe('the document', () => {
     expect(INDEX_CSS).toMatch(/transition-duration:\s*0\.01ms\s*!important/);
   });
 
-  it('keeps the account-switch spinner, drawn in the document, turning', () => {
-    // Its animation is in the style element it takes into the document, where
-    // it loses to the !important reset unless it is exempt.
+  it('draws no spinner of its own, which the reset would stop', () => {
+    // The account-switch overlay is drawn in the document, outside every
+    // component. Its spinner is an alps-loader, which keeps itself turning.
     const overlay = SOURCES['src/components/user-profile-menu.ts'];
-    expect(overlay).toMatch(/\.switch-overlay \.spinner \{[^}]*animation:[^}]*infinite/);
-    expect(overlay).toMatch(/<div class="spinner">/);
-    expect(INDEX_CSS).toMatch(/\.spinner,[\s\S]{0,200}animation-iteration-count:\s*infinite/);
+    expect(overlay).toMatch(/class="switch-overlay">\s*<alps-loader>/);
+    expect(INDEX_CSS).not.toMatch(/infinite/);
   });
 });
 
@@ -154,10 +153,10 @@ describe('a spinner', () => {
   });
 
   it('found them all', () => {
-    // Ten, the account-switch overlay's among them, in the style element it
-    // takes into the document.
-    expect(spinners.length).toBeGreaterThanOrEqual(10);
-    expect(spinners.map((s) => s.path)).toContain('src/components/user-profile-menu.ts');
+    // alps-loader, and the icon an icon button turns (spinners.test.ts).
+    expect(spinners.map((s) => s.path)).toEqual(
+      expect.arrayContaining(['src/components/alps-loader.ts', 'src/components/alps-icon-btn.ts']),
+    );
   });
 
   it('keeps turning, because a stopped one reads as a hung page', () => {
@@ -179,10 +178,8 @@ describe('a spinner', () => {
 
   it('turns no faster than the slowest one does without the setting', () => {
     const exempt = Number(/\.spinner,[\s\S]*?animation-duration:\s*([\d.]+)s/.exec(SHEET)?.[1]);
-    const document = Number(/\.spinner,[\s\S]*?animation-duration:\s*([\d.]+)s/.exec(INDEX_CSS)?.[1]);
     const slowest = Math.max(...spinners.map((s) => s.seconds));
     expect(exempt).toBeGreaterThanOrEqual(slowest);
-    expect(document).toBe(exempt);
   });
 
   it('is slowed, and a transition shortened rather than removed', () => {

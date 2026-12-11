@@ -1512,24 +1512,6 @@ export class AlpsFloatingComposer extends LitElement {
       z-index: 50;
     }
 
-    .spinner {
-      display: inline-flex;
-      width: 32px;
-      height: 32px;
-      animation: spin 1s linear infinite;
-      color: var(--accent-color, #005A9E);
-    }
-
-    .spinner svg {
-      width: 100%;
-      height: 100%;
-      fill: currentColor;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
     .backdrop {
       display: block;
       position: fixed;

@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { renderIcon } from '../utils/ui';
+import './alps-loader';
 import { motionStyles } from '../utils/motion';
 
 export type ButtonVariant = 'primary' | 'normal' | 'danger' | 'text';
@@ -205,20 +206,15 @@ export class AlpsButton extends LitElement {
       fill: currentColor;
     }
 
-    .spinner {
-      animation: spin 1s linear infinite;
-      display: flex;
+    /* At work, the app's spinner takes the icon's place, at the icon's size. */
+    .icon-container alps-loader {
+      --loader-size: var(--btn-icon-size, 18px);
     }
 
     /* On the accent fill the logo colour would vanish: the spinner takes the
        button's white text instead. */
-    :host([variant="primary"]) .spinner {
+    :host([variant="primary"]) alps-loader {
       --logo-color: currentColor;
-    }
-
-    @keyframes spin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
     }
     
     /* Slot wrapper for proper alignment */
@@ -264,9 +260,7 @@ export class AlpsButton extends LitElement {
         part="button"
       >
         ${this.spinning || this.busy ? html`
-          <span class="icon-container spinner">
-            ${renderIcon('edelweiss')}
-          </span>
+          <span class="icon-container"><alps-loader></alps-loader></span>
         ` : this.icon ? html`
           <span class="icon-container">
             ${renderIcon(this.icon as any)}

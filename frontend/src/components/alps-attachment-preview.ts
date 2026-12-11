@@ -9,6 +9,7 @@ import { attachmentPartUrl } from '../utils/attachment-url';
 import { getAttachmentTypeInfo, type AttachmentTypeInfo } from '../utils/attachment-type';
 import { deepActiveElement } from '../utils/active-element';
 import { motionStyles } from '../utils/motion';
+import './alps-loader';
 
 /** Text past this size is offered as a download instead of being fetched whole
  * and drawn line by line. */
@@ -605,7 +606,7 @@ export class AttachmentPreview extends LitElement {
     }
 
     if (info.isPdf) {
-      if (this.pdfLoading) return html`<div class="loading-state">${t('attachment.loadingPreview')}</div>`;
+      if (this.pdfLoading) return html`<alps-loader class="loading-state" .text=${t('attachment.loadingPreview')}></alps-loader>`;
       if (this.pdfError) return html`<div class="error-state">${t('attachment.errorLoading')}</div>`;
       if (!this.pdfUrl) return this.renderFallback(info, url, name, size);
       return html`
@@ -617,7 +618,7 @@ export class AttachmentPreview extends LitElement {
 
     if (info.previewKind === 'text') {
       if (size > MAX_TEXT_PREVIEW_BYTES) return this.renderFallback(info, url, name, size);
-      if (this.textLoading) return html`<div class="loading-state">${t('attachment.loadingPreview')}</div>`;
+      if (this.textLoading) return html`<alps-loader class="loading-state" .text=${t('attachment.loadingPreview')}></alps-loader>`;
       if (this.textError) return html`<div class="error-state">${t('attachment.errorLoading')}</div>`;
       if (this.loadedText === null) return html``;
       // Drawn as text nodes, never as markup: an HTML or SVG attachment shows

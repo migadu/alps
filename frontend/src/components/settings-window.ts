@@ -20,6 +20,7 @@ import './ui-confirm';
 
 import { loadComponent, registry } from '../plugin-registry';
 import './alps-page-load-error';
+import './alps-loader';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 
 /**
@@ -497,7 +498,7 @@ export class SettingsWindow extends LitElement {
   }
 
   private renderContent(category: string) {
-    if (!this.settingsState) return html`<div>${this.i18nStore?.t('settings.loading')}</div>`;
+    if (!this.settingsState) return html`<alps-loader full-height .text=${this.i18nStore?.t('settings.loading') ?? ''}></alps-loader>`;
     return html`
       ${category === 'general' ? this.renderGeneral() : ''}
       ${category === 'identity' ? this.renderIdentity() : ''}

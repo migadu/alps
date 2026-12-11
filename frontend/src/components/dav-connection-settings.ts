@@ -11,6 +11,7 @@ import './alps-button';
 import './alps-setting-group';
 import './alps-select';
 import './ui-confirm';
+import './alps-loader';
 
 type Service = 'caldav' | 'carddav';
 
@@ -82,6 +83,8 @@ export class DavConnectionSettings extends LitElement implements UnsavedChanges 
     form > alps-setting-group:last-of-type { margin-block-end: 16px; }
     form .actions { margin-block-end: 36px; }
     .error { color: var(--danger-color, #dc2626); font-size: 13px; margin-block: 0 16px; }
+    /* Spaced as the paragraph that said Loading was. */
+    alps-loader { margin-block: 1em; }
     bdi { overflow-wrap: anywhere; }
   `;
 
@@ -407,7 +410,7 @@ export class DavConnectionSettings extends LitElement implements UnsavedChanges 
           @cancel=${() => { if (this.removal === removal) this.removal = null; }}
         ></ui-confirm>
       ` : nothing}
-      ${this.loading ? html`<p role="status">${this.t('settings.loading')}</p>` : nothing}
+      ${this.loading ? html`<alps-loader .text=${this.t('settings.loading')}></alps-loader>` : nothing}
       ${this.error ? html`<p class="error" role="alert" tabindex="-1">${this.t(this.error)}</p>` : nothing}
       ${!this.loading && !this.saved ? html`
         <div class="actions">

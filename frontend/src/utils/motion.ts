@@ -34,8 +34,8 @@ export const motionStyles = css`
     /*
      * A spinner keeps turning. It is the sign that work is under way, and one
      * that stops after a single 0.01ms turn reads as a page that hung, not as
-     * a calmer one. It turns at the pace of the slowest spinner here, so none
-     * turns faster than it would without the setting.
+     * a calmer one. It turns once in 3s, slower than any spinner turns without
+     * the setting.
      *
      * The descendants are named because animation properties are not
      * inherited: alps-icon-btn puts .spinning on its button and the spin on

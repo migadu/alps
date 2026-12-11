@@ -48,7 +48,7 @@ function server(entries: FolderShare[], answers: { share?: SharingOutcome; unsha
 
 async function dialog(): Promise<El> {
   const el = await mount<El>('alps-folder-share-dialog', { i18nStore, mailbox: 'Shared/Team', folderName: 'Team' });
-  await waitFor(() => !text(el).includes('folderShare.loading'), 'the list read');
+  await waitFor(() => !el.shadowRoot!.querySelector('alps-loader'), 'the list read');
   await el.updateComplete;
   return el;
 }

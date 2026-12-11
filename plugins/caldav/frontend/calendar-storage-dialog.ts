@@ -6,6 +6,7 @@ import type { AlpsButton } from '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-button';
 import type { UIModal } from '../../../frontend/src/components/ui-modal';
 import '../../../frontend/src/components/ui-modal';
+import '../../../frontend/src/components/alps-loader';
 import { formatSize } from '../../../frontend/src/utils/ui';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 import { calendarService, holdsEvents, type CalendarData, type CalendarQuota, type CalendarStorageResult } from './calendar-service';
@@ -229,7 +230,9 @@ export class CalendarStorageDialog extends LitElement {
                     ${holdsEvents(calendar) ? html`
                         <div class="storage-section">
                             <h4 class="storage-heading">${this.t('calendar.storage.largest')}</h4>
-                            <div class="status" role="status">${status ? html`<p>${this.t(`calendar.storage.${status}`)}</p>` : nothing}</div>
+                            <div class="status" role="status">${status === 'loading'
+                                ? html`<alps-loader role="none" .text=${this.t('calendar.storage.loading')}></alps-loader>`
+                                : status ? html`<p>${this.t(`calendar.storage.${status}`)}</p>` : nothing}</div>
                             ${listing?.items.length ? html`
                                 <ol class="storage-items" role="list">
                                     ${listing.items.map(item => html`

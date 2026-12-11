@@ -186,7 +186,11 @@ describe('CalDAV storage', () => {
     });
 
     const dialog = await openStorageFromMenu(el, '/calendar/work/');
-    expect(dialog.shadowRoot.querySelector('[role=status]')?.textContent).toContain('Loading event sizes');
+    // Inside the dialog's own status region, which stays to announce what the
+    // read finds, so the loader is not a second one.
+    const loader = dialog.shadowRoot.querySelector('[role=status] alps-loader');
+    expect(loader?.text).toContain('Loading event sizes');
+    expect(loader?.getAttribute('role')).toBe('none');
     expect(signalSeen?.aborted).toBe(false);
 
     expect(dialog.shadowRoot.querySelector('button.btn-cancel')).toBeNull();

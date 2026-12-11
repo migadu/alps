@@ -114,6 +114,9 @@ under `frontend/src` or `plugins/*/frontend` is finished only when the dist is r
 - A component's look is in its stylesheet. A `style` attribute in a template sets only custom
   properties, for values the stylesheet cannot know ahead (`style="--event-color: ${e.color}"`),
   and never with `styleMap`. `frontend/test/inline-styles.test.ts` fails on anything else.
+- Work under way shows `alps-loader`, with its text in `text`, or a busy `alps-button`, which
+  draws one. `frontend/test/spinners.test.ts` fails on a spinner drawn anywhere else, and on a
+  loading text shown without it.
 - A plugin page or settings tab registers with `load: () => import(…)`, not a static import, so
   it stays out of the first download.
 - `alps-input` sends `change` only when a value is committed. A consumer that wants every

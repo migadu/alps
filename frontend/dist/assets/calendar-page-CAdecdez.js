@@ -1,4 +1,4 @@
-import{_ as e,a as t,c as n,d as r,f as i,g as a,l as o,o as s,p as c,s as l,t as u,u as d,x as f,y as p}from"./lit-l8X9rfR5.js";import{At as ee,Ct as m,Dt as h,Et as g,Gt as _,Ht as v,Jt as te,Kt as ne,Ot as re,St as y,Tt as ie,Ut as b,Vt as ae,Wt as oe,Xt as se,Yt as ce,Zt as x,_t as S,a as le,b as C,bt as w,c as ue,d as de,dt as fe,ft as T,gt as E,ht as pe,i as me,kt as he,l as D,mt as O,ot as ge,pt as _e,qt as ve,st as ye,t as be,u as xe,ut as Se,v as Ce,vt as k,wt as we,x as Te,xt as Ee,y as De,yt as Oe}from"./index-BooBdaMY.js";import{n as ke,t as Ae}from"./task-panel-CE_aRSzw.js";import{a as A,h as je,n as j,t as M,x as N}from"./alps-button-DhD55shp.js";import{T as Me,b as Ne,c as Pe,i as Fe,l as Ie,n as Le,o as Re,p as ze,s as Be,w as Ve,x as He}from"./settings-store-yj88t0R2.js";import{a as Ue,i as We,r as Ge}from"./alps-input-CDTkjdZc.js";import{c as P,l as Ke,n as F,o as I}from"./fetch-utils-5Djy-Vo5.js";import"./alps-detail-panel-D9LkNhxw.js";import"./alps-textarea-DvhofOjJ.js";import"./alps-address-input-GTY9_6eQ.js";import"./alps-icon-btn-Duq3dLVG.js";var qe=`application/x-alps-calendar-event`,L,R,Je=3,Ye=f`
+import{_ as e,a as t,c as n,d as r,f as i,g as a,l as o,o as s,p as c,s as l,t as u,u as d,x as f,y as p}from"./lit-l8X9rfR5.js";import{At as ee,Ct as m,Dt as h,Et as g,Gt as _,Ht as v,Jt as te,Kt as ne,Ot as re,St as y,Tt as ie,Ut as b,Vt as ae,Wt as oe,Xt as se,Yt as ce,Zt as x,_t as S,a as le,b as C,bt as w,c as ue,d as de,dt as fe,ft as T,gt as E,ht as pe,i as me,kt as he,l as D,mt as O,ot as ge,pt as _e,qt as ve,st as ye,t as be,u as xe,ut as Se,v as Ce,vt as k,wt as we,x as Te,xt as Ee,y as De,yt as Oe}from"./index-BmcUqK6F.js";import{n as ke,t as Ae}from"./task-panel-NMPDqwQ8.js";import{a as A,h as je,n as j,t as M,x as N}from"./alps-button-CwbemwiK.js";import{T as Me,b as Ne,c as Pe,i as Fe,l as Ie,n as Le,o as Re,p as ze,s as Be,w as Ve,x as He}from"./settings-store-DEhasc4t.js";import{a as Ue,i as We,r as Ge}from"./alps-input-BfyZFL-T.js";import{c as P,l as Ke,n as F,o as I}from"./fetch-utils-BrHjnQpo.js";import"./alps-detail-panel-CKwm524F.js";import"./alps-textarea-CFfqvEl0.js";import"./alps-address-input-CepsayBr.js";import"./alps-icon-btn-BAxoI3lz.js";var qe=`application/x-alps-calendar-event`,L,R,Je=3,Ye=f`
     button[draggable="true"] {
         cursor: grab;
         -webkit-user-select: none;
@@ -897,7 +897,7 @@ import{_ as e,a as t,c as n,d as r,f as i,g as a,l as o,o as s,p as c,s as l,t a
                 ${n?p`
                     <calendar-event-preview .event=${n}></calendar-event-preview>
                     ${n.readOnly?p`<p class="read-only">${t(`calendar.readOnly`)}</p>`:e}
-                `:this.failed?p`<p role="alert">${t(`calendar.eventLinkUnavailable`)}</p>`:p`<p role="status">${t(`calendar.loadingEventLink`)}</p>`}
+                `:this.failed?p`<p role="alert">${t(`calendar.eventLinkUnavailable`)}</p>`:p`<alps-loader .text=${t(`calendar.loadingEventLink`)}></alps-loader>`}
             </alps-detail-panel>
         `}};M([i({context:A})],H.prototype,`i18nStore`,void 0),M([d({attribute:!1})],H.prototype,`event`,void 0),M([d({type:Boolean})],H.prototype,`failed`,void 0),M([d({type:Boolean})],H.prototype,`back`,void 0),H=M([r(`event-panel`)],H);var Vt={accepted:`invitations.statuses.accepted`,declined:`invitations.statuses.declined`,pending:`invitations.statuses.needsAction`,invalid:`calendar.sharing.invalid`},U=class extends a{constructor(...e){super(...e),this.sharees=[],this.busy=!1,this.errorKey=``,this.confirmed=!1,this.email=``,this.access=`read`}static{this.styles=[j,f`
         form {
@@ -1135,7 +1135,7 @@ import{_ as e,a as t,c as n,d as r,f as i,g as a,l as o,o as s,p as c,s as l,t a
                     ${S(t)?p`
                         <div class="storage-section">
                             <h4 class="storage-heading">${this.t(`calendar.storage.largest`)}</h4>
-                            <div class="status" role="status">${a?p`<p>${this.t(`calendar.storage.${a}`)}</p>`:e}</div>
+                            <div class="status" role="status">${a===`loading`?p`<alps-loader role="none" .text=${this.t(`calendar.storage.loading`)}></alps-loader>`:a?p`<p>${this.t(`calendar.storage.${a}`)}</p>`:e}</div>
                             ${i?.items.length?p`
                                 <ol class="storage-items" role="list">
                                     ${i.items.map(e=>p`

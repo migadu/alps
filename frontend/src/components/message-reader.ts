@@ -887,21 +887,6 @@ export class MessageReader extends LitElement {
       height: 18px;
       fill: currentColor;
     }
-    
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .spinner {
-      animation: spin 3s linear infinite;
-      display: flex;
-      margin-inline-end: 8px;
-    }
-
-    .spinner .icon {
-      width: 32px;
-      height: 32px;
-    }
 
     .empty-reader-state {
       flex: 1;
@@ -928,10 +913,6 @@ export class MessageReader extends LitElement {
       align-items: center;
       justify-content: center;
       margin-bottom: 8px;
-    }
-
-    .spinner.bulk-spinner {
-      margin: 0;
     }
 
     .toolbar-separator {

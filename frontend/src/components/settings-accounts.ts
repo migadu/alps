@@ -8,6 +8,7 @@ import './alps-icon-btn';
 import './alps-avatar';
 import './alps-input';
 import './alps-button';
+import './alps-loader';
 
 @customElement('settings-accounts')
 export class SettingsAccounts extends LitElement {
@@ -162,7 +163,7 @@ export class SettingsAccounts extends LitElement {
                 description="${this.i18nStore?.t('settings.categories.accountsDesc')}">
                 
                 <div class="account-list">
-                    ${isLoading && !this.linkedAccountsStore.isInitialized() ? html`<div>${this.i18nStore?.t('settings.loading')}</div>` :
+                    ${isLoading && !this.linkedAccountsStore.isInitialized() ? html`<alps-loader .text=${this.i18nStore?.t('settings.loading') ?? ''}></alps-loader>` :
                 accounts.length === 0 ? html`<div class="empty-state">${this.i18nStore?.t('linkedAccounts.noAccounts')}</div>` :
                     accounts.map(account => html`
                         <div class="setting-row">

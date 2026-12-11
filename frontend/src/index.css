@@ -186,9 +186,10 @@ h6 {
   --toast-border: var(--border-color, #4b5563);
 }
 /* Motion the user asked not to see, for the document and what is drawn in it
-   outside a component (the account-switch overlay). A selector here does not
-   reach into a shadow root: components compose motionStyles (utils/motion.ts)
-   instead, which says why a spinner keeps turning. */
+   outside a component (the account-switch overlay's fade). A selector here
+   does not reach into a shadow root: components compose motionStyles
+   (utils/motion.ts) instead, which keeps a spinner turning. No spinner is
+   drawn in the document: the overlay's is an alps-loader. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -197,15 +198,5 @@ h6 {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-
-  .spinner,
-  .spinning,
-  [data-motion='essential'],
-  .spinner *,
-  .spinning *,
-  [data-motion='essential'] * {
-    animation-duration: 3s !important;
-    animation-iteration-count: infinite !important;
   }
 }
