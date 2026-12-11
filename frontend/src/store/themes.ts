@@ -64,7 +64,8 @@ const MIGADU_TOKENS = {
    edge and a hard shadow; buttons too, with their corner pixel cut away, and
    a button pressed drops into its shadow. Every other corner is square, but
    a pill's, which is cut like a button's, and no shadow is soft: a bar casts
-   a hard band, a card a hard offset. Each mode gives the colours. */
+   a hard band, a card a hard offset. A tick box is drawn square, with a
+   field's edge. Each mode gives the colours. */
 const PIXEL_FONT = '"Departure Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
 const PIXEL_TOKENS = {
   'font-base': PIXEL_FONT,
@@ -92,6 +93,13 @@ const PIXEL_TOKENS = {
   'btn-border-width': '2px',
   'btn-pressed': 'translate(2px, 2px)',
   'input-border-width': '2px',
+  // A tick box is drawn, not the browser's: square, with a field's edge, and
+  // when ticked the accent fill with a white tick of 2px pixels on it.
+  'checkbox-appearance': 'none',
+  'checkbox-size': '16px',
+  'checkbox-radius': '0',
+  'checkbox-disabled-opacity': '0.5',
+  'checkbox-tick': `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffffff' d='M2 12h4v4h-4zM6 16h4v4h-4zM10 12h4v4h-4zM14 8h4v4h-4zM18 4h4v4h-4z'/%3E%3C/svg%3E")`,
 };
 
 export const THEME_BUNDLES: Record<string, ThemeBundle> = {

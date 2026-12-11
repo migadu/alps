@@ -25,6 +25,7 @@ import { AlpsTextarea } from '../src/components/alps-textarea';
 import { RawEditor } from '../../plugins/managesieve/frontend/raw-editor';
 import { AlpsSelect } from '../src/components/alps-select';
 import { LoginPage } from '../src/pages/login-page';
+import { checkboxStyles } from '../src/utils/checkbox-styles';
 import { LoginWebAuthnPage } from '../src/pages/login-webauthn-page';
 import { CalendarZonePicker } from '../../plugins/caldav/frontend/calendar-zone-picker';
 import { THEME_BUNDLES, type ThemeBundle } from '../src/store/themes';
@@ -95,7 +96,7 @@ const OTHERS = Object.values(THEME_BUNDLES).filter((theme) => !theme.id.startsWi
 
 describe('a theme that sets no edges', () => {
   it('is every theme but Pixel', () => {
-    const EDGES = /^(raised-|btn-border|btn-shadow|btn-pressed|btn-corner|input-border|pill-|round-|edge-shadow|lift-shadow)/;
+    const EDGES = /^(raised-|btn-border|btn-shadow|btn-pressed|btn-corner|input-border|checkbox-|pill-|round-|edge-shadow|lift-shadow)/;
     for (const theme of OTHERS) expect(Object.keys(theme.tokens ?? {}).filter((key) => EDGES.test(key)), theme.id).toEqual([]);
   });
 
@@ -167,5 +168,14 @@ describe.each(PIXEL)('$name', (theme) => {
 
   it.each(FIELDS)('gives $name a 2px edge', ({ styles, selector }) => {
     expect(resolve(declarations(styles, selector)['border']!, theme)).toMatch(/^2px solid #[0-9a-f]{6}$/);
+  });
+
+  it("draws a tick box of its own: square, with a field's 2px edge, and a tick when ticked", () => {
+    const box = declarations(checkboxStyles, ":where(input[type='checkbox'])");
+    expect(resolve(box['appearance']!, theme)).toBe('none');
+    expect(resolve(box['border']!, theme)).toBe(`2px solid ${theme.tokens!['input-border-color']}`);
+    expect(resolve(box['border-radius']!, theme)).toBe('0');
+    const ticked = declarations(checkboxStyles, ":where(input[type='checkbox']:checked)");
+    expect(resolve(ticked['background-image']!, theme)).toMatch(/^url\("data:image\/svg\+xml,/);
   });
 });
