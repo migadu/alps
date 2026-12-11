@@ -12,6 +12,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { readSources } from './helpers/sources';
+import { THEME_BUNDLES } from '../src/store/themes';
 
 const INDEX_CSS = resolve(dirname(fileURLToPath(import.meta.url)), '../src/index.css');
 
@@ -55,5 +56,20 @@ describe('corners', () => {
   it('have the radius scale to draw from', () => {
     const root = readFileSync(INDEX_CSS, 'utf8');
     for (const step of ['xs', 'sm', 'md', 'lg', 'xl']) expect(root).toMatch(new RegExp(`--radius-${step}:\\s*\\d+px;`));
+  });
+});
+
+describe.each(Object.values(THEME_BUNDLES).filter((theme) => theme.id.startsWith('pixel-')))('$name', (theme) => {
+  const tokens = theme.tokens!;
+
+  it('squares every corner on the scale, and every circle', () => {
+    for (const step of ['xs', 'sm', 'md', 'lg', 'xl']) expect(tokens[`radius-${step}`], step).toBe('0');
+    expect(tokens['round-radius']).toBe('0');
+  });
+
+  it("cuts a pill's corner pixel away, as a button's", () => {
+    expect(tokens['pill-corner-shape']).toBe('notch');
+    expect(tokens['pill-radius']).toBe(tokens['btn-radius']);
+    expect(tokens['btn-corner-shape']).toBe('notch');
   });
 });

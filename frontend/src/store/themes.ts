@@ -62,20 +62,27 @@ const MIGADU_TOKENS = {
    and sizes. It has Latin, Cyrillic and basic Greek; other scripts fall back
    to the system's. Menus, dialogs and windows have square corners, a 2px
    edge and a hard shadow; buttons too, with their corner pixel cut away, and
-   a button pressed drops into its shadow. Each mode gives the colours. */
+   a button pressed drops into its shadow. Every other corner is square, but
+   a pill's, which is cut like a button's. Each mode gives the colours. */
 const PIXEL_FONT = '"Departure Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
 const PIXEL_TOKENS = {
   'font-base': PIXEL_FONT,
   'font-heading': PIXEL_FONT,
   'font-label': PIXEL_FONT,
   'font-mono': PIXEL_FONT,
+  'radius-xs': '0',
   'radius-sm': '0',
   'radius-md': '0',
   'radius-lg': '0',
+  'radius-xl': '0',
   'input-radius': '0',
   // A button's corner pixel is cut away, as wide as its edge.
   'btn-radius': '2px',
   'btn-corner-shape': 'notch',
+  // So is a pill's, and a circle is a square, as an 8-bit portrait or dot.
+  'pill-radius': '2px',
+  'pill-corner-shape': 'notch',
+  'round-radius': '0',
   'raised-radius': '0',
   'raised-border-width': '2px',
   'raised-arrow': 'none',

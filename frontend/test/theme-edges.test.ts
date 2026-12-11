@@ -86,7 +86,7 @@ const OTHERS = Object.values(THEME_BUNDLES).filter((theme) => !theme.id.startsWi
 
 describe('a theme that sets no edges', () => {
   it('is every theme but Pixel', () => {
-    const EDGES = /^(raised-|btn-border|btn-shadow|btn-pressed|btn-corner|input-border)/;
+    const EDGES = /^(raised-|btn-border|btn-shadow|btn-pressed|btn-corner|input-border|pill-|round-)/;
     for (const theme of OTHERS) expect(Object.keys(theme.tokens ?? {}).filter((key) => EDGES.test(key)), theme.id).toEqual([]);
   });
 
