@@ -8,7 +8,9 @@
  * saves complete.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from 'lit';
 import { SettingsStore, activeUsername, clearSessionSettings, readUserSettings } from '../src/store/settings-store';
+import { renderIcon, setIconSet } from '../src/utils/ui';
 
 const USER = 'ada@example.com';
 const json = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -1107,7 +1109,10 @@ describe('a switch of the system between light and dark', () => {
 });
 
 describe('colour themes', () => {
-  afterEach(() => document.documentElement.removeAttribute('style'));
+  afterEach(() => {
+    document.documentElement.removeAttribute('style');
+    setIconSet('default');
+  });
 
   it('takes away what the last theme set beyond the colours', async () => {
     signedIn();
@@ -1128,6 +1133,30 @@ describe('colour themes', () => {
     expect(root.getPropertyValue('--bg-primary')).toBe('#eceff4');
     expect(root.getPropertyValue('--font-heading')).toBe('');
     expect(root.getPropertyValue('--accent-fill')).toBe('');
+  });
+
+  it('draws the icons from the sprite the theme names, in either mode', async () => {
+    signedIn();
+    serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, { Settings: { language: 'en', ui: { themeMode: 'light' } } }),
+      'PUT /settings': () => json(200, {}),
+    });
+    const store = new SettingsStore();
+    await vi.waitFor(() => expect((store as any).initialFetchCompleted).toBe(true));
+    const host = document.createElement('div');
+    render(renderIcon('envelope'), host);
+    const address = () => host.querySelector('use')!.getAttribute('href');
+
+    await store.updateSettings({ colorFamily: 'pixel' });
+    expect(address()).toMatch(/sprite-pixel\.svg(\?[^#]*)?#envelope$/);
+    expect(document.documentElement.style.getPropertyValue('--font-base')).toContain('Departure Mono');
+
+    await store.updateSettings({ themeMode: 'dark' });
+    expect(address()).toMatch(/sprite-pixel\.svg(\?[^#]*)?#envelope$/);
+
+    await store.updateSettings({ colorFamily: 'ocean' });
+    expect(address()).toMatch(/\/sprite\.svg(\?[^#]*)?#envelope$/);
   });
 
   describe('with a default theme from the server', () => {

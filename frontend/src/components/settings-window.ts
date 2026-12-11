@@ -731,7 +731,8 @@ export class SettingsWindow extends LitElement {
             {value: "alps", label: "Alps"},
             {value: "migadu", label: "Migadu"},
             {value: "nord", label: "Nord"},
-            {value: "ocean", label: "Ocean"}
+            {value: "ocean", label: "Ocean"},
+            {value: "pixel", label: "Pixel"}
           ]}>
           </alps-select>
         </alps-setting-group>

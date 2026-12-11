@@ -478,8 +478,8 @@ level = "info"
 # as it ships.
 
 # Colour theme for anyone who has not picked one: "alps" (default), "migadu",
-# "nord" or "ocean" (case-insensitive; any other value stops startup). A theme
-# picked in Settings stays that user's.
+# "nord", "ocean" or "pixel" (case-insensitive; any other value stops startup).
+# A theme picked in Settings stays that user's.
 # default_theme = "alps"
 
 # The logo in the edelweiss's place, on the sign-in page and in the header,

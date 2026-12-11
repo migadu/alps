@@ -1,4 +1,5 @@
 import { defaultTheme } from '../utils/branding';
+import type { IconSet } from '../utils/ui';
 
 /**
  * The theme family a colorFamily setting shows. 'default' is no choice made,
@@ -36,6 +37,8 @@ export interface ThemeBundle {
   /* Custom properties beyond the colours: fonts, radii, the unread wash. A
      theme sets only those it changes; the rest keep their index.css values. */
   tokens?: Record<string, string>;
+  /** The sprite its icons are drawn from; the default one when unset. */
+  icons?: IconSet;
 }
 
 /* Migadu: the type and shapes of migadu.com, shared by both modes. */
@@ -51,6 +54,23 @@ const MIGADU_TOKENS = {
   'btn-radius': '3px',
   // The site's buttons have a light-blue edge in both modes.
   'accent-fill-border': '#60a5fa',
+};
+
+/* Pixel: pixel icons, a pixel typeface, square corners, and colours from the
+   Sweetie 16 palette, shared by both modes. Departure Mono is set for all
+   text alike, a 5 plain from an S even in a list's dates and sizes. It has
+   Latin, Cyrillic and basic Greek; other scripts fall back to the system's. */
+const PIXEL_FONT = '"Departure Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
+const PIXEL_TOKENS = {
+  'font-base': PIXEL_FONT,
+  'font-heading': PIXEL_FONT,
+  'font-label': PIXEL_FONT,
+  'font-mono': PIXEL_FONT,
+  'radius-sm': '0',
+  'radius-md': '0',
+  'radius-lg': '0',
+  'input-radius': '0',
+  'btn-radius': '0',
 };
 
 export const THEME_BUNDLES: Record<string, ThemeBundle> = {
@@ -289,6 +309,77 @@ export const THEME_BUNDLES: Record<string, ThemeBundle> = {
       'icon-trash': '#82a3dc',
       'icon-archive': '#bfd3f5',
       'icon-default': '#82a3dc',
+    }
+  },
+  // Ink on paper. Muted text, the link blue and the red are a shade darker
+  // than the palette's, to keep 4.5:1 on a hovered or selected row.
+  'pixel-light': {
+    id: 'pixel-light',
+    name: 'Pixel Light',
+    isDark: false,
+    icons: 'pixel',
+    colors: {
+      'bg-primary': '#f4f4f4',
+      'bg-secondary': '#e6eaef',
+      'bg-tertiary': '#d5dde5',
+      'bg-selected': '#d4e5f7',
+      'bg-starred': '#ffcd7533',
+      'text-primary': '#1a1c2c',
+      'text-sender-read': '#333c57',
+      'text-secondary': '#333c57',
+      'text-muted': '#4a5d79',
+      'border-color': '#94b0c2',
+      'accent-color': '#2f4fb5',
+      'accent-hover': '#29366f',
+      'accent-light': '#dbe3f8',
+      'success': '#1f6b5a',
+      'warning': '#8f4f00',
+      'error': '#a03348',
+      'hover-color': 'rgba(26, 28, 44, 0.06)',
+    },
+    tokens: {
+      ...PIXEL_TOKENS,
+      'accent-fill': '#3b5dc9',
+      'accent-fill-hover': '#29366f',
+      // Buttons outlined in ink, as a pixel interface draws them.
+      'accent-fill-border': '#1a1c2c',
+      'scrollbar-thumb': '#566c86',
+      'scrollbar-thumb-hover': '#333c57',
+    }
+  },
+  // The palette's night: a cyan accent on deep navy.
+  'pixel-dark': {
+    id: 'pixel-dark',
+    name: 'Pixel Dark',
+    isDark: true,
+    icons: 'pixel',
+    colors: {
+      'bg-primary': '#1a1c2c',
+      'bg-secondary': '#11121d',
+      'bg-tertiary': '#333c57',
+      'bg-selected': '#29366f',
+      'bg-starred': '#ffcd7514',
+      'text-primary': '#f4f4f4',
+      'text-sender-read': '#dde4ea',
+      'text-secondary': '#c6d3dd',
+      'text-muted': '#a6bccb',
+      'border-color': '#333c57',
+      'accent-color': '#73eff7',
+      'accent-hover': '#41a6f6',
+      'accent-light': '#29366f',
+      'success': '#a7f070',
+      'warning': '#ffcd75',
+      'error': '#f6926f',
+      'hover-color': 'rgba(148, 176, 194, 0.12)',
+    },
+    tokens: {
+      ...PIXEL_TOKENS,
+      // The cyan is too light to carry white text: buttons keep the blue.
+      'accent-fill': '#3b5dc9',
+      'accent-fill-hover': '#2f4fb5',
+      'accent-fill-border': '#41a6f6',
+      'scrollbar-thumb': '#7a91a8',
+      'scrollbar-thumb-hover': '#94b0c2',
     }
   }
 };
