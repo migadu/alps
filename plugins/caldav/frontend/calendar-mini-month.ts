@@ -47,10 +47,13 @@ export class CalendarMiniMonth extends LitElement {
             margin-bottom: 12px;
         }
 
+        /* Rows share the height the sidebar gives them; the year view sets
+           them a size of their own. */
         .mini-grid {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
-            grid-auto-rows: 1fr;
+            grid-template-rows: var(--mini-month-head-row, 1fr);
+            grid-auto-rows: var(--mini-month-row, 1fr);
             gap: 2px;
             text-align: center;
             font-size: var(--mini-month-font-size, 12px);
