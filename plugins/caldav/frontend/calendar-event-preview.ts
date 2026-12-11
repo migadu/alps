@@ -184,16 +184,9 @@ export class CalendarEventPreview extends LitElement {
         }
 
         .guest-resend {
-            display: block;
-            border: 0;
-            border-radius: 2px;
-            padding: 2px 0;
-            background: transparent;
-            color: var(--accent-color, #005a9e);
-            font: inherit;
-            text-align: start;
-            text-decoration: underline;
-            cursor: pointer;
+          margin-inline-start: -6px;
+          --btn-padding: 2px 6px;
+          --btn-font-size: 13px;
         }
 
         .answers {
@@ -292,11 +285,8 @@ export class CalendarEventPreview extends LitElement {
                                     })}
                                 </div>` : ''}
                                 ${a.canResend && e.role === 'organizer' && this.answerable(e) ? html`
-                                    <button type="button" class="guest-resend"
-                                        aria-label=${this.i18nStore?.t('invitations.resendTo', { recipient: stripBidiControls(a.email) })}
-                                        @click=${() => this.handleResend(a.email)}>
-                                        ${t('invitations.resend')}
-                                    </button>
+                                    <alps-button class="guest-resend" variant="text" label=${this.i18nStore?.t('invitations.resendTo', { recipient: stripBidiControls(a.email) }) ?? ''}
+                                        @click=${() => this.handleResend(a.email)}>${t('invitations.resend')}</alps-button>
                                 ` : ''}
                             </div>
                             <span class="status">${t(`invitations.statuses.${statusKey(a.status)}`)}</span>

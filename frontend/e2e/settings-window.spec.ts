@@ -342,7 +342,8 @@ test('phone keyboard navigation moves focus between the section list and its bac
   await appearance.focus();
   await appearance.press('Enter');
   await expect(sectionTitle(page)).toHaveText('Appearance');
-  const back = page.locator('settings-window .back-to-sections');
+  // The shared button's own button takes the focus.
+  const back = page.locator('settings-window .back-to-sections button');
   await expect(back).toBeFocused();
   await back.press('Enter');
   await expect(sections(page)).toBeVisible();
