@@ -3,7 +3,8 @@ import { customElement, property } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { settingsContext, SettingsStore } from '../store/settings-store';
-import { modalButtonStyles, UIModal } from './ui-modal';
+import { UIModal } from './ui-modal';
+import './alps-button';
 import { motionStyles } from '../utils/motion';
 import { CALENDAR_VIEW_SHORTCUTS } from '../utils/keyboard-shortcuts';
 import './ui-modal';
@@ -29,7 +30,7 @@ export class KeyboardShortcutsDialog extends LitElement {
   private changed = () => this.requestUpdate();
   private close = () => this.renderRoot.querySelector<UIModal>('ui-modal')?.close();
 
-  static styles = [motionStyles, modalButtonStyles, css`
+  static styles = [motionStyles, css`
     ui-modal::part(card) {
       box-sizing: border-box;
       max-inline-size: calc(100vw - 32px);
@@ -88,7 +89,7 @@ export class KeyboardShortcutsDialog extends LitElement {
             <dt><kbd>${t('shortcuts.escape')}</kbd></dt><dd>${t('shortcuts.dismiss')}</dd>
           </dl>
         `}
-        <button slot="actions" class="btn-confirm" type="button" @click=${this.close}>${t('general.close')}</button>
+        <alps-button slot="actions" variant="normal" @click=${this.close}>${t('general.close')}</alps-button>
       </ui-modal>
     `;
   }

@@ -3,9 +3,9 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { modalButtonStyles } from '../../../frontend/src/components/ui-modal';
 import { isolatedSentence } from '../../../frontend/src/utils/bidi';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import '../../../frontend/src/components/alps-button';
 import type { CalendarData, CalendarImportCounts, CalendarImportProgress, CalendarImportResult } from './calendar-service';
 
 export function renderImportProgress(i18n: I18nStore | undefined, progress?: CalendarImportProgress) {
@@ -32,7 +32,7 @@ export class CalendarImportModal extends LitElement {
     @property({ attribute: false }) errorKey = '';
     @state() private file?: File;
 
-    static styles = [motionStyles, modalButtonStyles, css`
+    static styles = [motionStyles, css`
         .destination {
             margin: 0 0 16px;
             overflow-wrap: anywhere;
@@ -133,11 +133,11 @@ export class CalendarImportModal extends LitElement {
                 `}
                 <div slot="actions" class="actions">
                     ${this.importing || this.result ? html`
-                        <button type="button" class="btn-confirm close-import" @click=${this.close}>${t('general.close')}</button>
+                        <alps-button class="close-import" variant="normal" @click=${this.close}>${t('general.close')}</alps-button>
                     ` : html`
-                        <button type="button" class="btn-cancel" @click=${this.close}>${t('general.cancel')}</button>
-                        <button type="submit" form="calendar-import-form" class="btn-confirm"
-                            ?disabled=${!this.file}>${t('calendar.import.submit')}</button>
+                        <alps-button variant="text" @click=${this.close}>${t('general.cancel')}</alps-button>
+                        <alps-button type="submit" form="calendar-import-form" variant="normal"
+                            ?disabled=${!this.file}>${t('calendar.import.submit')}</alps-button>
                     `}
                 </div>
             </ui-modal>
