@@ -83,6 +83,7 @@ const FIELDS = [
   { name: 'a text field', styles: AlpsInput.styles, selector: '.field' },
   { name: 'a text area', styles: AlpsTextarea.styles, selector: '.field' },
   { name: "the filter script's box", styles: RawEditor.styles, selector: '.code-area' },
+  { name: 'an outlined address field', styles: AlpsAddressInput.styles, selector: ':host([outlined]) .address-container' },
   { name: 'a select', styles: AlpsSelect.styles, selector: 'select' },
   { name: 'the sign-in fields', styles: LoginPage.styles, selector: '.field' },
   { name: 'the recovery code field', styles: LoginWebAuthnPage.styles, selector: '.field' },
