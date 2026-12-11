@@ -33,6 +33,25 @@ describe('a spinner', () => {
   });
 });
 
+describe('a loading state', () => {
+  /** A dictionary text that says something is loading, drawn as an element's whole content. */
+  const BARE = /<([a-z][\w-]*)[^<>]*>\s*\$\{[^{}]*\bt\(\s*'[\w.]*\.loading\w*'\s*\)[^{}]*\}\s*<\/\1>/g;
+
+  it('shows alps-loader, with the text beside it, rather than the text alone', () => {
+    const found = Object.entries(sources).flatMap(([file, source]) =>
+      [...source.matchAll(BARE)].map((m) => `${file}: ${m[0]}`),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it('is found where it is written as text alone', () => {
+    const bare = new RegExp(BARE.source);
+    expect('<div>${this.i18nStore?.t(\'settings.loading\')}</div>').toMatch(bare);
+    expect('<p role="status">${t(\'calendar.loadingEventLink\')}</p>').toMatch(bare);
+    expect('<alps-loader .text=${t(\'settings.loading\')}></alps-loader>').not.toMatch(bare);
+  });
+});
+
 describe('keyframes', () => {
   it('are each run by an animation beside them', () => {
     const unused = Object.entries(sources).flatMap(([file, source]) =>

@@ -8,6 +8,7 @@ import { motionStyles } from '../../../frontend/src/utils/motion';
 import '../../../frontend/src/components/alps-icon-btn';
 import type { AlpsIconBtn } from '../../../frontend/src/components/alps-icon-btn';
 import './calendar-event-preview';
+import '../../../frontend/src/components/alps-loader';
 import type { EventData } from './calendar-service';
 
 /** Which occurrences of a series an edit is of. */
@@ -162,7 +163,7 @@ export class EventPanel extends LitElement {
                     ${e.readOnly ? html`<p class="read-only">${t('calendar.readOnly')}</p>` : nothing}
                 ` : this.failed
                     ? html`<p role="alert">${t('calendar.eventLinkUnavailable')}</p>`
-                    : html`<p role="status">${t('calendar.loadingEventLink')}</p>`}
+                    : html`<alps-loader .text=${t('calendar.loadingEventLink')}></alps-loader>`}
             </alps-detail-panel>
         `;
     }

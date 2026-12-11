@@ -12,6 +12,7 @@ import './alps-icon-btn';
 import './alps-button';
 import './ui-prompt';
 import './ui-modal';
+import './alps-loader';
 
 interface CredentialDisplay {
     ID: string;
@@ -457,7 +458,7 @@ export class AlpsWebauthnSettings extends LitElement {
     }
 
     render() {
-        if (this.loading) return html`<div>${this.i18nStore?.t('settings.loading')}</div>`;
+        if (this.loading) return html`<alps-loader full-height .text=${this.i18nStore?.t('settings.loading') ?? ''}></alps-loader>`;
 
         return html`
             ${this.showNamePrompt ? html`

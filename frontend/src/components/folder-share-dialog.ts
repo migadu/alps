@@ -13,6 +13,7 @@ import './alps-button';
 import './alps-input';
 import './alps-select';
 import './alps-icon-btn';
+import './alps-loader';
 
 /**
  * SHARING ONE FOLDER, over the mail server's access lists (IMAP ACL).
@@ -265,7 +266,7 @@ export class FolderShareDialog extends LitElement {
   }
 
   private renderEntries() {
-    if (this.loading) return html`<div class="note" role="status">${this.t('folderShare.loading')}</div>`;
+    if (this.loading) return html`<alps-loader class="note" .text=${this.t('folderShare.loading')}></alps-loader>`;
     if (this.listFailed) {
       return html`<div class="note error" role="alert">${this.t('folderShare.listFailed')}</div>`;
     }

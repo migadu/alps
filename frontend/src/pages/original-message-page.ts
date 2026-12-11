@@ -209,8 +209,7 @@ export class OriginalMessagePage extends LitElement {
     if (this.loading) {
       return html`
         <div class="loading-state">
-          <alps-loader></alps-loader>
-          <span>${this.i18nStore?.t('originalMessage.loading')}</span>
+          <alps-loader .text=${this.i18nStore?.t('originalMessage.loading') ?? ''}></alps-loader>
         </div>
       `;
     }

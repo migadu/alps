@@ -314,8 +314,7 @@ export class PrintPage extends LitElement {
     if (this.loading) {
       return html`
         <div class="loading-state">
-          <alps-loader></alps-loader>
-          <span>${this.i18nStore?.t('print.loading')}</span>
+          <alps-loader .text=${this.i18nStore?.t('print.loading') ?? ''}></alps-loader>
         </div>
       `;
     }
