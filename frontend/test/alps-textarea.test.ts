@@ -10,7 +10,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, mount, record, shadow, update } from './helpers/dom';
 import { deepActiveElement } from '../src/utils/active-element';
-import '../src/components/alps-textarea';
+import { fieldStyles } from '../src/utils/field-styles';
+import { AlpsInput } from '../src/components/alps-input';
+import { AlpsTextarea } from '../src/components/alps-textarea';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -65,6 +67,17 @@ describe('alps-textarea', () => {
     await update(el, { errorMessage: '' });
     expect(box.getAttribute('aria-invalid')).toBe('false');
     expect(box.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  // A copy of alps-input's rules missed the theme's field tokens added to
+  // them later: a theme's 2px edge reached the text fields and not the boxes.
+  it("is drawn from the sheet alps-input draws its field from", async () => {
+    expect([AlpsTextarea.styles].flat()).toContain(fieldStyles);
+    expect([AlpsInput.styles].flat()).toContain(fieldStyles);
+    const el = await mount<El>('alps-textarea');
+    expect(shadow(el, 'textarea').classList.contains('field')).toBe(true);
+    const input = await mount<El>('alps-input');
+    expect(shadow(input, 'input').classList.contains('field')).toBe(true);
   });
 
   it('takes the focus asked for in the update that adds it', async () => {

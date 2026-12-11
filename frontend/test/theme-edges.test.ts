@@ -78,8 +78,8 @@ const BUTTONS = [
 ] as const;
 
 const FIELDS = [
-  { name: 'a text field', styles: AlpsInput.styles, selector: 'input' },
-  { name: 'a text area', styles: AlpsTextarea.styles, selector: 'textarea' },
+  { name: 'a text field', styles: AlpsInput.styles, selector: '.field' },
+  { name: 'a text area', styles: AlpsTextarea.styles, selector: '.field' },
   { name: "the filter script's box", styles: RawEditor.styles, selector: '.code-area' },
   { name: 'a select', styles: AlpsSelect.styles, selector: 'select' },
   { name: 'the sign-in fields', styles: LoginPage.styles, selector: '.native-input' },

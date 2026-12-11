@@ -80,8 +80,9 @@ const LOOKS_LIKE_A_BUTTON = /^(?:button|\.[\w-]*(?:btn|button)[\w-]*)$/;
  * Elements that take their outline away and show focus some other way.
  *
  * The lists hand focus to a container and draw the cursor on its row. The
- * composer's fields have no border of their own and sit in its rows, and its
- * editors are the page being written: in each the caret is where focus is.
+ * composer's fields (alps-address-input, and alps-input made plain) have no
+ * border of their own and sit in its rows, and its editors are the page
+ * being written: in each the caret is where focus is.
  * The Sieve editor's text area fills a bordered box, and the box shows focus
  * (pinned below).
  */
@@ -90,6 +91,9 @@ const SHOWN_ELSEWHERE = new Set([
   'plugins/carddav/frontend/contacts-list.ts: .list-content:focus',
   'plugins/caldav/frontend/tasks-list.ts: .scroll',
   'src/components/alps-address-input.ts: input',
+  'src/components/alps-input.ts: :host([plain]) input',
+  'src/components/alps-input.ts: :host([plain]) input:focus',
+  'src/components/alps-input.ts: :host([plain]) input:disabled',
   'src/components/alps-message-composer.ts: .reply-box',
   'src/components/alps-message-composer.ts: .editor-container .ProseMirror',
   'plugins/managesieve/frontend/raw-editor.ts: textarea',

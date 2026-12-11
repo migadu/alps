@@ -44,9 +44,9 @@ export class RawEditor extends LitElement {
 			position: relative;
 			flex: 1;
 			width: 100%;
-			border: 1px solid var(--border-color, #ccc);
+			border: var(--input-border-width, 1px) solid var(--input-border-color, var(--border-color, #e5e7eb));
 			border-radius: var(--input-radius, 6px);
-			background-color: var(--bg-primary, #fff);
+			background-color: var(--alps-input-bg, var(--bg-primary, #ffffff));
 			overflow: hidden;
 		}
 		/* The text area fills the box, so the box shows focus, as the other
@@ -54,8 +54,8 @@ export class RawEditor extends LitElement {
 		   colors, which drop the border colour and the shadow, give it a
 		   system colour. */
 		.code-area:focus-within {
-			border-color: var(--accent-color, #2563eb);
-			box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+			border-color: var(--accent-color, #005A9E);
+			box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
 			outline: 2px solid transparent;
 		}
 		.highlight-layer, textarea {
