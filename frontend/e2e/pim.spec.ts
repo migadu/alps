@@ -801,10 +801,9 @@ test("the invitation inbox counts requests, shows conflicts and files the answer
   // None left to answer: no pill, and Invitations in the menu says none wait.
   await expect(launcher).toHaveCount(0);
   await page.locator("calendar-page .toolbar-menu-btn").click();
-  const invitations = page.locator("calendar-page .toolbar-menu").getByRole("button", { name: "Invitations", exact: true });
-  await invitations.click();
-  await expect(page.locator("calendar-page .toolbar-menu").getByRole("status")).toHaveText("No pending invitations.");
-  await page.keyboard.press("Escape");
+  const invitations = page.locator("calendar-page .toolbar-menu").getByRole("button", { name: /^Invitations\b/ });
+  await expect(invitations).toHaveAccessibleName("Invitations None");
+  await expect(invitations).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   expect(inboxReads).toBe(readsAfterAnswer);
   await expect(page.locator("calendar-month-view .event-chip", { hasText: summary })).toBeVisible({ timeout: 15_000 });

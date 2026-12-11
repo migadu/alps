@@ -1193,6 +1193,10 @@ export class CalendarPage extends LitElement {
         this.invitationCountSeq++;
         this.invitationCount = undefined;
         this.pendingInvitations = [];
+        // The invitations' list closes as the page goes, without a
+        // popup-close (AlpsPopup's teardown is not a close). Left open here,
+        // it kept the pill, counting none, after the last was answered away.
+        this.invitationsOpen = false;
         this.loadedEventWindow = undefined;
         this.clearPushHighlights();
     }
