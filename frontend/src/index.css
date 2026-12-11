@@ -65,10 +65,13 @@
   --btn-radius: 6px;
   --btn-font-size: 14px;
 
-  /* Layout */
+  /* Layout. Every corner is drawn from this scale or from a family's own
+     token below, so a theme reshapes them all by setting these. */
+  --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
+  --radius-xl: 12px;
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
 
@@ -79,7 +82,9 @@
      toward what opened it. A button: --btn-border-width, --btn-border-color (the
      outlined ones), --btn-shadow, --btn-pressed, the transform of one
      pressed, and --btn-corner-shape, the corner-shape its --btn-radius is
-     drawn with (notch cuts a square from each corner). A field: --input-border-width, --input-border-color. */
+     drawn with (notch cuts a square from each corner). A pill (a count, a
+     category): --pill-radius and --pill-corner-shape. A circle (an avatar,
+     a dot): --round-radius. A field: --input-border-width, --input-border-color. */
 }
 
 :root[dir='rtl'] {
@@ -173,7 +178,7 @@ h6 {
 
   ::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb, #7d838c);
-    border-radius: 4px;
+    border-radius: var(--radius-sm, 4px);
   }
 
   ::-webkit-scrollbar-thumb:hover {

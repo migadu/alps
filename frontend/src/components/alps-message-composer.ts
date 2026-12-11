@@ -1446,7 +1446,7 @@ export class AlpsMessageComposer extends LitElement {
       box-sizing: border-box;
       padding: 6px 8px;
       border: 1px solid var(--border-color);
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       font-family: inherit;
       font-size: 13px;
     }

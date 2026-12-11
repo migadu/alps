@@ -174,7 +174,7 @@ export class CalendarZonePicker extends LitElement {
             min-block-size: 32px;
             padding: 6px 12px;
             box-sizing: border-box;
-            border-radius: 6px;
+            border-radius: var(--radius-md, 6px);
             font-size: 14px;
             cursor: pointer;
         }

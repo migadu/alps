@@ -35,7 +35,7 @@ export class CalendarEventState extends LitElement {
             inline-size: 1em;
             block-size: 1em;
             border: 1px solid currentColor;
-            border-radius: 50%;
+            border-radius: var(--round-radius, 50%);
             font-weight: 600;
             line-height: 1;
         }

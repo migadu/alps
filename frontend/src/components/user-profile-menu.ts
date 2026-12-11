@@ -90,7 +90,7 @@ export class UserProfileMenu extends LitElement {
       flex-shrink: 0;
       padding: 1px 5px;
       border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       color: var(--text-muted, #6b7280);
       font: inherit;
       font-size: 12px;
@@ -111,7 +111,7 @@ export class UserProfileMenu extends LitElement {
       box-sizing: border-box;
       width: 10px;
       height: 10px;
-      border-radius: 50%;
+      border-radius: var(--round-radius, 50%);
       box-shadow: 0 0 0 2px var(--bg-primary, #ffffff);
       background: var(--warning, #f59e0b);
     }

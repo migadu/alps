@@ -233,7 +233,7 @@ export class MessageList extends LitElement {
       font-size: 10px;
       font-weight: 500;
       padding: 1px 6px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       border: 1px solid var(--border-color, #e5e7eb);
       margin-inline-end: 6px;
       flex-shrink: 0;
@@ -442,7 +442,7 @@ export class MessageList extends LitElement {
       z-index: var(--stack, auto);
       position: relative;
       border: 2px solid var(--bg-primary, #fff);
-      border-radius: 50%;
+      border-radius: var(--round-radius, 50%);
       background: var(--bg-primary, #fff);
       display: flex;
       align-items: center;
@@ -485,7 +485,7 @@ export class MessageList extends LitElement {
       font-size: 11px;
       font-weight: 500;
       background: var(--bg-secondary, #f3f4f6) !important;
-      border-radius: 50%;
+      border-radius: var(--round-radius, 50%);
       box-sizing: content-box;
     }
 
@@ -705,7 +705,7 @@ export class MessageList extends LitElement {
       font-size: 10px;
       font-weight: 700;
       padding: 1px 5px;
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
       line-height: 1;
       flex-shrink: 0;
     }
@@ -2072,13 +2072,14 @@ export class MessageList extends LitElement {
       textOverflow: 'ellipsis',
       whiteSpace: 'nowrap',
       padding: '6px 12px',
-      borderRadius: '16px',
+      borderRadius: 'var(--pill-radius, 16px)',
       background: 'var(--accent-fill, #005A9E)',
       color: '#fff',
       font: '500 13px/1.4 var(--font-base, sans-serif)',
-      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.18)',
+      boxShadow: 'var(--raised-shadow, 0 4px 12px rgba(0, 0, 0, 0.18))',
       pointerEvents: 'none',
     });
+    pill.style.setProperty('corner-shape', 'var(--pill-corner-shape, round)');
     pill.dir = 'auto';
     document.body.appendChild(pill);
     data.setDragImage(pill, 15, 15);

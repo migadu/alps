@@ -301,7 +301,7 @@ export class AttachmentPreview extends LitElement {
       justify-content: center;
       width: 32px;
       height: 32px;
-      border-radius: 6px;
+      border-radius: var(--radius-md, 6px);
       background: var(--bg-secondary);
       color: var(--text-muted);
       flex-shrink: 0;
@@ -343,7 +343,7 @@ export class AttachmentPreview extends LitElement {
       height: 32px;
       min-width: 32px;
       padding: 0 10px;
-      border-radius: 6px;
+      border-radius: var(--radius-md, 6px);
       background: var(--bg-primary);
       border: 1px solid var(--border-color);
       color: var(--text-primary);
@@ -386,14 +386,14 @@ export class AttachmentPreview extends LitElement {
       object-fit: contain;
       transform: scale(var(--zoom, 1)) rotate(var(--rotation, 0deg));
       transition: transform 0.2s ease;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
     }
     .pdf-container, .text-container {
       width: 100%;
       height: 100%;
       background: var(--bg-primary);
       border: 1px solid var(--border-color);
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
     }
     .pdf-container {
       max-width: 1000px;
@@ -435,7 +435,7 @@ export class AttachmentPreview extends LitElement {
       background: var(--bg-primary);
       border: 1px solid var(--border-color);
       padding: 32px 40px;
-      border-radius: 12px;
+      border-radius: var(--radius-xl, 12px);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -449,7 +449,7 @@ export class AttachmentPreview extends LitElement {
     .card-icon {
       width: 64px;
       height: 64px;
-      border-radius: 12px;
+      border-radius: var(--radius-xl, 12px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -484,7 +484,7 @@ export class AttachmentPreview extends LitElement {
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
       overflow: hidden;
       background: rgba(0, 0, 0, 0.9);
     }
@@ -498,7 +498,7 @@ export class AttachmentPreview extends LitElement {
       transform: translateY(-50%);
       width: 44px;
       height: 44px;
-      border-radius: 50%;
+      border-radius: var(--round-radius, 50%);
       background: var(--bg-primary);
       border: 1px solid var(--border-color);
       color: var(--text-primary);

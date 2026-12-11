@@ -193,7 +193,7 @@ export class AlpsInput extends LitElement {
       background: transparent;
       border: none;
       padding: 0;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       transition: color 0.2s ease, background 0.2s ease;
       outline: none;
     }

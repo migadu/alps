@@ -395,7 +395,7 @@ export class AlpsAddressInput extends LitElement {
       align-items: center;
       background: var(--bg-selected);
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       padding-block: 2px;
       padding-inline: 6px 2px;
       font-size: 13px;
@@ -425,7 +425,7 @@ export class AlpsAddressInput extends LitElement {
       align-items: center;
       justify-content: center;
       padding: 2px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
     }
 
     .pill-remove svg {

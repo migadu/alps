@@ -289,8 +289,8 @@ export class FolderList extends LitElement {
 
     .sidebar-wrapper.collapsed .folder-item {
       border-radius: 0;
-      border-start-start-radius: 6px;
-      border-end-start-radius: 6px;
+      border-start-start-radius: var(--radius-md, 6px);
+      border-end-start-radius: var(--radius-md, 6px);
     }
 
     .folder-item {
@@ -300,7 +300,7 @@ export class FolderList extends LitElement {
       height: 36px;
       padding: 0 4px;
       box-sizing: border-box;
-      border-radius: 6px;
+      border-radius: var(--radius-md, 6px);
       cursor: pointer;
       color: var(--text-color);
       margin-bottom: 2px;
@@ -371,7 +371,8 @@ export class FolderList extends LitElement {
     .folder-badge {
       background: rgba(0,0,0,0.08);
       padding: 2px 8px;
-      border-radius: 12px;
+      border-radius: var(--pill-radius, 12px);
+      corner-shape: var(--pill-corner-shape, round);
       font-size: 11px;
       font-weight: 600;
     }
@@ -481,7 +482,7 @@ export class FolderList extends LitElement {
       padding: 4px;
       display: flex;
       align-items: center;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
     }
     
     .icon-btn:hover {

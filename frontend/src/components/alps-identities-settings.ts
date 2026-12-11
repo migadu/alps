@@ -65,7 +65,7 @@ export class AlpsIdentitiesSettings extends LitElement implements UnsavedChanges
       padding-block: 6px;
       padding-inline: 12px 6px;
       background: var(--bg-secondary);
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
     }
 
     .sender {
@@ -81,7 +81,7 @@ export class AlpsIdentitiesSettings extends LitElement implements UnsavedChanges
       gap: 12px;
       padding: 12px;
       border: 1px solid var(--border-color);
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
     }
 
     .field {

@@ -70,7 +70,7 @@ export class AlpsWebauthnSettings extends LitElement {
             align-items: center;
             padding: 8px 16px;
             background: var(--bg-secondary);
-            border-radius: 8px;
+            border-radius: var(--radius-lg, 8px);
             margin-bottom: 8px;
         }
         .icon-container {

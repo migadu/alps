@@ -48,7 +48,7 @@ export class AlpsAvatar extends LitElement {
       height: var(--avatar-size);
       font-size: var(--avatar-font-size);
       background-color: var(--avatar-color);
-      border-radius: 50%;
+      border-radius: var(--round-radius, 50%);
       color: white;
       display: flex;
       align-items: center;

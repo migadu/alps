@@ -1428,7 +1428,7 @@ export class AlpsFloatingComposer extends LitElement {
       box-sizing: border-box;
       padding: 6px 8px;
       border: 1px solid var(--border-color);
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       font-family: inherit;
       font-size: 13px;
     }
@@ -1481,7 +1481,7 @@ export class AlpsFloatingComposer extends LitElement {
       align-items: center;
       justify-content: center;
       border: 2px dashed var(--accent-color, #005A9E);
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
       color: var(--accent-color, #005A9E);
       font-size: 16px;
       font-weight: 500;

@@ -443,7 +443,7 @@ export class CalendarPage extends LitElement {
             min-block-size: 36px;
             padding: 3px 8px;
             box-sizing: border-box;
-            border-radius: 6px;
+            border-radius: var(--radius-md, 6px);
             cursor: pointer;
             color: var(--text-primary);
             margin-bottom: 2px;
@@ -471,7 +471,7 @@ export class CalendarPage extends LitElement {
             align-items: center;
             flex: 1;
             min-width: 0;
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
         }
 
         .calendar-item span {
@@ -509,7 +509,7 @@ export class CalendarPage extends LitElement {
             forced-color-adjust: none;
             width: 16px;
             height: 16px;
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             border: 2px solid var(--cal-color);
             display: flex;
             align-items: center;
@@ -547,7 +547,7 @@ export class CalendarPage extends LitElement {
             align-items: center;
             gap: 6px;
             padding: 8px;
-            border-radius: 6px;
+            border-radius: var(--radius-md, 6px);
             width: 100%;
         }
 

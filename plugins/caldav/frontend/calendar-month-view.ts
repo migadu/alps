@@ -153,7 +153,7 @@ export class CalendarMonthView extends LitElement {
             min-block-size: 28px;
             padding: 0;
             border: 0;
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             background: var(--bg-secondary, #f9fafb);
             color: var(--text-primary);
             font: inherit;
@@ -176,7 +176,8 @@ export class CalendarMonthView extends LitElement {
             font-weight: 500;
             margin-bottom: 4px;
             padding: 2px 6px;
-            border-radius: 12px;
+            border-radius: var(--pill-radius, 12px);
+            corner-shape: var(--pill-corner-shape, round);
         }
         button.date-number { cursor: pointer; }
         .date-number:focus-visible {
@@ -208,7 +209,7 @@ export class CalendarMonthView extends LitElement {
             color: var(--event-text, #ffffff);
             font-size: 11px;
             padding: 2px 6px;
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;

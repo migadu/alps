@@ -77,7 +77,7 @@ export class CalendarEventPreview extends LitElement {
 
         .card {
             background: var(--bg-secondary, #f3f4f6);
-            border-radius: 8px;
+            border-radius: var(--radius-lg, 8px);
             padding: 12px;
             margin-bottom: 8px;
             display: flex;

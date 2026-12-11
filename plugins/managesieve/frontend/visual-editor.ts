@@ -49,7 +49,7 @@ export class VisualEditor extends LitElement {
 		}
 		.rule-card {
 			position: relative;
-			border-radius: 8px;
+			border-radius: var(--radius-lg, 8px);
 			padding: 16px;
 			background: var(--bg-secondary);
 			display: flex;

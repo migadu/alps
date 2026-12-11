@@ -71,7 +71,7 @@ export class AlpsThreadCard extends LitElement {
 
     .thread-card {
       border: 1px solid var(--border-color);
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
       background: var(--bg-primary, #fff);
       overflow: hidden;
       transition: box-shadow 0.2s ease;
@@ -177,7 +177,7 @@ export class AlpsThreadCard extends LitElement {
     .thread-card-badge {
       font-size: 10px;
       padding: 2px 6px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       background: var(--bg-secondary, #e5e7eb);
       color: var(--text-color, #374151);
       font-weight: 500;
@@ -295,7 +295,7 @@ export class AlpsThreadCard extends LitElement {
       color: var(--text-muted);
       font-style: italic;
       border: 1px dashed var(--border-color);
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
     }
 
     .reader-load-error {

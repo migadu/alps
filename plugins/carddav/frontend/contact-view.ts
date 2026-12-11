@@ -320,7 +320,8 @@ export class AlpsContactView extends LitElement {
       background: var(--bg-selected, #eff6ff);
       color: var(--accent-hover, #2563eb);
       padding: 4px 12px;
-      border-radius: 16px;
+      border-radius: var(--pill-radius, 16px);
+      corner-shape: var(--pill-corner-shape, round);
       font-size: 12px;
       font-weight: 500;
     }

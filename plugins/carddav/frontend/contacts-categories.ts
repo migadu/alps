@@ -47,8 +47,8 @@ export class AlpsContactsCategories extends LitElement {
     }
     .sidebar-wrapper.collapsed .category-item {
       border-radius: 0;
-      border-start-start-radius: 6px;
-      border-end-start-radius: 6px;
+      border-start-start-radius: var(--radius-md, 6px);
+      border-end-start-radius: var(--radius-md, 6px);
     }
     .sidebar-content {
       flex: 1;
@@ -63,7 +63,7 @@ export class AlpsContactsCategories extends LitElement {
       height: 36px;
       padding: 0 8px;
       box-sizing: border-box;
-      border-radius: 6px;
+      border-radius: var(--radius-md, 6px);
       cursor: pointer;
       color: var(--text-primary);
       margin-bottom: 2px;
@@ -94,7 +94,8 @@ export class AlpsContactsCategories extends LitElement {
     .category-badge {
       background: rgba(0,0,0,0.08);
       padding: 2px 8px;
-      border-radius: 12px;
+      border-radius: var(--pill-radius, 12px);
+      corner-shape: var(--pill-corner-shape, round);
       font-size: 11px;
       font-weight: 600;
       color: var(--text-secondary);
@@ -148,7 +149,7 @@ export class AlpsContactsCategories extends LitElement {
       align-items: center;
       flex: 1;
       min-width: 0;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
     }
     /* Drawn as alps-icon-btn draws its icon, without the button. */
     .category-icon {

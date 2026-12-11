@@ -55,7 +55,7 @@ export class AlpsFolderSelectorPopup extends LitElement {
       flex-direction: row;
       gap: 16px;
       margin-top: -4px; /* offset popup padding at top */
-      border-radius: 6px 6px 0 0;
+      border-radius: var(--radius-md, 6px) var(--radius-md, 6px) 0 0;
     }
 
     .action-box label {

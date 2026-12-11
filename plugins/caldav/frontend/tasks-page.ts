@@ -173,7 +173,7 @@ export class TasksPage extends LitElement {
                 padding: 0 8px;
                 box-sizing: border-box;
                 border: none;
-                border-radius: 6px;
+                border-radius: var(--radius-md, 6px);
                 background: transparent;
                 color: var(--text-primary, #111827);
                 font-family: inherit;
@@ -216,7 +216,7 @@ export class TasksPage extends LitElement {
             .task-list-row {
                 display: flex;
                 align-items: center;
-                border-radius: 6px;
+                border-radius: var(--radius-md, 6px);
                 margin-block-end: 2px;
             }
             .task-list-row:has(.active) {

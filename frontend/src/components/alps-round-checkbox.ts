@@ -52,7 +52,7 @@ export class AlpsRoundCheckbox extends LitElement {
       block-size: var(--round-checkbox-size, 24px);
       padding: 0;
       border: 2px solid var(--text-muted, #9ca3af);
-      border-radius: 50%;
+      border-radius: var(--round-radius, 50%);
       background: transparent;
       color: #fff;
       cursor: pointer;

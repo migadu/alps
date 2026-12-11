@@ -70,7 +70,7 @@ export class CalendarMiniMonth extends LitElement {
         }
 
         .mini-day {
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             cursor: pointer;
             position: relative;
             display: flex;
@@ -109,7 +109,7 @@ export class CalendarMiniMonth extends LitElement {
             transform: translateX(-50%);
             width: 4px;
             height: 4px;
-            border-radius: 50%;
+            border-radius: var(--round-radius, 50%);
             background-color: var(--text-secondary, #4b5563);
         }
         .mini-day.today.has-event .day-num::after {

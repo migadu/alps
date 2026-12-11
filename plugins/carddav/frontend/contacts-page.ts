@@ -243,7 +243,7 @@ export class ContactsPage extends LitElement {
       min-height: 80px;
       padding: 8px 12px;
       border: 1px solid var(--border-color, #d1d5db);
-      border-radius: 6px;
+      border-radius: var(--radius-md, 6px);
       font-family: inherit;
       font-size: 14px;
       resize: vertical;

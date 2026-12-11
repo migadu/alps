@@ -58,7 +58,7 @@ export class OriginalMessagePage extends LitElement {
       margin-bottom: 24px;
       background: var(--bg-secondary, #f9fafb);
       border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
       overflow: hidden;
     }
     .metadata-table th,
@@ -90,7 +90,7 @@ export class OriginalMessagePage extends LitElement {
     .raw-content {
       background: var(--bg-secondary, #f9fafb);
       padding: 16px;
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
       border: 1px solid var(--border-color, #e5e7eb);
       overflow-x: auto;
       font-family: var(--font-mono);
@@ -102,7 +102,7 @@ export class OriginalMessagePage extends LitElement {
     alps-banner {
       position: static;
       margin-bottom: 24px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       overflow: hidden;
     }
     .auth-status-container {

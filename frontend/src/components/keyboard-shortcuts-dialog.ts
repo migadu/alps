@@ -43,7 +43,7 @@ export class KeyboardShortcutsDialog extends LitElement {
     dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 20px; margin: 0; }
     dt { text-align: end; }
     dd { margin: 0; overflow-wrap: anywhere; }
-    kbd { font: inherit; font-size: 12px; border: 1px solid var(--border-color); border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+    kbd { font: inherit; font-size: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm, 4px); padding: 2px 6px; white-space: nowrap; }
     label { display: flex; align-items: center; gap: 8px; min-block-size: 32px; color: var(--text-primary); cursor: pointer; }
     input { accent-color: var(--accent-color); }
     .hint { color: var(--text-muted); font-size: 12px; margin-block: 4px 16px; }

@@ -38,7 +38,7 @@ export class AlpsToggle extends LitElement {
       flex: 1;
       box-sizing: border-box;
       background-color: var(--bg-secondary, #f3f4f6);
-      border-radius: 6px;
+      border-radius: var(--radius-md, 6px);
       padding: 2px;
       border: 1px solid var(--border-color, #e5e7eb);
     }
@@ -46,7 +46,7 @@ export class AlpsToggle extends LitElement {
     label {
       position: relative;
       padding: 4px 16px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       cursor: pointer;
       font-family: inherit;
       font-size: 13px;

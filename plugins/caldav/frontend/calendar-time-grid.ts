@@ -172,7 +172,7 @@ export class CalendarTimeGrid extends LitElement {
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 50%;
+            border-radius: var(--round-radius, 50%);
             color: var(--text-primary, #111827);
         }
         .time-grid-day-number.today {
@@ -337,7 +337,7 @@ export class CalendarTimeGrid extends LitElement {
             background-color: var(--event-color, rgba(37, 99, 235, 0.9));
             border-color: var(--event-color, currentColor);
             color: var(--event-text, #ffffff);
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             padding: 4px 6px;
             font-size: 11px;
             overflow: hidden;
@@ -372,7 +372,7 @@ export class CalendarTimeGrid extends LitElement {
             color: var(--event-text, #ffffff);
             font-size: 11px;
             padding: 2px 6px;
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -429,7 +429,7 @@ export class CalendarTimeGrid extends LitElement {
             top: -5px;
             width: 8px;
             height: 8px;
-            border-radius: 50%;
+            border-radius: var(--round-radius, 50%);
             background-color: var(--error, #ef4444);
         }
     `, pushHighlightStyles];
