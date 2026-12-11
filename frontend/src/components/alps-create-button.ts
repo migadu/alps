@@ -27,7 +27,10 @@ export class AlpsCreateButton extends LitElement {
       width: 100%;
       height: 36px;
       font-size: 14px;
-      overflow: hidden;
+      /* Clipped while the sidebar folds, but not the focus ring (2px out, 2px
+         wide) or a theme's shadow, which reach past the button's edge. */
+      overflow: clip;
+      overflow-clip-margin: 4px;
       --btn-padding: 8px 16px;
       --btn-gap: 8px;
       transition: all 0.2s ease;
