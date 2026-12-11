@@ -2,6 +2,9 @@ import { CalendarPushController } from './calendar-push';
 import { isCalDAVNotConfigured } from './dav-state';
 import '../../../frontend/src/components/alps-banner';
 import '../../../frontend/src/components/alps-color-dot';
+import '../../../frontend/src/components/alps-initial-loader';
+import { endBoot, isBooting } from '../../../frontend/src/utils/boot-splash';
+import { announcePageReady } from '../../../frontend/src/utils/page-ready';
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
@@ -71,6 +74,10 @@ export class TasksPage extends LitElement {
     @state() selectedCalendar = '';
     @state() searchQuery = '';
     @state() loading = true;
+    /** See ReadyingPage (`utils/page-ready`). */
+    pageReady = false;
+    /** The boot's splash, over the page the app loaded on until its first list lands. */
+    @state() private showInitialLoader = false;
     /** Which tasks `tasks` holds: 'active', 'closed', or 'all' for a search. */
     @state() loadedScope = '';
     @state() pendingPaths: Set<string> = new Set();
@@ -315,6 +322,7 @@ export class TasksPage extends LitElement {
 
     connectedCallback() {
         super.connectedCallback();
+        this.showInitialLoader = isBooting();
         window.addEventListener('resize', this.handleResize);
         window.addEventListener('hashchange', this.handleHashChange);
         if (this.settingsStore) {
@@ -506,7 +514,24 @@ export class TasksPage extends LitElement {
             console.error('Failed to load tasks', e);
             this.failed('tasks.loadFailed', e);
         } finally {
-            if (epoch === this.readEpoch) this.loading = false;
+            if (epoch === this.readEpoch) {
+                this.loading = false;
+                this.firstListLanded();
+            }
+        }
+    }
+
+    /**
+     * The page has its first list, read or failed: the shell may show it, and
+     * a boot on it is over, as on Mail and Contacts.
+     */
+    private firstListLanded() {
+        if (this.pageReady) return;
+        this.pageReady = true;
+        announcePageReady(this);
+        if (this.showInitialLoader) {
+            this.showInitialLoader = false;
+            endBoot();
         }
     }
 
@@ -805,6 +830,7 @@ export class TasksPage extends LitElement {
         const defaultList = this.selectedCalendar || this.lists[0]?.path || '';
 
         return html`
+            <alps-initial-loader ?hidden=${!this.showInitialLoader}></alps-initial-loader>
             <app-header
                 currentTab="tasks"
                 .username=${this.username}

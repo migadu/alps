@@ -57,12 +57,13 @@ function splashesSeen(page: Page): Promise<string[]> {
   });
 }
 
-/** Reloads the app on `hash`, so that page is the one the boot draws. */
+/** Reloads the app on `hash`, so that page is the one the boot draws, and waits for its splash to lift. */
 async function bootOn(page: Page, hash: string, ready: string): Promise<void> {
   await login(page);
   await page.goto(`/${hash}`);
   await page.reload();
   await expect(page.locator(`${ready} app-header`)).toBeVisible();
+  await expect(page.locator(`${ready} alps-initial-loader`)).toHaveAttribute("hidden", "");
 }
 
 test("Messages, reached from a session loaded on the calendar, draws no boot splash", async ({ page }) => {
@@ -90,15 +91,18 @@ test("Contacts, reached from a session loaded on the tasks page, draws no boot s
   expect(await splashesSeen(page)).toEqual([]);
 });
 
-test("the page the app loaded on still covers itself until its first listing", async ({ page }) => {
-  // The other half of the rule: the boot's own page keeps its splash, so the
-  // fix did not simply turn it off.
-  await login(page);
-  await page.goto("/#/contacts");
-  await page.addInitScript(watchForSplash);
-  await page.reload();
-  await expect(page.locator("contacts-page app-header")).toBeVisible();
-  await expect(page.locator("contacts-page alps-initial-loader")).toHaveAttribute("hidden", "");
+// The other half of the rule: the boot's own page keeps its splash, so the fix
+// did not simply turn it off. Calendar and Tasks drew none, and showed their
+// page empty until their data came; now they cover themselves as Contacts does.
+for (const [hash, tag] of [["#/contacts", "contacts-page"], ["#/calendar", "calendar-page"], ["#/tasks", "tasks-page"]]) {
+  test(`${tag}, the page the app loaded on, covers itself until its first listing`, async ({ page }) => {
+    await login(page);
+    await page.goto(`/${hash}`);
+    await page.addInitScript(watchForSplash);
+    await page.reload();
+    await expect(page.locator(`${tag} app-header`)).toBeVisible();
+    await expect(page.locator(`${tag} alps-initial-loader`)).toHaveAttribute("hidden", "");
 
-  expect(await splashesSeen(page)).toEqual(["contacts-page"]);
-});
+    expect(await splashesSeen(page)).toEqual([tag]);
+  });
+}

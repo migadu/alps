@@ -29,6 +29,10 @@ interface Held {
 }
 
 const work = { calendars: [{ name: 'Work', description: '', path: '/cal/work/' }] };
+const lateEvent = {
+  uid: 'late', summary: 'Late', start: '2026-09-10T09:00:00Z', end: '2026-09-10T10:00:00Z',
+  path: '/cal/work/late.ics', calendarPath: '/cal/work/',
+};
 const noTasks = { tasks: [], calendars: [], failedCalendars: 0 };
 
 afterEach(() => {
@@ -37,7 +41,10 @@ afterEach(() => {
   window.location.hash = '';
 });
 
-/** The calendar page, its first read of the calendars and of the tasks held open. */
+/**
+ * The calendar page, its first read of the calendars and of the tasks held
+ * open. The events, asked for beside them, answer at once.
+ */
 async function openCalendar() {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const calendars: Held[] = [];
@@ -45,7 +52,7 @@ async function openCalendar() {
   vi.spyOn(calendarService, 'fetchCalendars').mockImplementation(() => new Promise((resolve, reject) => {
     calendars.push({ resolve, reject });
   }));
-  const events = vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
+  const events = vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [lateEvent] });
   vi.spyOn(tasksService, 'fetchTasks').mockImplementation(() => new Promise((resolve, reject) => {
     tasks.push({ resolve, reject });
   }));
@@ -73,7 +80,7 @@ describe('a read that answers after the page is left', () => {
     expect(toasts.map((toast) => toast.detail.message)).toEqual([]);
   });
 
-  it('writes nothing into the page, and asks for no events', async () => {
+  it('writes nothing into the page, and asks for nothing more', async () => {
     const { el, calendars, tasks, events } = await openCalendar();
 
     el.remove();
@@ -82,7 +89,9 @@ describe('a read that answers after the page is left', () => {
     await settle();
 
     expect(el.calendars).toEqual([]);
-    expect(events).not.toHaveBeenCalled();
+    expect(el.events).toEqual([]);
+    // Asked for beside the calendars, before the page was left.
+    expect(events).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the page to read afresh, and finish loading, when it is shown again', async () => {

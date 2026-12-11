@@ -106,6 +106,9 @@ test('the sidebar month caption remains one line at a narrow docked width', asyn
   await login(page);
   await page.goto('/#/calendar/month/2026-09');
   const sidebar = page.locator('calendar-page alps-sidebar');
+  // The calendar arrives out of sight until its first view is drawn: drag
+  // the handle once it is on screen, as a user would.
+  await expect(sidebar).toBeVisible();
   const handle = await sidebar.locator('.sidebar-resizer').boundingBox();
   expect(handle).not.toBeNull();
   const x = handle!.x + handle!.width / 2;
