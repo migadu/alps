@@ -201,19 +201,6 @@ export class LoginPage extends LitElement {
     .submit-btn:active:not(:disabled) {
       transform: scale(0.98);
     }
-
-    .spinner {
-      animation: spin 1s linear infinite;
-      display: flex;
-      width: 18px;
-      height: 18px;
-    }
-
-    .spinner svg {
-      width: 100%;
-      height: 100%;
-      fill: currentColor;
-    }
   `];
 
   @state() private notice: LoginNotice | null = null;

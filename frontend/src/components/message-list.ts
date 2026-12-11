@@ -548,22 +548,6 @@ export class MessageList extends LitElement {
       height: 18px;
       fill: currentColor;
     }
-    
-    .spinner {
-      animation: spin 3s linear infinite;
-      display: flex;
-      margin-inline-end: 8px;
-    }
-    
-    .spinner .icon {
-      width: 32px;
-      height: 32px;
-    }
-
-    @keyframes spin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
 
 
 

@@ -118,19 +118,6 @@ export class PrintPage extends LitElement {
       color: #dc2626;
       flex-direction: column;
     }
-    .spinner {
-      animation: spin 3s linear infinite;
-      display: flex;
-    }
-    .spinner svg {
-      width: 32px;
-      height: 32px;
-      fill: currentColor;
-    }
-    @keyframes spin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
     @media print {
       body { padding: 0 !important; margin: 0 !important; }
       .print-container { padding: 0; max-width: none; }

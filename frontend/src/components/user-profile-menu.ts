@@ -9,6 +9,7 @@ import { popupStyles, type AlpsPopup } from './alps-popup';
 import './alps-popup';
 import './alps-icon-btn';
 import './alps-storage-usage';
+import './alps-loader';
 import type { AlpsStorageUsage, StorageChange } from './alps-storage-usage';
 import { renderIcon } from '../utils/ui';
 import { MessageCache } from '../utils/message-cache';
@@ -267,7 +268,6 @@ export class UserProfileMenu extends LitElement {
     
     render(html`
       <style>
-        @keyframes global-spin { to { transform: rotate(360deg); } }
         .switch-overlay {
           position: fixed;
           inset: 0;
@@ -279,19 +279,9 @@ export class UserProfileMenu extends LitElement {
           opacity: 0;
           transition: opacity 0.3s ease-in;
         }
-        .switch-overlay .spinner {
-          display: inline-flex;
-          width: 32px;
-          height: 32px;
-          animation: global-spin 1s linear infinite;
-          color: var(--accent-color, #2563eb);
-        }
-        .switch-overlay svg { width: 100%; height: 100%; fill: currentColor; }
       </style>
       <div id="switch-account-overlay" class="switch-overlay">
-        <div class="spinner">
-          ${renderIcon('edelweiss')}
-        </div>
+        <alps-loader></alps-loader>
       </div>
     `, overlayContainer);
 
