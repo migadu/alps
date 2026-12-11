@@ -31,6 +31,7 @@ export class AlpsNavButtons extends LitElement {
             border: 1px solid var(--border-color, #e5e7eb);
             padding: 6px 12px;
             cursor: pointer;
+            font-family: inherit;
             font-size: 13px;
             font-weight: 500;
             color: var(--text-primary, #111827);
