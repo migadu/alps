@@ -1,4 +1,4 @@
-import{_ as e,d as t,g as n,u as r,x as i,y as a}from"./lit-l8X9rfR5.js";import{t as o}from"./label-focus-CD9cNhhf.js";import{n as s,t as c}from"./alps-button-DhD55shp.js";var l=class extends n{constructor(...e){super(...e),this.value=``,this.placeholder=``,this.label=``,this.inputDir=`auto`,this.rows=0,this.required=!1,this.disabled=!1,this.readOnly=!1,this.autofocus=!1,this.code=!1,this.stopLabelWatch=null}static{this.styles=[s,i`
+import{_ as e,d as t,g as n,u as r,x as i,y as a}from"./lit-l8X9rfR5.js";import{t as o}from"./label-focus-CD9cNhhf.js";import{n as s,t as c}from"./alps-button-CwbemwiK.js";var l=class extends n{constructor(...e){super(...e),this.value=``,this.placeholder=``,this.label=``,this.inputDir=`auto`,this.rows=0,this.required=!1,this.disabled=!1,this.readOnly=!1,this.autofocus=!1,this.code=!1,this.stopLabelWatch=null}static{this.styles=[s,i`
     :host {
       display: block;
       inline-size: 100%;
