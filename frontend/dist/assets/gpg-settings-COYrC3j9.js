@@ -1,5 +1,5 @@
 const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/openpgp-7ptK92FR.js","assets/rolldown-runtime-XKyaHtl9.js"])))=>i.map(i=>d[i]);
-import{S as e,_ as t,b as n,f as r,o as i,p as a,u as o}from"./lit-C1JpwTAY.js";import{i as s}from"./fetch-utils-DkZDSAfW.js";import{a as c,s as l,t as u}from"./alps-button-CNWUPMlW.js";import"./alps-input-IoFFIXcS.js";import{tt as d}from"./index-CvE-u6Id.js";import{d as f,f as p}from"./settings-store-DIDLY9td.js";var m=class extends t{constructor(...e){super(...e),this.loading=!0,this.loadFailed=!1,this.generating=!1,this.importing=!1,this.importError=``,this.keyring=null,this.pubKeyInput=``,this.privKeyInput=``,this.viewState=`default`,this.showPassphrasePrompt=!1,this.passphrasePromptMode=`lock`,this.showPurgeConfirm=!1,this.resolvePassphrase=null,this.passphrasePromptId=0,this.resolveError=null}static{this.styles=e`
+import{S as e,_ as t,b as n,f as r,p as i,s as a,u as o}from"./lit-BSb_Dv7t.js";import{i as s}from"./fetch-utils-Bj6Lb2Pw.js";import{a as c,s as l,t as u}from"./alps-button-CtR-LBbE.js";import"./alps-input-w1Xn-WZP.js";import"./alps-textarea-CGh2_voX.js";import{tt as d}from"./index-B22Kfn87.js";import{d as f,f as p}from"./settings-store-Db5yGihz.js";var m=class extends t{constructor(...e){super(...e),this.loading=!0,this.loadFailed=!1,this.generating=!1,this.importing=!1,this.importError=``,this.keyring=null,this.pubKeyInput=``,this.privKeyInput=``,this.viewState=`default`,this.showPassphrasePrompt=!1,this.passphrasePromptMode=`lock`,this.showPurgeConfirm=!1,this.resolvePassphrase=null,this.passphrasePromptId=0,this.resolveError=null}static{this.styles=e`
         :host {
             display: block;
         }
@@ -13,17 +13,8 @@ import{S as e,_ as t,b as n,f as r,o as i,p as a,u as o}from"./lit-C1JpwTAY.js";
             font-size: 14px;
             font-weight: 500;
         }
-        textarea {
-            width: 100%;
-            height: 150px;
-            padding: 12px;
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            font-family: monospace;
-            font-size: 12px;
-            box-sizing: border-box;
-            background: var(--bg-secondary);
-            color: var(--text-color);
+        alps-textarea {
+            --textarea-min-height: 150px;
         }
         .actions {
             display: flex;
@@ -73,13 +64,13 @@ import{S as e,_ as t,b as n,f as r,o as i,p as a,u as o}from"./lit-C1JpwTAY.js";
                     <alps-setting-group description="${this.i18nStore?.t(`gpg.importUnencryptedDesc`)}" style="margin-bottom: 24px;"></alps-setting-group>
                     
                     <alps-setting-group label="${this.i18nStore?.t(`gpg.publicKeyBlock`)}" style="margin-bottom: 24px;">
-                        <!-- Each box named by the label above it, which is in
-                             alps-setting-group's shadow root and cannot reach it. -->
-                        <textarea dir="ltr" aria-label=${this.i18nStore?.t(`gpg.publicKeyBlock`)??``} .value=${this.pubKeyInput} @input=${e=>this.pubKeyInput=e.target.value}></textarea>
+                        <alps-textarea code input-dir="ltr" label=${this.i18nStore?.t(`gpg.publicKeyBlock`)??``} .value=${this.pubKeyInput}
+                            @input=${e=>this.pubKeyInput=e.target.value}></alps-textarea>
                     </alps-setting-group>
 
                     <alps-setting-group label="${this.i18nStore?.t(`gpg.privateKeyBlock`)}" style="margin-bottom: 24px;">
-                        <textarea dir="ltr" aria-label=${this.i18nStore?.t(`gpg.privateKeyBlock`)??``} .value=${this.privKeyInput} @input=${e=>this.privKeyInput=e.target.value}></textarea>
+                        <alps-textarea code input-dir="ltr" label=${this.i18nStore?.t(`gpg.privateKeyBlock`)??``} .value=${this.privKeyInput}
+                            @input=${e=>this.privKeyInput=e.target.value}></alps-textarea>
                     </alps-setting-group>
 
                     <div class="actions">
@@ -97,7 +88,7 @@ import{S as e,_ as t,b as n,f as r,o as i,p as a,u as o}from"./lit-C1JpwTAY.js";
                 </alps-setting-group>
             `}
 
-            ${this.showPassphrasePrompt?i(this.passphrasePromptId,n`
+            ${this.showPassphrasePrompt?a(this.passphrasePromptId,n`
                 <ui-prompt
                     heading="${this.passphrasePromptMode===`unlock`?this.i18nStore?.t(`gpg.passphraseRequired`):this.passphrasePromptMode===`confirm`?this.i18nStore?.t(`gpg.passphraseConfirmTitle`):this.i18nStore?.t(`gpg.passphraseSetTitle`)}"
                     confirmText="${this.passphrasePromptMode===`unlock`?this.i18nStore?.t(`gpg.unlock`):this.passphrasePromptMode===`confirm`?this.i18nStore?.t(`gpg.confirm`):this.i18nStore?.t(`gpg.lock`)}"
@@ -125,4 +116,4 @@ import{S as e,_ as t,b as n,f as r,o as i,p as a,u as o}from"./lit-C1JpwTAY.js";
                     @cancel=${()=>this.showPurgeConfirm=!1}
                 ></ui-confirm>
             `:``}
-        `}};u([a({context:c,subscribe:!0})],m.prototype,`i18nStore`,void 0),u([o()],m.prototype,`loading`,void 0),u([o()],m.prototype,`loadFailed`,void 0),u([o()],m.prototype,`generating`,void 0),u([o()],m.prototype,`importing`,void 0),u([o()],m.prototype,`importError`,void 0),u([o()],m.prototype,`keyring`,void 0),u([o()],m.prototype,`pubKeyInput`,void 0),u([o()],m.prototype,`privKeyInput`,void 0),u([o()],m.prototype,`viewState`,void 0),u([o()],m.prototype,`showPassphrasePrompt`,void 0),u([o()],m.prototype,`passphrasePromptMode`,void 0),u([o()],m.prototype,`showPurgeConfirm`,void 0),u([o()],m.prototype,`passphrasePromptId`,void 0),m=u([r(`alps-gpg-settings`)],m);export{m as AlpsGpgSettings};
+        `}};u([i({context:c,subscribe:!0})],m.prototype,`i18nStore`,void 0),u([o()],m.prototype,`loading`,void 0),u([o()],m.prototype,`loadFailed`,void 0),u([o()],m.prototype,`generating`,void 0),u([o()],m.prototype,`importing`,void 0),u([o()],m.prototype,`importError`,void 0),u([o()],m.prototype,`keyring`,void 0),u([o()],m.prototype,`pubKeyInput`,void 0),u([o()],m.prototype,`privKeyInput`,void 0),u([o()],m.prototype,`viewState`,void 0),u([o()],m.prototype,`showPassphrasePrompt`,void 0),u([o()],m.prototype,`passphrasePromptMode`,void 0),u([o()],m.prototype,`showPurgeConfirm`,void 0),u([o()],m.prototype,`passphrasePromptId`,void 0),m=u([r(`alps-gpg-settings`)],m);export{m as AlpsGpgSettings};

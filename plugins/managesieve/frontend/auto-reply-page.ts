@@ -8,6 +8,7 @@ import '../../../frontend/src/components/alps-input';
 import '../../../frontend/src/components/alps-loader';
 import '../../../frontend/src/components/alps-select';
 import '../../../frontend/src/components/alps-setting-group';
+import '../../../frontend/src/components/alps-textarea';
 import { AUTO_REPLY_DAYS, DEFAULT_AUTO_REPLY, type AutoReply } from './auto-reply';
 import { managesieveService, TwoVacationsError } from './managesieve-service';
 import { UnsavedEdit } from './unsaved';
@@ -86,27 +87,8 @@ export class AutoReplyPage extends LitElement {
 			color: var(--text-secondary);
 			line-height: 1.4;
 		}
-		textarea {
-			width: 100%;
-			min-height: 140px;
-			box-sizing: border-box;
-			padding: var(--input-padding, 8px 12px);
-			border: 1px solid var(--border-color);
-			border-radius: var(--input-radius, 6px);
-			background-color: var(--bg-primary);
-			color: var(--text-primary);
-			font-size: var(--input-font-size, 14px);
-			font-family: var(--font-base);
-			line-height: 1.5;
-			resize: vertical;
-			outline: none;
-		}
-		/* The transparent outline paints nothing here; forced colors, which drop
-		   the border colour and the shadow, give it a system colour. */
-		textarea:focus {
-			border-color: var(--accent-color, #2563eb);
-			box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
-			outline: 2px solid transparent;
+		alps-textarea {
+			--textarea-min-height: 140px;
 		}
 		.dates {
 			display: flex;
@@ -344,8 +326,8 @@ export class AutoReplyPage extends LitElement {
 			</alps-setting-group>
 
 			<alps-setting-group label=${this.t('managesieve.autoReply.message')} description=${this.t('managesieve.autoReply.messageDesc')}>
-				<textarea dir="auto" aria-label=${this.t('managesieve.autoReply.message')} .value=${draft.message} placeholder=${this.t('managesieve.autoReply.messagePlaceholder')}
-					@input=${(e: Event) => this.edit({ message: (e.target as HTMLTextAreaElement).value })}></textarea>
+				<alps-textarea label=${this.t('managesieve.autoReply.message')} .value=${draft.message} placeholder=${this.t('managesieve.autoReply.messagePlaceholder')}
+					@input=${(e: Event) => this.edit({ message: (e.target as HTMLTextAreaElement).value })}></alps-textarea>
 			</alps-setting-group>
 
 			${this.offersDates ? html`

@@ -1,8 +1,10 @@
 import { LitElement, css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import type { AlpsInput } from '../../../frontend/src/components/alps-input';
 import type { AlpsSelect } from '../../../frontend/src/components/alps-select';
 import type { I18nStore } from '../../../frontend/src/store/i18n-store';
 import type { Reminder, ReminderUnit, ReminderWhen } from './calendar-service';
+import '../../../frontend/src/components/alps-input';
 import '../../../frontend/src/components/alps-select';
 import '../../../frontend/src/components/alps-icon-btn';
 
@@ -66,19 +68,7 @@ export class CalendarReminderEditor extends LitElement {
         .reminder-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-block-end: 8px; }
         .quantity, .unit { flex: 1 1 80px; min-inline-size: 0; }
         .when { flex: 2 1 110px; min-inline-size: 0; }
-        .quantity input {
-            box-sizing: border-box;
-            inline-size: 100%;
-            block-size: 36px;
-            border: 1px solid var(--border-color);
-            border-radius: var(--input-radius, 6px);
-            padding-inline: 8px;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            font: inherit;
-        }
         .other-reminders { margin-block: 6px; color: var(--text-secondary); font-size: 13px; }
-        .quantity input:disabled { opacity: 0.7; }
     `;
 
     private t(key: string, params?: Record<string, unknown>) {
@@ -86,8 +76,8 @@ export class CalendarReminderEditor extends LitElement {
     }
 
     reportValidity(): boolean {
-        return [...(this.shadowRoot?.querySelectorAll<HTMLInputElement>('input') ?? [])]
-            .every(input => input.reportValidity());
+        return [...(this.shadowRoot?.querySelectorAll<AlpsInput>('alps-input') ?? [])]
+            .every(field => field.reportValidity());
     }
 
     private change(reminders: Reminder[]) {
@@ -125,12 +115,12 @@ export class CalendarReminderEditor extends LitElement {
                     <div class="reminder-row">
                         <div class="quantity">
                             <label for="reminder-amount-${index}">${this.t('amount')}</label>
-                            <input id="reminder-amount-${index}" type="number" dir="ltr" min="0" step="1" required
-                                ?disabled=${locked}
+                            <alps-input id="reminder-amount-${index}" class="reminder-amount" type="number" min="0" step="1" required
+                                label=${this.t('amount')} ?disabled=${locked}
                                 max=${Math.floor(MAX_SECONDS / UNIT_SECONDS[reminder.unit])}
                                 .value=${Number.isNaN(reminder.amount) ? '' : String(reminder.amount)}
-                                @input=${(event: Event) => this.edit(index, { amount: (event.target as HTMLInputElement).valueAsNumber })}
-                            />
+                                @input=${(event: Event) => this.edit(index, { amount: (event.currentTarget as AlpsInput).valueAsNumber })}
+                            ></alps-input>
                         </div>
                         <div class="unit">
                             <label for="reminder-unit-${index}">${this.t('unit')}</label>

@@ -401,7 +401,9 @@ describe('calendar sharing', () => {
       sharees: [sharee],
       i18nStore: new I18nStore(),
     });
-    const access = shadow<HTMLSelectElement>(el, 'select[aria-label]');
+    const field = shadow<HTMLElement & { updateComplete: Promise<boolean> }>(el, 'li alps-select');
+    await field.updateComplete;
+    const access = shadow<HTMLSelectElement>(field, 'select[aria-label]');
     expect(access.value).toBe('read-write');
     access.value = 'read';
     access.dispatchEvent(new Event('change', { bubbles: true }));

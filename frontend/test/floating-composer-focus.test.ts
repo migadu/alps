@@ -105,8 +105,10 @@ describe('Tab from the subject', () => {
     // Opening focuses the body, a frame late: let that land before the test
     // puts the user in the subject, or it lands afterwards and moves them.
     await nextFrame();
-    const subject = el.shadowRoot!.querySelector('input.field-input') as HTMLInputElement;
-    expect(subject).not.toBeNull();
+    const field = el.shadowRoot!.querySelector('alps-input.subject') as El;
+    expect(field).not.toBeNull();
+    await field.updateComplete;
+    const subject = field.shadowRoot!.querySelector('input') as HTMLInputElement;
     subject.focus();
     return { body, subject };
   }

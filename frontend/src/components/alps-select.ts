@@ -23,6 +23,11 @@ export class AlpsSelect extends LitElement {
 	 * element alone, `disabled` left the select as usable as ever.
 	 */
 	@property({ type: Boolean }) disabled = false;
+	/**
+	 * No box of its own, for a field that sits in a row which draws one: the
+	 * composer's From. The row shows where the focus is.
+	 */
+	@property({ type: Boolean, reflect: true }) plain = false;
 
 	static styles = [motionStyles, css`
 		:host {
@@ -71,6 +76,23 @@ export class AlpsSelect extends LitElement {
 			opacity: 0.7;
 		}
 
+		:host([plain]) select,
+		:host([plain]) select:focus,
+		:host([plain]) select:disabled {
+			height: auto;
+			padding-block: 8px;
+			padding-inline: 0 24px;
+			background: transparent;
+			border: none;
+			border-radius: 0;
+			box-shadow: none;
+			outline: none;
+		}
+
+		:host([plain]) .caret {
+			inset-inline-end: 0;
+		}
+
 		.caret {
 			position: absolute;
 			inset-inline-end: 12px;
@@ -89,8 +111,12 @@ export class AlpsSelect extends LitElement {
 		}
 	`];
 
-	public focus() {
-		this.shadowRoot?.querySelector('select')?.focus();
+	/** Focuses the select inside: once it is drawn, where the page asks in the
+	 * update that adds the field. */
+	public focus(options?: FocusOptions) {
+		const select = this.shadowRoot?.querySelector('select');
+		if (select) select.focus(options);
+		else void this.updateComplete.then(() => this.shadowRoot?.querySelector('select')?.focus(options));
 	}
 
 	/** Stops the watch for a click on this field's label (see focusOnLabelClick). */

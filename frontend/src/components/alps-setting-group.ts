@@ -2,7 +2,7 @@ import { LitElement, html, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 
 /** The fields a setting holds, its own or alps's. */
-const FIELDS = 'alps-input, alps-select, alps-address-input, input:not([type="hidden"]), select, textarea';
+const FIELDS = 'alps-input, alps-select, alps-textarea, alps-address-input, input:not([type="hidden"]), select, textarea';
 
 @customElement('alps-setting-group')
 export class AlpsSettingGroup extends LitElement {

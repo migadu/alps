@@ -390,6 +390,9 @@ export class LoginWebAuthnPage extends LitElement {
 
   private _renderCode() {
     return html`
+      <!-- A native input, as the sign-in page's are: the browser offers a
+           code it has received to a field of a form, and the input inside an
+           alps-input is in a shadow root of its own, outside this one. -->
       <form @submit=${this._submitCode}>
         <label class="code-label" for="recovery-code">${this.i18nStore?.t('webauthn.recovery.code_label')}</label>
         <input

@@ -6,6 +6,10 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import '../../../frontend/src/components/ui-confirm';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-icon-btn';
+import '../../../frontend/src/components/alps-input';
+import '../../../frontend/src/components/alps-select';
+import type { AlpsInput } from '../../../frontend/src/components/alps-input';
+import type { UIModal } from '../../../frontend/src/components/ui-modal';
 import { HttpStatusError } from '../../../frontend/src/utils/fetch-utils';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 import { calendarService, type CalendarData, type CalendarShareAccess, type CalendarShareChange, type CalendarSharee } from './calendar-service';
@@ -26,21 +30,14 @@ export class CalendarShareDialog extends LitElement {
     @state() private errorKey = '';
     @state() private confirmed = false;
     @state() private revoking?: CalendarSharee;
+    /** The grant form, as typed and picked. */
+    @state() private email = '';
+    @state() private access: CalendarShareAccess = 'read';
 
     static styles = [motionStyles, css`
         form {
             display: grid;
             gap: 8px;
-        }
-
-        input, select {
-            padding: 6px 8px;
-            min-inline-size: 0;
-            font: inherit;
-            color: var(--text-primary, #111827);
-            background: var(--bg-primary, #fff);
-            border: 1px solid var(--border-color, #e5e7eb);
-            border-radius: 6px;
         }
 
         form .grant {
@@ -71,6 +68,10 @@ export class CalendarShareDialog extends LitElement {
             overflow-wrap: anywhere;
         }
 
+        li alps-select {
+            flex: none;
+        }
+
         .status, .error {
             margin-block: 8px 0;
         }
@@ -87,6 +88,18 @@ export class CalendarShareDialog extends LitElement {
             color: var(--error, #c0392b);
         }
     `];
+
+    /**
+     * The address field takes the first focus, once the dialog is open. The
+     * dialog gives it to the first field it finds, and the input of an
+     * alps-input, drawn after the dialog opens, is not one it finds.
+     */
+    async firstUpdated() {
+        const modal = this.renderRoot.querySelector<UIModal>('ui-modal');
+        const email = this.renderRoot.querySelector<AlpsInput>('#calendar-share-email');
+        await Promise.all([modal?.updateComplete, email?.updateComplete]);
+        if (this.isConnected) email?.focus();
+    }
 
     private t(key: string, params?: Record<string, string>) {
         return this.i18nStore?.t(key, params) ?? '';
@@ -125,11 +138,14 @@ export class CalendarShareDialog extends LitElement {
 
     private async grant(event: SubmitEvent) {
         event.preventDefault();
-        const form = event.currentTarget as HTMLFormElement;
-        const input = new FormData(form);
-        const email = String(input.get('email') ?? '').trim();
-        const access = String(input.get('access') ?? '') as CalendarShareAccess;
-        if (await this.change({ email, access })) form.reset();
+        // The address field's input is in alps-input's shadow root, where the
+        // form's own check does not reach: it is asked here instead.
+        const field = this.shadowRoot?.querySelector<AlpsInput>('#calendar-share-email');
+        if (field && !field.reportValidity()) return;
+        if (await this.change({ email: this.email.trim(), access: this.access })) {
+            this.email = '';
+            this.access = 'read';
+        }
     }
 
     private revoke() {
@@ -138,11 +154,11 @@ export class CalendarShareDialog extends LitElement {
         if (sharee) void this.change({ href: sharee.href, access: 'no-access' });
     }
 
-    private accessOptions(access: CalendarShareAccess = 'read') {
-        return html`
-            <option value="read" ?selected=${access === 'read'}>${this.t('folderShare.levelRead')}</option>
-            <option value="read-write" ?selected=${access === 'read-write'}>${this.t('calendar.sharing.readWrite')}</option>
-        `;
+    private accessOptions() {
+        return [
+            { value: 'read', label: this.t('folderShare.levelRead') },
+            { value: 'read-write', label: this.t('calendar.sharing.readWrite') },
+        ];
     }
 
     render() {
@@ -155,9 +171,13 @@ export class CalendarShareDialog extends LitElement {
             >
                 <form @submit=${this.grant} aria-busy=${this.busy}>
                     <label for="calendar-share-email">${this.t('folderShare.address')}</label>
-                    <input type="email" name="email" id="calendar-share-email" required ?disabled=${this.busy}>
+                    <alps-input type="email" id="calendar-share-email" autocomplete="email" required
+                        label=${this.t('folderShare.address')} .value=${this.email} ?disabled=${this.busy}
+                        @input=${(event: Event) => { this.email = (event.target as AlpsInput).value; }}></alps-input>
                     <label for="calendar-share-access">${this.t('folderShare.level')}</label>
-                    <select name="access" id="calendar-share-access" ?disabled=${this.busy}>${this.accessOptions()}</select>
+                    <alps-select id="calendar-share-access" label=${this.t('folderShare.level')}
+                        .options=${this.accessOptions()} .value=${this.access} ?disabled=${this.busy}
+                        @change=${(event: Event) => { this.access = (event.target as HTMLSelectElement).value as CalendarShareAccess; }}></alps-select>
                     <alps-button type="submit" class="grant" variant="primary" ?disabled=${this.busy}>${this.t('folderShare.grant')}</alps-button>
                 </form>
                 <div class="access">
@@ -170,13 +190,11 @@ export class CalendarShareDialog extends LitElement {
                                         <bdi>${this.nameOf(sharee)}</bdi>
                                         ${sharee.status ? html`<div class="share-state">${this.t(statusKeys[sharee.status])}</div>` : nothing}
                                     </div>
-                                    <select aria-label=${this.t('folderShare.levelFor', { who: this.nameOf(sharee) })}
-                                        .value=${live(sharee.access)} ?disabled=${this.busy}
+                                    <alps-select label=${this.t('folderShare.levelFor', { who: this.nameOf(sharee) })}
+                                        .options=${this.accessOptions()} .value=${live(sharee.access)} ?disabled=${this.busy}
                                         @change=${(event: Event) => void this.change({
                                             href: sharee.href, access: (event.currentTarget as HTMLSelectElement).value as CalendarShareAccess,
-                                        })}>
-                                        ${this.accessOptions(sharee.access)}
-                                    </select>
+                                        })}></alps-select>
                                     <alps-icon-btn class="revoke" icon="trash" ?disabled=${this.busy}
                                         title=${this.t('folderShare.revokeFor', { who: this.nameOf(sharee) })}
                                         @click=${() => { this.revoking = sharee; }}></alps-icon-btn>

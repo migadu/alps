@@ -1,4 +1,4 @@
-import{S as e,_ as t,b as n,d as r,f as i,p as a,u as o,v as s}from"./lit-C1JpwTAY.js";import{a as c,n as l,t as u,x as d}from"./alps-button-CNWUPMlW.js";import{b as f,w as p}from"./settings-store-DIDLY9td.js";import{c as m,i as h,o as g}from"./fetch-utils-DkZDSAfW.js";import{i as _,r as v}from"./alps-input-IoFFIXcS.js";import"./alps-icon-btn-DIVz_gU5.js";import{At as y,Ct as b,It as x,Pt as S,Tt as ee,Vt as C,Yt as w,Zt as T,dt as E,t as D,zt as O}from"./index-CvE-u6Id.js";import"./alps-address-input-BJ3WBwyj.js";import"./alps-detail-panel-BJaQQSOT.js";var k=`https://bitfire.at/webdav-push`,A=6e4,j=new Set;function M(e){try{return localStorage.getItem(`alps.calendarPush.${e}`)===`enabled`}catch{return j.has(e)}}function N(e,t){t?j.add(e):j.delete(e);try{t?localStorage.setItem(`alps.calendarPush.${e}`,`enabled`):localStorage.removeItem(`alps.calendarPush.${e}`)}catch{}}function P(e){return`/calendar-push/${e}/`}function F(e){if(e.active?.state===`activated`)return Promise.resolve();let t=e.installing??e.waiting??e.active;return new Promise((e,n)=>{if(!t)return n(Error(`The calendar push worker did not install`));let r=setTimeout(()=>i(Error(`The calendar push worker did not activate`)),8e3),i=i=>{clearTimeout(r),t.removeEventListener(`statechange`,a),i?n(i):e()},a=()=>{t.state===`activated`&&i(),t.state===`redundant`&&i(Error(`The calendar push worker failed to activate`))};t.addEventListener(`statechange`,a),a()})}function I(e){let t=new DOMParser().parseFromString(e,`application/xml`).documentElement;if(t.localName!==`push-message`||t.namespaceURI!==k)return;let n=[...t.children].filter(e=>e.namespaceURI===k);if(!n.some(e=>e.localName===`content-update`))return;let r=n.filter(e=>e.localName===`topic`);if(r.length===1)return r[0].textContent?.trim()}var L=class{constructor(e,t,n){this.supported=!1,this.generation=0,this.changing=!1,this.refreshPaths=new Set,this.registrations=new Map,this.onOnline=()=>{this.sync()},this.onVisibility=()=>{document.visibilityState===`visible`&&this.sync()},this.onStorage=e=>{let t=this.discovery?.scope;t&&e.key===`alps.calendarPush.${t}`&&(M(t)||(this.registrations.clear(),this.clearRefresh()),this.host.requestUpdate(),M(t)&&this.sync())},this.onMessage=e=>{let t=e.data,n=this.registrations.get(t?.scope);if(!n||!this.discovery||!M(this.discovery.scope)||Notification.permission!==`granted`)return;if(t.type===`alps-calendar-push-renew`){this.sync();return}if(t.type!==`alps-calendar-push`||typeof t.payload!=`string`||t.payload.length>65536||Date.now()>=n.expires)return;let r=I(t.payload);if(!r||!n.topics.has(r))return;let i=this.discovery.collections.filter(e=>e.topic===r&&e.vapidKey===n.key);if(!i.length)return;for(let e of i)this.refreshPaths.add(e.path);if(this.refreshTimer!==void 0)return;let a=this.discovery.scope;this.refreshTimer=setTimeout(()=>{let e=this.refreshPaths;this.clearRefresh(),this.discovery?.scope===a&&M(a)&&this.refresh(e)},100)},this.toggle=async()=>{let e=this.discovery?.scope;if(!e||this.changing)return;let t=this.generation;this.changing=!0,this.host.requestUpdate();try{if(M(e)&&Notification.permission===`granted`){N(e,!1),this.registrations.clear(),clearTimeout(this.renewalTimer),this.clearRefresh(),await this.pending;let t=new URL(P(e),location.origin).href,n=await navigator.serviceWorker.getRegistrations();await Promise.all(n.filter(e=>e.scope.startsWith(t)).map(async e=>{try{await(await e.pushManager.getSubscription())?.unsubscribe()}finally{await e.unregister()}}))}else{let n=Notification.permission===`granted`?`granted`:await Notification.requestPermission();if(!this.current(t,e)||n!==`granted`)return;N(e,!0),await this.pending,await this.sync(),this.current(t,e)&&!this.registrations.size&&this.showFailure()}}catch{t===this.generation&&this.showFailure()}finally{t===this.generation&&(this.changing=!1,this.host.requestUpdate())}},this.host=e,this.refresh=t,this.t=n,e.addController(this)}hostConnected(){this.supported=window.isSecureContext&&`Notification`in window&&`PushManager`in window&&`serviceWorker`in navigator&&!!globalThis.crypto?.subtle,this.supported&&(navigator.serviceWorker.addEventListener(`message`,this.onMessage),window.addEventListener(`online`,this.onOnline),window.addEventListener(`storage`,this.onStorage),document.addEventListener(`visibilitychange`,this.onVisibility),this.sync())}hostDisconnected(){this.supported&&(this.generation++,this.discovery=void 0,this.pending=void 0,this.changing=!1,this.registrations.clear(),clearTimeout(this.renewalTimer),this.clearRefresh(),navigator.serviceWorker.removeEventListener(`message`,this.onMessage),window.removeEventListener(`online`,this.onOnline),window.removeEventListener(`storage`,this.onStorage),document.removeEventListener(`visibilitychange`,this.onVisibility))}render(){let e=this.enabled();return e===void 0?s:n`<alps-icon-btn class="calendar-push" icon="arrowsLeftRight"
+import{S as e,_ as t,b as n,d as r,f as i,p as a,u as o,v as s}from"./lit-BSb_Dv7t.js";import{a as c,n as l,t as u,x as d}from"./alps-button-CtR-LBbE.js";import{b as f,w as p}from"./settings-store-Db5yGihz.js";import{c as m,i as h,o as g}from"./fetch-utils-Bj6Lb2Pw.js";import{i as _,r as v}from"./alps-input-w1Xn-WZP.js";import"./alps-textarea-CGh2_voX.js";import"./alps-icon-btn-D1WtK_VP.js";import{At as y,Ct as b,It as x,Pt as S,Tt as ee,Vt as C,Yt as w,Zt as T,dt as E,t as D,zt as O}from"./index-B22Kfn87.js";import"./alps-address-input-C4pW-mB4.js";import"./alps-detail-panel-CMp9CGnX.js";var k=`https://bitfire.at/webdav-push`,A=6e4,j=new Set;function M(e){try{return localStorage.getItem(`alps.calendarPush.${e}`)===`enabled`}catch{return j.has(e)}}function N(e,t){t?j.add(e):j.delete(e);try{t?localStorage.setItem(`alps.calendarPush.${e}`,`enabled`):localStorage.removeItem(`alps.calendarPush.${e}`)}catch{}}function P(e){return`/calendar-push/${e}/`}function F(e){if(e.active?.state===`activated`)return Promise.resolve();let t=e.installing??e.waiting??e.active;return new Promise((e,n)=>{if(!t)return n(Error(`The calendar push worker did not install`));let r=setTimeout(()=>i(Error(`The calendar push worker did not activate`)),8e3),i=i=>{clearTimeout(r),t.removeEventListener(`statechange`,a),i?n(i):e()},a=()=>{t.state===`activated`&&i(),t.state===`redundant`&&i(Error(`The calendar push worker failed to activate`))};t.addEventListener(`statechange`,a),a()})}function I(e){let t=new DOMParser().parseFromString(e,`application/xml`).documentElement;if(t.localName!==`push-message`||t.namespaceURI!==k)return;let n=[...t.children].filter(e=>e.namespaceURI===k);if(!n.some(e=>e.localName===`content-update`))return;let r=n.filter(e=>e.localName===`topic`);if(r.length===1)return r[0].textContent?.trim()}var L=class{constructor(e,t,n){this.supported=!1,this.generation=0,this.changing=!1,this.refreshPaths=new Set,this.registrations=new Map,this.onOnline=()=>{this.sync()},this.onVisibility=()=>{document.visibilityState===`visible`&&this.sync()},this.onStorage=e=>{let t=this.discovery?.scope;t&&e.key===`alps.calendarPush.${t}`&&(M(t)||(this.registrations.clear(),this.clearRefresh()),this.host.requestUpdate(),M(t)&&this.sync())},this.onMessage=e=>{let t=e.data,n=this.registrations.get(t?.scope);if(!n||!this.discovery||!M(this.discovery.scope)||Notification.permission!==`granted`)return;if(t.type===`alps-calendar-push-renew`){this.sync();return}if(t.type!==`alps-calendar-push`||typeof t.payload!=`string`||t.payload.length>65536||Date.now()>=n.expires)return;let r=I(t.payload);if(!r||!n.topics.has(r))return;let i=this.discovery.collections.filter(e=>e.topic===r&&e.vapidKey===n.key);if(!i.length)return;for(let e of i)this.refreshPaths.add(e.path);if(this.refreshTimer!==void 0)return;let a=this.discovery.scope;this.refreshTimer=setTimeout(()=>{let e=this.refreshPaths;this.clearRefresh(),this.discovery?.scope===a&&M(a)&&this.refresh(e)},100)},this.toggle=async()=>{let e=this.discovery?.scope;if(!e||this.changing)return;let t=this.generation;this.changing=!0,this.host.requestUpdate();try{if(M(e)&&Notification.permission===`granted`){N(e,!1),this.registrations.clear(),clearTimeout(this.renewalTimer),this.clearRefresh(),await this.pending;let t=new URL(P(e),location.origin).href,n=await navigator.serviceWorker.getRegistrations();await Promise.all(n.filter(e=>e.scope.startsWith(t)).map(async e=>{try{await(await e.pushManager.getSubscription())?.unsubscribe()}finally{await e.unregister()}}))}else{let n=Notification.permission===`granted`?`granted`:await Notification.requestPermission();if(!this.current(t,e)||n!==`granted`)return;N(e,!0),await this.pending,await this.sync(),this.current(t,e)&&!this.registrations.size&&this.showFailure()}}catch{t===this.generation&&this.showFailure()}finally{t===this.generation&&(this.changing=!1,this.host.requestUpdate())}},this.host=e,this.refresh=t,this.t=n,e.addController(this)}hostConnected(){this.supported=window.isSecureContext&&`Notification`in window&&`PushManager`in window&&`serviceWorker`in navigator&&!!globalThis.crypto?.subtle,this.supported&&(navigator.serviceWorker.addEventListener(`message`,this.onMessage),window.addEventListener(`online`,this.onOnline),window.addEventListener(`storage`,this.onStorage),document.addEventListener(`visibilitychange`,this.onVisibility),this.sync())}hostDisconnected(){this.supported&&(this.generation++,this.discovery=void 0,this.pending=void 0,this.changing=!1,this.registrations.clear(),clearTimeout(this.renewalTimer),this.clearRefresh(),navigator.serviceWorker.removeEventListener(`message`,this.onMessage),window.removeEventListener(`online`,this.onOnline),window.removeEventListener(`storage`,this.onStorage),document.removeEventListener(`visibilitychange`,this.onVisibility))}render(){let e=this.enabled();return e===void 0?s:n`<alps-icon-btn class="calendar-push" icon="arrowsLeftRight"
             title=${this.t(e?`calendar.push.disable`:`calendar.push.enable`)??``}
             .active=${e} .disabled=${this.changing} @click=${this.toggle}></alps-icon-btn>`}renderMenuItem(){let e=this.enabled();return e===void 0?s:n`<button type="button" class="dropdown-item calendar-push" aria-pressed=${e}
             aria-disabled=${this.changing?`true`:s}
@@ -11,32 +11,20 @@ import{S as e,_ as t,b as n,d as r,f as i,p as a,u as o,v as s}from"./lit-C1JpwT
         .reminder-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-block-end: 8px; }
         .quantity, .unit { flex: 1 1 80px; min-inline-size: 0; }
         .when { flex: 2 1 110px; min-inline-size: 0; }
-        .quantity input {
-            box-sizing: border-box;
-            inline-size: 100%;
-            block-size: 36px;
-            border: 1px solid var(--border-color);
-            border-radius: var(--input-radius, 6px);
-            padding-inline: 8px;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            font: inherit;
-        }
         .other-reminders { margin-block: 6px; color: var(--text-secondary); font-size: 13px; }
-        .quantity input:disabled { opacity: 0.7; }
-    `}t(e,t){return this.i18nStore?.t(`calendar.reminders.${e}`,t)??`calendar.reminders.${e}`}reportValidity(){return[...this.shadowRoot?.querySelectorAll(`input`)??[]].every(e=>e.reportValidity())}change(e){this.dispatchEvent(new CustomEvent(`reminders-changed`,{detail:e}))}edit(e,t){this.change(this.reminders.map((n,r)=>r===e?{...n,...t}:n))}add(e){let t=e.currentTarget,n=t.value===`custom`?te:R.find(({amount:e,unit:n})=>`${e}-${n}`===t.value);n&&!this.disabled&&this.canAdd&&this.change([...this.reminders,{...n,when:this.taskMode?`before-end`:n.when}]),t.value=``}render(){let e=this.disabled||!this.canAdd,t=Object.keys(B).map(e=>({value:e,label:this.t(`units.${e}`)})),r=(this.taskMode?z.slice(2):z).map(e=>({value:e,label:this.t(this.taskMode?e===`before-end`?`beforeDue`:`afterDue`:`when.${e}`)})),i=R.map(e=>({value:`${e.amount}-${e.unit}`,label:this.taskMode?W({...e,when:`before-end`},this.i18nStore):U(e,this.i18nStore)}));return n`
+    `}t(e,t){return this.i18nStore?.t(`calendar.reminders.${e}`,t)??`calendar.reminders.${e}`}reportValidity(){return[...this.shadowRoot?.querySelectorAll(`alps-input`)??[]].every(e=>e.reportValidity())}change(e){this.dispatchEvent(new CustomEvent(`reminders-changed`,{detail:e}))}edit(e,t){this.change(this.reminders.map((n,r)=>r===e?{...n,...t}:n))}add(e){let t=e.currentTarget,n=t.value===`custom`?te:R.find(({amount:e,unit:n})=>`${e}-${n}`===t.value);n&&!this.disabled&&this.canAdd&&this.change([...this.reminders,{...n,when:this.taskMode?`before-end`:n.when}]),t.value=``}render(){let e=this.disabled||!this.canAdd,t=Object.keys(B).map(e=>({value:e,label:this.t(`units.${e}`)})),r=(this.taskMode?z.slice(2):z).map(e=>({value:e,label:this.t(this.taskMode?e===`before-end`?`beforeDue`:`afterDue`:`when.${e}`)})),i=R.map(e=>({value:`${e.amount}-${e.unit}`,label:this.taskMode?W({...e,when:`before-end`},this.i18nStore):U(e,this.i18nStore)}));return n`
             <fieldset>
                 <legend>${this.t(`title`)}</legend>
                 ${this.reminders.map((i,a)=>n`
                     <div class="reminder-row">
                         <div class="quantity">
                             <label for="reminder-amount-${a}">${this.t(`amount`)}</label>
-                            <input id="reminder-amount-${a}" type="number" dir="ltr" min="0" step="1" required
-                                ?disabled=${e}
+                            <alps-input id="reminder-amount-${a}" class="reminder-amount" type="number" min="0" step="1" required
+                                label=${this.t(`amount`)} ?disabled=${e}
                                 max=${Math.floor(V/B[i.unit])}
                                 .value=${Number.isNaN(i.amount)?``:String(i.amount)}
-                                @input=${e=>this.edit(a,{amount:e.target.valueAsNumber})}
-                            />
+                                @input=${e=>this.edit(a,{amount:e.currentTarget.valueAsNumber})}
+                            ></alps-input>
                         </div>
                         <div class="unit">
                             <label for="reminder-unit-${a}">${this.t(`unit`)}</label>
@@ -315,31 +303,6 @@ import{S as e,_ as t,b as n,d as r,f as i,p as a,u as o,v as s}from"./lit-C1JpwT
                 font-size: 14px;
                 cursor: pointer;
             }
-            input.number,
-            textarea {
-                width: 100%;
-                box-sizing: border-box;
-                padding: 8px 12px;
-                border: 1px solid var(--border-color, #e5e7eb);
-                border-radius: 4px;
-                background: var(--bg-primary, #ffffff);
-                color: var(--text-primary, #111827);
-                font-family: inherit;
-                font-size: 14px;
-            }
-            textarea {
-                min-height: 80px;
-                resize: vertical;
-            }
-            /* The transparent outline paints nothing here; forced colors,
-               which drop the border colour and the shadow, give it a system
-               colour. */
-            input.number:focus,
-            textarea:focus {
-                outline: 2px solid transparent;
-                border-color: var(--accent-color, #2563eb);
-                box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
-            }
             .hint {
                 font-size: 13px;
                 color: var(--text-muted, #6b7280);
@@ -510,17 +473,17 @@ import{S as e,_ as t,b as n,d as r,f as i,p as a,u as o,v as s}from"./lit-C1JpwT
                     ${r?n`
                         <div class="form-group">
                             <label for="task-percent">${e(`tasks.percentComplete`)}</label>
-                            <input
+                            <alps-input
                                 id="task-percent"
-                                class="number"
                                 type="number"
                                 min="0"
                                 max="100"
                                 step="1"
+                                label=${e(`tasks.percentComplete`)}
                                 .value=${String(this.status===`completed`?100:this.percent)}
                                 ?disabled=${this.status===`completed`}
                                 @change=${e=>{let t=Number(e.target.value);this.percent=Math.max(0,Math.min(100,Math.round(t||0)))}}
-                            />
+                            ></alps-input>
                         </div>
                     `:``}
                     <div class="form-group">
@@ -540,12 +503,13 @@ import{S as e,_ as t,b as n,d as r,f as i,p as a,u as o,v as s}from"./lit-C1JpwT
 
                 <div class="form-group">
                     <label for="task-notes">${e(`tasks.notes`)}</label>
-                    <textarea dir="auto"
+                    <alps-textarea
                         id="task-notes"
+                        label=${e(`tasks.notes`)}
                         .value=${this.description}
                         placeholder=${e(`tasks.addNotes`)}
                         @input=${e=>{this.description=e.target.value}}
-                    ></textarea>
+                    ></alps-textarea>
                 </div>
 
                 <calendar-reminder-editor .taskMode=${!0}

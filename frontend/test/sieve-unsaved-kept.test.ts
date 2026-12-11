@@ -81,7 +81,7 @@ describe('the auto-reply page, left with an edit unsaved', () => {
     await el.updateComplete;
     return el;
   }
-  const textarea = (el: El) => shadow<HTMLTextAreaElement>(el, 'textarea');
+  const textarea = (el: El) => shadow<El>(el, 'alps-textarea');
   const saveButton = (el: El) => shadow<El>(el, 'alps-button[variant="primary"]');
   async function typeMessage(el: El, value: string) {
     textarea(el).value = value;

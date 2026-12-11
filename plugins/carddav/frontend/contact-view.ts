@@ -10,6 +10,7 @@ import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-icon-btn';
 import '../../../frontend/src/components/alps-input';
 import '../../../frontend/src/components/alps-select';
+import '../../../frontend/src/components/alps-textarea';
 import '../../../frontend/src/components/alps-avatar';
 import '../../../frontend/src/components/alps-detail-panel';
 import '../../../frontend/src/components/alps-popup';
@@ -133,6 +134,24 @@ export class AlpsContactView extends LitElement {
   /** The form as it opened, to tell whether anything has changed since. */
   private opened = '';
 
+  /** What an address or a number can be marked as, for its menu. */
+  private typeOptions(kinds: readonly ('cell' | 'home' | 'work' | 'other')[]) {
+    const t = (key: string, fallback: string) => this.i18nStore?.t(key) || fallback;
+    const labels = {
+      cell: t('contacts.typeMobile', 'Mobile'),
+      home: t('contacts.typeHome', 'Home'),
+      work: t('contacts.typeWork', 'Work'),
+      other: t('contacts.typeOther', 'Other'),
+    };
+    return [{ value: '', label: t('contacts.typeDefault', 'Default') }, ...kinds.map(kind => ({ value: kind, label: labels[kind] }))];
+  }
+
+  /** A stored type as its menu's value: in any case, and a mobile number as a cell's. */
+  private typeValue(type: string | undefined) {
+    const kind = (type ?? '').toLowerCase();
+    return kind === 'mobile' ? 'cell' : kind;
+  }
+
   private handleAddCategory() {
     const name = this.newCategoryName.trim();
     if (name) {
@@ -203,17 +222,6 @@ export class AlpsContactView extends LitElement {
       width: 100%;
       margin: 0 auto;
     }
-    .edit-textarea {
-      width: 100%;
-      min-height: 80px;
-      padding: 8px 12px;
-      border: 1px solid var(--border-color, #d1d5db);
-      border-radius: 6px;
-      font-family: inherit;
-      font-size: 14px;
-      resize: vertical;
-      box-sizing: border-box;
-    }
     .multi-field-row {
       display: flex;
       gap: 8px;
@@ -240,35 +248,12 @@ export class AlpsContactView extends LitElement {
       flex: 2;
     }
     .multi-field-type {
-      height: 36px;
-      padding: 0 8px;
-      background: var(--bg-primary, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: var(--input-radius, 6px);
-      color: var(--text-primary, #111827);
-      font-size: 13px;
-      outline: none;
-      cursor: pointer;
-    }
-    /* Focus as alps-select shows it. The transparent outline paints nothing
-       here; forced colors, which drop the border colour and the shadow, give
-       it a system colour. */
-    .multi-field-type:focus,
-    .new-category-input:focus {
-      border-color: var(--accent-color, #005A9E);
-      box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
-      outline: 2px solid transparent;
+      flex: none;
+      inline-size: 8.5rem;
     }
     .new-category-input {
       flex: 1;
       min-width: 0;
-      padding: 4px 8px;
-      background: var(--bg-primary, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: 4px;
-      color: var(--text-primary);
-      font-size: 13px;
-      outline: none;
     }
     .add-field-btn {
       align-self: flex-start;
@@ -763,19 +748,19 @@ export class AlpsContactView extends LitElement {
           <alps-icon-btn slot="trigger" title="${this.i18nStore?.t('contacts.addToCategory')}" icon="folderOpen"></alps-icon-btn>
           
           <div style="padding: 8px; display: flex; gap: 8px; cursor: default; min-width: 200px;" @click=${(e: Event) => e.stopPropagation()}>
-            <input
-              type="text"
+            <alps-input
               class="new-category-input"
-              placeholder="${this.i18nStore?.t('contacts.newCategory') || 'New Category'}" 
-              .value=${this.newCategoryName} 
-              @input=${(e: any) => this.newCategoryName = e.target.value}
+              label=${this.i18nStore?.t('contacts.newCategory') || 'New Category'}
+              placeholder=${this.i18nStore?.t('contacts.newCategory') || 'New Category'}
+              .value=${this.newCategoryName}
+              @input=${(e: Event) => this.newCategoryName = (e.target as AlpsInput).value}
               @keydown=${(e: KeyboardEvent) => {
                 if (e.key === 'Enter' && !isComposingKey(e)) {
                   e.preventDefault();
                   this.handleAddCategory();
                 }
-              }}>
-            <alps-button variant="normal" @click=${this.handleAddCategory} style="--btn-padding: 4px 12px; --btn-font-size: 13px;">${this.i18nStore?.t('contacts.add') || 'Add'}</alps-button>
+              }}></alps-input>
+            <alps-button variant="normal" @click=${this.handleAddCategory}>${this.i18nStore?.t('contacts.add') || 'Add'}</alps-button>
           </div>
           
           ${(this.contact?.categories && this.contact.categories.length > 0) || this.uniqueCategories.length > 0 ? html`<div class="dropdown-divider"></div>` : ''}
@@ -853,12 +838,8 @@ export class AlpsContactView extends LitElement {
                   .value=${em.value || ''} 
                   @input=${(e: any) => this.handleMultiInput('emails', index, 'value', e.target.value)}>
                 </alps-input>
-                <select class="multi-field-type" .value=${em.type || ''} @change=${(e: any) => this.handleMultiInput('emails', index, 'type', e.target.value)}>
-                  <option value="" ?selected=${!em.type}>${this.i18nStore?.t('contacts.typeDefault') || 'Default'}</option>
-                  <option value="home" ?selected=${em.type?.toLowerCase() === 'home'}>${this.i18nStore?.t('contacts.typeHome') || 'Home'}</option>
-                  <option value="work" ?selected=${em.type?.toLowerCase() === 'work'}>${this.i18nStore?.t('contacts.typeWork') || 'Work'}</option>
-                  <option value="other" ?selected=${em.type?.toLowerCase() === 'other'}>${this.i18nStore?.t('contacts.typeOther') || 'Other'}</option>
-                </select>
+                <alps-select class="multi-field-type" .options=${this.typeOptions(['home', 'work', 'other'])} .value=${this.typeValue(em.type)}
+                  @change=${(e: Event) => this.handleMultiInput('emails', index, 'type', (e.target as HTMLSelectElement).value)}></alps-select>
                 ${(this.editForm.emails || []).length > 1 ? html`
                   <alps-icon-btn icon="trash" @click=${() => this.removeMultiField('emails', index)} title="${this.i18nStore?.t('contacts.delete')}"></alps-icon-btn>
                 ` : ''}
@@ -873,13 +854,8 @@ export class AlpsContactView extends LitElement {
                   .value=${ph.value || ''} 
                   @input=${(e: any) => this.handleMultiInput('phones', index, 'value', e.target.value)}>
                 </alps-input>
-                <select class="multi-field-type" .value=${ph.type || ''} @change=${(e: any) => this.handleMultiInput('phones', index, 'type', e.target.value)}>
-                  <option value="" ?selected=${!ph.type}>${this.i18nStore?.t('contacts.typeDefault') || 'Default'}</option>
-                  <option value="cell" ?selected=${ph.type?.toLowerCase() === 'cell' || ph.type?.toLowerCase() === 'mobile'}>${this.i18nStore?.t('contacts.typeMobile') || 'Mobile'}</option>
-                  <option value="home" ?selected=${ph.type?.toLowerCase() === 'home'}>${this.i18nStore?.t('contacts.typeHome') || 'Home'}</option>
-                  <option value="work" ?selected=${ph.type?.toLowerCase() === 'work'}>${this.i18nStore?.t('contacts.typeWork') || 'Work'}</option>
-                  <option value="other" ?selected=${ph.type?.toLowerCase() === 'other'}>${this.i18nStore?.t('contacts.typeOther') || 'Other'}</option>
-                </select>
+                <alps-select class="multi-field-type" .options=${this.typeOptions(['cell', 'home', 'work', 'other'])} .value=${this.typeValue(ph.type)}
+                  @change=${(e: Event) => this.handleMultiInput('phones', index, 'type', (e.target as HTMLSelectElement).value)}></alps-select>
                 ${(this.editForm.phones || []).length > 1 ? html`
                   <alps-icon-btn icon="trash" @click=${() => this.removeMultiField('phones', index)} title="${this.i18nStore?.t('contacts.delete')}"></alps-icon-btn>
                 ` : ''}
@@ -890,8 +866,11 @@ export class AlpsContactView extends LitElement {
             ${this.renderAddress()}
             <alps-input placeholder="${this.i18nStore?.t('contacts.url')}" type="url" .value=${this.editForm.url || ''} @input=${(e: any) => this.handleInput('url', e.target.value)}></alps-input>
             ${this.renderBirthday()}
-            <textarea class="edit-textarea" dir="auto" placeholder="${this.i18nStore?.t('contacts.notes')}" .value=${this.editForm.note || ''} @input=${(e: any) => this.handleInput('note', e.target.value)}></textarea>
-            <textarea class="edit-textarea" dir="ltr" placeholder="${this.i18nStore?.t('contacts.publicKey') || 'GPG Public Key Block'}" .value=${this.editForm.public_key || ''} @input=${(e: any) => this.handleInput('public_key', e.target.value)} style="font-family: monospace; white-space: pre;"></textarea>
+            <alps-textarea label=${this.i18nStore?.t('contacts.notes') ?? ''} .placeholder=${this.i18nStore?.t('contacts.notes') ?? ''}
+              .value=${this.editForm.note || ''} @input=${(e: Event) => this.handleInput('note', (e.target as HTMLTextAreaElement).value)}></alps-textarea>
+            <alps-textarea code input-dir="ltr" label=${this.i18nStore?.t('contacts.publicKey') || 'GPG Public Key Block'}
+              .placeholder=${this.i18nStore?.t('contacts.publicKey') || 'GPG Public Key Block'}
+              .value=${this.editForm.public_key || ''} @input=${(e: Event) => this.handleInput('public_key', (e.target as HTMLTextAreaElement).value)}></alps-textarea>
           </div>
         ` : html`
           <div class="view-header" style="margin-top: -32px;">

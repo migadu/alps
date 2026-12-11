@@ -194,10 +194,10 @@ async function openPage(settings: { getState: () => object } = settingsStore): P
 
 const checkbox = (el: El) => el.shadowRoot!.querySelector<HTMLInputElement>('input[type="checkbox"]');
 const field = (el: El, name: string) => shadow<El>(el, `alps-input.${name}`);
-const textarea = (el: El) => shadow<HTMLTextAreaElement>(el, 'textarea');
+const textarea = (el: El) => shadow<El>(el, 'alps-textarea');
 const saveButton = (el: El) => shadow<El>(el, 'alps-button[variant="primary"]');
 
-async function type(el: El, target: El | HTMLTextAreaElement, value: string): Promise<void> {
+async function type(el: El, target: El, value: string): Promise<void> {
   target.value = value;
   target.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   await el.updateComplete;

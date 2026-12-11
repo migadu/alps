@@ -89,7 +89,6 @@ const SHOWN_ELSEWHERE = new Set([
   'src/components/message-list.ts: .list-content:focus',
   'plugins/carddav/frontend/contacts-list.ts: .list-content:focus',
   'plugins/caldav/frontend/tasks-list.ts: .scroll',
-  'src/components/alps-floating-composer.ts: .field-input',
   'src/components/alps-address-input.ts: input',
   'src/components/alps-message-composer.ts: .reply-box',
   'src/components/alps-message-composer.ts: .editor-container .ProseMirror',

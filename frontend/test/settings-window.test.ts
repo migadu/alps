@@ -165,7 +165,9 @@ describe('the window', () => {
     // The signature saves on `change`, which fires as the field loses focus;
     // Escape removed it while it still had focus.
     const el = await page({ category: 'identity' });
-    const textarea = shadow<HTMLTextAreaElement>(el, 'textarea');
+    const signature = shadow<HTMLElement & { updateComplete: Promise<boolean> }>(el, 'alps-textarea');
+    await signature.updateComplete;
+    const textarea = shadow<HTMLTextAreaElement>(signature, 'textarea');
     textarea.focus();
     const blurred = vi.fn();
     textarea.addEventListener('blur', blurred);
@@ -379,7 +381,7 @@ describe('staying in step with the store', () => {
     store.getState().signature = 'new';
     store.dispatchEvent(new Event('change'));
     await el.updateComplete;
-    expect(shadow<HTMLTextAreaElement>(el, 'textarea').value).toBe('new');
+    expect(shadow<HTMLTextAreaElement>(el, 'alps-textarea').value).toBe('new');
   });
 
   it('stores what a control changes, one key at a time', async () => {

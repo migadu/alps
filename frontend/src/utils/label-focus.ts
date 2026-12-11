@@ -1,13 +1,13 @@
 /**
  * A click on a field's label puts the focus in the field.
  *
- * alps-input, alps-select and alps-address-input draw their control in a
- * shadow root of their own, and are not elements a <label> can point at: the
- * browser gives a click on a label wrapped around one, or on one whose `for`
- * names it, to nothing, and the focus stayed where it was. So each field
- * watches its own tree for such a click and takes the focus itself, as a
- * native field would. It only focuses: the click opens, ticks and sends
- * nothing more than it did.
+ * alps-input, alps-select, alps-textarea and alps-address-input draw their
+ * control in a shadow root of their own, and are not elements a <label> can
+ * point at: the browser gives a click on a label wrapped around one, or on one
+ * whose `for` names it, to nothing, and the focus stayed where it was. So
+ * each field watches its own tree for such a click and takes the focus
+ * itself, as a native field would. It only focuses: the click opens, ticks
+ * and sends nothing more than it did.
  *
  * The watch is in the capture phase, as the browser's own labels do not
  * depend on the click reaching the top of the tree: the composer's link

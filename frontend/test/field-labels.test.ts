@@ -67,10 +67,10 @@ const i18nStore = {
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 /** The fields that draw their control inside their own shadow root. */
-const FIELDS = ['alps-input', 'alps-select', 'alps-address-input'];
+const FIELDS = ['alps-input', 'alps-select', 'alps-textarea', 'alps-address-input'];
 
-/** The <input> or <select> inside an alps-input, alps-select or alps-address-input. */
-const inner = (field: Element) => shadow<Control>(field as HTMLElement, 'input, select');
+/** The <input>, <select> or <textarea> inside an alps-input, alps-select, alps-textarea or alps-address-input. */
+const inner = (field: Element) => shadow<Control>(field as HTMLElement, 'input, select, textarea');
 
 /**
  * The control's accessible name, as a browser takes it for these fields: its
@@ -258,6 +258,7 @@ describe('the event and task editors', () => {
       ['calendar.repeat', 'calendar.repeat'],
       ['calendar.location', 'calendar.location'],
       ['calendar.meetingLink', 'calendar.meetingLink'],
+      ['calendar.description', 'calendar.description'],
       ['calendar.classification', 'calendar.classification'],
     ]);
   });
@@ -275,7 +276,8 @@ describe('the event and task editors', () => {
     });
     const fields = labelledFields(el.shadowRoot!);
     expect(fields.map(([label]) => label)).toEqual([
-      'tasks.titleField', 'tasks.due', 'tasks.time', 'tasks.status', 'tasks.priority', 'tasks.repeat', 'tasks.assignTo',
+      'tasks.titleField', 'tasks.due', 'tasks.time', 'tasks.status', 'tasks.priority', 'tasks.percentComplete',
+      'tasks.repeat', 'tasks.notes', 'tasks.assignTo',
     ]);
     for (const [label, name] of fields) expect(name, label).toBe(label);
   });
@@ -329,12 +331,7 @@ describe('the settings', () => {
     render(sections.map(section => section.call(page)), host);
     const fields = Array.from(host.querySelectorAll<El>(FIELDS.join(', ')));
     await Promise.all(fields.map(f => f.updateComplete));
-    // A <textarea> is the page's own, with no shadow root of its own around it.
-    const boxes = Array.from(host.querySelectorAll('textarea'));
-    return [
-      ...fields.map(f => [f.closest('alps-setting-group')!.getAttribute('label')!, accessibleName(inner(f))] as [string, string]),
-      ...boxes.map(b => [b.closest('alps-setting-group')!.getAttribute('label')!, accessibleName(b)] as [string, string]),
-    ];
+    return fields.map(f => [f.closest('alps-setting-group')!.getAttribute('label')!, accessibleName(inner(f))] as [string, string]);
   }
 
   it('name every field by its setting', async () => {
@@ -485,8 +482,9 @@ describe('the GPG key import', () => {
       await waitFor(() => !el.loading, 'the keys to be read');
       el.viewState = 'import';
       await el.updateComplete;
-      const boxes = shadowAll<HTMLTextAreaElement>(el, 'textarea');
-      expect(boxes.map(b => [b.closest('alps-setting-group')!.getAttribute('label'), accessibleName(b)])).toEqual([
+      const boxes = shadowAll<El>(el, 'alps-textarea');
+      await Promise.all(boxes.map(b => b.updateComplete));
+      expect(boxes.map(b => [b.closest('alps-setting-group')!.getAttribute('label'), accessibleName(inner(b))])).toEqual([
         ['gpg.publicKeyBlock', 'gpg.publicKeyBlock'],
         ['gpg.privateKeyBlock', 'gpg.privateKeyBlock'],
       ]);
@@ -515,15 +513,12 @@ describe('the auto-reply page', () => {
       // The subject had only its placeholder for a name; the message, the
       // dates and the interval had none. Their labels are in
       // alps-setting-group's shadow root, or outside alps-input's.
-      expect([
-        ...fields.map(f => accessibleName(inner(f))),
-        accessibleName(shadow<HTMLTextAreaElement>(el, 'textarea')),
-      ]).toEqual([
+      expect(fields.map(f => accessibleName(inner(f)))).toEqual([
         'managesieve.autoReply.subject',
+        'managesieve.autoReply.message',
         'managesieve.autoReply.startDate',
         'managesieve.autoReply.endDate',
         'managesieve.autoReply.interval',
-        'managesieve.autoReply.message',
       ]);
     } finally {
       vi.unstubAllGlobals();

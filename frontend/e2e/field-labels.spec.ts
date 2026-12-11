@@ -65,7 +65,7 @@ test("a click on a setting's label focuses its field", async ({ page }) => {
     await clickLabel(page, subject.locator("label.setting-label"), auto.locator("alps-input.subject input"), "Subject");
   })).toEqual([]);
 
-  // An input and a native <textarea> under a setting's label.
+  // An input and a text box under a setting's label.
   await page.goto("/#/settings/identity");
   const win = page.locator("settings-window");
   await expect(win.locator("textarea")).toBeVisible({ timeout: 15_000 });

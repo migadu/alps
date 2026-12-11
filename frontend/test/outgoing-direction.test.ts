@@ -268,9 +268,9 @@ describe('what the composer sends', () => {
       },
       i18nStore: { t: (key: string) => key, addEventListener: () => {}, removeEventListener: () => {} },
     });
-    const subject = [...floating.shadowRoot!.querySelectorAll<HTMLInputElement>('input.field-input')]
-      .find((input) => input.placeholder === 'floatingComposer.subject');
-    expect(subject?.dir).toBe('auto');
+    const field = floating.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('alps-input.subject');
+    await field?.updateComplete;
+    expect(field?.shadowRoot!.querySelector('input')?.dir).toBe('auto');
     vi.restoreAllMocks();
   });
 });

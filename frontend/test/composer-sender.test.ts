@@ -121,14 +121,21 @@ describe('the From row', () => {
     return { el, composeStore };
   }
 
+  /** The select inside the From row's alps-select, once it is drawn. */
+  async function fromSelect(el: El): Promise<HTMLSelectElement> {
+    const field = shadow<El>(el, 'alps-select.sender-select');
+    await field.updateComplete;
+    return shadow<HTMLSelectElement>(field, 'select');
+  }
+
   it('is not there while there are no other addresses', async () => {
     const { el } = await composer({ id: 'c1', to: [], text: '' }, []);
-    expect(el.shadowRoot!.querySelector('select.sender-select')).toBeNull();
+    expect(el.shadowRoot!.querySelector('alps-select.sender-select')).toBeNull();
   });
 
   it('offers the account and each identity, under the name each goes out under, on the account', async () => {
     const { el } = await composer({ id: 'c1', to: [], text: '' });
-    const select = shadow<HTMLSelectElement>(el, 'select.sender-select');
+    const select = await fromSelect(el);
     expect(select.getAttribute('aria-label')).toBe('floatingComposer.from');
     expect([...select.options].map((o) => [o.value, o.textContent])).toEqual([
       [OWN, senderLabel('Ada Lovelace', OWN)],
@@ -140,14 +147,14 @@ describe('the From row', () => {
 
   it('shows the identity the composer sends from, and the account for one that is gone', async () => {
     const { el } = await composer({ id: 'c1', to: [], text: '', from: 'engines@work.example' });
-    expect(shadow<HTMLSelectElement>(el, 'select.sender-select').value).toBe('engines@work.example');
+    expect((await fromSelect(el)).value).toBe('engines@work.example');
     const gone = await composer({ id: 'c2', to: [], text: '', from: 'gone@work.example' });
-    expect(shadow<HTMLSelectElement>(gone.el, 'select.sender-select').value).toBe(OWN);
+    expect((await fromSelect(gone.el)).value).toBe(OWN);
   });
 
   it('records a pick, the account as no identity at all', async () => {
     const { el, composeStore } = await composer({ id: 'c1', to: [], text: '' });
-    const select = shadow<HTMLSelectElement>(el, 'select.sender-select');
+    const select = await fromSelect(el);
     select.value = 'engines@work.example';
     select.dispatchEvent(new Event('change'));
     expect(composeStore.updateComposer).toHaveBeenLastCalledWith('c1', { from: 'engines@work.example' });
@@ -160,11 +167,11 @@ describe('the From row', () => {
     const store = settingsStore([]);
     const instance: ComposerInstance = { id: 'c1', to: [], text: '' };
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: storeFor(instance), i18nStore, settingsStore: store });
-    expect(el.shadowRoot!.querySelector('select.sender-select')).toBeNull();
+    expect(el.shadowRoot!.querySelector('alps-select.sender-select')).toBeNull();
     store.state.identities = IDENTITIES;
     store.dispatchEvent(new Event('change'));
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('select.sender-select')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('alps-select.sender-select')).not.toBeNull();
   });
 
   async function send(el: El) {
@@ -195,7 +202,7 @@ describe('the From row', () => {
     expect(toasts[1].detail).toMatchObject({ message: 'composer.senderNotAllowed', type: 'error' });
     expect(composeStore.closeComposer).not.toHaveBeenCalled();
     expect(composeStore.updateComposer).toHaveBeenCalledWith('c1', { isSending: false, minimized: false, expanded: false });
-    await waitFor(() => el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('select.sender-select'), 'the focus on From');
+    await waitFor(() => el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('alps-select.sender-select'), 'the focus on From');
   });
 });
 

@@ -148,7 +148,7 @@ describe('the birthday in the editor', () => {
     for (const raw of ['--1031', '19851031', 'circa 1800']) {
       const el = await editing(raw);
       const saves = record<CustomEvent>(el, 'save');
-      const note = shadowAll<HTMLTextAreaElement>(el, 'textarea')[0];
+      const note = shadowAll<HTMLTextAreaElement>(el, 'alps-textarea')[0];
       note.value = 'Met at the conference';
       note.dispatchEvent(new Event('input'));
       (el.shadowRoot!.querySelector('alps-button.save') as HTMLElement).click();

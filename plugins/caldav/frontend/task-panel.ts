@@ -7,6 +7,7 @@ import { isGone, isVersionConflict } from '../../../frontend/src/utils/fetch-uti
 import '../../../frontend/src/components/alps-detail-panel';
 import '../../../frontend/src/components/alps-icon-btn';
 import '../../../frontend/src/components/alps-input';
+import '../../../frontend/src/components/alps-textarea';
 import '../../../frontend/src/components/alps-select';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-address-input';
@@ -155,31 +156,6 @@ export class TaskPanel extends LitElement {
                 margin: -8px 0 16px;
                 font-size: 14px;
                 cursor: pointer;
-            }
-            input.number,
-            textarea {
-                width: 100%;
-                box-sizing: border-box;
-                padding: 8px 12px;
-                border: 1px solid var(--border-color, #e5e7eb);
-                border-radius: 4px;
-                background: var(--bg-primary, #ffffff);
-                color: var(--text-primary, #111827);
-                font-family: inherit;
-                font-size: 14px;
-            }
-            textarea {
-                min-height: 80px;
-                resize: vertical;
-            }
-            /* The transparent outline paints nothing here; forced colors,
-               which drop the border colour and the shadow, give it a system
-               colour. */
-            input.number:focus,
-            textarea:focus {
-                outline: 2px solid transparent;
-                border-color: var(--accent-color, #2563eb);
-                box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
             }
             .hint {
                 font-size: 13px;
@@ -654,20 +630,20 @@ export class TaskPanel extends LitElement {
                     ${task ? html`
                         <div class="form-group">
                             <label for="task-percent">${t('tasks.percentComplete')}</label>
-                            <input
+                            <alps-input
                                 id="task-percent"
-                                class="number"
                                 type="number"
                                 min="0"
                                 max="100"
                                 step="1"
+                                label=${t('tasks.percentComplete')}
                                 .value=${String(this.status === 'completed' ? 100 : this.percent)}
                                 ?disabled=${this.status === 'completed'}
                                 @change=${(e: Event) => {
-                                    const raw = Number((e.target as HTMLInputElement).value);
+                                    const raw = Number((e.target as AlpsInput).value);
                                     this.percent = Math.max(0, Math.min(100, Math.round(raw || 0)));
                                 }}
-                            />
+                            ></alps-input>
                         </div>
                     ` : ''}
                     <div class="form-group">
@@ -694,12 +670,13 @@ export class TaskPanel extends LitElement {
 
                 <div class="form-group">
                     <label for="task-notes">${t('tasks.notes')}</label>
-                    <textarea dir="auto"
+                    <alps-textarea
                         id="task-notes"
+                        label=${t('tasks.notes')}
                         .value=${this.description}
                         placeholder=${t('tasks.addNotes')}
                         @input=${(e: Event) => { this.description = (e.target as HTMLTextAreaElement).value; }}
-                    ></textarea>
+                    ></alps-textarea>
                 </div>
 
                 <calendar-reminder-editor .taskMode=${true}
