@@ -21,9 +21,10 @@
  * task's status and priority, every setting, a message's To, Cc and Bcc).
  * They take `label` as alps-input does. The fields still without one get
  * theirs: the settings' name and Reply-To (named only by their
- * placeholders), a contact's birthday (a date input shows no placeholder), a
- * filter condition's value. The toast's dismiss button put its name on the
- * host as aria-label, which alps-icon-btn does not pass on; its title is.
+ * placeholders), a contact's birthday (a date input shows no placeholder),
+ * each email and phone type menu, and a filter condition's value. The toast's
+ * dismiss button put its name on the host as aria-label, which alps-icon-btn
+ * does not pass on; its title is.
  *
  * A <textarea> placed in an alps-setting-group is not reached by the group's
  * label either, which is in the group's shadow root: the signature and the
@@ -350,6 +351,22 @@ describe('the settings', () => {
 });
 
 describe('the contact editor', () => {
+  it('names the email and phone type menus', async () => {
+    const el = await mount<El>('alps-contact-view', {
+      i18nStore,
+      settingsStore: { getState: () => ({ dateFormat: 'YYYY-MM-DD' }) },
+      contact: { name: 'Ada Lovelace', email: 'ada@example.com', path: '/card/ada.vcf' },
+      isEditing: true,
+    });
+    await el.updateComplete;
+    const types = shadowAll<El>(el, '.multi-field-type');
+    expect(types).toHaveLength(2);
+    await Promise.all(types.map(field => field.updateComplete));
+    expect(types.map(field => accessibleName(inner(field))).sort()).toEqual([
+      'contacts.emailType', 'contacts.phoneType',
+    ]);
+  });
+
   it("names the birthday's day, month and year, and the group they make", async () => {
     const el = await mount<El>('alps-contact-view', {
       i18nStore,

@@ -116,6 +116,8 @@ export default {
     addEmail: 'E-posta Ekle',
     addPhone: 'Telefon Ekle',
     typeDefault: 'Varsayılan',
+    emailType: 'E-posta türü',
+    phoneType: 'Telefon türü',
     typeHome: 'Ev',
     typeWork: 'İş',
     typeOther: 'Diğer',

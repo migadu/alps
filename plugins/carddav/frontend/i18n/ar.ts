@@ -152,6 +152,8 @@ export default {
     addEmail: 'إضافة بريد إلكتروني',
     addPhone: 'إضافة هاتف',
     typeDefault: 'افتراضي',
+    emailType: 'نوع البريد الإلكتروني',
+    phoneType: 'نوع الهاتف',
     typeHome: 'المنزل',
     typeWork: 'العمل',
     typeOther: 'أخرى',

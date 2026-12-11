@@ -107,6 +107,8 @@ export default {
     addEmail: 'メールアドレスを追加',
     addPhone: '電話番号を追加',
     typeDefault: 'デフォルト',
+    emailType: 'メールの種類',
+    phoneType: '電話の種類',
     typeHome: '自宅',
     typeWork: '仕事',
     typeOther: 'その他',

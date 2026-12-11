@@ -134,6 +134,8 @@ export default {
     addEmail: 'Добавить адрес эл. почты',
     addPhone: 'Добавить телефон',
     typeDefault: 'Основной',
+    emailType: 'Тип электронной почты',
+    phoneType: 'Тип телефона',
     typeHome: 'Дом',
     typeWork: 'Работа',
     typeOther: 'Другое',

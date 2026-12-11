@@ -116,6 +116,8 @@ export default {
     addEmail: 'Añadir correo electrónico',
     addPhone: 'Añadir teléfono',
     typeDefault: 'Predeterminado',
+    emailType: 'Tipo de correo electrónico',
+    phoneType: 'Tipo de teléfono',
     typeHome: 'Casa',
     typeWork: 'Trabajo',
     typeOther: 'Otro',
