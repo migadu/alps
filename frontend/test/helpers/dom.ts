@@ -245,7 +245,9 @@ export function installPopoverSupport(): void {
   proto.hidePopover = function (this: HTMLElement) {
     if (!showing.delete(this)) return;
     this.removeAttribute(POPOVER_OPEN);
-    toggle(this, 'closed');
+    // A browser hides a popover taken out of the document without a
+    // `toggle`, so what its menu does on one never runs for a teardown.
+    if (this.isConnected) toggle(this, 'closed');
   };
 }
 

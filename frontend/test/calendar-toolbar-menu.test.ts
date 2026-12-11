@@ -137,6 +137,20 @@ it('keeps the pill while its list is open with none left, and gives the focus to
   expect(el.shadowRoot!.querySelector('.toolbar-menu [data-view="invitations"] .item-count')).toBeNull();
 });
 
+it('lets the pill go with the last invitation, answered after leaving the page from its open list', async () => {
+  const { el, inbox } = await calendarPage([pending('1')]);
+  shadow(el, '.invitations-pill').click();
+  await waitFor(() => shadow<El>(el, '.invitations-popup').openState, 'the list open');
+
+  // Off to the message from its link: the page is kept, and taken out.
+  el.remove();
+  inbox.mockResolvedValue({ items: [] });
+  document.body.appendChild(el);
+  await waitFor(() => el.invitationCount === 0, 'none left, answered in the message');
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('.invitations-pill')).toBeNull();
+});
+
 it('dims Invitations when none waits, which opens nothing and keeps its place in the keys\' order', async () => {
   const { el, inbox } = await calendarPage([answered('1')]);
   await openMenu(el);
