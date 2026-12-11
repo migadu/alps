@@ -2,6 +2,8 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { I18nStore } from '../../../frontend/src/store/i18n-store';
 import { renderIcon } from '../../../frontend/src/utils/ui';
+import '../../../frontend/src/components/alps-round-checkbox';
+import '../../../frontend/src/components/alps-color-dot';
 import { isolatedCaption, isolatedSentence } from '../../../frontend/src/utils/bidi';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { taskReminderLabel } from './calendar-reminder-editor';
@@ -56,39 +58,10 @@ export class TaskDetails extends LitElement {
             align-items: flex-start;
             gap: 12px;
         }
+        /* The shared tick box, beside the title and the size of its line. */
         .check {
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 22px;
-            height: 22px;
+            --round-checkbox-size: 26px;
             margin-top: 3px;
-            padding: 0;
-            border: 2px solid var(--text-muted, #9ca3af);
-            border-radius: 50%;
-            background: transparent;
-            color: #fff;
-            cursor: pointer;
-        }
-        .check:hover:not(:disabled) {
-            border-color: var(--accent-color, #2563eb);
-        }
-        .check:disabled {
-            cursor: default;
-            opacity: 0.5;
-        }
-        .check.pending {
-            cursor: progress;
-        }
-        .done .check {
-            background: var(--accent-fill, #2563eb);
-            border-color: var(--accent-fill, #2563eb);
-        }
-        .check svg {
-            width: 12px;
-            height: 12px;
-            fill: currentColor;
         }
         h2 {
             flex: 1;
@@ -116,11 +89,7 @@ export class TaskDetails extends LitElement {
         /* The list's colour, as the rows draw it: by its background alone,
            which forced colors repaint as the page. Kept. */
         .dot {
-            flex-shrink: 0;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            forced-color-adjust: none;
+            --color-dot-size: 8px;
         }
         .read-only {
             display: flex;
@@ -252,19 +221,19 @@ export class TaskDetails extends LitElement {
 
         return html`
             <div class="header ${done ? 'done' : ''} ${task.status === 'cancelled' ? 'cancelled' : ''}">
-                <button
-                    class="check ${this.pending ? 'pending' : ''}"
-                    role="checkbox"
-                    aria-checked=${done ? 'true' : 'false'}
-                    aria-label=${this.t(done ? 'tasks.markNotDone' : 'tasks.markDone')}
+                <alps-round-checkbox
+                    class="check"
+                    ?checked=${done}
+                    label=${this.t(done ? 'tasks.markNotDone' : 'tasks.markDone')}
                     ?disabled=${this.readOnly || this.pending}
+                    ?pending=${this.pending}
                     @click=${this.toggle}
-                >${done ? renderIcon('check') : nothing}</button>
+                ></alps-round-checkbox>
                 <h2><bdi>${task.title || this.t('tasks.untitled')}</bdi></h2>
             </div>
             ${list ? html`
                 <div class="list">
-                    <span class="dot" style="background: ${task.color ?? list.color ?? 'transparent'}"></span>
+                    <alps-color-dot class="dot" color=${task.color ?? list.color ?? ''}></alps-color-dot>
                     <bdi>${list.name}</bdi>
                 </div>
             ` : nothing}

@@ -9,6 +9,7 @@ import { EVENT_CLASSIFICATIONS, isAllDayEvent, meetingWebHref } from './calendar
 import { statusKey } from './invitation-service';
 import './calendar-event-state';
 import '../../../frontend/src/components/alps-button';
+import '../../../frontend/src/components/alps-color-dot';
 import { isolatedCaption, stripBidiControls } from '../../../frontend/src/utils/bidi';
 
 function schedulingStatusLabel(code: string): string | undefined {
@@ -59,12 +60,8 @@ export class CalendarEventPreview extends LitElement {
         /* The event's calendar, by its colour. Drawn by its background
            alone, which forced colors repaint as the page: kept. */
         .color-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
+            --color-dot-size: 12px;
             margin-block-start: 8px;
-            flex-shrink: 0;
-            forced-color-adjust: none;
         }
 
         .title {
@@ -329,7 +326,7 @@ export class CalendarEventPreview extends LitElement {
         const classificationKey = EVENT_CLASSIFICATIONS.get(e.classification ?? '');
         return html`
             <div class="header">
-                <div class="color-dot" style="background-color: ${e.color || 'var(--accent-color, #2563eb)'}"></div>
+                <alps-color-dot class="color-dot" color=${e.color || 'var(--accent-color, #2563eb)'}></alps-color-dot>
                 <h2 class="title"><bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi></h2>
             </div>
 
