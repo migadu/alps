@@ -41,6 +41,7 @@ import { Logger } from '../utils/logger';
 import { isSettingsHash, matchesTabRoute, settingsCategoryOf, settingsHash } from '../utils/routes';
 import { BACKGROUND_CHANGED_EVENT, ensurePageEntry, nextSettingsEntry, pageEntryId, settingsEntry, stampSettingsEntry, type SettingsEntry } from '../utils/settings-history';
 import { endBoot } from '../utils/boot-splash';
+import { ARRIVING_ATTRIBUTE, isReadyingPage, PAGE_READY_EVENT, PAGE_SHOWN_EVENT, type ReadyingPage } from '../utils/page-ready';
 import { anyEditKept } from '../utils/kept-edits';
 
 const DEFAULT_TOAST_TIMEOUT_MS = 3000;
@@ -56,6 +57,13 @@ const PREFETCH_DELAY_MS = 1500;
  * click on a slow network still answers, with the page drawn as it arrives.
  */
 const PAGE_HOLD_MS = 300;
+/**
+ * How long a page that is still reading what it draws stays hidden behind the
+ * page on screen (see `place`). Long enough for a DAV read to land; short
+ * enough that a slow server still shows the page, with its own spinner. The
+ * click has its answer at once either way: the header marks the new tab.
+ */
+const ARRIVAL_HOLD_MS = 1000;
 
 /**
  * The route-table keys that are never the page beneath the Settings window:
@@ -190,6 +198,16 @@ export class AppRoot extends LitElement {
       position: relative;
       z-index: 0;
       height: 100%;
+    }
+    /* A page drawn while it reads what it shows, hidden behind the page on
+       screen (see place(); the attribute is ARRIVING_ATTRIBUTE). It covers
+       the window, as it will when shown, so what it measures as it draws
+       holds then: the time grid scrolls to the current hour, which a page
+       with no box could not. */
+    .route-view > [data-arriving] {
+      position: fixed;
+      inset: 0;
+      visibility: hidden;
     }
 
 
@@ -371,6 +389,7 @@ export class AppRoot extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this.endPageHold();
+    this.endArrival(false);
     for (const cancel of this.toastCallbacks.values()) cancel();
     this.toastCallbacks.clear();
     this.sessionDataGeneration++;
@@ -867,8 +886,23 @@ export class AppRoot extends LitElement {
     return baseRoutes;
   }
 
-  /** What the route view drew last: the page a hold keeps on screen. */
-  private shownView: unknown = undefined;
+  /**
+   * The route view's two places: one holds the page on screen, the other
+   * nothing, or a page arriving (see `place`). A page stays in the place it was
+   * drawn in. Moving an element out of the document and back runs its
+   * disconnectedCallback, which ends the page's reads, and then its
+   * connectedCallback, which starts them again.
+   */
+  private routeSlots: [unknown, unknown] = [nothing, nothing];
+  private shownSlot: 0 | 1 = 0;
+
+  /** The page on screen: the one a hold keeps there. */
+  private get shownView(): unknown {
+    return this.routeSlots[this.shownSlot];
+  }
+
+  /** The page drawn hidden while it reads what it shows; see `place`. */
+  private arrival: { page: ReadyingPage; timer: number; landed: boolean; done: () => void } | null = null;
 
   /** The page being waited for while the one before it stays on screen. */
   private pageHold: { component: string; expired: boolean; timer: number } | null = null;
@@ -909,6 +943,75 @@ export class AppRoot extends LitElement {
   private endPageHold() {
     if (this.pageHold) clearTimeout(this.pageHold.timer);
     this.pageHold = null;
+  }
+
+  /**
+   * Puts the routed view on screen. A page that has nothing to draw yet
+   * (`utils/page-ready`) is drawn hidden in the other place instead, where it
+   * starts its reads, while the page before it stays on screen. It takes over
+   * when it has drawn its data, or when ARRIVAL_HOLD_MS has passed, whichever
+   * is first, so the page and its data appear together: Calendar, Tasks and
+   * Contacts were drawn empty and filled a round trip later.
+   *
+   * Only on the way from one page to another: not on the first page the app
+   * draws, not over the sign-in screens, and not for a fresh element of the
+   * page on screen, which a new DAV connection makes to drop the old one's
+   * data. A page that has drawn its data before is shown at once, with that
+   * data, while it reads again.
+   */
+  private place(view: unknown) {
+    if (view === this.shownView) {
+      // Back to the page on screen, which leaves any page arriving.
+      this.endArrival(false);
+      return;
+    }
+    if (this.arrival && view === this.arrival.page) {
+      // Shown in the render that takes the page before it away.
+      if (this.arrival.landed) this.endArrival(true);
+      return;
+    }
+    this.endArrival(false);
+    const shown = this.shownView;
+    if (shown instanceof HTMLElement && isReadyingPage(view) && !view.pageReady && view.localName !== shown.localName) {
+      const arrival = {
+        page: view,
+        timer: 0,
+        landed: false,
+        done: () => {
+          if (this.arrival !== arrival) return;
+          arrival.landed = true;
+          this.requestUpdate();
+        },
+      };
+      arrival.timer = window.setTimeout(arrival.done, ARRIVAL_HOLD_MS);
+      view.addEventListener(PAGE_READY_EVENT, arrival.done);
+      view.setAttribute(ARRIVING_ATTRIBUTE, '');
+      view.inert = true;
+      this.arrival = arrival;
+      this.routeSlots[1 - this.shownSlot] = view;
+      return;
+    }
+    this.routeSlots[this.shownSlot] = view;
+  }
+
+  /** Shows the page arriving in place of the one on screen, or drops it. */
+  private endArrival(show: boolean) {
+    const arrival = this.arrival;
+    if (!arrival) return;
+    this.arrival = null;
+    clearTimeout(arrival.timer);
+    arrival.page.removeEventListener(PAGE_READY_EVENT, arrival.done);
+    arrival.page.removeAttribute(ARRIVING_ATTRIBUTE);
+    arrival.page.inert = false;
+    const other = (1 - this.shownSlot) as 0 | 1;
+    if (show) {
+      this.routeSlots[this.shownSlot] = nothing;
+      this.shownSlot = other;
+      // What the page waits to focus (`pageShown`) runs after this render.
+      arrival.page.dispatchEvent(new Event(PAGE_SHOWN_EVENT));
+    } else {
+      this.routeSlots[other] = nothing;
+    }
   }
 
   private loadFailurePath: string | null = null;
@@ -1148,13 +1251,12 @@ export class AppRoot extends LitElement {
     // Settings, over the page: the page stays the same element, dimmed (the
     // window's backdrop) and inert, in a stacking context of its own at 0, so
     // its header (20000 inside it) is under the window and the composers.
-    const view = this.router.render();
-    this.shownView = view;
+    this.place(this.router.render());
     const settings = this.settingsWindow();
     const behind = settings !== nothing;
 
     return html`
-      <div class="route-view ${behind ? 'behind-window' : ''}" ?inert=${behind}>${view}</div>
+      <div class="route-view ${behind ? 'behind-window' : ''}" ?inert=${behind}>${this.routeSlots[0]}${this.routeSlots[1]}</div>
       ${settings}
       ${this.shortcutsOpen ? html`
         <keyboard-shortcuts-dialog
