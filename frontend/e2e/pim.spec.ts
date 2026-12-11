@@ -368,10 +368,14 @@ test("the editor previews and converts a legacy UTC series", async ({ page }) =>
 
   const editor = page.locator("calendar-event-editor");
   await editor.getByRole("button", { name: "Convert to local time", exact: true }).click();
-  await editor.getByLabel("Time zone for this series", { exact: true }).fill("Europe/Berlin");
-  await editor.getByLabel("Start Time", { exact: true }).fill("09:00");
+  // The dialog's own fields: the editor beneath it has a Start Time too. They
+  // are slotted into the modal, so they are found by their block, not under
+  // the <dialog> in its shadow root.
+  const conversion = editor.locator(".zone-conversion");
+  await conversion.getByLabel("Time zone for this series", { exact: true }).fill("Europe/Berlin");
+  await conversion.getByLabel("Start Time", { exact: true }).fill("09:00");
   await editor.getByRole("button", { name: "Preview conversion", exact: true }).click();
-  await expect(editor.getByRole("heading", { name: "Converted schedule" })).toBeVisible();
+  await expect(conversion.getByRole("heading", { name: "Converted schedule" })).toBeVisible();
   expect(await readCalendarObject(uid)).toContain("DTSTART:20261018T070000Z");
   const saved = page.waitForResponse(response =>
     response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/convert-time-zone"));
