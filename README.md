@@ -152,6 +152,14 @@ Swiss State Secretariat for Education, Research and Innovation (SERI).
   </a>
 </p>
 
+## Credits
+
+Many of the interface's icons come from [Phosphor Icons](https://phosphoricons.com), some of
+them changed, under the MIT License. They are in
+[`frontend/public/assets/icons/sprite.svg`](frontend/public/assets/icons/sprite.svg), with
+Phosphor's license beside them in
+[`LICENSE-Phosphor.txt`](frontend/public/assets/icons/LICENSE-Phosphor.txt).
+
 ## Contributing
 
 Send patches and/or GitHub Pull Requests, report bugs on the issue tracker.
