@@ -4,6 +4,8 @@ import { authenticateCredential, InvalidOptionsError, isWebAuthnSupported } from
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { setLoginNotice } from '../utils/login-notice';
+import { motionStyles } from '../utils/motion';
+import { fieldStyles } from '../utils/field-styles';
 
 
 import '../components/alps-auth-card';
@@ -40,7 +42,7 @@ const isOutage = (answer: Answer) => answer.status >= 500 || (answer.ok && answe
 
 @customElement('login-webauthn-page')
 export class LoginWebAuthnPage extends LitElement {
-  static styles = css`
+  static styles = [motionStyles, fieldStyles, css`
     alps-auth-card {
       --auth-card-icon-color: var(--accent-color, #2563eb);
       --auth-card-icon-size: 64px;
@@ -76,30 +78,15 @@ export class LoginWebAuthnPage extends LitElement {
       color: var(--text-primary, #111827);
     }
 
-    /* As the login form's fields. A code is written left to right in every
-       language. */
+    /* Drawn as the login form's fields are, from fieldStyles. A code is
+       written left to right in every language. */
     .code-input {
       width: 100%;
       height: 36px;
       padding: 0 12px;
-      background: var(--alps-input-bg, var(--bg-primary, #ffffff));
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: var(--input-radius, 6px);
-      color: var(--text-primary, #111827);
       font-family: var(--font-mono, ui-monospace, monospace);
-      font-size: var(--input-font-size, 14px);
-      box-sizing: border-box;
-      outline: none;
     }
-
-    .code-input:focus {
-      border-color: var(--accent-color, #005A9E);
-      box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
-      outline: 2px solid transparent;
-    }
-    
-
-  `;
+  `];
 
   @consume({ context: i18nContext })
   private i18nStore!: I18nStore;
@@ -394,7 +381,7 @@ export class LoginWebAuthnPage extends LitElement {
         <label class="code-label" for="recovery-code">${this.i18nStore?.t('webauthn.recovery.code_label')}</label>
         <input
           id="recovery-code"
-          class="code-input"
+          class="code-input field"
           type="text"
           dir="ltr"
           autocomplete="one-time-code"

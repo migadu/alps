@@ -84,9 +84,9 @@ const FIELDS = [
   { name: 'a text area', styles: AlpsTextarea.styles, selector: '.field' },
   { name: "the filter script's box", styles: RawEditor.styles, selector: '.code-area' },
   { name: 'a select', styles: AlpsSelect.styles, selector: 'select' },
-  { name: 'the sign-in fields', styles: LoginPage.styles, selector: '.native-input' },
-  { name: 'the recovery code field', styles: LoginWebAuthnPage.styles, selector: '.code-input' },
-  { name: 'the time zone search', styles: CalendarZonePicker.styles, selector: 'input' },
+  { name: 'the sign-in fields', styles: LoginPage.styles, selector: '.field' },
+  { name: 'the recovery code field', styles: LoginWebAuthnPage.styles, selector: '.field' },
+  { name: 'the time zone search', styles: CalendarZonePicker.styles, selector: '.field' },
 ] as const;
 
 const PIXEL = [THEME_BUNDLES['pixel-light']!, THEME_BUNDLES['pixel-dark']!];

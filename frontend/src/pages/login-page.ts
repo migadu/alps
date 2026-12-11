@@ -13,13 +13,14 @@ import '../components/alps-button';
 import '../components/alps-loader';
 import '../components/alps-icon-btn';
 import { motionStyles } from '../utils/motion';
+import { fieldStyles } from '../utils/field-styles';
 
 @customElement('login-page')
 export class LoginPage extends LitElement {
   @consume({ context: i18nContext })
   i18nStore!: I18nStore;
 
-  static styles = [motionStyles, css`
+  static styles = [motionStyles, fieldStyles, css`
     .form-group {
       margin-bottom: 16px;
       position: relative;
@@ -32,19 +33,12 @@ export class LoginPage extends LitElement {
       width: 100%;
     }
 
+    /* Native, for the browser and the password managers that fill a form's
+       own fields; drawn as alps-input's field is, from fieldStyles. */
     .native-input {
       width: 100%;
       height: 36px;
       padding: 0 12px;
-      background: var(--alps-input-bg, var(--bg-primary, #ffffff));
-      border: var(--input-border-width, 1px) solid var(--input-border-color, var(--border-color, #e5e7eb));
-      border-radius: var(--input-radius, 6px);
-      color: var(--text-primary, #111827);
-      font-family: var(--font-base, 'Inter', sans-serif);
-      font-size: var(--input-font-size, 14px);
-      transition: all 0.2s ease;
-      box-sizing: border-box;
-      outline: none;
     }
 
     .has-left-icon .native-input {
@@ -62,18 +56,6 @@ export class LoginPage extends LitElement {
 
     :host(:dir(rtl)) .native-input:placeholder-shown {
       text-align: right;
-    }
-
-    /* The transparent outline paints nothing here; forced colors, which drop
-       the border colour and the shadow, give it a system colour. */
-    .native-input:focus {
-      border-color: var(--accent-color, #005A9E);
-      box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
-      outline: 2px solid transparent;
-    }
-
-    .native-input::placeholder {
-      color: var(--text-muted, #9ca3af);
     }
 
     .icon-left {
@@ -425,7 +407,7 @@ export class LoginPage extends LitElement {
                 dir="ltr"
                 id="username" 
                 name="username"
-                class="native-input"
+                class="native-input field"
                 placeholder="${this.i18nStore?.t('login.emailPlaceholder')}"
                 .value=${this.username}
                 @input=${(e: Event) => this.username = (e.target as HTMLInputElement).value}
@@ -442,7 +424,7 @@ export class LoginPage extends LitElement {
                 dir="ltr"
                 id="password" 
                 name="password"
-                class="native-input"
+                class="native-input field"
                 placeholder="${this.i18nStore?.t('login.passwordPlaceholder')}"
                 .value=${this.password}
                 @input=${(e: Event) => this.password = (e.target as HTMLInputElement).value}

@@ -5,6 +5,7 @@ import '../../../frontend/src/components/alps-button';
 import type { AlpsPopup } from '../../../frontend/src/components/alps-popup';
 import { isComposingKey } from '../../../frontend/src/utils/active-element';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { fieldStyles } from '../../../frontend/src/utils/field-styles';
 import { renderIcon } from '../../../frontend/src/utils/ui';
 
 export interface ZoneChoice {
@@ -62,7 +63,7 @@ export class CalendarZonePicker extends LitElement {
     /** Where the active zone is to be scrolled once drawn, if anywhere. */
     private reveal?: ScrollLogicalPosition;
 
-    static styles = [motionStyles, css`
+    static styles = [motionStyles, fieldStyles, css`
         :host {
             display: inline-block;
             flex: none;
@@ -127,31 +128,13 @@ export class CalendarZonePicker extends LitElement {
             pointer-events: none;
         }
 
+        /* A combobox of its own, not an alps-input; drawn as one is, from
+           fieldStyles, with room for the magnifying glass. */
         input {
             inline-size: 100%;
             block-size: 36px;
             padding-block: 0;
             padding-inline: 36px 12px;
-            background: var(--alps-input-bg, var(--bg-primary, #ffffff));
-            border: 1px solid var(--border-color, #e5e7eb);
-            border-radius: var(--input-radius, 6px);
-            color: var(--text-primary, #111827);
-            font-family: var(--font-base, 'Inter', sans-serif);
-            font-size: var(--input-font-size, 14px);
-            box-sizing: border-box;
-            outline: none;
-        }
-
-        /* The transparent outline paints nothing here; forced colors, which
-           drop the border colour and the shadow, give it a system colour. */
-        input:focus {
-            border-color: var(--accent-color, #005A9E);
-            box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
-            outline: 2px solid transparent;
-        }
-
-        input::placeholder {
-            color: var(--text-muted, #9ca3af);
         }
 
         .divider {
@@ -344,7 +327,7 @@ export class CalendarZonePicker extends LitElement {
                 <label class="title" for="zone-search">${this.label}</label>
                 <div class="search">
                     ${renderIcon('magnifyingGlass')}
-                    <input id="zone-search" type="text" role="combobox" autocomplete="off" spellcheck="false"
+                    <input id="zone-search" class="field" type="text" role="combobox" autocomplete="off" spellcheck="false"
                         aria-expanded="true" aria-controls="zones" aria-autocomplete="list"
                         aria-activedescendant=${this.found.length ? `zone-${this.active}` : nothing}
                         placeholder=${current?.label ?? this.value}
