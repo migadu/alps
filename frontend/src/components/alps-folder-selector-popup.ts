@@ -21,7 +21,8 @@ export class AlpsFolderSelectorPopup extends LitElement {
   @state() private isMove = true;
 
   @query('alps-popup') popup!: AlpsPopup;
-  @query('input') filterInput!: HTMLInputElement;
+  /** The filter, not the Move and Copy choice above it, which comes first. */
+  @query('input.search-input') filterInput?: HTMLInputElement;
 
   static styles = [motionStyles, css`
     :host {
@@ -141,8 +142,8 @@ export class AlpsFolderSelectorPopup extends LitElement {
   `];
 
   private _handleFilter(e: Event) {
-    const target = e.target as HTMLInputElement;
-    this.filterQuery = target.value.toLowerCase();
+    // As typed: the field shows it back, and is matched without case below.
+    this.filterQuery = (e.target as HTMLInputElement).value;
   }
 
   private async _handleSelect(folderName: string) {
@@ -177,12 +178,13 @@ export class AlpsFolderSelectorPopup extends LitElement {
     // any other folder by its whole path. The filter matches either, so typing
     // the server's name still finds the folder. A folder shared with the user
     // that they may not file into is no destination: the server refuses it.
+    const query = this.filterQuery.toLowerCase();
     const filteredFolders = this.mailboxes
       .filter(mb => mayInMailbox(mb, 'i'))
       .map(mb => mb.Name || mb.Mailbox || '')
       .filter(name => name !== '' && name !== this.currentMailbox)
       .map(name => ({ name, caption: getDestinationLabel(name, this.i18nStore, this.mailboxes) }))
-      .filter(({ name, caption }) => name.toLowerCase().includes(this.filterQuery) || caption.toLowerCase().includes(this.filterQuery));
+      .filter(({ name, caption }) => name.toLowerCase().includes(query) || caption.toLowerCase().includes(query));
 
     return html`
       <alps-popup align="end" @click=${this._handlePopupToggle}>
