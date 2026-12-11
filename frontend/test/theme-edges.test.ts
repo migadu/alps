@@ -28,6 +28,12 @@ import { LoginPage } from '../src/pages/login-page';
 import { checkboxStyles } from '../src/utils/checkbox-styles';
 import { LoginWebAuthnPage } from '../src/pages/login-webauthn-page';
 import { CalendarZonePicker } from '../../plugins/caldav/frontend/calendar-zone-picker';
+import { AlpsHeader } from '../src/components/alps-header';
+import { AlpsSidebar } from '../src/components/alps-sidebar';
+import { MailboxPage } from '../src/pages/mailbox-page';
+import { ContactsPage } from '../../plugins/carddav/frontend/contacts-page';
+import { CalendarPage } from '../../plugins/caldav/frontend/calendar-page';
+import { TasksPage } from '../../plugins/caldav/frontend/tasks-page';
 import { THEME_BUNDLES, type ThemeBundle } from '../src/store/themes';
 
 const cssText = (styles: unknown): string =>
@@ -91,12 +97,24 @@ const FIELDS = [
   { name: 'the time zone search', styles: CalendarZonePicker.styles, selector: '.field' },
 ] as const;
 
+/** The lines between panes, each in the rule that draws it. */
+const PANE_EDGES = [
+  { name: 'the header', styles: AlpsHeader.styles, selector: ':host', side: 'border-bottom' },
+  { name: 'the sidebar', styles: AlpsSidebar.styles, selector: '.sidebar', side: 'border-inline-end' },
+  { name: 'the message list', styles: MailboxPage.styles, selector: '.layout-vertical .message-list-pane', side: 'border-inline-end' },
+  { name: 'the message list over the reader', styles: MailboxPage.styles, selector: '.layout-horizontal .message-list-pane', side: 'border-bottom' },
+  { name: 'the contact list', styles: ContactsPage.styles, selector: '.contact-list-pane', side: 'border-inline-end' },
+  { name: 'a panel beside the calendar', styles: CalendarPage.styles, selector: 'task-panel, event-panel, calendar-event-editor', side: 'border-inline-start' },
+  { name: 'a panel beside the tasks', styles: TasksPage.styles, selector: 'task-panel', side: 'border-inline-start' },
+  { name: "the settings window's sections", styles: SettingsWindow.styles, selector: '.sections', side: 'border-inline-end' },
+] as const;
+
 const PIXEL = [THEME_BUNDLES['pixel-light']!, THEME_BUNDLES['pixel-dark']!];
 const OTHERS = Object.values(THEME_BUNDLES).filter((theme) => !theme.id.startsWith('pixel-'));
 
 describe('a theme that sets no edges', () => {
   it('is every theme but Pixel', () => {
-    const EDGES = /^(raised-|btn-border|btn-shadow|btn-pressed|btn-corner|input-border|checkbox-|pill-|round-|edge-shadow|lift-shadow)/;
+    const EDGES = /^(raised-|btn-border|btn-shadow|btn-pressed|btn-corner|input-border|checkbox-|pane-|chrome-|pill-|round-|edge-shadow|lift-shadow)/;
     for (const theme of OTHERS) expect(Object.keys(theme.tokens ?? {}).filter((key) => EDGES.test(key)), theme.id).toEqual([]);
   });
 
@@ -124,6 +142,10 @@ describe('a theme that sets no edges', () => {
 
   it.each(FIELDS)('leaves $name a 1px border', ({ styles, selector }) => {
     expect(resolve(declarations(styles, selector)['border']!)).toBe('1px solid #e5e7eb');
+  });
+
+  it.each(PANE_EDGES)('leaves $name its 1px line', ({ styles, selector, side }) => {
+    expect(resolve(declarations(styles, selector)[side]!)).toMatch(/^1px solid/);
   });
 });
 

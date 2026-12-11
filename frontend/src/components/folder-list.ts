@@ -273,11 +273,11 @@ export class FolderList extends LitElement {
     }
 
     .sidebar-wrapper {
-      background-color: var(--bg-secondary);
+      background-color: var(--chrome-bg, var(--bg-secondary));
     }
 
     .sidebar-header {
-      background-color: var(--bg-secondary);
+      background-color: var(--chrome-bg, var(--bg-secondary));
     }
 
     .sidebar-content {

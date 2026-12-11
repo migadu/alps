@@ -226,14 +226,14 @@ export class MailboxPage extends LitElement {
     .layout-vertical .main-view { flex: 1; display: flex; flex-direction: row; min-width: 0; }
     /* --list-width and --list-height are what the resizer was dragged to. */
     .message-list-pane { position: relative; }
-    .layout-vertical .message-list-pane { width: var(--list-width, ${MESSAGE_LIST_WIDTH_MIN}px); flex: none; transition: width 0.2s; border-inline-end: 1px solid var(--border-color); }
+    .layout-vertical .message-list-pane { width: var(--list-width, ${MESSAGE_LIST_WIDTH_MIN}px); flex: none; transition: width 0.2s; border-inline-end: var(--pane-border-width, 1px) solid var(--border-color); }
     .layout-vertical.dragging .message-list-pane { transition: none; }
     .layout-vertical .message-reader-pane { flex: 1; min-width: 0; }
 
     /* Horizontal: Sidebar (250px) | [ Message List (50%) / Reader (50%) ] */
     .layout-horizontal alps-sidebar.desktop-sidebar { width: var(--sidebar-width, ${SIDEBAR_WIDTH_DEFAULT}px); flex-shrink: 0; }
     .layout-horizontal .main-view { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-    .layout-horizontal .message-list-pane { height: var(--list-height); flex: none; border-bottom: 1px solid var(--border-color); }
+    .layout-horizontal .message-list-pane { height: var(--list-height); flex: none; border-bottom: var(--pane-border-width, 1px) solid var(--border-color); }
     .layout-horizontal .message-reader-pane { flex: 1; min-height: 0; }
 
     /* Full: Sidebar (250px) | Message List OR Reader */
@@ -273,6 +273,11 @@ export class MailboxPage extends LitElement {
       flex-direction: column;
       background: var(--bg-primary);
       padding: 0;
+    }
+
+    /* The pane beside the message, in the tone a theme gives such a pane. */
+    .pane.message-list-pane {
+      background: var(--pane-bg, var(--bg-primary));
     }
     
     .resizer {
@@ -354,7 +359,7 @@ export class MailboxPage extends LitElement {
     .app-container.collapsed .message-list-pane {
       box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) calc(-4px * var(--ui-inline-direction, 1)) 0 var(--edge-shadow-blur, 4px) -2px;
       z-index: 25;
-      border-inline-start: 1px solid var(--border-color);
+      border-inline-start: var(--pane-border-width, 1px) solid var(--border-color);
     }
 
 

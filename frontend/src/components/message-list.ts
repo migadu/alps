@@ -208,7 +208,7 @@ export class MessageList extends LitElement {
     .list-header {
       padding: 0 12px;
       gap: 12px;
-      background: var(--bg-primary, #fff);
+      background: var(--pane-bg, var(--bg-primary, #fff));
       overflow: hidden;
     }
 
@@ -442,9 +442,9 @@ export class MessageList extends LitElement {
     .avatar-wrapper {
       z-index: var(--stack, auto);
       position: relative;
-      border: 2px solid var(--bg-primary, #fff);
+      border: 2px solid var(--pane-bg, var(--bg-primary, #fff));
       border-radius: var(--round-radius, 50%);
-      background: var(--bg-primary, #fff);
+      background: var(--pane-bg, var(--bg-primary, #fff));
       display: flex;
       align-items: center;
       justify-content: center;

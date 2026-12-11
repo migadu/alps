@@ -40,10 +40,10 @@ export class AlpsContactsCategories extends LitElement {
       --strip-slide: 14px;
     }
     .sidebar-wrapper {
-      background-color: var(--bg-secondary, #f9fafb);
+      background-color: var(--chrome-bg, var(--bg-secondary, #f9fafb));
     }
     .sidebar-header {
-      background-color: var(--bg-secondary, #f9fafb);
+      background-color: var(--chrome-bg, var(--bg-secondary, #f9fafb));
     }
     .sidebar-wrapper.collapsed .category-item {
       border-radius: 0;

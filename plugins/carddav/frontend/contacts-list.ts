@@ -113,7 +113,7 @@ export class AlpsContactsList extends LitElement {
     .list-header {
       padding: 0 12px;
       gap: 12px;
-      background: var(--bg-primary, #fff);
+      background: var(--pane-bg, var(--bg-primary, #fff));
       z-index: 10;
       min-height: 48px;
     }

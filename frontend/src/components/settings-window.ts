@@ -127,8 +127,8 @@ export class SettingsWindow extends LitElement {
       align-items: center;
       padding-block: 6px;
       padding-inline: 10px 6px;
-      background: var(--bg-secondary);
-      border-bottom: 1px solid var(--border-color);
+      background: var(--chrome-bg, var(--bg-secondary));
+      border-bottom: var(--pane-border-width, 1px) solid var(--border-color);
       color: var(--text-color);
     }
 
@@ -155,7 +155,8 @@ export class SettingsWindow extends LitElement {
       overflow-y: auto;
       overflow-x: hidden;
       padding: 8px 0;
-      border-inline-end: 1px solid var(--border-color);
+      background: var(--chrome-bg, transparent);
+      border-inline-end: var(--pane-border-width, 1px) solid var(--border-color);
     }
 
     .main-view {

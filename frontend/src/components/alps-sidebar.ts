@@ -210,7 +210,7 @@ export class AlpsSidebar extends LitElement {
     }
 
     .sidebar {
-      background-color: var(--bg-secondary, #f3f4f6);
+      background-color: var(--chrome-bg, var(--bg-secondary, #f3f4f6));
       display: flex;
       flex-direction: column;
       height: 100%;
@@ -218,7 +218,7 @@ export class AlpsSidebar extends LitElement {
       position: relative;
       z-index: 10;
       box-sizing: border-box;
-      border-inline-end: 1px solid var(--border-color, #e5e7eb);
+      border-inline-end: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
       box-shadow: rgba(95, 95, 95, 0) var(--sidebar-edge-offset) 0 var(--edge-shadow-blur, 4px) -2px;
       transition: width 0.2s, box-shadow 0.2s, z-index 0s 0.2s;
     }
@@ -342,7 +342,7 @@ export class AlpsSidebar extends LitElement {
       align-items: center;
       justify-content: flex-start;
       gap: 8px;
-      background: var(--bg-secondary, #f9fafb);
+      background: var(--chrome-bg, var(--bg-secondary, #f9fafb));
     }
     .footer-actions {
       display: flex;

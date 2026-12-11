@@ -58,8 +58,8 @@ export class AlpsHeader extends LitElement {
       width: 100%;
       height: 57px;
       box-sizing: border-box;
-      background: var(--bg-primary, #ffffff);
-      border-bottom: 1px solid var(--border-color, #e5e7eb);
+      background: var(--chrome-bg, var(--bg-primary, #ffffff));
+      border-bottom: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
       flex-shrink: 0;
       z-index: 20000;
       transition: box-shadow 0.2s ease;

@@ -88,6 +88,12 @@
      A tick box, the browser's unless --checkbox-appearance is none: then
      --checkbox-size, --checkbox-radius, --checkbox-tick (an image, on the
      accent fill) and --checkbox-disabled-opacity, with a field's edge.
+     The line between two panes (under the header, beside a sidebar, a list
+     or a panel open beside the content): --pane-border-width. Grounds: the
+     header's and the sidebars' --chrome-bg, and a pane's beside the main
+     content (the message or contact list, an event or task open beside the
+     calendar or the task list) --pane-bg; the main content keeps
+     --bg-primary.
      The shadow a bar or pane casts on what scrolls past it (the header, a
      toolbar, the sidebar): --edge-shadow-color and --edge-shadow-blur, which
      at 0 draws a hard 2px band. A card or chip lifted off the page:

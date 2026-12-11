@@ -403,7 +403,7 @@ export class CalendarPage extends LitElement {
         .app-container.collapsed .main-content {
             box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) calc(-4px * var(--ui-inline-direction, 1)) 0 var(--edge-shadow-blur, 4px) -2px;
             z-index: 25;
-            border-inline-start: 1px solid var(--border-color, #e5e7eb);
+            border-inline-start: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
             position: relative;
         }
 
@@ -608,7 +608,9 @@ export class CalendarPage extends LitElement {
         task-panel, event-panel, calendar-event-editor {
             flex: 0 0 var(--task-panel-width, 340px);
             min-width: 0;
-            border-inline-start: 1px solid var(--border-color, #e5e7eb);
+            border-inline-start: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
+            /* A pane beside the calendar, in the tone a theme gives one. */
+            --detail-bg: var(--pane-bg, var(--bg-primary, #ffffff));
         }
         /* On a phone the open event or task takes the calendar's place. */
         .layout.mobile task-panel, .layout.mobile event-panel, .layout.mobile calendar-event-editor {
