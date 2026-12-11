@@ -185,7 +185,7 @@ export class ContactsPage extends LitElement {
       inset-inline-start: 0;
     }
     .app-container.collapsed .contact-list-pane {
-      box-shadow: rgba(95, 95, 95, 0.1) calc(-4px * var(--ui-inline-direction, 1)) 0 4px -2px;
+      box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) calc(-4px * var(--ui-inline-direction, 1)) 0 var(--edge-shadow-blur, 4px) -2px;
       z-index: 25;
       border-inline-start: 1px solid var(--border-color, #e5e7eb);
     }

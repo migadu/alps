@@ -676,7 +676,7 @@ export class MessageList extends LitElement {
       flex-shrink: 0;
       position: relative;
       z-index: 10;
-      box-shadow: rgba(95, 95, 95, 0.1) 0 -4px 4px -2px;
+      box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 -4px var(--edge-shadow-blur, 4px) -2px;
       transition: box-shadow 0.2s ease;
     }
 
@@ -746,14 +746,14 @@ export class MessageList extends LitElement {
       background: var(--bg-secondary, #fafafa);
     }
     .message-item.sub-message-item.first-sub-item {
-      box-shadow: inset rgba(95, 95, 95, 0.1) 0 4px 4px -2px;
+      box-shadow: inset var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 4px var(--edge-shadow-blur, 4px) -2px;
     }
     .message-item.sub-message-item.last-sub-item {
-      box-shadow: inset rgba(95, 95, 95, 0.1) 0 -4px 4px -2px;
+      box-shadow: inset var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 -4px var(--edge-shadow-blur, 4px) -2px;
     }
     .message-item.sub-message-item.first-sub-item.last-sub-item {
-      box-shadow: inset rgba(95, 95, 95, 0.1) 0 4px 4px -2px,
-                  inset rgba(95, 95, 95, 0.1) 0 -4px 4px -2px;
+      box-shadow: inset var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 4px var(--edge-shadow-blur, 4px) -2px,
+                  inset var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 -4px var(--edge-shadow-blur, 4px) -2px;
     }
     .message-item.sub-message-item:hover {
       background: var(--hover-color);

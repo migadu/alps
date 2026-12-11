@@ -120,7 +120,7 @@ export class CalendarTimeGrid extends LitElement {
         }
 
         .header-wrapper.scrolled {
-            box-shadow: rgba(95, 95, 95, 0.1) 0 4px 4px -2px;
+            box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 4px var(--edge-shadow-blur, 4px) -2px;
         }
 
         .time-grid-header {
@@ -341,7 +341,7 @@ export class CalendarTimeGrid extends LitElement {
             padding: 4px 6px;
             font-size: 11px;
             overflow: hidden;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            box-shadow: var(--lift-shadow, 0 1px 3px rgba(0,0,0,0.1));
             cursor: pointer;
             box-sizing: border-box;
         }
@@ -377,7 +377,7 @@ export class CalendarTimeGrid extends LitElement {
             overflow: hidden;
             text-overflow: ellipsis;
             cursor: pointer;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            box-shadow: var(--lift-shadow, 0 1px 2px rgba(0,0,0,0.1));
             opacity: 0.9;
         }
         /* An invitation the user declined stays in view, so it can be taken

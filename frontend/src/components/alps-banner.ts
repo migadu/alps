@@ -38,7 +38,7 @@ export class AlpsBanner extends LitElement {
       border-bottom: 1px solid var(--border-color);
       background: var(--bg-primary, #ffffff);
       color: var(--text-primary, #111827);
-      box-shadow: rgba(95, 95, 95, 0.1) 0 4px 4px -2px;
+      box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 4px var(--edge-shadow-blur, 4px) -2px;
     }
 
     .banner.warning {

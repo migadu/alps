@@ -1,11 +1,13 @@
 /**
- * Every corner is a theme's to shape.
+ * Every corner and every soft shadow is a theme's to shape.
  *
  * A corner written as a length in a component stays that length in every
  * theme: Pixel's square corners and Migadu's tight ones skipped it. Each is
  * drawn from the radius scale in index.css (--radius-xs … --radius-xl) or a
  * family's token (--btn-radius, --pill-radius, --round-radius, …), with the
- * length it had as the fallback. A new one written as a length fails here.
+ * length it had as the fallback. A shadow with a blur is drawn from a token
+ * too (--raised-shadow, --lift-shadow, --edge-shadow-blur, …), so a theme can
+ * make it hard. A new one written out fails here.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -56,6 +58,54 @@ describe('corners', () => {
   it('have the radius scale to draw from', () => {
     const root = readFileSync(INDEX_CSS, 'utf8');
     for (const step of ['xs', 'sm', 'md', 'lg', 'xl']) expect(root).toMatch(new RegExp(`--radius-${step}:\\s*\\d+px;`));
+  });
+});
+
+/**
+ * The blur of each shadow in a box-shadow value that is written out, not
+ * drawn from a token: a var() is a token, and so is a calc() that reads one.
+ */
+function literalBlurs(value: string): string[] {
+  let v = value;
+  let previous;
+  do {
+    previous = v;
+    v = v.replace(/(?:rgba?|hsla?|color-mix)\([^()]*\)/g, 'COLOR')
+      .replace(/var\([^()]*\)/g, '@').replace(/calc\([^()]*\)/g, '@');
+  } while (v !== previous);
+  const blurs: string[] = [];
+  for (const shadow of v.split(',')) {
+    let parts = shadow.trim().split(/\s+/).filter((p) => p && p !== 'inset' && !/^(COLOR|#[0-9a-f]+|[a-z][a-z-]*)$/i.test(p));
+    // Four lengths and a token: the token is the colour.
+    if (parts.length === 5) parts = parts[0] === '@' ? parts.slice(1) : parts.slice(0, 4);
+    const blur = parts[2];
+    if (blur && blur !== '@' && parseFloat(blur) !== 0) blurs.push(blur);
+  }
+  return blurs;
+}
+
+describe('shadows', () => {
+  it('with a blur are drawn from a theme token', () => {
+    const found: string[] = [];
+    for (const [file, text] of STYLES) {
+      for (const [, value] of text.matchAll(/(?<![-\w])box-shadow\s*:\s*([^;`}]+)/g)) {
+        if (literalBlurs(value!).length) found.push(`${file}: box-shadow: ${value!.trim().replace(/\s+/g, ' ')}`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
+  it.each([
+    ['0 2px 8px rgba(0,0,0,0.05)', ['8px']],
+    ['inset rgba(95, 95, 95, 0.1) 0 4px 4px -2px', ['4px']],
+    ['rgba(95, 95, 95, 0) var(--sidebar-edge-offset) 0 4px -2px', ['4px']],
+    ['var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) calc(-4px * var(--ui-inline-direction, 1)) 0 var(--edge-shadow-blur, 4px) -2px', []],
+    ['0 0 0 2px rgba(0, 90, 158, 0.2)', []],
+    ['inset 0 0 0 2px currentColor', []],
+    ['var(--lift-shadow, 0 1px 3px rgba(0,0,0,0.1))', []],
+    ['none', []],
+  ])('reads the blur of %s', (value, blurs) => {
+    expect(literalBlurs(value)).toEqual(blurs);
   });
 });
 

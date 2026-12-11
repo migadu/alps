@@ -84,7 +84,11 @@
      pressed, and --btn-corner-shape, the corner-shape its --btn-radius is
      drawn with (notch cuts a square from each corner). A pill (a count, a
      category): --pill-radius and --pill-corner-shape. A circle (an avatar,
-     a dot): --round-radius. A field: --input-border-width, --input-border-color. */
+     a dot): --round-radius. A field: --input-border-width, --input-border-color.
+     The shadow a bar or pane casts on what scrolls past it (the header, a
+     toolbar, the sidebar): --edge-shadow-color and --edge-shadow-blur, which
+     at 0 draws a hard 2px band. A card or chip lifted off the page:
+     --lift-shadow, and --lift-shadow-high for one lifted further. */
 }
 
 :root[dir='rtl'] {

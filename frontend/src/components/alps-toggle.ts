@@ -60,7 +60,7 @@ export class AlpsToggle extends LitElement {
     label:has(:checked) {
       background-color: var(--bg-primary, #ffffff);
       color: var(--text-primary, #111827);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      box-shadow: var(--lift-shadow, 0 1px 3px rgba(0,0,0,0.1));
     }
 
     label:has(:focus-visible) {

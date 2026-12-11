@@ -66,7 +66,7 @@ export class AlpsHeader extends LitElement {
     }
 
     :host([scrolled][ismobile]) {
-      box-shadow: rgba(95, 95, 95, 0.1) 0 4px 4px -2px;
+      box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 4px var(--edge-shadow-blur, 4px) -2px;
     }
 
     .header-container {

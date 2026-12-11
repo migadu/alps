@@ -214,7 +214,7 @@ export class CalendarMonthView extends LitElement {
             overflow: hidden;
             text-overflow: ellipsis;
             cursor: pointer;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            box-shadow: var(--lift-shadow, 0 1px 2px rgba(0,0,0,0.1));
             opacity: 0.9;
         }
         .event-chip-title {
