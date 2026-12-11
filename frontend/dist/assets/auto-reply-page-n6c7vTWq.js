@@ -1,0 +1,119 @@
+import{C as e,d as t,l as n,m as r,v as i,x as a,y as o}from"./lit-L0IAGrW1.js";import{a as s,t as c}from"./alps-button-Q_NVZVeG.js";import{p as l}from"./settings-store-BVIVCK6a.js";import"./alps-input-DKR0gElb.js";import{w as u}from"./index-bA1F14b6.js";import"./alps-textarea-Dgw0NS6H.js";import{a as d,n as f,o as p,r as m,t as h}from"./unsaved-B8_oUqmv.js";var g=new h;function _(){let e=new Date,t=e=>String(e).padStart(2,`0`);return`${e.getFullYear()}-${t(e.getMonth()+1)}-${t(e.getDate())}`}var v=class extends i{constructor(...e){super(...e),this.loading=!0,this.loadFailed=!1,this.extensions=[],this.ownVacation=!1,this.stored=p,this.draft=p,this.saving=!1,this.error=``,this.visit=g.visit(),this.retainEdit=!0,this.loadRequest=0}static{this.styles=[u,e`
+		.loading {
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			min-height: 200px;
+		}
+		.checkbox-label {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			cursor: pointer;
+			color: var(--text-primary);
+			font-weight: 500;
+		}
+		input[type="checkbox"] {
+			width: 16px;
+			height: 16px;
+			cursor: pointer;
+		}
+		.state {
+			font-size: 13px;
+			color: var(--text-muted);
+		}
+		.state.on {
+			color: var(--warning, #f59e0b);
+		}
+		.notice {
+			color: var(--text-secondary);
+			line-height: 1.4;
+		}
+		alps-textarea {
+			--textarea-min-height: 140px;
+		}
+		.dates {
+			display: flex;
+			gap: 16px;
+			flex-wrap: wrap;
+		}
+		.dates > label {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+			flex: 1;
+			min-width: 160px;
+		}
+		.field-label {
+			font-size: 13px;
+			color: var(--text-secondary);
+		}
+		.actions {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			flex-wrap: wrap;
+		}
+		.error-message {
+			color: var(--danger-color, #dc2626);
+			font-size: 13px;
+		}
+	`]}connectedCallback(){super.connectedCallback(),this.visit=g.visit(),this.retainEdit=!0,this.load()}disconnectedCallback(){super.disconnectedCallback(),!this.retainEdit||this.loading||this.loadFailed||(this.dirty||this.saving?g.keep(JSON.stringify(this.stored),this.draft,this.visit):g.forget(this.visit))}discardUnsavedChanges(){this.retainEdit=!1,g.forget(this.visit)}async load(){let e=this.visit,t=g.revision,n=++this.loadRequest,r=()=>this.visit===e&&n===this.loadRequest&&g.current(e);this.loading=!0,this.loadFailed=!1;try{let{reply:n,extensions:i,ownVacation:a}=await m.fetchAutoReply();if(!r())return;if(t!==g.revision)return this.load();this.extensions=i,this.ownVacation=a,this.stored=n??p,this.draft=this.offersDates?this.stored:{...this.stored,start:``,end:``};let o=this.isConnected?g.take(JSON.stringify(this.stored),e):null;o&&(this.draft=o)}catch(e){if(!r())return;console.error(`Failed to fetch the auto-reply`,e),this.loadFailed=!0}finally{r()&&(this.loading=!1)}}t(e,t){return this.i18nStore?.t(e,t)??e}get offersDates(){return this.extensions.includes(`date`)&&this.extensions.includes(`relational`)}get dirty(){return JSON.stringify(this.draft)!==JSON.stringify(this.stored)}get hasUnsavedChanges(){return!this.loading&&!this.loadFailed&&(this.dirty||this.saving)}get address(){let e=this.settingsStore?.getState();return e?.loginAddress||e?.loginUsername||void 0}edit(e){this.draft={...this.draft,...e},this.error=``}problem(e){return e.enabled&&e.message.trim()===``?`managesieve.autoReply.errors.emptyMessage`:e.start&&e.end&&e.start>e.end?`managesieve.autoReply.errors.invalidWindow`:null}async save(){if(this.saving)return;let e=this.draft,t=this.visit,n=JSON.stringify(this.stored),r=this.problem(e);if(r){this.error=this.t(r);return}this.saving=!0;let i=this.stored.enabled&&!e.enabled;try{if(await m.saveAutoReply(e,this.address),!g.current(t)||(g.savedAs(n,JSON.stringify(e),t),this.visit!==t))return;this.stored=e;let r=this.t(i?`managesieve.autoReply.turnedOff`:`managesieve.autoReply.saved`);window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:r,duration:3e3}}))}catch(e){if(this.visit!==t||!g.current(t))return;if(e instanceof f){this.ownVacation=!0;return}console.error(`Failed to save the auto-reply`,e),window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.t(`managesieve.autoReply.errors.saveError`),duration:5e3,type:`error`}}))}finally{this.visit===t&&(this.saving=!1)}}formatDay(e){let[t,n,r]=e.split(`-`).map(Number);return new Date(t,n-1,r).toLocaleDateString(this.i18nStore?.getIntlLanguage(),{year:`numeric`,month:`short`,day:`numeric`})}renderState(){let{enabled:e,start:t,end:n}=this.stored;if(!e)return o;let r=_();return t&&t>r?a`<div class="state">${this.t(`managesieve.autoReply.stateScheduled`,{date:this.formatDay(t)})}</div>`:n&&n<r?a`<div class="state">${this.t(`managesieve.autoReply.stateFinished`)}</div>`:a`<div class="state on">${n?this.t(`managesieve.autoReply.stateActiveUntil`,{date:this.formatDay(n)}):this.t(`managesieve.autoReply.stateActive`)}</div>`}renderIntro(e){return a`
+			<alps-setting-group label=${this.t(`managesieve.autoReply.title`)} description=${this.t(`managesieve.autoReply.description`)}>
+				${e}
+			</alps-setting-group>
+		`}render(){if(this.loading)return a`<div class="loading"><alps-loader></alps-loader></div>`;if(this.loadFailed)return this.renderIntro(a`<div class="notice">${this.t(`managesieve.autoReply.errors.loadError`)}</div>`);if(!this.extensions.includes(`vacation`))return this.renderIntro(a`<div class="notice">${this.t(`managesieve.autoReply.unsupported`)}</div>`);if(this.ownVacation)return this.renderIntro(a`<div class="notice">${this.t(`managesieve.autoReply.ownVacation`)}</div>`);let e=this.draft,t=d.includes(e.days)?d:[...d,e.days].sort((e,t)=>e-t);return a`
+			${this.renderIntro(a`
+				<label class="checkbox-label">
+					<input type="checkbox" .checked=${e.enabled}
+						@change=${e=>this.edit({enabled:e.target.checked})}>
+					${this.t(`managesieve.autoReply.enable`)}
+				</label>
+				${this.renderState()}
+			`)}
+
+			<!-- Each field named by its label: the setting's is in
+			     alps-setting-group's shadow root, and a date's outside
+			     alps-input's, so neither reaches the control. -->
+			<alps-setting-group label=${this.t(`managesieve.autoReply.subject`)} description=${this.t(`managesieve.autoReply.subjectDesc`)}>
+				<alps-input class="subject" label=${this.t(`managesieve.autoReply.subject`)} .value=${e.subject} placeholder=${this.t(`managesieve.autoReply.subjectPlaceholder`)}
+					@input=${e=>this.edit({subject:e.target.value})}></alps-input>
+			</alps-setting-group>
+
+			<alps-setting-group label=${this.t(`managesieve.autoReply.message`)} description=${this.t(`managesieve.autoReply.messageDesc`)}>
+				<alps-textarea label=${this.t(`managesieve.autoReply.message`)} .value=${e.message} placeholder=${this.t(`managesieve.autoReply.messagePlaceholder`)}
+					@input=${e=>this.edit({message:e.target.value})}></alps-textarea>
+			</alps-setting-group>
+
+			${this.offersDates?a`
+				<alps-setting-group label=${this.t(`managesieve.autoReply.dates`)} description=${this.t(`managesieve.autoReply.datesDesc`)}>
+					<div class="dates">
+						<label>
+							<span class="field-label">${this.t(`managesieve.autoReply.startDate`)}</span>
+							<alps-input class="start" type="date" label=${this.t(`managesieve.autoReply.startDate`)} .value=${e.start}
+								@input=${e=>this.edit({start:e.target.value})}></alps-input>
+						</label>
+						<label>
+							<span class="field-label">${this.t(`managesieve.autoReply.endDate`)}</span>
+							<alps-input class="end" type="date" label=${this.t(`managesieve.autoReply.endDate`)} .value=${e.end}
+								@input=${e=>this.edit({end:e.target.value})}></alps-input>
+						</label>
+					</div>
+				</alps-setting-group>
+			`:o}
+
+			<alps-setting-group label=${this.t(`managesieve.autoReply.interval`)} description=${this.t(`managesieve.autoReply.intervalDesc`)}>
+				<alps-select label=${this.t(`managesieve.autoReply.interval`)} .value=${String(e.days)}
+					.options=${t.map(e=>({value:String(e),label:this.t(`managesieve.autoReply.days`,{count:e})}))}
+					@change=${e=>this.edit({days:Number(e.target.value)})}></alps-select>
+			</alps-setting-group>
+
+			<alps-setting-group>
+				<div class="actions">
+					<alps-button variant="primary" ?spinning=${this.saving} ?disabled=${this.saving||!this.dirty} @click=${this.save}>
+						${this.t(`managesieve.autoReply.save`)}
+					</alps-button>
+					${this.error?a`<div class="error-message" role="alert">${this.error}</div>`:o}
+				</div>
+			</alps-setting-group>
+		`}};c([r({context:s,subscribe:!0})],v.prototype,`i18nStore`,void 0),c([r({context:l})],v.prototype,`settingsStore`,void 0),c([n()],v.prototype,`loading`,void 0),c([n()],v.prototype,`loadFailed`,void 0),c([n()],v.prototype,`extensions`,void 0),c([n()],v.prototype,`ownVacation`,void 0),c([n()],v.prototype,`stored`,void 0),c([n()],v.prototype,`draft`,void 0),c([n()],v.prototype,`saving`,void 0),c([n()],v.prototype,`error`,void 0),v=c([t(`alps-auto-reply-page`)],v);export{v as AutoReplyPage};

@@ -1,26 +1,6 @@
-import{i as e}from"./fetch-utils-BrHjnQpo.js";import{d as t,f as n,g as r,l as i,x as a,y as o}from"./lit-l8X9rfR5.js";import{a as s,t as c}from"./alps-button-CwbemwiK.js";import"./index-CjI-GOvc.js";function l(e){return typeof e==`number`&&Number.isSafeInteger(e)&&e>0?e:0}var u=class extends r{constructor(...e){super(...e),this.passwordForm={old:``,new:``,confirm:``},this.isSubmitting=!1,this.minimumLength=0,this.loadPasswordPolicy=async()=>{this.policyRequest?.abort(),this.minimumLength=0;let e=new AbortController;this.policyRequest=e;try{let t=await fetch(`/password/policy`,{cache:`no-store`,signal:e.signal});if(!t.ok)return;let n=await t.json();e.signal.aborted||(this.minimumLength=l(n?.min_length))}catch{}}}static{this.styles=a`
+import{i as e}from"./fetch-utils-_wf5weve.js";import{C as t,d as n,l as r,m as i,v as a,x as o}from"./lit-L0IAGrW1.js";import{a as s,t as c}from"./alps-button-Q_NVZVeG.js";import"./index-bA1F14b6.js";function l(e){return typeof e==`number`&&Number.isSafeInteger(e)&&e>0?e:0}var u=class extends a{constructor(...e){super(...e),this.passwordForm={old:``,new:``,confirm:``},this.isSubmitting=!1,this.minimumLength=0,this.loadPasswordPolicy=async()=>{this.policyRequest?.abort(),this.minimumLength=0;let e=new AbortController;this.policyRequest=e;try{let t=await fetch(`/password/policy`,{cache:`no-store`,signal:e.signal});if(!t.ok)return;let n=await t.json();e.signal.aborted||(this.minimumLength=l(n?.min_length))}catch{}}}static{this.styles=t`
 		.update-btn {
 			align-self: flex-start;
-		}
-		input[type="password"] {
-			width: 100%;
-			box-sizing: border-box;
-			padding: var(--input-padding, 8px 12px);
-			border: 1px solid var(--border-color);
-			border-radius: var(--input-radius, 6px);
-			background-color: var(--bg-primary);
-			color: var(--text-primary);
-			font-size: var(--input-font-size, 14px);
-			outline: none;
-			font-family: var(--font-base);
-		}
-
-		/* The transparent outline paints nothing here; forced colors, which drop
-		   the border colour and the shadow, give it a system colour. */
-		input:focus {
-			border-color: var(--accent-color, #2563eb);
-			box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
-			outline: 2px solid transparent;
 		}
 	`}connectedCallback(){super.connectedCallback(),window.addEventListener(`alps-active-user-changed`,this.loadPasswordPolicy),this.loadPasswordPolicy()}disconnectedCallback(){super.disconnectedCallback(),window.removeEventListener(`alps-active-user-changed`,this.loadPasswordPolicy),this.policyRequest?.abort()}tooShortMessage(e){return e>0?this.i18nStore?.t(`settings.password.tooShortWithMinimum`,{count:e}):this.i18nStore?.t(`settings.password.tooShort`)}handlePasswordFormChange(e,t){let n=e.target;this.passwordForm={...this.passwordForm,[t]:n.value}}async submitPasswordChange(){if(!this.passwordForm.old||!this.passwordForm.new||!this.passwordForm.confirm)window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(`settings.password.fillAllFields`),type:`error`,timeout:3e3}}));else if(this.passwordForm.new!==this.passwordForm.confirm)window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(`settings.password.passwordMismatch`),type:`error`,timeout:3e3}}));else if(this.minimumLength>0&&[...this.passwordForm.new].length<this.minimumLength)window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.tooShortMessage(this.minimumLength),type:`error`,timeout:3e3}}));else{this.isSubmitting=!0;try{let t=await e(`/password/change`,{method:`POST`,headers:{"Content-Type":`application/json`},body:JSON.stringify({old_password:this.passwordForm.old,password:this.passwordForm.new})}),n=await t.json().catch(()=>({}));if(t.ok){let e=n.code===`reauthenticate`||n.message===`Password changed, but please log in again`?`changedSignInAgain`:n.warning===`linked_accounts_not_refreshed`?`changedLinkedWarning`:`changed`;window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(`settings.password.${e}`),duration:6e3}})),this.passwordForm={old:``,new:``,confirm:``}}else{let e=n.code===`current_password_incorrect`||n.error===`Current password is incorrect`?`webauthn.errors.wrong_password`:t.status===429?`settings.password.tooManyAttempts`:n.code===`password_required`?`settings.password.fillAllFields`:n.code===`password_change_disabled`||t.status>=500?`settings.password.serviceUnavailable`:n.code===`password_too_weak`?`settings.password.tooWeak`:`settings.password.changeFailed`,r=t.status===400&&n.code===`password_too_short`?this.tooShortMessage(l(n.min_length)):this.i18nStore?.t(e);window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:r,type:`error`,duration:6e3}}))}}catch{window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore?.t(`login.networkError`),type:`error`,timeout:3e3}}))}finally{this.isSubmitting=!1}}}render(){let e=this.minimumLength>0?this.i18nStore?.t(`settings.password.minimumLength`,{count:this.minimumLength}):this.i18nStore?.t(`settings.password.changePasswordDesc`);return o`
 			<alps-setting-group label="${this.i18nStore?.t(`settings.password.changePassword`)}" description="${e}">
@@ -49,4 +29,4 @@ import{i as e}from"./fetch-utils-BrHjnQpo.js";import{d as t,f as n,g as r,l as i
 						${this.i18nStore?.t(`settings.password.updatePassword`)}
 					</alps-button>
 			</alps-setting-group>
-	`}};c([n({context:s})],u.prototype,`i18nStore`,void 0),c([i()],u.prototype,`passwordForm`,void 0),c([i()],u.prototype,`isSubmitting`,void 0),c([i()],u.prototype,`minimumLength`,void 0),u=c([t(`alps-password-settings`)],u);export{u as PasswordSettings};
+	`}};c([i({context:s})],u.prototype,`i18nStore`,void 0),c([r()],u.prototype,`passwordForm`,void 0),c([r()],u.prototype,`isSubmitting`,void 0),c([r()],u.prototype,`minimumLength`,void 0),u=c([n(`alps-password-settings`)],u);export{u as PasswordSettings};
