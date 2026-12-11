@@ -107,7 +107,7 @@ When `dir` is `rtl`, the layout mirrors:
 
 Some things stay left to right, or take their own direction:
 
-- Fields for addresses, passwords, URLs, numbers, phone numbers, dates and times (`alps-input` with type `password`, `email`, `url`, `number`, `tel`, `date`, `datetime-local`, `time`, `month` or `week`) are written left to right in every language. A password stays left to right while it is shown. Other text fields use `dir="auto"` and take the direction of what is typed. A field can set its own with the `input-dir` attribute.
+- Fields for addresses, passwords, URLs, numbers, phone numbers, dates and times (`alps-input` with type `password`, `email`, `url`, `number`, `tel`, `date`, `datetime-local`, `time`, `month` or `week`) are written left to right in every language. A password stays left to right while it is shown. Other text fields, and the text boxes of `alps-textarea`, use `dir="auto"` and take the direction of what is typed. A field can set its own with the `input-dir` attribute, as the boxes for GPG keys do.
 - A message's content takes its direction from the message itself: the direction its author set, or, where the author set none or used `dir="auto"`, its first strong letter. The reader, the quoted text of a reply and the composer apply the same rules (`frontend/src/utils/content-direction.ts`). The interface language does not change it.
 - Names and addresses shown among other text, such as in recipient pills, message list rows, thread cards, quote headers, printed messages and the people of events, tasks and contacts, are each set in an isolate (`<bdi>`): a name in its own direction and an address left to right. Neither changes the order of the text around it.
 

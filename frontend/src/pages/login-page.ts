@@ -429,6 +429,10 @@ export class LoginPage extends LitElement {
           </div>
         ` : ''}
 
+        <!-- Native fields, not alps-input: a browser or a password manager
+             fills and saves the fields that belong to a form, and the input
+             inside an alps-input is in a shadow root of its own, outside this
+             one. -->
         <form @submit=${this.handleSubmit}>
           <div class="form-group">
             <div class="input-wrapper has-left-icon">

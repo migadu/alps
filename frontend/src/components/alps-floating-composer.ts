@@ -16,6 +16,7 @@ import './alps-button.js';
 import './alps-attachment-list';
 import './alps-loader';
 import './alps-input.js';
+import './alps-select.js';
 import './ui-confirm.js';
 import './alps-popup.js';
 import { AlpsPopup } from './alps-popup.js';
@@ -1144,7 +1145,7 @@ export class AlpsFloatingComposer extends LitElement {
         }
       }));
       if (senderRefused) {
-        void this.updateComplete.then(() => this.shadowRoot?.querySelector<HTMLSelectElement>('select.sender-select')?.focus());
+        void this.updateComplete.then(() => this.shadowRoot?.querySelector<HTMLElement>('alps-select.sender-select')?.focus());
       }
     }
   }
@@ -1181,18 +1182,18 @@ export class AlpsFloatingComposer extends LitElement {
     return html`
       <div class="field-row">
         <span class="field-label">${label}</span>
-        <select
+        <alps-select
+          plain
           class="field-input sender-select"
-          aria-label=${label}
+          label=${label ?? ''}
           .value=${chosen?.address ?? own}
+          .options=${[
+            { value: own, label: senderLabel(accountName, own) },
+            ...identities.map(identity => ({ value: identity.address, label: senderLabel(identity.name || accountName, identity.address) })),
+          ]}
           ?disabled=${this.instance.isSending}
           @change=${(e: Event) => this._pickSender((e.target as HTMLSelectElement).value)}
-        >
-          <option value=${own} ?selected=${!chosen}>${senderLabel(accountName, own)}</option>
-          ${identities.map(identity => html`
-            <option value=${identity.address} ?selected=${identity === chosen}>${senderLabel(identity.name || accountName, identity.address)}</option>
-          `)}
-        </select>
+        ></alps-select>
       </div>
     `;
   }
@@ -1625,14 +1626,9 @@ export class AlpsFloatingComposer extends LitElement {
       text-decoration: underline;
     }
 
+    /* A long subject, name or address is cut by the field, not the row. */
     .field-input {
-      flex: 1;
-      border: none;
-      outline: none;
-      font-size: 14px;
-      background: transparent;
-      padding: 8px 0;
-      color: var(--text-color);
+      min-width: 0;
     }
 
     .address-input {
@@ -1651,12 +1647,6 @@ export class AlpsFloatingComposer extends LitElement {
 
     .subject-row > .field-input {
       grid-column: 1 / -1;
-    }
-
-    /* A long name or address is cut by the menu, not the row. */
-    .sender-select {
-      min-width: 0;
-      cursor: pointer;
     }
 
     .toolbar-actions {
@@ -1950,15 +1940,20 @@ export class AlpsFloatingComposer extends LitElement {
           ` : ''}
 
           <div class="field-row subject-row">
-            <input 
-              dir="auto"
-              class="field-input" 
-              placeholder=${this.i18nStore?.t('floatingComposer.subject')} 
+            <!-- The placeholder as a property: as an attribute it would be on
+                 this element too, and a search for the field by its
+                 placeholder would find two. -->
+            <alps-input
+              plain
+              input-dir="auto"
+              class="field-input subject"
+              label=${this.i18nStore?.t('floatingComposer.subject') ?? ''}
+              .placeholder=${this.i18nStore?.t('floatingComposer.subject') ?? ''}
               .value=${this.instance.subject || ''}
-              @input=${(e: any) => this.composeStore.updateComposer(this.instance.id, { subject: e.target.value })}
+              @input=${(e: Event) => this.composeStore.updateComposer(this.instance.id, { subject: (e.target as HTMLInputElement).value })}
               @keydown=${this._handleSubjectKeydown}
               ?disabled=${this.instance.isSending}
-            />
+            ></alps-input>
           </div>
           </div>
 

@@ -11,6 +11,7 @@ import './alps-category-item';
 import './alps-icon-btn';
 import './alps-input';
 import './alps-select';
+import './alps-textarea';
 import './alps-setting-group';
 import './settings-accounts';
 import './alps-webauthn-settings';
@@ -205,25 +206,10 @@ export class SettingsWindow extends LitElement {
 
     /* The transparent outline paints nothing here; forced colors, which drop
        the border colour and the shadow, give it a system colour. */
-    select:focus, input:focus, textarea:focus {
+    select:focus, input:focus {
       border-color: var(--accent-color, #2563eb);
       box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
       outline: 2px solid transparent;
-    }
-
-    textarea {
-      width: 100%;
-      box-sizing: border-box;
-      padding: var(--input-padding, 8px 12px);
-      border: 1px solid var(--border-color);
-      border-radius: var(--input-radius, 6px);
-      background-color: var(--bg-primary);
-      color: var(--text-primary);
-      font-size: var(--input-font-size, 14px);
-      outline: none;
-      font-family: var(--font-base);
-      min-height: 80px;
-      resize: vertical;
     }
 
     .checkbox-label {
@@ -622,9 +608,7 @@ export class SettingsWindow extends LitElement {
           <alps-input label="${this.i18nStore?.t('settings.identity.displayName')}" type="text" icon="user" .value=${this.settingsState.name || ''} @change=${(e: Event) => this.handleUpdate(e, 'name')} placeholder="${this.i18nStore?.t('settings.placeholderName')}"></alps-input>
         </alps-setting-group>
         <alps-setting-group label="${this.i18nStore?.t('settings.identity.signature')}" description="${this.i18nStore?.t('settings.identity.signatureDesc')}">
-          <!-- Named by its setting: the label above is in alps-setting-group's
-               shadow root, which no label can reach out of. -->
-          <textarea dir="auto" aria-label=${this.i18nStore?.t('settings.identity.signature') ?? ''} @change=${(e: Event) => this.handleUpdate(e, 'signature')} .value=${this.settingsState.signature || ''}></textarea>
+          <alps-textarea label=${this.i18nStore?.t('settings.identity.signature') ?? ''} @change=${(e: Event) => this.handleUpdate(e, 'signature')} .value=${this.settingsState.signature || ''}></alps-textarea>
         </alps-setting-group>
         <alps-setting-group label="${this.i18nStore?.t('settings.identity.replyTo')}" description="${this.i18nStore?.t('settings.identity.replyToDesc')}">
           <alps-input label="${this.i18nStore?.t('settings.identity.replyTo')}" type="text" .value=${this.settingsState.replyTo || ''} @change=${(e: Event) => this.handleUpdate(e, 'replyTo')} placeholder="${this.i18nStore?.t('settings.placeholderReplyTo')}"></alps-input>

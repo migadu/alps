@@ -40,7 +40,9 @@ it('adds a preset and edits a custom reminder without losing existing alarms', a
     await modal.updateComplete;
 
     const row = '.reminder-row:nth-of-type(3)';
-    const amount = shadow<HTMLInputElement>(editor, `${row} input`);
+    const amountField = shadow<El>(editor, `${row} alps-input`);
+    await amountField.updateComplete;
+    const amount = shadow<HTMLInputElement>(amountField, 'input');
     amount.value = '2';
     amount.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     await modal.updateComplete;

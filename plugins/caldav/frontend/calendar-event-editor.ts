@@ -15,6 +15,7 @@ import type { CalendarReminderEditor } from './calendar-reminder-editor';
 import '../../../frontend/src/components/ui-modal';
 import '../../../frontend/src/components/alps-detail-panel';
 import '../../../frontend/src/components/alps-input';
+import '../../../frontend/src/components/alps-textarea';
 import type { AlpsInput } from '../../../frontend/src/components/alps-input';
 import '../../../frontend/src/components/alps-select';
 import '../../../frontend/src/components/alps-button';
@@ -234,22 +235,9 @@ export class CalendarEventEditor extends LitElement {
                 font-weight: 500;
                 margin-block-end: 6px;
             }
-            .repeat-options input[type="number"],
-            .repeat-options input[type="date"],
-            .zone-conversion input {
-                font: inherit;
-                font-size: max(1rem, 1em);
-                min-block-size: 2.25rem;
-                color: var(--text-primary, #111827);
-                background: var(--bg-primary, #ffffff);
-                border: 1px solid var(--border-color, #e5e7eb);
-                border-radius: 4px;
-                padding-inline: 8px;
-                box-sizing: border-box;
-                max-inline-size: 100%;
-            }
-            .repeat-options input[type="number"] {
+            .repeat-options .number {
                 inline-size: 7rem;
+                max-inline-size: 100%;
             }
             .repeat-days {
                 display: flex;
@@ -276,27 +264,6 @@ export class CalendarEventEditor extends LitElement {
             }
             alps-input {
                 width: 100%;
-            }
-            textarea {
-                width: 100%;
-                box-sizing: border-box;
-                padding: 8px 12px;
-                border: 1px solid var(--border-color, #e5e7eb);
-                border-radius: 4px;
-                font-family: inherit;
-                font-size: 14px;
-                resize: vertical;
-                min-height: 80px;
-                background: var(--bg-primary, #ffffff);
-                color: var(--text-primary, #111827);
-            }
-            /* The transparent outline paints nothing here; forced colors,
-               which drop the border colour and the shadow, give it a system
-               colour. */
-            textarea:focus {
-                outline: 2px solid transparent;
-                border-color: var(--accent-color, #2563eb);
-                box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
             }
             .conflict-review { margin-block-end: 12px; }
             .conflict-review h3 { font-size: 15px; margin-block: 0 8px; }
@@ -805,9 +772,9 @@ export class CalendarEventEditor extends LitElement {
     }
 
     private validRepeat(): boolean {
-        // These controls live in the editor's own shadow root and can report
-        // native number/date constraints without submitting the outer dialog.
-        for (const field of this.shadowRoot!.querySelectorAll<HTMLInputElement>('.repeat-options input')) {
+        // Each field reports its own number and date bounds, without a form
+        // around them to submit.
+        for (const field of this.shadowRoot!.querySelectorAll<AlpsInput>('.repeat-options alps-input')) {
             if (!field.reportValidity()) {
                 field.focus();
                 return false;
@@ -1070,20 +1037,18 @@ export class CalendarEventEditor extends LitElement {
                 <div class="zone-conversion">
                     <div class="form-group">
                         <label for="series-target-zone">${t('calendar.repeatTimeZone')}</label>
-                        <input id="series-target-zone" list="series-time-zones" dir="ltr" .value=${draft.timeZone}
+                        <alps-input id="series-target-zone" input-dir="ltr" label=${t('calendar.repeatTimeZone') ?? ''}
+                            .suggestions=${namedTimeZones} .value=${draft.timeZone}
                             ?disabled=${this.isSaving} @input=${(event: Event) => {
-                                this.conversion = { timeZone: (event.target as HTMLInputElement).value, wallTime: '' };
-                            }}>
-                        <datalist id="series-time-zones">
-                            ${namedTimeZones.map(zone => html`<option value=${zone}></option>`)}
-                        </datalist>
+                                this.conversion = { timeZone: (event.target as AlpsInput).value, wallTime: '' };
+                            }}></alps-input>
                     </div>
                     <div class="form-group">
                         <label for="series-wall-time">${t('calendar.startTime')}</label>
-                        <input id="series-wall-time" type="time" step="1" .value=${draft.wallTime}
-                            ?disabled=${this.isSaving} @input=${(event: Event) => {
-                                this.conversion = { timeZone: draft.timeZone, wallTime: (event.target as HTMLInputElement).value };
-                            }}>
+                        <alps-input id="series-wall-time" type="time" step="1" label=${t('calendar.startTime') ?? ''}
+                            .value=${draft.wallTime} ?disabled=${this.isSaving} @input=${(event: Event) => {
+                                this.conversion = { timeZone: draft.timeZone, wallTime: (event.target as AlpsInput).value };
+                            }}></alps-input>
                     </div>
                     ${draft.error ? html`<p role="alert">${draft.error}</p>` : ''}
                     ${draft.preview ? html`
@@ -1114,9 +1079,9 @@ export class CalendarEventEditor extends LitElement {
             <div class="repeat-options">
                 <div class="form-group">
                     <label for="event-repeat-interval">${this.i18nStore?.t('calendar.repeatInterval')}</label>
-                    <input id="event-repeat-interval" name="repeatInterval" type="number" min="1" max=${repeatLimit}
-                        required .value=${this.repeatInterval}
-                        @input=${(e: Event) => this.repeatInterval = (e.target as HTMLInputElement).value}>
+                    <alps-input id="event-repeat-interval" class="number" type="number" min="1" max=${repeatLimit} required
+                        label=${this.i18nStore?.t('calendar.repeatInterval') ?? ''} .value=${this.repeatInterval}
+                        @input=${(e: Event) => this.repeatInterval = (e.target as AlpsInput).value}></alps-input>
                 </div>
                 ${this.rruleFreq === 'WEEKLY' ? html`
                     <fieldset class="form-group">
@@ -1150,14 +1115,14 @@ export class CalendarEventEditor extends LitElement {
                     `)}
                     ${this.repeatEnd === 'count' ? html`
                         <label for="event-repeat-count">${this.i18nStore?.t('calendar.repeatCount')}</label>
-                        <input id="event-repeat-count" name="repeatCount" type="number" min="1" max=${repeatLimit}
-                            required .value=${this.repeatCount}
-                            @input=${(e: Event) => this.repeatCount = (e.target as HTMLInputElement).value}>
+                        <alps-input id="event-repeat-count" class="number" type="number" min="1" max=${repeatLimit} required
+                            label=${this.i18nStore?.t('calendar.repeatCount') ?? ''} .value=${this.repeatCount}
+                            @input=${(e: Event) => this.repeatCount = (e.target as AlpsInput).value}></alps-input>
                     ` : this.repeatEnd === 'until' ? html`
                         <label for="event-repeat-until">${this.i18nStore?.t('calendar.repeatLastDate')}</label>
-                        <input id="event-repeat-until" name="repeatUntil" type="date" required
-                            min=${this.isAllDay ? this.startDate : ''} .value=${this.repeatUntil}
-                            @input=${(e: Event) => this.repeatUntil = (e.target as HTMLInputElement).value}>
+                        <alps-input id="event-repeat-until" type="date" required min=${this.isAllDay ? this.startDate : ''}
+                            label=${this.i18nStore?.t('calendar.repeatLastDate') ?? ''} .value=${this.repeatUntil}
+                            @input=${(e: Event) => this.repeatUntil = (e.target as AlpsInput).value}></alps-input>
                     ` : ''}
                 </fieldset>
                 ${!this.isAllDay && !this.creatingTimedEvent && !this.event?.floating && (this.rruleFreq === 'WEEKLY' || this.repeatEnd === 'until') ? html`
@@ -1453,12 +1418,13 @@ export class CalendarEventEditor extends LitElement {
 
                 <div class="form-group">
                     <label for="event-description">${this.i18nStore?.t('calendar.description')}</label>
-                    <textarea dir="auto" 
+                    <alps-textarea
                         id="event-description"
-                        .value=${this.description} 
-                        @input=${(e: any) => this.description = e.target.value}
-                        placeholder=${this.i18nStore?.t('calendar.addDescription')}
-                    ></textarea>
+                        label=${this.i18nStore?.t('calendar.description') ?? ''}
+                        .value=${this.description}
+                        @input=${(e: Event) => this.description = (e.target as HTMLTextAreaElement).value}
+                        placeholder=${this.i18nStore?.t('calendar.addDescription') ?? ''}
+                    ></alps-textarea>
                 </div>
 
                 <div class="form-group">

@@ -5,6 +5,8 @@ import { i18nContext, I18nStore } from '../store/i18n-store';
 import { getDestinationLabel, renderIcon } from '../utils/ui';
 import { mayInMailbox } from '../utils/folders';
 import { AlpsPopup } from './alps-popup';
+import './alps-input';
+import type { AlpsInput } from './alps-input';
 import { motionStyles } from '../utils/motion';
 
 @customElement('alps-folder-selector-popup')
@@ -22,7 +24,7 @@ export class AlpsFolderSelectorPopup extends LitElement {
 
   @query('alps-popup') popup!: AlpsPopup;
   /** The filter, not the Move and Copy choice above it, which comes first. */
-  @query('input.search-input') filterInput?: HTMLInputElement;
+  @query('alps-input.search-input') filterInput?: AlpsInput;
 
   static styles = [motionStyles, css`
     :host {
@@ -65,23 +67,6 @@ export class AlpsFolderSelectorPopup extends LitElement {
       align-items: center;
       gap: 6px;
       user-select: none;
-    }
-
-    .search-input {
-      width: 100%;
-      padding: 6px 8px;
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: 4px;
-      font-size: 13px;
-      box-sizing: border-box;
-      outline: none;
-    }
-
-    /* Forced colors drop the border colour and give the transparent outline
-       a system colour. */
-    .search-input:focus {
-      border-color: var(--accent-color, #005A9E);
-      outline: 2px solid transparent;
     }
 
     .folder-list {
@@ -143,7 +128,7 @@ export class AlpsFolderSelectorPopup extends LitElement {
 
   private _handleFilter(e: Event) {
     // As typed: the field shows it back, and is matched without case below.
-    this.filterQuery = (e.target as HTMLInputElement).value;
+    this.filterQuery = (e.target as AlpsInput).value;
   }
 
   private async _handleSelect(folderName: string) {
@@ -216,13 +201,13 @@ export class AlpsFolderSelectorPopup extends LitElement {
           
           ${this.noSearchBox ? '' : html`
             <div class="search-box">
-              <input 
-                type="text" 
-                class="search-input" 
-                placeholder=${this.i18nStore?.t('folderSelector.filter')}
+              <alps-input
+                class="search-input"
+                label=${this.i18nStore?.t('folderSelector.filter') ?? ''}
+                placeholder=${this.i18nStore?.t('folderSelector.filter') ?? ''}
                 .value=${this.filterQuery}
                 @input=${this._handleFilter}
-              />
+              ></alps-input>
             </div>
           `}
           

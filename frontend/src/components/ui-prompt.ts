@@ -2,9 +2,9 @@ import { LitElement, html, css } from 'lit';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { customElement, property, state } from 'lit/decorators.js';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import './alps-button';
 import './alps-input';
+import './alps-textarea';
 import type { AlpsInput } from './alps-input';
 import { motionStyles } from '../utils/motion';
 import { isComposingKey } from '../utils/active-element';
@@ -90,21 +90,6 @@ export class UIPrompt extends LitElement {
       .field-input {
         margin-top: 8px;
       }
-      textarea.field-input {
-        box-sizing: border-box;
-        inline-size: 100%;
-        padding: 8px 12px;
-        border: 1px solid var(--border-color, #d1d5db);
-        border-radius: 6px;
-        background: var(--bg-secondary, #f9fafb);
-        color: var(--text-primary, #111827);
-        font: inherit;
-        resize: vertical;
-      }
-      textarea.field-input:focus-visible {
-        outline: 2px solid var(--primary-color, #3b82f6);
-        outline-offset: 1px;
-      }
       .field-error {
         margin-top: 6px;
         font-size: 13px;
@@ -144,8 +129,8 @@ export class UIPrompt extends LitElement {
   firstUpdated() {
     // Need a small timeout to allow the native <dialog> underneath to render and become focusable
     setTimeout(() => {
-      const target = this.renderRoot.querySelector<HTMLElement>('alps-input[autofocus], textarea[autofocus]')
-        ?? this.renderRoot.querySelector<HTMLElement>('alps-input, textarea');
+      const target = this.renderRoot.querySelector<HTMLElement>('alps-input[autofocus], alps-textarea[autofocus]')
+        ?? this.renderRoot.querySelector<HTMLElement>('alps-input, alps-textarea');
       target?.focus();
     }, 50);
   }
@@ -231,20 +216,17 @@ export class UIPrompt extends LitElement {
             <div class="field-group">
               ${f.multiline ? html`
                 <label class="field-label" for=${f.id}>${f.label}</label>
-                <textarea
+                <alps-textarea
                   class="field-input"
                   id=${f.id}
-                  name=${f.id}
+                  label=${f.label}
                   rows="4"
-                  dir="auto"
                   placeholder=${f.placeholder || ''}
                   .value=${this.values[f.id] || ''}
                   ?autofocus=${f.autofocus}
                   ?readonly=${this.busy}
-                  aria-invalid=${this.fieldErrors[f.id] ? 'true' : 'false'}
-                  aria-describedby=${ifDefined(this.fieldErrors[f.id] ? `${f.id}-error` : undefined)}
                   @input=${(e: Event) => this._handleInput(e, f.id)}
-                ></textarea>
+                ></alps-textarea>
               ` : html`
                 <label class="field-label" @click=${() => this._focusField(f.id)}>${f.label}</label>
                 <alps-input

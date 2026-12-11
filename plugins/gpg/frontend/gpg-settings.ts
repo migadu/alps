@@ -6,6 +6,7 @@ import { consume } from '@lit/context';
 import { i18nContext, type I18nStore } from '../../../frontend/src/store/i18n-store';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-input';
+import '../../../frontend/src/components/alps-textarea';
 import '../../../frontend/src/components/alps-loader';
 import '../../../frontend/src/components/alps-setting-group';
 import '../../../frontend/src/components/ui-prompt';
@@ -54,17 +55,8 @@ export class AlpsGpgSettings extends LitElement {
             font-size: 14px;
             font-weight: 500;
         }
-        textarea {
-            width: 100%;
-            height: 150px;
-            padding: 12px;
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            font-family: monospace;
-            font-size: 12px;
-            box-sizing: border-box;
-            background: var(--bg-secondary);
-            color: var(--text-color);
+        alps-textarea {
+            --textarea-min-height: 150px;
         }
         .actions {
             display: flex;
@@ -354,13 +346,13 @@ export class AlpsGpgSettings extends LitElement {
                     <alps-setting-group description="${this.i18nStore?.t('gpg.importUnencryptedDesc')}" style="margin-bottom: 24px;"></alps-setting-group>
                     
                     <alps-setting-group label="${this.i18nStore?.t('gpg.publicKeyBlock')}" style="margin-bottom: 24px;">
-                        <!-- Each box named by the label above it, which is in
-                             alps-setting-group's shadow root and cannot reach it. -->
-                        <textarea dir="ltr" aria-label=${this.i18nStore?.t('gpg.publicKeyBlock') ?? ''} .value=${this.pubKeyInput} @input=${(e: any) => this.pubKeyInput = e.target.value}></textarea>
+                        <alps-textarea code input-dir="ltr" label=${this.i18nStore?.t('gpg.publicKeyBlock') ?? ''} .value=${this.pubKeyInput}
+                            @input=${(e: Event) => this.pubKeyInput = (e.target as HTMLTextAreaElement).value}></alps-textarea>
                     </alps-setting-group>
 
                     <alps-setting-group label="${this.i18nStore?.t('gpg.privateKeyBlock')}" style="margin-bottom: 24px;">
-                        <textarea dir="ltr" aria-label=${this.i18nStore?.t('gpg.privateKeyBlock') ?? ''} .value=${this.privKeyInput} @input=${(e: any) => this.privKeyInput = e.target.value}></textarea>
+                        <alps-textarea code input-dir="ltr" label=${this.i18nStore?.t('gpg.privateKeyBlock') ?? ''} .value=${this.privKeyInput}
+                            @input=${(e: Event) => this.privKeyInput = (e.target as HTMLTextAreaElement).value}></alps-textarea>
                     </alps-setting-group>
 
                     <div class="actions">
