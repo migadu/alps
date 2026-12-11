@@ -24,26 +24,6 @@ export class PasswordSettings extends LitElement {
 		.update-btn {
 			align-self: flex-start;
 		}
-		input[type="password"] {
-			width: 100%;
-			box-sizing: border-box;
-			padding: var(--input-padding, 8px 12px);
-			border: 1px solid var(--border-color);
-			border-radius: var(--input-radius, 6px);
-			background-color: var(--bg-primary);
-			color: var(--text-primary);
-			font-size: var(--input-font-size, 14px);
-			outline: none;
-			font-family: var(--font-base);
-		}
-
-		/* The transparent outline paints nothing here; forced colors, which drop
-		   the border colour and the shadow, give it a system colour. */
-		input:focus {
-			border-color: var(--accent-color, #2563eb);
-			box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
-			outline: 2px solid transparent;
-		}
 	`;
 
 	connectedCallback() {
