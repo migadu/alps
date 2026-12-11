@@ -40,7 +40,7 @@ import{n as e}from"./rolldown-runtime-XKyaHtl9.js";import{S as t,_ as n,b as r,d
       animation-iteration-count: infinite !important;
     }
   }
-`;function Ge(){return window.matchMedia?.(`(prefers-reduced-motion: reduce)`)?.matches??!1}function Ke(e){return e.behavior!==`smooth`||!Ge()?e:{...e,behavior:`auto`}}function Q(e,t,n,r){var i=arguments.length,a=i<3?t:r===null?r=Object.getOwnPropertyDescriptor(t,n):r,o;if(typeof Reflect==`object`&&typeof Reflect.decorate==`function`)a=Reflect.decorate(e,t,n,r);else for(var s=e.length-1;s>=0;s--)(o=e[s])&&(a=(i<3?o(a):i>3?o(t,n,a):o(t,n))||a);return i>3&&a&&Object.defineProperty(t,n,a),a}var $=class extends n{focus(e){this.renderRoot.querySelector(`button`)?.focus(e)}constructor(){super(),this.variant=`normal`,this.icon=``,this.disabled=!1,this.spinning=!1,this.busy=!1,this.type=`button`,this.title=``,this.fullWidth=!1,this.label=``,this.haspopup=``,this.caret=!1,this.handleClick=e=>{if(this.disabled||this.spinning||this.busy)e.preventDefault(),e.stopImmediatePropagation();else if(this.type===`submit`){let t=this.closest(`form`);t&&(e.preventDefault(),t.requestSubmit())}else if(this.type===`reset`){let t=this.closest(`form`);t&&(e.preventDefault(),t.reset())}},this.addEventListener(`click`,this.handleClick)}static{this.styles=[Z,t`
+`;function Ge(){return window.matchMedia?.(`(prefers-reduced-motion: reduce)`)?.matches??!1}function Ke(e){return e.behavior!==`smooth`||!Ge()?e:{...e,behavior:`auto`}}function Q(e,t,n,r){var i=arguments.length,a=i<3?t:r===null?r=Object.getOwnPropertyDescriptor(t,n):r,o;if(typeof Reflect==`object`&&typeof Reflect.decorate==`function`)a=Reflect.decorate(e,t,n,r);else for(var s=e.length-1;s>=0;s--)(o=e[s])&&(a=(i<3?o(a):i>3?o(t,n,a):o(t,n))||a);return i>3&&a&&Object.defineProperty(t,n,a),a}var $=class extends n{focus(e){let t=this.renderRoot?.querySelector(`button`);t?t.focus(e):this.updateComplete.then(()=>this.renderRoot.querySelector(`button`)?.focus(e))}constructor(){super(),this.variant=`normal`,this.icon=``,this.disabled=!1,this.spinning=!1,this.busy=!1,this.type=`button`,this.title=``,this.fullWidth=!1,this.label=``,this.haspopup=``,this.caret=!1,this.form=``,this.handleClick=e=>{if(this.disabled||this.spinning||this.busy)e.preventDefault(),e.stopImmediatePropagation();else if(this.type===`submit`){let t=this.form?this.getRootNode().getElementById(this.form):this.closest(`form`);t&&(e.preventDefault(),t.requestSubmit())}else if(this.type===`reset`){let t=this.closest(`form`);t&&(e.preventDefault(),t.reset())}},this.addEventListener(`click`,this.handleClick)}static{this.styles=[Z,t`
     /* It can be narrower than its text, which then ends as the page's own
        rule for it says, an ellipsis for one. */
     :host {
@@ -196,6 +196,13 @@ import{n as e}from"./rolldown-runtime-XKyaHtl9.js";import{S as t,_ as n,b as r,d
       min-inline-size: 0;
     }
 
+    /* A toggle switched on: in the accent, as a selected choice is, over
+       whichever variant it has. */
+    :host([variant]) button[aria-pressed="true"] {
+      color: var(--accent-color, #005a9e);
+      border-color: currentColor;
+    }
+
     .caret {
       display: flex;
       flex: none;
@@ -216,6 +223,7 @@ import{n as e}from"./rolldown-runtime-XKyaHtl9.js";import{S as t,_ as n,b as r,d
         aria-label=${this.label||s}
         aria-expanded=${this.expanded===void 0?s:String(this.expanded)}
         aria-haspopup=${this.haspopup||s}
+        aria-pressed=${this.pressed===void 0?s:String(this.pressed)}
         part="button"
       >
         ${this.spinning||this.busy?r`
@@ -230,4 +238,4 @@ import{n as e}from"./rolldown-runtime-XKyaHtl9.js";import{S as t,_ as n,b as r,d
         <span class="content"><slot></slot></span>
         ${this.caret?r`<span class="caret" part="caret" aria-hidden="true">${A(`caretDown`)}</span>`:s}
       </button>
-    `}};Q([i({type:String,reflect:!0})],$.prototype,`variant`,void 0),Q([i({type:String})],$.prototype,`icon`,void 0),Q([i({type:Boolean,reflect:!0})],$.prototype,`disabled`,void 0),Q([i({type:Boolean,reflect:!0})],$.prototype,`spinning`,void 0),Q([i({type:Boolean,reflect:!0})],$.prototype,`busy`,void 0),Q([i({type:String})],$.prototype,`type`,void 0),Q([i({type:String})],$.prototype,`title`,void 0),Q([i({type:Boolean,attribute:`full-width`,reflect:!0})],$.prototype,`fullWidth`,void 0),Q([i({type:String})],$.prototype,`label`,void 0),Q([i({attribute:!1})],$.prototype,`expanded`,void 0),Q([i({type:String})],$.prototype,`haspopup`,void 0),Q([i({type:Boolean,reflect:!0})],$.prototype,`caret`,void 0),$=Q([a(`alps-button`)],$);export{g as A,b as B,f as C,h as D,l as E,te as F,S as G,T as H,D as I,c as K,ae as L,C as M,O as N,d as O,ee as P,k as R,j as S,u as T,E as U,x as V,re as W,_e as _,We as a,be as b,V as c,fe as d,I as f,ce as g,ve as h,Ue as i,ie as j,m as k,xe as l,pe as m,Z as n,q as o,me as p,Ke as r,H as s,Q as t,de as u,Se as v,p as w,A as x,ge as y,w as z};
+    `}};Q([i({type:String,reflect:!0})],$.prototype,`variant`,void 0),Q([i({type:String})],$.prototype,`icon`,void 0),Q([i({type:Boolean,reflect:!0})],$.prototype,`disabled`,void 0),Q([i({type:Boolean,reflect:!0})],$.prototype,`spinning`,void 0),Q([i({type:Boolean,reflect:!0})],$.prototype,`busy`,void 0),Q([i({type:String})],$.prototype,`type`,void 0),Q([i({type:String})],$.prototype,`title`,void 0),Q([i({type:Boolean,attribute:`full-width`,reflect:!0})],$.prototype,`fullWidth`,void 0),Q([i({type:String})],$.prototype,`label`,void 0),Q([i({attribute:!1})],$.prototype,`expanded`,void 0),Q([i({type:String})],$.prototype,`haspopup`,void 0),Q([i({type:Boolean,reflect:!0})],$.prototype,`caret`,void 0),Q([i({attribute:!1})],$.prototype,`pressed`,void 0),Q([i({type:String})],$.prototype,`form`,void 0),$=Q([a(`alps-button`)],$);export{g as A,b as B,f as C,h as D,l as E,te as F,S as G,T as H,D as I,c as K,ae as L,C as M,O as N,d as O,ee as P,k as R,j as S,u as T,E as U,x as V,re as W,_e as _,We as a,be as b,V as c,fe as d,I as f,ce as g,ve as h,Ue as i,ie as j,m as k,xe as l,pe as m,Z as n,q as o,me as p,Ke as r,H as s,Q as t,de as u,Se as v,p as w,A as x,ge as y,w as z};
