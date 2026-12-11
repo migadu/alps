@@ -1696,11 +1696,6 @@ export class CalendarPage extends LitElement {
             })
             : Promise.resolve(null);
         try {
-            const calRes = await calendarService.fetchCalendars();
-            if (seq !== this.fetchSeq) return;
-            void this.loadShareInvitations(seq);
-            this.scheduling = calRes.scheduling === 'server' ? 'server' : 'email';
-            
             let start, end;
             const year = this.currentDate.getFullYear();
             const month = this.currentDate.getMonth();
@@ -1740,7 +1735,17 @@ export class CalendarPage extends LitElement {
                 ? this.displayZone.name ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
                 : undefined;
             const eventWindow = JSON.stringify([this.viewMode, rangeStart, rangeEnd, this.searchQuery, this.searchScope, searchWindow, allDatesZone]);
-            const evRes = await calendarService.fetchEvents(rangeStart, rangeEnd, this.searchQuery, { searchWindow, wallWindow, allDatesZone });
+            // The list and the events are read together: the events do not
+            // need the list, and one after the other the page waited two
+            // round trips for its first view. The list is still taken first.
+            const eventsLoad = calendarService.fetchEvents(rangeStart, rangeEnd, this.searchQuery, { searchWindow, wallWindow, allDatesZone });
+            // Awaited below unless the list fails first, which the catch reports.
+            eventsLoad.catch(() => {});
+            const calRes = await calendarService.fetchCalendars();
+            if (seq !== this.fetchSeq) return;
+            void this.loadShareInvitations(seq);
+            this.scheduling = calRes.scheduling === 'server' ? 'server' : 'email';
+            const evRes = await eventsLoad;
             if (seq !== this.fetchSeq) return;
             if ((evRes.failedCalendars ?? 0) > 0) this.reportFailure('calendar.someCalendarsFailed');
             const tasks = (await tasksLoad)?.tasks ?? [];
