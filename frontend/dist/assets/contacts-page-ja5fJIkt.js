@@ -1,4 +1,4 @@
-import{_ as e,at as t,b as n,c as r,d as i,it as a,l as o,nt as s,o as c,r as l,rt as u,s as d,t as f,u as p,w as ee,x as m,y as h}from"./index-CvE-u6Id.js";import{S as g,_,b as v,d as y,f as b,p as x,u as S,v as C}from"./lit-C1JpwTAY.js";import{a as w,d as T,f as E,n as D,p as O,t as k,u as A,x as j}from"./alps-button-CNWUPMlW.js";import{b as M,i as N,p as P}from"./settings-store-DIDLY9td.js";import{a as F,i as te,r as ne}from"./alps-input-IoFFIXcS.js";import"./alps-icon-btn-DIVz_gU5.js";import"./alps-detail-panel-BJaQQSOT.js";import{s as re}from"./address-display-CXZMfxiB.js";import{c as I,l as L,n as R,o as z}from"./fetch-utils-DkZDSAfW.js";var B=`All Contacts`,V=`Favorites`,H=class extends _{constructor(...e){super(...e),this.contacts=[],this.uniqueCategories=[],this.selectedCategory=``,this.filterQuery=``,this.activeKebabMenu=null,this.sidebarScrolled=!1}static{this.styles=[D,m,n,g`
+import{_ as e,at as t,b as n,c as r,d as i,it as a,l as o,nt as s,o as c,r as l,rt as u,s as d,t as f,u as p,w as ee,x as m,y as h}from"./index-B22Kfn87.js";import{S as g,_,b as v,d as y,f as b,p as x,u as S,v as C}from"./lit-BSb_Dv7t.js";import{a as w,d as T,f as E,n as D,p as O,t as k,u as A,x as j}from"./alps-button-CtR-LBbE.js";import{b as M,i as N,p as P}from"./settings-store-Db5yGihz.js";import{a as F,i as te,r as ne}from"./alps-input-w1Xn-WZP.js";import"./alps-icon-btn-D1WtK_VP.js";import"./alps-textarea-CGh2_voX.js";import"./alps-detail-panel-CMp9CGnX.js";import{s as re}from"./address-display-BqL4ZbRg.js";import{c as I,l as L,n as R,o as z}from"./fetch-utils-Bj6Lb2Pw.js";var B=`All Contacts`,V=`Favorites`,H=class extends _{constructor(...e){super(...e),this.contacts=[],this.uniqueCategories=[],this.selectedCategory=``,this.filterQuery=``,this.activeKebabMenu=null,this.sidebarScrolled=!1}static{this.styles=[D,m,n,g`
     :host {
       display: flex;
       flex-direction: column;
@@ -452,7 +452,7 @@ import{_ as e,at as t,b as n,c as r,d as i,it as a,l as o,nt as s,o as c,r as l,
                 `)}
             `}
       </div>
-    `}};k([x({context:w})],U.prototype,`i18nStore`,void 0),k([x({context:P})],U.prototype,`settingsStore`,void 0),k([y({type:Array})],U.prototype,`contacts`,void 0),k([y({type:String})],U.prototype,`selectedCategory`,void 0),k([y({type:String})],U.prototype,`filterQuery`,void 0),k([y({type:String})],U.prototype,`sortOrder`,void 0),k([y({type:Boolean})],U.prototype,`showOnlyStarred`,void 0),k([y({type:Boolean})],U.prototype,`isMobile`,void 0),k([y({type:String})],U.prototype,`densityMode`,void 0),k([y({type:Object})],U.prototype,`selectedContacts`,void 0),k([y({type:Object})],U.prototype,`selectedContact`,void 0),k([y({type:Boolean})],U.prototype,`isSpinning`,void 0),k([y({type:Boolean})],U.prototype,`loading`,void 0),k([y({type:Boolean})],U.prototype,`listScrolled`,void 0),k([S()],U.prototype,`focusedIndex`,void 0),U=k([b(`alps-contacts-list`)],U);var W={street:`contacts.addressStreet`,extended:`contacts.addressExtended`,po_box:`contacts.addressPoBox`,locality:`contacts.addressCity`,region:`contacts.addressRegion`,postal_code:`contacts.addressPostcode`,country:`contacts.addressCountry`};function G(e,t,n){let r=new Date(2e3,0,1);return r.setFullYear(e,t-1,n),r.getMonth()===t-1&&r.getDate()===n?r:null}function K(e){let t=/^(?:--|0000-?)(\d{2})-?(\d{2})(?:T.*)?$/.exec(e);if(t){let[e,n]=[Number(t[1]),Number(t[2])];return G(2e3,e,n)?{month:e,day:n}:null}let n=/^(\d{4})-?(\d{2})-?(\d{2})(?:T.*)?$/.exec(e);if(!n)return null;let[r,i,a]=[Number(n[1]),Number(n[2]),Number(n[3])];return G(r,i,a)?{year:r,month:i,day:a}:null}function q(e){let t=K(e);return{day:t?String(t.day):``,month:t?String(t.month):``,year:t?.year===void 0?``:String(t.year).padStart(4,`0`)}}function J({day:e,month:t,year:n}){if(n=n.trim(),!e&&!t&&!n)return``;if(!e||!t||n&&!/^\d{4}$/.test(n))return null;let[r,i]=[t.padStart(2,`0`),e.padStart(2,`0`)];return n?G(Number(n),Number(t),Number(e))?`${n}-${r}-${i}`:null:G(2e3,Number(t),Number(e))?`--${r}${i}`:null}var Y=class extends _{constructor(...e){super(...e),this.contact=null,this.isEditing=!1,this.saving=!1,this.uniqueCategories=[],this.isMobile=!1,this.selectedCount=0,this.allSelectedStarred=!1,this.editForm={},this.birthday={day:``,month:``,year:``},this.newCategoryName=``,this.askDiscard=!1,this.opened=``,this.focusToPen=!1,this.nothingTyped=!1,this.editUsername=``,this.unsavedEdit=new f(this,()=>this.dirty)}handleAddCategory(){let e=this.newCategoryName.trim();if(e){this.dispatchEvent(new CustomEvent(`update-categories`,{detail:{category:e},bubbles:!0,composed:!0})),this.newCategoryName=``;let t=this.shadowRoot?.querySelector(`alps-popup`);t&&t.close()}}static{this.styles=[D,m,g`
+    `}};k([x({context:w})],U.prototype,`i18nStore`,void 0),k([x({context:P})],U.prototype,`settingsStore`,void 0),k([y({type:Array})],U.prototype,`contacts`,void 0),k([y({type:String})],U.prototype,`selectedCategory`,void 0),k([y({type:String})],U.prototype,`filterQuery`,void 0),k([y({type:String})],U.prototype,`sortOrder`,void 0),k([y({type:Boolean})],U.prototype,`showOnlyStarred`,void 0),k([y({type:Boolean})],U.prototype,`isMobile`,void 0),k([y({type:String})],U.prototype,`densityMode`,void 0),k([y({type:Object})],U.prototype,`selectedContacts`,void 0),k([y({type:Object})],U.prototype,`selectedContact`,void 0),k([y({type:Boolean})],U.prototype,`isSpinning`,void 0),k([y({type:Boolean})],U.prototype,`loading`,void 0),k([y({type:Boolean})],U.prototype,`listScrolled`,void 0),k([S()],U.prototype,`focusedIndex`,void 0),U=k([b(`alps-contacts-list`)],U);var W={street:`contacts.addressStreet`,extended:`contacts.addressExtended`,po_box:`contacts.addressPoBox`,locality:`contacts.addressCity`,region:`contacts.addressRegion`,postal_code:`contacts.addressPostcode`,country:`contacts.addressCountry`};function G(e,t,n){let r=new Date(2e3,0,1);return r.setFullYear(e,t-1,n),r.getMonth()===t-1&&r.getDate()===n?r:null}function K(e){let t=/^(?:--|0000-?)(\d{2})-?(\d{2})(?:T.*)?$/.exec(e);if(t){let[e,n]=[Number(t[1]),Number(t[2])];return G(2e3,e,n)?{month:e,day:n}:null}let n=/^(\d{4})-?(\d{2})-?(\d{2})(?:T.*)?$/.exec(e);if(!n)return null;let[r,i,a]=[Number(n[1]),Number(n[2]),Number(n[3])];return G(r,i,a)?{year:r,month:i,day:a}:null}function q(e){let t=K(e);return{day:t?String(t.day):``,month:t?String(t.month):``,year:t?.year===void 0?``:String(t.year).padStart(4,`0`)}}function J({day:e,month:t,year:n}){if(n=n.trim(),!e&&!t&&!n)return``;if(!e||!t||n&&!/^\d{4}$/.test(n))return null;let[r,i]=[t.padStart(2,`0`),e.padStart(2,`0`)];return n?G(Number(n),Number(t),Number(e))?`${n}-${r}-${i}`:null:G(2e3,Number(t),Number(e))?`--${r}${i}`:null}var Y=class extends _{constructor(...e){super(...e),this.contact=null,this.isEditing=!1,this.saving=!1,this.uniqueCategories=[],this.isMobile=!1,this.selectedCount=0,this.allSelectedStarred=!1,this.editForm={},this.birthday={day:``,month:``,year:``},this.newCategoryName=``,this.askDiscard=!1,this.opened=``,this.focusToPen=!1,this.nothingTyped=!1,this.editUsername=``,this.unsavedEdit=new f(this,()=>this.dirty)}typeOptions(e){let t=(e,t)=>this.i18nStore?.t(e)||t,n={cell:t(`contacts.typeMobile`,`Mobile`),home:t(`contacts.typeHome`,`Home`),work:t(`contacts.typeWork`,`Work`),other:t(`contacts.typeOther`,`Other`)};return[{value:``,label:t(`contacts.typeDefault`,`Default`)},...e.map(e=>({value:e,label:n[e]}))]}typeValue(e){let t=(e??``).toLowerCase();return t===`mobile`?`cell`:t}handleAddCategory(){let e=this.newCategoryName.trim();if(e){this.dispatchEvent(new CustomEvent(`update-categories`,{detail:{category:e},bubbles:!0,composed:!0})),this.newCategoryName=``;let t=this.shadowRoot?.querySelector(`alps-popup`);t&&t.close()}}static{this.styles=[D,m,g`
     :host {
       display: flex;
       flex-direction: column;
@@ -509,17 +509,6 @@ import{_ as e,at as t,b as n,c as r,d as i,it as a,l as o,nt as s,o as c,r as l,
       width: 100%;
       margin: 0 auto;
     }
-    .edit-textarea {
-      width: 100%;
-      min-height: 80px;
-      padding: 8px 12px;
-      border: 1px solid var(--border-color, #d1d5db);
-      border-radius: 6px;
-      font-family: inherit;
-      font-size: 14px;
-      resize: vertical;
-      box-sizing: border-box;
-    }
     .multi-field-row {
       display: flex;
       gap: 8px;
@@ -546,35 +535,12 @@ import{_ as e,at as t,b as n,c as r,d as i,it as a,l as o,nt as s,o as c,r as l,
       flex: 2;
     }
     .multi-field-type {
-      height: 36px;
-      padding: 0 8px;
-      background: var(--bg-primary, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: var(--input-radius, 6px);
-      color: var(--text-primary, #111827);
-      font-size: 13px;
-      outline: none;
-      cursor: pointer;
-    }
-    /* Focus as alps-select shows it. The transparent outline paints nothing
-       here; forced colors, which drop the border colour and the shadow, give
-       it a system colour. */
-    .multi-field-type:focus,
-    .new-category-input:focus {
-      border-color: var(--accent-color, #005A9E);
-      box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
-      outline: 2px solid transparent;
+      flex: none;
+      inline-size: 8.5rem;
     }
     .new-category-input {
       flex: 1;
       min-width: 0;
-      padding: 4px 8px;
-      background: var(--bg-primary, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: 4px;
-      color: var(--text-primary);
-      font-size: 13px;
-      outline: none;
     }
     .add-field-btn {
       align-self: flex-start;
@@ -723,14 +689,14 @@ import{_ as e,at as t,b as n,c as r,d as i,it as a,l as o,nt as s,o as c,r as l,
           <alps-icon-btn slot="trigger" title="${this.i18nStore?.t(`contacts.addToCategory`)}" icon="folderOpen"></alps-icon-btn>
           
           <div style="padding: 8px; display: flex; gap: 8px; cursor: default; min-width: 200px;" @click=${e=>e.stopPropagation()}>
-            <input
-              type="text"
+            <alps-input
               class="new-category-input"
-              placeholder="${this.i18nStore?.t(`contacts.newCategory`)||`New Category`}" 
-              .value=${this.newCategoryName} 
+              label=${this.i18nStore?.t(`contacts.newCategory`)||`New Category`}
+              placeholder=${this.i18nStore?.t(`contacts.newCategory`)||`New Category`}
+              .value=${this.newCategoryName}
               @input=${e=>this.newCategoryName=e.target.value}
-              @keydown=${e=>{e.key===`Enter`&&!F(e)&&(e.preventDefault(),this.handleAddCategory())}}>
-            <alps-button variant="normal" @click=${this.handleAddCategory} style="--btn-padding: 4px 12px; --btn-font-size: 13px;">${this.i18nStore?.t(`contacts.add`)||`Add`}</alps-button>
+              @keydown=${e=>{e.key===`Enter`&&!F(e)&&(e.preventDefault(),this.handleAddCategory())}}></alps-input>
+            <alps-button variant="normal" @click=${this.handleAddCategory}>${this.i18nStore?.t(`contacts.add`)||`Add`}</alps-button>
           </div>
           
           ${this.contact?.categories&&this.contact.categories.length>0||this.uniqueCategories.length>0?v`<div class="dropdown-divider"></div>`:``}
@@ -798,12 +764,8 @@ import{_ as e,at as t,b as n,c as r,d as i,it as a,l as o,nt as s,o as c,r as l,
                   .value=${e.value||``} 
                   @input=${e=>this.handleMultiInput(`emails`,t,`value`,e.target.value)}>
                 </alps-input>
-                <select class="multi-field-type" .value=${e.type||``} @change=${e=>this.handleMultiInput(`emails`,t,`type`,e.target.value)}>
-                  <option value="" ?selected=${!e.type}>${this.i18nStore?.t(`contacts.typeDefault`)||`Default`}</option>
-                  <option value="home" ?selected=${e.type?.toLowerCase()===`home`}>${this.i18nStore?.t(`contacts.typeHome`)||`Home`}</option>
-                  <option value="work" ?selected=${e.type?.toLowerCase()===`work`}>${this.i18nStore?.t(`contacts.typeWork`)||`Work`}</option>
-                  <option value="other" ?selected=${e.type?.toLowerCase()===`other`}>${this.i18nStore?.t(`contacts.typeOther`)||`Other`}</option>
-                </select>
+                <alps-select class="multi-field-type" .options=${this.typeOptions([`home`,`work`,`other`])} .value=${this.typeValue(e.type)}
+                  @change=${e=>this.handleMultiInput(`emails`,t,`type`,e.target.value)}></alps-select>
                 ${(this.editForm.emails||[]).length>1?v`
                   <alps-icon-btn icon="trash" @click=${()=>this.removeMultiField(`emails`,t)} title="${this.i18nStore?.t(`contacts.delete`)}"></alps-icon-btn>
                 `:``}
@@ -818,13 +780,8 @@ import{_ as e,at as t,b as n,c as r,d as i,it as a,l as o,nt as s,o as c,r as l,
                   .value=${e.value||``} 
                   @input=${e=>this.handleMultiInput(`phones`,t,`value`,e.target.value)}>
                 </alps-input>
-                <select class="multi-field-type" .value=${e.type||``} @change=${e=>this.handleMultiInput(`phones`,t,`type`,e.target.value)}>
-                  <option value="" ?selected=${!e.type}>${this.i18nStore?.t(`contacts.typeDefault`)||`Default`}</option>
-                  <option value="cell" ?selected=${e.type?.toLowerCase()===`cell`||e.type?.toLowerCase()===`mobile`}>${this.i18nStore?.t(`contacts.typeMobile`)||`Mobile`}</option>
-                  <option value="home" ?selected=${e.type?.toLowerCase()===`home`}>${this.i18nStore?.t(`contacts.typeHome`)||`Home`}</option>
-                  <option value="work" ?selected=${e.type?.toLowerCase()===`work`}>${this.i18nStore?.t(`contacts.typeWork`)||`Work`}</option>
-                  <option value="other" ?selected=${e.type?.toLowerCase()===`other`}>${this.i18nStore?.t(`contacts.typeOther`)||`Other`}</option>
-                </select>
+                <alps-select class="multi-field-type" .options=${this.typeOptions([`cell`,`home`,`work`,`other`])} .value=${this.typeValue(e.type)}
+                  @change=${e=>this.handleMultiInput(`phones`,t,`type`,e.target.value)}></alps-select>
                 ${(this.editForm.phones||[]).length>1?v`
                   <alps-icon-btn icon="trash" @click=${()=>this.removeMultiField(`phones`,t)} title="${this.i18nStore?.t(`contacts.delete`)}"></alps-icon-btn>
                 `:``}
@@ -835,8 +792,11 @@ import{_ as e,at as t,b as n,c as r,d as i,it as a,l as o,nt as s,o as c,r as l,
             ${this.renderAddress()}
             <alps-input placeholder="${this.i18nStore?.t(`contacts.url`)}" type="url" .value=${this.editForm.url||``} @input=${e=>this.handleInput(`url`,e.target.value)}></alps-input>
             ${this.renderBirthday()}
-            <textarea class="edit-textarea" dir="auto" placeholder="${this.i18nStore?.t(`contacts.notes`)}" .value=${this.editForm.note||``} @input=${e=>this.handleInput(`note`,e.target.value)}></textarea>
-            <textarea class="edit-textarea" dir="ltr" placeholder="${this.i18nStore?.t(`contacts.publicKey`)||`GPG Public Key Block`}" .value=${this.editForm.public_key||``} @input=${e=>this.handleInput(`public_key`,e.target.value)} style="font-family: monospace; white-space: pre;"></textarea>
+            <alps-textarea label=${this.i18nStore?.t(`contacts.notes`)??``} .placeholder=${this.i18nStore?.t(`contacts.notes`)??``}
+              .value=${this.editForm.note||``} @input=${e=>this.handleInput(`note`,e.target.value)}></alps-textarea>
+            <alps-textarea code input-dir="ltr" label=${this.i18nStore?.t(`contacts.publicKey`)||`GPG Public Key Block`}
+              .placeholder=${this.i18nStore?.t(`contacts.publicKey`)||`GPG Public Key Block`}
+              .value=${this.editForm.public_key||``} @input=${e=>this.handleInput(`public_key`,e.target.value)}></alps-textarea>
           </div>
         `:v`
           <div class="view-header" style="margin-top: -32px;">

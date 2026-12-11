@@ -1,4 +1,4 @@
-import{S as e,_ as t,b as n,f as r,p as i,u as a,v as o}from"./lit-C1JpwTAY.js";import{a as s,t as c}from"./alps-button-CNWUPMlW.js";import{p as l}from"./settings-store-DIDLY9td.js";import"./alps-input-IoFFIXcS.js";import"./index-CvE-u6Id.js";import{a as u,n as d,o as f,r as p,t as m}from"./unsaved-CBnDFKKw.js";var h=new m;function g(){let e=new Date,t=e=>String(e).padStart(2,`0`);return`${e.getFullYear()}-${t(e.getMonth()+1)}-${t(e.getDate())}`}var _=class extends t{constructor(...e){super(...e),this.loading=!0,this.loadFailed=!1,this.extensions=[],this.ownVacation=!1,this.stored=f,this.draft=f,this.saving=!1,this.error=``,this.visit=h.visit(),this.retainEdit=!0,this.loadRequest=0}static{this.styles=e`
+import{S as e,_ as t,b as n,f as r,p as i,u as a,v as o}from"./lit-BSb_Dv7t.js";import{a as s,t as c}from"./alps-button-CtR-LBbE.js";import{p as l}from"./settings-store-Db5yGihz.js";import"./alps-input-w1Xn-WZP.js";import"./index-B22Kfn87.js";import"./alps-textarea-CGh2_voX.js";import{a as u,n as d,o as f,r as p,t as m}from"./unsaved-CemKKL5D.js";var h=new m;function g(){let e=new Date,t=e=>String(e).padStart(2,`0`);return`${e.getFullYear()}-${t(e.getMonth()+1)}-${t(e.getDate())}`}var _=class extends t{constructor(...e){super(...e),this.loading=!0,this.loadFailed=!1,this.extensions=[],this.ownVacation=!1,this.stored=f,this.draft=f,this.saving=!1,this.error=``,this.visit=h.visit(),this.retainEdit=!0,this.loadRequest=0}static{this.styles=e`
 		.loading {
 			display: flex;
 			justify-content: center;
@@ -29,27 +29,8 @@ import{S as e,_ as t,b as n,f as r,p as i,u as a,v as o}from"./lit-C1JpwTAY.js";
 			color: var(--text-secondary);
 			line-height: 1.4;
 		}
-		textarea {
-			width: 100%;
-			min-height: 140px;
-			box-sizing: border-box;
-			padding: var(--input-padding, 8px 12px);
-			border: 1px solid var(--border-color);
-			border-radius: var(--input-radius, 6px);
-			background-color: var(--bg-primary);
-			color: var(--text-primary);
-			font-size: var(--input-font-size, 14px);
-			font-family: var(--font-base);
-			line-height: 1.5;
-			resize: vertical;
-			outline: none;
-		}
-		/* The transparent outline paints nothing here; forced colors, which drop
-		   the border colour and the shadow, give it a system colour. */
-		textarea:focus {
-			border-color: var(--accent-color, #2563eb);
-			box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
-			outline: 2px solid transparent;
+		alps-textarea {
+			--textarea-min-height: 140px;
 		}
 		.dates {
 			display: flex;
@@ -100,8 +81,8 @@ import{S as e,_ as t,b as n,f as r,p as i,u as a,v as o}from"./lit-C1JpwTAY.js";
 			</alps-setting-group>
 
 			<alps-setting-group label=${this.t(`managesieve.autoReply.message`)} description=${this.t(`managesieve.autoReply.messageDesc`)}>
-				<textarea dir="auto" aria-label=${this.t(`managesieve.autoReply.message`)} .value=${e.message} placeholder=${this.t(`managesieve.autoReply.messagePlaceholder`)}
-					@input=${e=>this.edit({message:e.target.value})}></textarea>
+				<alps-textarea label=${this.t(`managesieve.autoReply.message`)} .value=${e.message} placeholder=${this.t(`managesieve.autoReply.messagePlaceholder`)}
+					@input=${e=>this.edit({message:e.target.value})}></alps-textarea>
 			</alps-setting-group>
 
 			${this.offersDates?n`
