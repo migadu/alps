@@ -12,6 +12,7 @@ import '../../../frontend/src/components/alps-textarea';
 import { AUTO_REPLY_DAYS, DEFAULT_AUTO_REPLY, type AutoReply } from './auto-reply';
 import { managesieveService, TwoVacationsError } from './managesieve-service';
 import { UnsavedEdit } from './unsaved';
+import { checkboxStyles } from '../../../frontend/src/utils/checkbox-styles';
 
 /** The reply as it was left unsaved, for the page's next visit. */
 const unsavedReply = new UnsavedEdit<AutoReply>();
@@ -56,7 +57,7 @@ export class AutoReplyPage extends LitElement {
 	private retainEdit = true;
 	private loadRequest = 0;
 
-	static styles = css`
+	static styles = [checkboxStyles, css`
 		.loading {
 			display: flex;
 			justify-content: center;
@@ -116,7 +117,7 @@ export class AutoReplyPage extends LitElement {
 			color: var(--danger-color, #dc2626);
 			font-size: 13px;
 		}
-	`;
+	`];
 
 	connectedCallback() {
 		super.connectedCallback();

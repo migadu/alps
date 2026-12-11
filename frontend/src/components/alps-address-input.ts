@@ -373,7 +373,8 @@ export class AlpsAddressInput extends LitElement {
       cursor: text;
     }
 
-    /* alps-input's box, its focus ring included. */
+    /* alps-input's box, from the field tokens fieldStyles reads, its focus
+       ring included: shown while the focus is anywhere in the box. */
     :host([outlined]) .address-container {
       min-height: 36px;
       box-sizing: border-box;
@@ -381,7 +382,7 @@ export class AlpsAddressInput extends LitElement {
       padding-inline: 8px;
       gap: 6px;
       background: var(--alps-input-bg, var(--bg-primary, #ffffff));
-      border: 1px solid var(--border-color, #e5e7eb);
+      border: var(--input-border-width, 1px) solid var(--input-border-color, var(--border-color, #e5e7eb));
       border-radius: var(--input-radius, 6px);
     }
 
@@ -395,7 +396,7 @@ export class AlpsAddressInput extends LitElement {
       align-items: center;
       background: var(--bg-selected);
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       padding-block: 2px;
       padding-inline: 6px 2px;
       font-size: 13px;
@@ -425,7 +426,7 @@ export class AlpsAddressInput extends LitElement {
       align-items: center;
       justify-content: center;
       padding: 2px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
     }
 
     .pill-remove svg {
@@ -461,9 +462,9 @@ export class AlpsAddressInput extends LitElement {
       min-width: 200px;
       max-width: 320px;
       background: var(--bg-primary, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: 6px;
-      box-shadow: rgba(95, 95, 95, 0.15) 0 4px 12px 0px;
+      border: var(--raised-border-width, 1px) solid var(--raised-border-color, var(--border-color, #e5e7eb));
+      border-radius: var(--raised-radius, 6px);
+      box-shadow: var(--raised-shadow, rgba(95, 95, 95, 0.15) 0 4px 12px 0px);
       padding: 4px 0;
       display: flex;
       flex-direction: column;

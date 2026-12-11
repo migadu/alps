@@ -76,7 +76,7 @@ export class AlpsGpgSettings extends LitElement {
             font-family: monospace;
             background: var(--bg-secondary);
             padding: 16px;
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             word-break: break-all;
             white-space: pre-wrap;
             font-size: 12px;

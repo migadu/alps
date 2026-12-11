@@ -1,4 +1,4 @@
-import{d as e,f as t,g as n,i as r,l as i,u as a,x as o,y as s}from"./lit-l8X9rfR5.js";import{a as c,t as l,x as u}from"./alps-button-CwbemwiK.js";import{i as d,n as f,r as p,s as m,t as h}from"./unsaved-CQ66xWHb.js";import{v as g}from"./index-CjI-GOvc.js";import"./alps-input-BfyZFL-T.js";var _=class extends n{constructor(...e){super(...e),this.isDirty=!1,this.script=``,this.stored=``,this.isValidating=!1,this.isSaving=!1}get hasUnsavedChanges(){return this.script!==this.stored||this.isSaving}static{this.styles=o`
+import{C as e,d as t,i as n,l as r,m as i,u as a,v as o,x as s}from"./lit-L0IAGrW1.js";import{a as c,t as l,x as u}from"./alps-button-Q_NVZVeG.js";import{i as d,n as f,r as p,s as m,t as h}from"./unsaved-B8_oUqmv.js";import{v as g}from"./index-bA1F14b6.js";import"./alps-input-DKR0gElb.js";var _=class extends o{constructor(...e){super(...e),this.isDirty=!1,this.script=``,this.stored=``,this.isValidating=!1,this.isSaving=!1}get hasUnsavedChanges(){return this.script!==this.stored||this.isSaving}static{this.styles=e`
 		.editor-container {
 			display: flex;
 			flex-direction: column;
@@ -12,9 +12,9 @@ import{d as e,f as t,g as n,i as r,l as i,u as a,x as o,y as s}from"./lit-l8X9rf
 			position: relative;
 			flex: 1;
 			width: 100%;
-			border: 1px solid var(--border-color, #ccc);
+			border: var(--input-border-width, 1px) solid var(--input-border-color, var(--border-color, #e5e7eb));
 			border-radius: var(--input-radius, 6px);
-			background-color: var(--bg-primary, #fff);
+			background-color: var(--alps-input-bg, var(--bg-primary, #ffffff));
 			overflow: hidden;
 		}
 		/* The text area fills the box, so the box shows focus, as the other
@@ -22,8 +22,8 @@ import{d as e,f as t,g as n,i as r,l as i,u as a,x as o,y as s}from"./lit-l8X9rf
 		   colors, which drop the border colour and the shadow, give it a
 		   system colour. */
 		.code-area:focus-within {
-			border-color: var(--accent-color, #2563eb);
-			box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+			border-color: var(--accent-color, #005A9E);
+			box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
 			outline: 2px solid transparent;
 		}
 		.highlight-layer, textarea {
@@ -100,7 +100,7 @@ import{d as e,f as t,g as n,i as r,l as i,u as a,x as o,y as s}from"./lit-l8X9rf
 			flex: 1;
 		}
 	`}willUpdate(e){(e.has(`script`)||e.has(`stored`))&&(this.isDirty=this.script!==this.stored)}highlight(e){if(!e)return``;let t=e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`);return t=t.replace(/(#.*|\/\*[\s\S]*?\*\/)|("[^"\\]*(?:\\.[^"\\]*)*")|\b(require|if|else|elsif|stop|fileinto|keep|discard|redirect)\b|\b(anyof|allof|not|contains|is|matches|over|under)\b/gi,(e,t,n,r,i)=>t?`<span class="sieve-comment">${t}</span>`:n?`<span class="sieve-string">${n}</span>`:r?`<span class="sieve-keyword">${r}</span>`:i?`<span class="sieve-operator">${i}</span>`:e),t.endsWith(`
-`)&&(t+=` `),r(t)}handleScroll(e){let t=e.target,n=this.shadowRoot?.querySelector(`.highlight-layer`);n&&(n.scrollTop=t.scrollTop,n.scrollLeft=t.scrollLeft)}handleInput(e){let t=e.target;this.script=t.value,this.dispatchEvent(new CustomEvent(`script-changed`,{detail:{script:this.script}}))}async validate(){this.isValidating=!0;let e=this.script;try{if(await p.validateScript(e),this.script!==e)return;window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore.t(`managesieve.toast.valid`),duration:3e3}}))}catch(t){if(this.script!==e)return;window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:d(t,this.i18nStore.t(`managesieve.toast.validateError`)),duration:5e3,type:`error`}}))}finally{this.isValidating=!1}}async save(){this.isSaving=!0;let e=g.generation(),t=this.script;try{let{autoReplyOn:n}=await p.saveScript(t,`PUT`);if(e!==g.generation())return;this.stored=t,this.dispatchEvent(new CustomEvent(`script-saved`,{detail:{script:t}}));let r=t.trim()===``&&!n?`managesieve.toast.deactivated`:`managesieve.toast.saved`;window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore.t(r),duration:3e3}}))}catch(t){if(e!==g.generation())return;let n=t instanceof f?this.i18nStore.t(`managesieve.toast.autoReplyOn`):d(t,this.i18nStore.t(`managesieve.toast.saveError`));window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:n,duration:5e3,type:`error`}}))}finally{this.isSaving=!1}}render(){return s`
+`)&&(t+=` `),n(t)}handleScroll(e){let t=e.target,n=this.shadowRoot?.querySelector(`.highlight-layer`);n&&(n.scrollTop=t.scrollTop,n.scrollLeft=t.scrollLeft)}handleInput(e){let t=e.target;this.script=t.value,this.dispatchEvent(new CustomEvent(`script-changed`,{detail:{script:this.script}}))}async validate(){this.isValidating=!0;let e=this.script;try{if(await p.validateScript(e),this.script!==e)return;window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore.t(`managesieve.toast.valid`),duration:3e3}}))}catch(t){if(this.script!==e)return;window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:d(t,this.i18nStore.t(`managesieve.toast.validateError`)),duration:5e3,type:`error`}}))}finally{this.isValidating=!1}}async save(){this.isSaving=!0;let e=g.generation(),t=this.script;try{let{autoReplyOn:n}=await p.saveScript(t,`PUT`);if(e!==g.generation())return;this.stored=t,this.dispatchEvent(new CustomEvent(`script-saved`,{detail:{script:t}}));let r=t.trim()===``&&!n?`managesieve.toast.deactivated`:`managesieve.toast.saved`;window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:this.i18nStore.t(r),duration:3e3}}))}catch(t){if(e!==g.generation())return;let n=t instanceof f?this.i18nStore.t(`managesieve.toast.autoReplyOn`):d(t,this.i18nStore.t(`managesieve.toast.saveError`));window.dispatchEvent(new CustomEvent(`show-toast`,{detail:{message:n,duration:5e3,type:`error`}}))}finally{this.isSaving=!1}}render(){return s`
 			<div class="editor-container">
 				<!-- A Sieve script is code, written left to right in every language. -->
 				<div class="code-area" dir="ltr">
@@ -118,7 +118,7 @@ import{d as e,f as t,g as n,i as r,l as i,u as a,x as o,y as s}from"./lit-l8X9rf
 					</alps-button>
 				</div>
 			</div>
-		`}};l([i()],_.prototype,`isDirty`,void 0),l([t({context:c})],_.prototype,`i18nStore`,void 0),l([a({type:String})],_.prototype,`script`,void 0),l([a({type:String})],_.prototype,`stored`,void 0),l([i()],_.prototype,`isValidating`,void 0),l([i()],_.prototype,`isSaving`,void 0),_=l([e(`alps-raw-editor`)],_);var v=class extends n{constructor(...e){super(...e),this.isSaving=!1,this.initialSnapshot=``,this.state={rules:[]},this.folders=[]}willUpdate(e){e.has(`state`)&&this.initialSnapshot===``&&(this.initialSnapshot=JSON.stringify(this.state))}get isDirty(){return this.initialSnapshot!==``&&this.initialSnapshot!==JSON.stringify(this.state)}markClean(e=JSON.stringify(this.state)){this.initialSnapshot=e,this.requestUpdate()}static{this.styles=o`
+		`}};l([r()],_.prototype,`isDirty`,void 0),l([i({context:c})],_.prototype,`i18nStore`,void 0),l([a({type:String})],_.prototype,`script`,void 0),l([a({type:String})],_.prototype,`stored`,void 0),l([r()],_.prototype,`isValidating`,void 0),l([r()],_.prototype,`isSaving`,void 0),_=l([t(`alps-raw-editor`)],_);var v=class extends o{constructor(...e){super(...e),this.isSaving=!1,this.initialSnapshot=``,this.state={rules:[]},this.folders=[]}willUpdate(e){e.has(`state`)&&this.initialSnapshot===``&&(this.initialSnapshot=JSON.stringify(this.state))}get isDirty(){return this.initialSnapshot!==``&&this.initialSnapshot!==JSON.stringify(this.state)}markClean(e=JSON.stringify(this.state)){this.initialSnapshot=e,this.requestUpdate()}static{this.styles=e`
 		.editor-container {
 			display: flex;
 			flex-direction: column;
@@ -127,7 +127,7 @@ import{d as e,f as t,g as n,i as r,l as i,u as a,x as o,y as s}from"./lit-l8X9rf
 		}
 		.rule-card {
 			position: relative;
-			border-radius: 8px;
+			border-radius: var(--radius-lg, 8px);
 			padding: 16px;
 			background: var(--bg-secondary);
 			display: flex;
@@ -282,7 +282,7 @@ import{d as e,f as t,g as n,i as r,l as i,u as a,x as o,y as s}from"./lit-l8X9rf
 					${this.isDirty?s`<alps-button variant="primary" ?spinning=${this.isSaving} ?disabled=${this.isSaving} @click=${this.save}>${this.i18nStore.t(`managesieve.visual.saveFilters`)}</alps-button>`:``}
 				</div>
 			</div>
-		`}};l([a({type:Boolean})],v.prototype,`isSaving`,void 0),l([i()],v.prototype,`initialSnapshot`,void 0),l([t({context:c,subscribe:!0})],v.prototype,`i18nStore`,void 0),l([a({type:Object})],v.prototype,`state`,void 0),l([a({type:Array})],v.prototype,`folders`,void 0),v=l([e(`alps-visual-editor`)],v);var y=new h,b=class extends n{constructor(...e){super(...e),this.mode=`visual`,this.script=``,this.storedScript=``,this.visualState={rules:[]},this.storedVisualSnapshot=JSON.stringify(this.visualState),this.folders=[],this.isLoading=!0,this.loadFailed=!1,this.isSaving=!1,this.showSwitchRawConfirm=!1,this.visit=y.visit(),this.retainEdit=!0,this.loadRequest=0}static{this.styles=o`
+		`}};l([a({type:Boolean})],v.prototype,`isSaving`,void 0),l([r()],v.prototype,`initialSnapshot`,void 0),l([i({context:c,subscribe:!0})],v.prototype,`i18nStore`,void 0),l([a({type:Object})],v.prototype,`state`,void 0),l([a({type:Array})],v.prototype,`folders`,void 0),v=l([t(`alps-visual-editor`)],v);var y=new h,b=class extends o{constructor(...e){super(...e),this.mode=`visual`,this.script=``,this.storedScript=``,this.visualState={rules:[]},this.storedVisualSnapshot=JSON.stringify(this.visualState),this.folders=[],this.isLoading=!0,this.loadFailed=!1,this.isSaving=!1,this.showSwitchRawConfirm=!1,this.visit=y.visit(),this.retainEdit=!0,this.loadRequest=0}static{this.styles=e`
 		.loading {
 			display: flex;
 			justify-content: center;
@@ -352,4 +352,4 @@ import{d as e,f as t,g as n,i as r,l as i,u as a,x as o,y as s}from"./lit-l8X9rf
 					@cancel=${()=>this.showSwitchRawConfirm=!1}
 				></ui-confirm>
 			`:``}
-		`}};l([t({context:c,subscribe:!0})],b.prototype,`i18nStore`,void 0),l([i()],b.prototype,`mode`,void 0),l([i()],b.prototype,`script`,void 0),l([i()],b.prototype,`storedScript`,void 0),l([i()],b.prototype,`visualState`,void 0),l([i()],b.prototype,`folders`,void 0),l([i()],b.prototype,`isLoading`,void 0),l([i()],b.prototype,`loadFailed`,void 0),l([i()],b.prototype,`isSaving`,void 0),l([i()],b.prototype,`showSwitchRawConfirm`,void 0),b=l([e(`alps-managesieve-page`)],b);export{b as ManageSievePage};
+		`}};l([i({context:c,subscribe:!0})],b.prototype,`i18nStore`,void 0),l([r()],b.prototype,`mode`,void 0),l([r()],b.prototype,`script`,void 0),l([r()],b.prototype,`storedScript`,void 0),l([r()],b.prototype,`visualState`,void 0),l([r()],b.prototype,`folders`,void 0),l([r()],b.prototype,`isLoading`,void 0),l([r()],b.prototype,`loadFailed`,void 0),l([r()],b.prototype,`isSaving`,void 0),l([r()],b.prototype,`showSwitchRawConfirm`,void 0),b=l([t(`alps-managesieve-page`)],b);export{b as ManageSievePage};

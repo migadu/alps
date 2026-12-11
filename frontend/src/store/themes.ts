@@ -1,4 +1,5 @@
 import { defaultTheme } from '../utils/branding';
+import type { IconSet } from '../utils/ui';
 
 /**
  * The theme family a colorFamily setting shows. 'default' is no choice made,
@@ -36,6 +37,8 @@ export interface ThemeBundle {
   /* Custom properties beyond the colours: fonts, radii, the unread wash. A
      theme sets only those it changes; the rest keep their index.css values. */
   tokens?: Record<string, string>;
+  /** The sprite its icons are drawn from; the default one when unset. */
+  icons?: IconSet;
 }
 
 /* Migadu: the type and shapes of migadu.com, shared by both modes. */
@@ -51,6 +54,57 @@ const MIGADU_TOKENS = {
   'btn-radius': '3px',
   // The site's buttons have a light-blue edge in both modes.
   'accent-fill-border': '#60a5fa',
+};
+
+/* Pixel: pixel icons, a pixel typeface, and the edges of an 8-bit interface,
+   in colours from the Sweetie 16 palette, shared by both modes. Departure
+   Mono is set for all text alike, a 5 plain from an S even in a list's dates
+   and sizes. It has Latin, Cyrillic and basic Greek; other scripts fall back
+   to the system's. Menus, dialogs and windows have square corners, a 2px
+   edge and a hard shadow; buttons too, with their corner pixel cut away, and
+   a button pressed drops into its shadow. Every other corner is square, but
+   a pill's, which is cut like a button's, and no shadow is soft: a bar casts
+   a hard band, a card a hard offset. A tick box is drawn square, with a
+   field's edge. No line divides the panes: the header and sidebars, a
+   pane beside the content and the content each have a ground of their
+   own. Each mode gives the colours. */
+const PIXEL_FONT = '"Departure Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
+const PIXEL_TOKENS = {
+  'font-base': PIXEL_FONT,
+  'font-heading': PIXEL_FONT,
+  'font-label': PIXEL_FONT,
+  'font-mono': PIXEL_FONT,
+  'radius-xs': '0',
+  'radius-sm': '0',
+  'radius-md': '0',
+  'radius-lg': '0',
+  'radius-xl': '0',
+  'input-radius': '0',
+  // A button's corner pixel is cut away, as wide as its edge.
+  'btn-radius': '2px',
+  'btn-corner-shape': 'notch',
+  // So is a pill's, and a circle is a square, as an 8-bit portrait or dot.
+  'pill-radius': '2px',
+  'pill-corner-shape': 'notch',
+  'round-radius': '0',
+  // Shadows without blur: a hard band under a bar, a hard offset under a card.
+  'edge-shadow-blur': '0',
+  'raised-radius': '0',
+  'raised-border-width': '2px',
+  'raised-arrow': 'none',
+  'btn-border-width': '2px',
+  'btn-pressed': 'translate(2px, 2px)',
+  'input-border-width': '2px',
+  // A tick box is drawn, not the browser's: square, with a field's edge, and
+  // when ticked the accent fill with a white tick of 2px pixels on it.
+  'checkbox-appearance': 'none',
+  'checkbox-size': '16px',
+  'checkbox-radius': '0',
+  'checkbox-disabled-opacity': '0.5',
+  // No line between panes: each area is told by its ground, the header and
+  // sidebars darkest, a pane beside the content lighter, the content lightest.
+  'pane-border-width': '0',
+  'checkbox-tick': `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffffff' d='M2 12h4v4h-4zM6 16h4v4h-4zM10 12h4v4h-4zM14 8h4v4h-4zM18 4h4v4h-4z'/%3E%3C/svg%3E")`,
 };
 
 export const THEME_BUNDLES: Record<string, ThemeBundle> = {
@@ -289,6 +343,99 @@ export const THEME_BUNDLES: Record<string, ThemeBundle> = {
       'icon-trash': '#82a3dc',
       'icon-archive': '#bfd3f5',
       'icon-default': '#82a3dc',
+    }
+  },
+  // Ink on paper. Muted text, the link blue and the red are a shade darker
+  // than the palette's, to keep 4.5:1 on a hovered or selected row.
+  'pixel-light': {
+    id: 'pixel-light',
+    name: 'Pixel Light',
+    isDark: false,
+    icons: 'pixel',
+    colors: {
+      'bg-primary': '#f4f4f4',
+      'bg-secondary': '#e6eaef',
+      'bg-tertiary': '#d5dde5',
+      'bg-selected': '#d4e5f7',
+      'bg-starred': '#ffcd7533',
+      'text-primary': '#1a1c2c',
+      'text-sender-read': '#333c57',
+      'text-secondary': '#333c57',
+      'text-muted': '#4a5d79',
+      'border-color': '#94b0c2',
+      'accent-color': '#2f4fb5',
+      'accent-hover': '#29366f',
+      'accent-light': '#dbe3f8',
+      'success': '#1f6b5a',
+      'warning': '#8f4f00',
+      'error': '#a03348',
+      'hover-color': 'rgba(26, 28, 44, 0.06)',
+    },
+    tokens: {
+      ...PIXEL_TOKENS,
+      'accent-fill': '#3b5dc9',
+      'accent-fill-hover': '#29366f',
+      // Edges and shadows in ink, as a pixel interface draws them.
+      'accent-fill-border': '#1a1c2c',
+      'raised-border-color': '#1a1c2c',
+      'raised-shadow': '4px 4px 0 0 #1a1c2c',
+      'btn-border-color': '#1a1c2c',
+      'btn-shadow': '2px 2px 0 0 #1a1c2c',
+      'input-border-color': '#1a1c2c',
+      'chrome-bg': '#d5dde5',
+      'pane-bg': '#e6eaef',
+      'edge-shadow-color': '#94b0c2',
+      'lift-shadow': '2px 2px 0 0 #94b0c2',
+      'lift-shadow-high': '4px 4px 0 0 #94b0c2',
+      'scrollbar-thumb': '#566c86',
+      'scrollbar-thumb-hover': '#333c57',
+    }
+  },
+  // The palette's night: a cyan accent on deep navy.
+  'pixel-dark': {
+    id: 'pixel-dark',
+    name: 'Pixel Dark',
+    isDark: true,
+    icons: 'pixel',
+    colors: {
+      'bg-primary': '#1a1c2c',
+      'bg-secondary': '#11121d',
+      'bg-tertiary': '#333c57',
+      'bg-selected': '#29366f',
+      'bg-starred': '#ffcd7514',
+      'text-primary': '#f4f4f4',
+      'text-sender-read': '#dde4ea',
+      'text-secondary': '#c6d3dd',
+      'text-muted': '#a6bccb',
+      'border-color': '#333c57',
+      'accent-color': '#73eff7',
+      'accent-hover': '#41a6f6',
+      'accent-light': '#29366f',
+      'success': '#a7f070',
+      'warning': '#ffcd75',
+      'error': '#f6926f',
+      'hover-color': 'rgba(148, 176, 194, 0.12)',
+    },
+    tokens: {
+      ...PIXEL_TOKENS,
+      // The cyan is too light to carry white text: buttons keep the blue.
+      'accent-fill': '#3b5dc9',
+      'accent-fill-hover': '#2f4fb5',
+      'accent-fill-border': '#41a6f6',
+      // Ink would vanish on the night: edges in the palette's slate, at 3:1
+      // or more on every surface they meet, and shadows in black.
+      'raised-border-color': '#94b0c2',
+      'raised-shadow': '4px 4px 0 0 #000000',
+      'btn-border-color': '#7a91a8',
+      'btn-shadow': '2px 2px 0 0 #000000',
+      'input-border-color': '#7a91a8',
+      'chrome-bg': '#0b0c14',
+      'pane-bg': '#11121d',
+      'edge-shadow-color': '#000000',
+      'lift-shadow': '2px 2px 0 0 #000000',
+      'lift-shadow-high': '4px 4px 0 0 #000000',
+      'scrollbar-thumb': '#7a91a8',
+      'scrollbar-thumb-hover': '#94b0c2',
     }
   }
 };

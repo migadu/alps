@@ -134,7 +134,8 @@ export class AlpsStorageUsage extends LitElement {
 
     .track {
       height: 4px;
-      border-radius: 2px;
+      border-radius: var(--pill-radius, 2px);
+      corner-shape: var(--pill-corner-shape, round);
       overflow: hidden;
       background: var(--border-color, #e5e7eb);
     }

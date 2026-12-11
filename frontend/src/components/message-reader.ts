@@ -775,7 +775,7 @@ export class MessageReader extends LitElement {
     .reader-meta-avatar {
       width: 40px;
       height: 40px;
-      border-radius: 50%;
+      border-radius: var(--round-radius, 50%);
       display: flex;
       align-items: center;
       justify-content: center;

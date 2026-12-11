@@ -83,7 +83,7 @@ export class CalendarInvitationBanner extends LitElement {
             gap: 12px;
             padding: 12px 16px;
             border: 1px solid var(--border-color, #e5e7eb);
-            border-radius: 8px;
+            border-radius: var(--radius-lg, 8px);
             background: var(--bg-secondary, #f9fafb);
             color: var(--text-primary, #111827);
             font-size: 13px;

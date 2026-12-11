@@ -102,15 +102,15 @@ export class AlpsToast extends LitElement {
     .toast-container {
       background: var(--toast-bg, rgba(0, 0, 0, 0.85));
       color: var(--toast-fg, #fff);
-      border: 1px solid var(--toast-border, rgba(255, 255, 255, 0.1));
-      border-radius: 6px;
+      border: var(--raised-border-width, 1px) solid var(--raised-border-color, var(--toast-border, rgba(255, 255, 255, 0.1)));
+      border-radius: var(--raised-radius, 6px);
       padding-block: 0;
       padding-inline: 16px 4px;
       min-height: 36px;
       box-sizing: border-box;
       font-size: 13px;
       font-weight: 500;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      box-shadow: var(--raised-shadow, 0 4px 12px rgba(0,0,0,0.15));
       display: flex;
       align-items: center;
       gap: 8px;

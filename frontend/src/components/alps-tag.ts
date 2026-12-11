@@ -21,8 +21,8 @@ export class AlpsTag extends LitElement {
       padding-inline: 6px 10px;
       height: 18px;
       border-radius: 0;
-      border-start-start-radius: 4px;
-      border-end-start-radius: 4px;
+      border-start-start-radius: var(--radius-sm, 4px);
+      border-end-start-radius: var(--radius-sm, 4px);
       font-size: 10px;
       font-weight: 600;
       white-space: nowrap;

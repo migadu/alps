@@ -54,10 +54,10 @@ export class UIModal extends LitElement {
       width: var(--modal-width, 400px);
       background: var(--bg-primary, #ffffff);
       padding: 24px;
-      border-radius: 8px;
+      border-radius: var(--raised-radius, 8px);
       max-width: 100%;
-      border: 1px solid var(--border-color, #e5e7eb);
-      box-shadow: 0 8px 24px -6px rgba(0,0,0,0.15);
+      border: var(--raised-border-width, 1px) solid var(--raised-border-color, var(--border-color, #e5e7eb));
+      box-shadow: var(--raised-shadow, 0 8px 24px -6px rgba(0,0,0,0.15));
       font-family: inherit;
     }
     .modal-title {

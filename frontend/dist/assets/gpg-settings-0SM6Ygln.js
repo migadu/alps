@@ -1,5 +1,5 @@
 const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/openpgp-7ptK92FR.js","assets/rolldown-runtime-XKyaHtl9.js"])))=>i.map(i=>d[i]);
-import{d as e,f as t,g as n,l as r,o as i,x as a,y as o}from"./lit-l8X9rfR5.js";import{i as s}from"./fetch-utils-BrHjnQpo.js";import{a as c,s as l,t as u}from"./alps-button-CwbemwiK.js";import"./alps-input-BfyZFL-T.js";import"./alps-textarea-CFfqvEl0.js";import{rt as d}from"./index-CjI-GOvc.js";import{d as f,f as p}from"./settings-store-DEhasc4t.js";var m=class extends n{constructor(...e){super(...e),this.loading=!0,this.loadFailed=!1,this.generating=!1,this.importing=!1,this.importError=``,this.keyring=null,this.pubKeyInput=``,this.privKeyInput=``,this.viewState=`default`,this.showPassphrasePrompt=!1,this.passphrasePromptMode=`lock`,this.showPurgeConfirm=!1,this.resolvePassphrase=null,this.passphrasePromptId=0,this.resolveError=null}static{this.styles=a`
+import{C as e,d as t,l as n,m as r,o as i,v as a,x as o}from"./lit-L0IAGrW1.js";import{i as s}from"./fetch-utils-_wf5weve.js";import{a as c,s as l,t as u}from"./alps-button-Q_NVZVeG.js";import"./alps-input-DKR0gElb.js";import"./alps-textarea-Dgw0NS6H.js";import{it as d}from"./index-bA1F14b6.js";import{d as f,f as p}from"./settings-store-BVIVCK6a.js";var m=class extends a{constructor(...e){super(...e),this.loading=!0,this.loadFailed=!1,this.generating=!1,this.importing=!1,this.importError=``,this.keyring=null,this.pubKeyInput=``,this.privKeyInput=``,this.viewState=`default`,this.showPassphrasePrompt=!1,this.passphrasePromptMode=`lock`,this.showPurgeConfirm=!1,this.resolvePassphrase=null,this.passphrasePromptId=0,this.resolveError=null}static{this.styles=e`
         :host {
             display: block;
         }
@@ -34,7 +34,7 @@ import{d as e,f as t,g as n,l as r,o as i,x as a,y as o}from"./lit-l8X9rfR5.js";
             font-family: monospace;
             background: var(--bg-secondary);
             padding: 16px;
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             word-break: break-all;
             white-space: pre-wrap;
             font-size: 12px;
@@ -126,4 +126,4 @@ import{d as e,f as t,g as n,l as r,o as i,x as a,y as o}from"./lit-l8X9rfR5.js";
                     @cancel=${()=>this.showPurgeConfirm=!1}
                 ></ui-confirm>
             `:``}
-        `}};u([t({context:c,subscribe:!0})],m.prototype,`i18nStore`,void 0),u([r()],m.prototype,`loading`,void 0),u([r()],m.prototype,`loadFailed`,void 0),u([r()],m.prototype,`generating`,void 0),u([r()],m.prototype,`importing`,void 0),u([r()],m.prototype,`importError`,void 0),u([r()],m.prototype,`keyring`,void 0),u([r()],m.prototype,`pubKeyInput`,void 0),u([r()],m.prototype,`privKeyInput`,void 0),u([r()],m.prototype,`viewState`,void 0),u([r()],m.prototype,`showPassphrasePrompt`,void 0),u([r()],m.prototype,`passphrasePromptMode`,void 0),u([r()],m.prototype,`showPurgeConfirm`,void 0),u([r()],m.prototype,`passphrasePromptId`,void 0),m=u([e(`alps-gpg-settings`)],m);export{m as AlpsGpgSettings};
+        `}};u([r({context:c,subscribe:!0})],m.prototype,`i18nStore`,void 0),u([n()],m.prototype,`loading`,void 0),u([n()],m.prototype,`loadFailed`,void 0),u([n()],m.prototype,`generating`,void 0),u([n()],m.prototype,`importing`,void 0),u([n()],m.prototype,`importError`,void 0),u([n()],m.prototype,`keyring`,void 0),u([n()],m.prototype,`pubKeyInput`,void 0),u([n()],m.prototype,`privKeyInput`,void 0),u([n()],m.prototype,`viewState`,void 0),u([n()],m.prototype,`showPassphrasePrompt`,void 0),u([n()],m.prototype,`passphrasePromptMode`,void 0),u([n()],m.prototype,`showPurgeConfirm`,void 0),u([n()],m.prototype,`passphrasePromptId`,void 0),m=u([t(`alps-gpg-settings`)],m);export{m as AlpsGpgSettings};

@@ -71,18 +71,18 @@ export class AlpsThreadCard extends LitElement {
 
     .thread-card {
       border: 1px solid var(--border-color);
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
       background: var(--bg-primary, #fff);
       overflow: hidden;
       transition: box-shadow 0.2s ease;
     }
 
     .thread-card:hover {
-      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      box-shadow: var(--lift-shadow, 0 2px 8px rgba(0,0,0,0.05));
     }
 
     .thread-card.expanded {
-      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      box-shadow: var(--lift-shadow-high, 0 4px 12px rgba(0,0,0,0.08));
     }
 
     .thread-card-header {
@@ -177,7 +177,7 @@ export class AlpsThreadCard extends LitElement {
     .thread-card-badge {
       font-size: 10px;
       padding: 2px 6px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       background: var(--bg-secondary, #e5e7eb);
       color: var(--text-color, #374151);
       font-weight: 500;
@@ -295,7 +295,7 @@ export class AlpsThreadCard extends LitElement {
       color: var(--text-muted);
       font-style: italic;
       border: 1px dashed var(--border-color);
-      border-radius: 8px;
+      border-radius: var(--radius-lg, 8px);
     }
 
     .reader-load-error {
@@ -343,6 +343,7 @@ export class AlpsThreadCard extends LitElement {
       padding: 8px 16px;
       border: none;
       background: transparent;
+      font-family: inherit;
       font-size: 14px;
       text-align: start;
       cursor: pointer;

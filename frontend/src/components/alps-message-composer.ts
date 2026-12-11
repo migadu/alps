@@ -1373,9 +1373,9 @@ export class AlpsMessageComposer extends LitElement {
 
     .bubble-menu-wrapper {
       background: var(--bg-primary, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: 6px;
-      box-shadow: rgba(95, 95, 95, 0.15) 0 4px 12px 0px;
+      border: var(--raised-border-width, 1px) solid var(--raised-border-color, var(--border-color, #e5e7eb));
+      border-radius: var(--raised-radius, 6px);
+      box-shadow: var(--raised-shadow, rgba(95, 95, 95, 0.15) 0 4px 12px 0px);
       padding: 8px 12px;
       display: flex;
       flex-direction: column;
@@ -1446,7 +1446,7 @@ export class AlpsMessageComposer extends LitElement {
       box-sizing: border-box;
       padding: 6px 8px;
       border: 1px solid var(--border-color);
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       font-family: inherit;
       font-size: 13px;
     }

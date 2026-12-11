@@ -27,7 +27,10 @@ import { isSettingsHash } from '../utils/routes';
  * the page. On a phone the item takes the list's place, list and focus
  * together, and the back arrow takes the focus as the item opens.
  *
- * The buttons are the page's own, the pen among them.
+ * The buttons are the page's own, the pen among them. Its ground is
+ * --detail-bg, the page's: a page where the item is the main content leaves
+ * it, and one where the item is a pane beside its calendar or list gives it
+ * the theme's --pane-bg.
  */
 @customElement('alps-detail-panel')
 export class AlpsDetailPanel extends LitElement {
@@ -49,13 +52,13 @@ export class AlpsDetailPanel extends LitElement {
       flex-direction: column;
       height: 100%;
       min-height: 0;
-      background: var(--bg-primary, #ffffff);
+      background: var(--detail-bg, var(--bg-primary, #ffffff));
     }
 
     alps-toolbar {
       padding: 0 16px;
       gap: 12px;
-      background: var(--bg-primary, #fff);
+      background: var(--detail-bg, var(--bg-primary, #fff));
       border-block-end: 1px solid var(--border-color, #e5e7eb);
       z-index: 10;
     }
@@ -85,7 +88,7 @@ export class AlpsDetailPanel extends LitElement {
       gap: 8px;
       padding: 12px 16px;
       border-block-start: 1px solid var(--border-color, #e5e7eb);
-      background: var(--bg-primary, #fff);
+      background: var(--detail-bg, var(--bg-primary, #fff));
     }
 
     .footer[hidden] {

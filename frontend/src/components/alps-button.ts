@@ -102,6 +102,7 @@ export class AlpsButton extends LitElement {
       font-size: var(--btn-font-size, 14px);
       font-weight: 500;
       border-radius: var(--btn-radius, 4px);
+      corner-shape: var(--btn-corner-shape, round);
       padding: var(--btn-padding, 8px 16px);
       cursor: pointer;
       transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
@@ -135,14 +136,15 @@ export class AlpsButton extends LitElement {
     }
 
     button:active:not(:disabled) {
-      transform: scale(0.98);
+      transform: var(--btn-pressed, scale(0.98));
     }
 
     /* Variant: Normal (Default) */
     :host([variant="normal"]) button {
       background-color: transparent;
       color: var(--text-primary, #111827);
-      border: 1px solid var(--border-color, #e5e7eb);
+      border: var(--btn-border-width, 1px) solid var(--btn-border-color, var(--border-color, #e5e7eb));
+      box-shadow: var(--btn-shadow, none);
     }
     
     @media (hover: hover) {
@@ -155,7 +157,8 @@ export class AlpsButton extends LitElement {
     :host([variant="primary"]) button {
       background-color: var(--accent-fill, #3b82f6);
       color: #ffffff;
-      border: 1px solid var(--accent-fill-border, transparent);
+      border: var(--btn-border-width, 1px) solid var(--accent-fill-border, transparent);
+      box-shadow: var(--btn-shadow, none);
     }
     
     @media (hover: hover) {
@@ -168,7 +171,8 @@ export class AlpsButton extends LitElement {
     :host([variant="danger"]) button {
       background-color: transparent;
       color: var(--error, #ef4444);
-      border: 1px solid var(--border-color, #e5e7eb);
+      border: var(--btn-border-width, 1px) solid var(--btn-border-color, var(--border-color, #e5e7eb));
+      box-shadow: var(--btn-shadow, none);
     }
     
     @media (hover: hover) {
@@ -181,7 +185,7 @@ export class AlpsButton extends LitElement {
     :host([variant="text"]) button {
       background-color: transparent;
       color: var(--text-muted, #6b7280);
-      border: 1px solid transparent;
+      border: var(--btn-border-width, 1px) solid transparent;
     }
     
     @media (hover: hover) {
@@ -189,6 +193,13 @@ export class AlpsButton extends LitElement {
         color: var(--text-primary, #111827);
         background-color: var(--hover-color, rgba(0, 0, 0, 0.05));
       }
+    }
+
+    /* A theme whose buttons cast a shadow presses them into it, and lays a
+       disabled one flat. After the variants, which cast the shadow. */
+    :host button:active:not(:disabled),
+    :host button:disabled {
+      box-shadow: none;
     }
 
     /* Icons and Spinners */

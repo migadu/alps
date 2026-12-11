@@ -13,6 +13,7 @@ import './alps-button';
 import './ui-prompt';
 import './ui-modal';
 import './alps-loader';
+import { checkboxStyles } from '../utils/checkbox-styles';
 
 interface CredentialDisplay {
     ID: string;
@@ -62,7 +63,7 @@ export class AlpsWebauthnSettings extends LitElement {
     /** The new-codes prompt's field errors, assigned as removeErrors is. */
     @state() private codesErrors: Record<string, string> = {};
 
-    static styles = css`
+    static styles = [checkboxStyles, css`
         :host { display: block; }
         .setting-row {
             display: flex;
@@ -70,7 +71,7 @@ export class AlpsWebauthnSettings extends LitElement {
             align-items: center;
             padding: 8px 16px;
             background: var(--bg-secondary);
-            border-radius: 8px;
+            border-radius: var(--radius-lg, 8px);
             margin-bottom: 8px;
         }
         .icon-container {
@@ -123,7 +124,7 @@ export class AlpsWebauthnSettings extends LitElement {
             padding: 16px 0;
             text-align: start;
         }
-    `;
+    `];
 
     connectedCallback() {
         super.connectedCallback();

@@ -2,13 +2,15 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { focusOnLabelClick } from '../utils/label-focus';
 import { motionStyles } from '../utils/motion';
+import { fieldStyles } from '../utils/field-styles';
 
 /**
  * A field for text of more than one line: a signature, notes, a description,
  * a key block.
  *
- * It looks and behaves as alps-input does: the same border, focus ring and
- * error line, `input` on every key and `change` when the value is committed.
+ * It looks and behaves as alps-input does: its field is drawn from the same
+ * sheet, fieldStyles, and it sends `input` on every key and `change` when the
+ * value is committed.
  */
 @customElement('alps-textarea')
 export class AlpsTextarea extends LitElement {
@@ -37,29 +39,21 @@ export class AlpsTextarea extends LitElement {
   @property({ type: Boolean, reflect: true }) code = false;
   @property({ type: String, attribute: 'error-message' }) errorMessage?: string;
 
-  static styles = [motionStyles, css`
+  static styles = [motionStyles, fieldStyles, css`
     :host {
       display: block;
       inline-size: 100%;
     }
 
+    /* The field's edge, ground, type and states are fieldStyles'. */
     textarea {
       display: block;
-      box-sizing: border-box;
       inline-size: 100%;
       min-block-size: var(--textarea-min-height, 80px);
       margin: 0;
       padding: 8px 12px;
-      background: var(--alps-input-bg, var(--bg-primary, #ffffff));
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: var(--input-radius, 6px);
-      color: var(--text-primary, #111827);
-      font-family: var(--font-base, 'Inter', sans-serif);
-      font-size: var(--input-font-size, 14px);
       line-height: 1.5;
       resize: vertical;
-      outline: none;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
     :host([code]) textarea {
@@ -69,34 +63,6 @@ export class AlpsTextarea extends LitElement {
       overflow-wrap: normal;
     }
 
-    textarea::placeholder {
-      color: var(--text-muted, #9ca3af);
-    }
-
-    /* The transparent outline paints nothing here; forced colors, which drop
-       the border colour and the shadow, give it a system colour. */
-    textarea:focus {
-      border-color: var(--accent-color, #005A9E);
-      box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
-      outline: 2px solid transparent;
-    }
-
-    textarea[aria-invalid='true'] {
-      border-color: var(--error, #ef4444);
-    }
-
-    textarea:disabled {
-      background: var(--bg-tertiary, #f3f4f6);
-      cursor: not-allowed;
-      opacity: 0.7;
-    }
-
-    .field-error {
-      color: var(--error-text, var(--text-primary));
-      font-size: 13px;
-      margin-block: 4px 0;
-      overflow-wrap: anywhere;
-    }
   `];
 
   /** The inner textarea's own `input` is composed, and reaches whoever
@@ -153,6 +119,7 @@ export class AlpsTextarea extends LitElement {
   render() {
     return html`
       <textarea
+        class="field"
         dir=${this.inputDir}
         .value=${this.value}
         placeholder=${this.placeholder || nothing}

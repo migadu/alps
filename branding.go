@@ -35,7 +35,7 @@ var BuiltinLogos = []string{"alps", "migadu"}
 // Themes lists the colour themes the frontend has (THEME_BUNDLES in
 // frontend/src/store/themes.ts), so that a typo in default_theme stops alps
 // at start-up rather than quietly showing the Alps theme.
-var Themes = []string{"alps", "migadu", "nord", "ocean"}
+var Themes = []string{"alps", "migadu", "nord", "ocean", "pixel"}
 
 // IconFiles make a favicon package: the icons browsers, home screens and the
 // web manifest ask for, at the paths index.html and site.webmanifest give

@@ -58,15 +58,15 @@ export class AlpsHeader extends LitElement {
       width: 100%;
       height: 57px;
       box-sizing: border-box;
-      background: var(--bg-primary, #ffffff);
-      border-bottom: 1px solid var(--border-color, #e5e7eb);
+      background: var(--chrome-bg, var(--bg-primary, #ffffff));
+      border-bottom: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
       flex-shrink: 0;
       z-index: 20000;
       transition: box-shadow 0.2s ease;
     }
 
     :host([scrolled][ismobile]) {
-      box-shadow: rgba(95, 95, 95, 0.1) 0 4px 4px -2px;
+      box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 4px var(--edge-shadow-blur, 4px) -2px;
     }
 
     .header-container {

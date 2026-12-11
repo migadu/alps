@@ -1,5 +1,6 @@
 import { createContext } from '@lit/context';
 import { THEME_BUNDLES, themeFamily } from './themes';
+import { setIconSet } from '../utils/ui';
 import { Logger } from '../utils/logger';
 import { identitiesFrom, type Identity } from '../utils/identities';
 
@@ -1135,6 +1136,7 @@ export class SettingsStore extends EventTarget {
       for (const [key, value] of Object.entries(values)) {
         root.setProperty(`--${key}`, value);
       }
+      setIconSet(theme.icons ?? 'default');
     }
   }
 

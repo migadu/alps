@@ -12,6 +12,7 @@ import './alps-setting-group';
 import './alps-select';
 import './ui-confirm';
 import './alps-loader';
+import { checkboxStyles } from '../utils/checkbox-styles';
 
 type Service = 'caldav' | 'carddav';
 
@@ -71,7 +72,7 @@ export class DavConnectionSettings extends LitElement implements UnsavedChanges 
   /** Set while the box is unticked only because a new server was typed. */
   private mailCredentialsCleared = false;
 
-  static styles = css`
+  static styles = [checkboxStyles, css`
     :host { display: block; }
     .hint { color: var(--text-muted); font-size: 13px; line-height: 1.4; }
     .checkbox-label {
@@ -86,7 +87,7 @@ export class DavConnectionSettings extends LitElement implements UnsavedChanges 
     /* Spaced as the paragraph that said Loading was. */
     alps-loader { margin-block: 1em; }
     bdi { overflow-wrap: anywhere; }
-  `;
+  `];
 
   connectedCallback() {
     super.connectedCallback();

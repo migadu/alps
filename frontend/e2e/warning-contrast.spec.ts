@@ -7,6 +7,7 @@ test('warning text stays readable on the surfaces of every applied theme', async
   for (const [family, light, dark] of [
     ['alps', '#ffffff', '#1f2937'], ['nord', '#eceff4', '#2e3440'],
     ['ocean', '#f8fafc', '#0f172a'], ['migadu', '#f5f9ff', '#0c1a3b'],
+    ['pixel', '#f4f4f4', '#1a1c2c'],
   ]) {
     for (const mode of ['light', 'dark']) {
       expect((await page.request.put('/settings', { data: { ui: { themeMode: mode, colorFamily: family } } })).ok()).toBe(true);

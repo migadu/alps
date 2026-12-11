@@ -160,6 +160,15 @@ them changed, under the MIT License. They are in
 Phosphor's license beside them in
 [`LICENSE-Phosphor.txt`](frontend/public/assets/icons/LICENSE-Phosphor.txt).
 
+The Pixel theme's icons are mostly [Pixelarticons](https://pixelarticons.com), some composed
+of them, under the MIT License. They are in
+[`frontend/public/assets/icons/sprite-pixel.svg`](frontend/public/assets/icons/sprite-pixel.svg),
+with Pixelarticons' license beside them in
+[`LICENSE-Pixelarticons.txt`](frontend/public/assets/icons/LICENSE-Pixelarticons.txt). Its
+typeface is [Departure Mono](https://departuremono.com) by Helena Zhang, under the SIL Open
+Font License, in [`frontend/src/fonts`](frontend/src/fonts) with
+[`OFL-DepartureMono.txt`](frontend/src/fonts/OFL-DepartureMono.txt).
+
 ## Contributing
 
 Send patches and/or GitHub Pull Requests, report bugs on the issue tracker.

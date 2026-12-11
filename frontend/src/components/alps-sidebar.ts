@@ -210,7 +210,7 @@ export class AlpsSidebar extends LitElement {
     }
 
     .sidebar {
-      background-color: var(--bg-secondary, #f3f4f6);
+      background-color: var(--chrome-bg, var(--bg-secondary, #f3f4f6));
       display: flex;
       flex-direction: column;
       height: 100%;
@@ -218,8 +218,8 @@ export class AlpsSidebar extends LitElement {
       position: relative;
       z-index: 10;
       box-sizing: border-box;
-      border-inline-end: 1px solid var(--border-color, #e5e7eb);
-      box-shadow: rgba(95, 95, 95, 0) var(--sidebar-edge-offset) 0 4px -2px;
+      border-inline-end: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
+      box-shadow: rgba(95, 95, 95, 0) var(--sidebar-edge-offset) 0 var(--edge-shadow-blur, 4px) -2px;
       transition: width 0.2s, box-shadow 0.2s, z-index 0s 0.2s;
     }
 
@@ -238,12 +238,12 @@ export class AlpsSidebar extends LitElement {
       top: 0;
       inset-inline-start: 0;
       bottom: 0;
-      box-shadow: rgba(95, 95, 95, 0) var(--sidebar-edge-offset) 0 4px -2px;
+      box-shadow: rgba(95, 95, 95, 0) var(--sidebar-edge-offset) 0 var(--edge-shadow-blur, 4px) -2px;
     }
 
     :host([collapsed][peeking]) .sidebar {
       width: var(--sidebar-width-expanded, 250px);
-      box-shadow: rgba(95, 95, 95, 0.1) var(--sidebar-edge-offset) 0 4px -2px;
+      box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) var(--sidebar-edge-offset) 0 var(--edge-shadow-blur, 4px) -2px;
       z-index: 30;
       transition: width 0.2s, box-shadow 0.2s, z-index 0s 0s;
       position: absolute;
@@ -281,7 +281,7 @@ export class AlpsSidebar extends LitElement {
       pointer-events: auto;
       transform: translateX(var(--sidebar-closed-offset));
       transition: transform 0.25s cubic-bezier(0, 0, 0.2, 1);
-      box-shadow: rgba(95, 95, 95, 0.1) var(--sidebar-edge-offset) 0 4px -2px;
+      box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) var(--sidebar-edge-offset) 0 var(--edge-shadow-blur, 4px) -2px;
     }
 
     :host(.mobile-sidebar.open) .sidebar {
@@ -342,7 +342,7 @@ export class AlpsSidebar extends LitElement {
       align-items: center;
       justify-content: flex-start;
       gap: 8px;
-      background: var(--bg-secondary, #f9fafb);
+      background: var(--chrome-bg, var(--bg-secondary, #f9fafb));
     }
     .footer-actions {
       display: flex;

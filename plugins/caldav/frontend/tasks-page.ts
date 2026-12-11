@@ -138,8 +138,8 @@ export class TasksPage extends LitElement {
             .app-container.collapsed .main-content {
                 position: relative;
                 z-index: 25;
-                border-inline-start: 1px solid var(--border-color, #e5e7eb);
-                box-shadow: rgba(95, 95, 95, 0.1) calc(-4px * var(--ui-inline-direction, 1)) 0 4px -2px;
+                border-inline-start: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
+                box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) calc(-4px * var(--ui-inline-direction, 1)) 0 var(--edge-shadow-blur, 4px) -2px;
             }
             .layout {
                 display: flex;
@@ -173,7 +173,7 @@ export class TasksPage extends LitElement {
                 padding: 0 8px;
                 box-sizing: border-box;
                 border: none;
-                border-radius: 6px;
+                border-radius: var(--radius-md, 6px);
                 background: transparent;
                 color: var(--text-primary, #111827);
                 font-family: inherit;
@@ -182,11 +182,13 @@ export class TasksPage extends LitElement {
                 cursor: pointer;
                 user-select: none;
             }
+            /* Marked as a folder in the mail sidebar is, on any ground. */
             .nav-item:hover {
-                background: var(--bg-tertiary, #f3f4f6);
+                background: var(--hover-color, rgba(0, 0, 0, 0.05));
             }
             .nav-item.active {
-                background: var(--bg-tertiary, #f3f4f6);
+                background: var(--bg-selected, #eff6ff);
+                color: var(--accent-hover, #1d4ed8);
                 font-weight: 600;
             }
             .nav-item svg {
@@ -216,11 +218,11 @@ export class TasksPage extends LitElement {
             .task-list-row {
                 display: flex;
                 align-items: center;
-                border-radius: 6px;
+                border-radius: var(--radius-md, 6px);
                 margin-block-end: 2px;
             }
             .task-list-row:has(.active) {
-                background: var(--bg-tertiary, #f3f4f6);
+                background: var(--bg-selected, #eff6ff);
             }
             .task-list-row .task-list {
                 flex: 1;
@@ -275,7 +277,9 @@ export class TasksPage extends LitElement {
             task-panel {
                 flex: 0 0 var(--task-panel-width, 340px);
                 min-width: 0;
-                border-inline-start: 1px solid var(--border-color, #e5e7eb);
+                border-inline-start: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
+                /* A pane beside the list, in the tone a theme gives one. */
+                --detail-bg: var(--pane-bg, var(--bg-primary, #ffffff));
             }
             /* On a phone the open task takes the list's place, as a contact does. */
             .layout.mobile task-panel {

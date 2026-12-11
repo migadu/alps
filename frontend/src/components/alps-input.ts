@@ -5,6 +5,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { renderIcon } from '../utils/ui';
 import { focusOnLabelClick } from '../utils/label-focus';
 import { motionStyles } from '../utils/motion';
+import { fieldStyles } from '../utils/field-styles';
 import { isComposingKey } from '../utils/active-element';
 
 /** Values written left to right whatever the interface language: addresses,
@@ -64,7 +65,7 @@ export class AlpsInput extends LitElement {
 
   @state() private showPassword = false;
 
-  static styles = [motionStyles, css`
+  static styles = [motionStyles, fieldStyles, css`
     :host {
       display: block;
       width: 100%;
@@ -80,21 +81,13 @@ export class AlpsInput extends LitElement {
       --input-trailing-space: 12px;
     }
 
+    /* The field's edge, ground, type and states are fieldStyles'. */
     input {
       width: 100%;
       height: 36px;
       padding-block: 0;
       padding-left: var(--input-leading-space);
       padding-right: var(--input-trailing-space);
-      background: var(--alps-input-bg, var(--bg-primary, #ffffff));
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: var(--input-radius, 6px);
-      color: var(--text-primary, #111827);
-      font-family: var(--font-base, 'Inter', sans-serif);
-      font-size: var(--input-font-size, 14px);
-      transition: all 0.2s ease;
-      box-sizing: border-box;
-      outline: none;
     }
 
     /* Room for the icon and the action button, on the sides the INTERFACE
@@ -104,17 +97,6 @@ export class AlpsInput extends LitElement {
     :host(:dir(rtl)) input {
       padding-left: var(--input-trailing-space);
       padding-right: var(--input-leading-space);
-    }
-
-    input[aria-invalid='true'] {
-      border-color: var(--error, #ef4444);
-    }
-
-    /* As alps-select shows a field that cannot be changed. */
-    input:disabled {
-      background: var(--bg-tertiary, #f3f4f6);
-      cursor: not-allowed;
-      opacity: 0.7;
     }
 
     :host([plain]) .input-wrapper {
@@ -134,13 +116,6 @@ export class AlpsInput extends LitElement {
       outline: none;
     }
 
-    .field-error {
-      color: var(--error-text, var(--text-primary));
-      font-size: 13px;
-      margin-block: 4px 0;
-      overflow-wrap: anywhere;
-    }
-
     .has-left-icon { --input-leading-space: 36px; }
     .has-right-icon { --input-trailing-space: 36px; }
 
@@ -148,18 +123,6 @@ export class AlpsInput extends LitElement {
        on the interface's side. */
     :host(:dir(rtl)) input[dir='ltr']:placeholder-shown {
       text-align: right;
-    }
-
-    /* The transparent outline paints nothing here; forced colors, which drop
-       the border colour and the shadow, give it a system colour. */
-    input:focus {
-      border-color: var(--accent-color, #005A9E);
-      box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
-      outline: 2px solid transparent;
-    }
-
-    input::placeholder {
-      color: var(--text-muted, #9ca3af);
     }
 
     .icon-left {
@@ -193,7 +156,7 @@ export class AlpsInput extends LitElement {
       background: transparent;
       border: none;
       padding: 0;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       transition: color 0.2s ease, background 0.2s ease;
       outline: none;
     }
@@ -322,7 +285,8 @@ export class AlpsInput extends LitElement {
           </span>
         ` : ''}
 
-        <input 
+        <input
+          class="field"
           id=${this.inputId || ''}
           type=${currentType} 
           dir=${inputDir}

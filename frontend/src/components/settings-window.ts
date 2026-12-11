@@ -22,6 +22,7 @@ import { loadComponent, registry } from '../plugin-registry';
 import './alps-page-load-error';
 import './alps-loader';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { checkboxStyles } from '../utils/checkbox-styles';
 
 /**
  * The window's z-index: under every composer, whose own start at 1000
@@ -86,7 +87,7 @@ export class SettingsWindow extends LitElement {
   @state() private settingsState!: SettingsState;
   @state() private isMobile = window.innerWidth <= MOBILE_MAX_WIDTH;
 
-  static styles = css`
+  static styles = [checkboxStyles, css`
     :host {
       position: fixed;
       inset: 0;
@@ -113,9 +114,9 @@ export class SettingsWindow extends LitElement {
       height: min(860px, calc(100vh - 48px));
       height: min(860px, calc(100dvh - 48px));
       background: var(--bg-primary);
-      border-radius: 8px;
-      box-shadow: rgba(95, 95, 95, 0.15) 0 4px 12px 0px;
-      border: 1px solid var(--border-color);
+      border-radius: var(--raised-radius, 8px);
+      box-shadow: var(--raised-shadow, rgba(95, 95, 95, 0.15) 0 4px 12px 0px);
+      border: var(--raised-border-width, 1px) solid var(--raised-border-color, var(--border-color, #e5e7eb));
       overflow: hidden;
     }
 
@@ -126,8 +127,8 @@ export class SettingsWindow extends LitElement {
       align-items: center;
       padding-block: 6px;
       padding-inline: 10px 6px;
-      background: var(--bg-secondary);
-      border-bottom: 1px solid var(--border-color);
+      background: var(--chrome-bg, var(--bg-secondary));
+      border-bottom: var(--pane-border-width, 1px) solid var(--border-color);
       color: var(--text-color);
     }
 
@@ -154,7 +155,8 @@ export class SettingsWindow extends LitElement {
       overflow-y: auto;
       overflow-x: hidden;
       padding: 8px 0;
-      border-inline-end: 1px solid var(--border-color);
+      background: var(--chrome-bg, transparent);
+      border-inline-end: var(--pane-border-width, 1px) solid var(--border-color);
     }
 
     .main-view {
@@ -234,7 +236,7 @@ export class SettingsWindow extends LitElement {
       height: 16px;
       cursor: pointer;
     }
-  `;
+  `];
 
   /** Where focus was when the window opened, to give back when it closes. */
   private previouslyFocused: Element | null = null;
@@ -731,7 +733,8 @@ export class SettingsWindow extends LitElement {
             {value: "alps", label: "Alps"},
             {value: "migadu", label: "Migadu"},
             {value: "nord", label: "Nord"},
-            {value: "ocean", label: "Ocean"}
+            {value: "ocean", label: "Ocean"},
+            {value: "pixel", label: "Pixel"}
           ]}>
           </alps-select>
         </alps-setting-group>

@@ -8,6 +8,7 @@ import './alps-button';
 import { motionStyles } from '../utils/motion';
 import { CALENDAR_VIEW_SHORTCUTS } from '../utils/keyboard-shortcuts';
 import './ui-modal';
+import { checkboxStyles } from '../utils/checkbox-styles';
 
 @customElement('keyboard-shortcuts-dialog')
 export class KeyboardShortcutsDialog extends LitElement {
@@ -30,7 +31,7 @@ export class KeyboardShortcutsDialog extends LitElement {
   private changed = () => this.requestUpdate();
   private close = () => this.renderRoot.querySelector<UIModal>('ui-modal')?.close();
 
-  static styles = [motionStyles, css`
+  static styles = [motionStyles, checkboxStyles, css`
     ui-modal::part(card) {
       box-sizing: border-box;
       max-inline-size: calc(100vw - 32px);
@@ -43,7 +44,7 @@ export class KeyboardShortcutsDialog extends LitElement {
     dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 20px; margin: 0; }
     dt { text-align: end; }
     dd { margin: 0; overflow-wrap: anywhere; }
-    kbd { font: inherit; font-size: 12px; border: 1px solid var(--border-color); border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+    kbd { font: inherit; font-size: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm, 4px); padding: 2px 6px; white-space: nowrap; }
     label { display: flex; align-items: center; gap: 8px; min-block-size: 32px; color: var(--text-primary); cursor: pointer; }
     input { accent-color: var(--accent-color); }
     .hint { color: var(--text-muted); font-size: 12px; margin-block: 4px 16px; }

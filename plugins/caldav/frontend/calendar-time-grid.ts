@@ -120,7 +120,7 @@ export class CalendarTimeGrid extends LitElement {
         }
 
         .header-wrapper.scrolled {
-            box-shadow: rgba(95, 95, 95, 0.1) 0 4px 4px -2px;
+            box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 4px var(--edge-shadow-blur, 4px) -2px;
         }
 
         .time-grid-header {
@@ -172,7 +172,7 @@ export class CalendarTimeGrid extends LitElement {
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 50%;
+            border-radius: var(--round-radius, 50%);
             color: var(--text-primary, #111827);
         }
         .time-grid-day-number.today {
@@ -337,11 +337,11 @@ export class CalendarTimeGrid extends LitElement {
             background-color: var(--event-color, rgba(37, 99, 235, 0.9));
             border-color: var(--event-color, currentColor);
             color: var(--event-text, #ffffff);
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             padding: 4px 6px;
             font-size: 11px;
             overflow: hidden;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            box-shadow: var(--lift-shadow, 0 1px 3px rgba(0,0,0,0.1));
             cursor: pointer;
             box-sizing: border-box;
         }
@@ -372,12 +372,12 @@ export class CalendarTimeGrid extends LitElement {
             color: var(--event-text, #ffffff);
             font-size: 11px;
             padding: 2px 6px;
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
             cursor: pointer;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            box-shadow: var(--lift-shadow, 0 1px 2px rgba(0,0,0,0.1));
             opacity: 0.9;
         }
         /* An invitation the user declined stays in view, so it can be taken
@@ -429,7 +429,7 @@ export class CalendarTimeGrid extends LitElement {
             top: -5px;
             width: 8px;
             height: 8px;
-            border-radius: 50%;
+            border-radius: var(--round-radius, 50%);
             background-color: var(--error, #ef4444);
         }
     `, pushHighlightStyles];

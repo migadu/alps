@@ -19,7 +19,7 @@ export class AlpsColorDot extends LitElement {
       flex: none;
       inline-size: var(--color-dot-size, 10px);
       block-size: var(--color-dot-size, 10px);
-      border-radius: 50%;
+      border-radius: var(--round-radius, 50%);
       background: var(--color-dot-color, transparent);
       forced-color-adjust: none;
     }

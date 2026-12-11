@@ -148,11 +148,11 @@ export class ContactsPage extends LitElement {
     .contact-list-pane {
       width: var(--list-width);
       flex-shrink: 0;
-      background: var(--bg-primary, #ffffff);
+      background: var(--pane-bg, var(--bg-primary, #ffffff));
       display: flex;
       flex-direction: column;
       position: relative;
-      border-inline-end: 1px solid var(--border-color, #e5e7eb);
+      border-inline-end: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
     }
     .app-container.mobile-view .contact-list-pane {
       width: 100%;
@@ -185,9 +185,9 @@ export class ContactsPage extends LitElement {
       inset-inline-start: 0;
     }
     .app-container.collapsed .contact-list-pane {
-      box-shadow: rgba(95, 95, 95, 0.1) calc(-4px * var(--ui-inline-direction, 1)) 0 4px -2px;
+      box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) calc(-4px * var(--ui-inline-direction, 1)) 0 var(--edge-shadow-blur, 4px) -2px;
       z-index: 25;
-      border-inline-start: 1px solid var(--border-color, #e5e7eb);
+      border-inline-start: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
     }
     .contact-reader-pane {
       background: var(--bg-primary, #ffffff);
@@ -243,7 +243,7 @@ export class ContactsPage extends LitElement {
       min-height: 80px;
       padding: 8px 12px;
       border: 1px solid var(--border-color, #d1d5db);
-      border-radius: 6px;
+      border-radius: var(--radius-md, 6px);
       font-family: inherit;
       font-size: 14px;
       resize: vertical;

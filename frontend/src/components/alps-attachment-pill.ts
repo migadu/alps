@@ -45,7 +45,7 @@ export class AttachmentPill extends LitElement {
       padding: 4px;
       padding-inline-end: 8px;
       border: 1px solid var(--border-color);
-      border-radius: 6px;
+      border-radius: var(--radius-md, 6px);
       background: var(--bg-primary);
       color: var(--text-color);
       text-decoration: none;
@@ -78,7 +78,7 @@ export class AttachmentPill extends LitElement {
 
     :host([compact]) .attachment-chip {
       padding: 2px 4px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       gap: 6px;
     }
 
@@ -136,7 +136,7 @@ export class AttachmentPill extends LitElement {
       align-items: center;
       justify-content: center;
       padding: 3px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       margin-inline-end: -4px;
     }
 
@@ -155,7 +155,7 @@ export class AttachmentPill extends LitElement {
       flex-shrink: 0;
       width: 22px;
       height: 22px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       overflow: hidden;
       display: flex;
       align-items: center;
@@ -173,7 +173,7 @@ export class AttachmentPill extends LitElement {
     .attachment-icon.typed {
       width: 22px;
       height: 22px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -197,7 +197,7 @@ export class AttachmentPill extends LitElement {
       align-items: center;
       justify-content: center;
       padding: 3px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm, 4px);
       position: relative;
       z-index: 1;
     }

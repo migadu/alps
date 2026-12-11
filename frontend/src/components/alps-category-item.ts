@@ -53,7 +53,7 @@ export class AlpsCategoryItem extends LitElement {
       padding: 8px 16px;
       margin: 2px 12px;
       cursor: pointer;
-      border-radius: 6px;
+      border-radius: var(--radius-md, 6px);
       color: var(--text-secondary);
       font-weight: 500;
       transition: background 0.15s;

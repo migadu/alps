@@ -1,4 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { AsyncDirective } from 'lit/async-directive.js';
+import { directive } from 'lit/directive.js';
 import type { I18nStore } from '../store/i18n-store';
 import { ALL_MAILBOXES, FOLDER_SPAM, mailboxDelimiter, specialMailboxRole, type MailboxRole } from './folders';
 
@@ -16,10 +18,70 @@ const DIRECTIONAL_ICONS = new Set([
   'sidebar',
 ]);
 
+/**
+ * The sprites a theme can draw its icons from. Each has a symbol for every
+ * icon, by the same id: frontend/test/icon-sets.test.ts holds them to that.
+ */
+const SPRITES = {
+  default: '/assets/icons/sprite.svg?v=15',
+  pixel: '/assets/icons/sprite-pixel.svg?v=1',
+} as const;
+
+export type IconSet = keyof typeof SPRITES;
+
+let iconSet: IconSet = 'default';
+const iconSetChanged = new Set<() => void>();
+
+/**
+ * Draws icons from this set: those drawn from now on, and those already on
+ * the page, which change in place.
+ */
+export function setIconSet(set: IconSet): void {
+  if (set === iconSet) return;
+  iconSet = set;
+  for (const redraw of iconSetChanged) redraw();
+}
+
+/**
+ * The sprite address of an icon in the current set. An icon already drawn
+ * follows a change of set while it is on the page, and catches up with one
+ * made while it was off it, without its component drawing it again.
+ */
+class SpriteAddress extends AsyncDirective {
+  private name = '';
+  private drawn?: IconSet;
+
+  private readonly redraw = () => {
+    if (this.drawn !== iconSet) this.setValue(this.address());
+  };
+
+  private address(): string {
+    this.drawn = iconSet;
+    return `${SPRITES[iconSet]}#${this.name}`;
+  }
+
+  render(name: string): string {
+    this.name = name;
+    if (this.isConnected) iconSetChanged.add(this.redraw);
+    return this.address();
+  }
+
+  protected override disconnected(): void {
+    iconSetChanged.delete(this.redraw);
+  }
+
+  protected override reconnected(): void {
+    iconSetChanged.add(this.redraw);
+    this.redraw();
+  }
+}
+
+const spriteAddress = directive(SpriteAddress);
+
 export function renderIcon(name: string): TemplateResult {
   return html`
     <svg class="icon" style=${DIRECTIONAL_ICONS.has(name) ? 'scale: var(--ui-inline-direction, 1) 1' : nothing}>
-      <use href="/assets/icons/sprite.svg?v=15#${name}"></use>
+      <use href=${spriteAddress(name)}></use>
     </svg>
   `;
 }

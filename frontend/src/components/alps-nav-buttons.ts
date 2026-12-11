@@ -31,6 +31,7 @@ export class AlpsNavButtons extends LitElement {
             border: 1px solid var(--border-color, #e5e7eb);
             padding: 6px 12px;
             cursor: pointer;
+            font-family: inherit;
             font-size: 13px;
             font-weight: 500;
             color: var(--text-primary, #111827);
@@ -50,14 +51,14 @@ export class AlpsNavButtons extends LitElement {
 
         .nav-buttons button:first-child {
             border-radius: 0;
-            border-start-start-radius: 6px;
-            border-end-start-radius: 6px;
+            border-start-start-radius: var(--radius-md, 6px);
+            border-end-start-radius: var(--radius-md, 6px);
         }
         
         .nav-buttons button:last-child {
             border-radius: 0;
-            border-start-end-radius: 6px;
-            border-end-end-radius: 6px;
+            border-start-end-radius: var(--radius-md, 6px);
+            border-end-end-radius: var(--radius-md, 6px);
             border-inline-start: none;
         }
         

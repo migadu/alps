@@ -101,7 +101,7 @@ export class TasksList extends LitElement {
             gap: 12px;
             padding: 10px 8px;
             border-bottom: 1px solid var(--border-color, #e5e7eb);
-            border-radius: 6px;
+            border-radius: var(--radius-md, 6px);
             cursor: pointer;
         }
         .row:hover,
@@ -173,7 +173,7 @@ export class TasksList extends LitElement {
         }
         .chip {
             padding: 0 6px;
-            border-radius: 4px;
+            border-radius: var(--radius-sm, 4px);
             background: var(--bg-tertiary, #f3f4f6);
         }
         @media (max-width: 768px) {
