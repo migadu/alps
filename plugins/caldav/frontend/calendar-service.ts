@@ -780,6 +780,17 @@ export function localDateKey(date: Date): string {
 }
 
 /**
+ * Opens what a chip stands for, an event or a task, in the panel beside the
+ * calendar. Sent from the view, which the page listens on. The click goes no
+ * further: the day or the hour under the chip would add an event.
+ */
+export function openChip(view: HTMLElement, chip: EventData, click: Event) {
+    click.stopPropagation();
+    const [type, detail] = chip.task ? ['open-task', { task: chip.task }] : ['open-event', { event: chip }];
+    view.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+}
+
+/**
  * The open tasks that have a due date, as chips for the calendar.
  *
  * A chip sits in the all-day row of its due date whether or not the task has

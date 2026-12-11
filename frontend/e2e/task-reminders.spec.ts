@@ -15,13 +15,14 @@ test("a task reminder follows the due date and survives a reload", async ({ page
   await expect(addTask).toBeEnabled();
   await addTask.click();
 
-  const modal = page.locator("tasks-page task-modal");
-  const editor = modal.locator("calendar-reminder-editor");
+  const panel = page.locator("tasks-page task-panel");
+  const editor = panel.locator("calendar-reminder-editor");
   const add = editor.getByLabel("Add reminder", { exact: true });
-  const save = modal.getByRole("button", { name: "Save", exact: true });
-  await modal.locator("#task-title input").fill(summary);
+  const save = panel.getByRole("button", { name: "Save", exact: true });
+  const pen = panel.getByRole("button", { name: "Edit Task", exact: true });
+  await panel.locator("#task-title input").fill(summary);
   await expect(add).toBeDisabled();
-  await modal.locator("#task-due input").fill("2027-09-16");
+  await panel.locator("#task-due input").fill("2027-09-16");
   await expect(add).toBeEnabled();
   await add.selectOption("15-minute");
   const created = page.waitForResponse(res => res.request().method() === "POST" && new URL(res.url()).pathname === "/calendar/tasks");
@@ -40,13 +41,16 @@ test("a task reminder follows the due date and survives a reload", async ({ page
   const task = page.locator("tasks-list").getByText(summary, { exact: true });
   await page.reload();
   await task.click();
+  await pen.click();
   const amount = editor.getByLabel("Amount", { exact: true });
   await expect(amount).toHaveValue("15");
   await expect(editor.getByText("Other reminders are kept on this task.")).toBeVisible();
   await amount.fill("20");
   await editor.getByLabel("When", { exact: true }).selectOption("after-end");
   await save.click();
-  await expect(modal.locator("dialog")).toHaveCount(0);
+  // Back to reading, where the reminder is put in words.
+  await expect(editor).toHaveCount(0);
+  await expect(panel.locator("task-details")).toContainText("20 minutes after due");
 
   const edited = await readCalendarObject(uid);
   expect(edited).toContain("TRIGGER;RELATED=END:PT20M");
@@ -54,6 +58,7 @@ test("a task reminder follows the due date and survives a reload", async ({ page
 
   await page.reload();
   await task.click();
+  await pen.click();
   await expect(amount).toHaveValue("20");
   await expect(editor.getByLabel("When", { exact: true })).toHaveValue("after-end");
 });

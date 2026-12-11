@@ -33,7 +33,7 @@ test("a task list is renamed and deleted from Tasks", async ({ page }) => {
   await expect(page).toHaveURL(/#\/tasks\/all\?list=/);
 
   await page.locator("tasks-page alps-create-button").click();
-  const taskEditor = page.locator("tasks-page task-modal");
+  const taskEditor = page.locator("tasks-page task-panel");
   await taskEditor.locator("alps-input.title-input input").fill(taskTitle);
   await taskEditor.getByRole("button", { name: "Save", exact: true }).click();
   const taskRow = page.locator("tasks-page tasks-list .row", { hasText: taskTitle });

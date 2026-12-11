@@ -17,8 +17,7 @@ test('event times accept shorthand and validate against the selected clock befor
     await page.goto('/#/calendar/day/2026-09-14');
     await expect(page.locator('calendar-time-grid .time-label').nth(14)).toHaveText(clock === '12' ? '02:00 PM' : '14:00');
     await page.getByRole('button', { name: 'Add Event', exact: true }).click();
-    const editor = page.locator('calendar-event-modal');
-    const dialog = editor.getByRole('dialog', { name: 'New Event' });
+    const editor = page.locator('calendar-event-editor');
     const start = editor.getByLabel('Start Time', { exact: true });
     const end = editor.getByLabel('End Time', { exact: true });
     await expect(start).toBeVisible();
@@ -50,6 +49,7 @@ test('event times accept shorthand and validate against the selected clock befor
       end: clock === '12' ? '2026-09-14T14:30' : '2026-09-14T10:15',
       timeZone: 'UTC',
     });
-    await expect(dialog).toHaveCount(0);
+    // Saved, the panel reads the new event in the editor's place.
+    await expect(editor).toHaveCount(0);
   }
 });

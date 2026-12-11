@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/carddav/frontend/contacts-page';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import '../../plugins/caldav/frontend/calendar-page';
 import '../../plugins/carddav/frontend/contact-view';
 import { contactsService } from '../../plugins/carddav/frontend/contacts-service';
@@ -92,7 +92,7 @@ describe('saving a contact', () => {
     expect(update).toHaveBeenCalledWith('/book/new.vcf', expect.objectContaining({ name: 'Ada', etag: 'v1' }));
   });
 
-  it('reports a refusal once, and sends nothing more until the edit is cancelled', async () => {
+  it('reports a refusal on each Save, and sends nothing more until the edit is cancelled', async () => {
     const el = contactsPage(grace());
     const failures = vi.spyOn(el, 'reportFailure').mockImplementation(() => {});
     const update = vi.spyOn(contactsService, 'updateContact').mockRejectedValue(refused());
@@ -101,7 +101,7 @@ describe('saving a contact', () => {
     await el.handleSave({ path: '/book/grace.vcf', name: 'Mine', categories: '' });
     await el.handleSave({ path: '/book/grace.vcf', name: 'Mine too', categories: '' });
     expect(update).toHaveBeenCalledTimes(1);
-    expect(failures.mock.calls).toEqual([['contacts.saveConflict']]);
+    expect(failures.mock.calls).toEqual([['contacts.saveConflict'], ['contacts.saveConflict']]);
 
     // Cancelling shows what the other device wrote...
     el.handleCancelEdit();
@@ -195,11 +195,10 @@ describe('the event editor', () => {
     uid: 'standup', summary: 'Standup', path: '/cal/work/standup.ics', calendarPath: '/cal/work/',
     start: '2026-09-14T09:00:00.000Z', end: '2026-09-14T10:00:00.000Z', allDay: false, etag: 'v4',
   };
-  const editor = () => mount<Page>('calendar-event-modal', {
+  const editor = () => mount<Page>('calendar-event-editor', {
     i18nStore: { t: (key: string) => key },
     calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
     event,
-    open: true,
   });
 
   it('saves against the version it opened', async () => {
@@ -220,8 +219,9 @@ describe('the event editor', () => {
 
     expect(el.shadowRoot?.querySelector('[role="alert"]')?.textContent).toBe('calendar.saveConflict');
     expect(conflicts).toHaveLength(1);
+    // The editor keeps what was typed, to review against the latest.
     expect(saves).toHaveLength(0);
-    expect(el.open).toBe(true);
+    expect(el.shadowRoot?.querySelector('#event-summary')).not.toBeNull();
   });
 
   it('calls any other failure a failure', async () => {
@@ -311,8 +311,10 @@ describe('the calendar page', () => {
     vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
     const page = await mount<Page>('calendar-page');
     await vi.waitFor(() => expect(events).toHaveBeenCalledTimes(1));
+    page.shadowRoot!.querySelector<HTMLElement>('alps-sidebar alps-create-button')!.click();
+    await vi.waitFor(() => expect(page.shadowRoot!.querySelector('calendar-event-editor')).not.toBeNull());
 
-    page.shadowRoot!.querySelector('calendar-event-modal')!.dispatchEvent(new CustomEvent('conflict'));
+    page.shadowRoot!.querySelector('calendar-event-editor')!.dispatchEvent(new CustomEvent('conflict'));
 
     await vi.waitFor(() => expect(events).toHaveBeenCalledTimes(2));
   });

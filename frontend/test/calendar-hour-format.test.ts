@@ -9,6 +9,7 @@ import '../../plugins/caldav/frontend/calendar-event-preview';
 import '../../plugins/caldav/frontend/calendar-time-grid';
 import '../../plugins/caldav/frontend/calendar-invitation-banner';
 import '../../plugins/caldav/frontend/tasks-list';
+import '../../plugins/caldav/frontend/task-details';
 
 type El = HTMLElement & Record<string, any>;
 const i18nStore = new I18nStore();
@@ -33,16 +34,16 @@ for (const hourFormat of ['12', '24']) {
     };
     const list = await make('calendar-list-view', { events: [event] });
     const preview = await make('calendar-event-preview', { event });
-    const taskPreview = await make('calendar-event-preview', { event: { ...event, task } });
+    const details = await make('task-details', { task });
     const grid = await make('calendar-time-grid', { days: [date], events: [event] });
     const tasks = await make('tasks-list', { tasks: [task], now: date });
     const invite = await make('calendar-invitation-banner', {});
     const check = async () => {
-      await Promise.all([list, preview, taskPreview, grid, tasks, invite].map(el => el.updateComplete));
+      await Promise.all([list, preview, details, grid, tasks, invite].map(el => el.updateComplete));
       const expected = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: current === '12' });
       expect(shadow(list, '.date-time').textContent?.trim()).toBe(expected);
       expect(preview.formatEventTimeRange(event)).toContain(expected);
-      expect(shadow(taskPreview, '.date-secondary').textContent?.trim()).toBe(expected);
+      expect(shadow(details, '.group-value').textContent).toContain(current === '12' ? '2:30' : '14:30');
       expect(shadow(tasks, '.due').textContent?.trim()).toBe(date.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hour12: current === '12' }));
       const hour = new Date(date); hour.setHours(14, 0, 0, 0);
       expect(shadowAll(grid, '.time-label')[14].textContent).toBe(hour.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: current === '12' }));
@@ -56,7 +57,7 @@ for (const hourFormat of ['12', '24']) {
     store.dispatchEvent(new Event('change'));
     await check();
     // Removed components release their settings listeners.
-    for (const el of [list, preview, taskPreview, grid, tasks, invite]) el.remove();
+    for (const el of [list, preview, details, grid, tasks, invite]) el.remove();
     const update = vi.spyOn(list, 'requestUpdate');
     store.dispatchEvent(new Event('change'));
     expect(update).not.toHaveBeenCalled();

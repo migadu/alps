@@ -1,13 +1,12 @@
 /**
- * Each autosave belongs to the card it was made for.
+ * Each save belongs to the card it was made for.
  *
  * A save read the open contact when its request answered, and the page's one
  * queue held only the newest form, whichever card it was for. A create that
  * answered after another contact had been opened gave that contact the new
- * card's name, path and version; a form whose half-second autosave fired
- * after another contact had been opened was saved over that contact; a form
- * queued for one card was dropped for another's; and a save queued under one
- * account could be sent under the next.
+ * card's name, path and version; a form queued for one card was dropped for
+ * another's; and a save queued under one account could be sent under the
+ * next.
  */
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ContextProvider } from '@lit/context';
@@ -63,6 +62,13 @@ function view(el: El): El {
   return el.shadowRoot!.querySelector('alps-contact-view') as El;
 }
 
+/** Save, at the editor's foot. */
+async function save(el: El): Promise<void> {
+  await view(el).updateComplete;
+  (view(el).shadowRoot!.querySelector('alps-button.save') as HTMLElement).click();
+  await settle(el);
+}
+
 async function type(el: El, placeholder: string, value: string): Promise<void> {
   await view(el).updateComplete;
   const host = Array.from(view(el).shadowRoot!.querySelectorAll('alps-input')).find((f) => (f as El).placeholder === placeholder) as El;
@@ -87,6 +93,7 @@ it('gives a create that answers late to its own card, not to the one opened mean
   el.handleCreateNew();
   await settle(el);
   await type(el, 'contacts.name', 'Grace Hopper');
+  await save(el);
   await waitFor(() => create.mock.calls.length === 1, 'the create', 2000);
   await open(el, bob.path);
   created({ ok: 'true', path: '/book/grace.vcf', etag: 'g1' });
@@ -95,25 +102,6 @@ it('gives a create that answers late to its own card, not to the one opened mean
   expect(el.selectedContact).toMatchObject({ path: bob.path, name: bob.name, etag: bob.etag });
   expect(el.contacts.find((c: any) => c.uid === bob.uid)).toMatchObject({ path: bob.path, name: bob.name, etag: bob.etag });
   expect(el.contacts.find((c: any) => c.path === '/book/grace.vcf')).toMatchObject({ name: 'Grace Hopper', etag: 'g1' });
-});
-
-it('saves a form whose autosave was still waiting to its own card when another is opened', async () => {
-  const create = vi.spyOn(contactsService, 'createContact').mockResolvedValue({ ok: 'true', path: '/book/grace.vcf', etag: 'g1' });
-  const edit = vi.spyOn(contactsService, 'updateContact').mockResolvedValue({ ok: 'true', path: bob.path, etag: 'b2' });
-  const el = await contactsPage();
-
-  el.handleCreateNew();
-  await settle(el);
-  await type(el, 'contacts.name', 'Grace Hopper');
-  // Bob opened before the half second after the keystroke has passed.
-  await open(el, bob.path);
-  await new Promise((resolve) => setTimeout(resolve, 700));
-  await settle(el);
-
-  expect(edit).not.toHaveBeenCalled();
-  expect(create).toHaveBeenCalledTimes(1);
-  expect(create.mock.calls[0][0]).toMatchObject({ name: 'Grace Hopper' });
-  expect(el.selectedContact).toMatchObject({ path: bob.path, name: bob.name });
 });
 
 it('keeps a form queued for each card, and saves each to its own', async () => {

@@ -43,8 +43,8 @@ import '../src/components/toast-notification';
 import '../src/components/ui-prompt';
 import '../src/components/alps-floating-composer';
 import '../src/components/settings-window';
-import '../../plugins/caldav/frontend/calendar-event-modal';
-import '../../plugins/caldav/frontend/task-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
+import '../../plugins/caldav/frontend/task-panel';
 import '../../plugins/carddav/frontend/contact-view';
 import '../../plugins/managesieve/frontend/visual-editor';
 import '../../plugins/managesieve/frontend/raw-editor';
@@ -239,12 +239,11 @@ describe("the composer's address fields", () => {
 
 describe('the event and task editors', () => {
   it('name every field by the label above it', async () => {
-    const el = await mount<El>('calendar-event-modal', {
+    const el = await mount<El>('calendar-event-editor', {
       i18nStore,
       initialDate: new Date(2026, 8, 14, 10, 0),
       // Two calendars, so the calendar picker is shown too.
       calendars: [{ name: 'Home', path: '/cal/home/' }, { name: 'Work', path: '/cal/work/' }],
-      open: true,
     });
     // Both time fields are labelled "Time"; each is named for which it is.
     expect(labelledFields(el.shadowRoot!)).toEqual([
@@ -264,10 +263,10 @@ describe('the event and task editors', () => {
   });
 
   it('name every task field by the label above it', async () => {
-    const el = await mount<El>('task-modal', {
+    const el = await mount<El>('task-panel', {
       i18nStore,
       lists: [{ name: 'Work', description: '', path: '/cal/work/' }],
-      open: true,
+      editing: true,
       // A timed due date, so the time field is shown too.
       task: {
         uid: 'call', title: 'Call', allDay: false, due: '2026-10-01T14:30:00Z', status: 'needs-action',
@@ -282,10 +281,10 @@ describe('the event and task editors', () => {
   });
 
   it('name the task list picker of a new task', async () => {
-    const el = await mount<El>('task-modal', {
+    const el = await mount<El>('task-panel', {
       i18nStore,
       lists: [{ name: 'Work', description: '', path: '/cal/work/' }, { name: 'Home', description: '', path: '/cal/home/' }],
-      open: true,
+      editing: true,
     });
     expect(labelledFields(el.shadowRoot!)).toContainEqual(['tasks.list', 'tasks.list']);
   });

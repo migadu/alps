@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('read-only calendar actions', () => {
     it('offers only writable event destinations, including when a server omits the flag', async () => {
-        const el = await mount<El>('calendar-event-modal', { i18nStore, open: true, calendars: [shared, home, work] });
+        const el = await mount<El>('calendar-event-editor', { i18nStore, calendars: [shared, home, work] });
         const picker = shadow<El>(el, 'alps-select');
         await picker.updateComplete;
         const select = picker.shadowRoot!.querySelector('select')!;
@@ -93,8 +93,8 @@ describe('read-only calendar actions', () => {
 
 describe('read-only task actions', () => {
     it('does not offer a read-only list as a destination, even when it is selected in Tasks', async () => {
-        const el = await mount<El>('task-modal', {
-            i18nStore, open: true, lists: [shared, home, work], defaultList: shared.path,
+        const el = await mount<El>('task-panel', {
+            i18nStore, editing: true, lists: [shared, home, work], defaultList: shared.path,
         });
         const picker = shadow<El>(el, 'alps-select.list-select');
         await picker.updateComplete;
@@ -122,13 +122,21 @@ describe('read-only task actions', () => {
         expect(completion).not.toHaveBeenCalled();
 
         shadow(list, '.row .title').click();
-        const modal = shadow<El>(page, 'task-modal');
-        await page.updateComplete;
-        await modal.updateComplete;
-        expect(shadow<El>(modal, '.title-input').value).toBe(roTask.title);
-        expect(shadow<El>(modal, '.title-input').disabled).toBe(true);
-        expect(shadow<HTMLTextAreaElement>(modal, 'textarea').value).toBe(roTask.description);
-        expect(shadowAll(modal, '.save, .delete')).toHaveLength(0);
+        await waitFor(() => !!page.shadowRoot?.querySelector('task-panel'), 'the task panel');
+        const panel = shadow<El>(page, 'task-panel');
+        await panel.updateComplete;
+        const details = shadow<El>(panel, 'task-details');
+        await details.updateComplete;
+        expect(shadow(details, 'h2').textContent?.trim()).toBe(roTask.title);
+        expect(shadow(details, '.notes').textContent).toBe(roTask.description);
+        expect(shadowAll(details, '.read-only')).toHaveLength(1);
+        expect(shadow<HTMLButtonElement>(details, '.check').disabled).toBe(true);
+        expect(shadowAll(panel, '.edit-btn, .delete-btn')).toHaveLength(0);
+
+        // Even when asked to, the panel offers no form for it.
+        panel.editing = true;
+        await panel.updateComplete;
+        expect(shadowAll(panel, 'alps-input, textarea, .save, .delete')).toHaveLength(0);
         expect(edit).not.toHaveBeenCalled();
         expect(remove).not.toHaveBeenCalled();
     });

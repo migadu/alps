@@ -4,12 +4,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-page';
-import '../../plugins/caldav/frontend/calendar-event-preview';
 import '../../plugins/caldav/frontend/calendar-month-view';
 import '../../plugins/caldav/frontend/calendar-time-grid';
+import '../../plugins/caldav/frontend/calendar-list-view';
 import { calendarService, taskChips } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService, type TaskData } from '../../plugins/caldav/frontend/tasks-service';
-import { cleanup, mount, record, shadow, shadowAll, text } from './helpers/dom';
+import { cleanup, mount, record, shadow, shadowAll } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -123,47 +123,99 @@ describe('the calendar page', () => {
         expect(toasts.map(toast => toast.detail.message)).toEqual(['tasks.loadFailed']);
     });
 
-    it('opens a chip in the task editor, and deletes it as a task', async () => {
-        const { el } = await calendarPage();
-        const chip = el.events.find((event: any) => event.task?.title === 'rent');
-
-        el.openEditModal(chip);
-        expect([el.taskModalOpen, el.editingTask, el.modalOpen]).toEqual([true, rent, false]);
-
+    async function openChip(el: El, title: string): Promise<El> {
+        const chip = el.events.find((event: any) => event.task?.title === title);
+        shadow(el, '.calendar-body').dispatchEvent(new CustomEvent('open-task', { detail: { task: chip.task }, bubbles: true, composed: true }));
+        await vi.waitFor(() => expect(el.openTask?.title).toBe(title));
         await el.updateComplete;
-        shadow(el, 'task-modal').dispatchEvent(new CustomEvent('delete', { detail: { task: rent } }));
-        expect([el.taskModalOpen, el.eventToDelete.task]).toEqual([false, rent]);
+        return shadow<El>(el, 'task-panel');
+    }
+
+    it('opens a chip in the task panel to be read, in its list colour, and deletes it from there as a task', async () => {
+        const { el } = await calendarPage();
+        const panel = await openChip(el, 'rent');
+        expect([panel.task.path, panel.editing, !!el.shadowRoot?.querySelector('calendar-event-editor'), panel.task.color]).toEqual([rent.path, false, false, el.events.find((e: any) => e.task?.title === 'rent').color]);
+        expect(panel.lists.map((list: { path: string }) => list.path)).toEqual(['/cal/work/', '/cal/reminders/']);
+        expect(shadowAll(el, '.layout.panel-open')).toHaveLength(1);
+
+        panel.dispatchEvent(new CustomEvent('delete', { detail: { task: rent } }));
+        expect(el.eventToDelete.task).toEqual(rent);
 
         const deleteTask = vi.spyOn(tasksService, 'deleteTask').mockResolvedValue({});
         const deleteEvent = vi.spyOn(calendarService, 'deleteEvent');
         await el._executeDeleteEvent();
         expect(deleteTask).toHaveBeenCalledWith(rent.path, { notify: true, lang: 'en' });
         expect(deleteEvent).not.toHaveBeenCalled();
+        expect(el.openTask).toBeUndefined();
     });
 
-    it('ticks off a task from its chip, then reads the calendar again', async () => {
-        const { el, events } = await calendarPage();
+    it('edits from the pen, back to reading on Cancel, and reads the calendar again once saved', async () => {
+        const { el, events, fetchTasks } = await calendarPage();
+        const panel = await openChip(el, 'rent');
+
+        panel.dispatchEvent(new CustomEvent('edit'));
+        await el.updateComplete;
+        expect(panel.editing).toBe(true);
+        panel.dispatchEvent(new CustomEvent('cancel-edit'));
+        await el.updateComplete;
+        expect([el.openTask?.title, panel.editing]).toEqual(['rent', false]);
+
+        panel.dispatchEvent(new CustomEvent('edit'));
+        const before = events.mock.calls.length;
+        const stored = { ...rent, title: 'Pay the rent', etag: 'v2' };
+        fetchTasks.mockResolvedValue({ tasks: [stored, passport], calendars: [], failedCalendars: 0 });
+        panel.dispatchEvent(new CustomEvent('saved', { detail: { task: stored, created: false } }));
+        await vi.waitFor(() => expect(events.mock.calls.length).toBe(before + 1));
+        expect([el.openTask?.title, el.taskPanelEditing]).toEqual(['Pay the rent', false]);
+
+        panel.dispatchEvent(new CustomEvent('close'));
+        expect(el.openTask).toBeUndefined();
+    });
+
+    it('ticks off a task from its panel, shows it done there, then reads the calendar again', async () => {
+        const { el, events, fetchTasks } = await calendarPage();
         const complete = vi.spyOn(tasksService, 'completeTask').mockResolvedValue({ ...rent, status: 'completed' });
+        const panel = await openChip(el, 'rent');
+        fetchTasks.mockResolvedValue({ tasks: [passport], calendars: [], failedCalendars: 0 });
         const before = events.mock.calls.length;
 
-        shadow(el, '.calendar-body').dispatchEvent(new CustomEvent('complete-task', { detail: { task: rent }, bubbles: true, composed: true }));
+        panel.dispatchEvent(new CustomEvent('toggle-complete', { detail: { task: rent, done: true } }));
 
         await vi.waitFor(() => expect(events.mock.calls.length).toBe(before + 1));
         expect(complete).toHaveBeenCalledWith(rent.path, true, 'en');
+        // Done, its chip is gone, and the panel keeps the task as stored.
+        expect(el.events.some((e: any) => e.task?.title === 'rent')).toBe(false);
+        expect(el.openTask?.status).toBe('completed');
     });
 });
 
 describe('a task chip', () => {
     const [chip] = taskChips([task('rent', { due: '2026-09-15T00:00:00Z', allDay: true, description: 'The standing order failed' })]);
 
-    it('previews the task with a tick, an edit and a delete, and fires the tick', async () => {
-        const el = await mount<El>('calendar-event-preview', { i18nStore, event: { ...chip, color: '#16a34a' } });
-        expect(shadowAll(el, 'alps-icon-btn').map(button => button.getAttribute('title'))).toEqual(['tasks.markDone', 'tasks.editTask', 'tasks.deleteTask']);
-        expect(text(el)).toContain('The standing order failed');
-
-        const ticks = record<CustomEvent>(el, 'complete-task');
-        shadow(el, '.complete-btn').click();
-        await vi.waitFor(() => expect(ticks.map(e => e.detail.task.title)).toEqual(['rent']));
+    it('opens the task, and an event, in the page\'s panel from the month, the grids and the list', async () => {
+        const offsite = {
+            uid: 'offsite', summary: 'Offsite', start: '2026-09-15T00:00:00Z', end: '2026-09-16T00:00:00Z', allDay: true,
+            path: '/cal/work/offsite.ics', calendarPath: '/cal/work/', color: '#2563eb',
+        };
+        const events = [offsite, { ...chip, color: '#16a34a' }];
+        const views = [
+            await mount<El>('calendar-month-view', { i18nStore, date: new Date(2026, 8, 1), events }),
+            await mount<El>('calendar-time-grid', { i18nStore, days: [new Date(2026, 8, 15)], events }),
+            await mount<El>('calendar-list-view', { i18nStore, events }),
+        ];
+        for (const view of views) {
+            const opened = record<CustomEvent>(view, 'open-task');
+            const openedEvents = record<CustomEvent>(view, 'open-event');
+            const creates = record(view, 'create-event');
+            const items = shadowAll(view, '.event-chip, .event-item');
+            items.find(button => button.textContent?.includes('rent'))!.click();
+            expect(opened.map(e => e.detail.task.description)).toEqual(['The standing order failed']);
+            expect(openedEvents).toHaveLength(0);
+            items.find(button => button.textContent?.includes('Offsite'))!.click();
+            expect(openedEvents.map(e => e.detail.event.uid)).toEqual(['offsite']);
+            expect(opened).toHaveLength(1);
+            expect(creates).toHaveLength(0);
+        }
     });
 
     it('is drawn apart from an all-day event, in the month and in the day and week grids', async () => {

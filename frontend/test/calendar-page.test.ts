@@ -11,7 +11,7 @@ import { calendarService, type EventData } from '../../plugins/caldav/frontend/c
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
 import { I18nStore } from '../src/store/i18n-store';
 import { HttpStatusError } from '../src/utils/fetch-utils';
-import { cleanup, mount, record, shadow, waitFor } from './helpers/dom';
+import { cleanup, mount, record, shadow, shadowAll, waitFor } from './helpers/dom';
 
 type Page = HTMLElement & { currentDate: Date; viewMode: string; searchQuery: string };
 
@@ -663,25 +663,42 @@ describe('rendering a recurring event', () => {
     return { el, month, master, moved };
   }
 
+  /** Opens the occurrence in the panel beside the calendar and presses its pen or its bin. */
+  async function press(el: any, month: HTMLElement & { events: EventData[] }, button: '.edit-btn' | '.delete-btn') {
+    month.dispatchEvent(new CustomEvent('open-event', { detail: { event: month.events[0] }, bubbles: true, composed: true }));
+    await waitFor(() => !!el.shadowRoot.querySelector('event-panel'), 'the event panel');
+    const panel = shadow<any>(el, 'event-panel');
+    await panel.updateComplete;
+    shadow(panel, button).click();
+    await el.updateComplete;
+  }
+
+  /** The editor open in the panel, in the page's language. */
+  async function editorOf(el: any) {
+    await waitFor(() => !!el.shadowRoot.querySelector('calendar-event-editor'), 'the editor');
+    const editor = shadow<any>(el, 'calendar-event-editor');
+    editor.i18nStore = el.i18nStore;
+    editor.requestUpdate();
+    await editor.updateComplete;
+    return editor;
+  }
+
   it('shows the moved occurrence and edits from the original series anchor', async () => {
     const { el, month, master, moved } = await laterOccurrencePage();
     expect(month.events[0]).toMatchObject(moved);
 
-    month.dispatchEvent(new CustomEvent('edit-event', { detail: { event: month.events[0] } }));
+    await press(el, month, '.edit-btn');
     await el.updateComplete;
-    expect(shadow<HTMLElement & { event: EventData }>(el, 'calendar-event-modal').event).toEqual(master);
+    expect(shadow<HTMLElement & { event: EventData }>(el, 'calendar-event-editor').event).toEqual(master);
   });
 
   it('names the series in the editor and preserves its start when renaming from a later occurrence', async () => {
     const { el, month, master } = await laterOccurrencePage();
     const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ path: master.path, ok: 'true' });
-    const modal = shadow<any>(el, 'calendar-event-modal');
-    modal.i18nStore = el.i18nStore;
 
-    month.dispatchEvent(new CustomEvent('edit-event', { detail: { event: month.events[0] } }));
-    await el.updateComplete;
-    await modal.updateComplete;
-    expect(shadow<HTMLElement & { heading: string }>(modal, 'ui-modal').heading).toBe('Edit entire series');
+    await press(el, month, '.edit-btn');
+    const modal = await editorOf(el);
+    expect(shadow(modal, '.heading').textContent).toBe('Edit entire series');
 
     modal.summary = 'Weekly review';
     await modal.handleSave();
@@ -694,9 +711,9 @@ describe('rendering a recurring event', () => {
   it('spells out that deleting a later occurrence removes every occurrence and waits for confirmation', async () => {
     const { el, month, master } = await laterOccurrencePage();
     const remove = vi.spyOn(calendarService, 'deleteEvent').mockResolvedValue({ ok: 'true' });
-    const chooseDelete = () => month.dispatchEvent(new CustomEvent('delete-event', { detail: { event: month.events[0] } }));
+    const chooseDelete = () => press(el, month, '.delete-btn');
 
-    chooseDelete();
+    await chooseDelete();
     await el.updateComplete;
     const confirm = shadow<any>(el, 'ui-confirm');
     expect(confirm.heading).toBe('Delete entire series');
@@ -708,7 +725,7 @@ describe('rendering a recurring event', () => {
     await el.updateComplete;
     expect(remove).not.toHaveBeenCalled();
 
-    chooseDelete();
+    await chooseDelete();
     await el.updateComplete;
     const apply = shadow<any>(el, 'ui-confirm');
     await apply.updateComplete;
@@ -720,7 +737,7 @@ describe('rendering a recurring event', () => {
     const { el, month } = await laterOccurrencePage({
       role: 'organizer', attendees: [{ email: 'guest@example.test' }],
     }, { role: undefined, attendees: [] });
-    month.dispatchEvent(new CustomEvent('delete-event', { detail: { event: month.events[0] } }));
+    await press(el, month, '.delete-btn');
     await el.updateComplete;
     expect(shadow(el, 'ui-confirm.delete-meeting').getAttribute('heading')).toBe('Delete entire series');
   });
@@ -729,18 +746,16 @@ describe('rendering a recurring event', () => {
     const editable = { etag: 'v2', canEditOccurrence: true };
     const { el, month, master, moved } = await laterOccurrencePage({}, editable);
     const save = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ path: master.path, ok: 'true' });
-    const modal = shadow<any>(el, 'calendar-event-modal');
-    modal.i18nStore = el.i18nStore;
 
-    month.dispatchEvent(new CustomEvent('edit-event', { detail: { event: month.events[0] } }));
-    await el.updateComplete;
-    const scope = shadow<any>(el, 'ui-confirm');
-    expect(scope.confirmText).toBe('Edit this occurrence');
-    expect(scope.secondaryText).toBe('Edit entire series');
-    scope.dispatchEvent(new CustomEvent('confirm'));
-    await el.updateComplete;
-    await modal.updateComplete;
-    expect(shadow<HTMLElement & { heading: string }>(modal, 'ui-modal').heading).toBe('Edit this occurrence');
+    // The pen asks what to edit in its menu, not in a dialog.
+    await press(el, month, '.edit-btn');
+    const panel = shadow<any>(el, 'event-panel');
+    const choices = shadowAll(panel, '.edit-menu .dropdown-item');
+    expect(choices.map(choice => choice.dataset.scope)).toEqual(['occurrence', 'series']);
+    expect(el.shadowRoot.querySelector('ui-confirm')).toBeNull();
+    choices[0].click();
+    const modal = await editorOf(el);
+    expect(shadow(modal, '.heading').textContent).toBe('Edit this occurrence');
     expect(modal.event).toMatchObject(moved);
     expect(modal.shadowRoot.querySelector('#event-repeat')).toBeNull();
 
@@ -767,42 +782,45 @@ describe('rendering a recurring event', () => {
       detail: { event, move: { date: new Date(2026, 8, 24) } }, bubbles: true, composed: true,
     }));
 
-    it('offers only the occurrence scopes, which can move it', async () => {
-      const { el, month } = await laterOccurrencePage(keptSeries, {
+    it('offers only the occurrence scopes, which can move it, and saves the times alone', async () => {
+      const { el, month, moved } = await laterOccurrencePage(keptSeries, {
         seriesDetailsOnly: undefined, canEditOccurrence: true, canEditFollowing: true,
       });
-      const modal = shadow<any>(el, 'calendar-event-modal');
-
+      const update = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path: moved.path });
       drag(month, month.events[0]);
-      await el.updateComplete;
+      await waitFor(() => !!el.shadowRoot.querySelector('ui-confirm'), 'the scope');
       const scope = shadow<any>(el, 'ui-confirm');
       expect(scope.confirmText).toBe('Edit this occurrence');
       expect(scope.secondaryText).toBeUndefined();
       expect(scope.message).toBe('Some occurrences of this series were changed on their own, so the entire series cannot be moved.');
       await scope.updateComplete;
       expect(scope.querySelector('[slot="extra-action"]')?.textContent?.trim()).toBe('Edit this and following occurrences');
-      expect(modal.open).toBe(false);
+      expect(el.shadowRoot.querySelector('calendar-event-editor')).toBeNull();
 
       scope.dispatchEvent(new CustomEvent('confirm'));
-      await el.updateComplete;
-      await modal.updateComplete;
-      expect(modal.open).toBe(true);
-      expect(modal.editingOccurrence).toBe(true);
-      expect(modal.proposedTimes).toEqual({ start: '2026-09-24T14:00:00.000Z', end: '2026-09-24T15:00:00.000Z' });
+      // The organizer is asked about the guests, as the editor asks.
+      await waitFor(() => !!el.shadowRoot.querySelector('ui-confirm.move-notify'), 'the guests question');
+      expect(update).not.toHaveBeenCalled();
+      shadow(el, 'ui-confirm.move-notify').dispatchEvent(new CustomEvent('confirm'));
+      await waitFor(() => update.mock.calls.length > 0, 'the save');
+      expect(update).toHaveBeenCalledWith(moved.path, {
+        etag: 'v2', resolveFields: ['time'], start: '2026-09-24T14:00:00.000Z', end: '2026-09-24T15:00:00.000Z',
+        allDay: false, recurrenceId: moved.recurrenceId, following: undefined, notify: true, lang: 'en',
+      });
+      await waitFor(() => !!el.shadowRoot.querySelector('event-panel'), 'the occurrence read');
+      expect(el.shadowRoot.querySelector('calendar-event-editor')).toBeNull();
     });
 
     it('refuses the drop, saying why, when no scope can move it', async () => {
       const { el, month } = await laterOccurrencePage(keptSeries, {
         seriesDetailsOnly: undefined, canEditOccurrence: false, canEditFollowing: false,
       });
-      const modal = shadow<any>(el, 'calendar-event-modal');
       const toasts = record<CustomEvent>(window, 'show-toast');
 
       drag(month, month.events[0]);
+      await waitFor(() => toasts.length > 0, 'the refusal');
       await el.updateComplete;
-      await modal.updateComplete;
-      expect(modal.open).toBe(false);
-      expect(modal.proposedTimes).toBeUndefined();
+      expect(el.shadowRoot.querySelector('calendar-event-editor')).toBeNull();
       expect(el.shadowRoot.querySelector('ui-confirm')).toBeNull();
       expect(toasts.map(toast => toast.detail.message)).toEqual([
         'Some occurrences of this series were changed on their own, so the entire series cannot be moved.',
@@ -814,9 +832,9 @@ describe('rendering a recurring event', () => {
     const editable = { etag: 'v2', canEditOccurrence: true };
     const { el, month, master, moved } = await laterOccurrencePage({}, editable);
     const remove = vi.spyOn(calendarService, 'deleteEvent').mockResolvedValue({ ok: 'true' });
-    const choose = () => month.dispatchEvent(new CustomEvent('delete-event', { detail: { event: month.events[0] } }));
+    const choose = () => press(el, month, '.delete-btn');
 
-    choose();
+    await choose();
     await el.updateComplete;
     let scope = shadow<any>(el, 'ui-confirm');
     expect(scope.confirmText).toBe('Delete this occurrence');
@@ -827,7 +845,7 @@ describe('rendering a recurring event', () => {
     shadow(el, 'ui-confirm').dispatchEvent(new CustomEvent('cancel'));
     await el.updateComplete;
 
-    choose();
+    await choose();
     await el.updateComplete;
     scope = shadow<any>(el, 'ui-confirm');
     scope.dispatchEvent(new CustomEvent('confirm'));
@@ -958,7 +976,7 @@ describe('jump to date', () => {
     history.replaceState(null, '', '#/calendar/month/2026-09');
 
     const el = await mount<any>('calendar-page', { i18nStore: new I18nStore(), settingsStore: store });
-    const jumpBtn = el.shadowRoot.querySelector('alps-icon-btn[icon="calendarBlank"]');
+    const jumpBtn = el.shadowRoot.querySelector('.title-button');
     expect(jumpBtn).not.toBeNull();
     jumpBtn.click();
     await el.updateComplete;
@@ -1091,10 +1109,11 @@ describe('calendar keyboard shortcuts', () => {
     await waitFor(() => el.currentDate.getDate() === 8, 'agenda advanced');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true, cancelable: true }));
+    await waitFor(() => !!el.shadowRoot.querySelector('calendar-event-editor'), 'a new event in the editor');
+    expect(shadow<any>(el, 'calendar-event-editor').event).toBeUndefined();
+    shadow(el, 'calendar-event-editor').dispatchEvent(new CustomEvent('cancel-edit'));
     await el.updateComplete;
-    expect(el.modalOpen).toBe(true);
-    el.modalOpen = false;
-    await el.updateComplete;
+    expect(el.shadowRoot.querySelector('calendar-event-editor')).toBeNull();
 
     store.state = { ...store.state, keyboardShortcuts: false };
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));

@@ -24,11 +24,11 @@ test('an organizer edits the selected and future meeting occurrences', async ({ 
   const originalChips = monthView.locator('.event-chip', { hasText: original });
   await expect(originalChips).toHaveCount(3);
   await originalChips.nth(1).click();
-  await monthView.locator('calendar-event-preview alps-icon-btn.edit-btn').filter({ visible: true }).click();
+  await page.locator('calendar-page event-panel alps-icon-btn.edit-btn').filter({ visible: true }).click();
 
-  await page.getByRole('button', { name: 'Edit this and following occurrences', exact: true }).click();
-  const editor = page.locator('calendar-event-modal');
-  await expect(editor.getByRole('dialog', { name: 'Edit this and following occurrences' })).toBeVisible();
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit this and following occurrences', exact: true }).click();
+  const editor = page.locator('calendar-event-editor');
+  await expect(editor.getByRole('heading', { name: 'Edit this and following occurrences' })).toBeVisible();
   await editor.getByLabel('Summary', { exact: true }).fill(changed);
   await editor.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(editor.getByRole('dialog', { name: 'Send updates to the guests?' })).toBeVisible();

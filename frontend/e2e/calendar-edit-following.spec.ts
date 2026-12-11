@@ -16,10 +16,10 @@ test('a personal series can edit this and following occurrences', async ({ page 
   const originalChips = chips.filter({ hasText: original });
   await expect(originalChips).toHaveCount(4);
   await originalChips.nth(1).click();
-  await month.locator('calendar-event-preview').filter({ visible: true }).getByRole('button', { name: 'Edit Event' }).click();
-  await page.getByRole('button', { name: 'Edit this and following occurrences', exact: true }).click();
-  const editor = page.locator('calendar-event-modal');
-  const dialog = editor.getByRole('dialog', { name: 'Edit this and following occurrences', exact: true });
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit Event' }).click();
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit this and following occurrences', exact: true }).click();
+  const editor = page.locator('calendar-event-editor');
+  const dialog = editor.getByRole('heading', { name: 'Edit this and following occurrences', exact: true });
   await expect(dialog).toBeVisible();
   await editor.getByLabel('Summary', { exact: true }).fill(changed);
   await editor.getByRole('button', { name: 'Save', exact: true }).click();
@@ -46,9 +46,9 @@ test('a personal series can change its repeat pattern from this occurrence forwa
   const originalChips = chips.filter({ hasText: original });
   await expect(originalChips).toHaveCount(4);
   await originalChips.nth(1).click();
-  await month.locator('calendar-event-preview').filter({ visible: true }).getByRole('button', { name: 'Edit Event' }).click();
-  await page.getByRole('button', { name: 'Edit this and following occurrences', exact: true }).click();
-  const editor = page.locator('calendar-event-modal');
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit Event' }).click();
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit this and following occurrences', exact: true }).click();
+  const editor = page.locator('calendar-event-editor');
   const repeat = editor.getByRole('combobox', { name: 'Repeat', exact: true });
   await repeat.selectOption('DAILY');
   await editor.getByLabel('After a number of occurrences', { exact: true }).check();

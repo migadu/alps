@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { renderIcon } from '../utils/ui';
 import { motionStyles } from '../utils/motion';
@@ -12,24 +12,40 @@ export class AlpsButton extends LitElement {
   @property({ type: String }) icon = '';
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean, reflect: true }) spinning = false;
+  /**
+   * At work, as `spinning` is, but the button keeps the focus: a Save the
+   * keyboard pressed stays where the keyboard left it, where a spinning one,
+   * turned off, would lose it to the page. A press meanwhile is refused, and
+   * assistive technology hears the button as unavailable.
+   */
+  @property({ type: Boolean, reflect: true }) busy = false;
   @property({ type: String }) type: ButtonType = 'button';
   @property({ type: String }) title = '';
   @property({ type: Boolean, attribute: 'full-width', reflect: true }) fullWidth = false;
+  /** The button's name where its text alone does not say it, as a count does. */
+  @property({ type: String }) label = '';
+  /** Whether the menu it opens is open, set by the alps-popup it is the trigger of. */
+  @property({ attribute: false }) expanded?: boolean;
+  /** What it opens, for assistive technology: `menu`, `dialog`, `listbox`… */
+  @property({ type: String }) haspopup = '';
+  /** A caret after the text, the mark of a button that opens a popup. */
+  @property({ type: Boolean, reflect: true }) caret = false;
 
-  connectedCallback() {
-    super.connectedCallback();
+  /** Focuses the button inside, which is what takes the keys. */
+  override focus(options?: FocusOptions): void {
+    this.renderRoot.querySelector('button')?.focus(options);
+  }
+
+  constructor() {
+    super();
+    // Before the listeners the page adds, so that a refused press reaches none.
     this.addEventListener('click', this.handleClick);
   }
 
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this.removeEventListener('click', this.handleClick);
-  }
-
   private handleClick = (e: Event) => {
-    if (this.disabled || this.spinning) {
+    if (this.disabled || this.spinning || this.busy) {
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       return;
     }
 
@@ -49,8 +65,12 @@ export class AlpsButton extends LitElement {
   };
 
   static styles = [motionStyles, css`
+    /* It can be narrower than its text, which then ends as the page's own
+       rule for it says, an ellipsis for one. */
     :host {
       display: inline-flex;
+      min-inline-size: 0;
+      max-inline-size: 100%;
     }
 
     :host([full-width]) {
@@ -77,6 +97,8 @@ export class AlpsButton extends LitElement {
       box-sizing: border-box;
       line-height: normal;
       outline: none;
+      min-inline-size: 0;
+      max-inline-size: 100%;
     }
 
     /* Keyboard focus, in the accent the list rows' cursor is drawn in. Not on
@@ -89,6 +111,16 @@ export class AlpsButton extends LitElement {
     button:disabled {
       opacity: 0.5;
       cursor: not-allowed;
+    }
+
+    /* Busy: drawn as turned off, with its spinner, and still focusable. */
+    :host([busy]) {
+      cursor: progress;
+    }
+
+    :host([busy]) button {
+      opacity: 0.5;
+      pointer-events: none;
     }
 
     button:active:not(:disabled) {
@@ -185,6 +217,19 @@ export class AlpsButton extends LitElement {
       align-items: center;
       justify-content: center;
       white-space: nowrap;
+      min-inline-size: 0;
+    }
+
+    .caret {
+      display: flex;
+      flex: none;
+      color: var(--btn-caret-color, var(--text-muted, #6b7280));
+    }
+
+    .caret svg {
+      width: var(--btn-caret-size, 16px);
+      height: var(--btn-caret-size, 16px);
+      fill: currentColor;
     }
   `];
 
@@ -194,9 +239,13 @@ export class AlpsButton extends LitElement {
         type=${this.type}
         title=${this.title}
         ?disabled=${this.disabled || this.spinning}
+        aria-disabled=${this.busy ? 'true' : nothing}
+        aria-label=${this.label || nothing}
+        aria-expanded=${this.expanded === undefined ? nothing : String(this.expanded)}
+        aria-haspopup=${this.haspopup || nothing}
         part="button"
       >
-        ${this.spinning ? html`
+        ${this.spinning || this.busy ? html`
           <span class="icon-container spinner">
             ${renderIcon('edelweiss')}
           </span>
@@ -206,6 +255,7 @@ export class AlpsButton extends LitElement {
           </span>
         ` : ''}
         <span class="content"><slot></slot></span>
+        ${this.caret ? html`<span class="caret" part="caret" aria-hidden="true">${renderIcon('caretDown')}</span>` : nothing}
       </button>
     `;
   }

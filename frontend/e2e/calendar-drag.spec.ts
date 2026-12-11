@@ -11,19 +11,18 @@ function monthCell(page: Page, date: string) {
 }
 
 
-test('dragging through Day, Week, and Month stages the move and preserves duration', async ({ page }) => {
+test('dragging through Day, Week, and Month moves the event at once and preserves duration', async ({ page }) => {
   const uid = `e2e-drag-timed-${Date.now()}`;
   const summary = `Drag timed ${uid}`;
   await seedEvent({ uid, summary, dtstart: '20260601T010000Z', dtend: '20260601T014530Z' });
   await login(page);
-  const editor = page.locator('calendar-event-modal');
   const grid = page.locator('calendar-time-grid');
-  const save = async (start: string, end: string) => {
-    await editor.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(editor.getByRole('dialog')).toHaveCount(0);
-    const saved = await readCalendarObject(uid);
-    expect(saved).toContain(`DTSTART:${start}`);
-    expect(saved).toContain(`DTEND:${end}`);
+  // A drop saves the move, with no editor, and the panel reads the event moved.
+  const moved = async (start: string, end: string) => {
+    await expect.poll(() => readCalendarObject(uid)).toContain(`DTSTART:${start}`);
+    expect(await readCalendarObject(uid)).toContain(`DTEND:${end}`);
+    await expect(page.locator('calendar-page event-panel')).toContainText(summary);
+    await expect(page.locator('calendar-event-editor')).toHaveCount(0);
   };
   try {
     await page.goto('/#/calendar/day/2026-06-01');
@@ -32,33 +31,30 @@ test('dragging through Day, Week, and Month stages the move and preserves durati
     await block.dragTo(grid.locator('.time-column'), {
       sourcePosition: { x: 20, y: 8 }, targetPosition: { x: 24, y: 164 },
     });
-    await expect(editor.getByLabel('Start Time', { exact: true })).toHaveValue(/^0?3:15(?:\s*AM)?$/i);
-    await save('20260601T031500Z', '20260601T040030Z');
+    await moved('20260601T031500Z', '20260601T040030Z');
 
     await page.goto('/#/calendar/week/2026-06-01');
     await block.dragTo(grid.locator('.time-column').nth(1), {
       sourcePosition: { x: 20, y: 8 }, targetPosition: { x: 25, y: 164 },
     });
-    await expect(editor.getByLabel('Start Date', { exact: true })).toHaveValue('2026-06-02');
-    await save('20260602T031500Z', '20260602T040030Z');
+    await moved('20260602T031500Z', '20260602T040030Z');
 
     await page.goto('/#/calendar/month/2026-06');
     const month = page.locator('calendar-month-view');
-    const target = monthCell(page, '2026-06-03');
-    await month.locator('.event-chip').filter({ hasText: summary }).dragTo(target);
-    await expect(editor.getByLabel('Start Date', { exact: true })).toHaveValue('2026-06-03');
-    await save('20260603T031500Z', '20260603T040030Z');
+    await month.locator('.event-chip').filter({ hasText: summary }).dragTo(monthCell(page, '2026-06-03'));
+    await moved('20260603T031500Z', '20260603T040030Z');
 
-    const thursday = monthCell(page, '2026-06-04');
-    await month.locator('.event-chip').filter({ hasText: summary }).dragTo(thursday);
-    await expect(editor.getByLabel('Start Date', { exact: true })).toHaveValue('2026-06-04');
+    // Changed on another device since the calendar read it, the event stays.
     await seedEvent({ uid, summary: 'An edit from another device', dtstart: '20260603T031500Z', dtend: '20260603T050000Z' });
     allowConsoleErrors(page, /status of 412/);
     const conflict = page.waitForResponse(response =>
       response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/edit'));
-    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await month.locator('.event-chip').filter({ hasText: summary }).dragTo(monthCell(page, '2026-06-04'));
     expect((await conflict).status()).toBe(412);
-    expect(await readCalendarObject(uid)).toContain('DTEND:20260603T050000Z');
+    await expect(page.getByText('This event was changed on another device, so it was not moved.')).toBeVisible();
+    const kept = await readCalendarObject(uid);
+    expect(kept).toContain('DTSTART:20260603T031500Z');
+    expect(kept).toContain('DTEND:20260603T050000Z');
   } finally {
     await removeCalendarObject(uid);
   }
@@ -74,23 +70,19 @@ test('a dragged all-day repeat still asks which occurrence to move', async ({ pa
     await monthCell(page, '2026-06-08').locator('.event-chip').filter({ hasText: summary })
       .dragTo(monthCell(page, '2026-06-11'));
     await page.locator('calendar-page ui-confirm').getByRole('button', { name: 'Edit this occurrence', exact: true }).click();
-    const editor = page.locator('calendar-event-modal');
-    await expect(editor.getByLabel('All Day', { exact: true })).toBeChecked();
-    await expect(editor.getByLabel('Start Date', { exact: true })).toHaveValue('2026-06-11');
-    await expect(editor.getByLabel('End Date', { exact: true })).toHaveValue('2026-06-12');
-    await editor.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(editor.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => readCalendarObject(uid)).toContain('DTSTART;VALUE=DATE:20260611');
     const saved = await readCalendarObject(uid);
     expect(saved).toContain('RRULE:FREQ=WEEKLY;COUNT=3');
     expect(saved).toMatch(/RECURRENCE-ID;[^:\r\n]*VALUE=DATE[^:\r\n]*:20260608/);
-    expect(saved).toContain('DTSTART;VALUE=DATE:20260611');
     expect(saved).toContain('DTEND;VALUE=DATE:20260613');
+    await expect(page.locator('calendar-page event-panel')).toContainText(summary);
+    await expect(page.locator('calendar-event-editor')).toHaveCount(0);
   } finally {
     await removeCalendarObject(uid);
   }
 });
 
-test('a meeting dragged to another day keeps the normal organizer confirmation', async ({ page }) => {
+test('a meeting dragged to another day asks its organizer about the guests first', async ({ page }) => {
   const suffix = Date.now();
   const uid = `e2e-drag-meeting-${suffix}`;
   const summary = `Drag meeting ${suffix}`;
@@ -105,16 +97,19 @@ test('a meeting dragged to another day keeps the normal organizer confirmation',
   try {
     await page.goto(`/#/calendar/month/${month}`);
     const view = page.locator('calendar-month-view');
-    await view.locator('.event-chip').filter({ hasText: summary }).dragTo(monthCell(page, `${month}-08`));
-    const editor = page.locator('calendar-event-modal');
-    await expect(editor.getByLabel('Start Date', { exact: true })).toHaveValue(`${month}-08`);
-    expect(await readCalendarObject(uid)).toContain(`DTSTART:${dt}07T090000Z`);
-    await editor.getByRole('button', { name: 'Save', exact: true }).click();
-    const notify = editor.locator('ui-confirm');
+    const chip = view.locator('.event-chip').filter({ hasText: summary });
+    const notify = page.locator('calendar-page ui-confirm.move-notify');
+    await chip.dragTo(monthCell(page, `${month}-08`));
     await expect(notify.getByRole('dialog', { name: 'Send updates to the guests?' })).toBeVisible();
     await notify.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(notify).toHaveCount(0);
     expect(await readCalendarObject(uid)).toContain(`DTSTART:${dt}07T090000Z`);
+
+    await chip.dragTo(monthCell(page, `${month}-08`));
+    await notify.getByRole('button', { name: "Don't send", exact: true }).click();
+    await expect.poll(() => readCalendarObject(uid)).toContain(`DTSTART:${dt}08T090000Z`);
+    expect(await readCalendarObject(uid)).toContain('ATTENDEE');
+    await expect(page.locator('calendar-event-editor')).toHaveCount(0);
   } finally {
     await removeCalendarObject(uid);
   }
@@ -137,12 +132,8 @@ test('moving between Month days keeps the clock time of the display zone across 
     expect((await listed).ok()).toBe(true);
     const month = page.locator('calendar-month-view');
     await month.locator('.event-chip').filter({ hasText: summary }).dragTo(monthCell(page, '2026-10-25'));
-    const editor = page.locator('calendar-event-modal');
-    await expect(editor.getByLabel('Start Time', { exact: true })).toHaveValue(/^0?9:00(?:\s*AM)?$/i);
-    await editor.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(editor.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => readCalendarObject(uid)).toContain('DTSTART:20261025T080000Z');
     const object = await readCalendarObject(uid);
-    expect(object).toContain('DTSTART:20261025T080000Z');
     expect(object).toContain('DTEND:20261025T090000Z');
   } finally {
     expect((await page.request.put('/settings', { data: { calendar_display_zone: original } })).ok()).toBe(true);

@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import '../../../frontend/src/components/alps-popup';
-import '../../../frontend/src/components/alps-icon-btn';
+import '../../../frontend/src/components/alps-button';
 import type { AlpsPopup } from '../../../frontend/src/components/alps-popup';
 import { isComposingKey } from '../../../frontend/src/utils/active-element';
 import { motionStyles } from '../../../frontend/src/utils/motion';
@@ -22,8 +22,10 @@ const PAGE = 8;
 const fold = (text: string) => text.toLocaleLowerCase().replace(/_/g, ' ');
 
 /**
- * The display time zone of the Calendar toolbar: a clock button that opens
- * the zones, to search and choose from.
+ * The display time zone of the Calendar toolbar, to search and choose from:
+ * drawn `inline` in the popup that opens beside the toolbar's menu, or as a
+ * chip that names the zone in use and opens the zones, beside the title while
+ * a zone chosen there, not the saved one, is in use.
  *
  * The search field is a combobox over the list. The focus stays in it while
  * the arrow keys move through the zones, and Enter chooses one. What the
@@ -45,6 +47,8 @@ export class CalendarZonePicker extends LitElement {
     @property() description = '';
     /** Said when no zone matches the search. */
     @property() empty = '';
+    /** The zones alone, open while drawn, in a menu that holds them. */
+    @property({ type: Boolean }) inline = false;
 
     @state() private open = false;
     @state() private search = '';
@@ -62,6 +66,32 @@ export class CalendarZonePicker extends LitElement {
         :host {
             display: inline-block;
             flex: none;
+            min-inline-size: 0;
+        }
+
+        :host([inline]) {
+            display: block;
+        }
+
+        /* A compact alps-button, the height of the toolbar's other controls. */
+        /* The chip's zones, no wider than the window. */
+        .zones-popup {
+            --popup-width: min(18rem, calc(100vw - 24px));
+            --popup-max-width: calc(100vw - 24px);
+        }
+
+        .chip {
+            max-inline-size: 12rem;
+            --btn-padding: 5px 10px;
+            --btn-gap: 6px;
+            --btn-font-size: 13px;
+        }
+
+        .chip bdi {
+            display: block;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
         }
 
         /* Its own alignment: the menu's align="end" is also the legacy
@@ -246,6 +276,16 @@ export class CalendarZonePicker extends LitElement {
         this.open = false;
     };
 
+    protected firstUpdated() {
+        if (this.inline) void this.handleOpen();
+    }
+
+    /** The focus goes to the search, where the zones are looked for. */
+    override focus(options?: FocusOptions) {
+        if (this.input) this.input.focus(options);
+        else super.focus(options);
+    }
+
     private handleSearch = (event: Event) => {
         this.search = (event.target as HTMLInputElement).value;
         this.active = 0;
@@ -283,12 +323,15 @@ export class CalendarZonePicker extends LitElement {
     }
 
     render() {
+        if (this.inline) return this.renderPicker();
+        // The browser's choice is named by the zone it stands for.
+        const current = this.choices.find(choice => choice.value === this.value);
+        const name = current ? (current.value ? current.label : current.detail ?? current.label) : this.value;
         return html`
-            <alps-popup align="end" position="bottom"
-                style="--popup-width: min(18rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
+            <alps-popup class="zones-popup" align="start" position="bottom"
                 @popup-open=${this.handleOpen} @popup-close=${this.handleClose}>
-                <alps-icon-btn slot="trigger" icon="clock" title=${this.description}
-                    aria-haspopup="dialog"></alps-icon-btn>
+                <alps-button slot="trigger" class="chip" icon="clock" label=${this.description} title=${this.description}><bdi
+                    part="chip-name">${name}</bdi></alps-button>
                 ${this.open ? this.renderPicker() : nothing}
             </alps-popup>
         `;

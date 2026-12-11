@@ -25,7 +25,8 @@ import { taskTellsSomeone, calendarService, calendarColors, holdsEvents, isDefau
 import { formatDue, inSmartList, isClosed, scopeOf, tasksService } from './tasks-service';
 import type { SmartList, TaskData, TaskList, TaskScope } from './tasks-service';
 import './tasks-list';
-import './task-modal';
+import './task-panel';
+import type { TaskPanel } from './task-panel';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
 const SIDEBAR_WIDTH_DEFAULT = 250;
@@ -47,6 +48,11 @@ const SMART_LISTS: Array<{ id: SmartList; icon: string; label: string }> = [
  * and `?q=` searches. The open work and the finished work are loaded
  * separately (see wantedScope), since finished work only grows and most views
  * never show it.
+ *
+ * A task opens in a narrow panel beside the list, to be read and then edited
+ * (see TaskPanel); on a phone the panel takes the list's place. The address
+ * names the open task, `?task=`, so that Back closes it (see
+ * showTaskInAddress) and a link opens it.
  */
 @customElement('tasks-page')
 export class TasksPage extends LitElement {
@@ -69,8 +75,23 @@ export class TasksPage extends LitElement {
     @state() pendingPaths: Set<string> = new Set();
     /** See TasksList.settling. */
     @state() settling: Set<string> = new Set();
-    @state() modalOpen = false;
-    @state() editingTask?: TaskData;
+    /** Whether the panel is open: on `openTask`, or on a new task when there is none. */
+    @state() panelOpen = false;
+    /** The task in the panel, kept as the list reads it again unless it is being edited. */
+    @state() openTask?: TaskData;
+    /** The panel holds the form. */
+    @state() panelEditing = false;
+    /** The task the address names, opened once the list has it. */
+    private addressTask = '';
+    /**
+     * Whether the address naming the open task is an entry pushed over the
+     * list's by opening it here: closing it then goes Back to the list's, so
+     * that a phone's Back and the panel's own back arrow agree, and the panel
+     * leaves no entry behind that Back would open again.
+     */
+    private taskEntry = false;
+    /** The address that entry has. */
+    private taskEntryHash = '';
     @state() taskToDelete: TaskData | null = null;
     /** Who tells assignees about changes, as the listing says: the server, or alps by email. */
     @state() scheduling: 'server' | 'email' = 'email';
@@ -249,6 +270,19 @@ export class TasksPage extends LitElement {
                 font-weight: 300;
                 color: var(--text-secondary, #4b5563);
             }
+            task-panel {
+                flex: 0 0 var(--task-panel-width, 340px);
+                min-width: 0;
+                border-inline-start: 1px solid var(--border-color, #e5e7eb);
+            }
+            /* On a phone the open task takes the list's place, as a contact does. */
+            .layout.mobile task-panel {
+                flex: 1;
+                border-inline-start: none;
+            }
+            .layout.mobile.panel-open .main-content {
+                display: none;
+            }
             @media (max-width: 768px) {
                 .toolbar {
                     padding: 0 12px;
@@ -278,7 +312,10 @@ export class TasksPage extends LitElement {
     };
 
     private handleHashChange = () => {
+        // Back or Forward elsewhere, or a link: the entry beneath is not known.
+        if (window.location.hash !== this.taskEntryHash) this.taskEntry = false;
         if (this.parseHash()) void this.fetchTasks();
+        if (window.location.hash.startsWith('#/tasks')) void this.followAddress();
     };
 
     connectedCallback() {
@@ -297,6 +334,8 @@ export class TasksPage extends LitElement {
         super.disconnectedCallback();
         window.removeEventListener('resize', this.handleResize);
         window.removeEventListener('hashchange', this.handleHashChange);
+        // Away, the history beneath the open task's entry is not this page's to know.
+        this.taskEntry = false;
         this.settingsStore?.removeEventListener('change', this.handleSettingsChange);
         if (this.syncTimer) {
             clearInterval(this.syncTimer);
@@ -318,6 +357,7 @@ export class TasksPage extends LitElement {
         const params = new URLSearchParams(query);
         const calendar = params.get('list') ?? '';
         const search = params.get('q') ?? '';
+        this.addressTask = params.get('task') ?? '';
         let list = segment as SmartList;
         if (!SMART_LISTS.some(smart => smart.id === segment)) {
             // A bare `#/tasks`, which is what the Tasks tab sets, or a list this
@@ -327,8 +367,10 @@ export class TasksPage extends LitElement {
             // `replaceState` fires no `hashchange`, so the view is read here,
             // and the caller fetches on the answer as the event would have.
             list = 'all';
+            // The Tasks tab, back to a panel left open: it stays open.
+            if (!this.addressTask) this.addressTask = this.openTaskPath;
             if (!isSettingsHash(window.location.hash)) {
-                history.replaceState(history.state, '', this.hashFor(list, calendar, search));
+                history.replaceState(history.state, '', this.hashFor(list, calendar, search, this.addressTask));
             }
         }
         if (list !== this.selectedList || calendar !== this.selectedCalendar || search !== this.searchQuery) {
@@ -340,11 +382,12 @@ export class TasksPage extends LitElement {
         return this.wantedScope !== this.loadedScope;
     }
 
-    /** The address of a view: the list, then the calendar and the search. */
-    private hashFor(list: SmartList, calendar: string, query: string): string {
+    /** The address of a view: the list, then the calendar, the search and the open task. */
+    private hashFor(list: SmartList, calendar: string, query: string, task = ''): string {
         const params = new URLSearchParams();
         if (calendar) params.set('list', calendar);
         if (query) params.set('q', query);
+        if (task) params.set('task', task);
         const search = params.toString();
         return `#/tasks/${list}${search ? `?${search}` : ''}`;
     }
@@ -352,14 +395,79 @@ export class TasksPage extends LitElement {
     /** Goes to a view. The user's own move, so a history entry; completing a
      * bare address is not (see parseHash). Not while the Settings window is
      * open over the page: the URL is the window's, and assigning it would
-     * close the window. */
+     * close the window. The open task stays open beside it. */
     navigate(list: SmartList, calendar = this.selectedCalendar, query = this.searchQuery) {
-        const hash = this.hashFor(list, calendar, query);
+        this.writeHash(this.hashFor(list, calendar, query, this.openTaskPath), 'push');
+    }
+
+    /** The open task's path, when the panel shows one that is stored. */
+    private get openTaskPath(): string {
+        return this.panelOpen && this.openTask ? this.openTask.path : '';
+    }
+
+    /**
+     * Puts `hash` in the address bar: as an entry Back returns from, or in
+     * place of the one there, which fires no `hashchange`, so it is read here.
+     */
+    private writeHash(hash: string, entry: 'push' | 'replace') {
         if (updateSettingsBackground(hash)) {
             if (this.parseHash(hash)) void this.fetchTasks();
             return;
         }
-        if (window.location.hash !== hash) window.location.hash = hash;
+        if (window.location.hash === hash) return;
+        if (entry === 'push') {
+            window.location.hash = hash;
+            return;
+        }
+        history.replaceState(history.state, '', hash);
+        if (this.parseHash(hash)) void this.fetchTasks();
+    }
+
+    /**
+     * Names the open task in the address. Opened over the list, it has an
+     * entry of its own, which Back closes; another task opened in its place
+     * takes the same entry, so that Back does not walk through every task read.
+     */
+    private showTaskInAddress(path: string) {
+        this.addressTask = path;
+        const hash = this.hashFor(this.selectedList, this.selectedCalendar, this.searchQuery, path);
+        if (this.taskEntry) {
+            this.writeHash(hash, 'replace');
+            this.taskEntryHash = hash;
+            return;
+        }
+        this.writeHash(hash, 'push');
+        this.taskEntry = window.location.hash === hash;
+        this.taskEntryHash = hash;
+    }
+
+    /**
+     * Opens or closes the panel as the address now says: Back, Forward, or a
+     * link. A changed edit is asked about first, and kept, the address goes
+     * back to naming its task. A new task's panel is in no address, and stays.
+     */
+    private async followAddress() {
+        const wanted = this.addressTask;
+        const open = this.openTaskPath;
+        if (wanted === open || (!wanted && !open)) return;
+        const task = wanted ? this.tasks.find(t => t.path === wanted) : undefined;
+        if (wanted && !task) {
+            // Not loaded yet, which fetchTasks follows up; or not there at all.
+            if (!this.loading) this.writeHash(this.hashFor(this.selectedList, this.selectedCalendar, this.searchQuery, open), 'replace');
+            return;
+        }
+        if (!await this.leavePanel()) {
+            this.writeHash(this.hashFor(this.selectedList, this.selectedCalendar, this.searchQuery, open), 'replace');
+            return;
+        }
+        if (this.addressTask !== wanted) return;
+        if (task) {
+            this.openTask = task;
+            this.panelEditing = false;
+            this.panelOpen = true;
+        } else {
+            this.closePanel('none');
+        }
     }
 
     @state() private notConfigured = false;
@@ -384,10 +492,14 @@ export class TasksPage extends LitElement {
             this.colorOf = calendarColors(listing.calendars);
             this.lists = listing.calendars.map(list => ({ ...list, color: this.colorOf(list.path) }));
             this.tasks = listing.tasks.map(task => ({ ...task, color: this.colorOf(task.calendarPath) }));
+            this.followOpenTask();
             this.loadedScope = scope;
             this.scheduling = listing.scheduling === 'server' ? 'server' : 'email';
             this.settling = new Set();
             if (listing.failedCalendars > 0) this.toast('tasks.someListsFailed', undefined, 'error');
+            // The task a link or Back named, now that the list has it, or not.
+            this.loading = false;
+            void this.followAddress();
         } catch (e) {
             if (epoch !== this.readEpoch) return;
             if (isCalDAVNotConfigured(e)) {
@@ -429,6 +541,19 @@ export class TasksPage extends LitElement {
         this.mutationEpoch++;
         const row = { ...task, color: this.colorOf(task.calendarPath) };
         this.tasks = this.tasks.map(t => (t.path === path ? row : t));
+        this.followOpenTask();
+    }
+
+    /**
+     * The panel's task as the list now has it. Not while it is edited: the
+     * edit is saved against the version it began from, so that a change made
+     * elsewhere meanwhile is refused (412), not overwritten. A task the list
+     * no longer holds, ticked off out of this view, stays as it was.
+     */
+    private followOpenTask() {
+        const open = this.openTask;
+        if (!open || this.panelEditing) return;
+        this.openTask = this.tasks.find(task => task.path === open.path) ?? open;
     }
 
     async handleToggleComplete(task: TaskData, done: boolean) {
@@ -466,11 +591,16 @@ export class TasksPage extends LitElement {
 
     handleSaved(e: CustomEvent<{ task: TaskData; created: boolean }>) {
         const { task, created } = e.detail;
-        this.closeModal();
         this.mutationEpoch++;
         const row = { ...task, color: this.colorOf(task.calendarPath) };
         this.tasks = created ? [row, ...this.tasks] : this.tasks.map(t => (t.path === row.path ? row : t));
-        if (this.shows(row)) return;
+        // The panel stays, on the task as saved, which a new one's address now names.
+        this.openTask = row;
+        this.panelEditing = false;
+        if (this.shows(row)) {
+            if (created) this.showTaskInAddress(row.path);
+            return;
+        }
         if (created) {
             // A new task the view hides the moment it is saved reads as a save
             // that failed, such as an undated task added from Today. The view
@@ -493,6 +623,7 @@ export class TasksPage extends LitElement {
             if (removed?.sendFailed) this.toast('invitations.notTold', undefined, 'error');
             this.mutationEpoch++;
             this.tasks = this.tasks.filter(t => t.path !== task.path);
+            if (this.openTask?.path === task.path) this.closePanel();
         } catch (e) {
             console.error('Failed to delete task', e);
             this.failed('tasks.deleteFailed', e);
@@ -548,6 +679,7 @@ export class TasksPage extends LitElement {
             this.mutationEpoch++;
             this.lists = this.lists.filter(current => current.path !== list.path);
             this.tasks = this.tasks.filter(task => task.calendarPath !== list.path);
+            if (this.openTask?.calendarPath === list.path) this.closePanel();
             if (!this.isConnected) return;
             if (this.selectedCalendar === list.path && pageHash()?.startsWith('#/tasks')) {
                 // The selected list went away. Keep the current view and
@@ -566,21 +698,66 @@ export class TasksPage extends LitElement {
         return this.lists.some(list => !list.readOnly);
     }
 
-    private openCreate() {
+    /** Whether the panel's task may be left: see TaskPanel.confirmLeave. */
+    private async leavePanel(): Promise<boolean> {
+        const panel = this.renderRoot?.querySelector<TaskPanel>('task-panel');
+        return panel ? panel.confirmLeave() : true;
+    }
+
+    private async openCreate() {
         if (!this.canCreateTask) return;
-        this.editingTask = undefined;
-        this.modalOpen = true;
         this.mobileSidebarOpen = false;
+        if (!await this.leavePanel()) return;
+        if (this.panelOpen && this.panelEditing && !this.openTask) {
+            // A new task already being written, and its changes let go: a
+            // fresh panel, as the form begins again only when it opens.
+            this.panelOpen = false;
+            await this.updateComplete;
+        }
+        this.openTask = undefined;
+        this.panelEditing = true;
+        this.panelOpen = true;
     }
 
-    private openEdit(task: TaskData) {
-        this.editingTask = task;
-        this.modalOpen = true;
+    private async openPanel(task: TaskData) {
+        if (this.panelOpen && this.openTask?.path === task.path) return;
+        if (!await this.leavePanel()) return;
+        this.openTask = task;
+        this.panelEditing = false;
+        this.panelOpen = true;
+        this.showTaskInAddress(task.path);
     }
 
-    private closeModal() {
-        this.modalOpen = false;
-        this.editingTask = undefined;
+    /**
+     * `address` says how the address lets go of the task: `back` to the
+     * list's entry beneath when opening the task pushed it, for a close the
+     * user asked for; `replace` in place, for one the page makes, as on a
+     * deletion; `none` when the address has already moved on.
+     */
+    private closePanel(address: 'back' | 'replace' | 'none' = 'replace') {
+        const named = this.openTaskPath !== '' && this.addressTask === this.openTaskPath;
+        this.panelOpen = false;
+        this.panelEditing = false;
+        this.openTask = undefined;
+        if (!named || address === 'none') return;
+        this.addressTask = '';
+        if (address === 'back' && this.taskEntry) {
+            this.taskEntry = false;
+            history.back();
+            return;
+        }
+        this.taskEntry = false;
+        this.writeHash(this.hashFor(this.selectedList, this.selectedCalendar, this.searchQuery), 'replace');
+    }
+
+    /** An edit left unsaved: back to the task as it reads now, or, for a new one, closed. */
+    private cancelEdit() {
+        if (!this.openTask) {
+            this.closePanel();
+            return;
+        }
+        this.panelEditing = false;
+        this.followOpenTask();
     }
 
     private selectList(list: SmartList) {
@@ -645,7 +822,7 @@ export class TasksPage extends LitElement {
                 class="app-container ${this.sidebarCollapsed && !this.isMobile ? 'collapsed' : ''} ${this.isSidebarDragging ? 'dragging' : ''}"
                 style="${!this.sidebarCollapsed && !this.isMobile ? `--sidebar-width: ${this.sidebarWidth}px;` : ''}"
             >
-                <div class="layout">
+                <div class="layout ${this.isMobile ? 'mobile' : ''} ${this.panelOpen ? 'panel-open' : ''}">
                     <alps-sidebar
                         class="${this.isMobile ? 'mobile-sidebar' : 'desktop-sidebar'} ${this.mobileSidebarOpen ? 'open' : ''}"
                         .isMobile=${this.isMobile}
@@ -778,29 +955,34 @@ export class TasksPage extends LitElement {
                             .tasks=${this.visibleTasks}
                             .pendingPaths=${this.pendingPaths}
                             .settling=${this.settling}
+                            openPath=${this.panelOpen ? this.openTask?.path ?? '' : ''}
                             ?searching=${!!this.searchQuery}
                             ?loading=${this.loading}
                             @toggle-complete=${(e: CustomEvent) => void this.handleToggleComplete(e.detail.task, e.detail.done)}
-                            @open-task=${(e: CustomEvent) => this.openEdit(e.detail.task)}
+                            @open-task=${(e: CustomEvent) => void this.openPanel(e.detail.task)}
                         ></tasks-list>
                     </div>
+
+                    ${this.panelOpen ? html`
+                        <task-panel
+                            .task=${this.openTask}
+                            ?editing=${this.panelEditing}
+                            ?back=${this.isMobile}
+                            ?pending=${!!this.openTask && this.pendingPaths.has(this.openTask.path)}
+                            .lists=${this.lists}
+                            .defaultList=${defaultList}
+                            .scheduling=${this.scheduling}
+                            @edit=${() => { this.panelEditing = true; }}
+                            @cancel-edit=${() => this.cancelEdit()}
+                            @close=${() => this.closePanel('back')}
+                            @saved=${this.handleSaved}
+                            @conflict=${() => void this.fetchTasks()}
+                            @toggle-complete=${(e: CustomEvent) => void this.handleToggleComplete(e.detail.task, e.detail.done)}
+                            @delete=${(e: CustomEvent) => { this.taskToDelete = e.detail.task; }}
+                        ></task-panel>
+                    ` : nothing}
                 </div>
             </div>
-
-            <task-modal
-                .open=${this.modalOpen}
-                .task=${this.editingTask}
-                .lists=${this.lists}
-                .defaultList=${defaultList}
-                .scheduling=${this.scheduling}
-                @close=${() => this.closeModal()}
-                @saved=${this.handleSaved}
-                @conflict=${() => void this.fetchTasks()}
-                @delete=${(e: CustomEvent) => {
-                    this.closeModal();
-                    this.taskToDelete = e.detail.task;
-                }}
-            ></task-modal>
 
             ${this.listPromptOpen ? html`
                 <ui-prompt

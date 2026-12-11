@@ -20,6 +20,7 @@ import '../../../frontend/src/components/alps-create-button';
 import './contacts-categories';
 import './contacts-list';
 import './contact-view';
+import type { AlpsContactView } from './contact-view';
 import { popupStyles } from '../../../frontend/src/components/alps-popup';
 import { MailboxPage } from '../../../frontend/src/pages/mailbox-page';
 import { MessageList } from '../../../frontend/src/components/message-list';
@@ -431,10 +432,23 @@ export class ContactsPage extends LitElement {
   };
 
   private readHash(hash: string) {
-    // Remove any existing temporary contacts
-    this.contacts = this.contacts.filter((c: any) => !c.isTemporary);
-
     const match = hash.match(CONTACTS_ROUTE);
+    if (this.isEditing && this.selectedContact) {
+      // Back, Forward or a typed address that leaves the card being edited
+      // asks first, as a click on another card does; kept, the address goes
+      // back to the edit's.
+      const named = match?.[2] ? decodeURIComponent(match[2]) : '';
+      const open = this.selectedContact.uid?.replace(/^urn:uuid:/, '') || this.selectedContact.path;
+      if ((!named || named !== open) && this.contactView?.dirty) {
+        const editHash = this.editHash;
+        void this.leaveEdit().then(left => {
+          if (left) this.readHash(hash);
+          else if (editHash && window.location.hash !== editHash) history.replaceState(history.state, '', editHash);
+        });
+        return;
+      }
+    }
+
     if (match) {
       const catParam = match[1] ? decodeURIComponent(match[1]) : '';
       const uidParam = match[2] ? decodeURIComponent(match[2]) : '';
@@ -602,13 +616,12 @@ export class ContactsPage extends LitElement {
 
       // A list read does not navigate away from a form opened while it waited.
       const keepEditor = this.isEditing && this.selectedContact;
-      const temporary = keepEditor?.isTemporary ? keepEditor : null;
       // Rows remain usable during a refresh. Keep edits made since this read
       // began, including their new versions, while refreshing the other rows.
       const changed = new Map(this.contacts.filter(c => c.path && before.has(c.path) && before.get(c.path) !== c).map(c => [c.path, c]));
       const merge = (cards: any[]) => cards.map(c => changed.get(c.path) ?? c);
       const contacts = merge(data.contacts || []);
-      this.contacts = temporary ? [temporary, ...contacts] : contacts;
+      this.contacts = contacts;
       this.loadedQuery = query;
       this.lastLoadedAt = Date.now();
       if (!query) this.wholeBook = this.contacts;
@@ -656,13 +669,8 @@ export class ContactsPage extends LitElement {
   }
 
   async selectContact(contact: any, updateHash: boolean = true) {
-    if (contact.isTemporary) {
-      this.selectedContact = contact;
-      this.isEditing = true;
-      return;
-    }
-
     if (updateHash) {
+      if (contact.path !== this.selectedContact?.path && !await this.leaveEdit()) return;
       const catUrl = this.selectedCategory ? encodeURIComponent(this.selectedCategory) : 'all';
       const cleanUid = contact.uid?.replace(/^urn:uuid:/, '') || contact.path;
       this.writeHash(`#/contacts/${catUrl}/${encodeURIComponent(cleanUid)}`, 'push');
@@ -931,23 +939,44 @@ export class ContactsPage extends LitElement {
     this.showCreatePrompt = false;
   }
 
-  private handleCreateNew() {
+  /**
+   * Add Contact: an empty form, filed under the open category, that the list
+   * shows nothing for until Save writes it.
+   */
+  private async handleCreateNew() {
+    if (!await this.leaveEdit()) return;
     this.cardGeneration++;
     this.saving = false;
     this.selectedContacts = new Set();
-    const newContact = {
-      name: this.i18nStore?.t('contacts.unnamedContact'),
+    this.selectedContact = {
       categories: this.selectedCategory ? [this.selectedCategory] : [],
       isTemporary: true,
       creation_id: crypto.randomUUID()
     };
-
-    // Remove any existing temporary contacts first
-    this.contacts = this.contacts.filter((c: any) => !c.isTemporary);
-    this.contacts = [newContact, ...this.contacts];
-
-    this.selectedContact = newContact;
+    this.editHash = pageHash() ?? window.location.hash;
     this.isEditing = true;
+  }
+
+  private get contactView(): AlpsContactView | null {
+    return this.renderRoot?.querySelector('alps-contact-view') ?? null;
+  }
+
+  /** The address the open edit began at, put back when the user keeps editing
+   * after Back or Forward; see readHash. */
+  private editHash = '';
+
+  /**
+   * Whether the page may go on to show something else: at once when nothing
+   * is being edited or nothing is unsaved, and otherwise once the user agrees
+   * to discard the changes. The edit is ended then, before the caller
+   * navigates, so the address it writes does not ask again.
+   */
+  private async leaveEdit(): Promise<boolean> {
+    if (!this.isEditing) return true;
+    const view = this.contactView;
+    if (view && !await view.confirmLeave()) return false;
+    if (this.isEditing) this.endEdit();
+    return true;
   }
 
   /**
@@ -956,12 +985,8 @@ export class ContactsPage extends LitElement {
    * category from a search rewrote those cards and left every other card on the
    * old name, with both names then listed in the sidebar.
    *
-   * A new card not yet saved is in `this.contacts` too, filed under the open
-   * category, but it is in no book and has nothing to write. Now that the
-   * page waits for the writes, it must not count as carrying the category:
-   * counted, it would be the one card to write, the service would write
-   * nothing, and with New contact open a rename or removal of a category no
-   * saved card carries would stop there with nothing said.
+   * Only a card with a path is written: a card the list holds without one
+   * is in no book and has nothing to write.
    */
   private async cardsCarrying(category: string): Promise<any[]> {
     const cards = this.filterQuery ? ((await contactsService.fetchContacts()).contacts || []) : this.contacts;
@@ -1184,19 +1209,33 @@ export class ContactsPage extends LitElement {
         return;
       }
     }
+    this.editHash = pageHash() ?? window.location.hash;
     this.isEditing = true;
   }
 
   private handleCancelEdit() {
+    const wasNew = this.selectedContact?.isTemporary;
+    this.endEdit();
+    if (wasNew && !this.selectedCategory) {
+      this.writeHash('#/contacts/all', 'push');
+    }
+  }
+
+  /** Escape and the phone's back arrow, once the view has asked about
+   * unsaved changes: back to the list. */
+  private handleCloseCard() {
+    if (this.isEditing) this.endEdit();
+    this.selectedContact = null;
+    this.writeHash(this.listHash(), 'push');
+  }
+
+  /** The edit ends with nothing written: a new contact goes, and a card the
+   * edit could not save is shown as it is stored. */
+  private endEdit() {
     this.isEditing = false;
     if (this.selectedContact?.isTemporary) {
       this.cardGeneration++;
       this.selectedContact = null;
-      this.contacts = this.contacts.filter((c: any) => !c.isTemporary);
-
-      if (!this.selectedCategory) {
-        this.writeHash('#/contacts/all', 'push');
-      }
     } else if (this.selectedContact?.path && this.selectedContact.path === this.gonePath) {
       // The form was all that was left of a card deleted elsewhere.
       this.gonePath = null;
@@ -1304,9 +1343,10 @@ export class ContactsPage extends LitElement {
   /**
    * A form's save found its card deleted on another device.
    *
-   * Every later autosave would be answered the same way, so nothing more is
-   * sent for it. While the form is still open it stays, holding what the user
-   * typed, and the message says so; the card leaves the list either way.
+   * Every later save would be answered the same way, so nothing more is sent
+   * for it, and Save says so again. While the form is still open it stays,
+   * holding what the user typed, and the message says so; the card leaves the
+   * list either way.
    */
   private saveFoundGone(target: ContactSaveTarget, path: string) {
     target.gone = true;
@@ -1318,15 +1358,18 @@ export class ContactsPage extends LitElement {
   /**
    * Saves the form, one request at a time.
    *
-   * The form saves itself half a second after each change, and those saves
-   * used to overlap. Once versions are checked, an overlap is a refusal: the
-   * second save carries the version the first is about to replace. (For a new
-   * contact, an overlap made two contacts.) So a save now waits for the one in
-   * flight, and only the newest form state queued for each card is sent.
+   * Once versions are checked, two saves of a card that overlap are a
+   * refusal: the second carries the version the first is about to replace.
+   * (For a new contact, an overlap made two contacts.) So a save waits for
+   * the one in flight, and only the newest form state queued for each card is
+   * sent.
    */
   private async handleSave(payload: any, source = this.selectedContact) {
     if (!source || !this.saveActive) return;
-    if (source.path && this.goneCards.has(source.path)) return;
+    if (source.path && this.goneCards.has(source.path)) {
+      if (this.isEditing && this.selectedContact?.path === source.path) this.reportFailure('contacts.editDeletedElsewhere');
+      return;
+    }
     let target = this.saveTargets.get(source);
     if (!target || !this.ownsSave(target)) {
       const showing = this.selectedContact && (this.selectedContact === source || (source.path && source.path === this.selectedContact.path));
@@ -1377,11 +1420,18 @@ export class ContactsPage extends LitElement {
     const before = target.contact;
     const toolbarVersion = target.toolbarVersion;
     const editing = !before.isTemporary;
-    // After a refusal every autosave would be refused the same way, one error
-    // per keystroke. Nothing is sent until the edit is cancelled, which shows
-    // the stored card (handleCancelEdit).
+    // After a refusal every later save would be refused the same way. Nothing
+    // is sent until the edit is cancelled, which shows the stored card
+    // (handleCancelEdit); Save says why again.
     // Nor after its card was found deleted elsewhere (saveFoundGone).
-    if (target.conflicted || target.gone || (editing && (this.conflictedPath === before.path || this.gonePath === before.path))) return;
+    if (target.gone || (editing && this.gonePath === before.path)) {
+      if (this.showingSave(target)) this.reportFailure('contacts.editDeletedElsewhere');
+      return;
+    }
+    if (target.conflicted || (editing && this.conflictedPath === before.path)) {
+      if (this.showingSave(target)) this.reportFailure('contacts.saveConflict');
+      return;
+    }
     if (this.showingSave(target)) this.saving = true;
     try {
       // The editor has no field for the categories: the toolbar's star and
@@ -1402,7 +1452,7 @@ export class ContactsPage extends LitElement {
         // The page's version, not the form's: the form copied the card when
         // editing began, and each save since has moved it on.
         // Clearing one displayed copy must not clear the next hidden copy on
-        // every later autosave. Only fields changed since our last successful
+        // every later save. Only fields changed since our last successful
         // form save express a new editing gesture.
         // The address by its parts, once the editor has them: it edits them
         // and not the line.
@@ -1470,6 +1520,7 @@ export class ContactsPage extends LitElement {
       if (showing) {
         this.selectedContact = savedContact;
         this.wholeCardPath = savedContact.path;
+        this.isEditing = false;
       }
     } catch (e) {
       if (!(editing && isGone(e))) console.error('Error saving contact', e);
@@ -1898,9 +1949,10 @@ export class ContactsPage extends LitElement {
             .selectedCategory=${this.selectedCategory}
             .filterQuery=${this.filterQuery}
             @create-contact=${this.handleCreateNew}
-            @select-category=${(e: CustomEvent) => {
-        this.clearSearch();
+            @select-category=${async (e: CustomEvent) => {
         const cat = e.detail.category;
+        if (!await this.leaveEdit()) return;
+        this.clearSearch();
         if (cat === CATEGORY_ALL_CONTACTS) {
           this.writeHash('#/contacts/all', 'push');
         } else {
@@ -1981,11 +2033,7 @@ export class ContactsPage extends LitElement {
               @toggle-star=${this.handleToggleStarEvent}
               @update-categories=${this.handleUpdateCategories}
               @list-scrolled=${(e: CustomEvent) => this.listScrolled = e.detail.scrolled}
-              @close=${() => {
-                this.selectedContact = null;
-                this.isEditing = false;
-                this.writeHash(this.listHash(), 'push');
-              }}
+              @close=${this.handleCloseCard}
             ></alps-contact-view>
           </div>
         </div>

@@ -40,8 +40,8 @@ test('calendar storage opens the largest event by its reported DAV resource size
     await expect(items.nth(1)).toContainText('Small calendar item');
     await items.first().getByRole('link', { name: summary }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('dialog', { name: 'Event details' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: summary })).toBeVisible();
+    const panel = page.getByRole('region', { name: summary });
+    await expect(panel.getByRole('heading', { name: summary })).toBeVisible();
 });
 
 test('dismissing calendar storage returns keyboard focus to the calendar menu', async ({ page }) => {

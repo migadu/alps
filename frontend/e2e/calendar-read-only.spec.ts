@@ -44,14 +44,22 @@ test("Calendar and Tasks still open read-only items without offering writes", as
   await expect(calendar.getByRole("button", { name: "Add Event", exact: true })).toBeDisabled();
   await expect(calendar.getByRole("button", { name: /^Add event (?:on|at) /i })).toHaveCount(0);
   const month = calendar.locator("calendar-month-view");
-  const preview = month.locator("calendar-event-preview").filter({ visible: true });
+  // An event's chip opens it beside the calendar, with nothing to change.
   await month.locator(".event-chip", { hasText: meeting }).click();
-  await expect(preview.locator(".title")).toHaveText(meeting);
-  await expect(preview.locator(".edit-btn, .delete-btn, .answers")).toHaveCount(0);
-  await preview.press("Escape");
+  const eventPanel = calendar.getByRole("region", { name: meeting });
+  await expect(eventPanel.locator(".title")).toHaveText(meeting);
+  await expect(eventPanel.getByText("Read-only", { exact: true })).toBeVisible();
+  await expect(eventPanel.locator(".edit-btn, .delete-btn, .move-btn, .answers")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(eventPanel).toHaveCount(0);
+  // A task's chip opens the task beside the calendar, to be read only.
   await month.locator(".event-chip", { hasText: task }).click();
-  await expect(preview.locator(".title")).toHaveText(task);
-  await expect(preview.locator(".complete-btn, .edit-btn, .delete-btn")).toHaveCount(0);
+  const taskPanel = calendar.getByRole("region", { name: task });
+  await expect(taskPanel.locator("task-details h2")).toHaveText(task);
+  await expect(taskPanel.getByRole("checkbox", { name: "Mark as done" })).toBeDisabled();
+  await expect(taskPanel.locator(".edit-btn, .delete-btn")).toHaveCount(0);
+  await taskPanel.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(taskPanel).toHaveCount(0);
 
   for (const view of ["day", "week"]) {
     await page.goto(`/#/calendar/${view}/2099-06-16`);
@@ -67,10 +75,11 @@ test("Calendar and Tasks still open read-only items without offering writes", as
   await expect(taskRow.getByRole("checkbox")).toBeDisabled({ timeout: 15_000 });
   await expect(tasks.getByRole("button", { name: "Add Task" })).toBeDisabled();
   await taskRow.locator(".title").click();
-  const dialog = tasks.getByRole("dialog", { name: "Read-only" });
-  await expect(dialog).toBeVisible();
-  await expect(tasks.locator("task-modal .title-input input")).toHaveValue(task);
-  await expect(tasks.locator("task-modal textarea")).toHaveValue("View the task details");
+  const panel = tasks.getByRole("region", { name: task });
+  await expect(panel.locator("task-details h2")).toHaveText(task);
+  await expect(panel.locator("task-details .notes")).toHaveText("View the task details");
+  await expect(panel.locator("task-details .read-only")).toHaveText("Read-only");
+  await expect(panel.locator(".edit-btn, .delete-btn, alps-input, textarea")).toHaveCount(0);
   await expect(tasks.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
   await expect(tasks.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
 });

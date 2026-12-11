@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import '../../plugins/caldav/frontend/calendar-event-preview';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
 import { cleanup, mount, shadow, shadowAll } from './helpers/dom';
@@ -41,10 +41,9 @@ describe('scheduling status', () => {
         [false, false, undefined, undefined],
     ])('reports actual SMTP submission state for sent=%s and sendFailed=%s', async (sent, sendFailed, message, type) => {
         vi.spyOn(calendarService, 'createEvent').mockResolvedValue({ ok: 'true', path: event.path, sent, sendFailed });
-        const dialog = await mount<El>('calendar-event-modal', {
+        const dialog = await mount<El>('calendar-event-editor', {
             i18nStore, calendars: [{ path: event.calendarPath, name: 'Work', description: '' }],
-            initialDate: new Date(2026, 8, 16, 8), open: true,
-        });
+            initialDate: new Date(2026, 8, 16, 8), });
         dialog.summary = event.summary;
         const toast = vi.fn();
         window.addEventListener('show-toast', toast);

@@ -14,6 +14,11 @@ export class AlpsIconBtn extends LitElement {
    * opens none: the state belongs on the button, which is in here. */
   @property({ attribute: false }) expanded?: boolean;
 
+  /** Focuses the button inside, which is what takes the keys. */
+  override focus(options?: FocusOptions): void {
+    this.renderRoot.querySelector('button')?.focus(options);
+  }
+
   static styles = [motionStyles, css`
     :host {
       display: inline-flex;

@@ -1,6 +1,7 @@
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from 'lit';
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
 import '../../../frontend/src/components/alps-icon-btn';
+import { renderIcon } from '../../../frontend/src/utils/ui';
 
 const pushNamespace = 'https://bitfire.at/webdav-push';
 const retryDelay = 60_000;
@@ -114,13 +115,40 @@ export class CalendarPushController implements ReactiveController {
         document.removeEventListener('visibilitychange', this.onVisibility);
     }
 
+    /** The switch, a button in the Tasks toolbar. */
     render() {
-        const scope = this.discovery?.scope;
-        if (!scope || !this.discovery?.collections.length || Notification.permission === 'denied') return nothing;
-        const enabled = optedIn(scope) && Notification.permission === 'granted';
+        const enabled = this.enabled();
+        if (enabled === undefined) return nothing;
         return html`<alps-icon-btn class="calendar-push" icon="arrowsLeftRight"
             title=${this.t(enabled ? 'calendar.push.disable' : 'calendar.push.enable') ?? ''}
             .active=${enabled} .disabled=${this.changing} @click=${this.toggle}></alps-icon-btn>`;
+    }
+
+    /**
+     * The switch, an item of the Calendar toolbar's menu: Live updates, with
+     * On or Off at its end, as Time zone names its zone. It takes effect at
+     * once, and the menu stays open on it. Refused notifications take the item
+     * away, and the focus goes to the menu's first item.
+     */
+    renderMenuItem() {
+        const enabled = this.enabled();
+        if (enabled === undefined) return nothing;
+        return html`<button type="button" class="dropdown-item calendar-push" aria-pressed=${enabled}
+            aria-disabled=${this.changing ? 'true' : nothing}
+            @click=${async (click: Event) => {
+                const menu = (click.currentTarget as HTMLElement).closest('alps-popup');
+                await this.toggle();
+                await this.host.updateComplete;
+                if (menu && !menu.querySelector('.calendar-push')) menu.querySelector<HTMLElement>('.dropdown-item')?.focus();
+            }}>${renderIcon('arrowsLeftRight')}<span class="item-text">${this.t('calendar.menuLiveUpdates')}</span><span
+                class="item-end item-detail" aria-hidden="true">${this.t(enabled ? 'calendar.menuOn' : 'calendar.menuOff')}</span></button>`;
+    }
+
+    /** Whether this browser gets live updates, or nothing when it cannot. */
+    private enabled(): boolean | undefined {
+        const scope = this.discovery?.scope;
+        if (!scope || !this.discovery?.collections.length || Notification.permission === 'denied') return undefined;
+        return optedIn(scope) && Notification.permission === 'granted';
     }
 
     private onOnline = () => { void this.sync(); };

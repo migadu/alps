@@ -14,7 +14,7 @@
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-invitation-banner';
-import '../../plugins/caldav/frontend/task-modal';
+import '../../plugins/caldav/frontend/task-panel';
 import '../../plugins/caldav/frontend/tasks-list';
 import { I18nStore } from '../src/store/i18n-store';
 import { invitationService, type InvitationView } from '../../plugins/caldav/frontend/invitation-service';
@@ -92,11 +92,11 @@ describe('in French, a label keeps the space before its colon', () => {
 
   it("in the task editor, who assigned a task and the assignees' answers", async () => {
     const lists = [{ name: 'Work', description: '', path: '/cal/work/' }];
-    const assigned = await mount<El>('task-modal', { i18nStore, lists, defaultList: '/cal/work/', open: true, task: theirs });
+    const assigned = await mount<El>('task-panel', { i18nStore, lists, defaultList: '/cal/work/', editing: true, task: theirs });
     expect(text(assigned, '.assigned')).toBe('Attribuée par : Grace Hopper');
     cleanup();
 
-    const own = await mount<El>('task-modal', { i18nStore, lists, defaultList: '/cal/work/', open: true, task: mine });
+    const own = await mount<El>('task-panel', { i18nStore, lists, defaultList: '/cal/work/', editing: true, task: mine });
     expect(text(own, '.answers')).toBe('Grace Hopper : Terminé');
   });
 });

@@ -11,14 +11,18 @@ import '../../../frontend/src/components/alps-icon-btn';
 import '../../../frontend/src/components/alps-input';
 import '../../../frontend/src/components/alps-select';
 import '../../../frontend/src/components/alps-avatar';
-import '../../../frontend/src/components/alps-toolbar';
+import '../../../frontend/src/components/alps-detail-panel';
 import '../../../frontend/src/components/alps-popup';
+import '../../../frontend/src/components/ui-confirm';
 import { popupStyles } from '../../../frontend/src/components/alps-popup';
 import { isolatedCaption } from '../../../frontend/src/utils/bidi';
 import { writtenAddress } from '../../../frontend/src/utils/address-display';
-import { isComposingKey } from '../../../frontend/src/utils/active-element';
+import { focusIsLost, hasFocusWithin, isComposingKey } from '../../../frontend/src/utils/active-element';
+import type { AlpsInput } from '../../../frontend/src/components/alps-input';
+import type { AlpsIconBtn } from '../../../frontend/src/components/alps-icon-btn';
 import { ADDRESS_PARTS, type AddressParts } from './contacts-service';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { UnsavedEditHold } from '../../../frontend/src/utils/kept-edits';
 
 /** The label of each part of a postal address. */
 const ADDRESS_PART_LABELS: Record<keyof AddressParts, string> = {
@@ -103,8 +107,6 @@ export class AlpsContactView extends LitElement {
   @property({ type: Number }) selectedCount = 0;
   @property({ type: Boolean }) allSelectedStarred = false;
 
-  @state() private scrolled = false;
-
   @consume({ context: i18nContext })
   i18nStore!: I18nStore;
 
@@ -124,8 +126,12 @@ export class AlpsContactView extends LitElement {
    * and the form's birthday changes only when they make one.
    */
   @state() private birthday: BirthdayFields = { day: '', month: '', year: '' };
-  @state() private isDirty = false;
   @state() private newCategoryName = '';
+  /** The "Discard changes?" question, open while the page waits on it. */
+  @state() private askDiscard = false;
+  private answerDiscard?: (discard: boolean) => void;
+  /** The form as it opened, to tell whether anything has changed since. */
+  private opened = '';
 
   private handleAddCategory() {
     const name = this.newCategoryName.trim();
@@ -148,25 +154,6 @@ export class AlpsContactView extends LitElement {
       background: var(--bg-primary, #ffffff);
     }
     
-    .toolbar {
-      padding: 0 16px;
-      gap: 12px;
-      background: var(--bg-primary, #fff);
-      border-bottom: 1px solid var(--border-color, #e5e7eb);
-      z-index: 10;
-    }
-
-    .toolbar-spacer {
-      flex: 1;
-    }
-
-    .toolbar-separator {
-      width: 1px;
-      height: 20px;
-      background: var(--border-color);
-      margin: 0 8px;
-    }
-    
     .desktop-only {
       display: block;
     }
@@ -174,12 +161,6 @@ export class AlpsContactView extends LitElement {
       .desktop-only {
         display: none !important;
       }
-    }
-
-    .content {
-      flex: 1;
-      padding: 24px;
-      overflow-y: auto;
     }
 
     .empty-state {
@@ -383,34 +364,57 @@ export class AlpsContactView extends LitElement {
       align-items: center;
       gap: 8px;
     }
+
+    .heading {
+      margin: 0;
+      overflow: hidden;
+      font-size: 16px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      width: 100%;
+    }
   `];
 
+  /** The edit ended with the focus in it, on Save or Cancel or a field. */
+  private focusToPen = false;
+  /** Save was pressed on a new contact with nothing typed: the name says
+   * what Save needs, until something is typed. */
+  @state() private nothingTyped = false;
+
+  willUpdate(changedProperties: Map<string, any>) {
+    // Anything typed, in any field, is something to save.
+    if (this.nothingTyped && this.dirty) this.nothingTyped = false;
+    // An edit ending takes the button or field that had the focus away with
+    // it: the pen takes it then, as a task's does. Not when the focus is
+    // somewhere else, in the list say.
+    if (changedProperties.has('isEditing') && changedProperties.get('isEditing') && !this.isEditing) {
+      this.focusToPen = hasFocusWithin(this) || focusIsLost();
+    }
+  }
+
   updated(changedProperties: Map<string, any>) {
+    this.nameRegion();
+    this.moveFocus(changedProperties);
     if (changedProperties.has('contact') || changedProperties.has('isEditing')) {
       // From the card each time editing STARTS, as well as on a different card:
       // editing the same card again kept the previous form, so after a refused
       // save and a cancel the form came back holding the refused values rather
-      // than the version just read.
+      // than the version just read. A newer copy of the card being edited, its
+      // version moved on by a star in the list, leaves the form as typed.
       const startedEditing = changedProperties.has('isEditing') && this.isEditing;
-      // A new contact's first save gives it its path: the same card, not
-      // another one. Filled again from the open contact, which holds the
-      // form as that save sent it, the form lost whatever was typed while
-      // the save was on its way. So the form only takes the path.
-      const created = !startedEditing && this.isEditing && changedProperties.get('contact')?.isTemporary
-        && this.contact && !this.contact.isTemporary && this.contact.path && this.editForm && !this.editForm.path;
-      if (!created && ((changedProperties.has('isEditing') && !this.isEditing)
-        || (changedProperties.has('contact') && changedProperties.get('contact')?.path !== this.contact?.path)
-        || (changedProperties.get('contact')?.isTemporary && this.contact?.isTemporary && changedProperties.get('contact') !== this.contact))) {
-        this.flushPendingSave();
-      }
-      if (created) {
-        this.editForm = { ...this.editForm, path: this.contact.path };
-      } else if (this.contact && this.isEditing && (startedEditing || !this.editForm || this.editForm.path !== this.contact.path)) {
+      const before = changedProperties.get('contact');
+      const anotherNew = before?.isTemporary && this.contact?.isTemporary && before !== this.contact;
+      if (this.contact && this.isEditing && (startedEditing || anotherNew || !this.editForm || this.editForm.path !== this.contact.path)) {
         this.editContact = this.contact;
         this.editUsername = activeUsername() ?? (this.settingsStore?.getState().loginUsername || '');
         this.editForm = { ...this.contact };
         this.birthday = birthdayFields(String(this.editForm.birthday || ''));
-        this.isDirty = false;
         if (Array.isArray(this.editForm.emails) && this.editForm.emails.length > 0) {
           this.editForm.emails = this.editForm.emails.map((e: any, i: number) => ({ ...e, id: e.id || `emails:${i}` }));
         } else if (this.editForm.email) {
@@ -425,45 +429,126 @@ export class AlpsContactView extends LitElement {
         } else {
           this.editForm.phones = [{ value: '', type: '', id: crypto.randomUUID() }];
         }
+        this.opened = this.formState();
       }
     }
   }
 
-  private saveTimeout: any = null;
-  private pendingSave: (() => void) | null = null;
-  /** The card the form was opened on, retained across its first create. */
+  /**
+   * A region named for what it shows, as a task's panel is: the contact, a
+   * new one, or the contacts ticked. Empty, it is no region.
+   */
+  private nameRegion() {
+    const t = (key: string, params?: Record<string, number>) => this.i18nStore?.t(key, params) ?? key;
+    const label = this.selectedCount > 0 ? t('contacts.selectedContacts', { count: this.selectedCount })
+      : this.contact?.isTemporary ? t('contacts.newContact')
+      : this.contact ? this.contact.name || this.contact.email || t('contacts.unnamedContact')
+      : '';
+    if (!label) {
+      this.removeAttribute('role');
+      this.removeAttribute('aria-label');
+      return;
+    }
+    if (this.getAttribute('role') !== 'region') this.setAttribute('role', 'region');
+    if (this.getAttribute('aria-label') !== label) this.setAttribute('aria-label', label);
+  }
+
+  /**
+   * An edit begun starts in the name, as a task's does in its title; one
+   * ended hands the focus to the pen (see willUpdate).
+   */
+  private moveFocus(changedProperties: Map<string, any>) {
+    if (changedProperties.has('isEditing') && this.isEditing && this.selectedCount === 0) {
+      this.nothingTyped = false;
+      const name = this.shadowRoot?.querySelector<AlpsInput>('.edit-form alps-input');
+      if (name) void name.updateComplete.then(() => name.focus());
+    }
+    if (this.focusToPen) {
+      this.focusToPen = false;
+      const pen = this.shadowRoot?.querySelector<AlpsIconBtn>('.edit-btn');
+      if (pen) void pen.updateComplete.then(() => pen.focus());
+    }
+  }
+
+  /** The card the form was opened on, retained until its save is answered. */
   private editContact: any;
   private editUsername = '';
+  /** An unsaved edit holds automatic reloads back, and the browser asks
+   * before the tab goes. */
+  readonly unsavedEdit = new UnsavedEditHold(this, () => this.dirty);
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    clearTimeout(this.saveTimeout);
-    this.pendingSave = null;
+    this.settleDiscard(false);
   }
 
-  private flushPendingSave() {
-    const save = this.pendingSave;
-    this.pendingSave = null;
-    clearTimeout(this.saveTimeout);
-    this.saveTimeout = null;
-    save?.();
+  /**
+   * What the form holds, to compare with what it opened with. An email or
+   * phone row added and left empty is no change, nor is a field typed into
+   * and emptied again.
+   */
+  private formState(): string {
+    const form = this.editForm || {};
+    const text = (value: unknown) => String(value ?? '');
+    const filled = (list: any[] = []) => list.filter((p: any) => text(p.value).trim()).map((p: any) => [text(p.value), text(p.type)]);
+    return JSON.stringify([
+      ['name', 'nickname', 'organization', 'title', 'url', 'note', 'public_key'].map(field => text(form[field])),
+      ADDRESS_PARTS.map(part => text(form.address_parts?.[part])),
+      filled(form.emails), filled(form.phones), this.birthday,
+    ]);
   }
 
-  private debouncedSave() {
-    if (this.saveTimeout) {
-      clearTimeout(this.saveTimeout);
-    }
-    const form = this.editForm;
-    const contact = this.editContact;
-    const username = this.editUsername;
-    this.pendingSave = () => this.handleSave(form, contact, username);
-    this.saveTimeout = setTimeout(() => this.flushPendingSave(), 500);
+  /** Whether the form holds a change not yet saved. */
+  get dirty(): boolean {
+    return this.isEditing && this.formState() !== this.opened;
+  }
+
+  /**
+   * Whether the edit may be left: at once when nothing is unsaved, and
+   * otherwise once the user agrees to discard the changes. Not while a save
+   * is on its way.
+   *
+   * The page asks before it opens another card, a category or a new contact;
+   * the view asks before its own Cancel and back.
+   */
+  confirmLeave(): Promise<boolean> {
+    if (this.saving) return Promise.resolve(false);
+    if (!this.dirty) return Promise.resolve(true);
+    this.answerDiscard?.(false);
+    this.askDiscard = true;
+    return new Promise(resolve => { this.answerDiscard = resolve; });
+  }
+
+  private settleDiscard(discard: boolean) {
+    this.askDiscard = false;
+    const answer = this.answerDiscard;
+    this.answerDiscard = undefined;
+    answer?.(discard);
+  }
+
+  private async cancelEdit() {
+    if (await this.confirmLeave()) this.dispatchEvent(new CustomEvent('cancel-edit'));
+  }
+
+  /**
+   * The phone's back arrow: out of an edit, as Cancel does, and then out of
+   * the card. A new contact has no stored card to go back to, and its Cancel
+   * closes it.
+   */
+  private handleBack() {
+    if (this.isEditing && this.selectedCount === 0) void this.cancelEdit();
+    else this.dispatchEvent(new CustomEvent('close'));
+  }
+
+  /** Escape, which steps back as the arrow does. Ticked contacts have nothing
+   * to close. The card has no close button: it stays beside the list, as a
+   * message does beside its folder, until another is opened. */
+  private handleEscape() {
+    if (this.selectedCount === 0) this.handleBack();
   }
 
   private handleInput(field: string, value: unknown) {
     this.editForm = { ...this.editForm, [field]: value };
-    this.isDirty = true;
-    this.debouncedSave();
   }
 
   private handleAddressInput(part: keyof AddressParts, value: string) {
@@ -489,8 +574,6 @@ export class AlpsContactView extends LitElement {
         [field]: list,
         ...(field === 'emails' ? { email: list[0]?.value || '' } : { phone: list[0]?.value || '' })
       };
-      this.isDirty = true;
-      this.debouncedSave();
     }
   }
 
@@ -509,8 +592,6 @@ export class AlpsContactView extends LitElement {
       [field]: list,
       ...(field === 'emails' ? { email: list[0]?.value || '' } : { phone: list[0]?.value || '' })
     };
-    this.isDirty = true;
-    this.debouncedSave();
   }
 
   private formatTypeLabel(type: string | undefined, defaultLabel: string): string {
@@ -527,15 +608,28 @@ export class AlpsContactView extends LitElement {
     return `${prefix} ${defaultLabel}`;
   }
 
-  private handleSave(form = this.editForm, contact = this.editContact, username = this.editUsername) {
-    clearTimeout(this.saveTimeout);
-    this.saveTimeout = null;
-    this.pendingSave = null;
+  /**
+   * Save: the form goes to the page, which writes it and ends the edit once
+   * the server has it. A form with nothing changed ends the edit with
+   * nothing written.
+   */
+  private handleSave() {
+    if (this.saving) return;
+    if (!this.dirty) {
+      if (!this.contact?.isTemporary) {
+        this.dispatchEvent(new CustomEvent('cancel-edit'));
+        return;
+      }
+      // Nothing to save yet: said beside the name, where the focus goes.
+      this.nothingTyped = true;
+      this.shadowRoot?.querySelector<AlpsInput>('.edit-form alps-input')?.focus();
+      return;
+    }
     this.dispatchEvent(Object.assign(new CustomEvent('save', {
-      detail: form,
+      detail: this.editForm,
       bubbles: true,
       composed: true
-    }), { sourceContact: contact, sourceUsername: username }));
+    }), { sourceContact: this.editContact, sourceUsername: this.editUsername }));
   }
 
   private renderDetailRow(label: string, value: string, isEmail = false, isPhone = false) {
@@ -656,17 +750,19 @@ export class AlpsContactView extends LitElement {
       `;
     }
 
+    // Ticked contacts take the pane over an edit, which waits beneath them.
+    const editing = this.isEditing && this.selectedCount === 0;
+    const isNew = !!this.contact?.isTemporary;
     return html`
-      <alps-toolbar class="toolbar" ?scrolled=${this.scrolled}>
-        ${this.isMobile ? html`
-          <alps-icon-btn @click=${() => this.dispatchEvent(new CustomEvent('close'))} title="${this.i18nStore?.t('contacts.back')}" icon="arrowLeft"></alps-icon-btn>
-          <div class="toolbar-separator"></div>
-        ` : ''}
-
-        <alps-icon-btn title="${this.i18nStore?.t('contacts.delete')}" @click=${() => this.dispatchEvent(new CustomEvent('delete'))} icon="trash" ?disabled=${this.contact?.isTemporary}></alps-icon-btn>
+      <alps-detail-panel ?back=${this.isMobile} backLabel=${this.i18nStore?.t('contacts.back') ?? ''}
+        @panel-back=${this.handleBack} @panel-escape=${this.handleEscape}>
+        ${editing ? html`
+          <h2 slot="actions" class="heading">${this.i18nStore?.t(isNew ? 'contacts.newContact' : 'contacts.editContact')}</h2>
+        ` : html`
+        <alps-icon-btn slot="actions" title="${this.i18nStore?.t('contacts.delete')}" @click=${() => this.dispatchEvent(new CustomEvent('delete'))} icon="trash"></alps-icon-btn>
         
-        <alps-popup align="end" @popup-close=${() => {}}>
-          <alps-icon-btn slot="trigger" title="${this.i18nStore?.t('contacts.addToCategory')}" icon="folderOpen" ?disabled=${this.contact?.isTemporary}></alps-icon-btn>
+        <alps-popup slot="actions" align="end" @popup-close=${() => {}}>
+          <alps-icon-btn slot="trigger" title="${this.i18nStore?.t('contacts.addToCategory')}" icon="folderOpen"></alps-icon-btn>
           
           <div style="padding: 8px; display: flex; gap: 8px; cursor: default; min-width: 200px;" @click=${(e: Event) => e.stopPropagation()}>
             <input
@@ -711,46 +807,24 @@ export class AlpsContactView extends LitElement {
           ` : ''}
         </alps-popup>
 
-        <div class="toolbar-separator"></div>
+        <div slot="actions" class="toolbar-separator"></div>
         
-        <alps-icon-btn 
+        <alps-icon-btn slot="actions"
           title="${this.i18nStore?.t('contacts.toggleStar')}" 
           @click=${() => this.dispatchEvent(new CustomEvent('toggle-star'))} 
           icon=${this.isStarred ? 'starFourFill' : 'starFour'}
           ?active=${this.isStarred}
-          ?disabled=${this.contact?.isTemporary}
         ></alps-icon-btn>
         
-        <div class="toolbar-spacer"></div>
-        
         ${this.selectedCount > 0 ? '' : html`
-          <alps-icon-btn 
-            title=${this.isEditing ? this.i18nStore?.t('contacts.cancel') : this.i18nStore?.t('contacts.editContact')} 
-            @click=${() => {
-              if (this.isEditing) {
-                if (this.saveTimeout) clearTimeout(this.saveTimeout);
-                if (this.contact?.isTemporary && !this.isDirty) {
-                  // Do not save, just cancel
-                } else {
-                  this.handleSave();
-                }
-                this.dispatchEvent(new CustomEvent('cancel-edit'));
-              } else {
-                this.dispatchEvent(new CustomEvent('edit'));
-              }
-            }} 
+          <alps-icon-btn slot="end" class="edit-btn"
+            title=${this.i18nStore?.t('contacts.editContact')}
+            @click=${() => this.dispatchEvent(new CustomEvent('edit'))}
             icon="pen"
-            ?active=${this.isEditing}
           ></alps-icon-btn>
         `}
-      </alps-toolbar>
+        `}
 
-      <div class="content" @scroll=${(e: Event) => {
-        const isScrolled = (e.target as HTMLElement).scrollTop > 0;
-        if (this.scrolled !== isScrolled) {
-          this.scrolled = isScrolled;
-        }
-      }}>
         ${this.selectedCount > 0 ? html`
           <div class="empty-state" style="flex-direction: column; gap: 16px;">
             <div class="selection-icon">${renderIcon('users')}</div>
@@ -758,7 +832,7 @@ export class AlpsContactView extends LitElement {
           </div>
         ` : html`
         <div class="view-header">
-          <alps-avatar .name=${this.isEditing ? (this.editForm.name || this.editForm.email || 'Unknown') : (this.contact?.name || this.contact?.email || 'Unknown')} .email=${this.isEditing ? this.editForm.email : this.contact?.email} .src=${this.contact?.avatar || ''} .size=${100}></alps-avatar>
+          <alps-avatar .name=${(this.isEditing ? (this.editForm.name || this.editForm.email) : (this.contact?.name || this.contact?.email)) || this.i18nStore?.t('contacts.unnamedContact') || ''} .email=${this.isEditing ? this.editForm.email : this.contact?.email} .src=${this.contact?.avatar || ''} .size=${100}></alps-avatar>
         </div>
 
         ${this.isEditing ? html`
@@ -766,6 +840,7 @@ export class AlpsContactView extends LitElement {
             <alps-input 
               placeholder="${this.i18nStore?.t('contacts.name')}" 
               .value=${this.editForm.name || ''} 
+              .errorMessage=${this.nothingTyped ? this.i18nStore?.t('contacts.nothingToSave') : undefined}
               @input=${(e: any) => this.handleInput('name', e.target.value)}>
             </alps-input>
             <alps-input placeholder="${this.i18nStore?.t('contacts.nickname')}" .value=${this.editForm.nickname || ''} @input=${(e: any) => this.handleInput('nickname', e.target.value)}></alps-input>
@@ -857,7 +932,29 @@ export class AlpsContactView extends LitElement {
           </div>
         `}
         `}
-      </div>
+
+        ${editing ? html`
+          <div slot="footer" class="actions">
+            <alps-button class="cancel" variant="text" ?disabled=${this.saving} @click=${this.cancelEdit}>${this.i18nStore?.t('contacts.cancel')}</alps-button>
+            <alps-button class="save" variant="primary"
+              ?busy=${this.saving}
+              @click=${this.handleSave}>${this.i18nStore?.t('contacts.save')}</alps-button>
+          </div>
+        ` : ''}
+      </alps-detail-panel>
+
+      ${this.askDiscard ? html`
+        <ui-confirm
+          class="discard"
+          heading=${this.i18nStore?.t('contacts.discardTitle') ?? ''}
+          message=${this.i18nStore?.t('contacts.discardMessage') ?? ''}
+          confirmText=${this.i18nStore?.t('contacts.discard') ?? ''}
+          cancelText=${this.i18nStore?.t('contacts.keepEditing') ?? ''}
+          isDanger
+          @confirm=${() => this.settleDiscard(true)}
+          @cancel=${() => this.settleDiscard(false)}
+        ></ui-confirm>
+      ` : ''}
     `;
   }
 }

@@ -1,6 +1,6 @@
 import { consume } from '@lit/context';
 import { LitElement, css, html, nothing } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { customElement, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import '../../../frontend/src/components/alps-button';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
@@ -14,7 +14,6 @@ import { invitationService, pendingInvitationCount, type InvitationInboxItem, ty
 @customElement('calendar-invitations-page')
 export class CalendarInvitationsPage extends LitElement {
     @consume({ context: i18nContext, subscribe: true }) i18nStore?: I18nStore;
-    @property({ type: Boolean, reflect: true }) compact = false;
     @state() private view?: InvitationInboxView;
     @state() private loading = true;
     @state() private responding = false;
@@ -31,24 +30,10 @@ export class CalendarInvitationsPage extends LitElement {
             background: var(--bg-primary);
             color: var(--text-primary);
         }
-        :host([compact]) {
-            --btn-font-size: 13px;
-            --btn-padding: 6px 10px;
-            font-family: var(--font-base, 'Inter', sans-serif);
-            font-size: 14px;
-            line-height: 1.45;
-            height: auto;
-            max-height: min(65vh, 36rem);
-            overflow: auto;
-        }
         section {
             max-inline-size: 52rem;
             margin-inline: auto;
             padding: 1rem;
-        }
-        :host([compact]) section {
-            max-inline-size: none;
-            padding: .75rem;
         }
         header, .row, .actions {
             display: flex;
@@ -62,11 +47,6 @@ export class CalendarInvitationsPage extends LitElement {
         h1 {
             margin-block: .75rem;
             font-size: 1.5rem;
-        }
-        :host([compact]) h1 {
-            margin-block: .125rem .5rem;
-            font-size: 1rem;
-            line-height: 1.4;
         }
         a {
             color: var(--accent-color);
@@ -92,14 +72,10 @@ export class CalendarInvitationsPage extends LitElement {
             font-size: 1rem;
             overflow-wrap: anywhere;
         }
-        :host([compact]) .summary { font-size: .875rem; line-height: 1.4; }
         .meta {
             color: var(--text-secondary);
             margin-block: .25rem 0;
         }
-        :host([compact]) .meta,
-        :host([compact]) [role="status"] { font-size: .8125rem; }
-        :host([compact]) [role="status"] p { margin-block: .25rem; }
     `;
 
     connectedCallback(): void {
@@ -108,7 +84,7 @@ export class CalendarInvitationsPage extends LitElement {
         this.answerNotice = '';
         this.responding = false;
         this.reviewedMessages = new Set();
-        if (!this.compact) void this.load();
+        void this.load();
     }
 
     disconnectedCallback(): void {
@@ -219,10 +195,10 @@ export class CalendarInvitationsPage extends LitElement {
         const status = this.loading ? 'messageList.loading' : this.loadError || (partial ? 'invitations.inboxPartial'
             : this.view?.items.length ? '' : 'invitations.inboxEmpty');
         return html`<section aria-labelledby="inbox-title">
-            ${this.compact ? nothing : html`<header>
+            <header>
                 <a href="#/calendar">${t('navigation.calendar')}</a>
                 <alps-button ?disabled=${this.loading || this.responding} @click=${() => this.load()}>${t('mailboxPage.refresh')}</alps-button>
-            </header>`}
+            </header>
             <h1 id="inbox-title" tabindex="-1">${t('invitations.inboxTitle')}</h1>
             <div role="status">
                 ${this.answerNotice ? html`<p>${t(this.answerNotice)}</p>` : ''}

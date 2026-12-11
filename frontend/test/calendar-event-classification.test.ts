@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import '../../plugins/caldav/frontend/calendar-event-preview';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
 import { cleanup, mount, shadow } from './helpers/dom';
@@ -27,7 +27,7 @@ describe('event classification', () => {
 
     it('offers the imported classification and can clear it', async () => {
         const save = vi.spyOn(calendarService, 'updateEvent').mockResolvedValue({ ok: 'true', path: event.path });
-        const dialog = await mount<El>('calendar-event-modal', { i18nStore, event: { ...event, classification: 'X-ORGANIZATION' }, open: true });
+        const dialog = await mount<El>('calendar-event-editor', { i18nStore, event: { ...event, classification: 'X-ORGANIZATION' } });
         await dialog.updateComplete;
         const picker = shadow<El>(dialog, '#event-classification');
         await picker.updateComplete;

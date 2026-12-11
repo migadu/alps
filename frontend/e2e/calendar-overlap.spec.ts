@@ -31,7 +31,7 @@ test('overlapping events can each be seen and opened in day and week', async ({ 
 
     for (const [index, chip] of [planning, review].entries()) {
       await chip.click();
-      await expect(page.locator('calendar-event-preview').filter({ visible: true })).toContainText(events[index].summary);
+      await expect(page.locator('calendar-page event-panel')).toContainText(events[index].summary);
       await page.keyboard.press('Escape');
     }
   }

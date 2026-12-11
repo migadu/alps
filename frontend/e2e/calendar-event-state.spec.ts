@@ -15,6 +15,6 @@ test('the calendar marks a cancelled event and names its state in the preview', 
   const event = page.locator('calendar-time-grid .time-event').filter({ hasText: 'Workshop cancelled' });
   await expect(event.getByRole('img', { name: 'Cancelled', exact: true })).toBeVisible();
   await event.click();
-  const preview = page.locator('calendar-event-preview').filter({ visible: true });
+  const preview = page.locator('calendar-page event-panel');
   await expect(preview.getByText('Cancelled', { exact: true })).toBeVisible();
 });

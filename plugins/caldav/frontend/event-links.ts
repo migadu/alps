@@ -7,6 +7,9 @@ export interface EventLink {
     edit: boolean;
 }
 
+/** What the panel beside the calendar holds, as the address names it: an event, or a task by its path. */
+export type CalendarItem = { event: EventLink } | { task: string };
+
 export function eventLinkFrom(params: URLSearchParams): EventLink | undefined {
     const path = params.get('eventPath');
     const uid = params.get('eventUID');
@@ -26,6 +29,22 @@ export function eventLinkHash(base: string, link: EventLink): string {
     return `${path}?${params}`;
 }
 
+/** The address of a view, `base`, with the item open beside it. */
+export function calendarItemHash(base: string, item?: CalendarItem): string {
+    if (!item) return base;
+    if ('event' in item) return eventLinkHash(base, item.event);
+    const [path, query] = base.split('?');
+    const params = new URLSearchParams(query);
+    params.set('task', item.task);
+    return `${path}?${params}`;
+}
+
 export function linkToEvent(event: EventData, edit = false): EventLink {
-    return { path: event.path, uid: event.uid, occurrence: event.recurrenceId, edit };
+    return { path: event.path, uid: event.uid, occurrence: event.recurrenceId || undefined, edit };
+}
+
+/** Whether `event` is the one, or the occurrence, `link` names. */
+export function linksTo(link: EventLink, event: EventData): boolean {
+    return !event.task && event.path === link.path && event.uid === link.uid
+        && (event.recurrenceId || undefined) === link.occurrence;
 }

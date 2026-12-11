@@ -21,7 +21,7 @@ test('calendar guest suggestions expand nested contact groups into distinct atte
   await login(page);
   await page.goto('/#/calendar/month/2026-09');
   await page.getByRole('button', { name: 'Add Event', exact: true }).click();
-  const field = page.locator('calendar-event-modal alps-address-input.guests');
+  const field = page.locator('calendar-event-editor alps-address-input.guests');
   const guests = field.getByRole('textbox', { name: 'Guests', exact: true });
   await guests.fill('ADA-GROUP@example.test');
   await guests.press('Enter');

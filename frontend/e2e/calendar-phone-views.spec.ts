@@ -25,8 +25,13 @@ test('a phone can read a week as a list and the same date stays selected on a wi
   await expect(list).not.toContainText(`Earlier task ${run}`);
   await expect(page.locator('calendar-week-view')).toHaveCount(0);
   await row.tap();
-  await expect(page.locator('calendar-event-preview').filter({ visible: true })).toContainText(summary);
+  // The event takes the screen, the list hidden beneath it.
+  const panel = page.locator('calendar-page event-panel');
+  await expect(panel).toContainText(summary);
+  await expect(list).toBeHidden();
   await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(row).toBeVisible();
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.locator('calendar-week-view')).toBeVisible();

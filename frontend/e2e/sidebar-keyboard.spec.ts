@@ -332,7 +332,7 @@ test("a click on the strip's Create button opens no overlay of its own", async (
       }).observe(el, { attributeFilter: ["peeking"] });
     });
     await create.click();
-    const modal = page.locator("calendar-page calendar-event-modal");
+    const modal = page.locator("calendar-page calendar-event-editor");
     await expect(modal.getByLabel("Summary", { exact: true })).toBeVisible();
     const peekedAfter = await page.evaluate(() => (window as unknown as { peekedAfter: number | null }).peekedAfter);
     expect(peekedAfter === null || peekedAfter >= 250, `the overlay opened ${peekedAfter}ms after the pointer came`).toBe(true);

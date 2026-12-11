@@ -15,11 +15,11 @@ import '../src/components/message-list';
 import '../src/components/alps-thread-card';
 import '../src/pages/print-page';
 import '../../plugins/caldav/frontend/calendar-event-preview';
-import '../../plugins/caldav/frontend/task-modal';
+import '../../plugins/caldav/frontend/task-panel';
 import '../../plugins/caldav/frontend/tasks-list';
 import '../../plugins/carddav/frontend/contact-view';
 import '../../plugins/caldav/frontend/calendar-invitation-banner';
-import '../../plugins/caldav/frontend/calendar-event-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
 import { cleanup, mount, shadow, shadowAll, text, update, waitFor } from './helpers/dom';
 import { generateQuote } from '../src/utils/email-quote';
 import { I18nStore } from '../src/store/i18n-store';
@@ -224,15 +224,15 @@ describe('people in calendar events, tasks and contacts', () => {
       path: '/cal/work/report.ics', calendarPath: '/cal/work/', etag: 'v1',
     };
     const lists = [{ name: 'Work', description: '', path: '/cal/work/' }];
-    const assigned = await mount<HTMLElement & Record<string, any>>('task-modal', {
-      i18nStore, lists, open: true,
+    const assigned = await mount<HTMLElement & Record<string, any>>('task-panel', {
+      i18nStore, lists, editing: true,
       task: { ...task, role: 'attendee', organizer: { email: 'grace@example.org', name: OVERRIDE }, attendees: [{ email: 'ada@example.com' }] },
     });
     expect(pairs(shadow(assigned, '.assigned'))).toEqual([[OVERRIDE, null]]);
     cleanup();
 
     const mine = { ...task, role: 'organizer', organizer: { email: 'ada@example.com' }, attendees: [{ email: 'grace@example.org', name: OVERRIDE, status: 'completed' }, { email: 'bob@example.org' }] };
-    const organized = await mount<HTMLElement & Record<string, any>>('task-modal', { i18nStore, lists, open: true, task: mine });
+    const organized = await mount<HTMLElement & Record<string, any>>('task-panel', { i18nStore, lists, editing: true, task: mine });
     expect(pairs(shadow(organized, '.assigned.answers'))).toEqual([[OVERRIDE, null], ['bob@example.org', 'ltr']]);
 
     const list = await mount<HTMLElement & Record<string, any>>('tasks-list', { i18nStore, tasks: [mine], now: new Date(2026, 8, 14) });
@@ -346,13 +346,13 @@ describe('names in invitation sentences', () => {
       organizer: { email: 'grace@example.org', name: OVERRIDE }, attendees: [],
     };
     const calendars = [{ name: 'Work', description: '', path: '/cal/work/' }];
-    const named = await mount<HTMLElement>('calendar-event-modal', { i18nStore, calendars, open: true, event });
+    const named = await mount<HTMLElement>('calendar-event-editor', { i18nStore, calendars, event });
     expect(pairs(shadow(named, '.organized-by'))).toEqual([[OVERRIDE, null]]);
     expect(text(named, '.organized-by')).toBe(`Organized by ${OVERRIDE}`);
     cleanup();
 
-    const unnamed = await mount<HTMLElement>('calendar-event-modal', {
-      i18nStore, calendars, open: true, event: { ...event, organizer: { email: 'שלום@example.com' } },
+    const unnamed = await mount<HTMLElement>('calendar-event-editor', {
+      i18nStore, calendars, event: { ...event, organizer: { email: 'שלום@example.com' } },
     });
     expect(pairs(shadow(unnamed, '.organized-by'))).toEqual([['שלום@example.com', 'ltr']]);
     expect(text(unnamed, '.organized-by')).toBe('Organized by שלום@example.com');

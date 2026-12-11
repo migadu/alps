@@ -72,14 +72,23 @@ test('Web Push opts in and refreshes Calendar only for registered topics in this
   await login(page);
   await page.goto('/#/calendar/month/2026-06');
   const calendar = page.locator('calendar-page');
-  const enable = calendar.getByRole('button', { name: 'Enable live calendar updates' });
-  await expect(enable).toBeVisible();
+  const more = calendar.locator('.toolbar-menu-btn');
+  await expect(more).toHaveAccessibleName('More options');
+  await more.click();
+  const live = calendar.getByRole('button', { name: 'Live updates', exact: true });
+  await expect(live).toHaveAttribute('aria-pressed', 'false');
+  await expect(live).toContainText('Off');
   const monthView = page.locator('calendar-month-view');
   await expect(monthView.locator('.event-chip', { hasText: series })).toHaveCount(3);
   expect(registrations).toBe(0);
-  await enable.click();
+  await live.click();
   await expect.poll(() => registrations).toBe(1);
-  await expect(calendar.getByRole('button', { name: 'Disable live calendar updates' })).toBeEnabled();
+  // It takes effect at once, and the menu stays open on it.
+  await expect(live).toHaveAttribute('aria-pressed', 'true');
+  await expect(live).toContainText('On');
+  await expect(live).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(live).toBeHidden();
   expect(await page.evaluate(() => sessionStorage.getItem('test-vapid'))).toBe(vapidKey);
   const registration = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations())[0].scope);
   expect(registration).toContain(`/calendar-push/${scope}/`);

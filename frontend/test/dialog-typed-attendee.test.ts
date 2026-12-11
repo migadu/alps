@@ -8,8 +8,8 @@
  * gone.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import '../../plugins/caldav/frontend/calendar-event-modal';
-import '../../plugins/caldav/frontend/task-modal';
+import '../../plugins/caldav/frontend/calendar-event-editor';
+import '../../plugins/caldav/frontend/task-panel';
 import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
 import { cleanup, mount, shadow } from './helpers/dom';
@@ -45,11 +45,10 @@ async function pressSave(el: El, field: El, leaving: boolean) {
 }
 
 async function eventEditor() {
-  const el = await mount<El>('calendar-event-modal', {
+  const el = await mount<El>('calendar-event-editor', {
     i18nStore,
     calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
     initialDate: new Date(2026, 8, 14, 10, 0),
-    open: true,
   });
   el.summary = 'Review';
   await el.updateComplete;
@@ -57,7 +56,7 @@ async function eventEditor() {
 }
 
 async function taskEditor() {
-  const el = await mount<El>('task-modal', { i18nStore, lists: [{ name: 'Tasks', path: '/cal/tasks/' }], open: true });
+  const el = await mount<El>('task-panel', { i18nStore, lists: [{ name: 'Tasks', path: '/cal/tasks/' }], editing: true });
   el.title = 'Call';
   await el.updateComplete;
   return { el, field: shadow<El>(el, 'alps-address-input.assignees') };

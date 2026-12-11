@@ -111,13 +111,15 @@ const dueDate = (editor: Locator) => editor.locator("alps-input.due-date input")
 const dueTime = (editor: Locator) => editor.locator("alps-input.due-time input");
 const allDayBox = (editor: Locator) => editor.locator("input.all-day");
 
-/** Opens a task's editor the way a user does: by clicking its row. */
+/** Opens a task's editor the way a user does: its row opens it beside the
+ * list to be read, and the pen there to be edited. */
 async function openTask(page: Page, title: string): Promise<Locator> {
   await page.goto("/#/tasks/all");
   const row = taskRow(page, title);
   await expect(row).toBeVisible({ timeout: 15_000 });
   await row.locator(".title").click();
-  const editor = page.locator("tasks-page task-modal");
+  const editor = page.locator("tasks-page task-panel");
+  await editor.getByRole("button", { name: "Edit Task", exact: true }).click();
   await expect(dueDate(editor)).toBeVisible();
   return editor;
 }
@@ -181,7 +183,7 @@ async function save(page: Page, editor: Locator, confirm?: string): Promise<numb
     await editor.locator("ui-confirm").getByRole("button", { name: confirm, exact: true }).click();
   }
   const response = await write;
-  // Closed once the save is through: the form is gone with the window.
+  // Back to reading once the save is through: the form is gone.
   await expect(editor.locator("alps-input.due-date")).toHaveCount(0);
   return response.status();
 }
@@ -422,8 +424,8 @@ test("a task CREATED in the UI can then be given a due date", async ({ page }) =
   await expect(page.locator("tasks-page .calendar-lists")).toBeVisible({ timeout: 15_000 });
 
   await page.locator("tasks-page alps-create-button").click();
-  // Scoped to the editor: the page behind it has a search box.
-  const editor = page.locator("tasks-page task-modal");
+  // Scoped to the editor: the page beside it has a search box.
+  const editor = page.locator("tasks-page task-panel");
   const titleField = editor.locator("alps-input.title-input input");
   await expect(titleField).toBeVisible();
   await titleField.fill(title);

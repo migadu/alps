@@ -18,16 +18,16 @@ test('an organizer can invite a guest to one occurrence', async ({ page }) => {
   const chips = grid.locator('.event-chip', { hasText: summary });
   await expect(chips).toHaveCount(3);
   await chips.nth(1).click();
-  await grid.locator('calendar-event-preview').filter({ visible: true }).getByRole('button', { name: 'Edit Event' }).click();
-  await page.getByRole('button', { name: 'Edit this occurrence', exact: true }).click();
-  const editor = page.locator('calendar-event-modal');
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit Event' }).click();
+  await page.locator('calendar-page event-panel').getByRole('button', { name: 'Edit this occurrence', exact: true }).click();
+  const editor = page.locator('calendar-event-editor');
   const guests = editor.locator('alps-address-input.guests input');
   await expect(guests).toBeVisible();
   await guests.fill(added);
   await guests.press('Enter');
   await editor.getByRole('button', { name: 'Save', exact: true }).click();
   await editor.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(editor.locator('dialog')).toHaveCount(0);
+  await expect(editor).toHaveCount(0);
 
   const stored = await readCalendarObject(uid);
   if (!stored) throw new Error('The calendar object is missing after the scoped save');

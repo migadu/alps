@@ -101,7 +101,7 @@ describe('an edit of a contact deleted elsewhere', () => {
     expect(update.mock.calls.map(([path]) => path)).toEqual(['/book/ada.vcf']);
   });
 
-  it('says so once, keeps the form as typed, and sends nothing more', async () => {
+  it('says so on each Save, keeps the form as typed, and sends nothing more', async () => {
     const el = contactsPage(grace(), true);
     const toasts = record<CustomEvent>(window, 'show-toast');
     const update = vi.spyOn(contactsService, 'updateContact').mockRejectedValue(gone());
@@ -110,7 +110,9 @@ describe('an edit of a contact deleted elsewhere', () => {
     await el.handleSave({ path: '/book/grace.vcf', name: 'Grace Brewster Hopper', categories: '' });
 
     expect(update).toHaveBeenCalledTimes(1);
-    expect(messages(toasts)).toEqual(['contacts.editDeletedElsewhere']);
+    // The second Save is answered too: nothing is sent, and the reason is
+    // given again.
+    expect(messages(toasts)).toEqual(['contacts.editDeletedElsewhere', 'contacts.editDeletedElsewhere']);
     // The form stays open over what was typed; only the list lets the card go.
     expect(el.isEditing).toBe(true);
     expect(el.selectedContact?.path).toBe('/book/grace.vcf');

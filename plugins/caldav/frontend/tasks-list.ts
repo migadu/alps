@@ -7,6 +7,7 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { renderIcon } from '../../../frontend/src/utils/ui';
 import { isolatedCaption } from '../../../frontend/src/utils/bidi';
 import '../../../frontend/src/components/alps-loader';
+import '../../../frontend/src/components/alps-round-checkbox';
 import { compareClosed, compareTasks, formatDue, groupOf, priorityBand, TASK_GROUP_ORDER } from './tasks-service';
 import type { TaskData, TaskGroup } from './tasks-service';
 
@@ -51,6 +52,8 @@ export class TasksList extends LitElement {
      * with nothing left to untick.
      */
     @property({ attribute: false }) settling: Set<string> = new Set();
+    /** The task open in the panel beside the list, drawn as the open row. */
+    @property({ type: String }) openPath = '';
     @property({ type: Boolean }) searching = false;
     @property({ type: Boolean }) loading = false;
     /** The clock rows are grouped against; the current time when unset. */
@@ -104,42 +107,18 @@ export class TasksList extends LitElement {
         .row.focused {
             background: var(--bg-tertiary, #f3f4f6);
         }
+        .row.open {
+            background: var(--bg-selected, #eff6ff);
+        }
         /* The keyboard cursor, drawn as the mail list draws its own: an
            outline, which forced colors keep where they repaint the background. */
         .scroll:focus-within .row.focused {
             outline: 2px solid var(--accent-color);
             outline-offset: -2px;
         }
+        /* The shared tick box, its top on the title's first line. */
         .check {
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 20px;
-            height: 20px;
             margin-top: 1px;
-            padding: 0;
-            border: 2px solid var(--text-muted, #9ca3af);
-            border-radius: 50%;
-            background: transparent;
-            color: #fff;
-            cursor: pointer;
-        }
-        .check:hover {
-            border-color: var(--accent-color, #2563eb);
-        }
-        .check:disabled {
-            opacity: 0.5;
-            cursor: progress;
-        }
-        .row.done .check {
-            background: var(--accent-fill, #2563eb);
-            border-color: var(--accent-fill, #2563eb);
-        }
-        .check svg {
-            width: 12px;
-            height: 12px;
-            fill: currentColor;
         }
         .body {
             flex: 1;
@@ -290,25 +269,23 @@ export class TasksList extends LitElement {
         const now = this.now ?? new Date();
         return html`
             <div
-                class="row ${done ? 'done' : ''} ${cancelled ? 'cancelled' : ''} ${this.focusedIndex === index ? 'focused' : ''}"
+                class="row ${done ? 'done' : ''} ${cancelled ? 'cancelled' : ''} ${this.focusedIndex === index ? 'focused' : ''} ${task.path === this.openPath ? 'open' : ''}"
                 @click=${() => {
                     this.focusedIndex = index;
                     this.open(task);
                 }}
             >
-                <button
+                <alps-round-checkbox
                     class="check"
-                    role="checkbox"
-                    aria-checked=${done ? 'true' : 'false'}
-                    aria-label=${t(done ? 'tasks.markNotDone' : 'tasks.markDone')}
+                    ?checked=${done}
+                    label=${t(done ? 'tasks.markNotDone' : 'tasks.markDone')}
                     ?disabled=${task.readOnly || this.pendingPaths.has(task.path)}
+                    ?pending=${this.pendingPaths.has(task.path)}
                     @click=${(e: Event) => {
                         e.stopPropagation();
                         this.toggle(task);
                     }}
-                >
-                    ${done ? renderIcon('check') : ''}
-                </button>
+                ></alps-round-checkbox>
                 <div class="body">
                     <div class="title"><bdi>${task.title || t('tasks.untitled')}</bdi></div>
                     <div class="meta">
