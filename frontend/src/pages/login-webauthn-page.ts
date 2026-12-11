@@ -7,6 +7,7 @@ import { setLoginNotice } from '../utils/login-notice';
 
 
 import '../components/alps-auth-card';
+import '../components/alps-banner';
 
 /** A POST's answer, with its body read as JSON: `null` when it was not JSON,
  * as from a proxy's error page. */
@@ -59,33 +60,12 @@ export class LoginWebAuthnPage extends LitElement {
 
     .status {
       margin-bottom: 24px;
-      padding: 8px 12px;
-      border-radius: var(--radius-md, 6px);
-      font-size: 14px;
+    }
+
+    /* Centred, as the card is. */
+    .status span {
+      flex: 1;
       text-align: center;
-    }
-    
-    /* The theme defines --error / --success / --accent-color. There has never
-       been a --color-* family, nor any -muted variant, so every declaration in
-       this block resolved to nothing: the status banner on the second-factor
-       screen — the element that tells the user whether their security key
-       worked — rendered with no background, no border and inherited text. */
-    .status.error {
-      background: color-mix(in srgb, var(--error, #ef4444) 12%, transparent);
-      color: var(--error, #ef4444);
-      border: 1px solid color-mix(in srgb, var(--error, #ef4444) 30%, transparent);
-    }
-    
-    .status.info {
-      background: color-mix(in srgb, var(--accent-color, #2563eb) 12%, transparent);
-      color: var(--accent-color, #2563eb);
-      border: 1px solid color-mix(in srgb, var(--accent-color, #2563eb) 30%, transparent);
-    }
-    
-    .status.success {
-      background: color-mix(in srgb, var(--success, #16a34a) 12%, transparent);
-      color: var(--success, #16a34a);
-      border: 1px solid color-mix(in srgb, var(--success, #16a34a) 30%, transparent);
     }
 
     .code-label {
@@ -456,9 +436,9 @@ export class LoginWebAuthnPage extends LitElement {
         subtitle="${this.i18nStore?.t(this.usingCode ? 'webauthn.recovery.instruction' : 'webauthn.instruction')}"
       >
         ${this.statusMessage ? html`
-          <div class="status ${this.statusType}">
-            ${this.statusMessage}
-          </div>
+          <alps-banner boxed class="status" variant=${this.statusType}>
+            <span>${this.statusMessage}</span>
+          </alps-banner>
         ` : ''}
         
         ${this.usingCode ? this._renderCode() : html`
