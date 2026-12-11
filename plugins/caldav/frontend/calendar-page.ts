@@ -2305,10 +2305,16 @@ export class CalendarPage extends LitElement {
         if (focusIsLost()) this.renderRoot.querySelector<HTMLElement>('.toolbar-menu-btn')?.focus();
     }
 
-    private focusJumpDate = () => {
+    private focusJumpDate = async () => {
+        const popup = this.renderRoot.querySelector<AlpsPopup>('.jump-date-popup');
         const input = this.renderRoot.querySelector<AlpsInput>('.jump-date-form alps-input');
-        if (!input) return;
+        if (!input || !popup) return;
         input.value = localDateKey(this.currentDate);
+        // `popup-open` fires before AlpsPopup has rendered its open state and
+        // shown its popover. A hidden input cannot take focus, so wait for the
+        // popup and field updates before focusing it.
+        await popup.updateComplete;
+        await input.updateComplete;
         input.focus();
     }
 

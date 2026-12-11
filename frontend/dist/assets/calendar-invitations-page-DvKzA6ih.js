@@ -1,4 +1,4 @@
-import{_ as e,d as t,f as n,g as r,l as i,o as a,x as o,y as s}from"./lit-l8X9rfR5.js";import{a as c,t as l}from"./alps-button-DZGAArzo.js";import{b as u}from"./settings-store-DA3t2IAp.js";import{c as d,o as f,s as p}from"./fetch-utils-C4Ylwsky.js";import{Jt as m,Xt as h,mt as g,qt as _}from"./index-CkTe2sFj.js";var v=class extends r{constructor(...e){super(...e),this.loading=!0,this.responding=!1,this.loadError=``,this.answerNotice=``,this.reviewedMessages=new Set,this.generation=0}static{this.styles=o`
+import{_ as e,d as t,f as n,g as r,l as i,o as a,x as o,y as s}from"./lit-l8X9rfR5.js";import{a as c,t as l}from"./alps-button-DZGAArzo.js";import{b as u}from"./settings-store-DA3t2IAp.js";import{c as d,o as f,s as p}from"./fetch-utils-C4Ylwsky.js";import{Jt as m,Xt as h,mt as g,qt as _}from"./index-Cw_ACwmO.js";var v=class extends r{constructor(...e){super(...e),this.loading=!0,this.responding=!1,this.loadError=``,this.answerNotice=``,this.reviewedMessages=new Set,this.generation=0}static{this.styles=o`
         :host {
             display: block;
             height: 100%;
