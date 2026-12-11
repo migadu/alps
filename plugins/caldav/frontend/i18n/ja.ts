@@ -182,6 +182,7 @@ export default {
     view: '表示',
     today: '今日',
     jumpToDate: '日付に移動',
+    jumpToDateSubmit: '移動',
     date: '日付',
     invalidDate: '有効な日付を入力してください。',
     allDay: '終日',

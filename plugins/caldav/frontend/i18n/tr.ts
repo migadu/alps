@@ -183,6 +183,7 @@ export default {
     view: 'Görünüm',
     today: 'Bugün',
     jumpToDate: 'Tarihe git',
+    jumpToDateSubmit: 'Git',
     date: 'Tarih',
     invalidDate: 'Geçerli bir tarih girin.',
     allDay: 'Tüm Gün',

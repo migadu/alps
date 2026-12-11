@@ -185,6 +185,7 @@ export default {
     view: 'Вид',
     today: 'Сегодня',
     jumpToDate: 'Перейти к дате',
+    jumpToDateSubmit: 'Перейти',
     date: 'Дата',
     invalidDate: 'Введите допустимую дату.',
     allDay: 'Весь день',

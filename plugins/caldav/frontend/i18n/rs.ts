@@ -134,6 +134,7 @@ export default {
         view: 'Приказ',
         today: 'Данас',
         jumpToDate: 'Иди на датум',
+        jumpToDateSubmit: 'Иди',
         date: 'Датум',
         invalidDate: 'Унесите исправан датум.',
         allDay: 'Цео дан',

@@ -315,7 +315,7 @@ The Calendar guest field also searches the connected CalDAV server's principal d
 
 In Day and Week views, timed events that overlap appear side by side within their day. A timed event with no overlap uses the full day column.
 
-The **Go to date** button in the Calendar toolbar opens any selected date in Day view. Browser Back returns to the previous view.
+The **Go to date** button in the Calendar toolbar asks for a date; **Go** opens it in Day view. Browser Back returns to the previous view.
 
 **Agenda** lists events and shown tasks for seven days starting at the selected date. Previous and Next move by seven days. Each entry opens the same event or task preview as the grids. In Month, select **+N more** to open Agenda at that day and see the events that did not fit.
 

@@ -133,6 +133,7 @@ export default {
         view: 'View',
         today: 'Today',
         jumpToDate: 'Go to date',
+        jumpToDateSubmit: 'Go',
         date: 'Date',
         invalidDate: 'Enter a valid date.',
         allDay: 'All Day',
