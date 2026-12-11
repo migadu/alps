@@ -159,6 +159,7 @@ export class LoginPage extends LitElement {
       color: #ffffff;
       border: var(--btn-border-width, 1px) solid var(--accent-fill-border, transparent);
       border-radius: var(--btn-radius, 4px);
+      corner-shape: var(--btn-corner-shape, round);
       box-shadow: var(--btn-shadow, none);
       font-family: inherit;
       font-size: var(--btn-font-size, 14px);

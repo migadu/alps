@@ -77,8 +77,9 @@
      --raised-border-width, --raised-border-color, --raised-radius,
      --raised-shadow, and --raised-arrow: none for a menu without the arrow
      toward what opened it. A button: --btn-border-width, --btn-border-color (the
-     outlined ones), --btn-shadow, and --btn-pressed, the transform of one
-     pressed. A field: --input-border-width, --input-border-color. */
+     outlined ones), --btn-shadow, --btn-pressed, the transform of one
+     pressed, and --btn-corner-shape, the corner-shape its --btn-radius is
+     drawn with (notch cuts a square from each corner). A field: --input-border-width, --input-border-color. */
 }
 
 :root[dir='rtl'] {

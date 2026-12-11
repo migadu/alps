@@ -102,6 +102,7 @@ export class AlpsButton extends LitElement {
       font-size: var(--btn-font-size, 14px);
       font-weight: 500;
       border-radius: var(--btn-radius, 4px);
+      corner-shape: var(--btn-corner-shape, round);
       padding: var(--btn-padding, 8px 16px);
       cursor: pointer;
       transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;

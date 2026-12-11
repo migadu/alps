@@ -67,11 +67,12 @@ const SURFACES = [
   { name: 'a toast', border: '1px solid rgba(255, 255, 255, 0.1)', styles: AlpsToast.styles, selector: '.toast-container', radius: '6px', shadow: '0 4px 12px rgba(0,0,0,0.15)' },
 ] as const;
 
+/** Each button with an edge; `shape` is the rule its corners are in. */
 const BUTTONS = [
-  { name: 'a button', styles: AlpsButton.styles, selector: ':host([variant="normal"]) button' },
-  { name: 'a primary button', styles: AlpsButton.styles, selector: ':host([variant="primary"]) button' },
-  { name: 'a danger button', styles: AlpsButton.styles, selector: ':host([variant="danger"]) button' },
-  { name: 'the sign-in button', styles: LoginPage.styles, selector: '.submit-btn' },
+  { name: 'a button', styles: AlpsButton.styles, selector: ':host([variant="normal"]) button', shape: 'button' },
+  { name: 'a primary button', styles: AlpsButton.styles, selector: ':host([variant="primary"]) button', shape: 'button' },
+  { name: 'a danger button', styles: AlpsButton.styles, selector: ':host([variant="danger"]) button', shape: 'button' },
+  { name: 'the sign-in button', styles: LoginPage.styles, selector: '.submit-btn', shape: '.submit-btn' },
 ] as const;
 
 const FIELDS = [
@@ -85,7 +86,7 @@ const OTHERS = Object.values(THEME_BUNDLES).filter((theme) => !theme.id.startsWi
 
 describe('a theme that sets no edges', () => {
   it('is every theme but Pixel', () => {
-    const EDGES = /^(raised-|btn-border|btn-shadow|btn-pressed|input-border)/;
+    const EDGES = /^(raised-|btn-border|btn-shadow|btn-pressed|btn-corner|input-border)/;
     for (const theme of OTHERS) expect(Object.keys(theme.tokens ?? {}).filter((key) => EDGES.test(key)), theme.id).toEqual([]);
   });
 
@@ -96,9 +97,10 @@ describe('a theme that sets no edges', () => {
     expect(resolve(rule['box-shadow']!)).toBe(shadow);
   });
 
-  it.each(BUTTONS)('leaves $name a 1px border and no shadow', ({ styles, selector }) => {
+  it.each(BUTTONS)('leaves $name a 1px border, round corners and no shadow', ({ styles, selector, shape }) => {
     const rule = declarations(styles, selector);
     expect(resolve(rule['border']!)).toMatch(/^1px solid /);
+    expect(resolve(declarations(styles, shape)['corner-shape']!)).toBe('round');
     expect(resolve(rule['box-shadow']!)).toBe('none');
   });
 
@@ -125,10 +127,15 @@ describe.each(PIXEL)('$name', (theme) => {
     expect(resolve(rule['box-shadow']!, theme)).toMatch(/^4px 4px 0 0 #[0-9a-f]{6}$/);
   });
 
-  it.each(BUTTONS)('gives $name a 2px edge and a hard shadow', ({ styles, selector }) => {
+  it.each(BUTTONS)('gives $name a 2px edge, notched corners and a hard shadow', ({ styles, selector, shape }) => {
     const rule = declarations(styles, selector);
+    const corners = declarations(styles, shape);
     expect(resolve(rule['border']!, theme)).toMatch(/^2px solid #[0-9a-f]{6}$/);
     expect(resolve(rule['box-shadow']!, theme)).toMatch(/^2px 2px 0 0 #[0-9a-f]{6}$/);
+    // The notch is one pixel of the edge: as deep as the edge is wide. A
+    // deeper one steps inward, and the edge breaks at the step.
+    expect(resolve(corners['corner-shape']!, theme)).toBe('notch');
+    expect(resolve(corners['border-radius']!, theme)).toBe(resolve(rule['border']!, theme).split(' ')[0]);
   });
 
   it('draws a menu as a plain box, without the arrow', () => {

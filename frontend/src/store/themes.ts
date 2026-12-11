@@ -61,8 +61,8 @@ const MIGADU_TOKENS = {
    Mono is set for all text alike, a 5 plain from an S even in a list's dates
    and sizes. It has Latin, Cyrillic and basic Greek; other scripts fall back
    to the system's. Menus, dialogs and windows have square corners, a 2px
-   edge and a hard shadow; buttons too, and a button pressed drops into its
-   shadow. Each mode gives the colours. */
+   edge and a hard shadow; buttons too, with their corner pixel cut away, and
+   a button pressed drops into its shadow. Each mode gives the colours. */
 const PIXEL_FONT = '"Departure Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
 const PIXEL_TOKENS = {
   'font-base': PIXEL_FONT,
@@ -73,7 +73,9 @@ const PIXEL_TOKENS = {
   'radius-md': '0',
   'radius-lg': '0',
   'input-radius': '0',
-  'btn-radius': '0',
+  // A button's corner pixel is cut away, as wide as its edge.
+  'btn-radius': '2px',
+  'btn-corner-shape': 'notch',
   'raised-radius': '0',
   'raised-border-width': '2px',
   'raised-arrow': 'none',

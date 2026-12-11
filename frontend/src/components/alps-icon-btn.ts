@@ -32,6 +32,7 @@ export class AlpsIconBtn extends LitElement {
       cursor: pointer;
       padding: var(--btn-icon-padding, 6px);
       border-radius: var(--btn-radius, 4px);
+      corner-shape: var(--btn-corner-shape, round);
       display: flex;
       align-items: center;
       justify-content: center;
