@@ -151,12 +151,32 @@ export class SettingsWindow extends LitElement {
 
     .sections {
       flex: 0 0 220px;
+      display: flex;
+      flex-direction: column;
       box-sizing: border-box;
       overflow-y: auto;
       overflow-x: hidden;
       padding: 8px 0;
       background: var(--chrome-bg, transparent);
       border-inline-end: var(--pane-border-width, 1px) solid var(--border-color);
+    }
+
+    /* A column so the version can sit at its foot; a list too long for the
+       window scrolls rather than squeezing its rows. */
+    .sections > * {
+      flex-shrink: 0;
+    }
+
+    /* The server's version, centred at the foot of the list, inside the
+       rows' inline margins. */
+    .version {
+      margin-block-start: auto;
+      padding-block: 12px 4px;
+      padding-inline: 12px;
+      color: var(--text-muted, #6b7280);
+      font-size: 12px;
+      text-align: center;
+      overflow-wrap: anywhere;
     }
 
     .main-view {
@@ -495,6 +515,9 @@ export class SettingsWindow extends LitElement {
         ${this.renderSection('accounts', 'users', t('settings.categories.accounts'), category)}
         ${this.renderSection('webauthn', 'fingerprint', t('settings.categories.webauthn'), category)}
         ${registry.getSettingsTabs().map(tab => this.renderSection(tab.id, tab.icon, t(tab.labelKey), category))}
+        ${this.settingsState?.serverVersion
+          ? html`<div class="version">${this.settingsState.serverVersion}</div>`
+          : ''}
       </nav>
     `;
   }
