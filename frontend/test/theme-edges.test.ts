@@ -21,6 +21,8 @@ import { AlpsMessageComposer } from '../src/components/alps-message-composer';
 import { AlpsToast } from '../src/components/toast-notification';
 import { AlpsButton } from '../src/components/alps-button';
 import { AlpsInput } from '../src/components/alps-input';
+import { AlpsTextarea } from '../src/components/alps-textarea';
+import { RawEditor } from '../../plugins/managesieve/frontend/raw-editor';
 import { AlpsSelect } from '../src/components/alps-select';
 import { LoginPage } from '../src/pages/login-page';
 import { THEME_BUNDLES, type ThemeBundle } from '../src/store/themes';
@@ -77,6 +79,8 @@ const BUTTONS = [
 
 const FIELDS = [
   { name: 'a text field', styles: AlpsInput.styles, selector: 'input' },
+  { name: 'a text area', styles: AlpsTextarea.styles, selector: 'textarea' },
+  { name: "the filter script's box", styles: RawEditor.styles, selector: '.code-area' },
   { name: 'a select', styles: AlpsSelect.styles, selector: 'select' },
   { name: 'the sign-in fields', styles: LoginPage.styles, selector: '.native-input' },
 ] as const;
