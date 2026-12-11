@@ -85,6 +85,9 @@
      drawn with (notch cuts a square from each corner). A pill (a count, a
      category): --pill-radius and --pill-corner-shape. A circle (an avatar,
      a dot): --round-radius. A field: --input-border-width, --input-border-color.
+     A tick box, the browser's unless --checkbox-appearance is none: then
+     --checkbox-size, --checkbox-radius, --checkbox-tick (an image, on the
+     accent fill) and --checkbox-disabled-opacity, with a field's edge.
      The shadow a bar or pane casts on what scrolls past it (the header, a
      toolbar, the sidebar): --edge-shadow-color and --edge-shadow-blur, which
      at 0 draws a hard 2px band. A card or chip lifted off the page:

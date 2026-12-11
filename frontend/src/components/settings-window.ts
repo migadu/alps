@@ -22,6 +22,7 @@ import { loadComponent, registry } from '../plugin-registry';
 import './alps-page-load-error';
 import './alps-loader';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { checkboxStyles } from '../utils/checkbox-styles';
 
 /**
  * The window's z-index: under every composer, whose own start at 1000
@@ -86,7 +87,7 @@ export class SettingsWindow extends LitElement {
   @state() private settingsState!: SettingsState;
   @state() private isMobile = window.innerWidth <= MOBILE_MAX_WIDTH;
 
-  static styles = css`
+  static styles = [checkboxStyles, css`
     :host {
       position: fixed;
       inset: 0;
@@ -234,7 +235,7 @@ export class SettingsWindow extends LitElement {
       height: 16px;
       cursor: pointer;
     }
-  `;
+  `];
 
   /** Where focus was when the window opened, to give back when it closes. */
   private previouslyFocused: Element | null = null;

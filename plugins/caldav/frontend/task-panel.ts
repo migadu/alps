@@ -27,6 +27,7 @@ import { motionStyles } from '../../../frontend/src/utils/motion';
 import { focusIsLost, hasFocusWithin } from '../../../frontend/src/utils/active-element';
 import type { AlpsIconBtn } from '../../../frontend/src/components/alps-icon-btn';
 import { UnsavedEditHold } from '../../../frontend/src/utils/kept-edits';
+import { checkboxStyles } from '../../../frontend/src/utils/checkbox-styles';
 
 const PRESETS = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const;
 
@@ -113,6 +114,7 @@ export class TaskPanel extends LitElement {
 
     static styles = [
         motionStyles,
+        checkboxStyles,
         css`
             :host {
                 display: block;

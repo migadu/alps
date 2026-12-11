@@ -14,13 +14,14 @@ import '../components/alps-loader';
 import '../components/alps-icon-btn';
 import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
+import { checkboxStyles } from '../utils/checkbox-styles';
 
 @customElement('login-page')
 export class LoginPage extends LitElement {
   @consume({ context: i18nContext })
   i18nStore!: I18nStore;
 
-  static styles = [motionStyles, fieldStyles, css`
+  static styles = [motionStyles, checkboxStyles, fieldStyles, css`
     .form-group {
       margin-bottom: 16px;
       position: relative;

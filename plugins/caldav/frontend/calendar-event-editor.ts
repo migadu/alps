@@ -27,6 +27,7 @@ import { motionStyles } from '../../../frontend/src/utils/motion';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { calendarTimeEntry } from './calendar-time-entry';
 import { UnsavedEditHold } from '../../../frontend/src/utils/kept-edits';
+import { checkboxStyles } from '../../../frontend/src/utils/checkbox-styles';
 
 type TimeField = 'start' | 'end';
 
@@ -176,6 +177,7 @@ export class CalendarEventEditor extends LitElement {
 
     static styles = [
         motionStyles,
+        checkboxStyles,
         css`
             :host {
                 display: block;

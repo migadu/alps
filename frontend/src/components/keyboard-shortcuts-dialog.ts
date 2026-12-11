@@ -8,6 +8,7 @@ import './alps-button';
 import { motionStyles } from '../utils/motion';
 import { CALENDAR_VIEW_SHORTCUTS } from '../utils/keyboard-shortcuts';
 import './ui-modal';
+import { checkboxStyles } from '../utils/checkbox-styles';
 
 @customElement('keyboard-shortcuts-dialog')
 export class KeyboardShortcutsDialog extends LitElement {
@@ -30,7 +31,7 @@ export class KeyboardShortcutsDialog extends LitElement {
   private changed = () => this.requestUpdate();
   private close = () => this.renderRoot.querySelector<UIModal>('ui-modal')?.close();
 
-  static styles = [motionStyles, css`
+  static styles = [motionStyles, checkboxStyles, css`
     ui-modal::part(card) {
       box-sizing: border-box;
       max-inline-size: calc(100vw - 32px);

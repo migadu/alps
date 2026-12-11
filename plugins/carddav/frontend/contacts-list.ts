@@ -12,6 +12,7 @@ import '../../../frontend/src/components/alps-icon-btn';
 import '../../../frontend/src/components/alps-banner';
 import '../../../frontend/src/components/alps-button';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { checkboxStyles } from '../../../frontend/src/utils/checkbox-styles';
 
 @customElement('alps-contacts-list')
 export class AlpsContactsList extends LitElement {
@@ -99,6 +100,7 @@ export class AlpsContactsList extends LitElement {
 
   static styles = [
     motionStyles,
+    checkboxStyles,
     MessageList.styles,
     css`
     :host {
