@@ -38,11 +38,14 @@ export const popupStyles = css`
     z-index: 10;
   }
 
-  .dropdown-item:hover:not(:disabled) {
+  .dropdown-item:hover:not(:disabled, [aria-disabled="true"]) {
     background-color: var(--bg-tertiary, #f3f4f6);
   }
 
-  .dropdown-item:disabled {
+  /* Dimmed, as a disabled item is. One marked with aria-disabled keeps its
+     place in the keys' order, as the ARIA menu pattern has it. */
+  .dropdown-item:disabled,
+  .dropdown-item[aria-disabled="true"] {
     opacity: 0.5;
     cursor: not-allowed;
   }
@@ -73,6 +76,21 @@ export const popupStyles = css`
     fill: currentColor;
     color: var(--text-secondary, #4b5563);
     flex-shrink: 0;
+  }
+
+  /* An item that opens a submenu ends with a caret, as desktop menus mark
+     one; directional, it points the other way in a right-to-left language. */
+  .dropdown-item .submenu-caret {
+    display: flex;
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--text-muted, #6b7280);
+  }
+
+  .dropdown-item .submenu-caret svg {
+    width: 12px;
+    height: 12px;
+    color: inherit;
   }
 
   .item-text {

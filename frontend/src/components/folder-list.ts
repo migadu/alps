@@ -512,16 +512,6 @@ export class FolderList extends LitElement {
       gap: 8px;
       flex: 1;
     }
-    .dropdown-item.submenu-trigger .caret-icon {
-      margin-inline-start: auto;
-      color: var(--text-muted, #6b7280);
-      display: flex;
-      align-items: center;
-    }
-    .dropdown-item.submenu-trigger .caret-icon svg {
-      width: 12px;
-      height: 12px;
-    }
   `];
 
   private toggleFolder(e: Event | null, folderName: string) {
@@ -1284,7 +1274,7 @@ export class FolderList extends LitElement {
                       <div class="trigger-label">
                         ${renderIcon('sortAscending')} <span class="item-text">${this.i18nStore?.t('folderList.order')}</span>
                       </div>
-                      <div class="caret-icon">${renderIcon('caretRight')}</div>
+                      <span class="submenu-caret">${renderIcon('caretRight')}</span>
                     </button>
                     
                     <button class="dropdown-item" ?disabled=${isFirst} @click=${(e: Event) => {
