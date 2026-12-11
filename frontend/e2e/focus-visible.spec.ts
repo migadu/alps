@@ -42,6 +42,40 @@ function focusedOutline(page: Page) {
   });
 }
 
+/**
+ * What cuts off the focused element's ring: each element around it that clips
+ * what overflows it, short of where the ring reaches (its offset and width
+ * past the border). An element of overflow: clip may clip further out, by its
+ * overflow-clip-margin.
+ */
+function ringClippedBy(page: Page) {
+  return page.evaluate(() => {
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    const ring = getComputedStyle(active!);
+    const reach = parseFloat(ring.outlineOffset) + parseFloat(ring.outlineWidth);
+    const r = active!.getBoundingClientRect();
+    const cut: string[] = [];
+    let el: Element | null = active!;
+    while ((el = el.assignedSlot ?? el.parentElement ?? (el.getRootNode() as ShadowRoot).host ?? null)) {
+      const s = getComputedStyle(el);
+      if (s.overflowX === "visible" && s.overflowY === "visible") continue;
+      const margin = s.overflowX === "clip" && s.overflowY === "clip" ? parseFloat(s.overflowClipMargin) || 0 : 0;
+      const b = el.getBoundingClientRect();
+      const clip = {
+        top: b.top + parseFloat(s.borderTopWidth) - margin,
+        bottom: b.bottom - parseFloat(s.borderBottomWidth) + margin,
+        start: b.left + parseFloat(s.borderLeftWidth) - margin,
+        end: b.right - parseFloat(s.borderRightWidth) + margin,
+      };
+      if (r.top - reach < clip.top || r.bottom + reach > clip.bottom || r.left - reach < clip.start || r.right + reach > clip.end) {
+        cut.push([el.localName, ...el.classList].join("."));
+      }
+    }
+    return cut;
+  });
+}
+
 /** The forced colors palette has no transparent: what is painted is a system colour. */
 const PAINTED = { style: "solid", color: expect.not.stringMatching(/^rgba\(0, 0, 0, 0\)$/) };
 
@@ -74,4 +108,14 @@ test("an alps-button reached by Tab is ringed in the accent", async ({ page }) =
     return color;
   });
   await expect.poll(() => focusedOutline(page)).toEqual({ style: "solid", width: "2px", color: accent });
+});
+
+test("the Compose button's ring is not cut off by its own edge", async ({ page }) => {
+  await login(page);
+  const compose = page.locator("alps-folder-list alps-create-button alps-button");
+  await expect(compose).toBeVisible();
+
+  await tabTo(page, compose, "Compose");
+  await expect.poll(() => focusedOutline(page)).toMatchObject({ style: "solid", width: "2px" });
+  expect(await ringClippedBy(page)).toEqual([]);
 });
