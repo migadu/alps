@@ -86,6 +86,11 @@ func run() int {
 		fmt.Fprintf(os.Stderr, "Error generating options: %v\n", err)
 		return 1
 	}
+	// A binary built without the version linked in (go build, go run) shows
+	// none rather than "unknown".
+	if version != "unknown" {
+		options.Version = version
+	}
 
 	// Apply config file values
 	if config.Server.TempDir != "" {

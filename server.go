@@ -468,6 +468,7 @@ type Options struct {
 	SMTPTimeout             time.Duration           // SMTP operation timeout, 0 means use default (30 seconds)
 	WebAuthn                WebAuthnOptions         // WebAuthn configuration
 	Branding                BrandingOptions         // Default theme and login logo; the zero value is alps as it ships
+	Version                 string                  // The release this binary was built as (v1.2.1), shown in Settings; empty shows none
 	Plugins                 map[string]PluginConfig // Generic plugin configuration
 	Provider                provider.Options        // Mail provider configuration
 	ClusterBroadcaster      ClusterBroadcaster      // Optional interface for cluster message broadcasting
