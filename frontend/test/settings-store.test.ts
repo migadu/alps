@@ -96,6 +96,16 @@ describe('signing in', () => {
     expect(store.getState().pushNewMail).toBe(false);
   });
 
+  it('keeps the version the server names', async () => {
+    signedIn();
+    serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, { Version: 'v1.2.1', Settings: { language: 'en' } }),
+    });
+    const store = new SettingsStore();
+    await vi.waitFor(() => expect(store.getState().serverVersion).toBe('v1.2.1'));
+  });
+
   it('turns threading off when the server cannot thread', async () => {
     signedIn();
     serve({

@@ -126,6 +126,8 @@ export interface SettingsState {
   hasESearchCapability?: boolean;
   /** The server pushes news of new mail to the mail page (see services/mail-push). */
   pushNewMail?: boolean;
+  /** The release the server was built as (v1.2.1), or '' when it names none. */
+  serverVersion?: string;
   customMailboxOrder?: string[];
   /** Calendar sidebar order for a server that does not store it. */
   calendarOrder: string[];
@@ -764,6 +766,10 @@ export class SettingsStore extends EventTarget {
 
         if (data.PushNewMail !== undefined) {
           updates.pushNewMail = data.PushNewMail === true;
+        }
+
+        if (data.Version !== undefined) {
+          updates.serverVersion = typeof data.Version === 'string' ? data.Version : '';
         }
 
         if (data && data.Settings) {

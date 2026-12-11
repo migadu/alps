@@ -234,6 +234,22 @@ describe('the section list', () => {
     const el = await page({ category: 'localization' });
     expect(shadow(el, '.category-title').textContent?.trim()).toBe('settings.categories.localization');
   });
+
+  it('ends with the version the server was built as', async () => {
+    const store = settingsStore();
+    store.getState().serverVersion = 'v1.2.1';
+    const el = await page({ settingsStore: store });
+    const last = shadow(el, 'nav.sections').lastElementChild!;
+    expect(last.classList.contains('version')).toBe(true);
+    expect(last.textContent?.trim()).toBe('v1.2.1');
+  });
+
+  it('shows no version when the server names none', async () => {
+    const store = settingsStore();
+    store.getState().serverVersion = '';
+    const el = await page({ settingsStore: store });
+    expect(el.shadowRoot!.querySelector('.version')).toBeNull();
+  });
 });
 
 describe('a section with unsaved changes', () => {

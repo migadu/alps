@@ -5295,6 +5295,9 @@ func handleSettings(ctx *alps.Context) error {
 		"HasESearchCapability": hasESearchCapability,
 		// Whether the pages are to open the event stream (see handleEvents).
 		"PushNewMail": ctx.Server.Sessions.PushNewMail(),
+		// The release the server was built as, shown at the foot of the
+		// Settings section list; empty when the build did not name one.
+		"Version": ctx.Server.Options.Version,
 	})
 }
 
