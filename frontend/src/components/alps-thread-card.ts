@@ -343,6 +343,7 @@ export class AlpsThreadCard extends LitElement {
       padding: 8px 16px;
       border: none;
       background: transparent;
+      font-family: inherit;
       font-size: 14px;
       text-align: start;
       cursor: pointer;

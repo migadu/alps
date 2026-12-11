@@ -22,6 +22,8 @@ export const popupStyles = css`
     gap: 8px;
     width: 100%;
     padding: 8px 16px;
+    /* A button takes the browser's font, not the page's, unless told. */
+    font-family: inherit;
     font-size: 14px;
     color: var(--text-primary, #111827);
     background: none;
