@@ -1,6 +1,7 @@
 /**
  * alps-button as the trigger of an alps-popup: named apart from its text when
- * asked, marked open while its menu is, and focused through to its button.
+ * asked, marked open while its menu is, saying what it opens and showing a
+ * caret when asked, and focused through to its button.
  */
 import { afterEach, expect, it } from 'vitest';
 import '../src/components/alps-button';
@@ -37,4 +38,19 @@ it('says whether the menu it opens is open', async () => {
   await popup.updateComplete;
   await trigger.updateComplete;
   expect(shadow(trigger, 'button').getAttribute('aria-expanded')).toBe('true');
+});
+
+it('says what it opens, and shows a caret after its text when asked', async () => {
+  const plain = await mount<El>('alps-button');
+  expect(shadow(plain, 'button').hasAttribute('aria-haspopup')).toBe(false);
+  expect(plain.shadowRoot!.querySelector('.caret')).toBeNull();
+
+  const opener = await mount<El>('alps-button', { haspopup: 'dialog', caret: true });
+  const button = shadow(opener, 'button');
+  expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+  // After the text, hidden from assistive technology, and a part the page can hide.
+  const caret = shadow(opener, '.caret');
+  expect(caret.previousElementSibling?.className).toBe('content');
+  expect([caret.getAttribute('aria-hidden'), caret.getAttribute('part')]).toEqual(['true', 'caret']);
+  expect(caret.querySelector('use')?.getAttribute('href')?.split('#')[1]).toBe('caretDown');
 });

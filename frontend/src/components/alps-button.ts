@@ -26,6 +26,10 @@ export class AlpsButton extends LitElement {
   @property({ type: String }) label = '';
   /** Whether the menu it opens is open, set by the alps-popup it is the trigger of. */
   @property({ attribute: false }) expanded?: boolean;
+  /** What it opens, for assistive technology: `menu`, `dialog`, `listbox`… */
+  @property({ type: String }) haspopup = '';
+  /** A caret after the text, the mark of a button that opens a popup. */
+  @property({ type: Boolean, reflect: true }) caret = false;
 
   /** Focuses the button inside, which is what takes the keys. */
   override focus(options?: FocusOptions): void {
@@ -61,8 +65,12 @@ export class AlpsButton extends LitElement {
   };
 
   static styles = [motionStyles, css`
+    /* It can be narrower than its text, which then ends as the page's own
+       rule for it says, an ellipsis for one. */
     :host {
       display: inline-flex;
+      min-inline-size: 0;
+      max-inline-size: 100%;
     }
 
     :host([full-width]) {
@@ -89,6 +97,8 @@ export class AlpsButton extends LitElement {
       box-sizing: border-box;
       line-height: normal;
       outline: none;
+      min-inline-size: 0;
+      max-inline-size: 100%;
     }
 
     /* Keyboard focus, in the accent the list rows' cursor is drawn in. Not on
@@ -207,6 +217,19 @@ export class AlpsButton extends LitElement {
       align-items: center;
       justify-content: center;
       white-space: nowrap;
+      min-inline-size: 0;
+    }
+
+    .caret {
+      display: flex;
+      flex: none;
+      color: var(--btn-caret-color, var(--text-muted, #6b7280));
+    }
+
+    .caret svg {
+      width: var(--btn-caret-size, 16px);
+      height: var(--btn-caret-size, 16px);
+      fill: currentColor;
     }
   `];
 
@@ -219,6 +242,7 @@ export class AlpsButton extends LitElement {
         aria-disabled=${this.busy ? 'true' : nothing}
         aria-label=${this.label || nothing}
         aria-expanded=${this.expanded === undefined ? nothing : String(this.expanded)}
+        aria-haspopup=${this.haspopup || nothing}
         part="button"
       >
         ${this.spinning || this.busy ? html`
@@ -231,6 +255,7 @@ export class AlpsButton extends LitElement {
           </span>
         ` : ''}
         <span class="content"><slot></slot></span>
+        ${this.caret ? html`<span class="caret" part="caret" aria-hidden="true">${renderIcon('caretDown')}</span>` : nothing}
       </button>
     `;
   }
