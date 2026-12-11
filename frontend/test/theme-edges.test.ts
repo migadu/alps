@@ -25,6 +25,8 @@ import { AlpsTextarea } from '../src/components/alps-textarea';
 import { RawEditor } from '../../plugins/managesieve/frontend/raw-editor';
 import { AlpsSelect } from '../src/components/alps-select';
 import { LoginPage } from '../src/pages/login-page';
+import { LoginWebAuthnPage } from '../src/pages/login-webauthn-page';
+import { CalendarZonePicker } from '../../plugins/caldav/frontend/calendar-zone-picker';
 import { THEME_BUNDLES, type ThemeBundle } from '../src/store/themes';
 
 const cssText = (styles: unknown): string =>
@@ -83,6 +85,8 @@ const FIELDS = [
   { name: "the filter script's box", styles: RawEditor.styles, selector: '.code-area' },
   { name: 'a select', styles: AlpsSelect.styles, selector: 'select' },
   { name: 'the sign-in fields', styles: LoginPage.styles, selector: '.native-input' },
+  { name: 'the recovery code field', styles: LoginWebAuthnPage.styles, selector: '.code-input' },
+  { name: 'the time zone search', styles: CalendarZonePicker.styles, selector: 'input' },
 ] as const;
 
 const PIXEL = [THEME_BUNDLES['pixel-light']!, THEME_BUNDLES['pixel-dark']!];
