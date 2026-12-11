@@ -1,4 +1,4 @@
-import { LitElement, html, css, type PropertyValues } from 'lit';
+import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { renderIcon, formatSize } from '../utils/ui';
 import { getAttachmentTypeInfo, type AttachmentTypeInfo } from '../utils/attachment-type';
@@ -60,6 +60,7 @@ export class AttachmentPill extends LitElement {
       inset-inline-start: 0;
       top: 0;
       bottom: 0;
+      width: var(--progress, 0%);
       /* A tint of the theme's accent. It was --bg-selected at 30%: #EFF6FF
          over a white pill, a fill drawn at the right width that nobody could
          see. 18% is what the palest accent, ocean-light's, needs to stand out
@@ -177,6 +178,11 @@ export class AttachmentPill extends LitElement {
       align-items: center;
       justify-content: center;
     }
+    /* A file type's own colour, on a tint of it. */
+    .tinted {
+      color: var(--type-color);
+      background: color-mix(in srgb, var(--type-color) 12%, transparent);
+    }
     :host([compact]) .attachment-thumb,
     :host([compact]) .attachment-icon.typed {
       width: 18px;
@@ -270,15 +276,15 @@ export class AttachmentPill extends LitElement {
     const thumb = info.isImage && this.downloadUrl && !this.imgError && size <= THUMBNAIL_MAX_BYTES;
 
     const content = html`
-      ${uploading ? html`<div class="progress-bar" style="width: ${progress}%"></div>` : ''}
+      ${uploading ? html`<div class="progress-bar" style="--progress: ${progress}%"></div>` : ''}
       ${thumb ? html`
         <div class="attachment-thumb">
           <img src="${this.downloadUrl}" alt="" loading="lazy" @error=${() => { this.imgError = true; }} />
         </div>
       ` : html`
         <div
-          class="attachment-icon typed ${info.themeClass}"
-          style="${info.color ? `color: ${info.color}; background: color-mix(in srgb, ${info.color} 12%, transparent)` : ''}"
+          class="attachment-icon typed ${info.themeClass} ${info.color ? 'tinted' : ''}"
+          style=${info.color ? `--type-color: ${info.color}` : nothing}
         >${renderIcon(info.icon)}</div>
       `}
       <span class="attachment-name"><bdi>${name}</bdi></span>

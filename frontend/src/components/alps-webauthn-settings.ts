@@ -82,7 +82,30 @@ export class AlpsWebauthnSettings extends LitElement {
             height: 16px;
             fill: currentColor;
         }
-        .cred-list { margin-top: 16px; }
+        /* A row's name and icon at the start, its date and remove button at the end. */
+        .row-main {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .row-end {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .row-meta {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        .cred-list > alps-button { margin-top: 12px; }
+        .new-codes { margin-top: 4px; }
+        .check-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
         .alert { padding: 12px; border-radius: 6px; background: rgba(220, 38, 38, 0.1); color: var(--error, #ef4444); margin-bottom: 12px; }
         .codes {
             margin: 16px 0 0;
@@ -544,22 +567,22 @@ export class AlpsWebauthnSettings extends LitElement {
                 label="${this.i18nStore?.t('webauthn.settings.keys_title')}" 
                 description="${this.i18nStore?.t('webauthn.settings.group_desc')}">
 
-                <div class="cred-list" style="margin-top: 0;">
+                <div class="cred-list">
                     ${this.data?.credentialCount && this.data.credentialCount > 0 ? html`
                         ${this.data?.credentials.map(c => html`
                             <div class="setting-row">
-                                <div style="display: flex; align-items: center; gap: 8px;">
+                                <div class="row-main">
                                     <div class="icon-container">${renderIcon('fingerprint')}</div>
                                     <strong>${c.Name || this.i18nStore?.t('webauthn.settings.unnamed_key')}</strong>
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 16px;">
-                                    <div style="font-size: 13px; color: var(--text-muted);">${this.i18nStore?.t('webauthn.settings.added')} ${new Date(c.AddedAt).toLocaleString()}</div>
+                                <div class="row-end">
+                                    <div class="row-meta">${this.i18nStore?.t('webauthn.settings.added')} ${new Date(c.AddedAt).toLocaleString()}</div>
                                     <alps-icon-btn icon="trash" @click=${() => this.removeCredential(c.ID)} title=${this.i18nStore?.t('webauthn.settings.remove_btn') || 'Remove'}></alps-icon-btn>
                                 </div>
                             </div>
                         `)}
                     ` : html`<div class="empty-state">${this.i18nStore?.t('webauthn.settings.noKeys')}</div>`}
-                    <alps-button variant="normal" style="margin-top: 12px;" @click=${this.addCredential} ?disabled=${this.adding} ?spinning=${this.adding}>
+                    <alps-button variant="normal" @click=${this.addCredential} ?disabled=${this.adding} ?spinning=${this.adding}>
                         ${this.i18nStore?.t('webauthn.add_key')}
                     </alps-button>
                 </div>
@@ -569,14 +592,14 @@ export class AlpsWebauthnSettings extends LitElement {
                 <alps-setting-group label="${this.t('webauthn.recovery.title')}" description="${this.t('webauthn.recovery.desc')}">
                     ${this.data?.recoveryCodesAvailable === false ? html`<p>${this.t('webauthn.recovery.unavailable')}</p>` : html`
                     <div class="setting-row">
-                        <div style="display: flex; align-items: center; gap: 8px;">
+                        <div class="row-main">
                             <div class="icon-container">${renderIcon('key')}</div>
                             <span>${(this.data?.recoveryCodesLeft ?? 0) > 0
                                 ? this.i18nStore?.t('webauthn.recovery.left', { count: this.data!.recoveryCodesLeft })
                                 : this.t('webauthn.recovery.none')}</span>
                         </div>
                     </div>
-                    <alps-button variant="normal" style="margin-top: 4px;" @click=${this.askForNewCodes}>
+                    <alps-button class="new-codes" variant="normal" @click=${this.askForNewCodes}>
                         ${this.t('webauthn.recovery.create')}
                     </alps-button>
                     `}
@@ -585,7 +608,7 @@ export class AlpsWebauthnSettings extends LitElement {
 
             ${(this.data?.credentialCount ?? 0) > 0 ? html`
                 <alps-setting-group label="${this.i18nStore?.t('webauthn.trust_linked')}" description="${this.i18nStore?.t('webauthn.trust_linked_desc')}">
-                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px;">
+                    <label class="check-label">
                         <input type="checkbox" .checked=${live(!!this.data?.trustLinkedAccounts)} ?disabled=${this.trustBusy} @change=${this.handleTrustToggle}>
                         ${this.i18nStore?.t('webauthn.trust_linked_checkbox')}
                     </label>

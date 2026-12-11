@@ -221,6 +221,13 @@ export class SettingsWindow extends LitElement {
       font-weight: 500;
     }
 
+    .checkbox-label .note {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: normal;
+      margin-inline-start: 4px;
+    }
+
     input[type="checkbox"] {
       width: 16px;
       height: 16px;
@@ -644,7 +651,7 @@ export class SettingsWindow extends LitElement {
                    @change=${(e: Event) => this.handleUpdate(e, 'enableThreading')}>
             ${this.i18nStore?.t('settings.reading.enableThreading')}
             ${this.settingsState.hasThreadCapability === false ? html`
-              <span style="font-size: 12px; color: var(--text-muted); font-weight: normal; margin-inline-start: 4px;">
+              <span class="note">
                 (${this.i18nStore?.t('settings.reading.threadingNotSupported')})
               </span>
             ` : ''}

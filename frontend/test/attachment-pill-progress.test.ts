@@ -12,6 +12,7 @@ import { cleanup, mount, shadow, shadowAll, text, update } from './helpers/dom';
 import { AttachmentPill } from '../src/components/alps-attachment-pill';
 import { THEME_BUNDLES } from '../src/store/themes';
 import { I18nStore } from '../src/store/i18n-store';
+import { paintOf } from './helpers/styles';
 
 afterEach(cleanup);
 
@@ -20,11 +21,11 @@ const uploading = (progress: number) => ({ filename: 'report.pdf', size: 768 * 1
 describe('alps-attachment-pill upload progress', () => {
   it('fills as far as the upload has got, and says how far', async () => {
     const el = await mount('alps-attachment-pill', { attachment: uploading(40), removable: true });
-    expect(shadow(el, '.progress-bar').style.width).toBe('40%');
+    expect(paintOf(shadow(el, '.progress-bar'), 'width')).toBe('40%');
     expect(text(el, '.attachment-size')).toBe('40% of 768 KB');
 
     await update(el, { attachment: uploading(85) });
-    expect(shadow(el, '.progress-bar').style.width).toBe('85%');
+    expect(paintOf(shadow(el, '.progress-bar'), 'width')).toBe('85%');
   });
 
   it('says how far in the language the composer speaks', async () => {

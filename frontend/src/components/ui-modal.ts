@@ -51,6 +51,7 @@ export class UIModal extends LitElement {
     }
 
     .modal-card {
+      width: var(--modal-width, 400px);
       background: var(--bg-primary, #ffffff);
       padding: 24px;
       border-radius: 8px;
@@ -168,7 +169,7 @@ export class UIModal extends LitElement {
         aria-label=${this.heading && this.ownHeader ? this.heading : nothing}
         aria-describedby=${this.bodyDescribes ? 'modal-body' : nothing}
         @pointerdown=${this._handleOverlayClick} @cancel=${this._handleEscape} @close=${this._handleDialogClose}>
-        <div class="modal-card" part="card" style="width: ${this.width};" @pointerdown=${(e: Event) => e.stopPropagation()}>
+        <div class="modal-card" part="card" style="--modal-width: ${this.width}" @pointerdown=${(e: Event) => e.stopPropagation()}>
           <slot name="header" @slotchange=${this._handleHeaderChange}>
             ${this.heading ? html`<h3 id="modal-title" class="modal-title ${this.isDanger ? 'danger' : ''}">${this.heading}</h3>` : ''}
           </slot>

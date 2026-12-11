@@ -21,6 +21,9 @@ export class PasswordSettings extends LitElement {
 	private policyRequest?: AbortController;
 
 	static styles = css`
+		.update-btn {
+			align-self: flex-start;
+		}
 		input[type="password"] {
 			width: 100%;
 			box-sizing: border-box;
@@ -158,8 +161,8 @@ export class PasswordSettings extends LitElement {
 					></alps-input>
 
 					<alps-button
+						class="update-btn"
 						variant="normal"
-						style="align-self: flex-start;"
 						?disabled=${this.isSubmitting || !this.passwordForm.old || !this.passwordForm.new || !this.passwordForm.confirm}
 						?spinning=${this.isSubmitting}
 						@click=${this.submitPasswordChange}>

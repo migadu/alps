@@ -97,6 +97,9 @@ export class CalendarMonthView extends LitElement {
             background-color: var(--bg-secondary, #f9fafb);
             opacity: 0.7;
         }
+        .month-cell.creatable {
+            cursor: pointer;
+        }
 
         .month-cell-header {
             display: flex;
@@ -191,6 +194,8 @@ export class CalendarMonthView extends LitElement {
             }
         }
 
+        /* --event-color and --event-text: the calendar's colour, and the text
+           that reads on it. A task's chip takes only the outline. */
         .event-chip {
             display: flex;
             align-items: baseline;
@@ -199,8 +204,8 @@ export class CalendarMonthView extends LitElement {
             border: 0;
             font-family: inherit;
             text-align: start;
-            background-color: var(--accent-fill, #2563eb);
-            color: #ffffff;
+            background-color: var(--event-color, var(--accent-fill, #2563eb));
+            color: var(--event-text, #ffffff);
             font-size: 11px;
             padding: 2px 6px;
             border-radius: 4px;
@@ -243,7 +248,7 @@ export class CalendarMonthView extends LitElement {
             gap: 4px;
             background-color: var(--bg-primary, #ffffff);
             color: var(--text-primary, #111827);
-            border: 1px solid;
+            border: 1px solid var(--event-color, currentColor);
             border-inline-start-width: 3px;
             box-shadow: none;
         }
@@ -254,7 +259,7 @@ export class CalendarMonthView extends LitElement {
             fill: currentColor;
         }
         .event-chip.all-day {
-            background-color: #f59e0b;
+            background-color: var(--event-color, #f59e0b);
         }
     `, pushHighlightStyles];
 
@@ -342,12 +347,11 @@ export class CalendarMonthView extends LitElement {
                             ${index % 7 === 0 ? html`
                                 <calendar-week-number .value=${weekNumber(d)} .i18nStore=${this.i18nStore}></calendar-week-number>
                             ` : nothing}
-                            <div class="month-cell ${isOtherMonth ? 'other-month' : ''}"
+                            <div class="month-cell ${isOtherMonth ? 'other-month' : ''} ${this.createAllowed ? 'creatable' : ''}"
                                 @click=${this.createAllowed ? () => this.handleCellClick(d) : nothing}
                                 @dragover=${(event: DragEvent) => enterEventDrop(event, 'day')}
                                 @dragleave=${leaveEventDrop}
-                                @drop=${(event: DragEvent) => dropEvent(event, d, 'day')}
-                                style=${this.createAllowed ? 'cursor: pointer;' : nothing}>
+                                @drop=${(event: DragEvent) => dropEvent(event, d, 'day')}>
                                 <div class="month-cell-header">
                                     ${!this.compact && dayEvents.length > 4 ? html`
                                         <button type="button" class="more-events" @click=${(event: MouseEvent) => this.showDayEvents(event, d)}>
@@ -376,7 +380,7 @@ export class CalendarMonthView extends LitElement {
                                             draggable=${canDragEvent(e) ? 'true' : 'false'}
                                             @dragstart=${(event: DragEvent) => startEventDrag(event, e, d)} @dragend=${stopEventDrag}
                                             ?data-push-updated=${e.pushUpdated}
-                                            style=${e.task ? `border-color: ${e.color}` : e.color ? `background-color: ${e.color}; color: ${textOnCalendarColor(e.color)}` : ''}
+                                            style=${e.color ? `--event-color: ${e.color}; --event-text: ${textOnCalendarColor(e.color)}` : nothing}
                                             title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                             ${e.task ? renderIcon('checkCircle') : html`
                                                 <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>

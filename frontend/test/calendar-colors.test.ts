@@ -15,6 +15,7 @@ import '../../plugins/caldav/frontend/calendar-time-grid';
 import { calendarService, getCalendarColor, type CalendarData, type EventData } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService, type TaskData } from '../../plugins/caldav/frontend/tasks-service';
 import { cleanup, mount, shadow, shadowAll, waitFor } from './helpers/dom';
+import { paintOf } from './helpers/styles';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -78,8 +79,8 @@ describe('the colour of a calendar', () => {
 describe('what is written on a calendar\'s colour', () => {
   const pale = '#fef08a';
   const dark = '#1e3a8a';
-  /** The text colour an element's own style gives it; its background's is not it. */
-  const written = (el: Element) => /(?:^|;)\s*color:\s*([^;]+)/.exec(el.getAttribute('style') ?? '')?.[1].trim();
+  /** The text colour an event's box is painted in. */
+  const written = (el: Element) => paintOf(el, 'color');
   const day = new Date(2026, 8, 10);
   const timed = (uid: string, color: string): EventData => ({ ...event(uid, '/cal/work/'), start: '2026-09-10T09:00:00', end: '2026-09-10T10:00:00', color });
   const allDay = (uid: string, color: string): EventData => ({ ...timed(uid, color), start: '2026-09-10T00:00:00Z', end: '2026-09-11T00:00:00Z', allDay: true });

@@ -1,11 +1,14 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { renderIcon } from '../utils/ui';
 
 export type BannerVariant = 'info' | 'warning' | 'error';
 
 @customElement('alps-banner')
 export class AlpsBanner extends LitElement {
   @property({ type: String, reflect: true }) variant: BannerVariant = 'info';
+  /** An icon from the sprite, before the message. */
+  @property({ type: String }) icon = '';
 
   static styles = css`
     :host {
@@ -49,6 +52,15 @@ export class AlpsBanner extends LitElement {
       min-width: 0;
     }
 
+    .content .icon {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      margin-inline-end: 8px;
+      vertical-align: middle;
+      fill: currentColor;
+    }
+
     .actions {
       margin-inline-start: 16px;
       flex-shrink: 0;
@@ -82,6 +94,7 @@ export class AlpsBanner extends LitElement {
     return html`
       <div class="banner ${this.variant}">
         <div class="content">
+          ${this.icon ? renderIcon(this.icon) : nothing}
           <slot></slot>
         </div>
         <div class="actions">

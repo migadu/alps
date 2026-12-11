@@ -220,6 +220,7 @@ export class CalendarTimeGrid extends LitElement {
             gap: 2px;
         }
         .all-day-cell:last-child { border-inline-end: none; }
+        .all-day-cell.creatable, .time-column.creatable { cursor: pointer; }
         .all-day-create {
             position: absolute;
             inset: 0;
@@ -248,8 +249,10 @@ export class CalendarTimeGrid extends LitElement {
             position: relative;
         }
 
+        /* --hour is the label's hour of the day, 48px apart. */
         .time-label {
             position: absolute;
+            top: calc(var(--hour) * 48px);
             inset-inline-end: 8px;
             font-size: 11px;
             color: var(--text-muted, #6b7280);
@@ -303,6 +306,8 @@ export class CalendarTimeGrid extends LitElement {
            column beside the events it overlaps. */
         .time-event-place {
             position: absolute;
+            top: var(--event-top);
+            height: var(--event-height);
             inset-inline-start: var(--event-start);
             inline-size: var(--event-width);
             padding-inline: min(2px, calc(var(--event-width) / 4));
@@ -329,8 +334,9 @@ export class CalendarTimeGrid extends LitElement {
             gap: 4px;
             width: 100%;
             height: 100%;
-            background-color: rgba(37, 99, 235, 0.9);
-            color: #ffffff;
+            background-color: var(--event-color, rgba(37, 99, 235, 0.9));
+            border-color: var(--event-color, currentColor);
+            color: var(--event-text, #ffffff);
             border-radius: 4px;
             padding: 4px 6px;
             font-size: 11px;
@@ -340,7 +346,7 @@ export class CalendarTimeGrid extends LitElement {
             box-sizing: border-box;
         }
         .time-event:hover {
-            background-color: var(--accent-fill, #2563eb);
+            background-color: var(--event-color, var(--accent-fill, #2563eb));
         }
         .time-event-title {
             flex: 1;
@@ -358,10 +364,12 @@ export class CalendarTimeGrid extends LitElement {
             white-space: nowrap;
         }
 
+        /* --event-color and --event-text: the calendar's colour, and the text
+           that reads on it. A task's chip takes only the outline. */
         .event-chip {
             inline-size: 100%;
-            background-color: #f59e0b;
-            color: #ffffff;
+            background-color: var(--event-color, #f59e0b);
+            color: var(--event-text, #ffffff);
             font-size: 11px;
             padding: 2px 6px;
             border-radius: 4px;
@@ -391,7 +399,7 @@ export class CalendarTimeGrid extends LitElement {
             gap: 4px;
             background-color: var(--bg-primary, #ffffff);
             color: var(--text-primary, #111827);
-            border: 1px solid;
+            border: 1px solid var(--event-color, currentColor);
             border-inline-start-width: 3px;
             box-shadow: none;
         }
@@ -404,6 +412,7 @@ export class CalendarTimeGrid extends LitElement {
 
         .now-line {
             position: absolute;
+            top: var(--now-top);
             left: 0;
             right: 0;
             border-top: 2px solid var(--error, #ef4444);
@@ -553,12 +562,11 @@ export class CalendarTimeGrid extends LitElement {
                                 ${this.days.map((d, day) => {
                                     const allDayEvents = this.getEventsForDate(d, true);
                                     return html`
-                                        <div class="all-day-cell"
+                                        <div class="all-day-cell ${this.createAllowed ? 'creatable' : ''}"
                                             @click=${this.createAllowed ? () => this.handleAllDayCellClick(d) : nothing}
                                             @dragover=${(event: DragEvent) => enterEventDrop(event, 'all-day')}
                                             @dragleave=${leaveEventDrop}
-                                            @drop=${(event: DragEvent) => dropEvent(event, d, 'all-day')}
-                                            style=${this.createAllowed ? 'cursor: pointer;' : nothing}>
+                                            @drop=${(event: DragEvent) => dropEvent(event, d, 'all-day')}>
                                             ${this.createAllowed ? html`
                                                 <button type="button" class="all-day-create"
                                                     aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: dateLabels[day] })}
@@ -571,7 +579,7 @@ export class CalendarTimeGrid extends LitElement {
                                                         draggable=${canDragEvent(e) ? 'true' : 'false'}
                                                         @dragstart=${(event: DragEvent) => startEventDrag(event, e, d)} @dragend=${stopEventDrag}
                                                         ?data-push-updated=${e.pushUpdated}
-                                                        style=${e.task ? `border-color: ${e.color}` : e.color ? `background-color: ${e.color}; color: ${textOnCalendarColor(e.color)}` : ''}
+                                                        style=${e.color ? `--event-color: ${e.color}; --event-text: ${textOnCalendarColor(e.color)}` : nothing}
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                                         ${e.task ? renderIcon('checkCircle') : html`
                                                             <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
@@ -588,7 +596,7 @@ export class CalendarTimeGrid extends LitElement {
                     <div class="time-grid-body">
                         <div class="time-axis">
                             ${hours.map(h => html`
-                                <div class="time-label" style="top: ${h * 48}px">${hourLabels[h]}</div>
+                                <div class="time-label" style="--hour: ${h}">${hourLabels[h]}</div>
                             `)}
                         </div>
                         <div class="time-grid-columns">
@@ -615,18 +623,17 @@ export class CalendarTimeGrid extends LitElement {
                                 const isToday = d.toDateString() === today.toDateString();
 
                                 return html`
-                                    <div class="time-column"
+                                    <div class="time-column ${this.createAllowed ? 'creatable' : ''}"
                                         @click=${this.createAllowed ? (e: MouseEvent) => this.handleColumnClick(e, d) : nothing}
                                         @dragover=${(event: DragEvent) => enterEventDrop(event, 'timed')}
                                         @dragleave=${leaveEventDrop}
-                                        @drop=${(event: DragEvent) => dropEvent(event, d, 'timed', this.pointerMinutes(event))}
-                                        style=${this.createAllowed ? 'cursor: pointer;' : nothing}>
+                                        @drop=${(event: DragEvent) => dropEvent(event, d, 'timed', this.pointerMinutes(event))}>
                                         ${isToday ? html`
-                                            <div class="now-line" style="top: ${this.displayZone.minutes(this.now) / 60 * 48}px"></div>
+                                            <div class="now-line" style="--now-top: ${this.displayZone.minutes(this.now) / 60 * 48}px"></div>
                                         ` : ''}
                                         ${layoutTimedEvents(timedEvents, dayStart, dayEnd, this.displayZone).map(({ event: e, start, end, top, height, column, columns }) => html`
                                                 <div class="time-event-place"
-                                                    style="top: ${top}px; height: ${height}px; --event-start: ${column * 100 / columns}%; --event-width: ${100 / columns}%;">
+                                                    style="--event-top: ${top}px; --event-height: ${height}px; --event-start: ${column * 100 / columns}%; --event-width: ${100 / columns}%;">
                                                     <button type="button"
                                                         class="time-event ${e.status === 'declined' ? 'declined' : ''}"
                                                         @click=${(event: Event) => openChip(this, e, event)}
@@ -634,7 +641,7 @@ export class CalendarTimeGrid extends LitElement {
                                                         @dragstart=${(event: DragEvent) => startEventDrag(event, e, d, this.pointerMinutes(event))}
                                                         @dragend=${stopEventDrag}
                                                         ?data-push-updated=${e.pushUpdated}
-                                                        style="${e.color ? `background-color: ${e.color}; border-color: ${e.color}; color: ${textOnCalendarColor(e.color)};` : ''}"
+                                                        style=${e.color ? `--event-color: ${e.color}; --event-text: ${textOnCalendarColor(e.color)}` : nothing}
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
                                                         <span class="time-event-title">
                                                             <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>

@@ -16,6 +16,7 @@ import {
   cleanup, installMatchMedia, installResizeObserver, installScrollIntoView, mount, shadow, shadowAll, update, waitFor,
 } from './helpers/dom';
 import { MessageCache } from '../src/utils/message-cache';
+import { paintOf } from './helpers/styles';
 import { sanitizeMessageHTML } from '../src/utils/html-sanitizer';
 
 type El = HTMLElement & Record<string, any>;
@@ -127,7 +128,7 @@ describe('the print page', () => {
     await update(el, { loading: false, error: '', message, content: `${ARABIC}\nHello`, mimeType: 'text/plain' });
     const body = shadow(el, '.print-body pre');
     expect(body.getAttribute('dir')).toBe('auto');
-    expect(body.style.unicodeBidi).toBe('plaintext');
+    expect(paintOf(body, 'unicode-bidi')).toBe('plaintext');
     expect(shadow(el, '.print-header h2 bdi').textContent).toBe(ARABIC);
   });
 });

@@ -257,6 +257,26 @@ export class AlpsThreadCard extends LitElement {
       position: relative;
     }
 
+    .card-loading {
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* The card's own notices; a plugin's banners keep their own spacing. */
+    alps-banner.notice {
+      margin-bottom: 12px;
+    }
+
+    .reader-recipients.mobile-date {
+      margin-top: 4px;
+    }
+
+    .mobile-date .date-value {
+      color: var(--text-primary);
+    }
+
     .reader-content-wrapper {
       position: relative;
     }
@@ -469,7 +489,7 @@ export class AlpsThreadCard extends LitElement {
   private renderItemContent() {
     if (this.item.loading) {
       return html`
-        <div style="padding: 16px; display: flex; justify-content: center; align-items: center;">
+        <div class="card-loading">
           <alps-loader></alps-loader>
         </div>
       `;
@@ -501,10 +521,10 @@ export class AlpsThreadCard extends LitElement {
             </div>
           ` : ''}
           
-          <div class="reader-recipients mobile-only" style="margin-top: 4px;">
+          <div class="reader-recipients mobile-only mobile-date">
             <span class="reader-recipients-label">${this.i18nStore?.t('messageReader.date') || 'Date:'}</span>
             <div class="reader-recipients-list">
-              <span style="color: var(--text-primary);">${dateStr}</span>
+              <span class="date-value">${dateStr}</span>
             </div>
           </div>
         </div>
@@ -520,7 +540,7 @@ export class AlpsThreadCard extends LitElement {
 
       <div class="message-content">
         ${msg.HasBimiFailed ? html`
-          <alps-banner variant="warning" style="margin-bottom: 12px;">
+          <alps-banner class="notice" variant="warning">
             <span>${this.i18nStore?.t('messageReader.senderUnverifiedWarning')}</span>
           </alps-banner>
         ` : ''}
@@ -528,13 +548,13 @@ export class AlpsThreadCard extends LitElement {
           ${this.item.activeBanners.map((banner: any) => banner)}
         ` : ''}
         ${this.item.hasRemoteResources && !this.item.allowRemoteResources ? html`
-          <alps-banner style="margin-bottom: 12px;">
+          <alps-banner class="notice">
             <span>${this.i18nStore?.t('messageReader.remoteContentWarning')}</span>
             <alps-button slot="action" variant="normal" @click=${this.handleLoadRemoteResources}>${this.i18nStore?.t('messageReader.loadRemoteContent')}</alps-button>
           </alps-banner>
         ` : ''}
         ${msg.Flags?.includes(FLAG_DRAFT) ? html`
-          <alps-banner style="margin-bottom: 12px;">
+          <alps-banner class="notice">
             <span>${this.i18nStore?.t('messageReader.isDraft')}</span>
             <alps-button slot="action" variant="normal" @click=${this.handleEditDraftClick}>${this.i18nStore?.t('messageReader.editDraft')}</alps-button>
             <!-- The menu's Delete is the same gesture. This is where a draft is

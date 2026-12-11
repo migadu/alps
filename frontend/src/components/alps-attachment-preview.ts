@@ -1,5 +1,5 @@
 import { modalOpened, modalClosed } from '../utils/modal-layers';
-import { LitElement, html, css, type PropertyValues } from 'lit';
+import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
@@ -383,6 +383,7 @@ export class AttachmentPreview extends LitElement {
       max-width: 100%;
       max-height: 100%;
       object-fit: contain;
+      transform: scale(var(--zoom, 1)) rotate(var(--rotation, 0deg));
       transition: transform 0.2s ease;
       border-radius: 4px;
     }
@@ -458,6 +459,12 @@ export class AttachmentPreview extends LitElement {
       width: 32px;
       height: 32px;
     }
+
+    /* A file type's own colour, on a tint of it. */
+    .tinted {
+      color: var(--type-color);
+      background: color-mix(in srgb, var(--type-color) 12%, transparent);
+    }
     .card-title {
       font-size: 16px;
       font-weight: 600;
@@ -529,8 +536,8 @@ export class AttachmentPreview extends LitElement {
         <div class="preview-header">
           <div class="meta-info">
             <div
-              class="type-badge ${info.themeClass}"
-              style="${info.color ? `color: ${info.color}; background: color-mix(in srgb, ${info.color} 12%, transparent)` : ''}"
+              class="type-badge ${info.themeClass} ${info.color ? 'tinted' : ''}"
+              style=${info.color ? `--type-color: ${info.color}` : nothing}
             >${renderIcon(info.icon)}</div>
             <div class="file-details">
               <span class="file-title" id="preview-title" title="${name}"><bdi>${name}</bdi></span>
@@ -590,7 +597,7 @@ export class AttachmentPreview extends LitElement {
             src="${url}"
             alt="${name}"
             class="preview-image"
-            style="transform: scale(${this.zoom}) rotate(${this.rotation}deg);"
+            style="--zoom: ${this.zoom}; --rotation: ${this.rotation}deg"
             @dblclick=${() => { this.zoom = this.zoom === 1 ? 2 : 1; }}
           />
         </div>
@@ -628,7 +635,7 @@ export class AttachmentPreview extends LitElement {
     if (info.isAudio) {
       return html`
         <div class="audio-card">
-          <div class="card-icon" style="${info.color ? `color: ${info.color}; background: color-mix(in srgb, ${info.color} 12%, transparent)` : ''}">
+          <div class="card-icon ${info.color ? 'tinted' : ''}" style=${info.color ? `--type-color: ${info.color}` : nothing}>
             ${renderIcon('fileAudio')}
           </div>
           <div class="card-title"><bdi>${name}</bdi></div>

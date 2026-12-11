@@ -78,10 +78,12 @@ source in `src/` or `plugins/*/frontend/` never runs.
 - Helpers: `test/helpers/dom.ts` (`mount`, `update`, `cleanup`, `shadow`, `shadowAll`, `text`,
   `record`, `flush`, `click`, `waitFor`), `sidebar.ts` (`settleSidebar`, `inSidebar`,
   `setSidebar`), `sources.ts` (`readSources`) and `styles.ts` (`rulesOf`, `ruleMatches`,
-  `shadowRulesOf`, `backgroundOf`, `backgroundsOf`). `shadowRulesOf` reads a shadow root's
-  adopted stylesheets, where Lit puts its styles under jsdom 31, as well as its `<style>`
+  `shadowRulesOf`, `backgroundOf`, `backgroundsOf`, `paintOf`). `shadowRulesOf` reads a shadow
+  root's adopted stylesheets, where Lit puts its styles under jsdom 31, as well as its `<style>`
   elements, and throws when it finds no rules, so an assertion that no rule matches cannot pass
-  on rules it never read.
+  on rules it never read. `paintOf(node, property)` gives the value a node in a shadow root gets
+  from its most specific rule, with each `var()` filled in from the custom properties set on the
+  node or above it: an event's colour, an upload's progress.
 - `npm run test:shuffle` runs the same typecheck and then the tests in a random order
   (`vitest run --sequence.shuffle`), to find tests that depend on the ones before them. Vitest
   prints the seed it used; `npm run test:shuffle -- --sequence.seed=<seed>` repeats that order.

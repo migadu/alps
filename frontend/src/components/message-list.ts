@@ -437,7 +437,9 @@ export class MessageList extends LitElement {
       flex-shrink: 0;
     }
     
+    /* The first sender on top, and each after it below. */
     .avatar-wrapper {
+      z-index: var(--stack, auto);
       position: relative;
       border: 2px solid var(--bg-primary, #fff);
       border-radius: 50%;
@@ -473,6 +475,9 @@ export class MessageList extends LitElement {
     }
 
     .extra-count {
+      width: var(--avatar-size);
+      height: var(--avatar-size);
+      z-index: 0;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1966,19 +1971,19 @@ export class MessageList extends LitElement {
       ` : isSubMessage ? html`<div class="caret-col empty"></div>` : ''}
 
       ${this.showSenderAvatars ? html`
-        <div class="avatar-stack">
+        <div class="avatar-stack" style="--avatar-size: ${avatarSize}px">
           ${displayAvatars.map((c, idx) => {
             const addr = c.Mailbox && c.Host ? `${c.Mailbox}@${c.Host}` : '';
             const name = c.Name || addr || (this.i18nStore?.t(fallbackKey)) || this.i18nStore?.t('messageList.unknown');
             const bimiUrl = bimiAvatarUrlFor(this.withVerdict(msg), c);
             return html`
-              <div class="avatar-wrapper" style="z-index: ${totalRendered - idx};">
+              <div class="avatar-wrapper" style="--stack: ${totalRendered - idx}">
                 <alps-avatar .name=${name} .email=${addr} .size=${avatarSize} .src=${bimiUrl}></alps-avatar>
               </div>
             `;
           })}
           ${extraCount > 0 ? html`
-            <div class="avatar-wrapper extra-count" style="width: ${avatarSize}px; height: ${avatarSize}px; z-index: 0;">
+            <div class="avatar-wrapper extra-count">
               +${extraCount}
             </div>
           ` : ''}

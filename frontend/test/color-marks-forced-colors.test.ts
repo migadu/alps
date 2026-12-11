@@ -10,9 +10,10 @@
  * it says. `forced-color-adjust: none` keeps the colour on the mark; it is a
  * swatch, and its colour is its content.
  *
- * Read from the sources: an element whose inline style paints it in a colour
- * from data must be drawn by a rule that keeps it, unless it is named by its
- * own text (listed below), where the colour only adds to the name.
+ * Read from the sources: an element whose inline style hands its rules a
+ * colour from data must be drawn by a rule that keeps it, unless it is named
+ * by its own text or icon (listed below), where the colour only adds to the
+ * name. A plain dot is an alps-color-dot, which keeps its colour itself.
  */
 import { describe, expect, it } from 'vitest';
 import { readSources } from './helpers/sources';
@@ -29,12 +30,17 @@ function rules(src: string): [string[], string][] {
 }
 
 /**
- * Painted in a colour from data, and named by their own text: a tag's pill,
- * and an event's chip, whose title is the chip. Keeping a whole chip's
- * colours would take the high contrast away from its text.
+ * Painted in a colour from data, and named by their own text or icon: a tag's
+ * pill, an event's chip, whose title is the chip, a sender's initials, and a
+ * file type's icon. Keeping a whole chip's colours would take the high
+ * contrast away from its text.
  */
 const NAMED_BY_TEXT = new Set([
   'src/components/alps-tag.ts: tag-pill',
+  'src/components/alps-avatar.ts: avatar',
+  'src/components/alps-attachment-pill.ts: attachment-icon',
+  'src/components/alps-attachment-preview.ts: type-badge',
+  'src/components/alps-attachment-preview.ts: card-icon',
   'plugins/caldav/frontend/calendar-month-view.ts: event-chip',
   'plugins/caldav/frontend/calendar-time-grid.ts: event-chip',
   'plugins/caldav/frontend/calendar-time-grid.ts: time-event',
@@ -52,7 +58,7 @@ const painted = Object.entries(SOURCES).flatMap(([path, src]) =>
 
 describe('colour marks in forced colors', () => {
   it('found them, so an empty list cannot pass', () => {
-    expect(painted.length).toBeGreaterThanOrEqual(10);
+    expect(painted.length).toBeGreaterThanOrEqual(9);
     expect(painted.every((p) => p.cls), painted.map((p) => p.where).join('\n')).toBe(true);
   });
 
@@ -63,6 +69,10 @@ describe('colour marks in forced colors', () => {
         selectors.some((s) => s.endsWith(`.${cls}`)) && /forced-color-adjust:\s*none/.test(body)))
       .map(({ where }) => where);
     expect(repainted).toEqual([]);
+  });
+
+  it('keep it on a plain dot, which is an alps-color-dot', () => {
+    expect(SOURCES['src/components/alps-color-dot.ts']).toMatch(/:host \{[^}]*forced-color-adjust:\s*none/);
   });
 
   it('the exceptions are still there to be excepted', () => {

@@ -98,7 +98,7 @@ describe('icon buttons are styled with what alps-icon-btn reads', () => {
 
   it('finds the icon buttons it checks, and what is set on them', () => {
     const toast = setOnIconButtons(sources['src/components/toast-notification.ts']);
-    expect(toast).toContain('--btn-icon-size (style attribute)');
+    expect(toast).toContain('--btn-icon-size (.dismiss-btn)');
     expect(Object.values(sources).flatMap(iconButtonTags).length).toBeGreaterThan(40);
   });
 

@@ -1,5 +1,4 @@
 import { html } from 'lit';
-import { renderIcon } from '../../../frontend/src/utils/ui';
 import { contactsService } from '../../carddav/frontend/contacts-service';
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
@@ -324,11 +323,8 @@ export async function handleReaderContent(payload: any) {
             // Add a banner to the UI
             payload.banners = payload.banners || [];
             payload.banners.push(html`
-              <alps-banner variant="info">
-                <span style="display: flex; align-items: center; gap: 8px;">
-                  <span style="display: flex; width: 16px; height: 16px;">${renderIcon('lock')}</span>
-                  <span>${payload.i18nStore?.t('gpg.decryptedSuccess')}</span>
-                </span>
+              <alps-banner variant="info" icon="lock">
+                <span>${payload.i18nStore?.t('gpg.decryptedSuccess')}</span>
               </alps-banner>
             `);
 
@@ -339,11 +335,8 @@ export async function handleReaderContent(payload: any) {
             
             payload.banners = payload.banners || [];
             payload.banners.push(html`
-              <alps-banner variant="error">
-                <span style="display: flex; align-items: center; gap: 8px;">
-                  <span style="display: flex; width: 16px; height: 16px;">${renderIcon('lock')}</span>
-                  <span>${payload.i18nStore?.t(e instanceof GPGFailure ? e.translationKey : 'gpg.decryptionFailed')}</span>
-                </span>
+              <alps-banner variant="error" icon="lock">
+                <span>${payload.i18nStore?.t(e instanceof GPGFailure ? e.translationKey : 'gpg.decryptionFailed')}</span>
               </alps-banner>
             `);
 

@@ -79,6 +79,10 @@ export class UserProfileMenu extends LitElement {
       text-overflow: ellipsis;
     }
 
+    /* A linked account: its avatar and name, the name stronger than the commands below. */
+    .account-item alps-avatar { margin-inline-end: 4px; }
+    .account-item .item-text { font-weight: 500; }
+
     .menu-icon { display: inline-flex; flex-shrink: 0; }
     .shortcut-hint {
       margin-inline-start: auto;
@@ -264,10 +268,28 @@ export class UserProfileMenu extends LitElement {
     render(html`
       <style>
         @keyframes global-spin { to { transform: rotate(360deg); } }
+        .switch-overlay {
+          position: fixed;
+          inset: 0;
+          background-color: var(--bg-primary, #ffffff);
+          z-index: 999999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          opacity: 0;
+          transition: opacity 0.3s ease-in;
+        }
+        .switch-overlay .spinner {
+          display: inline-flex;
+          width: 32px;
+          height: 32px;
+          animation: global-spin 1s linear infinite;
+          color: var(--accent-color, #2563eb);
+        }
         .switch-overlay svg { width: 100%; height: 100%; fill: currentColor; }
       </style>
-      <div id="switch-account-overlay" class="switch-overlay" style="position: fixed; inset: 0; background-color: var(--bg-primary, #ffffff); z-index: 999999; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.3s ease-in;">
-        <div class="spinner" style="display: inline-flex; width: 32px; height: 32px; animation: global-spin 1s linear infinite; color: var(--accent-color, #2563eb);">
+      <div id="switch-account-overlay" class="switch-overlay">
+        <div class="spinner">
           ${renderIcon('edelweiss')}
         </div>
       </div>
@@ -372,9 +394,9 @@ export class UserProfileMenu extends LitElement {
             if (accounts.length === 0) return '';
             return html`
               ${accounts.map(account => html`
-                <button class="dropdown-item" @click="${() => this._handleSwitchAccount(account.username)}">
-                  <alps-avatar .name=${account.display_name || account.username} .size=${16} style="margin-inline-end: 4px;"></alps-avatar>
-                  <span class="item-text" style="font-weight: 500;" title="${account.username}"><bdi>${account.display_name || account.username}</bdi></span>
+                <button class="dropdown-item account-item" @click="${() => this._handleSwitchAccount(account.username)}">
+                  <alps-avatar .name=${account.display_name || account.username} .size=${16}></alps-avatar>
+                  <span class="item-text" title="${account.username}"><bdi>${account.display_name || account.username}</bdi></span>
                 </button>
               `)}
               <div class="dropdown-divider"></div>

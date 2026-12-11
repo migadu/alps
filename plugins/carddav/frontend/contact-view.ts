@@ -190,6 +190,11 @@ export class AlpsContactView extends LitElement {
       color: var(--text-muted, #9ca3af);
     }
 
+    .empty-state.selection {
+      flex-direction: column;
+      gap: 16px;
+    }
+
     /* Decoration, drawn as alps-icon-btn draws its icon, without the button. */
     .selection-icon {
       display: flex;
@@ -251,9 +256,23 @@ export class AlpsContactView extends LitElement {
       flex: none;
       inline-size: 8.5rem;
     }
+    /* The categories menu: a field for a new one, then the ones there are. */
+    .new-category {
+      padding: 8px;
+      display: flex;
+      gap: 8px;
+      cursor: default;
+      min-width: 200px;
+    }
     .new-category-input {
       flex: 1;
       min-width: 0;
+    }
+    .check-space {
+      width: 16px;
+    }
+    .item-text.uncategorized {
+      font-weight: 500;
     }
     .add-field-btn {
       align-self: flex-start;
@@ -272,6 +291,10 @@ export class AlpsContactView extends LitElement {
       flex-direction: column;
       align-items: center;
       margin-bottom: 32px;
+    }
+    /* The name and title, close under the avatar's header. */
+    .view-header.names {
+      margin-top: -32px;
     }
     .view-name {
       font-size: 24px;
@@ -747,7 +770,7 @@ export class AlpsContactView extends LitElement {
         <alps-popup slot="actions" align="end" @popup-close=${() => {}}>
           <alps-icon-btn slot="trigger" title="${this.i18nStore?.t('contacts.addToCategory')}" icon="folderOpen"></alps-icon-btn>
           
-          <div style="padding: 8px; display: flex; gap: 8px; cursor: default; min-width: 200px;" @click=${(e: Event) => e.stopPropagation()}>
+          <div class="new-category" @click=${(e: Event) => e.stopPropagation()}>
             <alps-input
               class="new-category-input"
               label=${this.i18nStore?.t('contacts.newCategory') || 'New Category'}
@@ -772,7 +795,7 @@ export class AlpsContactView extends LitElement {
                 e.stopPropagation();
                 this.dispatchEvent(new CustomEvent('update-categories', { detail: { category: cat }, bubbles: true, composed: true }));
               }}>
-                ${isActive ? renderIcon('check') : html`<div style="width: 16px;"></div>`}
+                ${isActive ? renderIcon('check') : html`<div class="check-space"></div>`}
                 <span class="item-text">${cat}</span>
               </button>
             `;
@@ -785,7 +808,7 @@ export class AlpsContactView extends LitElement {
               const popup = this.shadowRoot?.querySelector('alps-popup') as any;
               if (popup) popup.close();
             }}>
-              <span class="item-text" style="font-weight: 500;">${this.i18nStore?.t('contacts.uncategorized')}</span>
+              <span class="item-text uncategorized">${this.i18nStore?.t('contacts.uncategorized')}</span>
             </button>
           ` : ''}
         </alps-popup>
@@ -809,7 +832,7 @@ export class AlpsContactView extends LitElement {
         `}
 
         ${this.selectedCount > 0 ? html`
-          <div class="empty-state" style="flex-direction: column; gap: 16px;">
+          <div class="empty-state selection">
             <div class="selection-icon">${renderIcon('users')}</div>
             <span>${this.i18nStore?.t('contacts.selectedContacts', { count: this.selectedCount })}</span>
           </div>
@@ -873,7 +896,7 @@ export class AlpsContactView extends LitElement {
               .value=${this.editForm.public_key || ''} @input=${(e: Event) => this.handleInput('public_key', (e.target as HTMLTextAreaElement).value)}></alps-textarea>
           </div>
         ` : html`
-          <div class="view-header" style="margin-top: -32px;">
+          <div class="view-header names">
             <div class="view-name">
               ${this.contact.name || this.contact.email ? isolatedCaption(this.contact.name, this.contact.email) : this.i18nStore?.t('contacts.unnamedContact') || 'Unnamed Contact'} ${this.contact.nickname ? `(${this.contact.nickname})` : ''}
             </div>

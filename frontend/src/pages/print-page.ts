@@ -89,6 +89,16 @@ export class PrintPage extends LitElement {
     .print-body {
       font-size: 14px;
     }
+    .print-body pre {
+      unicode-bidi: plaintext;
+      white-space: pre-wrap;
+      font-family: inherit;
+      margin: 0;
+    }
+    .print-body .no-text {
+      font-style: italic;
+      color: #666;
+    }
     .print-iframe {
       width: 100%;
       border: none;
@@ -372,9 +382,9 @@ export class PrintPage extends LitElement {
         @load=${this.onPrintIframeLoad}
       ></iframe>`;
     } else if (this.mimeType?.toLowerCase().startsWith('multipart/')) {
-      bodyTemplate = html`<div style="font-style: italic; color: #666;">${this.i18nStore?.t('messageReader.noReadableText')}</div>`;
+      bodyTemplate = html`<div class="no-text">${this.i18nStore?.t('messageReader.noReadableText')}</div>`;
     } else {
-      bodyTemplate = html`<pre dir="auto" style="unicode-bidi: plaintext; white-space: pre-wrap; font-family: inherit; margin: 0;">${this.content}</pre>`;
+      bodyTemplate = html`<pre dir="auto">${this.content}</pre>`;
     }
 
     return html`

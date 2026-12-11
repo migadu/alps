@@ -224,13 +224,16 @@ export class MailboxPage extends LitElement {
     /* Vertical: Sidebar (250px) | Message List (min 300px) | Reader (flex) */
     .layout-vertical alps-sidebar.desktop-sidebar { width: var(--sidebar-width, ${SIDEBAR_WIDTH_DEFAULT}px); flex-shrink: 0; }
     .layout-vertical .main-view { flex: 1; display: flex; flex-direction: row; min-width: 0; }
-    .layout-vertical .message-list-pane { width: ${MESSAGE_LIST_WIDTH_MIN}px; flex-shrink: 0; border-inline-end: 1px solid var(--border-color); }
+    /* --list-width and --list-height are what the resizer was dragged to. */
+    .message-list-pane { position: relative; }
+    .layout-vertical .message-list-pane { width: var(--list-width, ${MESSAGE_LIST_WIDTH_MIN}px); flex: none; transition: width 0.2s; border-inline-end: 1px solid var(--border-color); }
+    .layout-vertical.dragging .message-list-pane { transition: none; }
     .layout-vertical .message-reader-pane { flex: 1; min-width: 0; }
 
     /* Horizontal: Sidebar (250px) | [ Message List (50%) / Reader (50%) ] */
     .layout-horizontal alps-sidebar.desktop-sidebar { width: var(--sidebar-width, ${SIDEBAR_WIDTH_DEFAULT}px); flex-shrink: 0; }
     .layout-horizontal .main-view { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-    .layout-horizontal .message-list-pane { flex-shrink: 0; border-bottom: 1px solid var(--border-color); }
+    .layout-horizontal .message-list-pane { height: var(--list-height); flex: none; border-bottom: 1px solid var(--border-color); }
     .layout-horizontal .message-reader-pane { flex: 1; min-height: 0; }
 
     /* Full: Sidebar (250px) | Message List OR Reader */
@@ -2928,7 +2931,7 @@ export class MailboxPage extends LitElement {
           ></alps-icon-btn>
         </alps-sidebar>
         <div class="main-view">
-          <div class="pane message-list-pane" style="position: relative; ${effectiveLayoutMode === 'vertical' ? `width: ${this.effectiveListWidth}px; flex: none; ${this.isPaneDragging || this.isSidebarDragging ? '' : 'transition: width 0.2s;'}` : effectiveLayoutMode === 'horizontal' ? `height: ${this.listHeight}px; flex: none;` : ''}">
+          <div class="pane message-list-pane" style="--list-width: ${this.effectiveListWidth}px; --list-height: ${this.listHeight}px">
 
             <alps-message-list
               .messages=${this.messages}

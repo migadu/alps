@@ -1222,6 +1222,14 @@ export class AlpsMessageComposer extends LitElement {
       flex-wrap: wrap;
     }
 
+    /* Opened by the text colour button before it, and never seen itself. */
+    .formatting-toolbar .color-input {
+      visibility: hidden;
+      position: absolute;
+      width: 0;
+      height: 0;
+    }
+
     .formatting-toolbar .divider {
       width: 1px;
       height: 20px;
@@ -1506,7 +1514,7 @@ export class AlpsMessageComposer extends LitElement {
         if (input) input.click();
       }}>
         </alps-icon-btn>
-        <input type="color" style="visibility: hidden; position: absolute; width: 0; height: 0;"
+        <input type="color" class="color-input"
           .value=${this.editor.getAttributes('textStyle').color || '#000000'}
           @input=${(e: any) => this.editor?.chain().focus().setColor(e.target.value).run()} />
 

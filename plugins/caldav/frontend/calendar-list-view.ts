@@ -7,6 +7,7 @@ import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import type { EventData } from './calendar-service';
 import { eventDisplayDate, isAllDayEvent, openChip } from './calendar-service';
 import { pushHighlightStyles } from './calendar-push-highlight';
+import '../../../frontend/src/components/alps-color-dot';
 import './calendar-event-state';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
@@ -120,16 +121,6 @@ export class CalendarListView extends LitElement {
             gap: 8px;
         }
 
-        /* The event's calendar, by its colour. Drawn by its background
-           alone, which forced colors repaint as the page: kept. */
-        .color-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            flex-shrink: 0;
-            forced-color-adjust: none;
-        }
-
         .event-location {
             font-size: 14px;
             color: var(--text-secondary);
@@ -187,7 +178,7 @@ export class CalendarListView extends LitElement {
                                 </span>
                                 <span class="event-details">
                                     <span class="event-title">
-                                        <span class="color-dot" style="background-color: ${event.color || '#2563eb'}"></span>
+                                        <alps-color-dot color=${event.color || '#2563eb'}></alps-color-dot>
                                         <calendar-event-state .event=${event} .i18nStore=${this.i18nStore}></calendar-event-state>
                                         <bdi>${event.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
                                     </span>
