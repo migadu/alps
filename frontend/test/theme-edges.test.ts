@@ -30,6 +30,9 @@ import { LoginWebAuthnPage } from '../src/pages/login-webauthn-page';
 import { CalendarZonePicker } from '../../plugins/caldav/frontend/calendar-zone-picker';
 import { AlpsHeader } from '../src/components/alps-header';
 import { AlpsSidebar } from '../src/components/alps-sidebar';
+import { AlpsDetailPanel } from '../src/components/alps-detail-panel';
+import { FolderList } from '../src/components/folder-list';
+import { AlpsContactsCategories } from '../../plugins/carddav/frontend/contacts-categories';
 import { MailboxPage } from '../src/pages/mailbox-page';
 import { ContactsPage } from '../../plugins/carddav/frontend/contacts-page';
 import { CalendarPage } from '../../plugins/caldav/frontend/calendar-page';
@@ -39,11 +42,14 @@ import { THEME_BUNDLES, type ThemeBundle } from '../src/store/themes';
 const cssText = (styles: unknown): string =>
   [styles].flat(Infinity).map((sheet) => (sheet as CSSResult).cssText).join('\n');
 
-/** The declarations of the first rule for exactly `selector`. */
-function declarations(styles: unknown, selector: string): Record<string, string> {
+/** The declarations of the first rule for exactly `selector`, or of the last. */
+function declarations(styles: unknown, selector: string, which: 'first' | 'last' = 'first'): Record<string, string> {
   const text = cssText(styles).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const block = new RegExp(`(?:^|})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(text);
+  // The last rule for a selector is the one the cascade keeps, where a
+  // component's sheet comes after one it shares.
+  const blocks = [...text.matchAll(new RegExp(`(?:^|})\\s*${escaped}\\s*\\{([^}]*)\\}`, 'g'))];
+  const block = which === 'first' ? blocks[0] : blocks.at(-1);
   if (!block) throw new Error(`no rule for ${selector}`);
   return Object.fromEntries(block[1]!.split(';').map((d) => d.trim()).filter(Boolean).map((d) => {
     const at = d.indexOf(':');
@@ -190,6 +196,31 @@ describe.each(PIXEL)('$name', (theme) => {
 
   it.each(FIELDS)('gives $name a 2px edge', ({ styles, selector }) => {
     expect(resolve(declarations(styles, selector)['border']!, theme)).toMatch(/^2px solid #[0-9a-f]{6}$/);
+  });
+
+  it.each(PANE_EDGES)('draws no line beside $name', ({ styles, selector, side }) => {
+    expect(resolve(declarations(styles, selector)[side]!, theme)).toMatch(/^0 solid/);
+  });
+
+  // With no line, each area is told by its ground: the header and sidebars,
+  // a pane beside the content, and the content, each its own.
+  it('tells the panes apart by their grounds', () => {
+    const chrome = resolve(declarations(AlpsSidebar.styles, '.sidebar')['background-color']!, theme);
+    expect(resolve(declarations(AlpsHeader.styles, ':host')['background']!, theme)).toBe(chrome);
+    // What the sidebars hold paints its own ground, which is the chrome's too.
+    for (const styles of [FolderList.styles, AlpsContactsCategories.styles]) {
+      expect(resolve(declarations(styles, '.sidebar-wrapper', 'last')['background-color']!, theme)).toBe(chrome);
+    }
+    const pane = resolve(declarations(MailboxPage.styles, '.pane.message-list-pane')['background']!, theme);
+    expect(resolve(declarations(ContactsPage.styles, '.contact-list-pane')['background']!, theme)).toBe(pane);
+    // A panel beside the calendar or the tasks takes the pane's ground; a
+    // contact, the main content of its page, keeps the content's.
+    const panel = declarations(CalendarPage.styles, 'task-panel, event-panel, calendar-event-editor')['--detail-bg']!;
+    expect(resolve(panel, theme)).toBe(pane);
+    expect(resolve(declarations(TasksPage.styles, 'task-panel')['--detail-bg']!, theme)).toBe(pane);
+    expect(declarations(AlpsDetailPanel.styles, ':host')['background']).toMatch(/^var\(--detail-bg, var\(--bg-primary/);
+    const content = theme.colors['bg-primary'];
+    expect(new Set([chrome, pane, content]).size).toBe(3);
   });
 
   it("draws a tick box of its own: square, with a field's 2px edge, and a tick when ticked", () => {

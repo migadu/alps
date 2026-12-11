@@ -65,7 +65,9 @@ const MIGADU_TOKENS = {
    a button pressed drops into its shadow. Every other corner is square, but
    a pill's, which is cut like a button's, and no shadow is soft: a bar casts
    a hard band, a card a hard offset. A tick box is drawn square, with a
-   field's edge. Each mode gives the colours. */
+   field's edge. No line divides the panes: the header and sidebars, a
+   pane beside the content and the content each have a ground of their
+   own. Each mode gives the colours. */
 const PIXEL_FONT = '"Departure Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
 const PIXEL_TOKENS = {
   'font-base': PIXEL_FONT,
@@ -99,6 +101,9 @@ const PIXEL_TOKENS = {
   'checkbox-size': '16px',
   'checkbox-radius': '0',
   'checkbox-disabled-opacity': '0.5',
+  // No line between panes: each area is told by its ground, the header and
+  // sidebars darkest, a pane beside the content lighter, the content lightest.
+  'pane-border-width': '0',
   'checkbox-tick': `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffffff' d='M2 12h4v4h-4zM6 16h4v4h-4zM10 12h4v4h-4zM14 8h4v4h-4zM18 4h4v4h-4z'/%3E%3C/svg%3E")`,
 };
 
@@ -377,6 +382,8 @@ export const THEME_BUNDLES: Record<string, ThemeBundle> = {
       'btn-border-color': '#1a1c2c',
       'btn-shadow': '2px 2px 0 0 #1a1c2c',
       'input-border-color': '#1a1c2c',
+      'chrome-bg': '#d5dde5',
+      'pane-bg': '#e6eaef',
       'edge-shadow-color': '#94b0c2',
       'lift-shadow': '2px 2px 0 0 #94b0c2',
       'lift-shadow-high': '4px 4px 0 0 #94b0c2',
@@ -422,6 +429,8 @@ export const THEME_BUNDLES: Record<string, ThemeBundle> = {
       'btn-border-color': '#7a91a8',
       'btn-shadow': '2px 2px 0 0 #000000',
       'input-border-color': '#7a91a8',
+      'chrome-bg': '#0b0c14',
+      'pane-bg': '#11121d',
       'edge-shadow-color': '#000000',
       'lift-shadow': '2px 2px 0 0 #000000',
       'lift-shadow-high': '4px 4px 0 0 #000000',
