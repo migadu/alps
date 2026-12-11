@@ -74,6 +74,12 @@ export class CalendarZonePicker extends LitElement {
         }
 
         /* A compact alps-button, the height of the toolbar's other controls. */
+        /* The chip's zones, no wider than the window. */
+        .zones-popup {
+            --popup-width: min(18rem, calc(100vw - 24px));
+            --popup-max-width: calc(100vw - 24px);
+        }
+
         .chip {
             max-inline-size: 12rem;
             --btn-padding: 5px 10px;
@@ -322,8 +328,7 @@ export class CalendarZonePicker extends LitElement {
         const current = this.choices.find(choice => choice.value === this.value);
         const name = current ? (current.value ? current.label : current.detail ?? current.label) : this.value;
         return html`
-            <alps-popup align="start" position="bottom"
-                style="--popup-width: min(18rem, calc(100vw - 24px)); --popup-max-width: calc(100vw - 24px);"
+            <alps-popup class="zones-popup" align="start" position="bottom"
                 @popup-open=${this.handleOpen} @popup-close=${this.handleClose}>
                 <alps-button slot="trigger" class="chip" icon="clock" label=${this.description} title=${this.description}><bdi
                     part="chip-name">${name}</bdi></alps-button>

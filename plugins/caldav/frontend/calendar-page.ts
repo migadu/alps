@@ -684,22 +684,11 @@ export class CalendarPage extends LitElement {
             min-inline-size: 0;
         }
 
+        /* The shared button at the heading's size, which 1em follows. */
         .title-button {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            max-inline-size: 100%;
-            padding: 2px 6px;
-            border: 0;
-            border-radius: var(--btn-radius, 4px);
-            background: transparent;
-            color: inherit;
-            font: inherit;
-            cursor: pointer;
-        }
-
-        .title-button:hover {
-            background: var(--hover-color);
+            --btn-font-size: 1em;
+            --btn-padding: 1px 5px;
+            --btn-gap: 6px;
         }
 
         .title-text {
@@ -707,22 +696,20 @@ export class CalendarPage extends LitElement {
             overflow: hidden;
             white-space: nowrap;
             text-overflow: ellipsis;
-        }
-
-        .title-caret, .title-icon {
-            display: flex;
-            flex: none;
-            color: var(--text-muted);
-        }
-
-        .title-caret svg, .title-icon svg {
-            width: 16px;
-            height: 16px;
-            fill: currentColor;
+            font-weight: 600;
+            color: var(--text-primary, #111827);
         }
 
         .title-icon {
             display: none;
+            flex: none;
+            color: var(--text-muted);
+        }
+
+        .title-icon svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
         }
 
         .toolbar-left .sub-title {
@@ -805,7 +792,7 @@ export class CalendarPage extends LitElement {
                 overflow: hidden;
                 clip-path: inset(50%);
             }
-            .title-caret {
+            .title-button::part(caret) {
                 display: none;
             }
             .title-icon {
@@ -833,6 +820,27 @@ export class CalendarPage extends LitElement {
         /* The zones and the invitations open beside the menu, from its items. */
         .toolbar-submenu {
             display: block;
+        }
+
+        /* The toolbar's popups, each as wide as its content wants and no wider
+           than the window. Where a submenu has no room beside the menu for
+           its --popup-size, it opens below the item. */
+        .jump-date-popup, .invitations-popup, .toolbar-submenu {
+            --popup-width: min(var(--popup-size), calc(100vw - 24px));
+            --popup-min-width: 0;
+            --popup-max-width: calc(100vw - 24px);
+        }
+
+        .jump-date-popup {
+            --popup-size: 22rem;
+        }
+
+        .invitations-popup, .toolbar-submenu.invitation-list {
+            --popup-size: 20rem;
+        }
+
+        .toolbar-submenu[data-submenu="zone"] {
+            --popup-size: 18rem;
         }
 
         /* What an item is at: the zone in use, On or Off, how many wait. */
@@ -2201,8 +2209,7 @@ export class CalendarPage extends LitElement {
         return html`
             <alps-popup class="toolbar-menu" align="end" position="bottom">
                 <alps-icon-btn slot="trigger" class="toolbar-menu-btn" icon="dotsThreeVertical" title=${t('general.moreOptions')}></alps-icon-btn>
-                <alps-popup class="toolbar-submenu" data-submenu="zone" data-rem="18"
-                    style="--popup-width: min(18rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
+                <alps-popup class="toolbar-submenu" data-submenu="zone"
                     @popup-close=${this.closeToolbarSubmenu}>
                     <button type="button" slot="trigger" class="dropdown-item" data-view="zone" aria-haspopup="dialog"
                         @click=${this.openToolbarSubmenu}>
@@ -2217,8 +2224,7 @@ export class CalendarPage extends LitElement {
                     ` : ''}
                 </alps-popup>
                 ${this.push.renderMenuItem()}
-                <alps-popup class="toolbar-submenu invitation-list" data-submenu="invitations" data-rem="20"
-                    style="--popup-width: min(20rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
+                <alps-popup class="toolbar-submenu invitation-list" data-submenu="invitations"
                     @popup-close=${this.closeToolbarSubmenu}>
                     <button type="button" slot="trigger" class="dropdown-item" data-view="invitations"
                         aria-disabled=${this.invitationCount === 0 ? 'true' : nothing}
@@ -2250,7 +2256,8 @@ export class CalendarPage extends LitElement {
         const which = submenu.dataset.submenu as ToolbarSubmenu;
         const rect = item.getBoundingClientRect();
         const room = getComputedStyle(item).direction === 'rtl' ? window.innerWidth - rect.right : rect.left;
-        const needed = Number(submenu.dataset.rem) * parseFloat(getComputedStyle(document.documentElement).fontSize) + 12;
+        const needed = parseFloat(getComputedStyle(submenu).getPropertyValue('--popup-size'))
+            * parseFloat(getComputedStyle(document.documentElement).fontSize) + 12;
         const beside = room >= needed;
         submenu.position = beside ? 'inline-start' : 'bottom';
         submenu.align = beside ? 'top' : 'end';
@@ -3283,14 +3290,12 @@ export class CalendarPage extends LitElement {
                         <div class="toolbar-left">
                             <h2 class="title">
                                 <alps-popup class="jump-date-popup" align="start" position="bottom"
-                                    style="--popup-width: min(22rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
                                     @popup-open=${this.focusJumpDate}>
-                                    <button type="button" slot="trigger" class="title-button" title=${this.i18nStore?.t('calendar.jumpToDate')}
-                                        aria-haspopup="dialog">
+                                    <alps-button slot="trigger" class="title-button" variant="text" caret haspopup="dialog"
+                                        title=${this.i18nStore?.t('calendar.jumpToDate') ?? ''}>
                                         <span class="title-text">${title} <span class="sub-title">${this.viewMode !== 'year' && !listRange ? year : ''}</span></span>
-                                        <span class="title-caret" aria-hidden="true">${renderIcon('caretDown')}</span>
                                         <span class="title-icon" aria-hidden="true">${renderIcon('calendarBlank')}</span>
-                                    </button>
+                                    </alps-button>
                                     <form class="jump-date-form" role="dialog" aria-label=${this.i18nStore?.t('calendar.jumpToDate')}
                                         @submit=${this.submitJumpDate}>
                                         <alps-input inputId="calendar-jump-date" name="date" type="date"
@@ -3302,7 +3307,6 @@ export class CalendarPage extends LitElement {
                             </h2>
                             ${this.invitationCount || this.invitationsOpen ? html`
                                 <alps-popup class="invitations-popup invitation-list" align="start" position="bottom"
-                                    style="--popup-width: min(20rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
                                     @popup-open=${this.openInvitations}
                                     @popup-close=${this.closeInvitations}>
                                     <alps-button slot="trigger" class="invitations-pill" icon="tray"

@@ -59,15 +59,20 @@ async function openMenu(el: El) {
 
 it('opens Go to date from the title, which stays the heading, and keeps Refresh, the menu and the days, last, on the other side', async () => {
   const { el } = await calendarPage();
-  const button = shadow<HTMLButtonElement>(el, 'h2.title .title-button');
+  // The shared button, with the caret of one that opens a popup.
+  const button = shadow<El>(el, 'h2.title alps-button.title-button');
+  await button.updateComplete;
+  const inner = shadow<HTMLButtonElement>(button, 'button');
   expect(button.querySelector('.title-text')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('calendar.months.5 2026');
-  expect([button.title, button.getAttribute('aria-haspopup')]).toEqual(['calendar.jumpToDate', 'dialog']);
+  expect([button.title, inner.getAttribute('aria-haspopup'), button.getAttribute('variant')]).toEqual(['calendar.jumpToDate', 'dialog', 'text']);
+  expect(button.shadowRoot!.querySelector('.caret')).not.toBeNull();
   expect(shadowAll(el, '.toolbar-right > *').map(node => node.localName + (node.getAttribute('icon') ? `[${node.getAttribute('icon')}]` : '')))
     .toEqual(['alps-icon-btn[arrowsClockwise]', 'alps-popup', 'alps-nav-buttons']);
 
   button.click();
   await waitFor(() => shadow<El>(el, '.jump-date-popup').openState, 'Go to date open');
-  expect(button.getAttribute('aria-expanded')).toBe('true');
+  await button.updateComplete;
+  expect(inner.getAttribute('aria-expanded')).toBe('true');
   expect(shadow(el, '.jump-date-form').getAttribute('aria-label')).toBe('calendar.jumpToDate');
 });
 
