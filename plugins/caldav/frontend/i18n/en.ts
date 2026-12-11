@@ -201,6 +201,7 @@ export default {
         menuOn: 'On',
         menuOff: 'Off',
         menuInvitations: 'Invitations',
+        menuNone: 'None',
         menuUpdating: 'Updating…',
         discardMessage: 'Your changes to this event have not been saved.',
         deleteEvent: 'Delete Event',

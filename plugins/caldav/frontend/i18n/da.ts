@@ -201,6 +201,7 @@ export default {
         menuOn: 'Til',
         menuOff: 'Fra',
         menuInvitations: 'Invitationer',
+        menuNone: 'Ingen',
         menuUpdating: 'Opdaterer…',
         discardMessage: 'Dine ændringer af begivenheden er ikke gemt.',
         deleteEvent: 'Slet begivenhed',

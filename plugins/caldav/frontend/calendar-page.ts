@@ -835,7 +835,7 @@ export class CalendarPage extends LitElement {
             display: block;
         }
 
-        /* What an item is at: the zone in use, a switch, how many wait. */
+        /* What an item is at: the zone in use, On or Off, how many wait. */
         .toolbar-menu .item-end {
             flex: none;
             margin-inline-start: 8px;
@@ -857,7 +857,9 @@ export class CalendarPage extends LitElement {
             color: var(--btn-primary-bg, #2563eb);
         }
 
-        .toolbar-menu [aria-disabled="true"] {
+        /* Live updates while they change: busy, not dimmed. */
+        .toolbar-menu .calendar-push[aria-disabled="true"] {
+            opacity: 1;
             cursor: progress;
         }
 
@@ -2185,8 +2187,11 @@ export class CalendarPage extends LitElement {
 
     /**
      * The toolbar's menu, in short words, each item saying its state: Time
-     * zone and the zone in use, Live updates and a switch, Invitations and
-     * how many wait. The zones and the invitations open beside the menu.
+     * zone and the zone in use, Live updates On or Off, Invitations and how
+     * many wait, or None. The zones and the invitations open beside the menu,
+     * and their items end with a caret, as an item that opens a submenu does.
+     * With none waiting, Invitations is dimmed and opens nothing; it keeps its
+     * place in the keys' order, as a disabled menu item does.
      */
     private renderToolbarMenu(choices: ZoneChoice[], description: string) {
         const t = (key: string) => this.i18nStore?.t(key) ?? '';
@@ -2203,6 +2208,7 @@ export class CalendarPage extends LitElement {
                         @click=${this.openToolbarSubmenu}>
                         ${renderIcon('clock')}<span class="item-text">${t('calendar.menuTimeZone')}</span>
                         <bdi class="item-end item-detail">${zoneName}</bdi>
+                        <span class="submenu-caret" aria-hidden="true">${renderIcon('caretRight')}</span>
                     </button>
                     ${open === 'zone' ? html`
                         <calendar-zone-picker inline .value=${zone} .choices=${choices}
@@ -2215,9 +2221,12 @@ export class CalendarPage extends LitElement {
                     style="--popup-width: min(20rem, calc(100vw - 24px)); --popup-min-width: 0; --popup-max-width: calc(100vw - 24px);"
                     @popup-close=${this.closeToolbarSubmenu}>
                     <button type="button" slot="trigger" class="dropdown-item" data-view="invitations"
+                        aria-disabled=${this.invitationCount === 0 ? 'true' : nothing}
                         @click=${this.openToolbarSubmenu}>
                         ${renderIcon('tray')}<span class="item-text">${t('calendar.menuInvitations')}</span>
-                        ${this.invitationCount ? html`<span class="item-end item-count">${this.invitationCount.toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>` : ''}
+                        ${this.invitationCount ? html`<span class="item-end item-count">${this.invitationCount.toLocaleString(this.i18nStore?.getIntlLanguage?.())}</span>`
+                            : this.invitationCount === 0 ? html`<span class="item-end item-detail">${t('calendar.menuNone')}</span>` : ''}
+                        <span class="submenu-caret" aria-hidden="true">${renderIcon('caretRight')}</span>
                     </button>
                     ${open === 'invitations' ? this.renderInvitationList() : ''}
                 </alps-popup>
@@ -2237,6 +2246,7 @@ export class CalendarPage extends LitElement {
         if (!submenu || submenu.openState) return;
         // Not the popup's own toggle: it opens once its content is drawn.
         click.stopPropagation();
+        if (item.getAttribute('aria-disabled') === 'true') return;
         const which = submenu.dataset.submenu as ToolbarSubmenu;
         const rect = item.getBoundingClientRect();
         const room = getComputedStyle(item).direction === 'rtl' ? window.innerWidth - rect.right : rect.left;

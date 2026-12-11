@@ -202,6 +202,7 @@ export default {
         menuOn: 'Укључено',
         menuOff: 'Искључено',
         menuInvitations: 'Позивнице',
+        menuNone: 'Нема',
         menuUpdating: 'Ажурирање…',
         discardMessage: 'Ваше измене овог догађаја нису сачуване.',
         deleteEvent: 'Обриши догађај',

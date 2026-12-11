@@ -250,6 +250,7 @@ export default {
     menuOn: '켜짐',
     menuOff: '꺼짐',
     menuInvitations: '초대',
+    menuNone: '없음',
     menuUpdating: '업데이트 중…',
     discardMessage: '이 일정의 변경 사항이 저장되지 않았습니다.',
     deleteEvent: '일정 삭제',

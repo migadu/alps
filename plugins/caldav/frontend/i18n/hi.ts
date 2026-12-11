@@ -251,6 +251,7 @@ export default {
     menuOn: 'चालू',
     menuOff: 'बंद',
     menuInvitations: 'आमंत्रण',
+    menuNone: 'कोई नहीं',
     menuUpdating: 'अपडेट हो रहा है…',
     discardMessage: 'इस इवेंट में किए गए आपके बदलाव सहेजे नहीं गए हैं।',
     deleteEvent: 'इवेंट हटाएँ',

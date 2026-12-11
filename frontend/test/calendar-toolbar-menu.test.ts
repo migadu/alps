@@ -127,6 +127,33 @@ it('keeps the pill while its list is open with none left, and gives the focus to
   await waitFor(() => !el.shadowRoot!.querySelector('.invitations-pill'), 'the pill gone');
   await waitFor(() => el.shadowRoot!.activeElement === shadow(el, '.toolbar-menu-btn'), 'the focus on the menu');
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
+  // None waits: the menu says so on the item.
+  expect(text(el, '.toolbar-menu [data-view="invitations"] .item-detail')).toBe('calendar.menuNone');
+  expect(el.shadowRoot!.querySelector('.toolbar-menu [data-view="invitations"] .item-count')).toBeNull();
+});
+
+it('dims Invitations when none waits, which opens nothing and keeps its place in the keys\' order', async () => {
+  const { el, inbox } = await calendarPage([answered('1')]);
+  await openMenu(el);
+  const item = shadow<HTMLButtonElement>(el, '.toolbar-menu [data-view="invitations"]');
+  expect(text(el, '.toolbar-menu [data-view="invitations"] .item-detail')).toBe('calendar.menuNone');
+  expect([item.getAttribute('aria-disabled'), item.disabled]).toEqual(['true', false]);
+
+  const reads = inbox.mock.calls.length;
+  item.click();
+  await el.updateComplete;
+  expect(invitationsSubmenu(el).openState).toBe(false);
+  expect(inbox.mock.calls.length).toBe(reads);
+  expect(menu(el).openState).toBe(true);
+
+  // Read again with one waiting: it opens again.
+  inbox.mockResolvedValue({ items: [pending('2')] });
+  shadow(el, '.toolbar-right alps-icon-btn[icon="arrowsClockwise"]').click();
+  await waitFor(() => el.invitationCount === 1, 'one waiting');
+  await el.updateComplete;
+  expect(item.hasAttribute('aria-disabled')).toBe(false);
+  item.click();
+  await waitFor(() => invitationsSubmenu(el).openState, 'the invitations open');
 });
 
 it('says when the invitations cannot be read', async () => {
@@ -145,6 +172,9 @@ it('opens the invitations beside the menu, which stays open under them', async (
   expect(menuItems(el)).toEqual(['zone', 'invitations']);
   expect(text(el, '.toolbar-menu [data-view="zone"] .item-text')).toBe('calendar.menuTimeZone');
   expect(text(el, '.toolbar-menu [data-view="invitations"] .item-text')).toBe('calendar.menuInvitations');
+  // How many wait, and the caret of an item that opens a submenu; Live updates, switched in place, has none.
+  expect(text(el, '.toolbar-menu [data-view="invitations"] .item-count')).toBe('1');
+  expect(shadowAll(el, '.toolbar-menu [data-view] .submenu-caret use').map(use => use.getAttribute('href')!.split('#')[1])).toEqual(['caretRight', 'caretRight']);
   expect(el.shadowRoot!.querySelector('.toolbar-menu .invitation-item')).toBeNull();
 
   const reads = inbox.mock.calls.length;

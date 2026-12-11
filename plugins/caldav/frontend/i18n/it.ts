@@ -202,6 +202,7 @@ export default {
         menuOn: 'Attivi',
         menuOff: 'Disattivati',
         menuInvitations: 'Inviti',
+        menuNone: 'Nessuno',
         menuUpdating: 'Aggiornamento…',
         discardMessage: 'Le modifiche a questo evento non sono state salvate.',
         deleteEvent: 'Elimina evento',

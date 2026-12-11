@@ -255,6 +255,7 @@ export default {
     menuOn: 'تشغيل',
     menuOff: 'إيقاف',
     menuInvitations: 'الدعوات',
+    menuNone: 'لا شيء',
     menuUpdating: 'جارٍ التحديث…',
     discardMessage: 'لم تُحفظ تغييراتك على هذا الحدث.',
     deleteEvent: 'حذف الحدث',

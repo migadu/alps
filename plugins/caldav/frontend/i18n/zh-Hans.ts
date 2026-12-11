@@ -200,6 +200,7 @@ export default {
         menuOn: '开',
         menuOff: '关',
         menuInvitations: '邀请',
+        menuNone: '无',
         menuUpdating: '正在更新…',
         discardMessage: '对此活动的更改尚未保存。',
         deleteEvent: '删除活动',

@@ -251,6 +251,7 @@ export default {
     menuOn: 'Açık',
     menuOff: 'Kapalı',
     menuInvitations: 'Davetler',
+    menuNone: 'Yok',
     menuUpdating: 'Güncelleniyor…',
     discardMessage: 'Bu etkinlikteki değişiklikleriniz kaydedilmedi.',
     deleteEvent: 'Etkinliği Sil',

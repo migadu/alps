@@ -250,6 +250,7 @@ export default {
     menuOn: 'オン',
     menuOff: 'オフ',
     menuInvitations: '招待',
+    menuNone: 'なし',
     menuUpdating: '更新中…',
     discardMessage: 'この予定への変更は保存されていません。',
     deleteEvent: '予定を削除',

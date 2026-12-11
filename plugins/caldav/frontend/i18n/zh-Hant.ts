@@ -250,6 +250,7 @@ export default {
     menuOn: '開啟',
     menuOff: '關閉',
     menuInvitations: '邀請',
+    menuNone: '無',
     menuUpdating: '正在更新…',
     discardMessage: '對此行程的變更尚未儲存。',
     deleteEvent: '刪除行程',

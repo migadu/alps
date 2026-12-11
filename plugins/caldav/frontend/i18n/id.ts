@@ -250,6 +250,7 @@ export default {
     menuOn: 'Aktif',
     menuOff: 'Nonaktif',
     menuInvitations: 'Undangan',
+    menuNone: 'Tidak ada',
     menuUpdating: 'Memperbarui…',
     discardMessage: 'Perubahan Anda pada acara ini belum disimpan.',
     deleteEvent: 'Hapus Acara',

@@ -253,6 +253,7 @@ export default {
     menuOn: 'Вкл.',
     menuOff: 'Выкл.',
     menuInvitations: 'Приглашения',
+    menuNone: 'Нет',
     menuUpdating: 'Обновление…',
     discardMessage: 'Изменения в этом событии не сохранены.',
     deleteEvent: 'Удалить событие',
