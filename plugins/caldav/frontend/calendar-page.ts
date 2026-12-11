@@ -3336,12 +3336,6 @@ export class CalendarPage extends LitElement {
                         </div>
                         ` : ''}
                         <div class="toolbar-right">
-                            <alps-nav-buttons 
-                                label="${this.i18nStore?.t('calendar.today')}"
-                                @previous=${() => this.changeDate(-1)}
-                                @center=${() => this.goToToday()}
-                                @next=${() => this.changeDate(1)}
-                            ></alps-nav-buttons>
                             <alps-icon-btn 
                                 icon="arrowsClockwise" 
                                 title="${this.i18nStore?.t('mailboxPage.refresh')}" 
@@ -3350,6 +3344,13 @@ export class CalendarPage extends LitElement {
                                 @click=${() => { void this.fetchData(); void this.refreshInvitationCount(false); }}
                             ></alps-icon-btn>
                             ${this.renderToolbarMenu(timeZoneChoices, timeZoneDescription)}
+                            <!-- The days last, at the edge, as the pages are in the mail list. -->
+                            <alps-nav-buttons 
+                                label="${this.i18nStore?.t('calendar.today')}"
+                                @previous=${() => this.changeDate(-1)}
+                                @center=${() => this.goToToday()}
+                                @next=${() => this.changeDate(1)}
+                            ></alps-nav-buttons>
                         </div>
                     </div>
 

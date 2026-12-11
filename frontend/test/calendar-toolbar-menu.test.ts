@@ -1,8 +1,8 @@
 /**
  * The Calendar toolbar: the title, which opens Go to date; the invitations
- * waiting for an answer, beside it; and on the other side the days, Refresh
- * and one menu, which holds the display time zone, live updates and the
- * invitations, counted.
+ * waiting for an answer, beside it; and on the other side Refresh, one menu,
+ * which holds the display time zone, live updates and the invitations,
+ * counted, and last the days.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-page';
@@ -57,13 +57,13 @@ async function openMenu(el: El) {
   await waitFor(() => menu(el).openState, 'the menu open');
 }
 
-it('opens Go to date from the title, which stays the heading, and keeps the days, Refresh and the menu on the other side', async () => {
+it('opens Go to date from the title, which stays the heading, and keeps Refresh, the menu and the days, last, on the other side', async () => {
   const { el } = await calendarPage();
   const button = shadow<HTMLButtonElement>(el, 'h2.title .title-button');
   expect(button.querySelector('.title-text')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('calendar.months.5 2026');
   expect([button.title, button.getAttribute('aria-haspopup')]).toEqual(['calendar.jumpToDate', 'dialog']);
   expect(shadowAll(el, '.toolbar-right > *').map(node => node.localName + (node.getAttribute('icon') ? `[${node.getAttribute('icon')}]` : '')))
-    .toEqual(['alps-nav-buttons', 'alps-icon-btn[arrowsClockwise]', 'alps-popup']);
+    .toEqual(['alps-icon-btn[arrowsClockwise]', 'alps-popup', 'alps-nav-buttons']);
 
   button.click();
   await waitFor(() => shadow<El>(el, '.jump-date-popup').openState, 'Go to date open');
