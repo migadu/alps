@@ -4,6 +4,9 @@ import { changedPushEvents, pushEventKey } from './calendar-push-highlight';
 import { isCalDAVNotConfigured } from './dav-state';
 import { invitationService, pendingInvitationCount, type InvitationInboxItem } from './invitation-service';
 import '../../../frontend/src/components/alps-banner';
+import '../../../frontend/src/components/alps-initial-loader';
+import { endBoot, isBooting } from '../../../frontend/src/utils/boot-splash';
+import { announcePageReady, pageShown } from '../../../frontend/src/utils/page-ready';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -288,6 +291,10 @@ export class CalendarPage extends LitElement {
     @state() viewMode: ViewMode = 'month';
     @state() loading = true;
     @state() isSpinning = false;
+    /** See ReadyingPage (`utils/page-ready`). */
+    pageReady = false;
+    /** The boot's splash, over the page the app loaded on until its first view lands. */
+    @state() private showInitialLoader = false;
 
     /** The edit open in the panel: of the event the address names, or of a
      * new event, which no address names. */
@@ -1124,6 +1131,7 @@ export class CalendarPage extends LitElement {
         const hash = pageHash() ?? '';
         const bareRoute = /^#\/calendar\/?(?:\?|$)/.test(hash);
         this.initialBrowserDate = bareRoute;
+        this.showInitialLoader = isBooting();
         if (bareRoute) {
             const state = this.settingsStore?.getState();
             const choice = calendarDefaultView(state?.calendarDefaultView);
@@ -1797,6 +1805,8 @@ export class CalendarPage extends LitElement {
             }
             const target = this.pendingCalendarFocus;
             if (target) {
+                // The view is drawn: the page may be shown, which the focus waits for.
+                this.firstViewLanded();
                 await this.focusCalendar(target, seq);
                 if (seq === this.fetchSeq && this.pendingCalendarFocus === target) this.pendingCalendarFocus = undefined;
             }
@@ -1819,7 +1829,24 @@ export class CalendarPage extends LitElement {
             // calendar that failed to load simply showed no events.
             if (seq === this.fetchSeq) this.reportFailure('calendar.loadFailed');
         } finally {
-            if (seq === this.fetchSeq) this.loading = false;
+            if (seq === this.fetchSeq) {
+                this.loading = false;
+                this.firstViewLanded();
+            }
+        }
+    }
+
+    /**
+     * The page has its first view, read or failed: the shell may show it, and
+     * a boot on it is over, as on Mail and Contacts.
+     */
+    private firstViewLanded() {
+        if (this.pageReady) return;
+        this.pageReady = true;
+        announcePageReady(this);
+        if (this.showInitialLoader) {
+            this.showInitialLoader = false;
+            endBoot();
         }
     }
 
@@ -2850,6 +2877,8 @@ export class CalendarPage extends LitElement {
         this.sidebarCollapsed = false;
         if (this.isMobile) this.mobileSidebarOpen = true;
         await this.updateComplete;
+        // A page still out of sight, behind the one it replaces, cannot take focus.
+        await pageShown(this);
         if (seq !== this.fetchSeq) return;
         const rows = this.renderRoot.querySelectorAll<HTMLElement>('.calendar-control[data-calendar-path]');
         Array.from(rows).find(row => row.dataset.calendarPath === calendar.path)?.focus();
@@ -3150,6 +3179,7 @@ export class CalendarPage extends LitElement {
         const edited = edit?.event && (edit.occurrence ? edit.event : edit.event.seriesMaster ?? edit.event);
 
         return html`
+            <alps-initial-loader ?hidden=${!this.showInitialLoader}></alps-initial-loader>
             <app-header 
                 currentTab="calendar"
                 .username=${this.username}

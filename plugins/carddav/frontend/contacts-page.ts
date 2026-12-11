@@ -15,6 +15,7 @@ import '../../../frontend/src/components/alps-icon-btn';
 import '../../../frontend/src/components/ui-prompt';
 import '../../../frontend/src/components/alps-initial-loader';
 import { endBoot, isBooting } from '../../../frontend/src/utils/boot-splash';
+import { announcePageReady } from '../../../frontend/src/utils/page-ready';
 import '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/alps-create-button';
 import './contacts-categories';
@@ -74,6 +75,8 @@ export class ContactsPage extends LitElement {
   @state() private sortOrder: 'asc' | 'desc' = 'asc';
   @state() private showOnlyStarred = false;
   @state() private loading = true;
+  /** See ReadyingPage (`utils/page-ready`). */
+  pageReady = false;
   @state() private isSpinning = false;
   @state() private showInitialLoader = isBooting();
   @state() private selectedContact: any = null;
@@ -644,7 +647,14 @@ export class ContactsPage extends LitElement {
       this.listError = e instanceof HttpStatusError && e.message === 'carddav_not_configured' ? 'contacts.notConfigured' : 'contacts.listLoadFailed';
       if (this.listError !== 'contacts.notConfigured') console.error('Failed to fetch contacts', e);
     } finally {
-      if (epoch === this.readEpoch) this.loading = false;
+      if (epoch === this.readEpoch) {
+        this.loading = false;
+        // The first list, read or failed: the shell may show the page.
+        if (!this.pageReady) {
+          this.pageReady = true;
+          announcePageReady(this);
+        }
+      }
       if (this.showInitialLoader) {
         setTimeout(() => {
           this.showInitialLoader = false;
