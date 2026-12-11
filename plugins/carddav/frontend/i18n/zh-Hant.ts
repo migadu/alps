@@ -107,6 +107,8 @@ export default {
     addEmail: '新增電子郵件',
     addPhone: '新增電話',
     typeDefault: '預設',
+    emailType: '電子郵件類型',
+    phoneType: '電話類型',
     typeHome: '住家',
     typeWork: '工作',
     typeOther: '其他',

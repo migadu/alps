@@ -107,6 +107,8 @@ export default {
     addEmail: '添加电子邮件',
     addPhone: '添加电话',
     typeDefault: '默认',
+    emailType: '电子邮件类型',
+    phoneType: '电话类型',
     typeHome: '家庭',
     typeWork: '工作',
     typeOther: '其它',

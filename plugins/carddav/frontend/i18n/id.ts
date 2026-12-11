@@ -107,6 +107,8 @@ export default {
     addEmail: 'Tambah Email',
     addPhone: 'Tambah Telepon',
     typeDefault: 'Bawaan',
+    emailType: 'Jenis email',
+    phoneType: 'Jenis telepon',
     typeHome: 'Rumah',
     typeWork: 'Pekerjaan',
     typeOther: 'Lainnya',

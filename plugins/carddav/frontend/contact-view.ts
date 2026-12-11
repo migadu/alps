@@ -861,7 +861,8 @@ export class AlpsContactView extends LitElement {
                   .value=${em.value || ''} 
                   @input=${(e: any) => this.handleMultiInput('emails', index, 'value', e.target.value)}>
                 </alps-input>
-                <alps-select class="multi-field-type" .options=${this.typeOptions(['home', 'work', 'other'])} .value=${this.typeValue(em.type)}
+                <alps-select class="multi-field-type" label=${this.i18nStore?.t('contacts.emailType') ?? ''}
+                  .options=${this.typeOptions(['home', 'work', 'other'])} .value=${this.typeValue(em.type)}
                   @change=${(e: Event) => this.handleMultiInput('emails', index, 'type', (e.target as HTMLSelectElement).value)}></alps-select>
                 ${(this.editForm.emails || []).length > 1 ? html`
                   <alps-icon-btn icon="trash" @click=${() => this.removeMultiField('emails', index)} title="${this.i18nStore?.t('contacts.delete')}"></alps-icon-btn>
@@ -877,7 +878,8 @@ export class AlpsContactView extends LitElement {
                   .value=${ph.value || ''} 
                   @input=${(e: any) => this.handleMultiInput('phones', index, 'value', e.target.value)}>
                 </alps-input>
-                <alps-select class="multi-field-type" .options=${this.typeOptions(['cell', 'home', 'work', 'other'])} .value=${this.typeValue(ph.type)}
+                <alps-select class="multi-field-type" label=${this.i18nStore?.t('contacts.phoneType') ?? ''}
+                  .options=${this.typeOptions(['cell', 'home', 'work', 'other'])} .value=${this.typeValue(ph.type)}
                   @change=${(e: Event) => this.handleMultiInput('phones', index, 'type', (e.target as HTMLSelectElement).value)}></alps-select>
                 ${(this.editForm.phones || []).length > 1 ? html`
                   <alps-icon-btn icon="trash" @click=${() => this.removeMultiField('phones', index)} title="${this.i18nStore?.t('contacts.delete')}"></alps-icon-btn>

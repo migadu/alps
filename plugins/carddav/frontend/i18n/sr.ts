@@ -125,6 +125,8 @@ export default {
     addEmail: 'Dodaj e-poštu',
     addPhone: 'Dodaj telefon',
     typeDefault: 'Podrazumevano',
+    emailType: 'Tip e-pošte',
+    phoneType: 'Tip telefona',
     typeHome: 'Kuća',
     typeWork: 'Posao',
     typeOther: 'Ostalo',

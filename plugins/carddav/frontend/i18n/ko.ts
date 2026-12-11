@@ -107,6 +107,8 @@ export default {
     addEmail: '이메일 추가',
     addPhone: '전화번호 추가',
     typeDefault: '기본',
+    emailType: '이메일 유형',
+    phoneType: '전화 유형',
     typeHome: '집',
     typeWork: '업무',
     typeOther: '기타',

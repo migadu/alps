@@ -116,6 +116,8 @@ export default {
     addEmail: 'ईमेल जोड़ें',
     addPhone: 'फ़ोन जोड़ें',
     typeDefault: 'डिफ़ॉल्ट',
+    emailType: 'ईमेल का प्रकार',
+    phoneType: 'फ़ोन का प्रकार',
     typeHome: 'घर',
     typeWork: 'काम',
     typeOther: 'अन्य',

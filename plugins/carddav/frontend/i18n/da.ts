@@ -116,6 +116,8 @@ export default {
     addEmail: 'Tilføj e-mail',
     addPhone: 'Tilføj telefon',
     typeDefault: 'Standard',
+    emailType: 'E-mailtype',
+    phoneType: 'Telefontype',
     typeHome: 'Hjem',
     typeWork: 'Arbejde',
     typeOther: 'Andet',

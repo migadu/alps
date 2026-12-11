@@ -116,6 +116,8 @@ export default {
     addEmail: 'Add Email',
     addPhone: 'Add Phone',
     typeDefault: 'Default',
+    emailType: 'Email type',
+    phoneType: 'Phone type',
     typeHome: 'Home',
     typeWork: 'Work',
     typeOther: 'Other',
