@@ -9,7 +9,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import '../src/components/alps-folder-selector-popup';
-import { cleanup, mount, record, shadow, shadowAll } from './helpers/dom';
+import { cleanup, mount, record, shadow, shadowAll, waitFor } from './helpers/dom';
+import { deepActiveElement } from '../src/utils/active-element';
 
 type El = HTMLElement & Record<string, any>;
 
@@ -70,5 +71,35 @@ describe('the destinations offered', () => {
     const picked = record<CustomEvent>(el, 'folder-selected');
     shadowAll<HTMLButtonElement>(el, '.folder-item').find(row => row.textContent?.includes('Papierkorb'))!.click();
     expect(picked.map(e => e.detail.folderName)).toEqual(['[Gmail]/Trash']);
+  });
+});
+
+/** The text field the filter is typed in, inside the filter's own element when it has one. */
+async function filterField(el: El): Promise<HTMLInputElement> {
+  const filter = shadow<El>(el, '.search-input');
+  await filter.updateComplete;
+  return (filter.shadowRoot?.querySelector('input') ?? filter) as HTMLInputElement;
+}
+
+describe('the filter', () => {
+  it('takes the focus as the picker opens, not the Move and Copy choice above it', async () => {
+    const el = await picker();
+    expect(el.shadowRoot!.querySelector('input[type="radio"]')).not.toBeNull();
+    el.popup.open();
+    await el.popup.updateComplete;
+    el._handlePopupToggle();
+    const field = await filterField(el);
+    await waitFor(() => deepActiveElement() === field, 'the focus in the filter');
+  });
+
+  it('keeps what is typed as it was typed, and matches it in any case', async () => {
+    const el = await picker();
+    const field = await filterField(el);
+    field.value = 'VENDORS';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    await filterField(el);
+    expect(field.value).toBe('VENDORS');
+    expect(rows(el)).toEqual(['Vendors/Receipts']);
   });
 });
