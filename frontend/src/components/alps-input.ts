@@ -49,6 +49,18 @@ export class AlpsInput extends LitElement {
   @property({ type: String }) icon = '';
   @property({ type: Boolean }) clearable = false;
   @property({ type: Boolean }) autofocus = false;
+  /** The bounds and the step of a number, date or time, as the input's own. */
+  @property({ type: String }) min = '';
+  @property({ type: String }) max = '';
+  @property({ type: String }) step = '';
+  /** Values offered as the field is typed in, which it still accepts others
+   * than: the input's list of suggestions. */
+  @property({ attribute: false }) suggestions: string[] = [];
+  /**
+   * No box of its own, for a field that sits in a row which draws one: the
+   * composer's subject. The row shows where the focus is.
+   */
+  @property({ type: Boolean, reflect: true }) plain = false;
 
   @state() private showPassword = false;
 
@@ -96,6 +108,30 @@ export class AlpsInput extends LitElement {
 
     input[aria-invalid='true'] {
       border-color: var(--error, #ef4444);
+    }
+
+    /* As alps-select shows a field that cannot be changed. */
+    input:disabled {
+      background: var(--bg-tertiary, #f3f4f6);
+      cursor: not-allowed;
+      opacity: 0.7;
+    }
+
+    :host([plain]) .input-wrapper {
+      --input-leading-space: 0px;
+      --input-trailing-space: 0px;
+    }
+
+    :host([plain]) input,
+    :host([plain]) input:focus,
+    :host([plain]) input:disabled {
+      height: auto;
+      padding-block: 8px;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      outline: none;
     }
 
     .field-error {
@@ -235,9 +271,18 @@ export class AlpsInput extends LitElement {
     this.shadowRoot?.querySelector('input')?.setCustomValidity(message);
   }
 
-  public focus() {
+  /** The number in a number field, as the input's own: NaN while it holds none. */
+  get valueAsNumber(): number {
     const input = this.shadowRoot?.querySelector('input');
-    if (input) input.focus();
+    return input ? input.valueAsNumber : this.value === '' ? NaN : Number(this.value);
+  }
+
+  /** Focuses the input inside: once it is drawn, where the page asks in the
+   * update that adds the field. */
+  public focus(options?: FocusOptions) {
+    const input = this.shadowRoot?.querySelector('input');
+    if (input) input.focus(options);
+    else void this.updateComplete.then(() => this.shadowRoot?.querySelector('input')?.focus(options));
   }
 
   /** Stops the watch for a click on this field's label (see focusOnLabelClick). */
@@ -291,6 +336,10 @@ export class AlpsInput extends LitElement {
           ?required=${this.required}
           ?disabled=${this.disabled}
           maxlength=${this.maxLength >= 0 ? this.maxLength : nothing}
+          min=${this.min || nothing}
+          max=${this.max || nothing}
+          step=${this.step || nothing}
+          list=${this.suggestions.length ? 'suggestions' : nothing}
           ?autofocus=${this.autofocus}
           autocomplete=${this.autocomplete}
           autocorrect=${identifier ? 'off' : nothing}
@@ -326,6 +375,11 @@ export class AlpsInput extends LitElement {
           </button>
         ` : ''}
       </div>
+      ${this.suggestions.length ? html`
+        <datalist id="suggestions">
+          ${this.suggestions.map(value => html`<option value=${value}></option>`)}
+        </datalist>
+      ` : nothing}
       ${this.errorMessage ? html`<p id="field-error" class="field-error">${this.errorMessage}</p>` : nothing}
     `;
   }
