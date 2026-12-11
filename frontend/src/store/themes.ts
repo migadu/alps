@@ -56,10 +56,13 @@ const MIGADU_TOKENS = {
   'accent-fill-border': '#60a5fa',
 };
 
-/* Pixel: pixel icons, a pixel typeface, square corners, and colours from the
-   Sweetie 16 palette, shared by both modes. Departure Mono is set for all
-   text alike, a 5 plain from an S even in a list's dates and sizes. It has
-   Latin, Cyrillic and basic Greek; other scripts fall back to the system's. */
+/* Pixel: pixel icons, a pixel typeface, and the edges of an 8-bit interface,
+   in colours from the Sweetie 16 palette, shared by both modes. Departure
+   Mono is set for all text alike, a 5 plain from an S even in a list's dates
+   and sizes. It has Latin, Cyrillic and basic Greek; other scripts fall back
+   to the system's. Menus, dialogs and windows have square corners, a 2px
+   edge and a hard shadow; buttons too, and a button pressed drops into its
+   shadow. Each mode gives the colours. */
 const PIXEL_FONT = '"Departure Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
 const PIXEL_TOKENS = {
   'font-base': PIXEL_FONT,
@@ -71,6 +74,12 @@ const PIXEL_TOKENS = {
   'radius-lg': '0',
   'input-radius': '0',
   'btn-radius': '0',
+  'raised-radius': '0',
+  'raised-border-width': '2px',
+  'raised-arrow': 'none',
+  'btn-border-width': '2px',
+  'btn-pressed': 'translate(2px, 2px)',
+  'input-border-width': '2px',
 };
 
 export const THEME_BUNDLES: Record<string, ThemeBundle> = {
@@ -341,8 +350,13 @@ export const THEME_BUNDLES: Record<string, ThemeBundle> = {
       ...PIXEL_TOKENS,
       'accent-fill': '#3b5dc9',
       'accent-fill-hover': '#29366f',
-      // Buttons outlined in ink, as a pixel interface draws them.
+      // Edges and shadows in ink, as a pixel interface draws them.
       'accent-fill-border': '#1a1c2c',
+      'raised-border-color': '#1a1c2c',
+      'raised-shadow': '4px 4px 0 0 #1a1c2c',
+      'btn-border-color': '#1a1c2c',
+      'btn-shadow': '2px 2px 0 0 #1a1c2c',
+      'input-border-color': '#1a1c2c',
       'scrollbar-thumb': '#566c86',
       'scrollbar-thumb-hover': '#333c57',
     }
@@ -378,6 +392,13 @@ export const THEME_BUNDLES: Record<string, ThemeBundle> = {
       'accent-fill': '#3b5dc9',
       'accent-fill-hover': '#2f4fb5',
       'accent-fill-border': '#41a6f6',
+      // Ink would vanish on the night: edges in the palette's slate, at 3:1
+      // or more on every surface they meet, and shadows in black.
+      'raised-border-color': '#94b0c2',
+      'raised-shadow': '4px 4px 0 0 #000000',
+      'btn-border-color': '#7a91a8',
+      'btn-shadow': '2px 2px 0 0 #000000',
+      'input-border-color': '#7a91a8',
       'scrollbar-thumb': '#7a91a8',
       'scrollbar-thumb-hover': '#94b0c2',
     }

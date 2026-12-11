@@ -20,10 +20,10 @@ export class AlpsAuthCard extends LitElement {
       position: relative;
       z-index: 1;
       background: var(--bg-primary, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
+      border: var(--raised-border-width, 1px) solid var(--raised-border-color, var(--border-color, #e5e7eb));
       padding: 32px;
-      border-radius: var(--radius-lg, 8px);
-      box-shadow: rgba(95, 95, 95, 0.15) 0 4px 12px 0px;
+      border-radius: var(--raised-radius, var(--radius-lg, 8px));
+      box-shadow: var(--raised-shadow, rgba(95, 95, 95, 0.15) 0 4px 12px 0px);
       width: 100%;
       max-width: 360px;
       color: var(--text-primary, #111827);

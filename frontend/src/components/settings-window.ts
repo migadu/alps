@@ -113,9 +113,9 @@ export class SettingsWindow extends LitElement {
       height: min(860px, calc(100vh - 48px));
       height: min(860px, calc(100dvh - 48px));
       background: var(--bg-primary);
-      border-radius: 8px;
-      box-shadow: rgba(95, 95, 95, 0.15) 0 4px 12px 0px;
-      border: 1px solid var(--border-color);
+      border-radius: var(--raised-radius, 8px);
+      box-shadow: var(--raised-shadow, rgba(95, 95, 95, 0.15) 0 4px 12px 0px);
+      border: var(--raised-border-width, 1px) solid var(--raised-border-color, var(--border-color, #e5e7eb));
       overflow: hidden;
     }
 

@@ -1,0 +1,155 @@
+/**
+ * The edges a theme may give raised surfaces, buttons and fields.
+ *
+ * A menu, a dialog, a window or a toast floats over the page with an edge,
+ * corners and a shadow of its own, and a button or a field has a border.
+ * Each was written into its component, so a theme could change none of them:
+ * in the Pixel theme the windows kept their thin lines, round corners and
+ * soft shadows. They read theme tokens now, and fall back to what they drew
+ * before, so a theme that sets none looks as it did. jsdom resolves no custom
+ * properties, so the rules are read and resolved here.
+ */
+import { describe, expect, it } from 'vitest';
+import type { CSSResult } from 'lit';
+import { AlpsPopup } from '../src/components/alps-popup';
+import { UIModal } from '../src/components/ui-modal';
+import { SettingsWindow } from '../src/components/settings-window';
+import { AlpsFloatingComposer } from '../src/components/alps-floating-composer';
+import { AlpsAuthCard } from '../src/components/alps-auth-card';
+import { AlpsAddressInput } from '../src/components/alps-address-input';
+import { AlpsMessageComposer } from '../src/components/alps-message-composer';
+import { AlpsToast } from '../src/components/toast-notification';
+import { AlpsButton } from '../src/components/alps-button';
+import { AlpsInput } from '../src/components/alps-input';
+import { AlpsSelect } from '../src/components/alps-select';
+import { LoginPage } from '../src/pages/login-page';
+import { THEME_BUNDLES, type ThemeBundle } from '../src/store/themes';
+
+const cssText = (styles: unknown): string =>
+  [styles].flat(Infinity).map((sheet) => (sheet as CSSResult).cssText).join('\n');
+
+/** The declarations of the first rule for exactly `selector`. */
+function declarations(styles: unknown, selector: string): Record<string, string> {
+  const text = cssText(styles).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const block = new RegExp(`(?:^|})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(text);
+  if (!block) throw new Error(`no rule for ${selector}`);
+  return Object.fromEntries(block[1]!.split(';').map((d) => d.trim()).filter(Boolean).map((d) => {
+    const at = d.indexOf(':');
+    return [d.slice(0, at).trim(), d.slice(at + 1).trim().replace(/\s+/g, ' ')];
+  }));
+}
+
+/** A value with every var() replaced, by the theme's value or the fallback. */
+function resolve(value: string, theme?: ThemeBundle): string {
+  const values: Record<string, string> = theme ? { ...theme.colors, ...theme.tokens } : {};
+  let previous;
+  do {
+    previous = value;
+    value = value.replace(/var\(--([\w-]+)(?:,\s*((?:[^()]|\([^()]*\))*))?\)/g,
+      (_, name: string, fallback?: string) => values[name] ?? fallback ?? '');
+  } while (value !== previous);
+  return value;
+}
+
+const SOFT = 'rgba(95, 95, 95, 0.15) 0 4px 12px 0px';
+const EDGE = '1px solid #e5e7eb';
+
+/** Each raised surface, and the edge it had before themes could set one. */
+const SURFACES = [
+  { name: 'a menu', border: EDGE, styles: AlpsPopup.styles, selector: '.popup-content', radius: '6px', shadow: SOFT },
+  { name: 'a dialog', border: EDGE, styles: UIModal.styles, selector: '.modal-card', radius: '8px', shadow: '0 8px 24px -6px rgba(0,0,0,0.15)' },
+  { name: 'the Settings window', border: EDGE, styles: SettingsWindow.styles, selector: '.window-frame', radius: '8px', shadow: SOFT },
+  { name: 'the composer', border: EDGE, styles: AlpsFloatingComposer.styles, selector: '.window-frame', radius: '8px 8px 0 0', shadow: SOFT },
+  { name: 'the sign-in card', border: EDGE, styles: AlpsAuthCard.styles, selector: '.card', radius: '8px', shadow: SOFT },
+  { name: 'the address suggestions', border: EDGE, styles: AlpsAddressInput.styles, selector: '.suggestions-dropdown', radius: '6px', shadow: SOFT },
+  { name: "the editor's link menu", border: EDGE, styles: AlpsMessageComposer.styles, selector: '.bubble-menu-wrapper', radius: '6px', shadow: SOFT },
+  { name: 'a toast', border: '1px solid rgba(255, 255, 255, 0.1)', styles: AlpsToast.styles, selector: '.toast-container', radius: '6px', shadow: '0 4px 12px rgba(0,0,0,0.15)' },
+] as const;
+
+const BUTTONS = [
+  { name: 'a button', styles: AlpsButton.styles, selector: ':host([variant="normal"]) button' },
+  { name: 'a primary button', styles: AlpsButton.styles, selector: ':host([variant="primary"]) button' },
+  { name: 'a danger button', styles: AlpsButton.styles, selector: ':host([variant="danger"]) button' },
+  { name: 'the sign-in button', styles: LoginPage.styles, selector: '.submit-btn' },
+] as const;
+
+const FIELDS = [
+  { name: 'a text field', styles: AlpsInput.styles, selector: 'input' },
+  { name: 'a select', styles: AlpsSelect.styles, selector: 'select' },
+  { name: 'the sign-in fields', styles: LoginPage.styles, selector: '.native-input' },
+] as const;
+
+const PIXEL = [THEME_BUNDLES['pixel-light']!, THEME_BUNDLES['pixel-dark']!];
+const OTHERS = Object.values(THEME_BUNDLES).filter((theme) => !theme.id.startsWith('pixel-'));
+
+describe('a theme that sets no edges', () => {
+  it('is every theme but Pixel', () => {
+    const EDGES = /^(raised-|btn-border|btn-shadow|btn-pressed|input-border)/;
+    for (const theme of OTHERS) expect(Object.keys(theme.tokens ?? {}).filter((key) => EDGES.test(key)), theme.id).toEqual([]);
+  });
+
+  it.each(SURFACES)('leaves $name the edge it had', ({ styles, selector, border, radius, shadow }) => {
+    const rule = declarations(styles, selector);
+    expect(resolve(rule['border']!)).toBe(border);
+    expect(resolve(rule['border-radius']!)).toBe(radius);
+    expect(resolve(rule['box-shadow']!)).toBe(shadow);
+  });
+
+  it.each(BUTTONS)('leaves $name a 1px border and no shadow', ({ styles, selector }) => {
+    const rule = declarations(styles, selector);
+    expect(resolve(rule['border']!)).toMatch(/^1px solid /);
+    expect(resolve(rule['box-shadow']!)).toBe('none');
+  });
+
+  it("draws a menu's arrow toward what opened it", () => {
+    expect(resolve(declarations(AlpsPopup.styles, '.popup-content::before, .popup-content::after')['display']!)).toBe('block');
+  });
+
+  it('presses a button as before', () => {
+    expect(resolve(declarations(AlpsButton.styles, 'button:active:not(:disabled)')['transform']!)).toBe('scale(0.98)');
+  });
+
+  it.each(FIELDS)('leaves $name a 1px border', ({ styles, selector }) => {
+    expect(resolve(declarations(styles, selector)['border']!)).toBe('1px solid #e5e7eb');
+  });
+});
+
+describe.each(PIXEL)('$name', (theme) => {
+  const ink = theme.tokens!['raised-border-color'];
+
+  it.each(SURFACES)('gives $name square corners, a 2px edge and a hard shadow', ({ styles, selector }) => {
+    const rule = declarations(styles, selector);
+    expect(resolve(rule['border']!, theme)).toBe(`2px solid ${ink}`);
+    expect(resolve(rule['border-radius']!, theme)).toMatch(/^0( 0)*$/);
+    expect(resolve(rule['box-shadow']!, theme)).toMatch(/^4px 4px 0 0 #[0-9a-f]{6}$/);
+  });
+
+  it.each(BUTTONS)('gives $name a 2px edge and a hard shadow', ({ styles, selector }) => {
+    const rule = declarations(styles, selector);
+    expect(resolve(rule['border']!, theme)).toMatch(/^2px solid #[0-9a-f]{6}$/);
+    expect(resolve(rule['box-shadow']!, theme)).toMatch(/^2px 2px 0 0 #[0-9a-f]{6}$/);
+  });
+
+  it('draws a menu as a plain box, without the arrow', () => {
+    expect(resolve(declarations(AlpsPopup.styles, '.popup-content::before, .popup-content::after')['display']!, theme)).toBe('none');
+  });
+
+  it('presses a button into its shadow, and lays a disabled one flat', () => {
+    const pressed = declarations(AlpsButton.styles, 'button:active:not(:disabled)');
+    expect(resolve(pressed['transform']!, theme)).toBe('translate(2px, 2px)');
+    // A variant casts the shadow from :host([variant]) button, which outranks
+    // button:active and button:disabled: the rule that takes it away is as
+    // specific, and comes after every variant.
+    const flat = ':host button:active:not(:disabled), :host button:disabled';
+    expect(declarations(AlpsButton.styles, flat)['box-shadow']).toBe('none');
+    const text = cssText(AlpsButton.styles).replace(/\s+/g, ' ');
+    for (const { selector } of BUTTONS.filter((b) => b.styles === AlpsButton.styles)) {
+      expect(text.indexOf(flat)).toBeGreaterThan(text.lastIndexOf(selector));
+    }
+  });
+
+  it.each(FIELDS)('gives $name a 2px edge', ({ styles, selector }) => {
+    expect(resolve(declarations(styles, selector)['border']!, theme)).toMatch(/^2px solid #[0-9a-f]{6}$/);
+  });
+});

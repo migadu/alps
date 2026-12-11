@@ -87,7 +87,7 @@ export class AlpsInput extends LitElement {
       padding-left: var(--input-leading-space);
       padding-right: var(--input-trailing-space);
       background: var(--alps-input-bg, var(--bg-primary, #ffffff));
-      border: 1px solid var(--border-color, #e5e7eb);
+      border: var(--input-border-width, 1px) solid var(--input-border-color, var(--border-color, #e5e7eb));
       border-radius: var(--input-radius, 6px);
       color: var(--text-primary, #111827);
       font-family: var(--font-base, 'Inter', sans-serif);

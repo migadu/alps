@@ -37,7 +37,7 @@ export class LoginPage extends LitElement {
       height: 36px;
       padding: 0 12px;
       background: var(--alps-input-bg, var(--bg-primary, #ffffff));
-      border: 1px solid var(--border-color, #e5e7eb);
+      border: var(--input-border-width, 1px) solid var(--input-border-color, var(--border-color, #e5e7eb));
       border-radius: var(--input-radius, 6px);
       color: var(--text-primary, #111827);
       font-family: var(--font-base, 'Inter', sans-serif);
@@ -157,8 +157,9 @@ export class LoginPage extends LitElement {
       gap: 8px;
       background-color: var(--accent-fill, #3b82f6);
       color: #ffffff;
-      border: 1px solid var(--accent-fill-border, transparent);
+      border: var(--btn-border-width, 1px) solid var(--accent-fill-border, transparent);
       border-radius: var(--btn-radius, 4px);
+      box-shadow: var(--btn-shadow, none);
       font-family: inherit;
       font-size: var(--btn-font-size, 14px);
       font-weight: 500;
@@ -184,10 +185,12 @@ export class LoginPage extends LitElement {
     .submit-btn:disabled {
       opacity: 0.5;
       cursor: not-allowed;
+      box-shadow: none;
     }
 
     .submit-btn:active:not(:disabled) {
-      transform: scale(0.98);
+      transform: var(--btn-pressed, scale(0.98));
+      box-shadow: none;
     }
   `];
 

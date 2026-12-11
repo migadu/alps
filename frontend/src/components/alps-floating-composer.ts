@@ -1449,9 +1449,9 @@ export class AlpsFloatingComposer extends LitElement {
       width: 100%;
       height: 100%;
       background: var(--bg-primary);
-      border-radius: 8px 8px 0 0;      
-      box-shadow: rgba(95, 95, 95, 0.15) 0 4px 12px 0px;
-      border: 1px solid var(--border-color);
+      border-radius: var(--raised-radius, 8px) var(--raised-radius, 8px) 0 0;
+      box-shadow: var(--raised-shadow, rgba(95, 95, 95, 0.15) 0 4px 12px 0px);
+      border: var(--raised-border-width, 1px) solid var(--raised-border-color, var(--border-color, #e5e7eb));
       overflow: hidden;
       position: relative;
       z-index: 1;
@@ -1497,7 +1497,7 @@ export class AlpsFloatingComposer extends LitElement {
 
     :host([expanded]) .window-frame,
     :host([minimized]) .window-frame {
-      border-radius: 8px;
+      border-radius: var(--raised-radius, 8px);
     }
 
     .sending-overlay {

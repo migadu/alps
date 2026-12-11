@@ -53,13 +53,13 @@ export const popupStyles = css`
   }
 
   .dropdown-item:first-of-type {
-    border-start-start-radius: 4px;
-    border-start-end-radius: 4px;
+    border-start-start-radius: var(--raised-radius, 4px);
+    border-start-end-radius: var(--raised-radius, 4px);
   }
 
   .dropdown-item:last-of-type {
-    border-end-start-radius: 4px;
-    border-end-end-radius: 4px;
+    border-end-start-radius: var(--raised-radius, 4px);
+    border-end-end-radius: var(--raised-radius, 4px);
   }
 
   .dropdown-item.active {
@@ -160,9 +160,9 @@ export class AlpsPopup extends LitElement {
       width: var(--popup-width, auto);
       max-width: var(--popup-max-width, 320px);
       background: var(--bg-primary, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: 6px;
-      box-shadow: rgba(95, 95, 95, 0.15) 0 4px 12px 0px;
+      border: var(--raised-border-width, 1px) solid var(--raised-border-color, var(--border-color, #e5e7eb));
+      border-radius: var(--raised-radius, 6px);
+      box-shadow: var(--raised-shadow, rgba(95, 95, 95, 0.15) 0 4px 12px 0px);
       padding: 4px 0;
       display: none;
       flex-direction: column;
@@ -180,9 +180,12 @@ export class AlpsPopup extends LitElement {
       }
     }
 
+    /* The arrow toward the trigger. A theme whose menus are plain boxes sets
+       --raised-arrow: none. */
     .popup-content::before,
     .popup-content::after {
       content: '';
+      display: var(--raised-arrow, block);
       position: absolute;
       width: 0;
       height: 0;

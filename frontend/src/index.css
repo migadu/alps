@@ -71,6 +71,14 @@
   --radius-lg: 8px;
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+
+  /* Edges a theme may set, and none here does: each component then keeps
+     its own. A raised surface (a menu, a dialog, a window, a toast):
+     --raised-border-width, --raised-border-color, --raised-radius,
+     --raised-shadow, and --raised-arrow: none for a menu without the arrow
+     toward what opened it. A button: --btn-border-width, --btn-border-color (the
+     outlined ones), --btn-shadow, and --btn-pressed, the transform of one
+     pressed. A field: --input-border-width, --input-border-color. */
 }
 
 :root[dir='rtl'] {
