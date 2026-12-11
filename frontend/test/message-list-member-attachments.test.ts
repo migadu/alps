@@ -74,6 +74,27 @@ describe('an expanded thread', () => {
   });
 });
 
+describe('the keyboard cursor over an expanded thread', () => {
+  const focused = (el: El) => shadowAll(el, '.message-item.focused').map(r => r.querySelector('.message-subject')?.textContent?.trim());
+
+  it('is on no row before there is one, once the older messages are filled in', async () => {
+    const thread = { ...message('9'), BodyStructure: structure, SubMessages: [message('5')] };
+    const el = await mount<El>(TAG, { messages: [thread], currentMailbox: 'INBOX', totalMessages: 1 });
+
+    await click(rowFor(el, '9').querySelector('.caret-col')!, el);
+    await waitFor(() => !!rowFor(el, '5') && !!paperclip(rowFor(el, '5')), 'the older message\'s paperclip');
+    expect(focused(el)).toEqual([]);
+  });
+
+  it('stays on an older message once it is filled in', async () => {
+    const thread = { ...message('9'), BodyStructure: structure, SubMessages: [message('5')] };
+    const el = await mount<El>(TAG, { messages: [thread], currentMailbox: 'INBOX', totalMessages: 1, selectedMessage: message('5') });
+
+    await waitFor(() => !!rowFor(el, '5') && !!paperclip(rowFor(el, '5')), 'the older message\'s paperclip');
+    expect(focused(el)).toEqual(['message 5']);
+  });
+});
+
 it("forgets an older account's thread metadata when the same folder and UIDs return", async () => {
   const thread = () => ({ ...message('9'), BodyStructure: structure, SubMessages: [message('5')] });
   const el = await mount<El>(TAG, { messages: [thread()], currentMailbox: 'INBOX', totalMessages: 1, showSenderAvatars: false });

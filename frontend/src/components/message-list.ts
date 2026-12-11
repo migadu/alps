@@ -1766,6 +1766,11 @@ export class MessageList extends LitElement {
   }
 
   private renderMessageItem(msg: any, isSubMessage: boolean = false, isFirstSub: boolean = false, isLastSub: boolean = false) {
+    // The cursor is on a row of the listing, so it is decided before an older
+    // message is filled in below. The filled-in copy is in no listing: looked
+    // up, it was found nowhere, which matched "no cursor yet" and outlined every
+    // older message of the thread, and lost the cursor from the one it was on.
+    const focused = this.focusedIndex >= 0 && this.visibleMessages[this.focusedIndex] === msg;
     if (isSubMessage) {
       const details = this.memberDetails.get(this.keyOf(msg));
       if (details) msg = { ...msg, ...details };
@@ -1873,7 +1878,7 @@ export class MessageList extends LitElement {
 
     if (this.densityMode === 'ultra-compact') {
       return html`
-      <div class="message-item ${isSubMessage ? 'sub-message-item' : ''} ${isFirstSub ? 'first-sub-item' : ''} ${isLastSub ? 'last-sub-item' : ''} ${(this.selectedMessages.size === 0 && this.isOpen(msg)) || rowSelection !== 'none' ? 'active' : ''} ${isUnseen ? 'unread' : ''} ${isStarred ? 'starred' : ''} ${this.focusedIndex === this.visibleMessages.indexOf(msg) ? 'focused' : ''} ${this.isDragged(msg) ? 'is-dragging' : ''}"
+      <div class="message-item ${isSubMessage ? 'sub-message-item' : ''} ${isFirstSub ? 'first-sub-item' : ''} ${isLastSub ? 'last-sub-item' : ''} ${(this.selectedMessages.size === 0 && this.isOpen(msg)) || rowSelection !== 'none' ? 'active' : ''} ${isUnseen ? 'unread' : ''} ${isStarred ? 'starred' : ''} ${focused ? 'focused' : ''} ${this.isDragged(msg) ? 'is-dragging' : ''}"
         draggable=${this.isMobile ? 'false' : 'true'}
         @dragstart=${(e: DragEvent) => this.handleDragStart(e, msg)}
         @dragend=${this.endDrag}
@@ -1931,7 +1936,7 @@ export class MessageList extends LitElement {
     }
 
     return html`
-    <div class="message-item ${isSubMessage ? 'sub-message-item' : ''} ${isFirstSub ? 'first-sub-item' : ''} ${isLastSub ? 'last-sub-item' : ''} ${(this.selectedMessages.size === 0 && this.isOpen(msg)) || rowSelection !== 'none' ? 'active' : ''} ${isUnseen ? 'unread' : ''} ${isStarred ? 'starred' : ''} ${this.focusedIndex === this.visibleMessages.indexOf(msg) ? 'focused' : ''} ${this.isDragged(msg) ? 'is-dragging' : ''}"
+    <div class="message-item ${isSubMessage ? 'sub-message-item' : ''} ${isFirstSub ? 'first-sub-item' : ''} ${isLastSub ? 'last-sub-item' : ''} ${(this.selectedMessages.size === 0 && this.isOpen(msg)) || rowSelection !== 'none' ? 'active' : ''} ${isUnseen ? 'unread' : ''} ${isStarred ? 'starred' : ''} ${focused ? 'focused' : ''} ${this.isDragged(msg) ? 'is-dragging' : ''}"
         draggable=${this.isMobile ? 'false' : 'true'}
         @dragstart=${(e: DragEvent) => this.handleDragStart(e, msg)}
         @dragend=${this.endDrag}
