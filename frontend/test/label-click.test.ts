@@ -25,6 +25,7 @@ import { cleanup, mount, shadow, shadowAll, waitFor } from './helpers/dom';
 import type { ComposerInstance } from '../src/store/compose-store';
 import '../src/components/alps-input';
 import '../src/components/alps-select';
+import '../src/components/alps-textarea';
 import '../src/components/alps-address-input';
 import '../src/components/alps-setting-group';
 import '../src/components/alps-floating-composer';
@@ -43,7 +44,7 @@ const i18nStore = {
 };
 
 /** The fields that draw their control inside their own shadow root. */
-const FIELDS = ['alps-input', 'alps-select', 'alps-address-input'];
+const FIELDS = ['alps-input', 'alps-select', 'alps-textarea', 'alps-address-input'];
 
 /** The element that has focus, looking into shadow roots. */
 function focused(): Element | null {
@@ -54,7 +55,7 @@ function focused(): Element | null {
 
 /** The control a field is: its inner input or select, or itself. */
 function control(field: Element): Element {
-  return FIELDS.includes(field.localName) ? field.shadowRoot!.querySelector('input, select')! : field;
+  return FIELDS.includes(field.localName) ? field.shadowRoot!.querySelector('input, select, textarea')! : field;
 }
 
 /** Draws `template` into a shadow root, as every form in alps is drawn, and lets its fields render. */
@@ -91,6 +92,7 @@ describe('a label around a field, or one whose `for` names it', () => {
       <label for="field">The field</label>
       ${tag === 'alps-input' ? html`<alps-input id="field" label="The field"></alps-input>`
         : tag === 'alps-select' ? html`<alps-select id="field" label="The field" .options=${[{ value: 'a', label: 'A' }]}></alps-select>`
+        : tag === 'alps-textarea' ? html`<alps-textarea id="field" label="The field"></alps-textarea>`
         : html`<alps-address-input id="field" label="The field"></alps-address-input>`}
     `);
     root.querySelector('label')!.click();
@@ -126,6 +128,7 @@ describe("a setting's label", () => {
     ['an alps-input', html`<alps-setting-group label="Display Name"><alps-input label="Display Name"></alps-input></alps-setting-group>`, 'alps-input'],
     ['a <textarea>', html`<alps-setting-group label="Signature"><textarea aria-label="Signature"></textarea></alps-setting-group>`, 'textarea'],
     ['an alps-select', html`<alps-setting-group label="Language"><alps-select label="Language" .options=${[{ value: 'en', label: 'English' }]}></alps-select></alps-setting-group>`, 'alps-select'],
+    ['an alps-textarea', html`<alps-setting-group label="Signature"><alps-textarea label="Signature"></alps-textarea></alps-setting-group>`, 'alps-textarea'],
   ])('focuses %s in its group', async (_, template, tag) => {
     const root = await form(template);
     shadow(root.querySelector('alps-setting-group') as HTMLElement, 'label').click();
@@ -145,7 +148,7 @@ describe("a setting's label", () => {
 
 /**
  * Each label of a form-group in `root`, with whether it reaches its group's
- * field: a click on it focuses one of the three fields, and it is the label of
+ * field: a click on it focuses one of the shared fields, and it is the label of
  * a native one (whose focus the browser gives; jsdom does not). A checkbox's
  * label is only checked, not clicked: a click would tick it.
  */
