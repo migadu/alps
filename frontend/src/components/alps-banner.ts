@@ -1,14 +1,23 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import { renderIcon } from '../utils/ui';
 
-export type BannerVariant = 'info' | 'warning' | 'error';
+export type BannerVariant = 'info' | 'warning' | 'error' | 'success';
 
 @customElement('alps-banner')
 export class AlpsBanner extends LitElement {
   @property({ type: String, reflect: true }) variant: BannerVariant = 'info';
   /** An icon from the sprite, before the message. */
   @property({ type: String }) icon = '';
+  /**
+   * A box in the flow of a page or a form, where the notice is part of what
+   * the user reads, rather than a bar across the top of a pane: its text
+   * wraps, and each variant is tinted.
+   */
+  @property({ type: Boolean, reflect: true }) boxed = false;
+  /** Whether anything is in the action slot: without, its margin would take
+   * room from the message, and pull centred text off the middle. */
+  @state() private hasActions = false;
 
   static styles = css`
     :host {
@@ -37,12 +46,58 @@ export class AlpsBanner extends LitElement {
       padding-inline-start: 13px;
     }
 
+    .banner.success {
+      border-inline-start: 3px solid var(--success, #16a34a);
+      padding-inline-start: 13px;
+    }
+
     .banner.error {
       background: var(--error-surface, color-mix(in srgb, var(--error, #ef4444) 12%, var(--bg-primary, #ffffff)));
       border-color: var(--error-border, var(--error, #ef4444));
       border-inline-start: 3px solid var(--error-border, var(--error, #ef4444));
       color: var(--error-text, color-mix(in srgb, var(--error, #ef4444) 55%, var(--text-primary, #111827)));
       padding-inline-start: 13px;
+    }
+
+    :host([boxed]) {
+      position: static;
+      z-index: auto;
+    }
+
+    :host([boxed]) .banner {
+      min-height: 0;
+      padding: 8px 12px;
+      border: 1px solid var(--border-color, #e5e7eb);
+      border-radius: var(--radius-md, 6px);
+      background: var(--bg-tertiary, rgba(0, 0, 0, 0.04));
+      color: var(--text-secondary, #4b5563);
+      box-shadow: none;
+      font-size: 14px;
+    }
+
+    :host([boxed]) .banner.warning {
+      background: color-mix(in srgb, var(--warning, #8f4f00) 12%, transparent);
+      border-color: color-mix(in srgb, var(--warning, #8f4f00) 30%, transparent);
+      color: var(--warning, #8f4f00);
+    }
+
+    :host([boxed]) .banner.success {
+      background: color-mix(in srgb, var(--success, #16a34a) 12%, transparent);
+      border-color: color-mix(in srgb, var(--success, #16a34a) 30%, transparent);
+      color: var(--success, #16a34a);
+    }
+
+    :host([boxed]) .banner.error {
+      background: var(--error-surface, color-mix(in srgb, var(--error, #ef4444) 12%, var(--bg-primary, #ffffff)));
+      border-color: color-mix(in srgb, var(--error-border, var(--error, #ef4444)) 30%, transparent);
+      color: var(--error-text, color-mix(in srgb, var(--error, #ef4444) 55%, var(--text-primary, #111827)));
+    }
+
+    /* On a narrow screen too: a box is read, where a bar is a line to glance at. */
+    :host([boxed]) .content {
+      display: flex;
+      white-space: normal;
+      overflow: visible;
     }
 
     .content {
@@ -66,6 +121,10 @@ export class AlpsBanner extends LitElement {
       flex-shrink: 0;
       display: flex;
       gap: 8px;
+    }
+
+    .actions[hidden] {
+      display: none;
     }
 
     ::slotted(alps-button) {
@@ -97,8 +156,10 @@ export class AlpsBanner extends LitElement {
           ${this.icon ? renderIcon(this.icon) : nothing}
           <slot></slot>
         </div>
-        <div class="actions">
-          <slot name="action"></slot>
+        <div class="actions" ?hidden=${!this.hasActions}>
+          <slot name="action" @slotchange=${(e: Event) => {
+            this.hasActions = (e.target as HTMLSlotElement).assignedElements().length > 0;
+          }}></slot>
         </div>
       </div>
     `;

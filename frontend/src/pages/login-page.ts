@@ -7,6 +7,7 @@ import { renderIcon } from '../utils/ui';
 import { takeLoginNotice, type LoginNotice } from '../utils/login-notice';
 
 import '../components/alps-auth-card';
+import '../components/alps-banner';
 import '../components/alps-input';
 import '../components/alps-button';
 import '../components/alps-loader';
@@ -123,31 +124,18 @@ export class LoginPage extends LitElement {
       accent-color: var(--accent-color, #2563eb);
     }
 
-    .error-container {
-      border-radius: var(--radius-md, 6px);
-      padding: 8px 12px;
+    alps-banner {
       margin-bottom: 24px;
+    }
+
+    .error-container {
       animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
     }
 
-    .error-text {
-      color: var(--error, #ef4444);
-      font-size: 14px;
-      margin: 0;
-      text-align: center;
-    }
-
-    .notice-container {
-      border-radius: var(--radius-md, 6px);
-      padding: 8px 12px;
-      margin-bottom: 24px;
-      background: var(--bg-tertiary, rgba(0, 0, 0, 0.04));
-      border: 1px solid var(--border-color, #e5e7eb);
-    }
-
+    /* Centred, as the card is. */
+    .error-text,
     .notice-text {
-      color: var(--text-secondary, #4b5563);
-      font-size: 14px;
+      flex: 1;
       margin: 0;
       text-align: center;
     }
@@ -404,20 +392,20 @@ export class LoginPage extends LitElement {
         subtitle="${this.i18nStore?.t('login.subtitle')}">
 
         ${this.notice && !this.error ? html`
-          <div class="notice-container">
+          <alps-banner boxed>
             <p class="notice-text">${this.i18nStore?.t(`login.${this.notice}`)}</p>
-          </div>
+          </alps-banner>
         ` : ''}
 
         ${this.error ? html`
-          <div class="error-container">
+          <alps-banner boxed variant="error" class="error-container">
             <p class="error-text">
               ${this.error}
               ${this.isRateLimited && this.retryAfter > 0 ? html`
                 <br><strong>${this.i18nStore?.t('login.pleaseWait')} ${this.formatRetryTime(this.retryAfter)}</strong>
               ` : ''}
             </p>
-          </div>
+          </alps-banner>
         ` : ''}
 
         <!-- Native fields, not alps-input: a browser or a password manager

@@ -117,6 +117,9 @@ under `frontend/src` or `plugins/*/frontend` is finished only when the dist is r
 - Work under way shows `alps-loader`, with its text in `text`, or a busy `alps-button`, which
   draws one. `frontend/test/spinners.test.ts` fails on a spinner drawn anywhere else, and on a
   loading text shown without it.
+- A notice beside the page's content is `alps-banner`: a bar across the top of a pane, or `boxed`
+  in a form or a card. `frontend/test/notices.test.ts` fails on a stylesheet that tints a notice
+  of its own.
 - A plugin page or settings tab registers with `load: () => import(…)`, not a static import, so
   it stays out of the first download.
 - `alps-input` sends `change` only when a value is committed. A consumer that wants every

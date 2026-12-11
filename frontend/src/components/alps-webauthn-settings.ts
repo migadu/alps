@@ -107,7 +107,6 @@ export class AlpsWebauthnSettings extends LitElement {
             cursor: pointer;
             font-size: 14px;
         }
-        .alert { padding: 12px; border-radius: 6px; background: rgba(220, 38, 38, 0.1); color: var(--error, #ef4444); margin-bottom: 12px; }
         .codes {
             margin: 16px 0 0;
             padding: 0;
