@@ -122,4 +122,10 @@ describe.each(Object.values(THEME_BUNDLES).filter((theme) => theme.id.startsWith
     expect(tokens['pill-radius']).toBe(tokens['btn-radius']);
     expect(tokens['btn-corner-shape']).toBe('notch');
   });
+
+  it('draws its shadows hard, without blur', () => {
+    expect(tokens['edge-shadow-blur']).toBe('0');
+    expect(tokens['edge-shadow-color']).toMatch(/^#[0-9a-f]{6}$/);
+    for (const key of ['lift-shadow', 'lift-shadow-high']) expect(tokens[key], key).toMatch(/^\d+px \d+px 0 0 #[0-9a-f]{6}$/);
+  });
 });

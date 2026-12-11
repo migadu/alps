@@ -63,7 +63,8 @@ const MIGADU_TOKENS = {
    to the system's. Menus, dialogs and windows have square corners, a 2px
    edge and a hard shadow; buttons too, with their corner pixel cut away, and
    a button pressed drops into its shadow. Every other corner is square, but
-   a pill's, which is cut like a button's. Each mode gives the colours. */
+   a pill's, which is cut like a button's, and no shadow is soft: a bar casts
+   a hard band, a card a hard offset. Each mode gives the colours. */
 const PIXEL_FONT = '"Departure Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
 const PIXEL_TOKENS = {
   'font-base': PIXEL_FONT,
@@ -83,6 +84,8 @@ const PIXEL_TOKENS = {
   'pill-radius': '2px',
   'pill-corner-shape': 'notch',
   'round-radius': '0',
+  // Shadows without blur: a hard band under a bar, a hard offset under a card.
+  'edge-shadow-blur': '0',
   'raised-radius': '0',
   'raised-border-width': '2px',
   'raised-arrow': 'none',
@@ -366,6 +369,9 @@ export const THEME_BUNDLES: Record<string, ThemeBundle> = {
       'btn-border-color': '#1a1c2c',
       'btn-shadow': '2px 2px 0 0 #1a1c2c',
       'input-border-color': '#1a1c2c',
+      'edge-shadow-color': '#94b0c2',
+      'lift-shadow': '2px 2px 0 0 #94b0c2',
+      'lift-shadow-high': '4px 4px 0 0 #94b0c2',
       'scrollbar-thumb': '#566c86',
       'scrollbar-thumb-hover': '#333c57',
     }
@@ -408,6 +414,9 @@ export const THEME_BUNDLES: Record<string, ThemeBundle> = {
       'btn-border-color': '#7a91a8',
       'btn-shadow': '2px 2px 0 0 #000000',
       'input-border-color': '#7a91a8',
+      'edge-shadow-color': '#000000',
+      'lift-shadow': '2px 2px 0 0 #000000',
+      'lift-shadow-high': '4px 4px 0 0 #000000',
       'scrollbar-thumb': '#7a91a8',
       'scrollbar-thumb-hover': '#94b0c2',
     }
