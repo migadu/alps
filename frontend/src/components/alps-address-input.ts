@@ -373,7 +373,8 @@ export class AlpsAddressInput extends LitElement {
       cursor: text;
     }
 
-    /* alps-input's box, its focus ring included. */
+    /* alps-input's box, from the field tokens fieldStyles reads, its focus
+       ring included: shown while the focus is anywhere in the box. */
     :host([outlined]) .address-container {
       min-height: 36px;
       box-sizing: border-box;
@@ -381,7 +382,7 @@ export class AlpsAddressInput extends LitElement {
       padding-inline: 8px;
       gap: 6px;
       background: var(--alps-input-bg, var(--bg-primary, #ffffff));
-      border: 1px solid var(--border-color, #e5e7eb);
+      border: var(--input-border-width, 1px) solid var(--input-border-color, var(--border-color, #e5e7eb));
       border-radius: var(--input-radius, 6px);
     }
 
