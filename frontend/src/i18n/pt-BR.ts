@@ -186,6 +186,7 @@ export const ptBR = {
       french: 'Français',
       portuguese: 'Português (Portugal)',
       danish: 'Dansk',
+      dutch: "Dutch",
       arabic: 'العربية',
       portugueseBrazil: 'Português (Brasil)',
       russian: 'Русский',
