@@ -19,6 +19,7 @@ import (
 
 const notificationMediaType = "application/davnotification+xml"
 const shareReplyMediaType = "application/davsharing+xml; charset=utf-8"
+const calendarServerNamespace = "http://calendarserver.org/ns/"
 
 type incomingCalendarShare struct {
 	Path   string `json:"path"`
@@ -27,6 +28,13 @@ type incomingCalendarShare struct {
 	Access string `json:"access"`
 	reply  *url.URL
 	etag   string
+	// host and uid are set for a notice answered with a CalendarServer
+	// invite-reply at the calendar home: the shared calendar's path and the
+	// notice's id.
+	host string
+	uid  string
+	// untyped: a CalendarServer notice that does not say it is of a calendar.
+	untyped bool
 }
 
 type shareNotifications struct {
@@ -34,6 +42,10 @@ type shareNotifications struct {
 	home   *url.URL
 	folder *url.URL
 	legacy bool
+	// calendarServer: the server offers the CalendarServer sharing profile
+	// alone, as SabreDAV does. A notice then has no notificationtype, and is
+	// answered at the calendar home.
+	calendarServer bool
 }
 
 func (p *plugin) registerShareInvitationRoutes() {
@@ -141,7 +153,7 @@ func (p *plugin) shareNotifications(ctx context.Context, conn *requestConnection
 			}
 		}
 	}
-	if !sharing {
+	if !sharing && !legacy {
 		return nil, nil
 	}
 	dav, err := webdav.NewClient(conn.client, conn.url.String())
@@ -149,6 +161,9 @@ func (p *plugin) shareNotifications(ctx context.Context, conn *requestConnection
 		return nil, err
 	}
 	name := xml.Name{Space: "DAV:", Local: "notification-URL"}
+	if !sharing {
+		name.Space = calendarServerNamespace
+	}
 	props, err := dav.DeadProperties(ctx, principal, name)
 	if err != nil {
 		return nil, err
@@ -163,14 +178,14 @@ func (p *plugin) shareNotifications(ctx context.Context, conn *requestConnection
 		}
 		base := shareNotificationURL(conn.url, resolveDAVPath(conn.url, principal))
 		if folder := shareNotificationURL(base, href); folder != nil && folder.RawQuery == "" {
-			return &shareNotifications{client: conn.client, home: home, folder: folder, legacy: legacy}, nil
+			return &shareNotifications{client: conn.client, home: home, folder: folder, legacy: legacy, calendarServer: !sharing}, nil
 		}
 	}
 	return nil, nil
 }
 
 func (m *shareNotifications) resources(ctx context.Context) ([]*url.URL, error) {
-	const query = `<D:propfind xmlns:D="DAV:"><D:prop><D:notificationtype/></D:prop></D:propfind>`
+	const query = `<D:propfind xmlns:D="DAV:"><D:prop><D:notificationtype/><D:resourcetype/></D:prop></D:propfind>`
 	req, err := http.NewRequestWithContext(ctx, "PROPFIND", m.folder.String(), strings.NewReader(query))
 	if err != nil {
 		return nil, err
@@ -192,6 +207,9 @@ func (m *shareNotifications) resources(ctx context.Context) ([]*url.URL, error) 
 			Stats []struct {
 				Status string    `xml:"DAV: status"`
 				Invite *struct{} `xml:"DAV: prop>notificationtype>share-invite-notification"`
+				Type   *struct {
+					Collection *struct{} `xml:"DAV: collection"`
+				} `xml:"DAV: prop>resourcetype"`
 			} `xml:"DAV: propstat"`
 		} `xml:"DAV: response"`
 	}
@@ -203,6 +221,19 @@ func (m *shareNotifications) resources(ctx context.Context) ([]*url.URL, error) 
 	for _, resource := range listing.Responses {
 		target := shareNotificationURL(m.folder, resource.Href)
 		if target == nil || target.RawQuery != "" || !directDAVChild(m.folder.Path, target.Path) || seen[target.Path] {
+			continue
+		}
+		if m.calendarServer {
+			// The CalendarServer profile has no notificationtype: every file
+			// of the folder is read, and decodeCalendarShare keeps the invites.
+			collection := false
+			for _, stat := range resource.Stats {
+				collection = collection || (stat.Type != nil && stat.Type.Collection != nil)
+			}
+			if !collection {
+				files = append(files, target)
+				seen[target.Path] = true
+			}
 			continue
 		}
 		for _, stat := range resource.Stats {
@@ -251,7 +282,27 @@ func (m *shareNotifications) get(ctx context.Context, target *url.URL) (*incomin
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("could not read calendar share notification: %s", resp.Status)
 	}
-	return decodeCalendarShare(io.LimitReader(resp.Body, 64<<10), target, resp.Header.Get("ETag"), m.legacy)
+	invite, err := decodeCalendarShare(io.LimitReader(resp.Body, 64<<10), target, resp.Header.Get("ETag"), m.legacy)
+	if m.calendarServer {
+		// The folder may hold other files; one that is no notice is skipped.
+		if err != nil || invite == nil {
+			return nil, nil
+		}
+		// Answered at the calendar home, not at the notice.
+		host := shareNotificationURL(target, invite.host)
+		if host == nil || host.RawQuery != "" || invite.uid == "" {
+			return nil, nil
+		}
+		invite.reply, invite.host = m.home, host.EscapedPath()
+		return invite, nil
+	}
+	if err != nil || invite == nil || invite.untyped {
+		// With resource-sharing a CalendarServer notice names the calendar's
+		// components; without them the share is of something else.
+		return nil, err
+	}
+	invite.host, invite.uid = "", ""
+	return invite, nil
 }
 
 func decodeCalendarShare(data io.Reader, target *url.URL, etag string, legacy bool) (*incomingCalendarShare, error) {
@@ -272,9 +323,13 @@ func decodeCalendarShare(data io.Reader, target *url.URL, etag string, legacy bo
 			} `xml:"DAV: prop"`
 		} `xml:"DAV: share-invite-notification"`
 		Legacy *struct {
-			Pending  *struct{}   `xml:"http://calendarserver.org/ns/ invite-noresponse"`
+			UID     string    `xml:"http://calendarserver.org/ns/ uid"`
+			Pending *struct{} `xml:"http://calendarserver.org/ns/ invite-noresponse"`
+			// calserver puts the status inside an element of its own.
+			Wrapped  *struct{}   `xml:"Status>invite-noresponse"`
 			Access   shareAccess `xml:"http://calendarserver.org/ns/ access"`
 			Calendar *struct{}   `xml:"urn:ietf:params:xml:ns:caldav supported-calendar-component-set"`
+			Name     string      `xml:"urn:x-calserver calendar-name"`
 			Shared   struct {
 				Href string `xml:"DAV: href"`
 			} `xml:"http://calendarserver.org/ns/ hosturl"`
@@ -301,13 +356,23 @@ func decodeCalendarShare(data io.Reader, target *url.URL, etag string, legacy bo
 		access = value.Access
 	case xml.Name{Space: "http://calendarserver.org/ns/", Local: "notification"}:
 		value := notification.Legacy
-		if !legacy || value == nil || value.Pending == nil || value.Calendar == nil {
+		if !legacy || value == nil || (value.Pending == nil && value.Wrapped == nil) {
 			return nil, nil
 		}
 		// Cyrus sends this representation while accepting DAV replies at the
 		// notification resource itself when it advertises both sharing profiles.
+		// A server with the CalendarServer profile alone shares only calendars
+		// and does not say so in the notice; its caller sets the reply target.
 		invite.reply = target
-		invite.Name = shareNotificationLabel("", value.Shared.Href)
+		invite.host, invite.uid = value.Shared.Href, strings.TrimSpace(value.UID)
+		invite.untyped = value.Calendar == nil
+		// calserver sends the calendar's name. Without one Cyrus's path is a
+		// name, and the path of a server with the CalendarServer profile
+		// alone is not.
+		invite.Name = strings.TrimSpace(value.Name)
+		if invite.Name == "" && !invite.untyped {
+			invite.Name = shareNotificationLabel("", value.Shared.Href)
+		}
 		invite.Owner = shareNotificationLabel(value.Owner.Name, value.Owner.Href)
 		access = value.Access
 	default:
@@ -343,6 +408,9 @@ func (m *shareNotifications) respond(ctx context.Context, target *url.URL, invit
 		}
 		return "", err
 	}
+	if m.calendarServer {
+		return m.respondCalendarServer(ctx, target, invite, action)
+	}
 	body := `<D:invite-reply xmlns:D="DAV:"><D:invite-declined/></D:invite-reply>`
 	if action == "accept" {
 		body = `<D:invite-reply xmlns:D="DAV:"><D:invite-accepted/><D:create-in><D:href>` +
@@ -376,6 +444,49 @@ func (m *shareNotifications) respond(ctx context.Context, target *url.URL, invit
 	_ = davsave.Delete(ctx, m.client, target.String(), invite.etag, nil)
 	if action == "accept" {
 		if location := shareNotificationURL(invite.reply, resp.Header.Get("Location")); location != nil &&
+			location.RawQuery == "" && directDAVChild(m.home.Path, location.Path) {
+			return location.Path, nil
+		}
+	}
+	return "", nil
+}
+
+// respondCalendarServer answers with a CalendarServer invite-reply sent to
+// the calendar home, naming the shared calendar and the notice. An accept is
+// answered with the new calendar in shared-as.
+func (m *shareNotifications) respondCalendarServer(ctx context.Context, target *url.URL, invite *incomingCalendarShare, action string) (string, error) {
+	answer := "invite-declined"
+	if action == "accept" {
+		answer = "invite-accepted"
+	}
+	body := `<CS:invite-reply xmlns:CS="` + calendarServerNamespace + `" xmlns:D="DAV:">` +
+		`<CS:hosturl><D:href>` + xmlEscape(invite.host) + `</D:href></CS:hosturl>` +
+		`<CS:in-reply-to>` + xmlEscape(invite.uid) + `</CS:in-reply-to><CS:` + answer + `/></CS:invite-reply>`
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.home.String(), strings.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/xml; charset=utf-8")
+	resp, err := m.client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var shared struct {
+		XMLName xml.Name `xml:"http://calendarserver.org/ns/ shared-as"`
+		Href    string   `xml:"DAV: href"`
+	}
+	decodeErr := xml.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&shared)
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+		return "", errGone
+	}
+	if resp.StatusCode/100 != 2 {
+		return "", fmt.Errorf("could not respond to the calendar share: %s", resp.Status)
+	}
+	// The server keeps the notice of an accepted share.
+	_ = davsave.Delete(ctx, m.client, target.String(), invite.etag, nil)
+	if action == "accept" && decodeErr == nil {
+		if location := shareNotificationURL(m.home, shared.Href); location != nil &&
 			location.RawQuery == "" && directDAVChild(m.home.Path, location.Path) {
 			return location.Path, nil
 		}
