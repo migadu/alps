@@ -74,10 +74,10 @@ var mailDictionaries = map[string]mailWords{
 		isCancelled: "Questo è stato annullato.",
 	},
 	"nl": {
-		invitation: "Uitnodiging", updated: "Bijgewerkte uitnodiging", cancelled: "Geannuleerd", task: "Taak", 
-		accepted: "Geaccepteerd", tentative: "Voorlopig", declined: "Afgewezen", completed: "Voltooid", 
-		when: "Wanneer", where: "Waar", organizer: "Organisator", 
-		hasAccepted: "%s heeft aanvaard.", mayAttend: "%s kan deelnemen.", hasDeclined: "%s heeft afgewezen.", hasCompleted: "%s heeft de taak voltooid.", 
+		invitation: "Uitnodiging", updated: "Bijgewerkte uitnodiging", cancelled: "Geannuleerd", task: "Taak",
+		accepted: "Geaccepteerd", tentative: "Voorlopig", declined: "Afgewezen", completed: "Voltooid",
+		when: "Wanneer", where: "Waar", organizer: "Organisator",
+		hasAccepted: "%s heeft aanvaard.", mayAttend: "%s kan deelnemen.", hasDeclined: "%s heeft afgewezen.", hasCompleted: "%s heeft de taak voltooid.",
 		isCancelled: "Dit is geannuleerd.",
 	},
 	"pt": {

@@ -188,7 +188,7 @@ export const ru = {
       french: 'Français',
       portuguese: 'Português (Portugal)',
       danish: 'Dansk',
-      dutch: "Dutch",
+      dutch: 'Nederlands',
       arabic: 'العربية',
       portugueseBrazil: 'Português (Brasil)',
       russian: 'Русский',

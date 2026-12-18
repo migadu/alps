@@ -385,6 +385,7 @@ const ENDONYMS: Record<string, string> = {
   french: 'Français',
   portuguese: 'Português (Portugal)',
   danish: 'Dansk',
+  dutch: 'Nederlands',
   serbian: 'Српски (ћирилица)',
   serbianLatin: 'Srpski (latinica)',
   arabic: 'العربية',
