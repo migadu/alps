@@ -20,6 +20,9 @@
 //     script.
 //  5. Rules switched off from another client, which the page does not show,
 //     are not replaced by a rule saved there: they are kept, switched off.
+//  6. Each field shows what its rule holds. Which entry a select is on, after
+//     its entries were redrawn in place or for a value none of them carries,
+//     is the browser's own doing.
 //
 // Selector note: buttons are addressed by ROLE + accessible name. `alps-button`
 // renders a real `<button>` in its shadow root, so a role locator lands on the
@@ -221,6 +224,31 @@ test("saved rules come back after a reload and can be edited in place", async ({
   await page.reload();
   await expect(rules(page)).toHaveCount(1);
   await expect(conditionValue(rules(page).first())).toHaveValue(second);
+});
+
+// A condition is drawn in the fields of one removed above it, and the select
+// there stayed on the entry beside the one that was picked for the condition
+// removed: an operator read "Over" for a condition that held "Under".
+test("a condition shows the operator it holds once the condition above it is removed", async ({ page }) => {
+  await openFilters(page);
+  await newRuleBtn(page).click();
+  const rule = rules(page).last();
+  await select(condition(rule, 0), 1).selectOption({ label: "Does not contain" });
+  await condition(rule, 0).getByRole("button", { name: "Add", exact: true }).click();
+  await select(condition(rule, 1), 0).selectOption({ label: "Size" });
+  await select(condition(rule, 1), 1).selectOption({ label: "Under" });
+  await conditionValue(rule, 1).fill("5M");
+
+  await condition(rule, 0).getByRole("button", { name: "Remove", exact: true }).click();
+
+  await expect(conditionValue(rule, 0)).toHaveValue("5M");
+  await expect(select(condition(rule, 0), 0)).toHaveValue("Size");
+  await expect(select(condition(rule, 0), 1)).toHaveValue("under");
+  // What it shows is what is saved.
+  const response = await clickAndAwaitSave(page, saveRulesBtn(page));
+  expect(response.status()).toBe(200);
+  const sent = response.request().postDataJSON() as { content: string };
+  expect(sent.content).toContain("size :under 5M");
 });
 
 test("removing every rule turns filtering off", async ({ page }) => {
