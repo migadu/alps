@@ -352,6 +352,7 @@ export default {
         someListsFailed: 'Alcuni elenchi non sono stati caricati, quindi non tutte le attività sono visibili.',
         saveFailed: 'Non è stato possibile salvare l\'attività.',
         saveConflict: 'L\'attività è stata modificata su un altro dispositivo, quindi la modifica non è stata salvata. Chiudi l\'editor e riapri l\'attività per vedere l\'ultima versione.',
+        moveChangedElsewhere: 'L\'attività è stata modificata su un altro dispositivo, quindi non è stata spostata.',
         deletedElsewhere: 'L\'attività è stata eliminata su un altro dispositivo.',
         completeFailed: 'Non è stato possibile aggiornare l\'attività.',
         deleteFailed: 'Non è stato possibile eliminare l\'attività.',

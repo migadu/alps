@@ -340,6 +340,7 @@ export default {
         someListsFailed: '部分列表加载失败，因此未能显示所有任务。',
         saveFailed: '无法保存任务。',
         saveConflict: '此任务已在其他设备上被修改，因此您的更改未被保存。关闭编辑器并重新打开该任务，以查看最新版本。',
+        moveChangedElsewhere: '此任务已在其他设备上更改，因此未移动。',
         deletedElsewhere: '此任务已在其他设备上被删除。',
         completeFailed: '无法更新任务。',
         deleteFailed: '无法删除任务。',

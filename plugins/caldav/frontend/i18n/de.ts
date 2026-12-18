@@ -346,6 +346,7 @@ export default {
         someListsFailed: 'Einige Listen konnten nicht geladen werden, daher werden nicht alle Aufgaben angezeigt.',
         saveFailed: 'Die Aufgabe konnte nicht gespeichert werden.',
         saveConflict: 'Die Aufgabe wurde auf einem anderen Gerät geändert, daher wurde Ihre Änderung nicht gespeichert. Schließen Sie den Editor und öffnen Sie die Aufgabe erneut, um die neueste Version zu sehen.',
+        moveChangedElsewhere: 'Die Aufgabe wurde auf einem anderen Gerät geändert und deshalb nicht verschoben.',
         deletedElsewhere: 'Die Aufgabe wurde auf einem anderen Gerät gelöscht.',
         completeFailed: 'Die Aufgabe konnte nicht aktualisiert werden.',
         deleteFailed: 'Die Aufgabe konnte nicht gelöscht werden.',

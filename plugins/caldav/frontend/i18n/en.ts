@@ -346,6 +346,7 @@ export default {
         someListsFailed: 'Some lists could not be loaded, so not every task is shown.',
         saveFailed: 'The task could not be saved.',
         saveConflict: 'This task was changed on another device, so your edit was not saved. Close the editor and open the task again to see the latest version.',
+        moveChangedElsewhere: 'This task was changed on another device, so it was not moved.',
         deletedElsewhere: 'This task was deleted on another device.',
         completeFailed: 'The task could not be updated.',
         deleteFailed: 'The task could not be deleted.',

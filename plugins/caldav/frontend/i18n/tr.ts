@@ -396,6 +396,7 @@ export default {
     someListsFailed: 'Bazı listeler yüklenemediği için tüm görevler gösterilmiyor.',
     saveFailed: 'Görev kaydedilemedi.',
     saveConflict: 'Bu görev başka bir cihazda değiştirildiği için düzenlemeniz kaydedilmedi. En son sürümü görmek için düzenleyiciyi kapatıp görevi yeniden açın.',
+    moveChangedElsewhere: 'Bu görev başka bir cihazda değiştirildiği için taşınmadı.',
     deletedElsewhere: 'Bu görev başka bir cihazda silindi.',
     completeFailed: 'Görev güncellenemedi.',
     deleteFailed: 'Görev silinemedi.',
