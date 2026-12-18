@@ -390,6 +390,7 @@ export default {
     someListsFailed: '일부 목록을 불러오지 못해 모든 작업이 표시되지는 않습니다.',
     saveFailed: '작업을 저장하지 못했습니다.',
     saveConflict: '다른 기기에서 이 작업이 변경되어 편집 내용을 저장하지 못했습니다. 편집기를 닫고 작업을 다시 열어 최신 버전을 확인하세요.',
+    moveChangedElsewhere: '다른 기기에서 이 작업이 변경되어 옮기지 않았습니다.',
     deletedElsewhere: '다른 기기에서 이 작업이 삭제되었습니다.',
     completeFailed: '작업을 업데이트하지 못했습니다.',
     deleteFailed: '작업을 삭제하지 못했습니다.',

@@ -518,6 +518,80 @@ describe('the calendar page, with an event open beside it', () => {
         expect(el.shadowRoot?.querySelector('calendar-event-editor')).toBeNull();
     });
 
+    /** Drops a task's chip on 24 September. */
+    const dropTask = (el: El, path: string) => drop(el, el.events.find((e: EventData) => e.task?.path === path));
+    const dueRent: TaskData = { ...rent, etag: 'v1', priority: 1, rrule: 'FREQ=MONTHLY', description: 'By transfer' };
+
+    it('moves a dropped task\'s due date at once, the rest of it as read, and reads it in the panel', async () => {
+        const { el } = await calendarPage([lunch], [dueRent]);
+        let stored!: () => void;
+        const saved = { ...dueRent, due: '2026-09-24T00:00:00Z', etag: 'v2' };
+        const update = vi.spyOn(tasksService, 'updateTask').mockImplementation(() => new Promise(resolve => { stored = () => resolve(saved); }));
+        const updateEvent = vi.spyOn(calendarService, 'updateEvent');
+        dropTask(el, rent.path);
+        await waitFor(() => update.mock.calls.length > 0, 'the save');
+        expect(update).toHaveBeenCalledWith(rent.path, {
+            title: 'rent', description: 'By transfer', due: '2026-09-24T00:00:00Z', allDay: true, status: 'needs-action',
+            percentComplete: 0, priority: 1, rrule: 'FREQ=MONTHLY', calendarPath: work.path, etag: 'v1', notify: undefined, lang: 'en',
+        });
+        expect(updateEvent).not.toHaveBeenCalled();
+        // The chip is where it was put down before the save is done.
+        expect(el.events.find((e: EventData) => e.task)?.start).toBe('2026-09-24T00:00:00Z');
+
+        vi.mocked(tasksService.fetchTasks).mockResolvedValue({ tasks: [saved], calendars: [], failedCalendars: 0 });
+        stored();
+        await waitFor(() => el.shadowRoot?.querySelector<El>('task-panel')?.task?.etag === 'v2', 'the task as stored');
+        expect(shadow<El>(el, 'task-panel').editing).toBe(false);
+    });
+
+    it('keeps the time a dropped task is due at, across a change of the clocks', async () => {
+        const zone = process.env.TZ;
+        process.env.TZ = 'Europe/Berlin';
+        try {
+            // 09:30 in Berlin on 23 October, in summer time, dropped after the clocks went back.
+            const call = { ...dueRent, due: '2026-10-23T07:30:00Z', allDay: false };
+            const { el } = await calendarPage([lunch], [call]);
+            const update = vi.spyOn(tasksService, 'updateTask').mockResolvedValue(call);
+            const chip = el.events.find((e: EventData) => e.task);
+            shadow(el, 'calendar-month-view').dispatchEvent(new CustomEvent('reschedule-event', {
+                detail: { event: chip, move: { date: new Date(2026, 9, 27) } }, bubbles: true, composed: true,
+            }));
+            await waitFor(() => update.mock.calls.length > 0, 'the save');
+            expect(update).toHaveBeenCalledWith(call.path, expect.objectContaining({ due: '2026-10-27T08:30:00.000Z', allDay: false }));
+        } finally {
+            process.env.TZ = zone;
+        }
+    });
+
+    it('asks about the people a task is assigned to before a drop moves it', async () => {
+        const assigned = { ...dueRent, role: 'organizer' as const, organizer: { email: 'me@example.test' }, attendees: [{ email: 'ada@example.test' }] };
+        const { el } = await calendarPage([lunch], [assigned]);
+        const update = vi.spyOn(tasksService, 'updateTask').mockResolvedValue(assigned);
+        dropTask(el, rent.path);
+        await waitFor(() => !!el.shadowRoot?.querySelector('ui-confirm.move-notify'), 'the question');
+        expect(shadow(el, 'ui-confirm.move-notify').getAttribute('message')).toBe('tasks.notifyChanges');
+        shadow(el, 'ui-confirm.move-notify').dispatchEvent(new CustomEvent('cancel'));
+        await el.updateComplete;
+        expect(update).not.toHaveBeenCalled();
+
+        dropTask(el, rent.path);
+        await waitFor(() => !!el.shadowRoot?.querySelector('ui-confirm.move-notify'), 'the question again');
+        shadow(el, 'ui-confirm.move-notify').dispatchEvent(new CustomEvent('secondary'));
+        await waitFor(() => update.mock.calls.length > 0, 'the save');
+        expect(update).toHaveBeenCalledWith(rent.path, expect.objectContaining({ due: '2026-09-24T00:00:00Z', notify: false }));
+    });
+
+    it('says a task\'s move was refused for a change made elsewhere, and puts its chip back', async () => {
+        const { el } = await calendarPage([lunch], [dueRent]);
+        const toasts = record<CustomEvent>(window, 'show-toast');
+        vi.spyOn(tasksService, 'updateTask').mockRejectedValue(new HttpStatusError(412, 'changed elsewhere since it was opened'));
+        dropTask(el, rent.path);
+        await waitFor(() => toasts.length > 0, 'the refusal');
+        expect(toasts.map(toast => toast.detail.message)).toEqual(['tasks.moveChangedElsewhere']);
+        await waitFor(() => el.events.find((e: EventData) => e.task)?.start === rent.due, 'the chip back');
+        expect(el.shadowRoot?.querySelector('task-panel')).toBeNull();
+    });
+
     it('opens the editor from a link with edit=1, and leaves it as Back drops it', async () => {
         const { el } = await calendarPage();
         window.location.hash = named(review);

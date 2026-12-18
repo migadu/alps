@@ -346,6 +346,7 @@ export default {
         someListsFailed: 'Sommige lijsten konden niet worden geladen, dus niet alle taken worden getoond.',
         saveFailed: 'De taak kon niet worden opgeslagen.',
         saveConflict: 'Deze taak is op een ander apparaat gewijzigd, dus je wijziging is niet opgeslagen. Sluit de editor en open de taak opnieuw om de nieuwste versie te zien.',
+        moveChangedElsewhere: 'Deze taak is op een ander apparaat gewijzigd, dus is hij niet verplaatst.',
         deletedElsewhere: 'Deze taak is op een ander apparaat verwijderd.',
         completeFailed: 'De taak kon niet worden bijgewerkt.',
         deleteFailed: 'De taak kon niet worden verwijderd.',

@@ -352,6 +352,7 @@ export default {
         someListsFailed: 'Não foi possível carregar algumas listas, por isso nem todas as tarefas são apresentadas.',
         saveFailed: 'Não foi possível guardar a tarefa.',
         saveConflict: 'A tarefa foi alterada noutro dispositivo, por isso a sua alteração não foi guardada. Feche o editor e abra a tarefa novamente para ver a versão mais recente.',
+        moveChangedElsewhere: 'A tarefa foi alterada noutro dispositivo, por isso não foi movida.',
         deletedElsewhere: 'A tarefa foi eliminada noutro dispositivo.',
         completeFailed: 'Não foi possível atualizar a tarefa.',
         deleteFailed: 'Não foi possível eliminar a tarefa.',

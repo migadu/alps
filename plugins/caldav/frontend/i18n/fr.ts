@@ -352,6 +352,7 @@ export default {
         someListsFailed: 'Certaines listes n\'ont pas pu être chargées, toutes les tâches ne sont donc pas affichées.',
         saveFailed: 'La tâche n\'a pas pu être enregistrée.',
         saveConflict: 'La tâche a été modifiée sur un autre appareil, votre modification n\'a donc pas été enregistrée. Fermez l\'éditeur et rouvrez la tâche pour voir la dernière version.',
+        moveChangedElsewhere: 'La tâche a été modifiée sur un autre appareil, elle n\'a donc pas été déplacée.',
         deletedElsewhere: 'La tâche a été supprimée sur un autre appareil.',
         completeFailed: 'La tâche n\'a pas pu être mise à jour.',
         deleteFailed: 'La tâche n\'a pas pu être supprimée.',

@@ -1,4 +1,4 @@
-import { canDragEvent, movedEventTimes, stopEventDrag, type CalendarMove, type RescheduleEvent } from './calendar-drag';
+import { canDragEvent, movedEventTimes, movedTaskDue, stopEventDrag, type CalendarMove, type RescheduleEvent } from './calendar-drag';
 import { CalendarPushController } from './calendar-push';
 import { changedPushEvents, pushEventKey } from './calendar-push-highlight';
 import { isCalDAVNotConfigured } from './dav-state';
@@ -16,7 +16,7 @@ import { consume, provide } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarLastUsedView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
 import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, EventWallTimeError, holdsEvents, isAllDayEvent, isDefaultCalendarPath, localDateKey, SERIES_NOTIFY_UNAVAILABLE, SPLIT_COPY_CHANGED, taskChips, weekStart } from './calendar-service';
-import { tasksService, type TaskData } from './tasks-service';
+import { inputOf, tasksService, type TaskData } from './tasks-service';
 import { announceCalendarMailSubmission } from './invitation-service';
 import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarShareAction, CalendarSharee, CalendarShareInvitation, EventData } from './calendar-service';
 import { calendarItemHash, eventLinkFrom, linksTo, linkToEvent, type CalendarItem, type EventLink } from './event-links';
@@ -140,6 +140,12 @@ interface PendingMove {
     move: CalendarMove;
     /** Whether to tell the guests, or, the server unable to, whether to save without. */
     ask?: 'notify' | 'refused';
+}
+
+/** A task dropped on the calendar, whose save waits on whether to tell its assignees. */
+interface PendingTaskMove {
+    task: TaskData;
+    due: string;
 }
 
 type OccurrenceScope = { event: EventData } & (
@@ -318,6 +324,7 @@ export class CalendarPage extends LitElement {
     private linkedRead?: AbortController;
     @state() private scopeChoice?: OccurrenceScope;
     @state() private pendingMove?: PendingMove;
+    @state() private pendingTaskMove?: PendingTaskMove;
     /** What is open beside the toolbar's menu: the zones or the invitations. */
     @state() private toolbarSubmenu?: ToolbarSubmenu;
     /** The invitations beside the title are open. */
@@ -1971,14 +1978,21 @@ export class CalendarPage extends LitElement {
      * times are saved alone, and the panel then reads the event where it
      * went. An occurrence of a series asks which occurrences move first. An
      * edit open beside the calendar is left first, only if the user agrees.
+     * A task's chip moves the date the task is due.
      */
     private async rescheduleEvent(event: EventData, move: CalendarMove) {
-        if (!canDragEvent(event) || !movedEventTimes(event, event, move, this.displayZone)) return;
+        if (!canDragEvent(event)) return;
+        const due = event.task && movedTaskDue(event.task, move);
+        if (event.task ? !due : !movedEventTimes(event, event, move, this.displayZone)) return;
         if (!await this.leavePanel()) return;
         if (this.eventEdit) this.leaveEventEditor();
         if (this.taskPanelEditing) {
             this.taskPanelEditing = false;
             this.followOpenTask();
+        }
+        if (event.task && due) {
+            void this.saveTaskMove({ task: event.task, due });
+            return;
         }
         if ((event.canEditOccurrence || event.canEditFollowing) && event.recurrenceId) {
             this.scopeChoice = { event, action: 'move', move };
@@ -2055,6 +2069,37 @@ export class CalendarPage extends LitElement {
                     : badWallTime ? 'calendar.eventWallTimeInvalid'
                     : copyChanged ? 'calendar.splitCopyChanged' : 'calendar.saveEventFailed');
             }
+            await this.fetchData();
+        }
+    }
+
+    /**
+     * Saves the due date a drop gave a task, and the rest of it as it was
+     * read. The people it is assigned to are asked about first, as the editor
+     * asks. The chip moves at once; the panel reads the task once it is stored.
+     */
+    private async saveTaskMove(drop: PendingTaskMove, notify?: boolean) {
+        this.pendingTaskMove = undefined;
+        const { task, due } = drop;
+        if (notify === undefined && taskTellsSomeone(task, this.scheduling)) {
+            this.pendingTaskMove = drop;
+            return;
+        }
+        const [landed] = taskChips([{ ...task, due }]);
+        this.events = this.events.map(e => e.task?.path === task.path ? { ...e, ...landed } : e);
+        try {
+            const saved = await tasksService.updateTask(task.path, {
+                ...inputOf(task), due, notify, lang: this.i18nStore?.getLanguage?.(),
+            });
+            if (saved.sendFailed) this.reportFailure('invitations.notTold');
+            await this.fetchData();
+            // An edit opened meanwhile stays.
+            if (!this.eventEdit && !this.taskPanelEditing) await this.openTaskPanel(saved);
+        } catch (error) {
+            const gone = isGone(error);
+            const conflict = isVersionConflict(error);
+            if (!gone && !conflict) console.error('Failed to move task', error);
+            this.reportFailure(gone ? 'tasks.deletedElsewhere' : conflict ? 'tasks.moveChangedElsewhere' : 'tasks.saveFailed');
             await this.fetchData();
         }
     }
@@ -3563,6 +3608,19 @@ export class CalendarPage extends LitElement {
                         </alps-button>
                     ` : ''}
                 </ui-confirm>
+            ` : ''}
+
+            ${this.pendingTaskMove ? html`
+                <ui-confirm
+                    class="move-notify"
+                    heading=${this.i18nStore?.t('invitations.notifyTitle')}
+                    message=${this.i18nStore?.t('tasks.notifyChanges')}
+                    confirmText=${this.i18nStore?.t('invitations.send')}
+                    secondaryText=${this.i18nStore?.t('invitations.dontSend')}
+                    @confirm=${() => void this.saveTaskMove(this.pendingTaskMove!, true)}
+                    @secondary=${() => void this.saveTaskMove(this.pendingTaskMove!, false)}
+                    @cancel=${() => this.pendingTaskMove = undefined}
+                ></ui-confirm>
             ` : ''}
 
             ${this.pendingMove?.ask === 'notify' ? html`
