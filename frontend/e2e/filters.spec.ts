@@ -20,6 +20,9 @@
 //     script.
 //  5. Rules switched off from another client, which the page does not show,
 //     are not replaced by a rule saved there: they are kept, switched off.
+//  6. Each field shows what its rule holds. Which entry a select is on, after
+//     its entries were redrawn in place or for a value none of them carries,
+//     is the browser's own doing.
 //
 // Selector note: buttons are addressed by ROLE + accessible name. `alps-button`
 // renders a real `<button>` in its shadow root, so a role locator lands on the
@@ -28,6 +31,7 @@
 // is their name.
 
 import type { Locator, Page } from "@playwright/test";
+import { SieveCompiler } from "../../plugins/managesieve/frontend/sieve-compiler";
 import { allowConsoleErrors, deliver, expect, login, resetSieve, test, toast } from "./fixtures";
 import { storeActiveScript, storeSwitchedOffScript, storedScripts } from "./sieve-server";
 
@@ -221,6 +225,99 @@ test("saved rules come back after a reload and can be edited in place", async ({
   await page.reload();
   await expect(rules(page)).toHaveCount(1);
   await expect(conditionValue(rules(page).first())).toHaveValue(second);
+});
+
+// An action changed to another kind was left with nothing, whatever the kind.
+// Changed back to "Move to folder" it had no folder, under a picker that showed
+// the first folder as chosen: there was nothing left to pick, and the rule was
+// saved filing into a folder with no name.
+test("an action changed to another kind and back files into the folder its picker shows", async ({ page }) => {
+  const marker = uniqueMarker();
+  await openFilters(page);
+  await newRuleBtn(page).click();
+  const rule = rules(page).last();
+  await conditionValue(rule).fill(marker);
+  // The folder list arrives from its own request, possibly after the rule.
+  await expect(select(action(rule), 1).locator(`option[value="${FOLDER}"]`)).toBeAttached();
+
+  await select(action(rule), 0).selectOption({ label: "Redirect to email" });
+  await expect(select(action(rule), 1)).toHaveCount(0);
+  await select(action(rule), 0).selectOption({ label: "Move to folder" });
+
+  // Whichever folder the account lists first: what counts is that the one
+  // shown is the one saved.
+  const shown = await select(action(rule), 1).inputValue();
+  expect(shown).not.toBe("");
+
+  const response = await clickAndAwaitSave(page, saveRulesBtn(page));
+  expect(response.status()).toBe(200);
+  const sent = response.request().postDataJSON() as { content: string };
+  expect(sent.content).toContain(`fileinto :create "${shown}";`);
+  const [active] = (await storedScripts()).filter((s) => s.active);
+  expect(active.content).toBe(sent.content);
+});
+
+// The picker has an entry for each folder, and a select with no entry for its
+// value shows its first. A rule filed into a folder that is not in the list,
+// one deleted or renamed since, opened under the first folder's name.
+test("a rule filed into a folder that is no longer listed shows that folder until another is picked", async ({ page }) => {
+  const marker = uniqueMarker();
+  const gone = `Gone-${marker}`;
+  await storeActiveScript(
+    "filed-elsewhere",
+    SieveCompiler.compile({
+      rules: [
+        {
+          id: "gone",
+          matchType: "all",
+          conditions: [{ field: "Subject", operator: "contains", value: marker }],
+          actions: [{ type: "fileinto", value: gone }],
+        },
+      ],
+    }),
+  );
+
+  await openFilters(page);
+  const folder = select(action(rules(page).first()), 1);
+  // The folder list arrives from its own request, possibly after the rule.
+  await expect(folder.locator(`option[value="${FOLDER}"]`)).toBeAttached();
+  await expect(folder).toHaveValue(gone);
+  // A rule as loaded is not an unsaved change.
+  await expect(saveRulesBtn(page)).toHaveCount(0);
+
+  await folder.selectOption(FOLDER);
+  await expect(folder).toHaveValue(FOLDER);
+  // Offered only while the rule held it.
+  await expect(folder.locator(`option[value="${gone}"]`)).toHaveCount(0);
+  await saveRules(page);
+  const [active] = (await storedScripts()).filter((s) => s.active);
+  expect(active.content).toContain(`fileinto :create "${FOLDER}";`);
+  expect(active.content).not.toContain(gone);
+});
+
+// A condition is drawn in the fields of one removed above it, and the select
+// there stayed on the entry beside the one that was picked for the condition
+// removed: an operator read "Over" for a condition that held "Under".
+test("a condition shows the operator it holds once the condition above it is removed", async ({ page }) => {
+  await openFilters(page);
+  await newRuleBtn(page).click();
+  const rule = rules(page).last();
+  await select(condition(rule, 0), 1).selectOption({ label: "Does not contain" });
+  await condition(rule, 0).getByRole("button", { name: "Add", exact: true }).click();
+  await select(condition(rule, 1), 0).selectOption({ label: "Size" });
+  await select(condition(rule, 1), 1).selectOption({ label: "Under" });
+  await conditionValue(rule, 1).fill("5M");
+
+  await condition(rule, 0).getByRole("button", { name: "Remove", exact: true }).click();
+
+  await expect(conditionValue(rule, 0)).toHaveValue("5M");
+  await expect(select(condition(rule, 0), 0)).toHaveValue("Size");
+  await expect(select(condition(rule, 0), 1)).toHaveValue("under");
+  // What it shows is what is saved.
+  const response = await clickAndAwaitSave(page, saveRulesBtn(page));
+  expect(response.status()).toBe(200);
+  const sent = response.request().postDataJSON() as { content: string };
+  expect(sent.content).toContain("size :under 5M");
 });
 
 test("removing every rule turns filtering off", async ({ page }) => {

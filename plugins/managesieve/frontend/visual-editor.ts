@@ -115,6 +115,35 @@ export class VisualEditor extends LitElement {
 		}
 	`;
 
+	/**
+	 * What an action of `type` holds until the user says otherwise: the first
+	 * folder for one that files, which is the folder its picker then shows,
+	 * and nothing for the others.
+	 *
+	 * An action changed to another kind was given nothing whatever the kind.
+	 * Changed back to "Move to folder", it had no folder under a picker that
+	 * showed the first one as chosen, and the rule was saved filing into a
+	 * folder with no name.
+	 */
+	private startingValue(type: FilterAction['type']): string {
+		return type === 'fileinto' ? this.folders[0] || 'INBOX' : '';
+	}
+
+	/**
+	 * The folders to choose from, and after them the one the action holds when
+	 * it is none of them: a folder since deleted or renamed, or no folder at
+	 * all, which a rule saved by an earlier version can hold. A select shows
+	 * the entry that carries its value, and with no such entry the picker
+	 * showed the first folder, which is not where the rule files.
+	 *
+	 * After the folders, so that they keep their places in the list whether it
+	 * is there or not.
+	 */
+	private folderChoices(held: string) {
+		const names = this.folders.includes(held) ? this.folders : [...this.folders, held];
+		return names.map(name => ({ value: name, label: name }));
+	}
+
 	private addRule() {
 		this.state = {
 			...this.state,
@@ -122,7 +151,7 @@ export class VisualEditor extends LitElement {
 				id: Math.random().toString(36).substring(7),
 				matchType: 'all',
 				conditions: [{ field: 'Subject', operator: 'contains', value: '' }],
-				actions: [{ type: 'fileinto', value: this.folders[0] || 'INBOX' }]
+				actions: [{ type: 'fileinto', value: this.startingValue('fileinto') }]
 			}]
 		};
 		this.notifyChange();
@@ -184,7 +213,7 @@ export class VisualEditor extends LitElement {
 
 	private addAction(ruleIndex: number, insertAt?: number) {
 		const rule = this.state.rules[ruleIndex];
-		const newAct = { type: 'fileinto', value: this.folders[0] || 'INBOX' } as any;
+		const newAct = { type: 'fileinto', value: this.startingValue('fileinto') } as any;
 		const newActions = [...rule.actions];
 		if (insertAt !== undefined) {
 			newActions.splice(insertAt, 0, newAct);
@@ -303,17 +332,17 @@ export class VisualEditor extends LitElement {
 						{ value: 'discard', label: this.i18nStore.t('managesieve.visual.actions.discard') },
 						{ value: 'stop', label: this.i18nStore.t('managesieve.visual.actions.stop') }
 					]}
-									@change=${(e: Event) => this.updateAction(rIdx, aIdx, { type: (e.target as HTMLSelectElement).value as any, value: '' })}>
+									@change=${(e: Event) => {
+										const type = (e.target as HTMLSelectElement).value as FilterAction['type'];
+										this.updateAction(rIdx, aIdx, { type, value: this.startingValue(type) });
+									}}>
 								</alps-select>
 								${act.type === 'fileinto' ? html`
 									<alps-select 
 										class="flex-1" 
 										label=${this.i18nStore.t('managesieve.visual.folder')}
 										.value=${act.value || ''}
-										.options=${[
-							
-							...this.folders.map(f => ({ value: f, label: f }))
-						]}
+										.options=${this.folderChoices(act.value || '')}
 										@change=${(e: Event) => this.updateAction(rIdx, aIdx, { value: (e.target as HTMLSelectElement).value })}>
 									</alps-select>
 								` : act.type === 'redirect' ? html`
