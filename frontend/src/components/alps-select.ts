@@ -1,4 +1,4 @@
-import { LitElement, html, css, nothing } from 'lit';
+import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { renderIcon } from '../utils/ui';
 import { focusOnLabelClick } from '../utils/label-focus';
@@ -137,6 +137,27 @@ export class AlpsSelect extends LitElement {
 		const target = e.target as HTMLSelectElement;
 		this.value = target.value;
 		this.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+	}
+
+	/**
+	 * Puts the select on the entry that carries `value`, once the entries or
+	 * the value have changed.
+	 *
+	 * The template hands the select its value before it redraws the entries,
+	 * so a value that came together with new entries found the old ones, none
+	 * of them its own, and the select chose none. The entry then drawn for it,
+	 * in the place of another, was not chosen either: `selected` is an
+	 * attribute, written only when it changes, and a select does not heed it
+	 * on an entry that was picked before. The select was left on no entry, or
+	 * on the one beside it, while this element held the value.
+	 *
+	 * A value no entry carries is left as the select has it.
+	 */
+	protected updated(changed: PropertyValues<this>) {
+		if (!changed.has('value') && !changed.has('options')) return;
+		const select = this.shadowRoot?.querySelector('select');
+		if (!select || select.value === this.value) return;
+		if (this.options.some(option => option.value === this.value)) select.value = this.value;
 	}
 
 	render() {

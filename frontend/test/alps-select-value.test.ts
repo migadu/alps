@@ -65,4 +65,10 @@ describe('alps-select, the entry it shows', () => {
 
     expect(shown(el)).toBe('B');
   });
+
+  it('is the select\'s own choice, its first, for a value that none of them carries', async () => {
+    const el = await mount<El>('alps-select', { options: entries('a', 'b'), value: 'gone' });
+
+    expect(shown(el)).toBe('A');
+  });
 });
