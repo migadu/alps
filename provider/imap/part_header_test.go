@@ -9,6 +9,7 @@ import (
 
 	"github.com/emersion/go-message/textproto"
 	"github.com/migadu/alps/provider/providertest"
+	"github.com/migadu/go-imap"
 	"github.com/migadu/go-imap/imapserver"
 )
 
@@ -63,6 +64,25 @@ func TestAPartWithoutAMIMEHeaderIsDescribedByTheStructure(t *testing.T) {
 				t.Errorf("the part decodes to %q, %v", decoded, err)
 			}
 		})
+	}
+}
+
+// What a part's own MIME header says stands, and a field it leaves out is
+// added beside it.
+func TestAPartsOwnMIMEHeaderIsKept(t *testing.T) {
+	structure := &imap.BodyStructureSinglePart{
+		Type: "TEXT", Subtype: "HTML", Params: map[string]string{"charset": "utf-8"}, Encoding: "QUOTED-PRINTABLE",
+	}
+	const whole = "Content-Type: text/plain; charset=iso-8859-1\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+	if got := string(partHeader([]byte(whole), structure, []int{1})); got != whole {
+		t.Errorf("a whole header became %q", got)
+	}
+	got := partHeader([]byte("Content-Type: text/plain\r\n\r\n"), structure, []int{1})
+	if contentType := headerField(t, got, "Content-Type"); contentType != "text/plain" {
+		t.Errorf("Content-Type became %q", contentType)
+	}
+	if encoding := headerField(t, got, "Content-Transfer-Encoding"); !strings.EqualFold(encoding, "quoted-printable") {
+		t.Errorf("Content-Transfer-Encoding is %q", encoding)
 	}
 }
 

@@ -86,6 +86,8 @@ ALPS needs an IMAP4rev1 (RFC 3501) or IMAP4rev2 (RFC 9051) server. It uses each 
 | `NOTIFY` (RFC 5465) | Only with `push_subscribed_folders = true` as well: news of the subscribed folders | Only the Inbox is pushed |
 | `CONDSTORE` (RFC 7162), through `ENABLE` (RFC 5161) where listed | Only with `condstore = true`: a page whose messages are all still there has only its changed flags read again | A page is read again in full when the folder's counts change. A flag change that leaves the counts as they were, such as a star set in another client, shows once the cached page expires. |
 
+A part's type, transfer encoding and file name come from its MIME header (`BODY[n.MIME]`). What that header leaves out is taken from the message's `BODYSTRUCTURE`, so a server that answers no MIME header for the one part of a message that is not a multipart needs nothing special.
+
 ### Off Unless Configured
 
 IDLE, NOTIFY and CONDSTORE are not used until the operator turns them on in `[server]`:

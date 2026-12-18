@@ -1969,6 +1969,7 @@ func (p *IMAPProvider) fetchPart(uid imap.UID, partPath []int, limit int64, bina
 	if headerBuf == nil || bodyBuf == nil {
 		return nil, nil, nil, nil, nil, fmt.Errorf("server didn't return header and body")
 	}
+	headerBuf = partHeader(headerBuf, msg.BodyStructure, partPath)
 	if binary {
 		if headerBuf, err = binaryHeader(headerBuf); err != nil {
 			return nil, nil, nil, nil, nil, err
@@ -1989,6 +1990,7 @@ func (p *IMAPProvider) fetchPart(uid imap.UID, partPath []int, limit int64, bina
 			if header == nil || body == nil {
 				continue
 			}
+			header = partHeader(header, msg.BodyStructure, also[i])
 			if binary {
 				if header, err = binaryHeader(header); err != nil {
 					continue
@@ -1999,6 +2001,53 @@ func (p *IMAPProvider) fetchPart(uid imap.UID, partPath []int, limit int64, bina
 	}
 
 	return msg, headerBuf, bodyBuf, alsoHeaders, alsoBodies, nil
+}
+
+// partHeader is a part's MIME header as the server answered it, with the
+// type, transfer encoding and disposition it leaves out taken from the
+// message's structure.
+//
+// A message that is not a multipart has one part, whose fields are in the
+// message's own header. Some servers answer BODY[1.MIME] of it with no fields
+// (RFC 3501 does not say what it holds), and the part was then read as plain
+// text under no transfer encoding: quoted-printable HTML was shown with its
+// `=09` and `=3D`. The structure, read in the same FETCH, has them.
+func partHeader(headerBuf []byte, structure imap.BodyStructure, partPath []int) []byte {
+	if structure == nil || len(partPath) == 0 {
+		return headerBuf
+	}
+	h, err := textproto.ReadHeader(bufio.NewReader(bytes.NewReader(headerBuf)))
+	if err != nil && len(bytes.TrimSpace(headerBuf)) > 0 {
+		return headerBuf
+	}
+	header := message.Header{Header: h}
+	if header.Has("Content-Type") && header.Has("Content-Transfer-Encoding") {
+		return headerBuf
+	}
+	var part *imap.BodyStructureSinglePart
+	structure.Walk(func(path []int, node imap.BodyStructure) bool {
+		if slices.Equal(path, partPath) {
+			part, _ = node.(*imap.BodyStructureSinglePart)
+		}
+		return part == nil
+	})
+	if part == nil {
+		return headerBuf
+	}
+	if !header.Has("Content-Type") && part.Type != "" && part.Subtype != "" {
+		header.SetContentType(part.MediaType(), part.Params)
+	}
+	if !header.Has("Content-Transfer-Encoding") && part.Encoding != "" {
+		header.Set("Content-Transfer-Encoding", part.Encoding)
+	}
+	if disposition := part.Disposition(); !header.Has("Content-Disposition") && disposition != nil && disposition.Value != "" {
+		header.SetContentDisposition(disposition.Value, disposition.Params)
+	}
+	var completed bytes.Buffer
+	if err := textproto.WriteHeader(&completed, header.Header); err != nil {
+		return headerBuf
+	}
+	return completed.Bytes()
 }
 
 // binaryHeader is a part's MIME header saying
@@ -2076,6 +2125,7 @@ func (p *IMAPProvider) getMessagePartWithData(mailbox string, uid imap.UID, part
 	if headerBuf == nil || bodyBuf == nil {
 		return nil, nil, nil, nil, fmt.Errorf("server didn't return header and body")
 	}
+	headerBuf = partHeader(headerBuf, msg.BodyStructure, partPath)
 
 	h, err := textproto.ReadHeader(bufio.NewReader(bytes.NewReader(headerBuf)))
 	if err != nil {
@@ -2125,6 +2175,11 @@ func (p *IMAPProvider) GetMessagePartsRaw(mailbox string, id provider.MessageID,
 		sections = append(sections, header, body)
 	}
 	options := imap.FetchOptions{UID: true, BodySection: sections}
+	// The structure is read only with part 1, which is the one part of a
+	// message that is not a multipart: see partHeader.
+	if slices.ContainsFunc(paths, func(path []int) bool { return slices.Equal(path, []int{1}) }) {
+		options.BodyStructure = &imap.FetchItemBodyStructure{Extended: true}
+	}
 
 	msgs, err := p.client.Fetch(imap.UIDSetNum(uid), &options).Collect()
 	if err != nil {
@@ -2153,6 +2208,7 @@ func (p *IMAPProvider) GetMessagePartsRaw(mailbox string, id provider.MessageID,
 		if headers[i] == nil || bodies[i] == nil {
 			return nil, nil, fmt.Errorf("server didn't return header and body of part %v", paths[i])
 		}
+		headers[i] = partHeader(headers[i], msg.BodyStructure, paths[i])
 	}
 	return headers, bodies, nil
 }
