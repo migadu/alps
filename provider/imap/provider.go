@@ -2021,7 +2021,7 @@ func partHeader(headerBuf []byte, structure imap.BodyStructure, partPath []int) 
 		return headerBuf
 	}
 	header := message.Header{Header: h}
-	if header.Has("Content-Type") && header.Has("Content-Transfer-Encoding") {
+	if header.Has("Content-Type") && header.Has("Content-Transfer-Encoding") && header.Has("Content-Disposition") {
 		return headerBuf
 	}
 	var part *imap.BodyStructureSinglePart
@@ -2034,14 +2034,21 @@ func partHeader(headerBuf []byte, structure imap.BodyStructure, partPath []int) 
 	if part == nil {
 		return headerBuf
 	}
+	changed := false
 	if !header.Has("Content-Type") && part.Type != "" && part.Subtype != "" {
 		header.SetContentType(part.MediaType(), part.Params)
+		changed = true
 	}
 	if !header.Has("Content-Transfer-Encoding") && part.Encoding != "" {
 		header.Set("Content-Transfer-Encoding", part.Encoding)
+		changed = true
 	}
 	if disposition := part.Disposition(); !header.Has("Content-Disposition") && disposition != nil && disposition.Value != "" {
 		header.SetContentDisposition(disposition.Value, disposition.Params)
+		changed = true
+	}
+	if !changed {
+		return headerBuf
 	}
 	var completed bytes.Buffer
 	if err := textproto.WriteHeader(&completed, header.Header); err != nil {
