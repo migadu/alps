@@ -32,6 +32,9 @@ export class AlpsPagination extends LitElement {
    * about the query.
    */
   @property({ type: Boolean }) isSearch = false;
+  /** In a toolbar short of room the range is cut off, never the arrows. Off, it
+   * is as wide as its text, which the narrowest list width is measured from. */
+  @property({ type: Boolean, reflect: true }) shrinks = false;
 
   @consume({ context: i18nContext })
   i18nStore!: I18nStore;
@@ -65,7 +68,14 @@ export class AlpsPagination extends LitElement {
       flex-shrink: 0;
     }
 
+    /* Both arrows, and the gaps beside them. */
+    :host([shrinks]) {
+      flex-shrink: 1;
+      min-width: calc(2 * (var(--btn-icon-size, 18px) + 2 * var(--btn-icon-padding, 6px)) + 14px);
+    }
+
     .pagination-container {
+      min-width: 0;
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -82,6 +92,9 @@ export class AlpsPagination extends LitElement {
     }
 
     .pagination-text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
