@@ -176,6 +176,20 @@ export function specialMailboxName(role: MailboxRole, mailboxes: any[] = []): st
 }
 
 /**
+ * The folder sent mail is kept in: the one the server marks as Sent, else the
+ * first that goes by one of the names mail clients give it.
+ */
+export function sentMailboxName(mailboxes: any[]): string {
+  const named = (Array.isArray(mailboxes) ? mailboxes : [])
+    .map(mb => ({ name: (mb.Name || mb.Mailbox) as string, attrs: (mb.Attrs || []) as unknown[] }))
+    .filter(mb => mb.name);
+  const marked = named.find(mb => mb.attrs.some(a =>
+    typeof a === 'string' && (a.toLowerCase() === '\\sent' || a.toLowerCase() === '\\\\sent')));
+  const sentNames = ['sent', 'sent messages', 'sent items', 'sent-mail'];
+  return (marked ?? named.find(mb => sentNames.includes(mb.name.toLowerCase())))?.name ?? FOLDER_SENT;
+}
+
+/**
  * The role of the folder called `name` when it is shown as that role's folder
  * (specialMailboxName), and null for any other, a second folder of a role
  * among them. Until the list has loaded, a well-known name stands for its

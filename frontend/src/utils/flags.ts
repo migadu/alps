@@ -86,6 +86,11 @@ export function getRemovableTags(flags: string[] | undefined): string[] {
   return flags.filter(f => !f.startsWith('\\') && !PROTECTED_KEYWORDS.has(f.toLowerCase()));
 }
 
+/** Every tag that can be taken off any of these messages, each named once. */
+export function removableTagsOf(messages: { Flags?: string[] }[]): string[] {
+  return [...new Set(messages.flatMap(msg => getRemovableTags(msg?.Flags)))];
+}
+
 export function getTagName(flag: string, i18nStore?: any): string {
   const normalized = flag.toLowerCase();
   switch (normalized) {

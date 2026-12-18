@@ -2,8 +2,8 @@ import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { FLAG_ANSWERED, FLAG_SEEN, FLAG_FLAGGED, FLAG_DRAFT, getMessageTags, getTagColor, getTagName, getRemovableTags } from '../utils/flags';
-import { ALL_MAILBOXES, FOLDER_INBOX, FOLDER_SENT, encodeMailboxPath, mailboxRoleByName } from '../utils/folders';
+import { FLAG_ANSWERED, FLAG_SEEN, FLAG_FLAGGED, FLAG_DRAFT, getMessageTags, getRemovableTags, removableTagsOf } from '../utils/flags';
+import { ALL_MAILBOXES, FOLDER_INBOX, encodeMailboxPath, mailboxRoleByName, sentMailboxName } from '../utils/folders';
 import { BACKGROUND_REQUEST, fetchWithTimeout } from '../utils/fetch-utils';
 import { consume } from '@lit/context';
 import { activeUsername, ownAddress, settingsContext, SettingsStore } from '../store/settings-store';
@@ -22,7 +22,7 @@ import './alps-button';
 import './alps-avatar';
 import './alps-sender-auth-badge';
 import './alps-tag';
-import './alps-color-dot';
+import { folderActions, messageActionsStyles, PREDEFINED_LABELS, renderMessageActions } from './message-actions';
 import './alps-banner';
 import { MessageCache, type CachedMessage } from '../utils/message-cache';
 import { sanitizeMessageHTML } from '../utils/html-sanitizer';
@@ -359,7 +359,6 @@ export class MessageReader extends LitElement {
   }
 
   private _handleTag(tag: string) {
-    this._closePopup();
     // The operand the toolbar is drawn for. render() shows the bulk toolbar, with
     // the checked rows' common tags, as soon as any row is checked, and the page
     // applies the action to those rows; deciding from the open message until MORE
@@ -371,27 +370,17 @@ export class MessageReader extends LitElement {
   }
 
   private _handleRemoveAllTags() {
-    this._closePopup();
     const isBulk = this.selectedCount > 0; // the same operand as _handleTag
 
     let tags: string[];
     if (isBulk) {
       // Union of removable keywords across all selected messages, a checked
       // thread's older messages included.
-      const set = new Set<string>();
-      for (const m of this.messages) {
-        for (const one of [m, ...(m.SubMessages || [])]) {
-          if (!this.selectedKeys.has(this.keyOf(one))) continue;
-          for (const t of getRemovableTags(one.Flags)) set.add(t);
-        }
-      }
-      tags = [...set];
+      tags = removableTagsOf(this.messages
+        .flatMap(m => [m, ...(m.SubMessages || [])])
+        .filter(m => this.selectedKeys.has(this.keyOf(m))));
     } else if (this.toolbarIsConversation) {
-      const set = new Set<string>();
-      for (const item of this.conversationItems) {
-        for (const t of getRemovableTags(item.message.Flags)) set.add(t);
-      }
-      tags = [...set];
+      tags = removableTagsOf(this.conversationItems.map(item => item.message));
     } else {
       tags = getRemovableTags(this.message?.Flags);
     }
@@ -702,23 +691,12 @@ export class MessageReader extends LitElement {
   static styles = [
     motionStyles,
     popupStyles,
+    messageActionsStyles,
     css`
     :host {
       display: flex;
       flex-direction: column;
       height: 100%;
-    }
-
-    .tags-popup .dropdown-item.active svg {
-      margin-inline-start: auto;
-      color: var(--text-secondary, #9ca3af);
-    }
-
-    /* A tag's colour, as its pill in the list wears it. */
-    .tag-dot {
-      --color-dot-size: 12px;
-      margin-inline-end: 12px;
-      opacity: 0.9;
     }
 
     .toolbar {
@@ -913,13 +891,6 @@ export class MessageReader extends LitElement {
       align-items: center;
       justify-content: center;
       margin-bottom: 8px;
-    }
-
-    .toolbar-separator {
-      width: 1px;
-      height: 20px;
-      background: var(--border-color);
-      margin: 0 8px;
     }
 
     .mobile-spacer {
@@ -1563,7 +1534,7 @@ export class MessageReader extends LitElement {
 
     this._isThread = enableThreading && threadMessages.length > 1;
 
-    const sentMailbox = this.getSentMailboxName();
+    const sentMailbox = sentMailboxName(this.mailboxes);
     const oldItems = this.threadItems || [];
 
     this.threadItems = threadMessages.map(m => {
@@ -2064,31 +2035,6 @@ export class MessageReader extends LitElement {
         this.updateThreadItemReference(item);
       }
     }
-  }
-
-  private getSentMailboxName(): string {
-    if (this.mailboxes && Array.isArray(this.mailboxes)) {
-      for (const mb of this.mailboxes) {
-        const name = mb.Name || mb.Mailbox;
-        if (!name) continue;
-        const attrs = mb.Attrs || [];
-        const hasSentAttr = attrs.some((a: any) => 
-          typeof a === 'string' && (a.toLowerCase() === '\\sent' || a.toLowerCase() === '\\\\sent')
-        );
-        if (hasSentAttr) {
-          return name;
-        }
-      }
-      const sentNames = ['sent', 'sent messages', 'sent items', 'sent-mail'];
-      for (const mb of this.mailboxes) {
-        const name = mb.Name || mb.Mailbox;
-        if (!name) continue;
-        if (sentNames.includes(name.toLowerCase())) {
-          return name;
-        }
-      }
-    }
-    return FOLDER_SENT;
   }
 
   private async toggleItemExpansion(item: ThreadMessageItem) {
@@ -2685,7 +2631,7 @@ export class MessageReader extends LitElement {
   private canToggleReadFor(item: ThreadMessageItem): boolean {
     if (!item.message || item.isSent || isUnsent(item.message)) return false;
     if (mailboxRoleByName(this.mailbox || '', this.mailboxes) === 'trash') return false;
-    return (this.mailbox || '').toLowerCase() !== this.getSentMailboxName().toLowerCase();
+    return (this.mailbox || '').toLowerCase() !== sentMailboxName(this.mailboxes).toLowerCase();
   }
 
   /** The newest message that can be answered: a draft is not something to
@@ -2789,10 +2735,9 @@ export class MessageReader extends LitElement {
     // Keywords present on a single open message that aren't one of the predefined
     // labels (already toggled above) — e.g. stray $NotJunk/NotJunk left by other
     // clients. Listed in the tags popup so they can be removed individually.
-    const PREDEFINED_LABELS = new Set(['$label1', '$label2', '$label3', '$label4', '$label5']);
     const otherTags = (isBulk || !this.message)
       ? []
-      : getRemovableTags(msg.Flags).filter(t => !PREDEFINED_LABELS.has(t.toLowerCase()));
+      : getRemovableTags(msg.Flags).filter(t => !PREDEFINED_LABELS.includes(t.toLowerCase()));
     const sender = msg.Envelope?.From?.[0] || {};
     const senderAddress = sender.Mailbox && sender.Host ? `${sender.Mailbox}@${sender.Host}` : '';
     const senderName = sender.Name || senderAddress || (this.i18nStore?.t('messageList.unknownSender'));
@@ -2802,16 +2747,8 @@ export class MessageReader extends LitElement {
 
     const bimiUrl = bimiAvatarUrlFor(msg, sender);
 
-    // Classify the current mailbox by IMAP special-use attribute (with a name
-    // fallback) so Gmail's "[Gmail]/Trash", "[Gmail]/Spam", etc. show the correct
-    // toolbar actions. See issue #4. (isSent keeps its own richer name matching.)
-    const mbxLower = (this.mailbox || '').toLowerCase();
-    const currentRole = mailboxRoleByName(this.mailbox || '', this.mailboxes);
-    const isArchive = currentRole === 'archive';
-    const isJunk = currentRole === 'junk';
-    const isTrash = currentRole === 'trash';
-    const isDrafts = currentRole === 'drafts';
-    const isSent = mbxLower === this.getSentMailboxName().toLowerCase();
+    const offers = folderActions(this.mailbox, this.mailboxes);
+    const { isDrafts } = offers;
 
     // Above a conversation the toolbar keeps only what acts on all of it; what
     // acts on one message is on that message's card. See `toolbarIsConversation`.
@@ -2832,63 +2769,21 @@ export class MessageReader extends LitElement {
         
         <div class="toolbar-spacer mobile-spacer"></div>
         
-        ${!isArchive && !isTrash && !isDrafts ? html`
-        <alps-icon-btn title=${this.i18nStore?.t('messageReader.archive')} @click=${() => this._handleAction('archive')} icon="archiveBox"></alps-icon-btn>
-        ` : ''}
-        ${!isJunk && !isTrash && !isDrafts && !isSent ? html`
-        <alps-icon-btn class="desktop-only" title=${this.i18nStore?.t('messageReader.reportSpam')} @click=${() => this._handleAction('reportSpam')} icon="warningDiamond"></alps-icon-btn>
-        ` : ''}
-        ${isJunk ? html`
-        <alps-icon-btn class="desktop-only" title=${this.i18nStore?.t('messageReader.notSpam')} @click=${() => this._handleAction('notSpam')} icon="notSpam"></alps-icon-btn>
-        ` : ''}
-        <alps-icon-btn title=${deleteTitle} @click=${() => this._handleAction('delete')} icon="trash"></alps-icon-btn>
-        <alps-folder-selector-popup
-          class="desktop-only"
-          .mailboxes=${this.mailboxes}
-          .currentMailbox=${this.mailbox}
-          @folder-selected=${(e: CustomEvent) => this._handleAction(e.detail.isMove ? 'moveTo' : 'copyTo', e.detail.folderName)}
-        >
-          <alps-icon-btn slot="trigger" title=${this.i18nStore?.t('messageReader.moveTo')} icon="folderOpen"></alps-icon-btn>
-        </alps-folder-selector-popup>
-        
-        <div class="toolbar-separator"></div>
-        
-        ${!isTrash && !isSent ? html`
-        <alps-icon-btn title=${offersMarkRead ? (this.i18nStore?.t('messageReader.markRead')) : (this.i18nStore?.t('messageReader.markUnread'))} @click=${() => this._handleAction('markUnread')} icon=${offersMarkRead ? 'envelopeOpen' : 'envelopeUnread'}></alps-icon-btn>
-        ` : ''}
-        ${!isConversation ? html`
-        <!-- A star is a flag on ONE message, so over a conversation it is each
-             card's own star and not a button up here. -->
-        <alps-icon-btn class="desktop-only" ?active=${(isBulk && this.allSelectedStarred) || (!isBulk && this.message?.Flags?.includes(FLAG_FLAGGED))} title=${this.i18nStore?.t('messageReader.star')} @click=${() => this._handleAction('star')} icon=${(isBulk && this.allSelectedStarred) || (!isBulk && this.message?.Flags?.includes(FLAG_FLAGGED)) ? 'starFourFill' : 'starFour'}></alps-icon-btn>
-        ` : ''}
-        
-        <alps-popup align="start" class="tags-popup">
-          <alps-icon-btn slot="trigger" class="desktop-only" title=${this.i18nStore?.t('messageReader.tags')} icon="tag"></alps-icon-btn>
-          ${['$label1', '$label2', '$label3', '$label4', '$label5'].map(tag => {
-      const isActive = this.hasTag(tag);
-
-      return html`
-              <button class="dropdown-item ${isActive ? 'active' : ''}" @click=${() => this._handleTag(tag)}>
-                <alps-color-dot class="tag-dot" color=${getTagColor(tag)}></alps-color-dot>
-                <span class="item-text">${getTagName(tag, this.i18nStore)}</span>
-              </button>
-            `;
-    })}
-          ${otherTags.length ? html`
-            <div class="dropdown-divider"></div>
-            ${otherTags.map(tag => html`
-              <button class="dropdown-item active" title=${this.i18nStore?.t('messageReader.removeTag')} @click=${() => this._handleTag(tag)}>
-                <alps-color-dot class="tag-dot" color=${getTagColor(tag)}></alps-color-dot>
-                <span class="item-text">${getTagName(tag, this.i18nStore)}</span>
-                ${renderIcon('x')}
-              </button>
-            `)}
-          ` : ''}
-          <div class="dropdown-divider"></div>
-          <button class="dropdown-item text-danger" @click=${() => this._handleRemoveAllTags()}>
-            <span class="item-text">${this.i18nStore?.t('messageReader.removeAllTags')}</span>
-          </button>
-        </alps-popup>
+        ${renderMessageActions({
+          i18nStore: this.i18nStore,
+          mailbox: this.mailbox,
+          mailboxes: this.mailboxes,
+          deleteTitle,
+          marksRead: offersMarkRead,
+          // A star is a flag on ONE message, so over a conversation it is each
+          // card's own star and not a button up here.
+          starred: isConversation ? undefined : isBulk ? this.allSelectedStarred : !!this.message?.Flags?.includes(FLAG_FLAGGED),
+          hasTag: tag => this.hasTag(tag),
+          otherTags,
+          onAction: (action, folder) => this._handleAction(action, folder),
+          onTag: tag => this._handleTag(tag),
+          onRemoveAllTags: () => this._handleRemoveAllTags(),
+        })}
 
         <div class="toolbar-spacer desktop-spacer"></div>
         <div class="toolbar-separator mobile-only"></div>
@@ -2915,17 +2810,17 @@ export class MessageReader extends LitElement {
             </button>
             <div class="dropdown-divider"></div>
             ` : ''}
-            ${!isArchive && !isTrash && !isDrafts ? html`
+            ${offers.archive ? html`
             <button class="dropdown-item" @click=${() => this._handleAction('archive')}>
               ${renderIcon('archiveBox')} <span class="item-text">${this.i18nStore?.t('messageReader.archive')}</span>
             </button>
             ` : ''}
-            ${!isJunk && !isTrash && !isDrafts && !isSent ? html`
+            ${offers.reportSpam ? html`
             <button class="dropdown-item" @click=${() => this._handleAction('reportSpam')}>
               ${renderIcon('warningDiamond')} <span class="item-text">${this.i18nStore?.t('messageReader.reportSpam')}</span>
             </button>
             ` : ''}
-            ${isJunk ? html`
+            ${offers.notSpam ? html`
             <button class="dropdown-item" @click=${() => this._handleAction('notSpam')}>
               ${renderIcon('notSpam')} <span class="item-text">${this.i18nStore?.t('messageReader.notSpam')}</span>
             </button>
@@ -2943,9 +2838,9 @@ export class MessageReader extends LitElement {
                 ${renderIcon('folderOpen')} <span class="item-text">${this.i18nStore?.t('messageReader.moveTo')}</span>
               </button>
             </alps-folder-selector-popup>
-            ${(!isTrash && !isSent) || !isConversation ? html`
+            ${offers.readToggle || !isConversation ? html`
             <div class="dropdown-divider"></div>
-            ${!isTrash && !isSent ? html`
+            ${offers.readToggle ? html`
             <button class="dropdown-item" @click=${() => this._handleAction('markUnread')}>
               ${offersMarkRead ? renderIcon('envelopeOpen') : renderIcon('envelopeUnread')} <span class="item-text">${offersMarkRead ? (this.i18nStore?.t('messageReader.markRead')) : (this.i18nStore?.t('messageReader.markUnread'))}</span>
             </button>
