@@ -1,7 +1,8 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browserCalendarZone, loadCalendarZone, type CalendarZone } from '../src/utils/calendar-zone';
 import { movedEventTimes, stopEventDrag, type RescheduleEvent } from '../../plugins/caldav/frontend/calendar-drag';
-import type { EventData } from '../../plugins/caldav/frontend/calendar-service';
+import { taskChips, type EventData } from '../../plugins/caldav/frontend/calendar-service';
+import type { TaskData } from '../../plugins/caldav/frontend/tasks-service';
 import { I18nStore } from '../src/store/i18n-store';
 import { cleanup, mount, record, shadowAll } from './helpers/dom';
 import '../../plugins/caldav/frontend/calendar-month-view';
@@ -180,4 +181,59 @@ it('lifts the chip in hand as a tilted copy, and fades the one left behind until
     } finally {
         vi.useRealTimers();
     }
+});
+
+describe('a task on the calendar', () => {
+    const rent: TaskData = {
+        uid: 'rent', title: 'Pay rent', due: '2026-06-08T00:00:00Z', allDay: true, status: 'needs-action',
+        path: '/cal/personal/rent.ics', calendarPath: '/cal/personal/', etag: 'v1',
+    };
+    const chipsOf = async (tasks: TaskData[]) => {
+        const i18nStore = new I18nStore();
+        const month = await mount('calendar-month-view', { date: new Date(2026, 5, 1), events: taskChips(tasks), i18nStore });
+        const grid = await mount('calendar-time-grid', {
+            days: [new Date(2026, 5, 8), new Date(2026, 5, 9)], events: taskChips(tasks), i18nStore, displayZone: browserCalendarZone,
+        });
+        return { month, grid };
+    };
+    const draggable = (view: HTMLElement) => shadowAll(view, '.event-chip.task').map(chip => chip.getAttribute('draggable'));
+
+    it('is dragged to another day in Month, and in the all-day row of Day and Week', async () => {
+        const { month, grid } = await chipsOf([rent]);
+        for (const [view, target] of [
+            [month, shadowAll(month, '.month-cell:not(.other-month)')[8]],
+            [grid, shadowAll(grid, '.all-day-cell')[1]],
+        ] as const) {
+            expect(draggable(view)).toEqual(['true']);
+            const proposed = record<CustomEvent<RescheduleEvent>>(view, 'reschedule-event');
+            const data = new FakeDataTransfer();
+            shadowAll(view, '.event-chip.task')[0].dispatchEvent(dragEvent('dragstart', data));
+            target.dispatchEvent(dragEvent('dragover', data));
+            target.dispatchEvent(dragEvent('drop', data));
+            expect(proposed.map(({ detail }) => [detail.event.task?.uid, detail.move.date])).toEqual([['rent', new Date(2026, 5, 9)]]);
+        }
+    });
+
+    it('is not dropped among the hours: its chip has none', async () => {
+        const { grid } = await chipsOf([rent]);
+        const proposed = record(grid, 'reschedule-event');
+        const data = new FakeDataTransfer();
+        shadowAll(grid, '.event-chip.task')[0].dispatchEvent(dragEvent('dragstart', data));
+        const column = shadowAll(grid, '.time-column')[1];
+        column.dispatchEvent(dragEvent('dragover', data, 48));
+        column.dispatchEvent(dragEvent('drop', data, 48));
+        stopEventDrag();
+        expect(proposed).toEqual([]);
+    });
+
+    it('stays put when the user cannot change it, or someone else assigned it', async () => {
+        const boss = { email: 'boss@example.test' };
+        const { month, grid } = await chipsOf([
+            { ...rent, readOnly: true },
+            { ...rent, role: 'attendee', organizer: boss },
+            { ...rent, etag: undefined },
+        ]);
+        expect(draggable(month)).toEqual(['false', 'false', 'false']);
+        expect(draggable(grid)).toEqual(['false', 'false', 'false']);
+    });
 });

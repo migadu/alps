@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedEvent, test, USER } from './fixtures';
+import { allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedCalendarObject, seedEvent, test, USER } from './fixtures';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -77,6 +77,36 @@ test('a dragged all-day repeat still asks which occurrence to move', async ({ pa
     expect(saved).toContain('DTEND;VALUE=DATE:20260613');
     await expect(page.locator('calendar-page event-panel')).toContainText(summary);
     await expect(page.locator('calendar-event-editor')).toHaveCount(0);
+  } finally {
+    await removeCalendarObject(uid);
+  }
+});
+
+test('dragging a task through Month and Week moves its due date and keeps its time', async ({ page }) => {
+  const uid = `e2e-drag-task-${Date.now()}`;
+  const summary = `Drag task ${uid}`;
+  await seedCalendarObject(uid, [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//alps//e2e//EN', 'BEGIN:VTODO', `UID:${uid}`, 'DTSTAMP:20260101T000000Z',
+    'DUE:20260602T143000Z', `SUMMARY:${summary}`, 'CATEGORIES:Errands', 'PRIORITY:1', 'END:VTODO', 'END:VCALENDAR', '',
+  ].join('\r\n'));
+  await login(page);
+  const panel = page.locator('calendar-page task-panel');
+  try {
+    await page.goto('/#/calendar/month/2026-06');
+    const inMonth = page.locator('calendar-month-view .event-chip.task').filter({ hasText: summary });
+    await expect(inMonth).toHaveAttribute('draggable', 'true');
+    await inMonth.dragTo(monthCell(page, '2026-06-04'));
+    await expect.poll(() => readCalendarObject(uid)).toContain('DUE:20260604T143000Z');
+    await expect(monthCell(page, '2026-06-04').locator('.event-chip.task').filter({ hasText: summary })).toBeVisible();
+    await expect(panel).toContainText(summary);
+
+    await page.goto('/#/calendar/week/2026-06-04');
+    const grid = page.locator('calendar-time-grid');
+    await grid.locator('.event-chip.task').filter({ hasText: summary }).dragTo(grid.locator('.all-day-cell').first());
+    await expect.poll(() => readCalendarObject(uid)).toContain('DUE:20260601T143000Z');
+    const stored = await readCalendarObject(uid);
+    expect(stored).toContain('CATEGORIES:Errands');
+    expect(stored).toContain('PRIORITY:1');
   } finally {
     await removeCalendarObject(uid);
   }
