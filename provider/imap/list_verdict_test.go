@@ -35,7 +35,9 @@ type memServer struct {
 	// preview, as a server does for a message whose body it would have to
 	// fetch; PREVIEW without LAZY is still answered.
 	previewsNotToHand bool
-	traffic           lockedBuffer
+	// wrap, when set, is given each session, to answer in its place.
+	wrap    func(imapserver.Session) imapserver.Session
+	traffic lockedBuffer
 	// addr is where the account is served, for a test that logs in to it a
 	// second time, as another mail program would.
 	addr string
@@ -151,7 +153,11 @@ func memIMAP(t *testing.T, s *memServer, messages ...string) *IMAPProvider {
 	}
 	srv := imapserver.New(&imapserver.Options{
 		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return &threadedSession{Session: mem.NewSession(), threads: s.threads, threadErr: s.threadErr, sortErr: s.sortErr, searchErr: s.searchErr, refuseSubscribe: s.refuseSubscribe, previewsNotToHand: s.previewsNotToHand}, nil, nil
+			inner := mem.NewSession()
+			if s.wrap != nil {
+				inner = s.wrap(inner)
+			}
+			return &threadedSession{Session: inner, threads: s.threads, threadErr: s.threadErr, sortErr: s.sortErr, searchErr: s.searchErr, refuseSubscribe: s.refuseSubscribe, previewsNotToHand: s.previewsNotToHand}, nil, nil
 		},
 		Caps:         caps,
 		InsecureAuth: true,
