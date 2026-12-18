@@ -19,11 +19,15 @@ const scan = "From: Scanner <scanner@example.test>\r\nSubject: Scan\r\nMIME-Vers
 	"Content-Transfer-Encoding: base64\r\n\r\nJVBERg==\r\n"
 
 // Every read of a part gives its type, file name and transfer encoding with
-// it, from the message's structure where the server has no MIME header for the
-// part. Without them the attachment was served, and carried into a forward,
+// it, from the message's structure where the server omits some or all MIME fields
+// for the part. Without them the attachment was served, and carried into a forward,
 // as base64 text.
 func TestAPartWithoutAMIMEHeaderIsDescribedByTheStructure(t *testing.T) {
-	for name, answered := range map[string]string{"a blank line": "\r\n", "nothing": ""} {
+	for name, answered := range map[string]string{
+		"a blank line":             "\r\n",
+		"nothing":                  "",
+		"only disposition missing": "Content-Type: application/pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n",
+	} {
 		t.Run(name, func(t *testing.T) {
 			p := memIMAP(t, &memServer{wrap: func(session imapserver.Session) imapserver.Session {
 				return providertest.MIMEHeaderSession{Session: session, Message: scan, Header: answered}
