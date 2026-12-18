@@ -115,6 +115,11 @@ function shownFolders(page: El): string[] {
   return selects(page, 'managesieve.visual.folder').map(picker => picker.options[picker.selectedIndex]?.text ?? '');
 }
 
+/** What the first folder picker offers to choose from. */
+function offeredFolders(page: El): string[] {
+  return [...selects(page, 'managesieve.visual.folder')[0].options].map(entry => entry.text);
+}
+
 /** Saves the rules, and answers with the actions of the script sent. */
 async function saveAndReadActions(page: El): Promise<string[]> {
   button(shadow<El>(editor(page), 'alps-button[variant="primary"]')).click();
@@ -147,6 +152,17 @@ describe('the folder a filter rule files into', () => {
     const page = await openFilters();
 
     expect(shownFolders(page)).toEqual(['']);
+  });
+
+  it('is the one then picked for such a rule, which is offered no folder but the real ones after', async () => {
+    stored = savedRules([{ type: 'fileinto', value: '' }, { type: 'redirect', value: 'elsewhere@example.test' }]);
+    const page = await openFilters();
+
+    await pick(page, 'managesieve.visual.folder', 'INBOX');
+
+    expect(shownFolders(page)).toEqual(['INBOX']);
+    expect(offeredFolders(page)).toEqual(['INBOX', 'Archive']);
+    expect(await saveAndReadActions(page)).toEqual(['fileinto :create "INBOX";', 'redirect "elsewhere@example.test";']);
   });
 
   // The rules below one that is deleted are drawn in the fields of those

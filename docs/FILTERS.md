@@ -112,6 +112,8 @@ A rule with more than one condition matches when **all** of them match (`allof`)
 | Discard (Delete) | `discard` |
 | Stop evaluating rules | `stop` |
 
+A **Move to folder** action starts on the first folder of the account's folder list, both when it is added and when an action of another kind is changed into it. Its picker offers the folders of that list and always shows the folder the rule files into: a folder that is not on the list, one deleted or renamed after the rule was saved, is offered after the others for as long as the rule holds it. A rule that holds no folder at all, which earlier versions could save, shows an empty picker until a folder is picked.
+
 The compiled script starts with the `require` its rules need: `fileinto` and `mailbox` for a move to a folder (`:create` comes from `mailbox`), and `body` for a body condition. The rules themselves follow a comment holding the editor's state, the rules as base64-encoded JSON:
 
 ```sieve
