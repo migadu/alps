@@ -1,6 +1,7 @@
 import { css } from 'lit';
 import type { CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { isAllDayEvent, localDateKey, type EventData } from './calendar-service';
+import { dueOf, type TaskData } from './tasks-service';
 
 type DropKind = 'day' | 'all-day' | 'timed';
 
@@ -58,9 +59,11 @@ export const calendarDragStyles = css`
     }
 `;
 
+/** Whether a chip can be moved: an event's, or that of the task it stands for. */
 export function canDragEvent(event: EventData): boolean {
-    return !!event.path && !!event.etag && !event.etag.startsWith('W/') && !event.readOnly && !event.task &&
-        event.role !== 'attendee' && (!event.organizer || event.role === 'organizer');
+    const { path, etag, readOnly, role, organizer } = event.task ?? event;
+    return !!path && !!etag && !etag.startsWith('W/') && !readOnly &&
+        role !== 'attendee' && (!organizer || role === 'organizer');
 }
 
 /**
@@ -224,4 +227,19 @@ export function movedEventTimes(edited: EventData, selected: EventData, move: Ca
     }
     if (+next === +start) return undefined;
     return { start: next.toISOString(), end: new Date(+next + (+end - +start)).toISOString() };
+}
+
+/**
+ * When a task is due once its chip is dropped on `move.date`, as the server
+ * takes it, or undefined when it was put down on the day it is due already.
+ * The chip stands for the due date alone, so a task due at a time keeps that
+ * time, on this device's clock as everywhere a task is shown (see dueOf).
+ */
+export function movedTaskDue(task: TaskData, move: CalendarMove): string | undefined {
+    const due = dueOf(task);
+    if (!due || localDateKey(due) === localDateKey(move.date)) return undefined;
+    if (task.allDay) return `${localDateKey(move.date)}T00:00:00Z`;
+    const moved = new Date(due);
+    moved.setFullYear(move.date.getFullYear(), move.date.getMonth(), move.date.getDate());
+    return moved.toISOString();
 }

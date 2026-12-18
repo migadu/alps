@@ -352,6 +352,7 @@ export default {
         someListsFailed: 'Neke liste nije bilo moguće učitati, pa nisu prikazani svi zadaci.',
         saveFailed: 'Zadatak nije mogao biti sačuvan.',
         saveConflict: 'Zadatak je izmenjen na drugom uređaju, pa vaša izmena nije sačuvana. Zatvorite uređivač i ponovo otvorite zadatak da biste videli najnoviju verziju.',
+        moveChangedElsewhere: 'Zadatak je izmenjen na drugom uređaju, pa nije premešten.',
         deletedElsewhere: 'Zadatak je obrisan na drugom uređaju.',
         completeFailed: 'Zadatak nije mogao biti ažuriran.',
         deleteFailed: 'Zadatak nije mogao biti obrisan.',

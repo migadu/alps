@@ -346,6 +346,7 @@ export default {
         someListsFailed: 'Nogle lister kunne ikke indlæses, så ikke alle opgaver vises.',
         saveFailed: 'Opgaven kunne ikke gemmes.',
         saveConflict: 'Opgaven er blevet ændret på en anden enhed, så din ændring blev ikke gemt. Luk editoren, og åbn opgaven igen for at se den nyeste version.',
+        moveChangedElsewhere: 'Opgaven er blevet ændret på en anden enhed, så den blev ikke flyttet.',
         deletedElsewhere: 'Opgaven er blevet slettet på en anden enhed.',
         completeFailed: 'Opgaven kunne ikke opdateres.',
         deleteFailed: 'Opgaven kunne ikke slettes.',

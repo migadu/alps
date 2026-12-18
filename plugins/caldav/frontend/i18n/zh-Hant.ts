@@ -390,6 +390,7 @@ export default {
     someListsFailed: '部分清單無法載入，因此並未顯示所有工作。',
     saveFailed: '無法儲存工作。',
     saveConflict: '此工作已在其他裝置上變更，因此未儲存您的編輯。請關閉編輯器並重新開啟工作，以查看最新版本。',
+    moveChangedElsewhere: '此工作已在其他裝置上變更，因此未移動。',
     deletedElsewhere: '此工作已在其他裝置上刪除。',
     completeFailed: '無法更新工作。',
     deleteFailed: '無法刪除工作。',

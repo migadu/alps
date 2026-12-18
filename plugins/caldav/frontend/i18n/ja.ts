@@ -390,6 +390,7 @@ export default {
     someListsFailed: '一部のリストを読み込めなかったため、表示されていないタスクがあります。',
     saveFailed: 'タスクを保存できませんでした。',
     saveConflict: 'このタスクは別の端末で変更されたため、編集内容は保存されませんでした。最新の内容を確認するには、編集画面を閉じてタスクを開き直してください。',
+    moveChangedElsewhere: 'このタスクは別の端末で変更されたため、移動されませんでした。',
     deletedElsewhere: 'このタスクは別の端末で削除されました。',
     completeFailed: 'タスクを更新できませんでした。',
     deleteFailed: 'タスクを削除できませんでした。',

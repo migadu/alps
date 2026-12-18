@@ -390,6 +390,7 @@ export default {
     someListsFailed: 'Beberapa daftar tidak dapat dimuat, sehingga tidak semua tugas ditampilkan.',
     saveFailed: 'Tugas tidak dapat disimpan.',
     saveConflict: 'Tugas ini diubah di perangkat lain, sehingga perubahan Anda tidak disimpan. Tutup editor dan buka tugas ini lagi untuk melihat versi terbaru.',
+    moveChangedElsewhere: 'Tugas ini diubah di perangkat lain, jadi tidak dipindahkan.',
     deletedElsewhere: 'Tugas ini dihapus di perangkat lain.',
     completeFailed: 'Tugas tidak dapat diperbarui.',
     deleteFailed: 'Tugas tidak dapat dihapus.',

@@ -352,6 +352,7 @@ export default {
         someListsFailed: 'Algunas listas no se pudieron cargar, así que no se muestran todas las tareas.',
         saveFailed: 'No se pudo guardar la tarea.',
         saveConflict: 'La tarea se modificó en otro dispositivo, así que tu cambio no se guardó. Cierra el editor y vuelve a abrir la tarea para ver la última versión.',
+        moveChangedElsewhere: 'La tarea se modificó en otro dispositivo, así que no se ha movido.',
         deletedElsewhere: 'La tarea se eliminó en otro dispositivo.',
         completeFailed: 'No se pudo actualizar la tarea.',
         deleteFailed: 'No se pudo eliminar la tarea.',
