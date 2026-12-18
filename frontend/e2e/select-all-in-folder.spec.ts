@@ -188,3 +188,37 @@ test("a whole folder's rows leave before the server answers, and come back selec
     refuse();
   }
 });
+
+test("a whole folder is archived from the toolbar of a full-width list", async ({ page }) => {
+  test.setTimeout(75_000);
+  folder = `Bulk-${token()}`;
+  // For this browser alone: the account's layout is every other spec's too.
+  await page.route("**/settings", async route => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const data = await response.json();
+    const settings = data.Settings ?? {};
+    await route.fulfill({ response, json: { ...data, Settings: { ...settings, ui: { ...settings.ui, layoutMode: "full" } } } });
+  });
+  const subjects = await folderOfThree(page, folder);
+  await open(page, folder);
+  const actions = page.locator('alps-message-list [slot="bulk-actions"]');
+
+  await page.locator("alps-message-list input.select-all-checkbox").check();
+  await expect(actions).toContainText("2 messages selected");
+  await selectionBanner(page).getByRole("button", { name: /Select all 3/ }).click();
+  await expect(actions).toContainText("3 messages selected");
+
+  const archived = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && new URL(r.url()).pathname === `/mailboxes/${folder}/messages/move` && r.ok(),
+  );
+  await actions.getByRole("button", { name: "Archive", exact: true }).click();
+  expect(JSON.parse((await archived).request().postData() ?? "{}")).toMatchObject({ all: true, query: "", except: [] });
+
+  await expect(page.locator("alps-message-list .message-item")).toHaveCount(0);
+  await expect(actions).toHaveCount(0);
+  await fullPages(page);
+  const archive = await subjectsIn(page.request, "Archive");
+  for (const subject of subjects) expect(archive).toContain(subject);
+});

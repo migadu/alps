@@ -212,6 +212,12 @@ export class MessageList extends LitElement {
       overflow: hidden;
     }
 
+    /* The bulk actions are more buttons than the list's own tools, so they
+       stand closer together in a narrow list. */
+    .list-header.has-bulk-actions {
+      column-gap: clamp(4px, 2%, 12px);
+    }
+
     .select-all-checkbox {
       cursor: pointer;
     }
@@ -1175,6 +1181,12 @@ export class MessageList extends LitElement {
     return keys;
   }
 
+  /** Whether the toolbar carries the page's bulk actions: while anything is
+   * selected, where no reading pane beside the list does. */
+  private get showsBulkActions(): boolean {
+    return this.layoutMode === 'full' && !this.isMobile && (this.selectAllMatching || this.selectedMessages.size > 0);
+  }
+
   private get allOnPageSelected(): boolean {
     const keys = this.pageKeys;
     return keys.length > 0 && keys.every(key => this.selectedMessages.has(key));
@@ -2134,41 +2146,46 @@ export class MessageList extends LitElement {
   render() {
     return html`
       ${!this.isMobile ? html`
-        <alps-toolbar class="list-header" ?scrolled=${this.isScrolled}>
+        <alps-toolbar class="list-header ${this.showsBulkActions ? 'has-bulk-actions' : ''}" ?scrolled=${this.isScrolled}>
           <input type="checkbox" class="select-all-checkbox" title=${this.i18nStore?.t('messageList.selectAll')}
             .checked=${this.allOnPageSelected}
             @change=${this.handleSelectAll}>
-          <alps-icon-btn 
-            title=${this.i18nStore?.t('messageList.checkNew')}
-            @click=${() => this.checkForNew()}
-            @animationiteration=${this.handleSpinIteration}
-            ?spinning=${this.isSpinning}
-            icon="arrowsClockwise"
-          ></alps-icon-btn>
-          <div class="header-divider"></div>
-          <alps-icon-btn 
-            title=${this.sortOrder === 'asc' ? (this.i18nStore?.t('messageList.sortDesc')) : (this.i18nStore?.t('messageList.sortAsc'))}
-            @click=${() => this.dispatchEvent(new CustomEvent('toggle-sort'))} 
-            icon=${this.sortOrder === 'asc' ? 'sortAscending' : 'sortDescending'}
-          ></alps-icon-btn>
-          <alps-icon-btn 
-            @click=${() => this.dispatchEvent(new CustomEvent('toggle-filter-starred'))} 
-            title=${this.i18nStore?.t('messageList.filterStarred')}
-            icon=${this.filterQuery === 'is:starred' ? 'starFourFill' : 'starFour'}
-            ?active=${this.filterQuery === 'is:starred'}
-          ></alps-icon-btn>
-          <alps-icon-btn 
-            @click=${() => this.dispatchEvent(new CustomEvent('toggle-filter-unread'))} 
-            title=${this.i18nStore?.t('messageList.filterUnread')}
-            icon="envelopeUnread"
-            ?active=${this.filterQuery === 'is:unread'}
-          ></alps-icon-btn>
-          ${this.sidebarCollapsed ? html`
-            <div class="current-mailbox-label">
-              ${this.folderTitle}
-            </div>
-          ` : ''}
+          <!-- The page puts the bulk actions here while rows are checked and no
+               reading pane is beside the list to carry them. -->
+          <slot name="bulk-actions">
+            <alps-icon-btn 
+              title=${this.i18nStore?.t('messageList.checkNew')}
+              @click=${() => this.checkForNew()}
+              @animationiteration=${this.handleSpinIteration}
+              ?spinning=${this.isSpinning}
+              icon="arrowsClockwise"
+            ></alps-icon-btn>
+            <div class="header-divider"></div>
+            <alps-icon-btn 
+              title=${this.sortOrder === 'asc' ? (this.i18nStore?.t('messageList.sortDesc')) : (this.i18nStore?.t('messageList.sortAsc'))}
+              @click=${() => this.dispatchEvent(new CustomEvent('toggle-sort'))} 
+              icon=${this.sortOrder === 'asc' ? 'sortAscending' : 'sortDescending'}
+            ></alps-icon-btn>
+            <alps-icon-btn 
+              @click=${() => this.dispatchEvent(new CustomEvent('toggle-filter-starred'))} 
+              title=${this.i18nStore?.t('messageList.filterStarred')}
+              icon=${this.filterQuery === 'is:starred' ? 'starFourFill' : 'starFour'}
+              ?active=${this.filterQuery === 'is:starred'}
+            ></alps-icon-btn>
+            <alps-icon-btn 
+              @click=${() => this.dispatchEvent(new CustomEvent('toggle-filter-unread'))} 
+              title=${this.i18nStore?.t('messageList.filterUnread')}
+              icon="envelopeUnread"
+              ?active=${this.filterQuery === 'is:unread'}
+            ></alps-icon-btn>
+            ${this.sidebarCollapsed ? html`
+              <div class="current-mailbox-label">
+                ${this.folderTitle}
+              </div>
+            ` : ''}
+          </slot>
           <alps-pagination 
+            ?shrinks=${this.showsBulkActions}
             .currentPage=${this.listedPage} 
             .totalItems=${this.totalMessages} 
             .itemsPerPage=${this.messagesPerPage}

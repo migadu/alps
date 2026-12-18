@@ -4,6 +4,8 @@ import { fetchWithTimeout, HttpStatusError } from '../utils/fetch-utils';
 import '../components/folder-list';
 import '../components/message-list';
 import '../components/message-reader';
+import { folderActions, messageActionsStyles, renderMessageActions } from '../components/message-actions';
+import { popupStyles } from '../components/alps-popup';
 import type { MessageReader, ReaderActionDetail } from '../components/message-reader';
 import type { MessageList } from '../components/message-list';
 import '../components/ui-confirm.js';
@@ -16,7 +18,7 @@ import { mailPush } from '../services/mail-push';
 import { messageOperations, type FlagResult, type MatchingScope, type MoveResult } from '../services/message-operations';
 import { afterRemove, settingsContext, SettingsStore } from '../store/settings-store';
 import { i18nContext, I18nStore } from '../store/i18n-store';
-import { FLAG_SEEN, FLAG_FLAGGED, FLAG_DRAFT } from '../utils/flags';
+import { FLAG_SEEN, FLAG_FLAGGED, FLAG_DRAFT, removableTagsOf } from '../utils/flags';
 import { FOLDER_INBOX, FOLDER_ARCHIVE, FOLDER_JUNK, FOLDER_TRASH, encodeMailboxPath, mailboxRoleByName, findMailboxNameByRole, acceptsDroppedMessages } from '../utils/folders';
 import type { LayoutMode, DensityMode } from '../store/settings-store';
 import '../components/alps-initial-loader';
@@ -193,7 +195,7 @@ export class MailboxPage extends LitElement {
     document.removeEventListener('keydown', this.unlockAudio);
   };
 
-  static styles = [motionStyles, css`
+  static styles = [motionStyles, popupStyles, messageActionsStyles, css`
     :host {
       display: flex;
       flex-direction: column;
@@ -253,6 +255,26 @@ export class MailboxPage extends LitElement {
       gap: 8px;
       align-items: center;
       width: 100%;
+    }
+
+    /* Above a full-width list, in the place of the list's own tools: each
+       button is an item of the list's toolbar, as those are. */
+    .bulk-actions {
+      display: contents;
+    }
+
+    .bulk-actions .toolbar-separator {
+      flex-shrink: 0;
+    }
+
+    /* Gives up its room before the range beside the page arrows does. */
+    .bulk-actions-count {
+      font-weight: 600;
+      min-width: 0;
+      flex-shrink: 1000;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .header-divider {
@@ -2840,6 +2862,37 @@ export class MailboxPage extends LitElement {
     this.expandedFolders = newSet;
   }
 
+  /** A gesture of the list's own bulk actions, handled as the reader's are. */
+  private bulkAction(detail: ReaderActionDetail) {
+    void this._handleReaderAction(new CustomEvent('action', { detail }));
+  }
+
+  /**
+   * The bulk actions, above a list that fills the view. Elsewhere they are the
+   * reading pane's toolbar, which this layout hides until a message is open.
+   */
+  private renderBulkActions() {
+    const deleteKey = folderActions(this.currentMailbox, this.mailboxes).isDrafts ? 'messageReader.discardDraft' : 'messageReader.delete';
+    const common = this.commonSelectedTags;
+    return html`
+      <div slot="bulk-actions" class="bulk-actions">
+        ${renderMessageActions({
+          i18nStore: this.i18nStore,
+          mailbox: this.currentMailbox,
+          mailboxes: this.mailboxes,
+          deleteTitle: this.i18nStore?.t(deleteKey),
+          marksRead: this.allSelectedUnread,
+          starred: this.allSelectedStarred,
+          hasTag: tag => common.includes(tag),
+          onAction: (action, folder) => this.bulkAction({ action, folder }),
+          onTag: tag => this.bulkAction({ action: common.includes(tag) ? 'removeTag' : 'addTag', folder: tag }),
+          onRemoveAllTags: () => this.bulkAction({ action: 'removeTag', tags: removableTagsOf(this.selectedListed) }),
+        })}
+        <span class="bulk-actions-count">${this.i18nStore?.t('messageReader.messagesSelected', { count: this.selectionCount })}</span>
+      </div>
+    `;
+  }
+
   render() {
     const effectiveLayoutMode = this.isMobile ? 'full' : this.layoutMode;
     const isReadingFull = effectiveLayoutMode === 'full' && this.selectedMessage !== null;
@@ -3017,6 +3070,7 @@ export class MailboxPage extends LitElement {
               @clear-selection=${() => this.clearSelection()}
               @toggle-star-message=${this._handleListToggleStar}
             >
+              ${effectiveLayoutMode === 'full' && !this.isMobile && this.selectionCount > 0 ? this.renderBulkActions() : ''}
               <div slot="mobile-bulk-actions" class="mobile-bulk-actions-container">
                 <alps-icon-btn title=${this.i18nStore?.t('general.cancel') || 'Cancel'} @click=${() => this.clearSelection()} icon="arrowLeft"></alps-icon-btn>
                 <span class="mobile-bulk-actions-count">${this.selectionCount}</span>
