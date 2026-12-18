@@ -39,7 +39,7 @@ describe('detectBrowserLanguage', () => {
   it('matches a language by its primary subtag', () => {
     withLanguages(['de-DE', 'de', 'en-US']);
     expect(detectBrowserLanguage()).toBe('de');
-    for (const [tag, code] of [['fr-CA', 'fr'], ['es-MX', 'es'], ['it-CH', 'it'], ['pt-PT', 'pt'], ['da-DK', 'da'], ['ar-EG', 'ar']]) {
+    for (const [tag, code] of [['fr-CA', 'fr'], ['es-MX', 'es'], ['it-CH', 'it'], ['pt-PT', 'pt'], ['da-DK', 'da'], ['nl-BE', 'nl'], ['ar-EG', 'ar']]) {
       withLanguages([tag]);
       expect(detectBrowserLanguage(), tag).toBe(code);
     }

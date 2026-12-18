@@ -362,7 +362,7 @@ export class MyPluginSettings extends LitElement {
 
 ### Translations
 
-A plugin's translations live in `frontend/i18n/<code>.ts`, each with `export default { ... }`. There must be one file per language: `ar`, `da`, `de`, `en`, `es`, `fr`, `hi`, `id`, `it`, `ja`, `ko`, `pt`, `pt-BR`, `rs`, `ru`, `sr`, `tr`, `zh-Hans` and `zh-Hant`. `rs` is Serbian in Cyrillic and `sr` is Serbian in Latin script.
+A plugin's translations live in `frontend/i18n/<code>.ts`, each with `export default { ... }`. There must be one file per language: `ar`, `da`, `de`, `en`, `es`, `fr`, `hi`, `id`, `it`, `ja`, `ko`, `nl`, `pt`, `pt-BR`, `rs`, `ru`, `sr`, `tr`, `zh-Hans` and `zh-Hant`. `rs` is Serbian in Cyrillic and `sr` is Serbian in Latin script.
 
 ```typescript
 // plugins/myplugin/frontend/i18n/en.ts

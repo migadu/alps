@@ -62,6 +62,7 @@ describe('the language picker', () => {
       ['pt', 'pt-PT', 'Português (Portugal)'],
       ['pt-BR', 'pt-BR', 'Português (Brasil)'],
       ['da', 'da', 'Dansk'],
+      ['nl', 'nl', 'Nederlands'],
       ['ru', 'ru', 'Русский'],
       ['tr', 'tr', 'Türkçe'],
       ['id', 'id', 'Bahasa Indonesia'],

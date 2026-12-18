@@ -190,6 +190,7 @@ export const ar = {
       french: 'Français',
       portuguese: 'Português (Portugal)',
       danish: 'Dansk',
+      dutch: 'Nederlands',
       arabic: 'العربية',
       portugueseBrazil: 'Português (Brasil)',
       russian: 'Русский',

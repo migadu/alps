@@ -1,6 +1,6 @@
 # Localization and RTL in ALPS
 
-The ALPS web interface is translated in the browser. It ships dictionaries for 19 languages. Each user picks one in Settings > Localization, or leaves the setting on Auto and gets the language their browser prefers. Arabic is written right to left, and the layout mirrors for it. The server has no language setting of its own.
+The ALPS web interface is translated in the browser. It ships dictionaries for 20 languages. Each user picks one in Settings > Localization, or leaves the setting on Auto and gets the language their browser prefers. Arabic is written right to left, and the layout mirrors for it. The server has no language setting of its own.
 
 This page is for contributors who add or change translations, and for operators who want to know where a user's language comes from.
 
@@ -23,6 +23,7 @@ Each language has an ALPS code. The code names its dictionary file and is the va
 | `it` | Italian | Italiano | `it` |
 | `ja` | Japanese | 日本語 | `ja` |
 | `ko` | Korean | 한국어 | `ko` |
+| `nl` | Dutch | Nederlands | `nl` |
 | `pt` | Portuguese (Portugal) | Português (Portugal) | `pt-PT` |
 | `pt-BR` | Portuguese (Brazil) | Português (Brasil) | `pt-BR` |
 | `rs` | Serbian, Cyrillic script | Српски (ћирилица) | `sr-Cyrl` |
@@ -37,7 +38,7 @@ Three codes differ from their tags:
 - **Serbian.** `rs` is Serbian in Cyrillic, tagged `sr-Cyrl`, and `sr` is Serbian in Latin, tagged `sr-Latn`. This is the opposite of what the tags suggest: a bare BCP-47 `sr` stands for Cyrillic, yet `sr.ts` is the Latin dictionary and `rs.ts` the Cyrillic one, and `rs` is not a language tag at all. The picker offers `rs` as "Српски (ћирилица)" and `sr` as "Srpski (latinica)".
 - **Portuguese.** `pt` is the Portuguese of Portugal, tagged `pt-PT`, beside `pt-BR`. `Intl` reads a bare `pt` as Brazilian, so the tag keeps the plural rules and date forms European.
 
-Every other code is its own tag. All 19 languages are written left to right except `ar`.
+Every other code is its own tag. All 20 languages are written left to right except `ar`.
 
 ---
 
@@ -53,7 +54,7 @@ A key is a dot path into nested objects, such as `general.cancel` or `settings.l
 
 ### Plugin Dictionaries
 
-A plugin with a frontend ships its own dictionaries in `plugins/<name>/frontend/i18n/<code>.ts`, each as a default export. Five plugins do: `caldav`, `carddav`, `gpg`, `managesieve` and `password`. Each has all 19 codes. See [PLUGINS.md](PLUGINS.md#translations) for the plugin layout.
+A plugin with a frontend ships its own dictionaries in `plugins/<name>/frontend/i18n/<code>.ts`, each as a default export. Five plugins do: `caldav`, `carddav`, `gpg`, `managesieve` and `password`. Each has all 20 codes. See [PLUGINS.md](PLUGINS.md#translations) for the plugin layout.
 
 When a language is shown, ALPS loads the core dictionary and every plugin's dictionary for that code. It deep-merges the plugin dictionaries over the core one, so a plugin key wins where both define it. Every plugin's `en.ts` is merged into core English in the same way when the application loads.
 
@@ -144,7 +145,7 @@ Settings > Localization has three more settings beside Language:
 
 A new file in `frontend/src/i18n/` is a language `auto` can choose as soon as it exists: `SUPPORTED_LANGUAGES` is built from the files present. To be offered in Settings and to pass the tests, a language needs all of the following:
 
-1. **The core dictionary**, `frontend/src/i18n/<code>.ts`, typed `TranslationDictionary`, with every key of `en.ts`. Export it under a name, as the others do (`export const de`), and as the default export. Choose the code with the matching rules in mind. A code that is its own bare language tag (such as `nl` or `pl`) is matched by `auto` through the primary subtag. A code with a script or region in it, or one that `intlTag()` maps to another tag, is never matched that way and needs its own rule in `dictionaryFor()`. If the code is not its own BCP-47 tag, map it in `intlTag()` and in the copy of `intlTag` at the top of `frontend/test/i18n-dictionaries.test.ts`.
+1. **The core dictionary**, `frontend/src/i18n/<code>.ts`, typed `TranslationDictionary`, with every key of `en.ts`. Export it under a name, as the others do (`export const de`), and as the default export. Choose the code with the matching rules in mind. A code that is its own bare language tag (such as `pl` or `sv`) is matched by `auto` through the primary subtag. A code with a script or region in it, or one that `intlTag()` maps to another tag, is never matched that way and needs its own rule in `dictionaryFor()`. If the code is not its own BCP-47 tag, map it in `intlTag()` and in the copy of `intlTag` at the top of `frontend/test/i18n-dictionaries.test.ts`.
 2. **A dictionary in each plugin** that has one: `plugins/caldav`, `carddav`, `gpg`, `managesieve` and `password`, each at `frontend/i18n/<code>.ts` with that plugin's `en` keys.
 3. **An option in the language picker.** The list in `renderLocalization()` in `frontend/src/components/settings-window.ts` is written out by hand. Add an option like the others, with `value` set to the code, `lang` set to `intlTag("<code>")`, and its label from `settings.localization.<name>`. Without it the language is reachable only through `auto`.
 4. **Its name in its own words**, as `settings.localization.<name>`, in every core dictionary. The name is the same in all of them, written in the new language's own script, such as "Deutsch" or "Српски (ћирилица)".
