@@ -1,4 +1,4 @@
-import{C as e,d as t,i as n,l as r,m as i,u as a,v as o,x as s}from"./lit-L0IAGrW1.js";import{a as c,t as l,x as u}from"./alps-button-DdztISqJ.js";import{i as d,n as f,r as p,s as m,t as h}from"./unsaved-DlPNqZtR.js";import{v as g}from"./index--GktVw3O.js";import"./alps-input-BwcDPHns.js";var _=class extends o{constructor(...e){super(...e),this.isDirty=!1,this.script=``,this.stored=``,this.isValidating=!1,this.isSaving=!1}get hasUnsavedChanges(){return this.script!==this.stored||this.isSaving}static{this.styles=e`
+import{C as e,d as t,i as n,l as r,m as i,u as a,v as o,x as s}from"./lit-L0IAGrW1.js";import{a as c,t as l,x as u}from"./alps-button-DdztISqJ.js";import{i as d,n as f,r as p,s as m,t as h}from"./unsaved-BaU1-tId.js";import{v as g}from"./index-C2npWbHN.js";import"./alps-input-BwcDPHns.js";var _=class extends o{constructor(...e){super(...e),this.isDirty=!1,this.script=``,this.stored=``,this.isValidating=!1,this.isSaving=!1}get hasUnsavedChanges(){return this.script!==this.stored||this.isSaving}static{this.styles=e`
 		.editor-container {
 			display: flex;
 			flex-direction: column;
@@ -191,7 +191,7 @@ import{C as e,d as t,i as n,l as r,m as i,u as a,v as o,x as s}from"./lit-L0IAGr
 			padding: 16px 0;
 			text-align: start;
 		}
-	`}addRule(){this.state={...this.state,rules:[...this.state.rules,{id:Math.random().toString(36).substring(7),matchType:`all`,conditions:[{field:`Subject`,operator:`contains`,value:``}],actions:[{type:`fileinto`,value:this.folders[0]||`INBOX`}]}]},this.notifyChange()}deleteRule(e){let t=[...this.state.rules];t.splice(e,1),this.state={...this.state,rules:t},this.notifyChange()}updateRule(e,t){let n=[...this.state.rules];n[e]={...n[e],...t},this.state={...this.state,rules:n},this.notifyChange()}addCondition(e,t){let n=this.state.rules[e],r={field:`Subject`,operator:`contains`,value:``},i=[...n.conditions];t===void 0?i.push(r):i.splice(t,0,r),this.updateRule(e,{conditions:i})}deleteCondition(e,t){let n=[...this.state.rules[e].conditions];n.splice(t,1),this.updateRule(e,{conditions:n})}updateCondition(e,t,n){let r=[...this.state.rules[e].conditions],i=r[t];n.field&&n.field!==i.field&&(n.field===`Size`?i.operator!==`over`&&i.operator!==`under`&&(n.operator=`over`):(i.operator===`over`||i.operator===`under`)&&(n.operator=`contains`)),r[t]={...i,...n},this.updateRule(e,{conditions:r})}addAction(e,t){let n=this.state.rules[e],r={type:`fileinto`,value:this.folders[0]||`INBOX`},i=[...n.actions];t===void 0?i.push(r):i.splice(t,0,r),this.updateRule(e,{actions:i})}deleteAction(e,t){let n=[...this.state.rules[e].actions];n.splice(t,1),this.updateRule(e,{actions:n})}updateAction(e,t,n){let r=[...this.state.rules[e].actions];r[t]={...r[t],...n},this.updateRule(e,{actions:r})}notifyChange(){this.dispatchEvent(new CustomEvent(`state-changed`,{detail:{state:this.state}}))}save(){this.dispatchEvent(new CustomEvent(`save-requested`))}render(){return s`
+	`}startingValue(e){return e===`fileinto`?this.folders[0]||`INBOX`:``}folderChoices(e){return(this.folders.includes(e)?this.folders:[...this.folders,e]).map(e=>({value:e,label:e}))}addRule(){this.state={...this.state,rules:[...this.state.rules,{id:Math.random().toString(36).substring(7),matchType:`all`,conditions:[{field:`Subject`,operator:`contains`,value:``}],actions:[{type:`fileinto`,value:this.startingValue(`fileinto`)}]}]},this.notifyChange()}deleteRule(e){let t=[...this.state.rules];t.splice(e,1),this.state={...this.state,rules:t},this.notifyChange()}updateRule(e,t){let n=[...this.state.rules];n[e]={...n[e],...t},this.state={...this.state,rules:n},this.notifyChange()}addCondition(e,t){let n=this.state.rules[e],r={field:`Subject`,operator:`contains`,value:``},i=[...n.conditions];t===void 0?i.push(r):i.splice(t,0,r),this.updateRule(e,{conditions:i})}deleteCondition(e,t){let n=[...this.state.rules[e].conditions];n.splice(t,1),this.updateRule(e,{conditions:n})}updateCondition(e,t,n){let r=[...this.state.rules[e].conditions],i=r[t];n.field&&n.field!==i.field&&(n.field===`Size`?i.operator!==`over`&&i.operator!==`under`&&(n.operator=`over`):(i.operator===`over`||i.operator===`under`)&&(n.operator=`contains`)),r[t]={...i,...n},this.updateRule(e,{conditions:r})}addAction(e,t){let n=this.state.rules[e],r={type:`fileinto`,value:this.startingValue(`fileinto`)},i=[...n.actions];t===void 0?i.push(r):i.splice(t,0,r),this.updateRule(e,{actions:i})}deleteAction(e,t){let n=[...this.state.rules[e].actions];n.splice(t,1),this.updateRule(e,{actions:n})}updateAction(e,t,n){let r=[...this.state.rules[e].actions];r[t]={...r[t],...n},this.updateRule(e,{actions:r})}notifyChange(){this.dispatchEvent(new CustomEvent(`state-changed`,{detail:{state:this.state}}))}save(){this.dispatchEvent(new CustomEvent(`save-requested`))}render(){return s`
 			<div class="editor-container">
 				${this.state.rules.length===0?s`
 					<div class="empty-state">${this.i18nStore.t(`managesieve.visual.noRules`)}</div>
@@ -254,14 +254,14 @@ import{C as e,d as t,i as n,l as r,m as i,u as a,v as o,x as s}from"./lit-L0IAGr
 									label=${this.i18nStore.t(`managesieve.visual.action`)}
 									.value=${n.type}
 									.options=${[{value:`fileinto`,label:this.i18nStore.t(`managesieve.visual.actions.fileinto`)},{value:`redirect`,label:this.i18nStore.t(`managesieve.visual.actions.redirect`)},{value:`discard`,label:this.i18nStore.t(`managesieve.visual.actions.discard`)},{value:`stop`,label:this.i18nStore.t(`managesieve.visual.actions.stop`)}]}
-									@change=${e=>this.updateAction(t,r,{type:e.target.value,value:``})}>
+									@change=${e=>{let n=e.target.value;this.updateAction(t,r,{type:n,value:this.startingValue(n)})}}>
 								</alps-select>
 								${n.type===`fileinto`?s`
 									<alps-select 
 										class="flex-1" 
 										label=${this.i18nStore.t(`managesieve.visual.folder`)}
 										.value=${n.value||``}
-										.options=${[...this.folders.map(e=>({value:e,label:e}))]}
+										.options=${this.folderChoices(n.value||``)}
 										@change=${e=>this.updateAction(t,r,{value:e.target.value})}>
 									</alps-select>
 								`:n.type===`redirect`?s`
