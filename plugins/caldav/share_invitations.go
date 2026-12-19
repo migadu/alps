@@ -329,8 +329,11 @@ func decodeCalendarShare(data io.Reader, target *url.URL, etag string, legacy bo
 			Wrapped  *struct{}   `xml:"Status>invite-noresponse"`
 			Access   shareAccess `xml:"http://calendarserver.org/ns/ access"`
 			Calendar *struct{}   `xml:"urn:ietf:params:xml:ns:caldav supported-calendar-component-set"`
-			Name     string      `xml:"urn:x-calserver calendar-name"`
-			Shared   struct {
+			// calendsd's name for the calendar; urn:x-calserver is the
+			// namespace an older calendsd puts it in.
+			Name    string `xml:"urn:calendsd calendar-name"`
+			OldName string `xml:"urn:x-calserver calendar-name"`
+			Shared  struct {
 				Href string `xml:"DAV: href"`
 			} `xml:"http://calendarserver.org/ns/ hosturl"`
 			Owner struct {
@@ -366,10 +369,13 @@ func decodeCalendarShare(data io.Reader, target *url.URL, etag string, legacy bo
 		invite.reply = target
 		invite.host, invite.uid = value.Shared.Href, strings.TrimSpace(value.UID)
 		invite.untyped = value.Calendar == nil
-		// calserver sends the calendar's name. Without one Cyrus's path is a
+		// calendsd sends the calendar's name. Without one Cyrus's path is a
 		// name, and the path of a server with the CalendarServer profile
 		// alone is not.
 		invite.Name = strings.TrimSpace(value.Name)
+		if invite.Name == "" {
+			invite.Name = strings.TrimSpace(value.OldName)
+		}
 		if invite.Name == "" && !invite.untyped {
 			invite.Name = shareNotificationLabel("", value.Shared.Href)
 		}

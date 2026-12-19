@@ -103,8 +103,17 @@ func TestCalendarShareInvitationsFailOnANoticeThatCannotBeRead(t *testing.T) {
 // and servers modelled on it do: the notification home is the CalendarServer
 // property, a notice has no notificationtype, and the answer is a
 // CalendarServer invite-reply sent to the calendar home.
+//
+// calendsd names the calendar in an element of its own, in urn:calendsd, or
+// in urn:x-calserver before it moved to that namespace.
 func TestCalendarShareInvitationsOfACalendarServerOnlyServer(t *testing.T) {
-	fixture := &shareInvitationFixture{calendarServer: true, pending: map[string]bool{"accept.xml": true, "decline.xml": true, "dismiss.xml": true}}
+	for _, nameSpace := range []string{"urn:calendsd", "urn:x-calserver"} {
+		t.Run(nameSpace, func(t *testing.T) { testCalendarServerOnlyInvitations(t, nameSpace) })
+	}
+}
+
+func testCalendarServerOnlyInvitations(t *testing.T, nameSpace string) {
+	fixture := &shareInvitationFixture{calendarServer: true, nameSpace: nameSpace, pending: map[string]bool{"accept.xml": true, "decline.xml": true, "dismiss.xml": true}}
 	h := startHarness(t, harnessOptions{wrap: fixture.wrap(t)})
 	list := h.do(http.MethodGet, "/calendar/share-invitations", nil)
 	h.expect(list, http.StatusOK)
@@ -146,6 +155,8 @@ type shareInvitationFixture struct {
 	legacy     bool
 	// calendarServer makes the server offer the CalendarServer profile alone.
 	calendarServer bool
+	// nameSpace is the namespace of a CalendarServer notice's calendar-name.
+	nameSpace string
 	// untyped leaves the calendar's component set out of a legacy notice.
 	untyped bool
 	// broken makes a notice's body no XML.
@@ -243,7 +254,7 @@ func (f *shareInvitationFixture) wrap(t *testing.T) func(http.Handler) http.Hand
 					fmt.Fprint(w, `<CS:notification xmlns:CS="http://calendarserver.org/ns/" xmlns:D="DAV:"><CS:dtstamp>20260901T130000Z</CS:dtstamp><CS:invite-notification>`+
 						`<CS:uid>uid-`+file+`</CS:uid><D:href>/principals/ada/</D:href>`+status+
 						`<CS:hosturl><D:href>/calendars/kai/team/</D:href></CS:hosturl><CS:access><CS:read-write/></CS:access>`+
-						`<calendar-name xmlns="urn:x-calserver">Team calendar</calendar-name>`+
+						`<calendar-name xmlns="`+f.nameSpace+`">Team calendar</calendar-name>`+
 						`<CS:organizer><D:href>/principals/kai/</D:href><CS:common-name>kai@example.org</CS:common-name></CS:organizer>`+
 						`</CS:invite-notification></CS:notification>`)
 					return
