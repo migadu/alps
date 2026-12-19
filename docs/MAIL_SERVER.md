@@ -106,10 +106,10 @@ A server that lists `IMAP4rev2` counts as having the capabilities that IMAP4rev2
 
 Use threading (Settings > Reading & Composing) is on by default when the server lists one of the THREAD algorithms. Without one, every listing is flat. A listing is also flat when:
 
-- the folder holds more than 10,000 messages. Such a folder is never threaded, and without a search query it is listed by message number instead of with SORT.
+- the folder holds more than 10,000 messages. Such a folder is never threaded.
 - the server refuses the `THREAD` command (`NO` or `BAD`). ALPS lists the folder flat and logs the refusal once per IMAP connection and folder.
 
-Messages are listed by message date unless the user picks the order mail arrived in the folder. A date order needs SORT for flat lists, as the table above says.
+Messages are listed by message date unless the user picks the order mail arrived in the folder. A date order needs SORT for flat lists, as the table above says. A folder of more than 10,000 messages is listed by date with one SORT over the folder, sent again only when a message arrives or goes. It is listed in the order its mail arrived instead when the server has no SORT or refuses it, or when the folder holds more than 100,000 messages.
 
 ### Searching All Folders
 
