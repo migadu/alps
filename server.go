@@ -459,6 +459,7 @@ type Options struct {
 	RateLimitConfig         *RateLimitConfig        // Rate limiting config, nil = use defaults
 	RateLimitEnabled        bool                    // If false, rate limiting is disabled
 	AccessLog               bool                    // If true, every request is logged at info level: who, from where, how answered
+	ProxyProtocolV2From     []*net.IPNet            // TCP peers required to send a PROXY v2 header on the main listener
 	TrustedProxies          []*net.IPNet            // Proxy IPs/CIDRs whose X-Forwarded-Proto/Host headers are trusted (e.g. for CSRF origin computation behind a TLS-terminating reverse proxy)
 	TrustedOrigins          []string                // Additional origins accepted by the CSRF check (e.g. "https://webmail.example.com"), normalized to lowercase without a trailing slash
 	ReadTimeout             time.Duration           // HTTP read timeout, 0 means use default (10 seconds)

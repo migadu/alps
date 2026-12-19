@@ -117,6 +117,7 @@ type ServerConfig struct {
 	LoginKey                string          `toml:"login_key"`
 	DAVAllowPrivateServers  bool            `toml:"dav_allow_private_servers"` // Let personal CalDAV/CardDAV servers use plain HTTP and private addresses
 	TempDir                 string          `toml:"temp_dir"`
+	ProxyProtocolV2From     []string        `toml:"proxy_protocol_v2_from"`
 	TrustedProxies          []string        `toml:"trusted_proxies"`            // Trust X-Forwarded-For/Proto/Host headers from these proxy IPs/CIDRs
 	TrustedOrigins          []string        `toml:"trusted_origins"`            // Extra origins accepted by the CSRF check, e.g. "https://webmail.example.com" (for TLS-terminating reverse proxies)
 	SessionMinutes          int             `toml:"session_minutes"`            // Session timeout in minutes (default: 30)
@@ -386,6 +387,30 @@ func LoadConfigString(data string) (*Config, error) {
 	return &config, nil
 }
 
+func proxyNetworks(key string, entries []string) ([]*net.IPNet, error) {
+	var trustedProxies []*net.IPNet
+	for _, ipStr := range entries {
+		ipStr = strings.TrimSpace(ipStr)
+		if ipStr == "" {
+			continue
+		}
+		if !strings.Contains(ipStr, "/") {
+			// Check if it's IPv6
+			if strings.Contains(ipStr, ":") {
+				ipStr += "/128"
+			} else {
+				ipStr += "/32"
+			}
+		}
+		_, cidr, err := net.ParseCIDR(ipStr)
+		if err != nil {
+			return nil, fmt.Errorf("invalid %s IP/CIDR %q: %w", key, ipStr, err)
+		}
+		trustedProxies = append(trustedProxies, cidr)
+	}
+	return trustedProxies, nil
+}
+
 // ToOptions converts the configuration file structure to alps.Options
 func (c *Config) ToOptions() (alps.Options, error) {
 	if c.Cluster.Enabled {
@@ -434,25 +459,13 @@ func (c *Config) ToOptions() (alps.Options, error) {
 	options.RateLimitEnabled = true
 	rlConfig := alps.DefaultRateLimitConfig()
 
-	var trustedProxies []*net.IPNet
-	for _, ipStr := range c.Server.TrustedProxies {
-		ipStr = strings.TrimSpace(ipStr)
-		if ipStr == "" {
-			continue
-		}
-		if !strings.Contains(ipStr, "/") {
-			// Check if it's IPv6
-			if strings.Contains(ipStr, ":") {
-				ipStr += "/128"
-			} else {
-				ipStr += "/32"
-			}
-		}
-		_, cidr, err := net.ParseCIDR(ipStr)
-		if err != nil {
-			return options, fmt.Errorf("invalid trusted_proxies IP/CIDR %q: %v", ipStr, err)
-		}
-		trustedProxies = append(trustedProxies, cidr)
+	trustedProxies, err := proxyNetworks("trusted_proxies", c.Server.TrustedProxies)
+	if err != nil {
+		return options, err
+	}
+	options.ProxyProtocolV2From, err = proxyNetworks("proxy_protocol_v2_from", c.Server.ProxyProtocolV2From)
+	if err != nil {
+		return options, err
 	}
 	rlConfig.TrustedProxies = trustedProxies
 

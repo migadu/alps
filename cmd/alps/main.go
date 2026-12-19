@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -305,12 +306,7 @@ func run() int {
 			}
 		}()
 		logger.Infof("Starting server on %s", config.Server.Addr)
-		var err error
-		if tlsMgr != nil && tlsMgr.IsEnabled() {
-			err = httpServer.ListenAndServeTLS("", "")
-		} else {
-			err = httpServer.ListenAndServe()
-		}
+		err := serveMain(httpServer, options.ProxyProtocolV2From)
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			listenerErrors <- err
 		}
@@ -344,6 +340,23 @@ func run() int {
 	cancel()
 
 	return exitCode
+}
+
+// serveMain reads the PROXY header below TLS. ServeTLS still owns the TLS
+// handshake and HTTP/2 negotiation. HTTP-01 has its own plain listener.
+func serveMain(server *http.Server, proxies []*net.IPNet) error {
+	ln, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	if len(proxies) > 0 {
+		ln = &proxyV2Listener{Listener: ln, peers: proxies, timeout: server.ReadTimeout}
+	}
+	if server.TLSConfig != nil {
+		return server.ServeTLS(ln, "", "")
+	}
+	return server.Serve(ln)
 }
 
 // watchSIGHUP registers before slow startup work so log rotation cannot end

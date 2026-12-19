@@ -24,7 +24,14 @@ addr = ":1323"
 # headers, are redacted).
 debug = false
 
-# Addresses or CIDR blocks of your own reverse proxies (default: none; a bare
+# TCP proxies that send PROXY protocol v2 before TLS or HTTP on addr.
+# Default [] (off). List only your own proxy IPs or CIDRs. Every connection
+# from them must carry the header. Other peers connect normally. For HAProxy
+# TLS passthrough, keep TLS enabled and set send-proxy-v2 on the backend.
+# This setting grants no trust in HTTP headers. See docs/TLS.md for rollout.
+# proxy_protocol_v2_from = ["192.0.2.10", "2001:db8::10"]
+
+# Addresses or CIDR blocks of your own HTTP reverse proxies (default: none; a bare
 # address counts as /32 or /128, and an invalid entry stops startup).
 # Only when a request comes from one of them does ALPS read the forwarded
 # headers: the client address from X-Forwarded-For (or X-Real-IP), which the

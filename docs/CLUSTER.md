@@ -199,7 +199,7 @@ Must differ on every node:
 
 - **`node_id`**: unique per node. The default, the hostname, is fine when every host has its own name.
 
-May differ per node: `bind`, `peers` (each node lists the others) and `[server] addr`. When the load balancer is an HTTP proxy, list it in `[server] trusted_proxies` on every node, so that each node sees the browser's address and scheme. The rate limits count per address (see the Reverse Proxies section of [TLS.md](TLS.md), and [RATELIMIT.md](RATELIMIT.md#client-addresses-behind-a-proxy)).
+May differ per node: `bind`, `peers` (each node lists the others) and `[server] addr`. For TCP passthrough, configure [PROXY protocol v2](TLS.md#tcp-passthrough-with-proxy-protocol-v2) on each node and its load balancers. When the load balancer is an HTTP proxy, list it in `[server] trusted_proxies` on every node, so that each node sees the browser's address and scheme. The rate limits count per address (see the Reverse Proxies section of [TLS.md](TLS.md), and [RATELIMIT.md](RATELIMIT.md#client-addresses-behind-a-proxy)).
 
 ---
 
