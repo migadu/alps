@@ -100,7 +100,7 @@ func TestProxyV2LoginAddresses(t *testing.T) {
 	}))
 	peers, err := proxyNetworks("proxy_protocol_v2_from", []string{"127.0.0.0/8", "::1"})
 	require.NoError(t, err)
-	s.Listener = &proxyV2Listener{s.Listener, peers, time.Second}
+	s.Listener = &proxyV2Listener{Listener: s.Listener, peers: peers, timeout: time.Second}
 	s.EnableHTTP2 = true
 	s.StartTLS()
 	defer s.Close()
@@ -155,7 +155,9 @@ func TestProxyV2RequiresHeaderOnlyFromListedPeers(t *testing.T) {
 		require.NoError(t, err)
 		s := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })}
 		defer s.Close()
-		go s.Serve(&proxyV2Listener{ln, peers, time.Second})
+		rejected := make(chan error, 4)
+		go s.Serve(&proxyV2Listener{Listener: ln, peers: peers, timeout: time.Second,
+			rejected: func(_ net.Addr, err error) { rejected <- err }})
 		conn, err := net.DialTimeout("tcp", ln.Addr().String(), time.Second)
 		require.NoError(t, err)
 		defer conn.Close()
@@ -167,6 +169,14 @@ func TestProxyV2RequiresHeaderOnlyFromListedPeers(t *testing.T) {
 			resp.Body.Close()
 		}
 		require.Equal(t, tc.wantOK, err == nil && resp.StatusCode == 200, "peer %s, header %x, err %v", tc.peer, tc.header, err)
+		// Only a listed peer without a header is reported: the answer above
+		// is written after the header was refused.
+		if tc.peer == "127.0.0.1" && tc.header == "" {
+			require.Len(t, rejected, 1)
+			require.ErrorContains(t, <-rejected, "missing PROXY v2 signature")
+		} else {
+			require.Empty(t, rejected)
+		}
 	}
 }
 
@@ -174,8 +184,12 @@ func TestProxyV2BoundsHeaderWait(t *testing.T) {
 	a, b := net.Pipe()
 	defer a.Close()
 	defer b.Close()
-	c := newProxyV2Conn(a, 50*time.Millisecond)
+	var rejected []error
+	c := newProxyV2Conn(a, 50*time.Millisecond, func(_ net.Addr, err error) { rejected = append(rejected, err) })
 	require.Equal(t, a.RemoteAddr(), c.RemoteAddr())
 	_, err := c.Read(make([]byte, 1))
 	require.ErrorIs(t, err, os.ErrDeadlineExceeded)
+	// Reported once, however often the connection is asked again.
+	require.Len(t, rejected, 1)
+	require.ErrorIs(t, rejected[0], os.ErrDeadlineExceeded)
 }

@@ -15,6 +15,10 @@ type proxyV2Listener struct {
 	net.Listener
 	peers   []*net.IPNet
 	timeout time.Duration
+	// rejected hears of a listed peer whose header was missing, malformed
+	// or late. net/http reports that as a TLS handshake error, which is
+	// dropped outside debug mode, and on a plain listener not at all.
+	rejected func(peer net.Addr, err error)
 }
 
 func (l *proxyV2Listener) Accept() (net.Conn, error) {
@@ -25,7 +29,7 @@ func (l *proxyV2Listener) Accept() (net.Conn, error) {
 	peer := c.RemoteAddr().(*net.TCPAddr)
 	for _, network := range l.peers {
 		if network.Contains(peer.IP) {
-			return newProxyV2Conn(c, l.timeout), nil
+			return newProxyV2Conn(c, l.timeout, l.rejected), nil
 		}
 	}
 	return c, nil
@@ -39,12 +43,18 @@ type proxyV2Conn struct {
 	header func() (net.Addr, error)
 }
 
-func newProxyV2Conn(c net.Conn, timeout time.Duration) *proxyV2Conn {
-	header := sync.OnceValues(func() (net.Addr, error) {
+func newProxyV2Conn(c net.Conn, timeout time.Duration, rejected func(net.Addr, error)) *proxyV2Conn {
+	header := sync.OnceValues(func() (addr net.Addr, err error) {
+		// A connection the server closed itself is not the proxy's doing.
+		defer func() {
+			if err != nil && rejected != nil && !errors.Is(err, net.ErrClosed) {
+				rejected(c.RemoteAddr(), err)
+			}
+		}()
 		if err := c.SetReadDeadline(time.Now().Add(timeout)); err != nil {
 			return nil, err
 		}
-		addr, err := readProxyV2(c, c.RemoteAddr())
+		addr, err = readProxyV2(c, c.RemoteAddr())
 		if err != nil {
 			return nil, err
 		}
