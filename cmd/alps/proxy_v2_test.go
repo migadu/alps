@@ -3,12 +3,14 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/iotest"
 	"time"
@@ -75,12 +77,27 @@ func TestProxyV2Header(t *testing.T) {
 	for _, bad := range []string{
 		"PROXY TCP4 192.0.2.7 198.51.100.1 12345 443\r\n",
 		v2Signature + "\x11\x11\x00\x00", v2Signature + "\x22\x00\x00\x00",
+		v2Signature + "\x21\x00\x00\x00",
 		v2Signature + "\x21\x12\x00\x0c" + strings.Repeat("x", 12),
 		v2Signature + "\x21\x11\x00\x0b" + strings.Repeat("x", 12),
 		v2IPv4[:15], v2IPv4[:len(v2IPv4)-1], v2IPv6[:len(v2IPv6)-1],
 	} {
-		_, err := readProxyV2(strings.NewReader(bad), peer)
+		addr, err := readProxyV2(strings.NewReader(bad), peer)
 		require.Error(t, err, "header %x", bad)
+		require.Nil(t, addr, "header %x", bad)
+	}
+	for _, tc := range []struct {
+		name, header string
+	}{
+		{"truncated LOCAL payload", v2Signature + "\x20\x00\x00\x04ab"},
+		{"truncated at 16-byte prefix", v2IPv4[:16]},
+		{"truncated inside TLVs", v2IPv4[:len(v2IPv4)-1]},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			addr, err := readProxyV2(strings.NewReader(tc.header), peer)
+			require.Nil(t, addr)
+			require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+		})
 	}
 }
 
@@ -192,4 +209,156 @@ func TestProxyV2BoundsHeaderWait(t *testing.T) {
 	// Reported once, however often the connection is asked again.
 	require.Len(t, rejected, 1)
 	require.ErrorIs(t, rejected[0], os.ErrDeadlineExceeded)
+}
+
+type stubReadConn struct {
+	net.Conn
+	reads []func([]byte) (int, error)
+}
+
+func (s *stubReadConn) Read(p []byte) (int, error) {
+	if len(s.reads) == 0 {
+		return 0, io.EOF
+	}
+	fn := s.reads[0]
+	s.reads = s.reads[1:]
+	return fn(p)
+}
+
+func (s *stubReadConn) SetReadDeadline(time.Time) error { return nil }
+func (s *stubReadConn) RemoteAddr() net.Addr {
+	return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5000}
+}
+
+type singleConnListener struct {
+	conn net.Conn
+	done bool
+}
+
+func (l *singleConnListener) Accept() (net.Conn, error) {
+	if l.done {
+		return nil, net.ErrClosed
+	}
+	l.done = true
+	return l.conn, nil
+}
+func (l *singleConnListener) Close() error   { return nil }
+func (l *singleConnListener) Addr() net.Addr { return l.conn.LocalAddr() }
+
+func TestProxyV2EmptyCloseDoesNotWarn(t *testing.T) {
+	t.Run("clean 0-byte TCP close from listed peer", func(t *testing.T) {
+		ln, err := net.Listen("tcp4", "127.0.0.1:0")
+		require.NoError(t, err)
+		peers, err := proxyNetworks("proxy_protocol_v2_from", []string{"127.0.0.1"})
+		require.NoError(t, err)
+		closed := make(chan struct{}, 1)
+		rejected := make(chan error, 4)
+		s := &http.Server{
+			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				t.Error("handler should not be reached for empty close")
+				w.WriteHeader(http.StatusOK)
+			}),
+			ConnState: func(_ net.Conn, st http.ConnState) {
+				if st == http.StateClosed {
+					closed <- struct{}{}
+				}
+			},
+		}
+		defer s.Close()
+		go s.Serve(&proxyV2Listener{
+			Listener: ln,
+			peers:    peers,
+			timeout:  time.Second,
+			rejected: func(_ net.Addr, err error) { rejected <- err },
+		})
+
+		conn, err := net.DialTimeout("tcp", ln.Addr().String(), time.Second)
+		require.NoError(t, err)
+		require.NoError(t, conn.Close())
+
+		select {
+		case <-closed:
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for server to close probe connection")
+		}
+		require.Empty(t, rejected)
+	})
+
+	t.Run("0-byte ECONNRESET from listed peer", func(t *testing.T) {
+		var rejected []error
+		sc := &stubReadConn{
+			reads: []func([]byte) (int, error){
+				func([]byte) (int, error) { return 0, syscall.ECONNRESET },
+			},
+		}
+		c := newProxyV2Conn(sc, time.Second, func(_ net.Addr, err error) { rejected = append(rejected, err) })
+		require.Equal(t, sc.RemoteAddr(), c.RemoteAddr())
+		_, err := c.Read(make([]byte, 1))
+		require.ErrorIs(t, err, syscall.ECONNRESET)
+		require.Empty(t, rejected)
+	})
+
+	t.Run("partial header followed by ECONNRESET still warns", func(t *testing.T) {
+		var rejected []error
+		sc := &stubReadConn{
+			reads: []func([]byte) (int, error){
+				func(p []byte) (int, error) { return copy(p, v2Signature[:3]), nil },
+				func([]byte) (int, error) { return 0, syscall.ECONNRESET },
+			},
+		}
+		c := newProxyV2Conn(sc, time.Second, func(_ net.Addr, err error) { rejected = append(rejected, err) })
+		_, err := c.Read(make([]byte, 1))
+		require.ErrorIs(t, err, syscall.ECONNRESET)
+		require.Len(t, rejected, 1)
+		require.True(t, errors.Is(rejected[0], syscall.ECONNRESET))
+	})
+
+	t.Run("post-prefix EOF returns ErrUnexpectedEOF and warns", func(t *testing.T) {
+		a, b := net.Pipe()
+		defer a.Close()
+		var rejected []error
+		c := newProxyV2Conn(a, time.Second, func(_ net.Addr, err error) { rejected = append(rejected, err) })
+		go func() {
+			_, _ = io.WriteString(b, v2IPv4[:16])
+			_ = b.Close()
+		}()
+		_, err := c.Read(make([]byte, 1))
+		require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+		require.Len(t, rejected, 1)
+		require.ErrorIs(t, rejected[0], io.ErrUnexpectedEOF)
+	})
+}
+
+func TestProxyV2ZeroTimeoutAndNonTCPPeer(t *testing.T) {
+	t.Run("zero timeout does not expire read deadline immediately", func(t *testing.T) {
+		a, b := net.Pipe()
+		defer a.Close()
+		var rejected []error
+		c := newProxyV2Conn(a, 0, func(_ net.Addr, err error) { rejected = append(rejected, err) })
+		go func() {
+			_, _ = io.WriteString(b, v2IPv4+"ok")
+			_ = b.Close()
+		}()
+		require.Equal(t, "192.0.2.7:12345", c.RemoteAddr().String())
+		body, err := io.ReadAll(c)
+		require.NoError(t, err)
+		require.Equal(t, "ok", string(body))
+		require.Empty(t, rejected)
+	})
+
+	t.Run("non-TCP peer does not panic", func(t *testing.T) {
+		a, b := net.Pipe()
+		defer a.Close()
+		defer b.Close()
+		peers, err := proxyNetworks("proxy_protocol_v2_from", []string{"127.0.0.1"})
+		require.NoError(t, err)
+		ln := &proxyV2Listener{
+			Listener: &singleConnListener{conn: a},
+			peers:    peers,
+			timeout:  time.Second,
+		}
+		got, err := ln.Accept()
+		require.NoError(t, err)
+		require.Same(t, a, got)
+	})
 }

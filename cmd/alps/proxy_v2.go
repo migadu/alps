@@ -6,8 +6,24 @@ import (
 	"io"
 	"net"
 	"sync"
+	"syscall"
 	"time"
 )
+
+// emptyPeerCloseError marks a listed peer that closed before sending any byte
+// (such as a TCP connect health check) so the connection is still rejected
+// without logging a misconfiguration warning.
+type emptyPeerCloseError struct{ err error }
+
+func (e emptyPeerCloseError) Error() string { return e.err.Error() }
+func (e emptyPeerCloseError) Unwrap() error { return e.err }
+
+func eofUnexpected(err error) error {
+	if errors.Is(err, io.EOF) {
+		return io.ErrUnexpectedEOF
+	}
+	return err
+}
 
 // Only the immediate TCP peer can speak PROXY. This list grants no trust
 // in HTTP forwarding headers, which a TLS passthrough proxy cannot set.
@@ -26,7 +42,10 @@ func (l *proxyV2Listener) Accept() (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	peer := c.RemoteAddr().(*net.TCPAddr)
+	peer, ok := c.RemoteAddr().(*net.TCPAddr)
+	if !ok {
+		return c, nil
+	}
 	for _, network := range l.peers {
 		if network.Contains(peer.IP) {
 			return newProxyV2Conn(c, l.timeout, l.rejected), nil
@@ -47,18 +66,24 @@ func newProxyV2Conn(c net.Conn, timeout time.Duration, rejected func(net.Addr, e
 	header := sync.OnceValues(func() (addr net.Addr, err error) {
 		// A connection the server closed itself is not the proxy's doing.
 		defer func() {
-			if err != nil && rejected != nil && !errors.Is(err, net.ErrClosed) {
+			var emptyClose emptyPeerCloseError
+			if err != nil && rejected != nil && !errors.Is(err, net.ErrClosed) && !errors.As(err, &emptyClose) {
 				rejected(c.RemoteAddr(), err)
 			}
 		}()
-		if err := c.SetReadDeadline(time.Now().Add(timeout)); err != nil {
-			return nil, err
+		if timeout > 0 {
+			if err := c.SetReadDeadline(time.Now().Add(timeout)); err != nil {
+				return nil, err
+			}
 		}
 		addr, err = readProxyV2(c, c.RemoteAddr())
 		if err != nil {
 			return nil, err
 		}
-		return addr, c.SetReadDeadline(time.Time{})
+		if timeout > 0 {
+			return addr, c.SetReadDeadline(time.Time{})
+		}
+		return addr, nil
 	})
 	return &proxyV2Conn{Conn: c, header: header}
 }
@@ -82,7 +107,11 @@ func (c *proxyV2Conn) Read(p []byte) (int, error) {
 // the next read starts at the TLS ClientHello or the HTTP request.
 func readProxyV2(r io.Reader, peer net.Addr) (net.Addr, error) {
 	var h [16]byte
-	if _, err := io.ReadFull(r, h[:]); err != nil {
+	nRead, err := io.ReadFull(r, h[:])
+	if err != nil {
+		if nRead == 0 && (errors.Is(err, io.EOF) || errors.Is(err, syscall.ECONNRESET)) {
+			return nil, emptyPeerCloseError{err}
+		}
 		return nil, err
 	}
 	if string(h[:12]) != "\r\n\r\n\x00\r\nQUIT\n" {
@@ -91,8 +120,10 @@ func readProxyV2(r io.Reader, peer net.Addr) (net.Addr, error) {
 	n := int(binary.BigEndian.Uint16(h[14:]))
 	switch h[12] {
 	case 0x20: // LOCAL (health checks) keeps the socket endpoints.
-		_, err := io.CopyN(io.Discard, r, int64(n))
-		return peer, err
+		if _, err := io.CopyN(io.Discard, r, int64(n)); err != nil {
+			return nil, eofUnexpected(err)
+		}
+		return peer, nil
 	case 0x21: // PROXY
 	default:
 		return nil, errors.New("invalid PROXY v2 version or command")
@@ -114,11 +145,11 @@ func readProxyV2(r io.Reader, peer net.Addr) (net.Addr, error) {
 	}
 	var block [2*net.IPv6len + 4]byte
 	if _, err := io.ReadFull(r, block[:length]); err != nil {
-		return nil, err
+		return nil, eofUnexpected(err)
 	}
 	// Ignore optional TLVs without allocating a buffer for them.
 	if _, err := io.CopyN(io.Discard, r, int64(n-length)); err != nil {
-		return nil, err
+		return nil, eofUnexpected(err)
 	}
 	return &net.TCPAddr{IP: block[:size], Port: int(binary.BigEndian.Uint16(block[2*size:]))}, nil
 }
