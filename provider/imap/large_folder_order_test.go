@@ -65,3 +65,39 @@ func TestAFolderTooLargeToThreadIsListedByDate(t *testing.T) {
 		t.Errorf("%d THREAD commands for a folder too large to thread, want none", n)
 	}
 }
+
+// The date order costs a SORT over the folder. Where the server has none, or
+// refuses it, or the folder is beyond what is sorted, the folder is listed in
+// the order its mail arrived, as before, and nothing is searched.
+func TestALargeFolderThatCannotBeSortedIsListedByArrival(t *testing.T) {
+	byArrival := fmt.Sprintf("written again m%d", MaxMessagesForThreading)
+	cases := []struct {
+		name    string
+		server  *memServer
+		maxSort uint32
+	}{
+		{"no SORT", &memServer{caps: largeFolderCaps(false)}, maxMessagesForSorting},
+		{"SORT refused", &memServer{caps: largeFolderCaps(true), sortErr: &imap.Error{Type: imap.StatusResponseTypeNo, Code: imap.ResponseCodeLimit, Text: "slow down"}}, maxMessagesForSorting},
+		{"too large to sort", &memServer{caps: largeFolderCaps(true)}, MaxMessagesForThreading},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := largeInbox(t, c.server)
+			kept := maxMessagesForSorting
+			maxMessagesForSorting = c.maxSort
+			t.Cleanup(func() { maxMessagesForSorting = kept })
+
+			before := len(c.server.traffic.String())
+			if got := pageSubjects(t, p, "desc"); got != byArrival {
+				t.Errorf("listed %q, want %q", got, byArrival)
+			}
+			traffic := c.server.traffic.String()[before:]
+			if strings.Contains(traffic, "UID SEARCH") || countThreads(c.server, before) != 0 {
+				t.Errorf("the folder was searched or threaded:\n%s", traffic)
+			}
+			if c.name != "SORT refused" && sortsSent.MatchString(traffic) {
+				t.Errorf("the folder was sorted:\n%s", traffic)
+			}
+		})
+	}
+}

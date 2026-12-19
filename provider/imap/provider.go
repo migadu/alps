@@ -25,12 +25,29 @@ import (
 )
 
 const (
-	// MaxMessagesForThreading represents the threshold for disabling the IMAP THREAD and SORT
+	// MaxMessagesForThreading represents the threshold for disabling the IMAP THREAD
 	// algorithms. Threading massive mailboxes (> 10k messages) causes severe O(N) performance
 	// degradation on the IMAP server (high CPU/RAM usage), massive network payloads (1MB+),
 	// and backend bottlenecks, essentially acting as an accidental DoS.
 	MaxMessagesForThreading = 10000
 )
+
+// maxMessagesForSorting is the largest folder listed in date order. SORT
+// answers every UID of the folder, some seven bytes each, and is asked again
+// only when a message arrives or goes (see sortedMailboxUIDs). A folder
+// between the two limits is listed flat, in date order; one beyond this is
+// listed in the order its mail arrived. Tests lower it.
+var maxMessagesForSorting uint32 = 100000
+
+// sortsLargeFolder reports whether a folder too large to thread is still
+// listed in date order: the server has SORT, and the folder is within
+// maxMessagesForSorting. Its order by arrival is not its order by date. A
+// program that writes messages again, to strip attachments or to move a
+// mailbox between servers, files old mail anew, and that mail was listed above
+// the newest.
+func (p *IMAPProvider) sortsLargeFolder(mbox *imapclient.SelectedMailbox) bool {
+	return mbox != nil && mbox.NumMessages <= maxMessagesForSorting && p.client.Caps().Has(imap.CapSort)
+}
 
 func isMailboxMassive(mbox *imapclient.SelectedMailbox) bool {
 	return mbox != nil && mbox.NumMessages > MaxMessagesForThreading
@@ -1541,9 +1558,9 @@ func (p *IMAPProvider) SearchMessages(mailbox, query string, sortOrder string, p
 	}
 
 	mbox := p.client.Mailbox()
-	if isMailboxMassive(mbox) && query == "" {
-		// Fast path for massive mailboxes without a search query.
-		// Avoid the massive IMAP SORT response by falling back to sequential listing.
+	if isMailboxMassive(mbox) && query == "" && !p.sortsLargeFolder(mbox) {
+		// Nothing orders this folder by date at a cost worth paying: it is
+		// listed in the order its mail arrived.
 		return p.listByNumber(mailbox, sortOrder, page, pageSize)
 	}
 
