@@ -142,11 +142,13 @@ lockout_minutes = 15
 `enabled` (default `true`) turns the whole limiter on or off. With `enabled = false` no request is limited anywhere: sign-in, linking, recovery codes and password confirmations. Every other key takes a positive integer. Leaving a key out, or setting it to 0 or below, keeps its default, so a single tier cannot be turned off by itself. Without a `[server.rate_limit]` section the limiter is on with every default.
 
 > [!WARNING]
-> If you are hosting ALPS behind a reverse proxy (like Nginx or HAProxy), you **must** list the IP addresses or CIDR blocks of your proxies in the `trusted_proxies` array of the `[server]` section. Without it, every request carries the proxy's own address, and all users share one address's counts. See [Client Addresses Behind a Proxy](#client-addresses-behind-a-proxy).
+> If your HTTP reverse proxy sends the client address in forwarded headers, you **must** list the IP addresses or CIDR blocks of your proxies in the `trusted_proxies` array of the `[server]` section. Without it, every request carries the proxy's own address, and all users share one address's counts. See [Client Addresses Behind a Proxy](#client-addresses-behind-a-proxy).
 
 ---
 
 ## Client Addresses Behind a Proxy
+
+For a TCP proxy passing TLS through to ALPS, configure [PROXY protocol v2](TLS.md#tcp-passthrough-with-proxy-protocol-v2) in `[server] proxy_protocol_v2_from`. The source address from the header becomes the peer address for the checks below. Leave `trusted_proxies` empty for this setup.
 
 Forwarded headers are read only when the connection comes from an address in `[server] trusted_proxies`. Any other peer is identified by the address of its connection, whatever headers it sends. From a trusted peer:
 
@@ -154,7 +156,7 @@ Forwarded headers are read only when the connection comes from an address in `[s
 2. `X-Real-IP` is used only when `X-Forwarded-For` gives no such address.
 3. When neither gives one, the proxy's own address is used.
 
-Without `trusted_proxies`, every request through a proxy carries the proxy's own address. All users then share one per-address budget and one hourly failure count: by default 5 attempts a minute for the whole site, and 20 refused attempts in an hour, with no success in between, lock everyone out.
+Without `trusted_proxies`, every request through an HTTP proxy relying on forwarded headers carries the proxy's own address. All users then share one per-address budget and one hourly failure count: by default 5 attempts a minute for the whole site, and 20 refused attempts in an hour, with no success in between, lock everyone out.
 
 List each proxy as an address or a CIDR block. A bare address is taken as `/32` (IPv4) or `/128` (IPv6). An entry that does not parse stops ALPS at startup with `Error generating options: invalid trusted_proxies IP/CIDR ...` and exit status 1. List only addresses that belong to your own proxies. A server that clients reach directly needs no entries.
 

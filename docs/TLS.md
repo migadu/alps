@@ -179,7 +179,40 @@ Several nodes that use Let's Encrypt need `[cluster] enabled = true` as well as 
 
 ## 5. Reverse Proxies
 
-If you prefer to place ALPS behind a reverse proxy like Nginx, Caddy, or HAProxy, you should **disable** ALPS's built-in TLS and let the proxy handle it.
+### TCP passthrough with PROXY protocol v2
+
+With HAProxy in TCP mode, keep TLS and certificate management on ALPS. HAProxy sends the client address before the TLS handshake. The access log and login limits then see each client's address. For example, if HAProxy connects from `192.0.2.10` to ALPS at `192.0.2.20`, add this to the existing ALPS configuration.
+
+```toml
+[server]
+addr = "192.0.2.20:1323"
+proxy_protocol_v2_from = ["192.0.2.10"]
+```
+
+Use the matching HAProxy configuration.
+
+```haproxy
+frontend https-in
+    bind :443
+    mode tcp
+    default_backend alps
+
+backend alps
+    mode tcp
+    server alps1 192.0.2.20:1323 check send-proxy-v2
+```
+
+List only the source addresses of proxies you control. Restrict the backend port to those proxies if all traffic should pass through them. Other peers still connect directly. Leave `trusted_proxies` empty for TLS passthrough. That separate setting controls HTTP forwarding headers and applies to the address after PROXY processing.
+
+Every connection from a listed peer must start with a v2 header. ALPS accepts TCP over IPv4 or IPv6, skips optional TLVs and keeps the peer address for a `LOCAL` health check. The header has its own `read_timeout_sec` budget. A listed peer that sends no valid header in that time is refused, and ALPS logs a warning with its address and the reason. The separate ACME HTTP-01 listener stays plain HTTP.
+
+The header is read on a plain HTTP main listener too. Use that only where no TLS sits in front of ALPS. A TCP proxy that ends TLS itself cannot tell ALPS that the browser is on HTTPS: forwarded headers are not read on these connections, because `trusted_proxies` is compared with the address from the PROXY header. ALPS then expects an `http://` origin, so sign-in is refused until `trusted_origins` names the public origin, and cookies are set without `Secure`. Pass TLS through to ALPS instead, or end it at an HTTP proxy as described below.
+
+For a rolling change, install the new binary with the setting empty first. Drain one backend at a time, configure its proxy addresses, restart it and enable `send-proxy-v2` for that backend on every proxy before returning it to service. Verify an HTTPS request and the client IP in the access log. A TCP connect check alone cannot verify the header or TLS.
+
+### TLS termination at the proxy
+
+When Nginx, Caddy or HAProxy terminates TLS and sends plain HTTP to ALPS, disable TLS in ALPS.
 
 ```toml
 [tls]

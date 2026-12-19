@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -305,12 +306,7 @@ func run() int {
 			}
 		}()
 		logger.Infof("Starting server on %s", config.Server.Addr)
-		var err error
-		if tlsMgr != nil && tlsMgr.IsEnabled() {
-			err = httpServer.ListenAndServeTLS("", "")
-		} else {
-			err = httpServer.ListenAndServe()
-		}
+		err := serveMain(httpServer, options.ProxyProtocolV2From, logger)
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			listenerErrors <- err
 		}
@@ -344,6 +340,28 @@ func run() int {
 	cancel()
 
 	return exitCode
+}
+
+// serveMain reads the PROXY header below TLS. ServeTLS still owns the TLS
+// handshake and HTTP/2 negotiation. HTTP-01 has its own plain listener.
+// A listed proxy that sends no valid header is logged here: the two ends
+// disagree, and every connection through that proxy fails until they do not.
+func serveMain(server *http.Server, proxies []*net.IPNet, logger alps.Logger) error {
+	ln, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	if len(proxies) > 0 {
+		ln = &proxyV2Listener{Listener: ln, peers: proxies, timeout: server.ReadTimeout,
+			rejected: func(peer net.Addr, err error) {
+				logger.Warnf("PROXY v2: connection from %s refused, it is listed in proxy_protocol_v2_from and sent no valid header: %v", peer, err)
+			}}
+	}
+	if server.TLSConfig != nil {
+		return server.ServeTLS(ln, "", "")
+	}
+	return server.Serve(ln)
 }
 
 // watchSIGHUP registers before slow startup work so log rotation cannot end
