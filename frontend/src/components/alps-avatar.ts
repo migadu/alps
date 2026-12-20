@@ -80,13 +80,14 @@ export class AlpsAvatar extends LitElement {
     const settings = this.settingsStore?.getState();
     const loginUser = settings?.loginUsername || '';
     const loginName = settings?.name || '';
-    const isSelf = !this.accountUsername && (
+    const accountSeed = this.accountUsername.trim().toLowerCase();
+    const isSelf = !accountSeed && (
       (loginUser && this.email?.toLowerCase() === loginUser.toLowerCase()) ||
       (loginName && this.name?.toLowerCase() === loginName.toLowerCase()) ||
       (loginUser && this.name?.toLowerCase() === loginUser.toLowerCase())
     );
     const selfName = isSelf ? loginName || loginUser : '';
-    const effectiveAvatarSeed = this.accountUsername || selfName || this.email || this.name;
+    const effectiveAvatarSeed = accountSeed || selfName || this.email || this.name;
     const effectiveInitialsSeed = selfName || this.name;
 
     const fontSize = Math.round(this.size / 2.3);

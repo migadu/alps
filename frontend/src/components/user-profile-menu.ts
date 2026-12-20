@@ -90,6 +90,11 @@ export class UserProfileMenu extends LitElement {
     .account-list {
       max-block-size: 30dvh;
       overflow-y: auto;
+      overscroll-behavior: contain;
+      scroll-padding-block: 4px;
+    }
+    .account-item:focus-visible {
+      outline-offset: -2px;
     }
     .account-item .item-text {
       display: flex;
@@ -412,7 +417,7 @@ export class UserProfileMenu extends LitElement {
                       ${account.display_name && account.display_name !== account.username ? html`
                         <bdi>${account.display_name}</bdi>
                         <span class="user-address-text"><bdi dir="ltr">${account.username}</bdi></span>
-                      ` : html`<bdi dir="ltr">${account.username}</bdi>`}
+                      ` : html`<span><bdi dir="ltr">${account.username}</bdi></span>`}
                     </span>
                     <span class="menu-icon" aria-hidden="true">${renderIcon('arrowsLeftRight')}</span>
                   </button>

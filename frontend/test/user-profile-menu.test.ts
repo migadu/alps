@@ -56,12 +56,34 @@ describe('the account menu', () => {
 
     const row = shadow(el, 'button.account-item');
     expect(row.textContent?.replace(/\s+/g, ' ').trim()).toBe(display_name ? `${display_name} ${target}` : target);
+    expect(row.querySelector('.item-text > bdi[dir="ltr"]')).toBeNull();
     expect(shadow(el, '.dropdown-header').textContent).toBe('userMenu.switchAccount');
     const colors = await Promise.all(shadowAll<El>(el, 'alps-avatar').map(async avatar => {
       await avatar.updateComplete;
       return shadow(avatar, '.avatar').style.getPropertyValue('--avatar-color');
     }));
     expect(colors).toEqual([getAvatarColor(username), getAvatarColor(target)]);
+  });
+
+  it('uses the same avatar color for account usernames that differ only in case', async () => {
+    const root = document.createElement('div');
+    const settings = store({ getState: () => ({ loginUsername: 'Ada@Example.com', name: 'Ada' }) });
+    new ContextProvider(root, { context: settingsContext, initialValue: settings as unknown as SettingsStore });
+    document.body.append(root);
+    const el = document.createElement('user-profile-menu') as El;
+    Object.assign(el, {
+      username: 'Ada@Example.com',
+      i18nStore: stores().i18nStore,
+      linkedAccountsStore: store({ isInitialized: () => true, getAccounts: () => [{ username: 'ada@example.com', display_name: '' }] }),
+    });
+    root.append(el);
+    await el.updateComplete;
+
+    const colors = await Promise.all(shadowAll<El>(el, 'alps-avatar').map(async avatar => {
+      await avatar.updateComplete;
+      return shadow(avatar, '.avatar').style.getPropertyValue('--avatar-color');
+    }));
+    expect(colors).toEqual([getAvatarColor('ada@example.com'), getAvatarColor('ada@example.com')]);
   });
 
   it('offers account actions on a desktop, not the pages its header has', async () => {
