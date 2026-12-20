@@ -1395,7 +1395,14 @@ export class MailboxPage extends LitElement {
       // A cursor moved away from the reader must never answer the wrong sender.
       if (isBulk || !readerCurrent || (fromList && !focused.includes(this.keyOf(this.selectedMessage)))) return;
       e.preventDefault();
-      await reader.answerFromKeyboard(key === 'r' ? 'reply' : key === 'a' ? 'replyAll' : 'forward');
+      this.shortcutProcessing = true;
+      try {
+        await reader.answerFromKeyboard(key === 'r' ? 'reply' : key === 'a' ? 'replyAll' : 'forward');
+      } catch (err) {
+        Logger.error('Keyboard message action failed', err);
+      } finally {
+        this.shortcutProcessing = false;
+      }
       return;
     }
 

@@ -198,6 +198,29 @@ describe('mail action shortcuts', () => {
     expect(answer).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores repeated reply presses while the first action is pending and clears shortcutProcessing afterward', async () => {
+    const { page } = await shownInbox();
+    page.selectedMessage = page.messages[0];
+    await page.updateComplete;
+    const reader = shadow<El>(page, 'alps-message-reader');
+    await reader.updateComplete;
+    const resolvers: (() => void)[] = [];
+    const answer = vi.spyOn(reader, 'answerFromKeyboard').mockImplementation(
+      () => new Promise<void>(resolve => { resolvers.push(resolve); })
+    );
+
+    press(reader, 'r');
+    press(reader, 'r');
+    expect(answer).toHaveBeenCalledTimes(1);
+
+    resolvers.shift()!();
+    await flush();
+    press(reader, 'r');
+    expect(answer).toHaveBeenCalledTimes(2);
+    resolvers.shift()!();
+    await flush();
+  });
+
   it('accepts the Shift needed to type a slash on some layouts', async () => {
     const { page } = await shownInbox();
     const search = vi.spyOn(shadow<El>(page, 'app-header'), 'focusSearch');
