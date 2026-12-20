@@ -14,11 +14,13 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/fernet/fernet-go"
+	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/migadu/alps"
 	"github.com/migadu/alps/provider"
 	_ "github.com/migadu/alps/provider/imap"
 	_ "github.com/migadu/alps/provider/maildir"
 	_ "github.com/migadu/alps/provider/multi"
+	"golang.org/x/net/idna"
 )
 
 type ConfigError struct {
@@ -412,6 +414,26 @@ func proxyNetworks(key string, entries []string) ([]*net.IPNet, error) {
 	return trustedProxies, nil
 }
 
+// Only the per-host mode can inherit TLS domains. Adding a certificate must
+// never expand an explicit origin list or the scope of a shared RP ID.
+func (c *Config) webAuthnOrigins() []string {
+	if c.WebAuthn.RPOrigins != nil || c.WebAuthn.RPID != "" || !c.TLS.Enabled || c.TLS.Provider != "letsencrypt" {
+		return c.WebAuthn.RPOrigins
+	}
+
+	var origins []string
+	for _, domain := range c.TLS.LetsEncrypt.Domains {
+		// Match autocert.HostWhitelist's normalization. The public HTTPS
+		// port is 443 even when a proxy forwards it to a different listener.
+		host, err := idna.Lookup.ToASCII(domain)
+		if err != nil || protocol.ValidateRPID(host) != nil {
+			continue
+		}
+		origins = append(origins, "https://"+host)
+	}
+	return origins
+}
+
 // ToOptions converts the configuration file structure to alps.Options
 func (c *Config) ToOptions() (alps.Options, error) {
 	if c.Cluster.Enabled {
@@ -427,7 +449,7 @@ func (c *Config) ToOptions() (alps.Options, error) {
 	options.WebAuthn = alps.WebAuthnOptions{
 		RPID:          c.WebAuthn.RPID,
 		RPDisplayName: c.WebAuthn.RPDisplayName,
-		RPOrigins:     c.WebAuthn.RPOrigins,
+		RPOrigins:     c.webAuthnOrigins(),
 	}
 
 	branding, err := c.Branding.toOptions()

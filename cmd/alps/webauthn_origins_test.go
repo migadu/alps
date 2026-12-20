@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -58,5 +59,63 @@ func TestStartupWarnsForWebAuthnOriginsOutsideRPID(t *testing.T) {
 				t.Errorf("origins warning=%v want%v: %s", warned, tc.warn, logs)
 			}
 		})
+	}
+}
+
+func TestWebAuthnOriginsFromTLS(t *testing.T) {
+	const base = `
+[server]
+addr = ":1323"
+[smtp]
+server = "smtps://smtp.example.test"
+[provider.imap]
+server = "imaps://imap.example.test"
+[tls]
+`
+	const active = "enabled = true\nprovider = \"letsencrypt\""
+	const domains = `
+[tls.letsencrypt]
+domains = ["Mail.example.org", "webmail.example.net", "bücher.example"]
+default_domain = "extra.example.org"
+[webauthn]
+display_name = "Mail"
+`
+	for _, tc := range []struct {
+		name, tls, webauthn string
+		want                []string
+	}{
+		{"public HTTPS independent of listener", active, "", []string{"https://mail.example.org", "https://webmail.example.net", "https://xn--bcher-kva.example"}},
+		{"restricted list replaces TLS domains", active, `origins = ["https://mail.example.org:8443"]`, []string{"https://mail.example.org:8443"}},
+		{"explicit empty list keeps local defaults", active, "origins = []", nil},
+		{"fixed RP ID keeps separate allowlist", active, `rpid = "example.org"`, nil},
+		{"TLS disabled", `provider = "letsencrypt"`, "", nil},
+		{"file certificates", "enabled = true\nprovider = \"file\"", "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := LoadConfigString(base + tc.tls + domains + tc.webauthn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts, err := c.ToOptions()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(opts.WebAuthn.RPOrigins, tc.want) {
+				t.Errorf("origins = %q, want %q", opts.WebAuthn.RPOrigins, tc.want)
+			}
+		})
+	}
+}
+
+func TestWebAuthnInheritsOnlyExactTLSHostnames(t *testing.T) {
+	var c Config
+	c.TLS.Enabled = true
+	c.TLS.Provider = "letsencrypt"
+	c.TLS.LetsEncrypt.Domains = []string{
+		"*.example.org", "https://mail.example.org", "mail.example.org:8443",
+		"mail.example.org/path", "user@mail.example.org", "127.0.0.1", "mail.example.org",
+	}
+	if got := c.webAuthnOrigins(); !slices.Equal(got, []string{"https://mail.example.org"}) {
+		t.Fatalf("unexpected inherited origins: %q", got)
 	}
 }

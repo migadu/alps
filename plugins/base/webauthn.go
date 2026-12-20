@@ -123,7 +123,12 @@ func handleSetupBegin(ctx *alps.Context) error {
 	}
 
 	// Begin registration with explicit exclusions
-	options, session, err := ctx.Server.WebAuthn.BeginRegistration(user, webauthn.WithExclusions(exclusions))
+	rpID, origin, err := ctx.WebAuthnParty()
+	if err != nil {
+		return err
+	}
+	options, session, err := ctx.Server.WebAuthn.BeginRegistration(user, webauthn.WithExclusions(exclusions),
+		webauthn.WithRegistrationRelyingPartyID(rpID), webauthn.WithRegistrationOrigin(origin))
 	if err != nil {
 		return fmt.Errorf("failed to begin registration: %v", err)
 	}
@@ -206,6 +211,9 @@ func handleSetupFinish(ctx *alps.Context) error {
 		var session webauthn.SessionData
 		if err := json.Unmarshal([]byte(sessionDataStored.Challenge), &session); err != nil {
 			return fmt.Errorf("failed to unmarshal session: %v", err)
+		}
+		if !ctx.MatchesWebAuthnOrigin(session.Origin) {
+			return alps.NewHTTPError(http.StatusForbidden, "WebAuthn origin mismatch")
 		}
 
 		creds.UserID = sessionDataStored.UserID
@@ -467,9 +475,12 @@ func handleVerifyBegin(ctx *alps.Context) error {
 		credentials: creds,
 	}
 
-	// Begin WebAuthn authentication
-	// Use UserVerificationPreferred to allow both platform (fingerprint) and cross-platform (security key) authenticators
+	rpID, origin, err := ctx.WebAuthnParty()
+	if err != nil {
+		return err
+	}
 	options, webauthnSession, err := ctx.Server.WebAuthn.BeginLogin(user,
+		webauthn.WithLoginRelyingPartyID(rpID), webauthn.WithLoginOrigin(origin),
 		webauthn.WithUserVerification(protocol.VerificationDiscouraged))
 	if err != nil {
 		return fmt.Errorf("failed to begin login: %v", err)
@@ -527,6 +538,9 @@ func handleVerifyFinish(ctx *alps.Context) error {
 		var sessionData webauthn.SessionData
 		if err := json.Unmarshal([]byte(sessionDataStored.Challenge), &sessionData); err != nil {
 			return fmt.Errorf("failed to unmarshal session: %v", err)
+		}
+		if !ctx.MatchesWebAuthnOrigin(sessionData.Origin) {
+			return alps.NewHTTPError(http.StatusForbidden, "WebAuthn origin mismatch")
 		}
 
 		// Load credentials. Failing to is an outage, and must not read as a key

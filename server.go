@@ -60,6 +60,12 @@ func newServer(logger Logger, options *Options) (*Server, error) {
 		Options: options,
 	}
 
+	wa, err := newWebAuthn(logger, options.WebAuthn)
+	if err != nil {
+		return nil, fmt.Errorf("initialize WebAuthn: %w", err)
+	}
+	s.WebAuthn = wa
+
 	if err := s.parseSMTPServer(); err != nil {
 		return nil, err
 	}

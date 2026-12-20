@@ -461,24 +461,22 @@ level = "info"
 
 [webauthn]
 # WebAuthn Configuration for Two-Factor Authentication (2FA)
-# Required for WebAuthn to work in production environments. Security keys work
-# only when rpid and origins match the hostname users reach ALPS at, so set
-# both to it. Each key falls back to its default on its own, and ALPS logs a
-# warning at startup when rpid is unset, and one for each origin whose host is
-# not rpid or a name under it (such as the localhost defaults once rpid is
-# set). See docs/WEBAUTHN.md.
-
-# The Relying Party ID (usually your domain name) (default: "localhost")
-# rpid = "webmail.example.com"
+# With rpid and origins omitted, built-in Let's Encrypt supplies one HTTPS
+# origin per configured domain on port 443. Each hostname has its own RP ID.
+# A key works only under the RP ID it was enrolled with.
+# Set rpid to a common parent domain to share keys across trusted subdomains.
+# Keep an existing shared RP ID when upgrading. See docs/WEBAUTHN.md.
+# rpid = "example.com"
 
 # The display name shown to users during authentication
 # (default: "Alps Webmail")
 # display_name = "Alps Webmail"
 
-# Allowed origins for WebAuthn requests
-# (default: ["http://localhost:1323", "http://localhost:5173"])
-# Must include the exact scheme (https://) and no trailing slash
-# origins = ["https://webmail.example.com"]
+# Set origins to restrict the TLS list, use another public port, or serve
+# behind a TLS-terminating proxy. A fixed rpid also needs an explicit list.
+# Include the scheme and no trailing slash. Without a list or TLS defaults,
+# only http://localhost:1323 and http://localhost:5173 are allowed.
+# origins = ["https://webmail.example.com", "https://mail.example.com"]
 
 [branding]
 # What a deployment changes about how the webmail looks. Left out, it looks
@@ -527,6 +525,8 @@ level = "info"
 # email = "admin@example.com"
 
 # Domains to obtain certificates for (required)
+# WebAuthn also trusts these names on HTTPS port 443 when both [webauthn]
+# rpid and origins are omitted.
 # domains = ["mail.example.com", "webmail.example.com"]
 
 # Default domain for SNI-less connections (optional, default: the first entry

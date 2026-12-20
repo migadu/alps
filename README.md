@@ -32,7 +32,7 @@ All configuration is provided via a TOML configuration file, named by the requir
 
 - Keep `[server] debug` off (the default) in production. With it on, ALPS logs the IMAP, CardDAV, CalDAV and ManageSieve exchanges, message, contact and calendar content included, through `[logging]` at debug level (so not with the example's `level = "info"`).
 - Point `[provider.imap] server` and `[smtp] server` at your own mail servers, since the example uses Migadu's.
-- Set `[webauthn] rpid` to the public hostname and `origins` to its origin (for example `https://webmail.example.com`). Unset, they default to localhost, and security keys work only from localhost.
+- With built-in Let's Encrypt, WebAuthn uses each configured TLS domain on HTTPS port 443 by default. For other deployments, set `[webauthn] origins` to the exact public origins. See [WebAuthn](docs/WEBAUTHN.md) before changing an existing RP ID.
 - The example ships `enabled = true` for CardDAV, CalDAV and ManageSieve with no server: CardDAV and CalDAV then load without a default server, so users get Calendar, Tasks and Contacts only once they enter servers of their own in Settings, and ManageSieve stays off. Set a server for each one you run, or set `enabled = false` for the others.
 
 Run the alps backend server:

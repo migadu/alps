@@ -6,15 +6,30 @@ ALPS supports two-factor authentication (2FA) through the WebAuthn standard. Onc
 
 ## Configuration
 
-2FA depends on the `[webauthn]` section of the configuration (see [CONFIGURATION.md](CONFIGURATION.md#5-webauthn-webauthn)):
+When ALPS serves HTTPS with built-in Let's Encrypt, you can omit both `rpid` and `origins` from [`[webauthn]`](CONFIGURATION.md#5-webauthn-webauthn). ALPS uses each hostname in `[tls.letsencrypt] domains` as its own RP ID and allows the corresponding HTTPS origin on port 443. The internal listener port has no effect. Adding a TLS domain also enables WebAuthn there.
 
-- `rpid` defaults to `localhost`, and ALPS logs a warning at startup when it is unset.
-- `display_name` defaults to `Alps Webmail`.
-- `origins` defaults to `["http://localhost:1323", "http://localhost:5173"]`.
+Set `origins` explicitly if only some TLS domains should support security keys, if users connect on another port, or if a proxy or file certificate provides TLS. This list replaces the TLS defaults. Include the scheme and any non-default port, and leave off the trailing slash.
 
-In production, set `rpid` to the browser-facing hostname and `origins` to its exact origin (scheme included, no trailing slash), for example `rpid = "webmail.example.com"` and `origins = ["https://webmail.example.com"]`. Otherwise adding a key fails. Neither can be derived from a reverse proxy's forwarded headers, so a proxied deployment must set both.
+```toml
+[webauthn]
+origins = ["https://mail.example.org", "https://webmail.example.net:8443"]
+```
 
-At startup ALPS also checks each origin against `rpid`, the port aside. An origin whose host is neither `rpid` nor a name under it is logged as a warning, `WebAuthn: origin "<origin>" is outside rpid "<rpid>"; security-key enrolment will fail; set [webauthn] origins to the browser-facing origin`. That is what the localhost defaults give when `rpid` is set and `origins` is not. An origin without a host name, such as one written without its scheme, is logged as `WebAuthn: origin "<origin>" has no usable hostname; check [webauthn] origins`. Neither stops startup.
+With `rpid` omitted, ALPS uses `mail.example.org` on the first site and `webmail.example.net` on the second. It matches the browser's `Origin` against the list for both registration and sign-in. If the header is absent, ALPS uses the request scheme and host, honoring forwarded values only from [trusted proxies](TLS.md#webauthn-behind-a-proxy). An unlisted origin or a change of origin during the challenge returns `403`.
+
+**Each key works only under its original RP ID.** Two-factor authentication applies to the whole account. To use the same account on a second site with a different RP ID, sign in there with a recovery code, where available, and enroll a key there too. Keep the original site available to users who depend on it.
+
+For trusted subdomains that should share keys, set a common RP ID explicitly. For example, keys enrolled under `example.org` work on both sites below.
+
+```toml
+[webauthn]
+rpid = "example.org"
+origins = ["https://mail.example.org", "https://webmail.example.org"]
+```
+
+When upgrading, keep any shared `rpid`. Removing a fixed `rpid` preserves existing keys on a host with that exact name, but changes the RP ID on its subdomains.
+
+The default `display_name` is `Alps Webmail`. With no inherited or explicit origins, ALPS allows only `http://localhost:1323` and `http://localhost:5173`. An explicit `origins = []` keeps those local defaults. At startup ALPS logs the origins inherited from TLS and warns about origins without a hostname or outside a fixed RP ID.
 
 2FA also needs a store that keeps the account's record: an IMAP server that advertises METADATA or METADATA-SERVER, or the maildir provider (see [Storage Mechanism](#storage-mechanism)).
 
