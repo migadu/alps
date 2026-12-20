@@ -8,6 +8,7 @@ import { Editor, Extension, Node as TiptapNode, getSchema } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
 import { DOMParser as SchemaParser, DOMSerializer } from '@tiptap/pm/model';
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
+import type { EditorState } from '@tiptap/pm/state';
 import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
@@ -28,7 +29,7 @@ import { readUserSettings, settingsContext } from '../store/settings-store';
 import type { SettingsStore } from '../store/settings-store';
 import type { QuoteSource } from '../store/compose-store';
 import { QUOTE_ATTRIBUTE } from '../utils/email-quote';
-import { escapeHtml, sanitizeMessageHTML, sanitizeQuotedHTML, stripCssUrls, withoutCidReferences } from '../utils/html-sanitizer';
+import { cidFromUrl, escapeHtml, sanitizeMessageHTML, sanitizeQuotedHTML, stripCssUrls, withoutCidReferences } from '../utils/html-sanitizer';
 import type { SanitizeOptions } from '../utils/html-sanitizer';
 import { applyThemeToIframe, htmlToPlainText, setupIframeSizing } from '../utils/reader-utils';
 import {
@@ -76,6 +77,66 @@ const plainTextOf = new WeakMap<ProseMirrorNode, string>();
  * only once it is new to the document or the list has changed.
  */
 const clearedOf = new WeakMap<ProseMirrorNode, readonly string[]>();
+
+type ImageSource = (id: string) => File | string | undefined;
+
+// The editor stores only the Content-ID. A live image can use a local file
+// or a part of this draft, never a URL supplied by pasted or saved HTML.
+const InlineImage = TiptapNode.create<{ source: ImageSource }>({
+  name: 'inlineImage',
+  inline: true,
+  group: 'inline',
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return { cid: { parseHTML: () => null }, alt: { default: '' } };
+  },
+  parseHTML() {
+    return [{
+      tag: 'img[src]',
+      getAttrs: el => {
+        const cid = cidFromUrl(el.getAttribute('src') || '');
+        return cid && this.options.source(cid) ? { cid } : false;
+      },
+    }];
+  },
+  renderHTML({ node }) {
+    return ['img', { src: 'cid:' + node.attrs.cid, alt: node.attrs.alt, style: 'max-width: 100%; height: auto;' }];
+  },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('img');
+      dom.alt = node.attrs.alt;
+      dom.decoding = 'async';
+      const source = this.options.source(node.attrs.cid);
+      if (source instanceof File) {
+        const url = URL.createObjectURL(source);
+        dom.src = url;
+        return { dom, destroy: () => URL.revokeObjectURL(url) };
+      }
+      if (source) dom.src = source;
+      return { dom };
+    };
+  },
+});
+
+// Also runs after Undo, which can bring back nodes whose parts a draft
+// save has already discarded. Map positions past any earlier deletions.
+function clearDiscardedImages(state: EditorState, discarded: readonly string[]) {
+  const lost = new Set(discarded);
+  const tr = state.tr;
+  state.doc.descendants((node, position) => {
+    if (node.type.name === InlineImage.name && lost.has(node.attrs.cid)) {
+      const from = tr.mapping.map(position);
+      tr.delete(from, from + node.nodeSize);
+    }
+    if (node.type.name !== QuotedMessage.name || clearedOf.get(node) === discarded) return;
+    const html = withoutCidReferences(node.attrs.html, lost);
+    if (html !== node.attrs.html) tr.setNodeMarkup(tr.mapping.map(position), undefined, { ...node.attrs, html });
+    else clearedOf.set(node, discarded);
+  });
+  return tr;
+}
 
 /**
  * The original message in a reply or forward, held as one block the editor
@@ -216,14 +277,7 @@ const QuotedMessage = TiptapNode.create<QuotedMessageOptions>({
         appendTransaction: (transactions, _before, state) => {
           const discarded = this.options.discarded();
           if (!discarded.length || !transactions.some((tr) => tr.docChanged)) return null;
-          const lost = new Set(discarded);
-          const tr = state.tr;
-          state.doc.descendants((node, position) => {
-            if (node.type !== this.type || clearedOf.get(node) === discarded) return;
-            const html = withoutCidReferences(node.attrs.html, lost);
-            if (html !== node.attrs.html) tr.setNodeMarkup(position, undefined, { ...node.attrs, html });
-            else clearedOf.set(node, discarded);
-          });
+          const tr = clearDiscardedImages(state, discarded);
           return tr.docChanged ? tr.setMeta('addToHistory', false) : null;
         },
       }),
@@ -691,6 +745,8 @@ export class AlpsMessageComposer extends LitElement {
   /** Sources omitted by a completed save, also removed from the live quote. */
   @property({ attribute: false }) discardedInlineIds: string[] = [];
 
+  @property({ attribute: false }) imageSource: ImageSource = () => undefined;
+
   @state() private attachments: Attachment[] = [];
 
   @state() private bubbleMenuState: 'view' | 'edit' = 'view';
@@ -867,15 +923,8 @@ export class AlpsMessageComposer extends LitElement {
 
   updated(changedProperties: PropertyValues) {
     if (changedProperties.has('discardedInlineIds') && this.editor && this.discardedInlineIds.length) {
-      const lost = new Set(this.discardedInlineIds);
-      const transaction = this.editor.state.tr;
-      this.editor.state.doc.descendants((node, position) => {
-        if (node.type.name !== QuotedMessage.name) return;
-        const html = withoutCidReferences(node.attrs.html, lost);
-        if (html !== node.attrs.html) transaction.setNodeMarkup(position, undefined, { ...node.attrs, html });
-      });
+      const transaction = clearDiscardedImages(this.editor.state, this.discardedInlineIds);
       if (transaction.docChanged) {
-        // Same-size atom nodes preserve the selection and authored content.
         // The store already reconciled this HTML as part of the save result.
         this.editor.view.dispatch(transaction.setMeta('preventUpdate', true).setMeta('addToHistory', false));
         this.htmlText = serializeEditorHtml(this.editor);
@@ -978,6 +1027,7 @@ export class AlpsMessageComposer extends LitElement {
         TextDirection,
         Indent,
         QuoteBar,
+        InlineImage.configure({ source: id => this.imageSource(id) }),
         QuotedMessage.configure({
           themed: () => this._themed(),
           inlineImages: () => ({
@@ -1153,11 +1203,24 @@ export class AlpsMessageComposer extends LitElement {
     const { selection, doc } = editor.state;
     if (!(selection instanceof NodeSelection)) return;
     const after = selection.to;
+    if (selection.node.isInline) {
+      editor.commands.setTextSelection(after);
+      return;
+    }
     if (doc.resolve(after).nodeAfter?.isTextblock) {
       editor.commands.setTextSelection(after + 1);
       return;
     }
     editor.chain().insertContentAt(after, { type: 'paragraph' }).setTextSelection(after + 1).run();
+  }
+
+  public insertImage(cid: string, alt: string, drop?: DragEvent) {
+    const editor = this.editor;
+    if (!editor || editor.isDestroyed || this.format !== 'html') return;
+    const point = drop && editor.view.posAtCoords({ left: drop.clientX, top: drop.clientY });
+    if (point) editor.commands.setTextSelection(point.pos);
+    else this.leaveSelectedNode();
+    editor.chain().focus().insertContent({ type: InlineImage.name, attrs: { cid, alt } }).run();
   }
 
   public insertEmoji(emoji: string) {
@@ -1306,6 +1369,15 @@ export class AlpsMessageComposer extends LitElement {
        infinite animation, and a still bar reads as a caret. */
     .editor-container .ProseMirror [contenteditable="false"] {
       white-space: normal;
+    }
+
+    .editor-container .ProseMirror img:not(.ProseMirror-separator) {
+      max-inline-size: 100%;
+      block-size: auto;
+    }
+
+    .editor-container .ProseMirror img.ProseMirror-selectednode {
+      outline: 2px solid var(--accent-color);
     }
 
     .editor-container .ProseMirror img.ProseMirror-separator {

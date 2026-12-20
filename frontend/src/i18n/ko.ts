@@ -507,6 +507,7 @@ export const ko = {
     subject: '제목',
     toggleFormatting: '서식 옵션 표시 전환',
     attachFiles: '파일 첨부',
+    insertImage: '이미지 삽입',
     insertLink: '링크 삽입',
     insertEmoji: '이모지 삽입',
     send: '보내기',

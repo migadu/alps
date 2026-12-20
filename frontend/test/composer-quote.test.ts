@@ -442,3 +442,21 @@ describe('a text-only original', () => {
     expect(style).toContain('color: red');
   });
 });
+
+it('draws only images backed by this draft and serializes only their Content-IDs', async () => {
+  const composer = await openComposer(
+    '<p><img src=" cid:<chart> " cid="other" alt="Chart"><img src="cid:missing">' +
+    '<img src="https://remote.example/track"><img src="/proxy?url=remote"><img src="data:image/png;base64,AAAA"></p>',
+    { imageSource: (id: string) => id === 'chart' ? '/mailboxes/Drafts/messages/4/raw?part=2' : undefined },
+  );
+  const drawn = composer.editor!.view.dom.querySelectorAll('img:not(.ProseMirror-separator)');
+  expect(drawn).toHaveLength(1);
+  expect(drawn[0].getAttribute('src')).toBe('/mailboxes/Drafts/messages/4/raw?part=2');
+  expect((drawn[0] as HTMLImageElement).decoding).toBe('async');
+  const images = parse(typeLine(composer, 'Edited').html).querySelectorAll('img');
+  expect(images).toHaveLength(1);
+  expect(images[0].getAttribute('src')).toBe('cid:chart');
+  composer.discardedInlineIds = ['chart'];
+  await composer.updateComplete;
+  expect(parse(composer.htmlText).querySelector('img')).toBeNull();
+});

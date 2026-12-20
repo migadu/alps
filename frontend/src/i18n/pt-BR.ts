@@ -529,6 +529,7 @@ export const ptBR = {
     subject: 'Assunto',
     toggleFormatting: 'Alternar opções de formatação',
     attachFiles: 'Anexar arquivos',
+    insertImage: 'Inserir imagem',
     insertLink: 'Inserir link',
     insertEmoji: 'Inserir emoji',
     send: 'Enviar',

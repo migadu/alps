@@ -567,6 +567,7 @@ export const ar = {
     subject: 'الموضوع',
     toggleFormatting: 'إظهار خيارات التنسيق أو إخفاؤها',
     attachFiles: 'إرفاق ملفات',
+    insertImage: 'إدراج صورة',
     insertLink: 'إدراج رابط',
     insertEmoji: 'إدراج رمز تعبيري',
     send: 'إرسال',

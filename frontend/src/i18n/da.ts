@@ -521,6 +521,7 @@ export const da: TranslationDictionary = {
     subject: 'Emne',
     toggleFormatting: 'Vis/skjul formateringsmuligheder',
     attachFiles: 'Vedhæft filer',
+    insertImage: 'Indsæt billede',
     insertLink: 'Indsæt link',
     insertEmoji: 'Indsæt emoji',
     send: 'Send',

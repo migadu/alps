@@ -524,6 +524,7 @@ export const nl: TranslationDictionary = {
         subject: 'Onderwerp',
         toggleFormatting: 'Opmaakopties in- of uitschakelen',
         attachFiles: 'Bestanden bijvoegen',
+        insertImage: 'Afbeelding invoegen',
         insertLink: 'Link invoegen',
         insertEmoji: 'Emoji invoegen',
         send: 'Verzenden',

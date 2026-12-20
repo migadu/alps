@@ -543,6 +543,7 @@ export const ru = {
     subject: 'Тема',
     toggleFormatting: 'Показать или скрыть форматирование',
     attachFiles: 'Прикрепить файлы',
+    insertImage: 'Вставить изображение',
     insertLink: 'Вставить ссылку',
     insertEmoji: 'Вставить эмодзи',
     send: 'Отправить',

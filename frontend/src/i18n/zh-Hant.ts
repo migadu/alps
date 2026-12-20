@@ -507,6 +507,7 @@ export const zhHant = {
     subject: '主旨',
     toggleFormatting: '顯示或隱藏格式選項',
     attachFiles: '新增附件',
+    insertImage: '插入圖片',
     insertLink: '插入連結',
     insertEmoji: '插入表情符號',
     send: '傳送',

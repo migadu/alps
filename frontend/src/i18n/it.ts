@@ -448,6 +448,7 @@ export const it = {
     subject: 'Oggetto',
     toggleFormatting: 'Attiva/disattiva opzioni di formattazione',
     attachFiles: 'Allega file',
+    insertImage: 'Inserisci immagine',
     insertLink: 'Inserisci link',
     insertEmoji: 'Inserisci emoji',
     send: 'Invia',

@@ -1,7 +1,7 @@
 import { createContext } from '@lit/context';
 import { messageOperations, MissingUploadsError } from '../services/message-operations';
 import { activeUsername, ownAddress, readUserSettings, type SettingsState } from './settings-store';
-import { abortUploads, inlinePartsOf } from '../utils/attachment-utils';
+import { abortUploads, deleteAttachment, inlinePartsOf } from '../utils/attachment-utils';
 import { Logger } from '../utils/logger';
 import { appendReplyFields } from '../utils/reply-context';
 import { cidReferencesOf, escapeHtml, withoutCidReferences } from '../utils/html-sanitizer';
@@ -106,9 +106,11 @@ export const reconcileSavedAttachments = (latest: any[], sent: any[], stored: an
   return latest.map(a => {
     const key = sourceKey(a);
     const stored = key && sentKeys.has(key) && storedFrom.get(key);
-    return stored ? { ...stored, ...(a.contentId && { contentId: a.contentId }) } : a;
+    return stored ? { ...stored, ...(a.contentId && { contentId: a.contentId }), ...(a.inserted && { inserted: true }) } : a;
   });
 };
+
+const normalizeId = (id: string) => id.replace(/^<|>$/g, '');
 
 /**
  * The attachments a save or a send of the composer posts. In plain text not
@@ -123,17 +125,19 @@ export const reconcileSavedAttachments = (latest: any[], sent: any[], stored: an
  * which most mail shows the recipients as attachments. Only those the message
  * showed as it opened, though. A part filed inline that it never showed is
  * carried as the body's all the same (see inlinePartsOf), and goes as before.
+ * A newly inserted image was never in initialHtml. Its last reference going
+ * away is always a deletion, even after an autosave turned it into a part.
  */
 export const postedAttachments = (c: ComposerInstance): any[] => {
   const attachments = c.attachments || [];
   if (c.format !== 'html') return attachments.filter(a => !a.inline);
-  const idOf = (a: any) => String(a.contentId).replace(/^<|>$/g, '');
+  const idOf = (a: any) => normalizeId(String(a.contentId));
   const named = attachments.filter(a => a.inline && a.contentId);
   if (!named.length) return attachments;
   const shown = cidReferencesOf(c.html || '');
   if (named.every(a => shown.has(idOf(a)))) return attachments;
   const shownAtOpening = cidReferencesOf(c.initialHtml || '');
-  return attachments.filter(a => !named.includes(a) || shown.has(idOf(a)) || !shownAtOpening.has(idOf(a)));
+  return attachments.filter(a => !named.includes(a) || shown.has(idOf(a)) || (!a.inserted && !shownAtOpening.has(idOf(a))));
 };
 
 /** The attachments a save of `saved` left out: see postedAttachments. */
@@ -141,6 +145,14 @@ const leftOutBy = (saved: ComposerInstance): any[] => {
   const posted = postedAttachments(saved);
   return (saved.attachments || []).filter(a => !posted.includes(a));
 };
+
+/** A deleted image left out of a successful save or send was never
+ * consumed by the server. Until then it can still be restored by Undo. */
+export function releaseOmittedUploads(saved: ComposerInstance) {
+  if (saved.attachments?.some(a => a.inline && a.uuid)) {
+    for (const a of leftOutBy(saved)) if (a.uuid) void deleteAttachment(a.uuid);
+  }
+}
 
 /**
  * The attachments left in a composer once a save of `saved` has landed:
@@ -167,7 +179,6 @@ export const discardedInlineAfterSave = (
   // Only inline parts are ever left out, and in HTML only by their Content-ID.
   const omitted = leftOutBy(saved);
   if (!omitted.length) return {};
-  const normalizeId = (id: string) => id.replace(/^<|>$/g, '');
   const lost = new Set<string>(omitted.map(a => a.contentId).filter(Boolean).map(normalizeId));
   if (omitted.some(a => !a.contentId)) {
     // Older local drafts predate stable Content-ID metadata. The new draft's
@@ -185,12 +196,28 @@ export const discardedInlineAfterSave = (
       }
     }
   }
+  return discardInlineIds(latest, lost);
+};
+
+function discardInlineIds(latest: ComposerInstance, lost: Set<string>, removeImages = false): Partial<ComposerInstance> {
   if (!lost.size) return {};
   return {
-    html: withoutCidReferences(latest.html || '', lost),
+    html: withoutCidReferences(latest.html || '', lost, removeImages),
     discardedInlineIds: [...new Set([...(latest.discardedInlineIds || []).map(normalizeId), ...lost])],
   };
-};
+}
+
+/** A lost image upload must be visible in the tray like any missing file,
+ * and its former position must not send a dangling cid: URL. */
+export function recoverUploads(c: ComposerInstance, attachments: any[]): Partial<ComposerInstance> {
+  const lost = new Set<string>();
+  const recovered = attachments.map(a => {
+    if (!a.missing || !a.inline) return a;
+    lost.add(a.contentId);
+    return { filename: a.filename, size: a.size, missing: true };
+  });
+  return { attachments: recovered, ...discardInlineIds(c, lost, true) };
+}
 
 /**
  * Where the quote's images are shown from once a save of `saved` has stored
@@ -216,8 +243,23 @@ export const quoteSourceAfterSave = (
  * filed as an attachment, as Outlook and Apple Mail file their inline images,
  * for a file by that disposition, and wrote it beside the body.
  */
-export const inlinePartPaths = (posted: any[]): string =>
+const inlinePartPaths = (posted: any[]): string =>
   posted.filter(a => a.inline && a.partPath).map(a => a.partPath).join(',');
+
+/** Shared by send, autosave and the sign-out draft flush. */
+export function appendAttachmentFields(formData: FormData, composer: ComposerInstance) {
+  const attachments = postedAttachments(composer);
+  const uuids = attachments.map(a => a.uuid).filter(Boolean).join(',');
+  if (uuids) formData.append('attachment-uuids', uuids);
+
+  const prev = attachments.map(a => a.partPath).filter(Boolean).join(',');
+  if (prev) formData.append('prev_attachments', prev);
+  const inline = inlinePartPaths(attachments);
+  if (inline) formData.append('inline_attachments', inline);
+  for (const a of attachments) {
+    if (a.uuid && a.inline && a.contentId) formData.append(`inline_upload_${a.uuid}`, a.contentId);
+  }
+}
 
 const isBlockedAddress = (addr: string): boolean => {
   const lowerEmail = bareAddress(addr);
@@ -444,10 +486,10 @@ export class ComposeStore extends EventTarget {
             // after the session expired: kept, it made every save and the send
             // fail. So it is listed as one to add again; so is one that was
             // being added again when the tab went away.
-            attachments: (draft.attachments || [])
+            ...recoverUploads(draft, (draft.attachments || [])
               .map(att => (att.uploading && att._replaces ? att._replaces : att))
-              .filter(att => !att.uploading && (att.uuid || att.partPath || att.missing))
-              .map(att => (att.uuid ? uploadGone(att) : att)),
+              .filter(att => att.inline || (!att.uploading && (att.uuid || att.partPath || att.missing)))
+              .map(att => (att.uuid || att.uploading ? uploadGone(att) : att))),
             isSending: false,
             // A save or a deferred close the tab or the session went away in.
             // Kept, it would refuse every later save, or hide the window.
@@ -780,9 +822,8 @@ export class ComposeStore extends EventTarget {
             const gone = new Set(error.uuids);
             const current = this.getComposer(id);
             if (current) {
-              this.updateComposer(id, {
-                attachments: (current.attachments || []).map(a => (a.uuid && gone.has(a.uuid) ? uploadGone(a) : a)),
-              });
+              this.updateComposer(id, recoverUploads(current,
+                (current.attachments || []).map(a => (a.uuid && gone.has(a.uuid) ? uploadGone(a) : a))));
             }
             saved = null;
           }
@@ -791,6 +832,7 @@ export class ComposeStore extends EventTarget {
             failed = true;
             continue;
           }
+          releaseOmittedUploads(composer);
           const current = this.getComposer(id);
           if (current && draftContentKey(current) !== contentKey) {
             // Stored, but not as it is now: record the stored draft, so the
@@ -871,15 +913,7 @@ export class ComposeStore extends EventTarget {
     }
     formData.append('save_as_draft', '1');
 
-    const attachments = postedAttachments(composer);
-    const uuids = attachments.map(a => a.uuid).filter(Boolean).join(',');
-    if (uuids) formData.append('attachment-uuids', uuids);
-
-    const prev = attachments.map(a => a.partPath).filter(Boolean).join(',');
-    if (prev) formData.append('prev_attachments', prev);
-    const inline = inlinePartPaths(attachments);
-    if (inline) formData.append('inline_attachments', inline);
-
+    appendAttachmentFields(formData, composer);
     if (composer.draftMailbox) formData.append('draft_mailbox', composer.draftMailbox);
     if (composer.draftUid) formData.append('draft_uid', composer.draftUid);
     appendReplyFields(formData, composer);

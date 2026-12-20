@@ -519,6 +519,7 @@ export const pt = {
     subject: 'Assunto',
     toggleFormatting: 'Alternar opções de formatação',
     attachFiles: 'Anexar ficheiros',
+    insertImage: 'Inserir imagem',
     insertLink: 'Inserir ligação',
     insertEmoji: 'Inserir emoji',
     send: 'Enviar',

@@ -519,6 +519,7 @@ export const en = {
     subject: 'Subject',
     toggleFormatting: 'Toggle Formatting Options',
     attachFiles: 'Attach Files',
+    insertImage: 'Insert Image',
     insertLink: 'Insert Link',
     insertEmoji: 'Insert Emoji',
     send: 'Send',

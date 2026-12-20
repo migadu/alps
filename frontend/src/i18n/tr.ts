@@ -519,6 +519,7 @@ export const tr = {
     subject: 'Konu',
     toggleFormatting: 'Biçimlendirme Seçeneklerini Aç/Kapat',
     attachFiles: 'Dosya Ekle',
+    insertImage: 'Resim Ekle',
     insertLink: 'Bağlantı Ekle',
     insertEmoji: 'Emoji Ekle',
     send: 'Gönder',

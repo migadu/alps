@@ -509,6 +509,7 @@ export const zhHans: TranslationDictionary = {
     subject: '主题',
     toggleFormatting: '切换格式选项',
     attachFiles: '添加附件',
+    insertImage: '插入图片',
     insertLink: '插入链接',
     insertEmoji: '插入表情符号',
     send: '发送',
