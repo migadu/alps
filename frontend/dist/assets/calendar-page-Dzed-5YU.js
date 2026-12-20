@@ -1,4 +1,4 @@
-import{C as e,a as t,c as n,d as r,h as i,l as a,m as o,o as s,s as c,t as l,u,v as d,x as f,y as p}from"./lit-L0IAGrW1.js";import{$t as ee,At as m,C as h,Ct as g,Dt as te,Et as _,Gt as v,Jt as ne,Kt as y,Lt as re,Mt as ie,Nt as b,Ot as ae,Qt as oe,S as se,St as ce,Tt as x,Vt as le,Xt as S,Yt as C,Zt as w,_t as T,b as ue,bt as E,c as D,d as de,en as fe,f as O,gt as pe,ht as k,i as me,jt as he,kt as ge,l as _e,lt as ve,mt as ye,o as be,p as xe,pt as Se,qt as A,r as Ce,s as we,t as Te,tn as Ee,u as De,ut as Oe,vt as ke,w as Ae,wt as je,x as Me,xt as j,yt as Ne}from"./index-BRkGAgyl.js";import{n as Pe,t as Fe}from"./task-panel-BWYX2i9A.js";import{a as M,h as Ie,n as N,t as P,x as F}from"./alps-button-DdztISqJ.js";import{T as Le,b as Re,c as ze,i as Be,l as Ve,n as He,o as Ue,p as We,s as Ge,w as Ke,x as qe}from"./settings-store-CuirHZrS.js";import{a as Je,i as Ye,r as Xe,s as Ze}from"./alps-input-BwcDPHns.js";import{c as I,l as Qe,n as L,o as R}from"./fetch-utils-DMYTzOTp.js";import"./alps-detail-panel-3BwEQZcG.js";import"./alps-textarea-aWk2sIu8.js";import"./alps-address-input-HDciI83-.js";var $e=`application/x-alps-calendar-event`,z,B,et=3,tt=e`
+import{C as e,a as t,c as n,d as r,h as i,l as a,m as o,o as s,s as c,t as l,u,v as d,x as f,y as p}from"./lit-L0IAGrW1.js";import{$t as ee,At as m,C as h,Ct as g,Dt as te,Et as _,Gt as v,Jt as ne,Kt as y,Lt as re,Mt as ie,Nt as b,Ot as ae,Qt as oe,S as se,St as ce,Tt as x,Vt as le,Xt as S,Yt as C,Zt as w,_t as T,b as ue,bt as E,c as D,d as de,en as fe,f as O,gt as pe,ht as k,i as me,jt as he,kt as ge,l as _e,lt as ve,mt as ye,o as be,p as xe,pt as Se,qt as A,r as Ce,s as we,t as Te,tn as Ee,u as De,ut as Oe,vt as ke,w as Ae,wt as je,x as Me,xt as j,yt as Ne}from"./index-DnK_RTbM.js";import{n as Pe,t as Fe}from"./task-panel-bnDJc_ki.js";import{a as M,h as Ie,n as N,t as P,x as F}from"./alps-button-DdztISqJ.js";import{T as Le,b as Re,c as ze,i as Be,l as Ve,n as He,o as Ue,p as We,s as Ge,w as Ke,x as qe}from"./settings-store-CuirHZrS.js";import{a as Je,i as Ye,r as Xe,s as Ze}from"./alps-input-BwcDPHns.js";import{c as I,l as Qe,n as L,o as R}from"./fetch-utils-DMYTzOTp.js";import"./alps-detail-panel-CtlljrMl.js";import"./alps-textarea-aWk2sIu8.js";import"./alps-address-input-BD82O0nE.js";var $e=`application/x-alps-calendar-event`,z,B,et=3,tt=e`
     button[draggable="true"] {
         cursor: grab;
         -webkit-user-select: none;
@@ -2859,6 +2859,7 @@ import{C as e,a as t,c as n,d as r,h as i,l as a,m as o,o as s,s as c,t as l,u,v
 
         /* Tasks have no calendar colour of their own. */
         .calendar-checkbox.tasks {
+            flex: none;
             forced-color-adjust: auto;
             --cal-color: var(--text-secondary, #4b5563);
         }
