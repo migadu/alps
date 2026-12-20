@@ -4,7 +4,7 @@
  * The ultra-compact list draws no avatars either, so it asks for none.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, flush, mount, shadowAll, update, waitFor } from './helpers/dom';
+import { cleanup, flush, mount, shadowAll, text, update, waitFor } from './helpers/dom';
 import '../src/components/message-list';
 
 const TAG = 'alps-message-list';
@@ -65,5 +65,43 @@ describe('sender avatars in the list', () => {
     expect(asked).toEqual([]);
     await update(el, { densityMode: 'compact' });
     await waitFor(() => asked.length === 2, 'verdicts for the compact list');
+  });
+});
+
+describe('own addresses in a message row', () => {
+  const me = { Name: 'Me', Mailbox: 'me', Host: 'example.test' };
+  const alias = { Name: 'Work', Mailbox: 'Work', Host: 'bücher.test' };
+  const ada = { Name: 'Ada', Mailbox: 'ada', Host: 'remote.test' };
+  const settingsStore = Object.assign(new EventTarget(), {
+    getState: () => ({
+      loginAddress: 'me@example.test',
+      identities: [{ name: 'Work', address: 'work@xn--bcher-kva.test' }],
+    }),
+  });
+
+  async function participants(from: typeof me, to: typeof me[], cc: typeof me[] = []) {
+    verdictServer();
+    const message = row(1);
+    const Envelope = { ...message.Envelope, From: [from], To: to, Cc: cc };
+    const el = await mount(TAG, { settingsStore, currentMailbox: 'INBOX', messages: [{ ...message, Envelope }] });
+    return {
+      avatars: shadowAll<HTMLElement & { email: string }>(el, 'alps-avatar').map(a => a.email),
+      caption: text(el, '.message-sender'),
+    };
+  }
+
+  it('leaves the other participants when the account and an alias are copied', async () => {
+    const bob = { Name: 'Bob', Mailbox: 'bob', Host: 'remote.test' };
+    expect(await participants(ada, [me], [alias, bob])).toEqual({
+      avatars: ['ada@remote.test', 'bob@remote.test'], caption: 'Ada, Bob',
+    });
+  });
+
+  it('shows the recipient of a message sent from an alias', async () => {
+    expect(await participants(alias, [ada])).toEqual({ avatars: ['ada@remote.test'], caption: 'Ada' });
+  });
+
+  it('keeps one participant for mail between the account and its alias', async () => {
+    expect(await participants(me, [alias])).toEqual({ avatars: ['me@example.test'], caption: 'Me' });
   });
 });

@@ -9,7 +9,7 @@
 // about the From, with the message still on screen.
 
 import type { Locator, Page } from "@playwright/test";
-import { allowConsoleErrors, expect, login, resetDav, resetSettings, test, toast, USER, waitForSent, type SentMessage } from "./fixtures";
+import { allowConsoleErrors, deliver, expect, login, resetDav, resetSettings, test, toast, USER, waitForSent, type SentMessage } from "./fixtures";
 
 test.afterEach(async ({ page }) => {
   // A composer left open would file its draft into the shared mailbox.
@@ -80,6 +80,20 @@ function header(message: SentMessage, name: string): string | null {
   const line = head.split(/\r?\n/).find((l) => l.toLowerCase().startsWith(`${name.toLowerCase()}:`));
   return line === undefined ? null : line.slice(name.length + 1).trim();
 }
+
+test("adding a sending address removes its extra avatar from the open inbox", async ({ page }) => {
+  const subject = `To my alias ${Date.now()}`;
+  const alias = "engines@work.test";
+  await deliver({ subject, to: alias });
+  await openIdentity(page);
+  const row = page.locator("alps-message-list .message-item").filter({ hasText: subject });
+  await expect(row.locator("alps-avatar")).toHaveCount(2);
+
+  await addAddress(page, "Ada at the Engine", alias);
+  await page.locator("settings-window .close-btn").click();
+  await expect(row.locator("alps-avatar")).toHaveCount(1);
+  await expect(row.locator(".message-sender")).toHaveText("Ada Lovelace");
+});
 
 test("a message is sent from an address added under Identity", async ({ page }) => {
   const subject = `From another address ${Date.now()}`;
