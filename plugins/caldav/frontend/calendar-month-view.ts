@@ -226,6 +226,11 @@ export class CalendarMonthView extends LitElement {
             flex: none;
             font-weight: 600;
         }
+        .event-chip.completed bdi {
+            color: var(--text-secondary, #4b5563);
+            text-decoration: line-through;
+        }
+
         /* An invitation the user declined stays in view, so it can be taken
            back, but reads as not happening. */
         .declined {
@@ -378,13 +383,13 @@ export class CalendarMonthView extends LitElement {
                                 ${this.compact ? '' : dayEvents.slice(0, 4).map(e => html`
                                         <button type="button"
                                             @click=${(event: Event) => openChip(this, e, event)}
-                                            class="event-chip ${isAllDayEvent(e) ? 'all-day' : ''} ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"
+                                            class="event-chip ${isAllDayEvent(e) ? 'all-day' : ''} ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''} ${e.task?.status === 'completed' ? 'completed' : ''}"
                                             draggable=${canDragEvent(e) ? 'true' : 'false'}
                                             @dragstart=${(event: DragEvent) => startEventDrag(event, e, d)} @dragend=${stopEventDrag}
                                             ?data-push-updated=${e.pushUpdated}
                                             style=${e.color ? `--event-color: ${e.color}; --event-text: ${textOnCalendarColor(e.color)}` : nothing}
                                             title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
-                                            ${e.task ? renderIcon('checkCircle') : html`
+                                            ${e.task && e.task.status !== 'completed' ? renderIcon('checkCircle') : html`
                                                 <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
                                             `}<bdi class="event-chip-title">${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
                                             ${!isAllDayEvent(e) ? html`
