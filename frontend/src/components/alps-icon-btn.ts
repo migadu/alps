@@ -13,6 +13,8 @@ export class AlpsIconBtn extends LitElement {
   /** Whether the menu this button opens is open. Unset for a button that
    * opens none: the state belongs on the button, which is in here. */
   @property({ attribute: false }) expanded?: boolean;
+  /** Toggle state for formatting/mode icon buttons. Unset for normal buttons. */
+  @property({ attribute: false }) pressed?: boolean;
 
   /** Focuses the button inside, which is what takes the keys. */
   override focus(options?: FocusOptions): void {
@@ -110,6 +112,7 @@ export class AlpsIconBtn extends LitElement {
         title=${this.title}
         aria-label=${this.icon && this.title ? this.title : nothing}
         aria-expanded=${this.expanded === undefined ? nothing : String(this.expanded)}
+        aria-pressed=${this.pressed === undefined ? nothing : String(this.pressed)}
         ?disabled=${this.disabled}
         class=${this.spinning ? 'spinning' : ''}
         part="button"

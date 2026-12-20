@@ -6,6 +6,7 @@ export const inlineImageStyles = css`
   .inline-image {
     display: inline-block;
     position: relative;
+    direction: ltr;
     max-inline-size: 100%;
     line-height: 0;
   }
@@ -15,7 +16,6 @@ export const inlineImageStyles = css`
     display: none;
     place-items: center;
     position: absolute;
-    direction: ltr;
     inset-inline-end: 0;
     inset-block-end: 0;
     transform: translate(50%, 50%);
@@ -24,11 +24,18 @@ export const inlineImageStyles = css`
     block-size: 24px;
     cursor: nwse-resize;
     touch-action: none;
+    -webkit-user-select: none;
     user-select: none;
+  }
+  .ProseMirror[contenteditable="true"] .image-resize {
+    display: grid;
+    opacity: 0;
+    pointer-events: none;
   }
   .ProseMirror[contenteditable="true"] .ProseMirror-selectednode .image-resize,
   .ProseMirror[contenteditable="true"] .image-resize:is(:focus, .dragging) {
-    display: grid;
+    opacity: 1;
+    pointer-events: auto;
   }
   @media (any-hover: hover) {
     .ProseMirror[contenteditable="true"] .inline-image:hover:not(.ProseMirror-selectednode) {
@@ -37,7 +44,8 @@ export const inlineImageStyles = css`
     }
     /* Hover the wrapper so the grip stays visible past the image edge. */
     .ProseMirror[contenteditable="true"] .inline-image:hover .image-resize {
-      display: grid;
+      opacity: 1;
+      pointer-events: auto;
     }
   }
   .image-resize::after {
@@ -78,8 +86,6 @@ export function inlineImageView(
   const image = document.createElement('img');
   image.alt = node.attrs.alt;
   image.decoding = 'async';
-  const url = source instanceof File ? URL.createObjectURL(source) : source;
-  if (url) image.src = url;
   const grip = document.createElement('span');
   grip.className = 'image-resize';
   grip.tabIndex = 0;
@@ -95,14 +101,24 @@ export function inlineImageView(
   function display(width: number | null) {
     if (width) image.width = width;
     else image.removeAttribute('width');
-    const size = width ?? image.width;
-    grip.setAttribute('aria-valuenow', String(size));
-    grip.setAttribute('aria-valuetext', size + ' px');
-    grip.setAttribute('aria-valuemin', String(minimum()));
-    grip.setAttribute('aria-valuemax', String(maximum()));
+    const min = minimum();
+    const max = maximum();
+    grip.setAttribute('aria-valuemin', String(min));
+    grip.setAttribute('aria-valuemax', String(max));
+    const rawSize = width ?? image.width;
+    if (rawSize > 0) {
+      const size = Math.max(min, Math.min(max, rawSize));
+      grip.setAttribute('aria-valuenow', String(size));
+      grip.setAttribute('aria-valuetext', size + ' px');
+    } else {
+      grip.removeAttribute('aria-valuenow');
+      grip.removeAttribute('aria-valuetext');
+    }
   }
-  display(node.attrs.width);
   image.onload = () => display(node.attrs.width);
+  const url = source instanceof File ? URL.createObjectURL(source) : source;
+  if (url) image.src = url;
+  display(node.attrs.width);
 
   function commit(width: number) {
     const pos = getPos();
@@ -147,6 +163,7 @@ export function inlineImageView(
       view.focus();
       return;
     }
+    if (!view.editable || !image.width) return;
     const step = e.shiftKey ? 10 : 1;
     const widths: Record<string, number> = {
       ArrowLeft: image.width - step, ArrowDown: image.width - step,

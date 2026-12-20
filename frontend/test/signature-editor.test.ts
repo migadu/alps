@@ -1,8 +1,10 @@
 import { afterEach, expect, it } from 'vitest';
 import '../src/components/alps-signature-editor';
+import '../src/components/alps-rich-signature';
+import type { AlpsRichSignature } from '../src/components/alps-rich-signature';
 import type { AlpsSignatureEditor } from '../src/components/alps-signature-editor';
 import type { AlpsTextarea } from '../src/components/alps-textarea';
-import { cleanup, mount, record, shadow, text, update } from './helpers/dom';
+import { cleanup, mount, record, shadow, shadowAll, text, update } from './helpers/dom';
 
 afterEach(cleanup);
 
@@ -34,4 +36,31 @@ it('edits a signature outside Settings and leaves persistence to its owner', asy
   editor.discardUnsavedChanges();
   await editor.updateComplete;
   expect(field.value).toBe('Ada Lovelace');
+});
+
+it('syncs aria-describedby, exposes aria-pressed, and focuses the link input in alps-rich-signature', async () => {
+  const i18n = Object.assign(new EventTarget(), { t: (key: string) => key });
+  const rich = await mount<AlpsRichSignature>('alps-rich-signature', { i18n, value: 'Ada', label: 'Signature' });
+  await rich.updateComplete;
+  const textbox = shadow<HTMLElement>(rich, '[role=textbox]');
+  expect(textbox.hasAttribute('aria-describedby')).toBe(false);
+
+  await update(rich, { errorMessage: 'Too long' });
+  expect(textbox.getAttribute('aria-describedby')).toBe('signature-error');
+
+  const toolButtons = shadowAll<HTMLElement & { updateComplete: Promise<boolean> }>(rich, '.tools alps-icon-btn');
+  await Promise.all(toolButtons.map(btn => btn.updateComplete));
+  for (const btn of toolButtons.slice(0, 3)) {
+    expect(shadow<HTMLButtonElement>(btn, 'button').getAttribute('aria-pressed')).toBe('false');
+  }
+  const linkBtn = toolButtons[3];
+  expect(shadow<HTMLButtonElement>(linkBtn, 'button').getAttribute('aria-expanded')).toBe('false');
+
+  shadow<HTMLButtonElement>(linkBtn, 'button').click();
+  await rich.updateComplete;
+  const linkInput = shadow<HTMLElement & { updateComplete: Promise<boolean> }>(rich, '.link alps-input');
+  await linkInput.updateComplete;
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(shadow<HTMLButtonElement>(linkBtn, 'button').getAttribute('aria-expanded')).toBe('true');
+  expect(linkInput.shadowRoot!.activeElement).toBe(shadow<HTMLInputElement>(linkInput, 'input'));
 });

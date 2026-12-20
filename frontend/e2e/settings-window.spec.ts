@@ -577,7 +577,7 @@ test('dragging the corner resizes only the selected signature image', async ({ p
     await expect(second).toHaveJSProperty('width', 80);
     await second.click();
     await expect(second.locator('..')).toHaveCSS('outline-width', '2px');
-    const slider = settings.getByRole('slider', { name: 'Image width' });
+    const slider = second.locator('..').getByRole('slider', { name: 'Image width' });
     const box = await boxOf(slider);
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
     await page.mouse.move(x, y);

@@ -1022,7 +1022,7 @@ export class AlpsMessageComposer extends LitElement {
         QuoteBar,
         InlineImage.configure({
           source: id => this.imageSource(id),
-          widthLabel: this.i18nStore?.t('messageComposer.imageWidth'),
+          widthLabel: this.i18nStore?.t('messageComposer.imageWidth') || 'Image width',
         }),
         QuotedMessage.configure({
           themed: () => this._themed(),

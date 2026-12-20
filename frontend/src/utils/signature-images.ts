@@ -15,6 +15,7 @@ async function scaleLogo(source: File | string, budget: number) {
     image.src = url;
     await image.decode();
     const w = image.naturalWidth, h = image.naturalHeight;
+    if (!w || !h) throw new Error('Signature image has invalid dimensions');
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d')!;
     // Preserve transparency. Opaque, photographic pictures usually fit at

@@ -86,17 +86,17 @@ export class AlpsRichSignature extends LitElement {
   }
 
   protected updated(changed: PropertyValues) {
-    const attributes = {
+    const attributes: Record<string, string> = {
       class: 'field', dir: 'auto', role: 'textbox', 'aria-multiline': 'true',
       'aria-label': this.label, 'aria-invalid': String(!!this.errorMessage),
-      'aria-describedby': this.errorMessage ? 'signature-error' : '',
+      ...(this.errorMessage ? { 'aria-describedby': 'signature-error' } : {}),
     };
     if (!this.editor) {
       this.displayed = this.value;
       this.editor = new Editor({
         element: this.renderRoot.querySelector('.editor')!,
         injectCSS: false,
-        extensions: [Logo.configure({ widthLabel: this.i18n.t('messageComposer.imageWidth') }), StarterKit.configure({
+        extensions: [Logo.configure({ widthLabel: this.i18n?.t('messageComposer.imageWidth') || 'Image width' }), StarterKit.configure({
           heading: false, blockquote: false, code: false, codeBlock: false,
           bulletList: false, orderedList: false, listItem: false, listKeymap: false,
           horizontalRule: false, trailingNode: false,
@@ -171,6 +171,16 @@ export class AlpsRichSignature extends LitElement {
     }
   }
 
+  private toggleLink() {
+    const opening = this.link === null;
+    this.link = opening ? this.editor?.getAttributes('link').href ?? '' : null;
+    if (opening) {
+      void this.updateComplete.then(() => {
+        this.renderRoot.querySelector<HTMLElement>('.link alps-input')?.focus();
+      });
+    }
+  }
+
   private applyLink() {
     const editor = this.editor;
     const href = this.link?.trim() ?? '';
@@ -190,18 +200,18 @@ export class AlpsRichSignature extends LitElement {
       <div class="tools" @mousedown=${(e: Event) => { e.preventDefault(); }}>
         ${Object.entries({ bold: 'textB', italic: 'textItalic', underline: 'textUnderline' }).map(([mark, icon]) => html`
           <alps-icon-btn icon=${icon}
-            title=${t('messageComposer.' + mark)} ?active=${editor?.isActive(mark)}
+            title=${t('messageComposer.' + mark)} ?active=${editor?.isActive(mark)} .pressed=${!!editor?.isActive(mark)}
             @click=${() => editor?.chain().focus().toggleMark(mark).run()}></alps-icon-btn>
         `)}
-        <alps-icon-btn icon="linkSimple" title=${t('floatingComposer.insertLink')} ?active=${editor?.isActive('link')}
-          @click=${() => { this.link = this.link === null ? editor?.getAttributes('link').href ?? '' : null; }}></alps-icon-btn>
+        <alps-icon-btn icon="linkSimple" title=${t('floatingComposer.insertLink')} ?active=${editor?.isActive('link')} .expanded=${this.link !== null}
+          @click=${this.toggleLink}></alps-icon-btn>
         <alps-icon-btn icon="image" title=${t('floatingComposer.insertImage')} ?disabled=${this.pendingImage}
           @click=${this.pickLogo}></alps-icon-btn>
         ${this.pendingImage ? html`<alps-loader .text=${t('settings.loading')}></alps-loader>` : nothing}
       </div>
       ${this.link === null ? nothing : html`
         <div class="link">
-          <alps-input autofocus type="url" .value=${this.link} label=${t('floatingComposer.linkUrl')}
+          <alps-input type="url" .value=${this.link} label=${t('floatingComposer.linkUrl')}
             placeholder=${t('floatingComposer.linkUrlPlaceholder')}
             @input=${(e: Event) => { this.link = (e.target as HTMLInputElement).value; }}
             @keydown=${(e: KeyboardEvent) => {

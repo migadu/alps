@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
+	"slices"
 	"strings"
 )
 
@@ -25,7 +26,13 @@ func signatureImages(raw, html string) ([]*imapAttachment, error) {
 	}
 	var parts []*imapAttachment
 	remaining := maxSignatureHTML
-	for cid, src := range images {
+	cids := make([]string, 0, len(images))
+	for cid := range images {
+		cids = append(cids, cid)
+	}
+	slices.Sort(cids)
+	for _, cid := range cids {
+		src := images[cid]
 		remaining -= len(src)
 		if remaining < 0 || !inlineUploadID.MatchString(cid) || !strings.Contains(html, `src="cid:`+cid+`"`) {
 			return nil, invalid
@@ -50,7 +57,7 @@ func signatureImages(raw, html string) ([]*imapAttachment, error) {
 		default:
 			return nil, invalid
 		}
-		if err != nil || config.Width > 320 || config.Height > 160 {
+		if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width > 320 || config.Height > 160 {
 			return nil, invalid
 		}
 		parts = append(parts, &imapAttachment{Node: node, CID: cid, Inline: true, Body: data})

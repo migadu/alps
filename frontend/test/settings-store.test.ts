@@ -829,6 +829,25 @@ describe('a change the server has not taken', () => {
     }
   });
 
+  it('flushes a pending signature edit when the document becomes hidden', async () => {
+    const { store, calls } = await signIn('server', () => json(200));
+    const original = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      store.editSignature('Hidden');
+      expect(puts(calls)).toEqual([]);
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(puts(calls)).toEqual([{ signature: 'Hidden' }]);
+      expect(stored()).toBeNull();
+    } finally {
+      if (original) Object.defineProperty(document, 'visibilityState', original);
+      else delete (document as any).visibilityState;
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps a newer remote change when neither pending value was saved', async () => {
     const before = await signIn('server', () => new Promise<Response>(() => {}));
     void before.store.updateSettings({ signature: 'first' });

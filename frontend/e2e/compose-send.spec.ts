@@ -770,13 +770,14 @@ async function resizeImage(page: Page, image: Locator, target: number) {
   const wrapper = image.locator('..');
   const handle = wrapper.getByRole('slider', { name: 'Image width' });
   await image.hover();
-  await expect(handle).toBeVisible();
+  await expect(handle).toHaveCSS('opacity', '1');
   await expect(wrapper).toHaveCSS('outline-width', '1px');
   await page.mouse.move(1, 1);
-  await expect(handle).toBeHidden();
+  await expect(handle).toHaveCSS('opacity', '0');
+  await expect(handle).toHaveCSS('pointer-events', 'none');
   await expect(wrapper).toHaveCSS('outline-style', 'none');
   await image.hover();
-  await expect(handle).toBeVisible();
+  await expect(handle).toHaveCSS('opacity', '1');
   const box = (await image.boundingBox())!;
   const grip = (await handle.boundingBox())!;
   const x = grip.x + grip.width / 2, y = grip.y + grip.height / 2;
@@ -822,7 +823,7 @@ test('a resized signature logo survives settings, a saved draft and delivery as 
     await page.keyboard.press('Tab');
     await expect(handle).toBeFocused();
     await page.mouse.move(1, 1);
-    await expect(handle).toBeVisible();
+    await expect(handle).toHaveCSS('opacity', '1');
     await page.keyboard.press('Shift+ArrowRight');
     await page.keyboard.press('Escape');
     await expect(editor).toBeFocused();

@@ -2,6 +2,7 @@ package alpsbase
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"mime/multipart"
@@ -357,10 +358,14 @@ func TestHTTP_SignatureImages(t *testing.T) {
 	s.login()
 	s.expect(s.do("POST", "/mailboxes", url.Values{"name": {"Drafts"}}), http.StatusOK)
 	const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="
+	zeroHeightJPEG := "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString([]byte{
+		0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00,
+	})
 	form := url.Values{"save_as_draft": {"1"}, "html": {`<img src="cid:logo@alps">`}}
 	for _, invalid := range []string{
 		`{"logo@alps":"data:image/svg+xml;base64,PHN2Zy8+"}`,
 		`{"logo@alps":"data:image/png;base64,PHN2Zy8+"}`,
+		`{"logo@alps":"` + zeroHeightJPEG + `"}`,
 		`{"other@alps":"` + pixel + `"}`,
 		`{"logo@alps":"` + strings.Repeat("a", 16385) + `"}`,
 	} {

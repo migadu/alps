@@ -427,8 +427,13 @@ export class SettingsStore extends EventTarget {
     });
 
     window.addEventListener('pagehide', this.flushSignature);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
     this.initializeSession();
   }
+
+  private handleVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') this.flushSignature();
+  };
 
   private beginEpoch() {
     this.epoch++;
