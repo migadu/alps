@@ -1049,13 +1049,16 @@ export class AppRoot extends LitElement {
     return true;
   }
 
+  private leaveAttempt = 0;
+
   private waitForNewItem(from: string, resume: (left: boolean) => void): boolean {
     const page = this.shownView;
     if (!isReadyingPage(page)) return false;
     const leaving = page.leaveNewItem?.();
     if (!leaving) return false;
+    const attempt = ++this.leaveAttempt;
     void leaving.then(left => {
-      if (page.isConnected && this.shownView === page && window.location.hash === from) resume(left);
+      if (this.leaveAttempt === attempt && page.isConnected && this.shownView === page && window.location.hash === from) resume(left);
     });
     return true;
   }
@@ -1068,6 +1071,7 @@ export class AppRoot extends LitElement {
     () => registry.activeKnown ? html`<div>404 — ${this.i18nStore.t('general.notFound')}</div>` : nothing,
     (event) => {
       if (event && this.holdPageChange(event)) return;
+      this.leaveAttempt++;
       const path = this.router.currentPath;
       if (path !== this.loadFailurePath) {
         this.loadFailurePath = path;
