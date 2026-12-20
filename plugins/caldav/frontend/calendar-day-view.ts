@@ -1,13 +1,13 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import type { EventData } from './calendar-service';
+import type { CalendarCreation, EventData } from './calendar-service';
 import './calendar-time-grid';
 
 @customElement('calendar-day-view')
 export class CalendarDayView extends LitElement {
     @property({ type: Object }) date!: Date;
     @property({ type: Array }) events: EventData[] = [];
-    @property({ attribute: false }) createAllowed = true;
+    @property({ attribute: false }) createAllowed: CalendarCreation = 'event';
 
     static styles = css`
         :host {

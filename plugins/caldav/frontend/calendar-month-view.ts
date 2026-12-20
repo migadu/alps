@@ -4,7 +4,7 @@ import { renderIcon } from '../../../frontend/src/utils/ui';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import type { EventData } from './calendar-service';
+import type { CalendarCreation, EventData } from './calendar-service';
 import { calendarRangeFilter, isAllDayEvent, openChip, textOnCalendarColor, weekNumber } from './calendar-service';
 import { pushHighlightStyles } from './calendar-push-highlight';
 import '../../../frontend/src/components/alps-icon-btn';
@@ -25,7 +25,7 @@ export class CalendarMonthView extends LitElement {
     i18nStore!: I18nStore;
     @property({ type: Object }) date!: Date;
     @property({ type: Array }) events: EventData[] = [];
-    @property({ attribute: false }) createAllowed = true;
+    @property({ attribute: false }) createAllowed: CalendarCreation = 'event';
     @property({ type: Number }) weekStart = 1;
     @property({ type: Boolean, reflect: true }) compact = false;
 
@@ -361,7 +361,10 @@ export class CalendarMonthView extends LitElement {
                                     ` : ''}
                                     ${this.createAllowed ? html`
                                         <button type="button" class="date-number ${isToday ? 'today' : ''}"
-                                            aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: dayLabel.format(d) })}
+                                            aria-description=${this.createAllowed === 'both' ? this.i18nStore?.t('tasks.addTask') : nothing}
+                                            aria-label=${this.createAllowed === 'task'
+                                                ? [this.i18nStore?.t('tasks.addTask'), dayLabel.format(d)].join(' ')
+                                                : this.i18nStore?.t('calendar.addEventOn', { date: dayLabel.format(d) })}
                                             @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleCellClick(d); }}>
                                             ${d.getDate()}
                                         </button>

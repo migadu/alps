@@ -71,6 +71,8 @@ export class TaskPanel extends LitElement {
     /** A tick on its way to the server: the box waits for it. */
     @property({ type: Boolean }) pending = false;
     @property({ type: Array }) lists: TaskList[] = [];
+    /** Due date selected in Calendar, before the user edits the new task. */
+    @property({ attribute: false }) initialDue?: Pick<TaskData, 'due' | 'allDay'>;
     /** Where a new task goes unless another list is picked. */
     @property({ type: String }) defaultList = '';
     /** Who tells assignees about a change: the calendar server, or alps by email. */
@@ -190,7 +192,7 @@ export class TaskPanel extends LitElement {
         // leaves the one being edited first (see confirmLeave). The same task
         // read again, by the page's refresh, keeps what was typed.
         const another = changed.has('task') && changed.get('task')?.path !== this.task?.path;
-        if (this.editing && (changed.has('editing') || another)) this.reset();
+        if (this.editing && (changed.has('editing') || another || changed.has('initialDue'))) this.reset();
         else if (this.editing && !this.task && changed.has('lists') && !this.canSaveToList) {
             this.calendarPath = this.newTaskList();
         }
@@ -254,8 +256,9 @@ export class TaskPanel extends LitElement {
         this.repeat = repeatOf(this.originalRRule);
         this.dueDate = '';
         this.dueTime = '';
-        this.allDay = task?.due ? task.allDay : true;
-        const due = task ? dueOf(task) : null;
+        const source = task ?? this.initialDue;
+        this.allDay = source?.due ? source.allDay : true;
+        const due = source ? dueOf(source) : null;
         if (due) {
             this.dueDate = `${due.getFullYear()}-${pad(due.getMonth() + 1)}-${pad(due.getDate())}`;
             if (!this.allDay) this.dueTime = `${pad(due.getHours())}:${pad(due.getMinutes())}`;
@@ -319,11 +322,12 @@ export class TaskPanel extends LitElement {
     input(): TaskInput {
         let due = '';
         const untouched = this.dueDate === this.openedDue.date && this.dueTime === this.openedDue.time && this.allDay === this.openedDue.allDay;
-        if (this.task && untouched) {
+        const source = this.task ?? this.initialDue;
+        if (source && untouched) {
             // As read, to the second and in its own offset: rebuilt from the
             // form, a time with seconds would come back changed, and the server
             // would rewrite a date nobody touched.
-            due = this.task.due ?? '';
+            due = source.due ?? '';
         } else if (this.dueDate) {
             due = this.allDay
                 ? `${this.dueDate}T00:00:00Z`
@@ -463,7 +467,9 @@ export class TaskPanel extends LitElement {
         return html`
             <alps-detail-panel ?back=${this.back} backLabel=${t('tasks.back')} @panel-back=${this.handleBack} @panel-escape=${this.handleBack}>
                 ${editing ? html`
-                    <h2 slot="actions" class="heading">${t(task ? 'tasks.editTask' : 'tasks.newTask')}</h2>
+                    ${task ? html`<h2 slot="actions" class="heading">${t('tasks.editTask')}</h2>` : html`
+                        <slot name="creation" slot="actions"><h2 class="heading">${t('tasks.newTask')}</h2></slot>
+                    `}
                 ` : task && !readOnly ? html`
                     <alps-icon-btn slot="actions" class="delete-btn" icon="trash" title=${t('tasks.deleteTask')} @click=${this.requestDelete}></alps-icon-btn>
                 ` : nothing}

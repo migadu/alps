@@ -58,3 +58,17 @@ test('a phone shows compact day counts in Month and opens the selected day’s e
   await expect(page).toHaveURL(/#\/calendar\/agenda\/2026-09-16$/);
   await expect(page.locator('calendar-list-view .event-title')).toHaveText([summary]);
 });
+
+test('a phone can switch a month date to a new task and return to the month', async ({ page }) => {
+  await login(page);
+  await page.goto('/#/calendar/month/2026-09');
+  const month = page.locator('calendar-month-view');
+  await month.getByRole('button', { name: 'Add event on Wednesday, September 16, 2026' }).tap();
+  await page.locator('calendar-event-editor').getByRole('radio', { name: 'Task', exact: true }).tap();
+  const task = page.locator('calendar-page task-panel');
+  await expect(month).toBeHidden();
+  await expect(task.locator('.due-date input')).toHaveValue('2026-09-16');
+  await task.getByRole('button', { name: 'Cancel', exact: true }).tap();
+  await expect(task).toHaveCount(0);
+  await expect(month).toBeVisible();
+});

@@ -1258,7 +1258,9 @@ export class CalendarEventEditor extends LitElement {
         return html`
             <alps-detail-panel ?back=${this.back} backLabel=${this.i18nStore?.t('general.cancel') ?? ''}
                 @panel-back=${this.handleCancel} @panel-escape=${this.handleCancel}>
-                <h2 slot="actions" class="heading">${this.i18nStore?.t(heading)}</h2>
+                ${this.event ? html`<h2 slot="actions" class="heading">${this.i18nStore?.t(heading)}</h2>` : html`
+                    <slot name="creation" slot="actions"><h2 class="heading">${this.i18nStore?.t(heading)}</h2></slot>
+                `}
                 ${this.conflict ? this.renderConflict(this.conflict) : ''}
                 <div ?hidden=${!!this.conflict}>
                 <div class="form-group">

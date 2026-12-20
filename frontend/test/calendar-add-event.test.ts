@@ -10,7 +10,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-page';
 import type { AlpsSidebar } from '../src/components/alps-sidebar';
-import { calendarService } from '../../plugins/caldav/frontend/calendar-service';
+import { loadCalendarZone } from '../src/utils/calendar-zone';
+import { calendarService, type CalendarData } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
 import { cleanup, flush, mount, shadow, shadowAll, update, waitFor } from './helpers/dom';
 
@@ -24,11 +25,9 @@ afterEach(() => {
   window.location.hash = '';
 });
 
-async function calendarPage(): Promise<El> {
+async function calendarPage(calendars: CalendarData[] = [{ name: 'Work', description: '', path: '/cal/work/' }]): Promise<El> {
   window.location.hash = '#/calendar/month/2026-09';
-  vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({
-    calendars: [{ name: 'Work', description: '', path: '/cal/work/' }],
-  });
+  vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars });
   vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
   vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
   const el = await mount<El>('calendar-page', { i18nStore });
@@ -62,5 +61,62 @@ describe('Add event', () => {
     // the editor was gone.
     expect(bar.isOpen).toBe(false);
     expect(bar.classList.contains('open')).toBe(false);
+  });
+});
+
+describe('creating tasks from calendar dates', () => {
+  const events = { name: 'Events', path: '/events/', description: '', components: ['VEVENT'] };
+  const tasks = { name: 'Errands', path: '/tasks/', description: '', components: ['VTODO'] };
+  const shared = { ...tasks, name: 'Shared', path: '/shared/', readOnly: true };
+  const mixed = { name: 'Work', path: '/work/', description: '' };
+
+  async function selectDate(el: El) {
+    const month = shadow(el, 'calendar-month-view');
+    shadowAll(month, 'button.date-number').find(button => button.textContent?.trim() === '16')!.click();
+    await settle(el);
+  }
+
+  it('opens a task directly if only tasks are writable, even when task display is off', async () => {
+    const el = await calendarPage([{ ...events, readOnly: true }, shared, tasks]);
+    shadow(el, '.tasks-toggle').click();
+    await settle(el);
+    try {
+      await selectDate(el);
+      expect(shadowAll(el, 'calendar-event-editor, [slot=creation]')).toHaveLength(0);
+      const panel = shadow<El>(el, 'task-panel');
+      expect(panel.dirty).toBe(false);
+      expect(panel.input()).toMatchObject({ due: '2026-09-16T00:00:00Z', allDay: true, calendarPath: tasks.path });
+      panel.dispatchEvent(new CustomEvent('cancel-edit'));
+      await settle(el);
+      expect(shadowAll(el, 'task-panel, .panel-open')).toHaveLength(0);
+    } finally {
+      localStorage.removeItem('alps.calendar.showTasks');
+    }
+  });
+
+  it('keeps the event editor alone when no task list is writable', async () => {
+    const el = await calendarPage([events, shared]);
+    await selectDate(el);
+    expect(shadowAll(el, 'calendar-event-editor')).toHaveLength(1);
+    expect(shadowAll(el, 'task-panel, [slot=creation]')).toHaveLength(0);
+  });
+
+  it('offers only writable task lists and keeps the instant picked in the displayed zone', async () => {
+    const el = await calendarPage([events, shared, tasks, mixed]);
+    await update(el, { viewMode: 'day', currentDate: new Date(2026, 8, 16), displayZone: await loadCalendarZone('Asia/Tokyo') });
+    await settle(el);
+    const grid = shadow(shadow(el, 'calendar-day-view'), 'calendar-time-grid');
+    shadow(grid, 'button[data-slot="0-0"]').click();
+    await settle(el);
+    const toggle = shadow(el, 'calendar-event-editor alps-toggle');
+    shadow(toggle, 'input[value=task]').click();
+    await settle(el);
+    const panel = shadow<El>(el, 'task-panel');
+    expect(shadow<El>(panel, '#task-list').options.map((o: { value: string }) => o.value)).toEqual([tasks.path, mixed.path]);
+    expect(panel.input()).toMatchObject({ allDay: false, due: '2026-09-15T15:00:00.000Z' });
+    expect(panel.dirty).toBe(false);
+    panel.title = 'Draft';
+    await el.fetchData();
+    expect(shadow<El>(el, 'task-panel').title).toBe('Draft');
   });
 });

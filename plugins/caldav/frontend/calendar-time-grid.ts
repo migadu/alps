@@ -4,7 +4,7 @@ import { TimeFormatController } from '../../../frontend/src/utils/time-format-co
 import { renderIcon } from '../../../frontend/src/utils/ui';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import type { EventData } from './calendar-service';
+import type { CalendarCreation, EventData } from './calendar-service';
 import { calendarRangeFilter, isAllDayEvent, openChip, textOnCalendarColor } from './calendar-service';
 import { pushHighlightStyles } from './calendar-push-highlight';
 import '../../../frontend/src/components/alps-icon-btn';
@@ -73,7 +73,7 @@ export class CalendarTimeGrid extends LitElement {
     @property({ type: Array }) days: Date[] = [];
     @property({ type: Number }) weekNumber?: number;
     @property({ type: Array }) events: EventData[] = [];
-    @property({ attribute: false }) createAllowed = true;
+    @property({ attribute: false }) createAllowed: CalendarCreation = 'event';
     @state() private scrolled = false;
     @state() private keyboardSlot?: { day: number; hour: number };
     /** The clock behind the now-line. It also decides which column is today,
@@ -569,7 +569,10 @@ export class CalendarTimeGrid extends LitElement {
                                             @drop=${(event: DragEvent) => dropEvent(event, d, 'all-day')}>
                                             ${this.createAllowed ? html`
                                                 <button type="button" class="all-day-create"
-                                                    aria-label=${this.i18nStore?.t('calendar.addEventOn', { date: dateLabels[day] })}
+                                                    aria-description=${this.createAllowed === 'both' ? this.i18nStore?.t('tasks.addTask') : nothing}
+                                                    aria-label=${this.createAllowed === 'task'
+                                                        ? [this.i18nStore?.t('tasks.addTask'), dateLabels[day]].join(' ')
+                                                        : this.i18nStore?.t('calendar.addEventOn', { date: dateLabels[day] })}
                                                     @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleAllDayCellClick(d); }}></button>
                                             ` : nothing}
                                             ${allDayEvents.map(e => html`
@@ -600,7 +603,7 @@ export class CalendarTimeGrid extends LitElement {
                             `)}
                         </div>
                         <div class="time-grid-columns">
-                            ${this.createAllowed ? html`<div class="time-slot-grid" role="grid" aria-label=${this.i18nStore?.t('calendar.addEvent')}>
+                            ${this.createAllowed ? html`<div class="time-slot-grid" role="grid" aria-label=${this.i18nStore?.t(this.createAllowed === 'task' ? 'tasks.addTask' : 'calendar.addEvent')}>
                                 ${hours.map(hour => html`
                                     <div class="time-slot-row" role="row">
                                         ${this.days.map((date, day) => html`
@@ -608,7 +611,10 @@ export class CalendarTimeGrid extends LitElement {
                                                 <button type="button" class="time-slot-button"
                                                     data-slot="${day}-${hour}"
                                                     tabindex=${day === tabStop.day && hour === tabStop.hour ? 0 : -1}
-                                                    aria-label=${this.i18nStore?.t('calendar.addEventAt', { date: dateLabels[day], time: hourLabels[hour] })}
+                                                    aria-description=${this.createAllowed === 'both' ? this.i18nStore?.t('tasks.addTask') : nothing}
+                                                    aria-label=${this.createAllowed === 'task'
+                                                        ? [this.i18nStore?.t('tasks.addTask'), dateLabels[day], hourLabels[hour]].join(' ')
+                                                        : this.i18nStore?.t('calendar.addEventAt', { date: dateLabels[day], time: hourLabels[hour] })}
                                                     @keydown=${(event: KeyboardEvent) => this.handleSlotKey(event, day, hour)}
                                                     @click=${() => this.createTimedEvent(date, hour)}></button>
                                             </div>

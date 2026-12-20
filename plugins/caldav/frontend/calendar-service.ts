@@ -107,6 +107,13 @@ export function holdsEvents(calendar: Pick<CalendarData, 'components'>): boolean
     return !calendar.components?.length || calendar.components.some(component => component.toUpperCase() === 'VEVENT');
 }
 
+export function holdsTasks(calendar: Pick<CalendarData, 'components'>): boolean {
+    return !calendar.components?.length || calendar.components.some(component => component.toUpperCase() === 'VTODO');
+}
+
+/** What an empty date or hour can open, given the writable collections. */
+export type CalendarCreation = false | 'event' | 'task' | 'both';
+
 /** The collection protected by the delete route. */
 export function isDefaultCalendarPath(path: string): boolean {
     return /(?:^|\/)default\/?$/.test(path);
