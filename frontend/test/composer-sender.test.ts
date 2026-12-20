@@ -140,8 +140,8 @@ describe('a sender\'s label', () => {
 });
 
 describe('the From row', () => {
-  function settingsStore(identities: Identity[]) {
-    const state = { loginUsername: OWN, name: 'Ada Lovelace', identities, maxAttachmentMiB: 32 };
+  function settingsStore(identities: Identity[], allowCustomFrom = false) {
+    const state = { loginUsername: OWN, name: 'Ada Lovelace', identities, allowCustomFrom, maxAttachmentMiB: 32 };
     return Object.assign(new EventTarget(), { getState: () => state, state });
   }
 
@@ -155,9 +155,9 @@ describe('the From row', () => {
     };
   }
 
-  async function composer(instance: ComposerInstance, identities = IDENTITIES) {
+  async function composer(instance: ComposerInstance, identities = IDENTITIES, allowCustomFrom = false) {
     const composeStore = storeFor(instance);
-    const el = await mount<El>('alps-floating-composer', { instance, composeStore, i18nStore, settingsStore: settingsStore(identities) });
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore, i18nStore, settingsStore: settingsStore(identities, allowCustomFrom) });
     return { el, composeStore };
   }
 
@@ -239,6 +239,47 @@ describe('the From row', () => {
     const form = sendDraft.mock.calls[0][0] as FormData;
     expect(form.get('from')).toBe('engines@work.example');
     expect(form.has('reply_to')).toBe(false);
+  });
+
+  it('gives the custom From editor its own label, input hints, polite error region, and distinct picker name', async () => {
+    const menu = await composer({ id: 'c-menu', to: [], text: '' }, IDENTITIES, true);
+    const menuLabel = shadow<HTMLLabelElement>(menu.el, 'label.field-label');
+    expect(menuLabel.getAttribute('for')).toBe('sender-select');
+    expect((await fromSelect(menu.el)).getAttribute('aria-label')).toBe('floatingComposer.from');
+
+    const { el } = await composer({ id: 'c-custom', to: [], text: '', customFrom: 'ada@example.com' }, IDENTITIES, true);
+    const label = shadow<HTMLLabelElement>(el, 'label.field-label');
+    const input = shadow<HTMLInputElement>(el, '#custom-from');
+    const error = shadow<HTMLElement>(el, '#sender-error');
+    expect(label.getAttribute('for')).toBe('custom-from');
+    expect(input.hasAttribute('aria-label')).toBe(false);
+    expect((await fromSelect(el)).getAttribute('aria-label')).toBe('floatingComposer.chooseFrom');
+    expect(input.getAttribute('autocorrect')).toBe('off');
+    expect(input.getAttribute('autocapitalize')).toBe('none');
+    expect(input.getAttribute('spellcheck')).toBe('false');
+    expect(input.getAttribute('enterkeyhint')).toBe('done');
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+    expect(error.getAttribute('role')).toBe('status');
+    expect(error.getAttribute('aria-live')).toBe('polite');
+    expect(error.textContent).toBe('');
+
+    input.value = 'partial@';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe('sender-error');
+    expect(error.textContent).toBe('settings.identity.identityInvalid');
+
+    input.value = 'ada.shop@example.com';
+    input.dispatchEvent(new Event('input'));
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+    expect(error.textContent).toBe('');
   });
 
   it('says a refused From as such, and opens the window again on its row', async () => {

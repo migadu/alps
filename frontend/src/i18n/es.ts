@@ -444,6 +444,7 @@ export const es = {
     from: 'De',
     customAddress: 'Dirección personalizada…',
     customAddressHint: 'Usa esta dirección solo para este mensaje. Tu servidor de correo debe permitirte enviar desde ella.',
+    chooseFrom: 'Elegir dirección de remitente',
     subject: 'Asunto',
     toggleFormatting: 'Alternar opciones de formato',
     attachFiles: 'Adjuntar archivos',

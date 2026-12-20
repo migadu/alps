@@ -515,6 +515,7 @@ export const pt = {
     from: 'De',
     customAddress: 'Endereço personalizado…',
     customAddressHint: 'Utilize este endereço apenas para esta mensagem. O servidor de correio tem de permitir o envio a partir deste endereço.',
+    chooseFrom: 'Escolher endereço de remetente',
     subject: 'Assunto',
     toggleFormatting: 'Alternar opções de formatação',
     attachFiles: 'Anexar ficheiros',

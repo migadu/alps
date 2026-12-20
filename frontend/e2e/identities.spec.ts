@@ -181,13 +181,14 @@ test("Escape restores the previous identity and the picker stays available besid
   await page.locator("settings-window .close-btn").click();
   const composer = await compose(page, `Switch sender ${Date.now()}`);
   const from = composer.getByRole("combobox", { name: "From" });
+  const chooseFrom = composer.getByRole("combobox", { name: "Choose From address", exact: true });
   const input = composer.getByRole("textbox", { name: "From", exact: true });
   await from.selectOption(alias);
   const picker = await from.boundingBox();
   await from.selectOption({ label: "Custom address…" });
   await expect(input).toHaveValue(alias);
   // The menu keeps its full width when the address becomes editable.
-  expect(await from.boundingBox()).toEqual(picker);
+  expect(await chooseFrom.boundingBox()).toEqual(picker);
   await input.fill("other@work.test");
   await input.press("Escape");
   await expect(input).toHaveCount(0);
@@ -198,11 +199,11 @@ test("Escape restores the previous identity and the picker stays available besid
   await page.setViewportSize({ width: 360, height: 780 });
   await input.fill("alice.long.company.name.for.a.narrow.screen@example.test");
   await input.press("Tab");
-  await expect(from).toBeFocused();
-  await expect(from).toBeInViewport();
+  await expect(chooseFrom).toBeFocused();
+  await expect(chooseFrom).toBeInViewport();
   await expect(composer.locator(".sender-row")).toHaveCSS("outline-style", "solid");
   await expect(composer.locator(".sender-select")).toHaveCSS("outline-style", "none");
-  await from.selectOption(USER.address);
+  await chooseFrom.selectOption(USER.address);
   await expect(input).toHaveCount(0);
   await expect(from).toHaveValue(USER.address);
 });

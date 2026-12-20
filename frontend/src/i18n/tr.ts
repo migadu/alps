@@ -515,6 +515,7 @@ export const tr = {
     from: 'Kimden',
     customAddress: 'Özel adres…',
     customAddressHint: 'Bu adresi yalnızca bu ileti için kullanın. Posta sunucunuz bu adresten gönderim yapmanıza izin vermelidir.',
+    chooseFrom: 'Gönderen adresi seç',
     subject: 'Konu',
     toggleFormatting: 'Biçimlendirme Seçeneklerini Aç/Kapat',
     attachFiles: 'Dosya Ekle',

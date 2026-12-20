@@ -444,6 +444,7 @@ export const it = {
     from: 'Da',
     customAddress: 'Indirizzo personalizzato…',
     customAddressHint: 'Usa questo indirizzo solo per questo messaggio. Il server di posta deve consentirti di inviare messaggi da questo indirizzo.',
+    chooseFrom: 'Scegli indirizzo mittente',
     subject: 'Oggetto',
     toggleFormatting: 'Attiva/disattiva opzioni di formattazione',
     attachFiles: 'Allega file',

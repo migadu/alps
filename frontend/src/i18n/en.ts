@@ -515,6 +515,7 @@ export const en = {
     from: 'From',
     customAddress: 'Custom address…',
     customAddressHint: 'Use this address for this message only. Your mail server must allow you to send from it.',
+    chooseFrom: 'Choose From address',
     subject: 'Subject',
     toggleFormatting: 'Toggle Formatting Options',
     attachFiles: 'Attach Files',

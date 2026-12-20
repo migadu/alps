@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import {
@@ -1229,13 +1229,13 @@ export class AlpsFloatingComposer extends LitElement {
     const invalid = this.showSenderError && incompleteSender(this.instance);
     return html`
       <div class="field-row sender-row">
-        <span class="field-label">${label}</span>
+        <label class="field-label" for=${custom !== undefined ? 'custom-from' : 'sender-select'}>${label}</label>
         <div class="field-input sender-field">
           ${custom !== undefined ? html`
             <input id="custom-from" type="text" inputmode="email" dir="ltr"
-              autocomplete="off" autocapitalize="none" spellcheck="false"
-              aria-label=${label} aria-description=${this.i18nStore.t('floatingComposer.customAddressHint')}
-              aria-invalid=${invalid} aria-errormessage="sender-error"
+              autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done"
+              aria-description=${this.i18nStore.t('floatingComposer.customAddressHint')}
+              aria-invalid=${invalid} aria-describedby=${invalid ? 'sender-error' : nothing}
               .value=${custom} ?disabled=${this.instance.isSending}
               @focus=${() => {
                 if (!incompleteSender(this.instance)) this.previousSender ??= { from: undefined, customFrom: custom };
@@ -1248,15 +1248,15 @@ export class AlpsFloatingComposer extends LitElement {
               }}
             >
           ` : ''}
-          <alps-select plain class="sender-select"
-            label=${label ?? ''}
+          <alps-select plain id="sender-select" class="sender-select"
+            label=${(custom === undefined ? label : this.i18nStore?.t('floatingComposer.chooseFrom')) ?? ''}
             .value=${custom === undefined ? selected : CUSTOM_SENDER}
             .options=${options}
             ?disabled=${this.instance.isSending}
             @change=${(e: Event) => this._pickSender((e.target as HTMLSelectElement).value, selected)}
           ></alps-select>
         </div>
-        ${invalid ? html`<div id="sender-error" role="alert">${this.i18nStore.t('settings.identity.identityInvalid')}</div>` : ''}
+        <div id="sender-error" role="status" aria-live="polite">${invalid ? this.i18nStore.t('settings.identity.identityInvalid') : ''}</div>
       </div>
     `;
   }
@@ -1713,6 +1713,10 @@ export class AlpsFloatingComposer extends LitElement {
 
     /* Hide the option label behind the editable address. The native menu
        still opens at full width, and its separate caret stays visible. */
+    #custom-from + .sender-select {
+      --select-caret-focus-outline: 2px solid var(--accent-color, #005A9E);
+    }
+
     #custom-from + .sender-select::part(control) {
       opacity: 0;
     }

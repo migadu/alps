@@ -455,6 +455,7 @@ export const sr = {
     from: 'Od',
     customAddress: 'Druga adresa…',
     customAddressHint: 'Koristite ovu adresu samo za ovu poruku. Server pošte mora da vam dozvoli slanje sa ove adrese.',
+    chooseFrom: 'Izaberite adresu pošiljaoca',
     subject: 'Naslov',
     toggleFormatting: 'Uključi/isključi opcije formatiranja',
     attachFiles: 'Priloži datoteke',

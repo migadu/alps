@@ -93,10 +93,14 @@ export class AlpsSelect extends LitElement {
 		:host([plain]) .caret {
 			inset-inline-end: 0;
 			width: var(--select-caret-width, 16px);
+			height: 100%;
 		}
 
 		:host([plain]) select:focus-visible + .caret {
 			color: var(--accent-color, #005A9E);
+			outline: var(--select-caret-focus-outline, none);
+			outline-offset: -2px;
+			border-radius: var(--radius-sm, 4px);
 		}
 
 		.caret {
@@ -112,8 +116,8 @@ export class AlpsSelect extends LitElement {
 		}
 
 		.caret svg {
-			width: 100%;
-			height: 100%;
+			width: 16px;
+			height: 16px;
 		}
 	`];
 

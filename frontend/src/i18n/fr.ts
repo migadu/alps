@@ -444,6 +444,7 @@ export const fr = {
     from: 'De',
     customAddress: 'Adresse personnalisée…',
     customAddressHint: 'Utilisez cette adresse pour ce message uniquement. Votre serveur de messagerie doit vous autoriser à envoyer des messages depuis cette adresse.',
+    chooseFrom: 'Choisir l’adresse d’expéditeur',
     subject: 'Objet',
     toggleFormatting: 'Basculer les options de formatage',
     attachFiles: 'Joindre des fichiers',

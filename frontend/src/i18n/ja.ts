@@ -503,6 +503,7 @@ export const ja = {
     from: '差出人',
     customAddress: '別のアドレス…',
     customAddressHint: 'このメッセージにのみ使用するアドレスです。このアドレスからの送信がメールサーバーで許可されている必要があります。',
+    chooseFrom: '差出人アドレスを選択',
     subject: '件名',
     toggleFormatting: '書式オプションの表示切り替え',
     attachFiles: 'ファイルを添付',

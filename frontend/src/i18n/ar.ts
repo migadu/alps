@@ -563,6 +563,7 @@ export const ar = {
     from: 'من',
     customAddress: 'عنوان مخصص…',
     customAddressHint: 'استخدم هذا العنوان لهذه الرسالة فقط. يجب أن يسمح لك خادم البريد بالإرسال من هذا العنوان.',
+    chooseFrom: 'اختر عنوان المرسل',
     subject: 'الموضوع',
     toggleFormatting: 'إظهار خيارات التنسيق أو إخفاؤها',
     attachFiles: 'إرفاق ملفات',

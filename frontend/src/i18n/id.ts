@@ -503,6 +503,7 @@ export const id = {
     from: 'Dari',
     customAddress: 'Alamat khusus…',
     customAddressHint: 'Gunakan alamat ini hanya untuk pesan ini. Server email Anda harus mengizinkan Anda mengirim dari alamat ini.',
+    chooseFrom: 'Pilih alamat pengirim',
     subject: 'Subjek',
     toggleFormatting: 'Tampilkan/Sembunyikan Opsi Pemformatan',
     attachFiles: 'Lampirkan File',

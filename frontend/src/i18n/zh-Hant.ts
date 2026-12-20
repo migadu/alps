@@ -503,6 +503,7 @@ export const zhHant = {
     from: '寄件者',
     customAddress: '自訂地址…',
     customAddressHint: '此地址僅用於這封郵件。郵件伺服器必須允許你使用此地址寄信。',
+    chooseFrom: '選擇寄件人地址',
     subject: '主旨',
     toggleFormatting: '顯示或隱藏格式選項',
     attachFiles: '新增附件',

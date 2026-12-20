@@ -505,6 +505,7 @@ export const zhHans: TranslationDictionary = {
     from: '发件人',
     customAddress: '自定义地址…',
     customAddressHint: '此地址仅用于这封邮件。邮件服务器必须允许你使用此地址发信。',
+    chooseFrom: '选择发件人地址',
     subject: '主题',
     toggleFormatting: '切换格式选项',
     attachFiles: '添加附件',

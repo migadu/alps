@@ -520,6 +520,7 @@ export const nl: TranslationDictionary = {
         from: 'Van',
         customAddress: 'Aangepast adres…',
         customAddressHint: 'Gebruik dit adres alleen voor dit bericht. Je mailserver moet je toestaan om vanaf dit adres te verzenden.',
+        chooseFrom: 'Kies afzenderadres',
         subject: 'Onderwerp',
         toggleFormatting: 'Opmaakopties in- of uitschakelen',
         attachFiles: 'Bestanden bijvoegen',

@@ -525,6 +525,7 @@ export const ptBR = {
     from: 'De',
     customAddress: 'Endereço personalizado…',
     customAddressHint: 'Use este endereço apenas nesta mensagem. Seu servidor de e-mail precisa permitir o envio a partir deste endereço.',
+    chooseFrom: 'Escolher endereço de remetente',
     subject: 'Assunto',
     toggleFormatting: 'Alternar opções de formatação',
     attachFiles: 'Anexar arquivos',

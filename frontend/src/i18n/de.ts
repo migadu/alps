@@ -446,6 +446,7 @@ export const de: TranslationDictionary = {
     from: 'Von',
     customAddress: 'Andere Adresse…',
     customAddressHint: 'Diese Adresse nur für diese Nachricht verwenden. Ihr Mailserver muss den Versand von dieser Adresse erlauben.',
+    chooseFrom: 'Absenderadresse wählen',
     subject: 'Betreff',
     toggleFormatting: 'Formatierungsoptionen umschalten',
     attachFiles: 'Dateien anhängen',

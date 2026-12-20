@@ -515,6 +515,7 @@ export const hi = {
     from: 'प्रेषक',
     customAddress: 'कस्टम पता…',
     customAddressHint: 'इस पते का उपयोग केवल इस संदेश के लिए करें। आपके मेल सर्वर को इस पते से संदेश भेजने की अनुमति देनी होगी।',
+    chooseFrom: 'प्रेषक पता चुनें',
     subject: 'विषय',
     toggleFormatting: 'स्वरूप विकल्प दिखाएँ या छिपाएँ',
     attachFiles: 'फ़ाइलें अटैच करें',
