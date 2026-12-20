@@ -513,6 +513,8 @@ export const en = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'From',
+    customAddress: 'Custom address…',
+    customAddressHint: 'Use this address for this message only. Your mail server must allow you to send from it.',
     subject: 'Subject',
     toggleFormatting: 'Toggle Formatting Options',
     attachFiles: 'Attach Files',

@@ -124,6 +124,8 @@ export interface SettingsState {
   keyboardShortcuts: boolean;
   hasThreadCapability?: boolean;
   hasESearchCapability?: boolean;
+  /** Set by the deployment, never written to account preferences. */
+  allowCustomFrom?: boolean;
   /** The server pushes news of new mail to the mail page (see services/mail-push). */
   pushNewMail?: boolean;
   /** The release the server was built as (v1.2.1), or '' when it names none. */
@@ -753,6 +755,7 @@ export class SettingsStore extends EventTarget {
           updates.maxAttachmentMiB = data.MaxAttachmentMiB;
         }
 
+        updates.allowCustomFrom = data.AllowCustomFrom === true;
         if (data.HasThreadCapability !== undefined) {
           updates.hasThreadCapability = data.HasThreadCapability;
           if (data.HasThreadCapability === false) {

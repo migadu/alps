@@ -513,6 +513,8 @@ export const tr = {
     cc: 'Bilgi',
     bcc: 'Gizli',
     from: 'Kimden',
+    customAddress: 'Özel adres…',
+    customAddressHint: 'Bu adresi yalnızca bu ileti için kullanın. Posta sunucunuz bu adresten gönderim yapmanıza izin vermelidir.',
     subject: 'Konu',
     toggleFormatting: 'Biçimlendirme Seçeneklerini Aç/Kapat',
     attachFiles: 'Dosya Ekle',

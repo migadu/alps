@@ -501,6 +501,8 @@ export const ko = {
     cc: '참조',
     bcc: '숨은참조',
     from: '보낸사람',
+    customAddress: '사용자 지정 주소…',
+    customAddressHint: '이 메시지에만 사용할 주소입니다. 메일 서버에서 이 주소로 보내는 것을 허용해야 합니다.',
     subject: '제목',
     toggleFormatting: '서식 옵션 표시 전환',
     attachFiles: '파일 첨부',

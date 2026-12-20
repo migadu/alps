@@ -515,6 +515,8 @@ export const da: TranslationDictionary = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'Fra',
+    customAddress: 'Brugerdefineret adresse…',
+    customAddressHint: 'Brug kun denne adresse til denne besked. Din mailserver skal tillade, at du sender fra den.',
     subject: 'Emne',
     toggleFormatting: 'Vis/skjul formateringsmuligheder',
     attachFiles: 'Vedhæft filer',

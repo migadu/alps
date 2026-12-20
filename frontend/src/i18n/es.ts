@@ -442,6 +442,8 @@ export const es = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'De',
+    customAddress: 'Dirección personalizada…',
+    customAddressHint: 'Usa esta dirección solo para este mensaje. Tu servidor de correo debe permitirte enviar desde ella.',
     subject: 'Asunto',
     toggleFormatting: 'Alternar opciones de formato',
     attachFiles: 'Adjuntar archivos',

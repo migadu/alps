@@ -2,8 +2,8 @@
  * Which address a message is sent from.
  *
  * The composer offers the account and the other addresses the user sends
- * from (Settings › Identity) in a From row, and has no row while there are
- * none. A new message starts from the account; a reply or a forward from the
+ * from (Settings › Identity), plus a one-off address where enabled.
+ * A new message starts from the account; a reply or a forward from the
  * identity the original was sent from or addressed to, else the account; an
  * edited draft from the identity it was saved from. A send names its sender
  * by address, the server writes the From, and a From the server refuses is
@@ -12,7 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appendSenderFields, ComposeStore, draftContentKey, type ComposerInstance } from '../src/store/compose-store';
 import { messageOperations, SenderNotAllowedError } from '../src/services/message-operations';
-import { senderForMessage, senderLabel, type Identity } from '../src/utils/identities';
+import { draftSender, senderForMessage, senderLabel, type Identity } from '../src/utils/identities';
 import { MessageCache } from '../src/utils/message-cache';
 import '../src/components/alps-floating-composer';
 import '../src/components/message-reader';
@@ -72,12 +72,46 @@ describe('the identity an answer starts from', () => {
   });
 });
 
+describe('a one-off sender', () => {
+  const address = 'ada.Company1@example.com';
+
+  it('restores a single valid From on a draft only where enabled', () => {
+    expect(draftSender([at(address)], OWN, IDENTITIES, true)).toEqual({ customFrom: address });
+    expect(draftSender([at(address)], OWN, IDENTITIES, false)).toEqual({});
+    expect(draftSender([at(address), at(OWN)], OWN, IDENTITIES, true)).toEqual({});
+    expect(draftSender([at('two words@example.com')], OWN, IDENTITIES, true)).toEqual({});
+    expect(draftSender([at(OWN)], OWN, IDENTITIES, true)).toEqual({});
+    expect(draftSender([at('ENGINES@work.example')], OWN, IDENTITIES, true)).toEqual({ from: 'engines@work.example' });
+  });
+
+  it('never picks an unlisted recipient for a reply', () => {
+    expect(senderForMessage({ To: [at(address)] }, OWN, IDENTITIES)).toBeUndefined();
+  });
+
+  it('makes a change of one-off sender a draft edit', () => {
+    localStorage.setItem('alps_active_user', OWN);
+    const store = new ComposeStore();
+    store.openComposer({ customFrom: address });
+    const [before] = store.getState().activeComposers;
+    const key = draftContentKey(before);
+    store.updateComposer(before.id, { customFrom: 'ada.Company2@example.com' });
+    const after = store.getComposer(before.id)!;
+    expect(after.dirty).toBe(true);
+    expect(draftContentKey(after)).not.toBe(key);
+  });
+});
+
 describe('what a send or a save posts of its sender', () => {
   const posted = (composer: Partial<ComposerInstance>, settings: Record<string, unknown>) => {
     const form = new FormData();
     appendSenderFields(form, { id: 'c', ...composer }, settings);
     return Object.fromEntries(form.entries());
   };
+
+  it('posts a one-off address without the account Reply-To, even if the option has since been disabled', () => {
+    const address = 'ada.Company1@example.com';
+    expect(posted({ customFrom: address }, { allowCustomFrom: false, replyTo: OWN })).toEqual({ from: address });
+  });
 
   it('names an identity by its address, without the account\'s Reply-To', () => {
     expect(posted({ from: 'ENGINES@work.example' }, { identities: IDENTITIES, replyTo: 'replies@example.com' })).toEqual({ from: 'engines@work.example' });

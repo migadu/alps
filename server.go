@@ -497,8 +497,11 @@ type Options struct {
 }
 
 type SMTPOptions struct {
-	Server   string
-	Insecure bool
+	// AllowCustomFrom lets users choose a one-off sender. The submission
+	// server must enforce which addresses the authenticated user may use.
+	AllowCustomFrom bool
+	Server          string
+	Insecure        bool
 	// A TLS client certificate and its key, in PEM files, presented to Server
 	// when it asks for one. Both or neither. The user still signs in with
 	// their own password.

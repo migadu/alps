@@ -561,6 +561,8 @@ export const ar = {
     cc: 'نسخة',
     bcc: 'نسخة مخفية',
     from: 'من',
+    customAddress: 'عنوان مخصص…',
+    customAddressHint: 'استخدم هذا العنوان لهذه الرسالة فقط. يجب أن يسمح لك خادم البريد بالإرسال من هذا العنوان.',
     subject: 'الموضوع',
     toggleFormatting: 'إظهار خيارات التنسيق أو إخفاؤها',
     attachFiles: 'إرفاق ملفات',

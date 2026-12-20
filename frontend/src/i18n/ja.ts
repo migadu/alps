@@ -501,6 +501,8 @@ export const ja = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: '差出人',
+    customAddress: '別のアドレス…',
+    customAddressHint: 'このメッセージにのみ使用するアドレスです。このアドレスからの送信がメールサーバーで許可されている必要があります。',
     subject: '件名',
     toggleFormatting: '書式オプションの表示切り替え',
     attachFiles: 'ファイルを添付',

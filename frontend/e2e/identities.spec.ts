@@ -53,7 +53,6 @@ async function addAddress(page: Page, name: string, address: string): Promise<vo
 }
 
 async function compose(page: Page, subject: string): Promise<Locator> {
-  await page.locator("settings-window .close-btn").click();
   await page.locator("alps-folder-list alps-create-button").click();
   const composer = page.locator("alps-floating-composer");
   await expect(composer.locator(".window-frame")).toBeVisible();
@@ -100,6 +99,7 @@ test("a message is sent from an address added under Identity", async ({ page }) 
   await openIdentity(page);
   await addAddress(page, "Ada at the Engine", "engines@work.test");
 
+  await page.locator("settings-window .close-btn").click();
   const composer = await compose(page, subject);
   const from = composer.getByRole("combobox", { name: "From" });
   // A new message starts from the account.
@@ -117,6 +117,7 @@ test("a From the mail server refuses is said as such, and the message stays", as
   const subject = `From a refused address ${Date.now()}`;
   await openIdentity(page);
   await addAddress(page, "Not Mine", "ada@not-yours.test");
+  await page.locator("settings-window .close-btn").click();
 
   const composer = await compose(page, subject);
   await composer.getByRole("combobox", { name: "From" }).selectOption("ada@not-yours.test");
@@ -128,4 +129,54 @@ test("a From the mail server refuses is said as such, and the message stays", as
   await expect(composer.locator(".window-frame")).toBeVisible();
   await expect(composer.getByPlaceholder("Subject")).toHaveValue(subject);
   await expect(composer.getByRole("combobox", { name: "From" })).toBeFocused();
+});
+
+test("a one-off From survives editing the draft and goes out without a saved identity", async ({ page }) => {
+  const subject = `One-off sender ${Date.now()}`;
+  const address = "alice.Company1@example.test";
+  await login(page);
+  const composer = await compose(page, subject);
+  const from = composer.getByRole("combobox", { name: "From" });
+  await from.selectOption({ label: "Custom address…" });
+  const prompt = composer.locator("ui-prompt");
+  const input = prompt.getByLabel("Email address");
+  await expect(input).toHaveValue(USER.address);
+  await input.fill("not an address");
+  await input.press("Enter");
+  await expect(prompt.getByText("Enter an email address, like name@example.com.")).toBeVisible();
+  await input.fill(address);
+  await input.press("Enter");
+  await expect(from).toHaveValue(address);
+  await from.selectOption({ label: "Custom address…" });
+  await expect(input).toHaveValue(address);
+  await prompt.getByRole("button", { name: "Cancel" }).click();
+  await expect(from).toHaveValue(address);
+
+  await composer.locator('alps-icon-btn[title="Save & close"]').click();
+  await expect(composer).toHaveCount(0);
+  await page.locator('alps-folder-list .folder-item[title="Drafts"]').click();
+  await page.locator("alps-message-list .message-item").filter({ hasText: subject }).locator(".message-subject").click();
+  await page.locator("alps-message-reader").getByRole("button", { name: "Edit Draft" }).first().click();
+  await expect(from).toHaveValue(address);
+  await sendNow(page, composer);
+  const sent = await waitForSent((m) => header(m, "Subject") === subject, 20_000);
+  expect(sent.from).toBe(address);
+  expect(header(sent, "From")).toContain(address);
+  const settings = await (await page.request.get("/settings")).json();
+  expect(settings.Settings.identities ?? []).toEqual([]);
+});
+
+test("a refused custom sender stays selected for correction", async ({ page }) => {
+  await login(page);
+  const composer = await compose(page, `Refused custom sender ${Date.now()}`);
+  const from = composer.getByRole("combobox", { name: "From" });
+  await from.selectOption({ label: "Custom address…" });
+  const input = composer.locator("ui-prompt").getByLabel("Email address");
+  await input.fill("alice@not-yours.test");
+  await input.press("Enter");
+  allowConsoleErrors(page, /403/, /Failed to send message/);
+  await sendNow(page, composer);
+  await expect(toast(page, "You cannot send from this address. Choose another From address.")).toBeVisible();
+  await expect(from).toHaveValue("alice@not-yours.test");
+  await expect(from).toBeFocused();
 });

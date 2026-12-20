@@ -442,6 +442,8 @@ export const it = {
     cc: 'Cc',
     bcc: 'Ccn',
     from: 'Da',
+    customAddress: 'Indirizzo personalizzato…',
+    customAddressHint: 'Usa questo indirizzo solo per questo messaggio. Il server di posta deve consentirti di inviare messaggi da questo indirizzo.',
     subject: 'Oggetto',
     toggleFormatting: 'Attiva/disattiva opzioni di formattazione',
     attachFiles: 'Allega file',

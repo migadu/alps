@@ -513,6 +513,8 @@ export const pt = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'De',
+    customAddress: 'Endereço personalizado…',
+    customAddressHint: 'Utilize este endereço apenas para esta mensagem. O servidor de correio tem de permitir o envio a partir deste endereço.',
     subject: 'Assunto',
     toggleFormatting: 'Alternar opções de formatação',
     attachFiles: 'Anexar ficheiros',

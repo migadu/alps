@@ -50,24 +50,21 @@ export const recipientField = (addrs?: string[]): string => (addrs || []).map(ca
  * save the same draft.
  */
 export const draftContentKey = (c: ComposerInstance): string => JSON.stringify([
-  c.from, c.subject, c.to, c.cc, c.bcc, c.text, c.format, c.html,
+  c.from, c.customFrom, c.subject, c.to, c.cc, c.bcc, c.text, c.format, c.html,
   (c.attachments || []).map(a => [a._tempId, a.uuid, a.partPath, a.filename]),
 ]);
 
 /**
- * Who a send or a draft save says the message is from: `from`, the address of
- * the identity the composer sends from while it is still one of them, and
- * nothing for the account's own address, which the server writes itself.
- * One removed from the settings since it was chosen is the account too, as
- * the From row then shows: posted, it would be refused.
- *
- * The account's Reply-To goes only with the account's address. It is that
- * address's setting: an identity is another address, often one with a
- * mailbox of its own, and its replies are to come back to it.
+ * The default sender is the account, with its own Reply-To. An alternate
+ * sender gets replies directly. Removing a saved identity while the window
+ * is open switches the composer back to the account.
  */
 export function appendSenderFields(formData: FormData, composer: ComposerInstance, settings: Partial<SettingsState>): void {
-  const identity = findIdentity(settings.identities, composer.from);
-  if (identity) formData.append('from', identity.address);
+  // A one-off address belongs to the message, even if the server option
+  // changes while the window is open. Let the server refuse it in that case
+  // rather than silently sending from the account.
+  const sender = composer.customFrom || findIdentity(settings.identities, composer.from)?.address;
+  if (sender) formData.append('from', sender);
   else if (settings.replyTo) formData.append('reply_to', settings.replyTo);
 }
 
@@ -240,6 +237,8 @@ export interface ComposerInstance {
   /** The address of the identity the message is sent from; none for the
    * account's own (see appendSenderFields). */
   from?: string;
+  /** Kept separately so removing a saved identity cannot make it a one-off choice in an open composer. */
+  customFrom?: string;
   to?: string[];
   cc?: string[];
   bcc?: string[];
@@ -618,6 +617,7 @@ export class ComposeStore extends EventTarget {
       
       let isDirtyUpdate = false;
       if ('from' in updates && (updates.from || '') !== (c.from || '')) isDirtyUpdate = true;
+      if ('customFrom' in updates && updates.customFrom !== c.customFrom) isDirtyUpdate = true;
       if ('subject' in updates && updates.subject !== c.subject) isDirtyUpdate = true;
       if ('to' in updates && JSON.stringify(updates.to || []) !== JSON.stringify(c.to || [])) isDirtyUpdate = true;
       if ('cc' in updates && JSON.stringify(updates.cc || []) !== JSON.stringify(c.cc || [])) isDirtyUpdate = true;

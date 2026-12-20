@@ -518,6 +518,8 @@ export const nl: TranslationDictionary = {
         cc: 'Cc',
         bcc: 'Bcc',
         from: 'Van',
+        customAddress: 'Aangepast adres…',
+        customAddressHint: 'Gebruik dit adres alleen voor dit bericht. Je mailserver moet je toestaan om vanaf dit adres te verzenden.',
         subject: 'Onderwerp',
         toggleFormatting: 'Opmaakopties in- of uitschakelen',
         attachFiles: 'Bestanden bijvoegen',

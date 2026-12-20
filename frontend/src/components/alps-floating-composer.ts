@@ -18,6 +18,7 @@ import './alps-loader';
 import './alps-input.js';
 import './alps-select.js';
 import './ui-confirm.js';
+import './ui-prompt.js';
 import './alps-popup.js';
 import { AlpsPopup } from './alps-popup.js';
 import './alps-attachment-list.js';
@@ -30,8 +31,9 @@ import { appendReplyFields } from '../utils/reply-context';
 import { registry } from '../plugin-registry';
 import { MessageCache } from '../utils/message-cache';
 import { motionStyles } from '../utils/motion';
-import { findIdentity, sameAddress, senderLabel } from '../utils/identities';
+import { findIdentity, identityAddress, sameAddress, senderLabel } from '../utils/identities';
 const UNDO_TOAST_TIMEOUT_MS = 5000;
+const CUSTOM_SENDER = ':custom:';
 
 /** A draft on the server: its mailbox, and its UID there. */
 type StoredDraft = { mailbox: string; uid: string };
@@ -1150,34 +1152,59 @@ export class AlpsFloatingComposer extends LitElement {
     }
   }
 
-  /** What the From row offers: the account, then each identity. */
   private _senderSettings() {
     return this.settingsStore?.getState?.() ?? readUserSettings();
   }
 
-  /** A pick from the From row. The account's own address is no identity, and
-   * is kept as none (see appendSenderFields). */
+  // An unfinished address stays in the prompt. Draft saves keep using the
+  // last confirmed sender until Apply, and Cancel leaves it untouched.
+  @state() private editingSender: string | null = null;
+
   private _pickSender(address: string) {
-    const own = ownAddress(this._senderSettings());
-    this.composeStore.updateComposer(this.instance.id, { from: sameAddress(address, own) ? undefined : address });
+    const settings = this._senderSettings();
+    const own = ownAddress(settings);
+    const identity = findIdentity(settings.identities, address);
+    const customFrom = !identity && !sameAddress(address, own) ? address : undefined;
+    this.composeStore.updateComposer(this.instance.id, { from: identity?.address, customFrom });
   }
 
-  /**
-   * The From row: a menu of the account and each of the other addresses the
-   * user sends from (Settings › Identity), when there are any, each as the
-   * name it goes out under and its address. Without them there is no row,
-   * which is how every composer looked before there was a choice.
-   *
-   * A pick that is no longer an identity, removed in Settings since, shows
-   * as the account, which is what the message is then sent from.
-   */
+  private _renderSenderPrompt() {
+    if (this.editingSender === null) return '';
+    return html`
+      <ui-prompt
+        heading=${this.i18nStore?.t('floatingComposer.from')}
+        message=${this.i18nStore?.t('floatingComposer.customAddressHint')}
+        confirmText=${this.i18nStore?.t('floatingComposer.apply')}
+        .fields=${[{
+          id: 'sender', type: 'email', label: this.i18nStore?.t('settings.identity.identityAddress'),
+          value: this.editingSender, autocomplete: 'off', autofocus: true,
+          validate: (value: string) => identityAddress(value) ? null : this.i18nStore?.t('settings.identity.identityInvalid'),
+        }]}
+        @cancel=${() => { this.editingSender = null; }}
+        @submit=${(e: CustomEvent) => {
+          const address = identityAddress(e.detail.sender);
+          if (address) this._pickSender(address);
+          this.editingSender = null;
+        }}
+      ></ui-prompt>
+    `;
+  }
+
   private _renderSenderRow() {
     const settings = this._senderSettings();
     const identities = settings.identities ?? [];
-    if (identities.length === 0) return '';
+    const custom = this.instance.customFrom;
+    if (!identities.length && !settings.allowCustomFrom && !custom) return '';
     const own = ownAddress(settings);
     const accountName = settings.name?.trim() ?? '';
-    const chosen = findIdentity(identities, this.instance.from);
+    const chosen = findIdentity(identities, custom || this.instance.from);
+    const selected = chosen?.address ?? custom ?? own;
+    const options = [
+      { value: own, label: senderLabel(accountName, own) },
+      ...identities.map(identity => ({ value: identity.address, label: senderLabel(identity.name || accountName, identity.address) })),
+    ];
+    if (custom && !chosen) options.push({ value: custom, label: senderLabel(accountName, custom) });
+    if (settings.allowCustomFrom) options.push({ value: CUSTOM_SENDER, label: this.i18nStore.t('floatingComposer.customAddress') });
     const label = this.i18nStore?.t('floatingComposer.from');
     return html`
       <div class="field-row">
@@ -1186,13 +1213,18 @@ export class AlpsFloatingComposer extends LitElement {
           plain
           class="field-input sender-select"
           label=${label ?? ''}
-          .value=${chosen?.address ?? own}
-          .options=${[
-            { value: own, label: senderLabel(accountName, own) },
-            ...identities.map(identity => ({ value: identity.address, label: senderLabel(identity.name || accountName, identity.address) })),
-          ]}
+          .value=${selected}
+          .options=${options}
           ?disabled=${this.instance.isSending}
-          @change=${(e: Event) => this._pickSender((e.target as HTMLSelectElement).value)}
+          @change=${(e: Event) => {
+            const select = e.target as HTMLSelectElement;
+            if (select.value === CUSTOM_SENDER) {
+              select.value = selected;
+              this.editingSender = selected;
+            } else {
+              this._pickSender(select.value);
+            }
+          }}
         ></alps-select>
       </div>
     `;
@@ -1814,6 +1846,7 @@ export class AlpsFloatingComposer extends LitElement {
     return html`
       ${expanded ? html`<div class="backdrop"></div>` : ''}
       
+      ${this._renderSenderPrompt()}
       ${this.showDiscardConfirm ? html`
         <ui-confirm
           heading=${this.i18nStore?.t('floatingComposer.discardDraftTitle')}
