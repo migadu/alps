@@ -1,4 +1,4 @@
-import{C as e,a as t,c as n,d as r,h as i,l as a,m as o,o as s,s as c,t as l,u,v as d,x as f,y as p}from"./lit-L0IAGrW1.js";import{$t as ee,At as m,C as h,Ct as te,Dt as g,Et as _,Ht as v,Jt as y,Kt as b,Mt as x,Nt as ne,Ot as re,Pt as ie,Qt as ae,Rt as oe,S as se,St as S,Tt as ce,Xt as C,Yt as le,Zt as ue,_t as w,b as T,bt as E,c as de,d as fe,en as D,f as O,gt as pe,ht as me,i as he,jt as ge,kt as _e,l as ve,lt as ye,mt as be,nn as xe,o as Se,p as Ce,pt as we,qt as k,r as Te,s as Ee,t as De,tn as Oe,u as ke,ut as Ae,vt as je,w as Me,wt as A,x as Ne,xt as Pe,yt as Fe}from"./index-D7xTLuWe.js";import{n as Ie,t as Le}from"./task-panel-BFnt9--f.js";import{a as j,h as Re,n as M,t as N,x as P}from"./alps-button-DdztISqJ.js";import{T as ze,b as Be,c as Ve,i as He,l as Ue,n as We,o as Ge,p as Ke,s as qe,w as Je,x as Ye}from"./settings-store-CuirHZrS.js";import{a as Xe,i as Ze,r as Qe,s as $e}from"./alps-input-BwcDPHns.js";import{c as F,l as et,n as I,o as L}from"./fetch-utils-DMYTzOTp.js";import"./alps-detail-panel-DkKNrxZ9.js";import"./alps-textarea-aWk2sIu8.js";import"./alps-address-input-BukQ4Mjm.js";var tt=`application/x-alps-calendar-event`,R,z,nt=3,rt=e`
+import{C as e,a as t,c as n,d as r,h as i,l as a,m as o,o as s,s as c,t as l,u,v as d,x as f,y as p}from"./lit-L0IAGrW1.js";import{$t as ee,At as m,C as h,Ct as te,Dt as g,Et as _,Ht as v,Jt as y,Kt as b,Mt as x,Nt as ne,Ot as re,Pt as ie,Qt as ae,Rt as oe,S as se,St as S,Tt as ce,Xt as C,Yt as le,Zt as ue,_t as w,b as T,bt as E,c as de,d as fe,en as D,f as O,gt as pe,ht as me,i as he,jt as ge,kt as _e,l as ve,lt as ye,mt as be,nn as xe,o as Se,p as Ce,pt as we,qt as k,r as Te,s as Ee,t as De,tn as Oe,u as ke,ut as Ae,vt as je,w as Me,wt as A,x as Ne,xt as Pe,yt as Fe}from"./index-BkgRKsdh.js";import{n as Ie,t as Le}from"./task-panel-C1HvVGY3.js";import{a as j,h as Re,n as M,t as N,x as P}from"./alps-button-DdztISqJ.js";import{T as ze,b as Be,c as Ve,i as He,l as Ue,n as We,o as Ge,p as Ke,s as qe,w as Je,x as Ye}from"./settings-store-CuirHZrS.js";import{a as Xe,i as Ze,r as Qe,s as $e}from"./alps-input-BwcDPHns.js";import{c as F,l as et,n as I,o as L}from"./fetch-utils-DMYTzOTp.js";import"./alps-detail-panel-M2swVzun.js";import"./alps-textarea-aWk2sIu8.js";import"./alps-address-input-CnVKpaTS.js";var tt=`application/x-alps-calendar-event`,R,z,nt=3,rt=e`
     button[draggable="true"] {
         cursor: grab;
         -webkit-user-select: none;
@@ -49,7 +49,7 @@ import{C as e,a as t,c as n,d as r,h as i,l as a,m as o,o as s,s as c,t as l,u,v
 
     label {
       position: relative;
-      padding: 4px 16px;
+      padding: 4px var(--toggle-padding-inline, 16px);
       border-radius: var(--radius-sm, 4px);
       cursor: pointer;
       font-family: inherit;
@@ -2897,6 +2897,21 @@ import{C as e,a as t,c as n,d as r,h as i,l as a,m as o,o as s,s as c,t as l,u,v
         }
         .layout.mobile.panel-open .main-content {
             display: none;
+        }
+
+        /* The choice belongs to the whole editor. The phone's back button
+           stays at the edge without shifting the choice off centre. */
+        alps-toggle[slot="creation"] {
+            position: absolute;
+            inset-inline: 0;
+            inline-size: fit-content;
+            margin-inline: auto;
+        }
+
+        @media (max-width: 360px) {
+            alps-toggle[slot="creation"] {
+                --toggle-padding-inline: 8px;
+            }
         }
 
         .share-invitations {
