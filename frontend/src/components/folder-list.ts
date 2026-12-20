@@ -149,6 +149,11 @@ export class FolderList extends LitElement {
   updated(changedProperties: Map<string, any>) {
     super.updated(changedProperties);
     this.settleUnsubscribed();
+    // Restore the saved position after the full tree and its headings reappear.
+    if (changedProperties.has('strip') && !this.strip && this.scrolledTo > 0) {
+      const folders = this.renderRoot.querySelector('alps-sidebar-content');
+      if (folders) void folders.updateComplete.then(() => { folders.scrollTop = this.scrolledTo; });
+    }
   }
 
   /** The folders unsubscribed from here, as the account's settings hold them;
@@ -282,19 +287,10 @@ export class FolderList extends LitElement {
       padding: 12px 8px;
     }
 
-    alps-sidebar-content[strip] .folder-children {
-      margin-inline-start: 0;
-    }
-    alps-sidebar-content[strip] .folder-item {
+    .folder-strip .folder-item {
       justify-content: center;
     }
-    alps-sidebar-content[strip] .folder-item > :not(.folder-icon) {
-      display: none;
-    }
-    alps-sidebar-content[strip] .folder-icon {
-      margin-inline-end: 0;
-    }
-    alps-sidebar-content[strip] .folder-item:has(.folder-badge)::after {
+    .folder-strip .unread::after {
       content: '';
       position: absolute;
       inset-block-start: 5px;
@@ -540,6 +536,7 @@ export class FolderList extends LitElement {
   }
 
   private handleScroll = (e: Event) => {
+    if (this.strip) return;
     const target = e.target as HTMLElement;
     this.scrolledTo = target.scrollTop;
     this.isScrolled = target.scrollTop > 0;
@@ -997,6 +994,38 @@ export class FolderList extends LitElement {
       if (name !== null) specialSlotOf.set(name, i);
     });
 
+    // Use the same special folders as the tree, even when the server nests
+    // them under Inbox. All other mailboxes share one place in the strip.
+    const renderStrip = () => {
+      const icons: TemplateResult[] = [];
+      let hasCustom = false;
+      let customActive = false;
+      for (const mb of this.mailboxes) {
+        const name = mb.Name || mb.Mailbox;
+        const slot = specialSlotOf.get(name);
+        if (slot === undefined) {
+          if (!nameInNamespace(mb) || mb.Attrs?.some((a: string) => /^\\(noselect|nonexistent)$/i.test(a))) continue;
+          hasCustom = true;
+          if (name === this.currentMailbox) customActive = true;
+          continue;
+        }
+        const { role, display } = specialSlots[slot];
+        icons[slot] = html`
+          <div class="folder-item ${name === this.currentMailbox ? 'active' : ''} ${role === 'inbox' && mb.Unseen > 0 ? 'unread' : ''}"
+            data-role=${role}>${renderIcon(display.icon)}</div>
+        `;
+      }
+      return html`
+        <div class="folder-strip">
+          ${icons}
+          ${hasCustom ? html`
+            ${icons.length ? html`<div class="folder-separator"></div>` : nothing}
+            <div class="folder-item ${customActive ? 'active' : ''}" data-role="custom">${renderIcon('folder')}</div>
+          ` : nothing}
+        </div>
+      `;
+    };
+
     const standardBySlot = new Map<number, TreeNode>();
     const customNodes: TreeNode[] = [];
 
@@ -1398,7 +1427,7 @@ export class FolderList extends LitElement {
 
     return html`
       <alps-sidebar-frame class="sidebar-wrapper">
-        <alps-toolbar class="sidebar-header" ?scrolled=${this.isScrolled}>
+        <alps-toolbar class="sidebar-header" ?scrolled=${!this.strip && this.isScrolled}>
           <alps-create-button 
             icon="pen"
             ?disabled=${(this.composeStore?.getState()?.activeComposers?.length || 0) >= 3}
@@ -1414,7 +1443,8 @@ export class FolderList extends LitElement {
           aria-label=${this.i18nStore?.t('folderList.title') ?? 'Folders'}
           @scroll=${this.handleScroll}
         >
-          <div class="sidebar-scroll-content">
+          ${this.strip ? renderStrip() : nothing}
+          <div class="sidebar-scroll-content" ?hidden=${this.strip}>
             ${renderTree(standardNodes)}
             ${standardNodes.length > 0 && customNodes.length > 0 ? html`
               <div class="folder-separator"></div>

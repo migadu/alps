@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { allowConsoleErrors, deliver, expect, login, removeContact, seedContact, setDocked, test } from "./fixtures";
 
 const PAGES = [
-  { name: "Mail", route: "/#/mailbox/INBOX", icons: ".folder-item .folder-icon", label: ".folder-name" },
+  { name: "Mail", route: "/#/mailbox/INBOX", icons: ".folder-strip .folder-item svg", label: ".folder-name" },
   { name: "Contacts", route: "/#/contacts", icons: ".category-icon svg", label: ".category-name" },
   { name: "Calendar", route: "/#/calendar", icons: ".calendar-checkbox", label: ".calendar-control > span" },
   { name: "Tasks", route: "/#/tasks", icons: ".smart-list svg, .list-dot", label: ".nav-item .label" },
@@ -197,7 +197,7 @@ test("the strip fits its frame and expands directly to the saved row width", asy
     const docked = (await content.boundingBox())!.width;
     await setDocked(page, false);
     const strip = (await sidebar.boundingBox())!;
-    const box = (await content.boundingBox())!;
+    const box = (await sidebar.locator(".folder-strip").boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(strip.x);
     expect(box.x + box.width).toBeLessThanOrEqual(strip.x + strip.width);
     await sidebar.locator(".collapse-btn").click();

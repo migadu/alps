@@ -113,6 +113,44 @@ describe('mail (alps-folder-list)', () => {
     expect(createIsLive(el)).toBe(true);
   });
 
+  it('groups ordinary folders, keeps nested system icons and dots only unread Inbox', async () => {
+    const mailboxes = [
+      { Name: 'Work', Unseen: 4 },
+      { Name: 'Work.Client', Unseen: 2 },
+      { Name: 'Shared.Team', Namespace: 'shared', NamespacePrefix: 'Shared.', Unseen: 5 },
+      { Name: 'Junk', Unseen: 3 },
+      { Name: 'INBOX.Sent', Attrs: ['\\Sent'], Unseen: 1 },
+      { Name: 'Drafts', Unseen: 1 },
+      { Name: 'INBOX', Unseen: 2 },
+    ];
+    const { el, sidebar } = await inSidebar<El>('alps-folder-list', {
+      i18nStore, mailboxes, currentMailbox: 'Work.Client',
+    }, { collapsed: true });
+    const roles = (selector: string) => Array.from(
+      shadow(el, '.folder-strip').querySelectorAll(selector), row => row.getAttribute('data-role'));
+    expect(roles('.folder-item')).toEqual(['inbox', 'drafts', 'sent', 'junk', 'custom']);
+    expect(roles('.active')).toEqual(['custom']);
+    expect(roles('.unread')).toEqual(['inbox']);
+
+    el.currentMailbox = 'INBOX.Sent';
+    el.mailboxes = mailboxes.map(mb => mb.Name === 'INBOX' ? { ...mb, Unseen: 0 } : mb);
+    await el.updateComplete;
+    expect(roles('.active')).toEqual(['sent']);
+    expect(roles('.unread')).toEqual([]);
+
+    await setSidebar(sidebar, { peeking: true });
+    expect(el.shadowRoot!.querySelector('.folder-strip')).toBeNull();
+    expect(shadow(el, '.folder-item[title="Work"] .folder-badge').textContent).toBe('4');
+    expect(shadow(el, '.folder-item[title="folderList.junk"] .folder-badge').textContent).toBe('3');
+  });
+
+  it('omits the group when the only non-system entry is a placeholder', async () => {
+    const { el } = await inSidebar<El>('alps-folder-list', {
+      i18nStore, mailboxes: [{ Name: 'INBOX' }, { Name: 'Root', Attrs: ['\\Noselect'] }],
+    }, { collapsed: true });
+    expect(shadow(el, '.folder-strip').querySelectorAll('.folder-item')).toHaveLength(1);
+  });
+
   it('is live when expanded or peeking', async () => {
     const { el, sidebar } = await list(false);
     expect(inert(el)).toBe(false);
