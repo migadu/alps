@@ -321,7 +321,9 @@ export class MessageList extends LitElement {
       flex: 0 0 clamp(56px, 20%, 120px);
     }
     :host(.density-ultra-compact) .message-subject-row {
-      flex: 1;
+      container: subject-row / inline-size;
+      flex: 1 1 0;
+      min-width: 0;
       margin: 0;
       gap: 4px;
     }
@@ -329,6 +331,41 @@ export class MessageList extends LitElement {
       font-size: 13px;
       min-width: min(50%, 8em);
       margin: 0;
+    }
+    :host(.density-ultra-compact) .preview-inline {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+    :host(.density-ultra-compact) .preview-sep {
+      flex: none;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    :host(.density-ultra-compact) .message-preview {
+      display: block;
+      -webkit-line-clamp: unset;
+      flex: 1 1 0;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 400;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: match-parent;
+    }
+    @container subject-row (inline-size > 220px) {
+      :host(.density-ultra-compact) .message-subject:has(+ .preview-inline) {
+        flex: 0 0 auto;
+        max-width: min(50%, 40ch);
+        min-width: 0;
+      }
+      :host(.density-ultra-compact) .preview-inline {
+        display: flex;
+      }
     }
     :host(.density-ultra-compact) .indicators-wrapper,
     :host(.density-ultra-compact) .tag-pills,
@@ -1011,7 +1048,7 @@ export class MessageList extends LitElement {
 
   private async askPreviews() {
     const shown = this.currentMailbox;
-    if (!shown || this.densityMode === 'ultra-compact' || this.previewsUnsupported) return;
+    if (!shown || this.previewsUnsupported) return;
     const generation = this.previewGeneration;
     const signIn = signIns;
     const current = () => shown === this.currentMailbox && generation === this.previewGeneration && signIn === signIns;
@@ -1926,6 +1963,7 @@ export class MessageList extends LitElement {
     const avatarSize = this.densityMode === 'loose' ? 48 : this.densityMode === 'compact' ? 24 : 40;
 
     if (this.densityMode === 'ultra-compact') {
+      const preview = this.previewOf(msg);
       return html`
       <div class="message-item ${isSubMessage ? 'sub-message-item' : ''} ${isFirstSub ? 'first-sub-item' : ''} ${isLastSub ? 'last-sub-item' : ''} ${(this.selectedMessages.size === 0 && this.isOpen(msg)) || rowSelection !== 'none' ? 'active' : ''} ${isUnseen ? 'unread' : ''} ${isStarred ? 'starred' : ''} ${focused ? 'focused' : ''} ${this.isDragged(msg) ? 'is-dragging' : ''}"
         draggable=${this.isMobile ? 'false' : 'true'}
@@ -1958,6 +1996,12 @@ export class MessageList extends LitElement {
         <div class="message-sender">${senderCaption}</div>
         <div class="message-subject-row">
           <div class="message-subject" dir="auto">${subject}</div>
+          ${preview ? html`
+            <div class="preview-inline">
+              <span class="preview-sep" aria-hidden="true">–</span>
+              <div class="message-preview" dir="auto">${preview}</div>
+            </div>
+          ` : nothing}
           ${isAnswered || isForwarded ? html`
             <div class="indicators-wrapper">
               ${isAnswered ? html`<div class="indicator-icon" title=${this.i18nStore?.t('messageList.replied')}>${renderIcon('arrowBendUpLeft')}</div>` : ''}

@@ -126,14 +126,18 @@ describe('message previews in the list', () => {
     expect(requests).toHaveLength(1);
   });
 
-  it('asks for nothing and draws nothing in the ultra-compact list', async () => {
+  it('fetches and draws inline previews after the subject in the ultra-compact list', async () => {
     const requests = previewServer();
     const el = await mount(TAG, {
       messages: [row(1, { Preview: 'Lunch at noon?' }), row(2, { PreviewPending: true })],
       currentMailbox: 'INBOX', totalMessages: 2, showSenderAvatars: false, densityMode: 'ultra-compact',
     });
-    await settle();
-    expect(requests).toEqual([]);
-    expect(previewTexts(el)).toEqual([]);
+    await waitFor(() => previewTexts(el).length === 2, 'ultra-compact previews drawn');
+    expect(requests).toEqual([['2']]);
+    expect(previewTexts(el)).toEqual(['Lunch at noon?', 'text 2']);
+    for (const p of shadowAll(el, '.message-preview')) {
+      expect(p.getAttribute('dir')).toBe('auto');
+      expect(p.closest('.message-subject-row')?.querySelector('.message-subject + .preview-inline .message-preview')).toBe(p);
+    }
   });
 });
