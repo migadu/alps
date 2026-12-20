@@ -101,6 +101,7 @@ test("character shortcuts can be disabled across reloads and help stays clickabl
     });
     await page.keyboard.press("q");
     await page.keyboard.press("z");
+    await page.keyboard.press("Delete");
     await page.keyboard.press("Shift+Slash");
     await expect(help(page)).toHaveCount(0);
     await expect(row(page, subject)).toHaveClass(/unread/);
@@ -281,4 +282,59 @@ test("mail actions keep the cursor on its row and choose a neighbour when the la
     const removed = await page.request.delete(`/mailboxes/${mailbox}`, { headers: origin });
     expect(removed.ok()).toBe(true);
   }
+});
+
+test("Delete moves the open message to Trash with Undo and leaves text editing alone", async ({ page }) => {
+  const subject = `Shortcut delete ${unique()}`;
+  await deliver({ subject, body: "Keyboard delete." });
+  await login(page);
+  const message = row(page, subject);
+  await message.locator(".message-subject").click();
+  const body = page.locator("alps-message-reader pre.reader-preformatted");
+  await expect(body).toContainText("Keyboard delete.");
+  const search = page.locator("app-header alps-input input").first();
+  await search.fill("cwuira/f");
+  await search.press("Home");
+  await search.press("Delete");
+  await expect(search).toHaveValue("wuira/f");
+  await search.fill("");
+  await body.click();
+  const moved = written(page, "move");
+  await page.keyboard.press("Delete");
+  await moved;
+  await expect(message).toHaveCount(0);
+  expect(await flagsIn(page, "Trash", subject)).not.toBeNull();
+  await toast(page, /moved to Trash/i).getByRole("button", { name: "Undo" }).click();
+  await expect(message).toBeVisible();
+});
+
+test("u and i update the checked message and Delete in Trash asks before removing it", async ({ page }) => {
+  const subject = `Keyboard flags ${unique()}`;
+  await deliver({ subject });
+  await login(page);
+  const message = row(page, subject);
+  await message.locator("input.message-checkbox").check();
+  for (const key of ["q", "u", "i"]) {
+    const flagged = written(page, "flag");
+    await page.keyboard.press(key);
+    await flagged;
+    const flags = await flagsIn(page, "INBOX", subject);
+    if (key === "q") expect(flags).toContain("\\Seen");
+    else expect(flags ?? []).not.toContain("\\Seen");
+    if (key === "i") expect(flags).toContain("\\Flagged");
+  }
+  const moved = written(page, "move");
+  await page.keyboard.press("Delete");
+  await moved;
+  await page.locator('alps-folder-list .folder-item[title="Trash"]').click();
+  await message.locator("input.message-checkbox").check();
+  await page.keyboard.press("Delete");
+  const confirm = page.locator("mailbox-page ui-confirm");
+  await expect(confirm.getByText("Permanently Delete?")).toBeVisible();
+  await page.keyboard.press("Delete");
+  await expect(confirm.getByText("Permanently Delete?")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirm).toHaveCount(0);
+  await expect(message).toBeVisible();
+  expect(await flagsIn(page, "Trash", subject)).toContain("\\Flagged");
 });

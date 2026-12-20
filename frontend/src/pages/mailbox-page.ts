@@ -10,6 +10,7 @@ import type { MessageReader, ReaderActionDetail } from '../components/message-re
 import type { MessageList } from '../components/message-list';
 import '../components/ui-confirm.js';
 import '../components/app-header';
+import type { AppHeader } from '../components/app-header';
 import { closeSidebarPeek, SIDEBAR_WIDTH_MIN } from '../components/alps-sidebar';
 import { consume } from '@lit/context';
 import { composeContext, ComposeStore } from '../store/compose-store';
@@ -1359,13 +1360,21 @@ export class MailboxPage extends LitElement {
     list.step(e.key === 'ArrowDown' ? 1 : -1);
   };
 
-  /** Character shortcuts share the controls' operands and write/undo paths. */
+  /** Mail commands share the controls' targets, confirmation and undo. */
   private handleMessageShortcut = async (e: KeyboardEvent) => {
-    if ((e.key !== 'q' && e.key !== 'z') || e.shiftKey || !characterShortcutAllowed(e)) return;
-    if (this.settingsStore.getState().keyboardShortcuts === false || isSettingsHash(window.location.hash)) return;
-    if (this.shortcutProcessing || this.bulkProcessing || this.showDeleteConfirm || this.loadingMessages || this.listLoadFailed) return;
-    if (!this.listingIsCurrent) return;
-    if (e.key === 'z' && !this.canArchiveHere) return;
+    const key = e.key;
+    if (!['q', 'u', 'i', 'z', 'Delete', 'c', 'w', '/', 'r', 'a', 'f'].includes(key)) return;
+    // Some keyboard layouts need Shift to type a slash.
+    if ((e.shiftKey && key !== '/') || !characterShortcutAllowed(e) || isSettingsHash(window.location.hash)) return;
+    if (this.settingsStore.getState().keyboardShortcuts === false || this.showDeleteConfirm) return;
+    if (key === '/' || key === 'c' || key === 'w') {
+      e.preventDefault();
+      if (key === '/') this.renderRoot.querySelector<AppHeader>('app-header')?.focusSearch();
+      else this.composeStore.openComposer();
+      return;
+    }
+    if (this.shortcutProcessing || this.bulkProcessing || this.loadingMessages || this.listLoadFailed) return;
+    if (!this.listingIsCurrent || (key === 'z' && !this.canArchiveHere)) return;
 
     const list = this.renderRoot.querySelector<MessageList>('alps-message-list');
     const reader = this.renderRoot.querySelector<MessageReader>('alps-message-reader');
@@ -1382,47 +1391,67 @@ export class MailboxPage extends LitElement {
     const readerCurrent = !!reader?.message && !!this.selectedMessage
       && this.keyOf(reader.message) === this.keyOf(this.selectedMessage)
       && (hashKey === null || hashKey === this.keyOf(this.selectedMessage));
+    if (key === 'r' || key === 'a' || key === 'f') {
+      // A cursor moved away from the reader must never answer the wrong sender.
+      if (isBulk || !readerCurrent || (fromList && !focused.includes(this.keyOf(this.selectedMessage)))) return;
+      e.preventDefault();
+      this.shortcutProcessing = true;
+      try {
+        await reader.answerFromKeyboard(key === 'r' ? 'reply' : key === 'a' ? 'replyAll' : 'forward');
+      } catch (err) {
+        Logger.error('Keyboard message action failed', err);
+      } finally {
+        this.shortcutProcessing = false;
+      }
+      return;
+    }
+
     let targets: string[];
     if (isBulk) targets = [...this.selectedKeys];
     else if (fromList) targets = focused;
     else if (readerCurrent) {
-      if (e.key === 'q') targets = reader.markReadTargetKeys;
-      else targets = reader.toolbarIsConversation
-        ? reader.conversationUids.map(uid => messageKey(this.currentMailbox, uid))
-        : [this.keyOf(this.selectedMessage)];
-    } else return; // The reader has not rendered the newly opened message yet.
+      if (key === 'q') targets = reader.markReadTargetKeys;
+      else if ((key === 'z' || key === 'Delete') && reader.toolbarIsConversation) {
+        targets = reader.conversationUids.map(uid => messageKey(this.currentMailbox, uid));
+      } else targets = [this.keyOf(this.selectedMessage)];
+    } else return;
     if (targets.length === 0 && !isBulk) return;
 
     e.preventDefault();
     this.shortcutProcessing = true;
+    const filing = key === 'z' || key === 'Delete';
     try {
-      if (e.key === 'q') {
-        // Explicitly add Seen: the toolbar's markUnread verb is a toggle.
-        const result = await this.flagTargets(targets, [FLAG_SEEN], 'add');
+      if (key === 'i') {
+        await this.toggleStar(isBulk, fromList ? list.focusedStarRow : undefined);
+      } else if (key === 'q' || key === 'u') {
+        // Both keys have one direction, even on a mixed selection. An
+        // already-unread message can still have a delayed mark-read pending.
+        if (key === 'u' && this.selectedMessage && targets.includes(this.keyOf(this.selectedMessage))) {
+          this.cancelMarkAsRead(this.keyOf(this.selectedMessage));
+        }
+        const result = await this.flagTargets(targets, [FLAG_SEEN], key === 'q' ? 'add' : 'remove');
         if (!result.ok) this.reportFlagFailure(result);
       } else {
-        const to = findMailboxNameByRole('archive', this.mailboxes, FOLDER_ARCHIVE);
+        if (key === 'Delete' && this.askBeforePermanentDelete(targets, isBulk)) return;
+        const to = key === 'Delete'
+          ? findMailboxNameByRole('trash', this.mailboxes, FOLDER_TRASH)
+          : findMailboxNameByRole('archive', this.mailboxes, FOLDER_ARCHIVE);
         const away = targets.filter(key => parseMessageKey(key).mailbox !== to);
-        const filing = !isBulk && focused.length > 0
+        const write = !isBulk && fromList
           ? (away.length > 0 ? this.fileDropped(away, to) : undefined)
           : this.fileSelection(targets, to, isBulk, count => this.movedMessage(isBulk || targets.length > 1, count, to));
-        // A message's archive is not waited for. Its rows have left and the
-        // reader has gone on before the server is asked, so the next `z` is
-        // about the next message, and a run of them archives one after
-        // another instead of the later ones being dropped while the first is
-        // out. A refusal answers for itself. Checked rows are waited for: the
-        // selection is still theirs until the list has drawn them gone, and a
-        // second `z` would file them again.
-        if (isBulk) await filing;
-        else void filing?.catch(err => {
+        // A single row leaves immediately, so the next press can act on its
+        // neighbour. A selection remains the target until the list redraws.
+        if (isBulk) await write;
+        else void write?.catch(err => {
           Logger.error('Keyboard message action failed', err);
           this.reportActionFailed('toast.moveFailed', 'Could not move that');
         });
       }
     } catch (err) {
       Logger.error('Keyboard message action failed', err);
-      this.reportActionFailed(e.key === 'q' ? 'toast.flagChangeFailed' : 'toast.moveFailed',
-        e.key === 'q' ? 'Could not update the messages' : 'Could not move that');
+      if (filing) this.reportActionFailed('toast.moveFailed', 'Could not move that');
+      else this.reportActionFailed('toast.flagChangeFailed', 'Could not update the messages');
     } finally {
       this.shortcutProcessing = false;
     }
@@ -2543,6 +2572,39 @@ export class MailboxPage extends LitElement {
       : this.i18nStore?.t('toast.messageMovedToFolder', { folder: name });
   }
 
+  private async toggleStar(isBulk: boolean, focused?: { face: any; messages: any[] }) {
+    const row = focused ?? { face: this.selectedMessage, messages: [this.selectedMessage] };
+    const write = this.starWrite(isBulk ? this.selectedStarRows : [row]);
+    const result = await this.flagTargets(write.keys, [FLAG_FLAGGED], write.op);
+    if (!result.ok) this.reportFlagFailure(result);
+  }
+
+  /** A search can include messages that go to Trash and others that
+   * would be deleted permanently. Ask once before doing either part. */
+  private askBeforePermanentDelete(targets: string[], isBulk: boolean): boolean {
+    if (this.selectAllMatching) {
+      if (!this.deletesForGood(this.currentMailbox)) return false;
+      this.pendingDeleteDetails = {
+        isBulk, doomed: [], toTrash: [],
+        isDrafts: mailboxRoleByName(this.currentMailbox, this.mailboxes) === 'drafts',
+        matching: { count: this.selectionCount, mailbox: this.currentMailbox, scope: this.matchingScope },
+      };
+    } else {
+      const doomed: string[] = [];
+      const toTrash: string[] = [];
+      for (const key of targets) {
+        (this.deletesForGood(parseMessageKey(key).mailbox) ? doomed : toTrash).push(key);
+      }
+      if (!doomed.length) return false;
+      this.pendingDeleteDetails = {
+        isBulk, doomed, toTrash,
+        isDrafts: doomed.every(key => mailboxRoleByName(parseMessageKey(key).mailbox, this.mailboxes) === 'drafts'),
+      };
+    }
+    this.showDeleteConfirm = true;
+    return true;
+  }
+
   private async _handleReaderAction(e: CustomEvent<ReaderActionDetail>) {
     const action = e.detail.action;
     if (e.detail.uid && e.detail.mailbox) return this.handleNamedMessageAction(e.detail);
@@ -2575,11 +2637,7 @@ export class MailboxPage extends LitElement {
         // Over checked rows the star is each conversation's — see `starWrite`.
         // In the reader it is the open message's own: every card there has a
         // star of its own, and the toolbar's is the open one's.
-        const write = isBulk
-          ? this.starWrite(this.selectedStarRows)
-          : { keys: open, op: (currentMsg.Flags?.includes(FLAG_FLAGGED) ? 'remove' : 'add') as 'add' | 'remove' };
-        const result = await this.flagTargets(write.keys, [FLAG_FLAGGED], write.op);
-        if (!result.ok) this.reportFlagFailure(result);
+        await this.toggleStar(isBulk);
       } else if (action === 'addTag' || action === 'removeTag') {
         const tags = e.detail.tags || (e.detail.folder ? [e.detail.folder] : []);
         if (!tags || tags.length === 0) return;
@@ -2621,37 +2679,7 @@ export class MailboxPage extends LitElement {
         if (action === 'reportSpam') destinationFolder = findMailboxNameByRole('junk', this.mailboxes, FOLDER_JUNK);
         if (action === 'notSpam') destinationFolder = FOLDER_INBOX;
 
-        if (action === 'delete' && this.selectAllMatching) {
-          // A whole folder is one folder, so its Delete is one kind: for good
-          // where a move to Trash would change nothing, and a move otherwise.
-          if (this.deletesForGood(this.currentMailbox)) {
-            this.pendingDeleteDetails = {
-              isBulk,
-              doomed: [],
-              toTrash: [],
-              isDrafts: mailboxRoleByName(this.currentMailbox, this.mailboxes) === 'drafts',
-              matching: { count: this.selectionCount, mailbox: this.currentMailbox, scope: this.matchingScope },
-            };
-            this.showDeleteConfirm = true;
-            return;
-          }
-        } else if (action === 'delete') {
-          // Decided by the folder each message is in, as a card's Delete is. A
-          // folder's own list is all one kind; a search across every folder can
-          // check both, and then one question covers the part that is for good.
-          const doomed = targets.filter(key => this.deletesForGood(parseMessageKey(key).mailbox));
-          if (doomed.length > 0) {
-            this.pendingDeleteDetails = {
-              isBulk,
-              doomed,
-              toTrash: targets.filter(key => !doomed.includes(key)),
-              isDrafts: doomed.every(key => mailboxRoleByName(parseMessageKey(key).mailbox, this.mailboxes) === 'drafts'),
-            };
-            this.showDeleteConfirm = true;
-            return;
-          }
-        }
-
+        if (action === 'delete' && this.askBeforePermanentDelete(targets, isBulk)) return;
         await this.fileSelection(targets, destinationFolder, isBulk, count => this.movedMessage(many, count, destinationFolder));
       } else if (action === 'moveTo' || action === 'copyTo') {
         const destinationFolder = e.detail.folder;
@@ -2754,7 +2782,8 @@ export class MailboxPage extends LitElement {
         // which is about one message inside a conversation the reader is
         // showing and has its own way of leaving it (`leaveDeletedMessage`).
         const removesOpen = leavesOpen && !named;
-        const putBack = (isBulk || removesOpen || named) && this.sameListingPosition(origin) ? this.takeRowsOut(doomed) : undefined;
+        // A focused row can leave while another message stays open.
+        const putBack = this.sameListingPosition(origin) ? this.takeRowsOut(doomed) : undefined;
         // A card's Delete is about the message on the card, and the reader
         // goes from it only if it is the one being read.
         const cardWasOpen = !!named?.isOpen && open === doomed[0];
@@ -3118,6 +3147,7 @@ export class MailboxPage extends LitElement {
       </div>
       ${this.showDeleteConfirm ? html`
         <ui-confirm
+          .dismissible=${true}
           heading=${this.deleteDialogWords.title}
           message=${this.deleteDialogWords.message}
           confirmText=${this.deleteDialogWords.confirm}

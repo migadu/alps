@@ -441,7 +441,7 @@ const LATIN_IN_CYRILLIC = new Set([
   // unit is not one of these: rs writes "КБ", as formatSize prints it.
   'AM/PM',
   // Literal keyboard characters and key labels in the shortcut reference.
-  'q', 'z', 'Enter', 'Esc',
+  'q', 'u', 'i', 'z', 'Delete', 'Enter', 'Esc',
   // A product, by its own name.
   'YubiKey',
 ]);

@@ -2,7 +2,7 @@ export const fr = {
   shortcuts: {
     title: "Raccourcis clavier",
     enabled: "Activer les raccourcis à caractère unique",
-    enabledHint: "Désactivez cette option pour désactiver q, z et ?. Vous pouvez toujours ouvrir cette liste depuis le menu du compte.",
+    enabledHint: "Désactivez cette option pour désactiver les raccourcis du courrier, y compris {deleteKey} et ?. Vous pouvez toujours ouvrir cette liste depuis le menu du compte.",
     mail: "Courrier",
     navigation: "Navigation",
     move: "Placer le focus sur le message suivant ou précédent",
@@ -10,9 +10,10 @@ export const fr = {
     select: "Sélectionner le message ayant le focus et descendre",
     space: "Espace",
     enter: "Entrée",
+    deleteKey: "Suppr",
     escape: "Échap",
     dismiss: "Fermer une boîte de dialogue ou un menu",
-    context: "Dans le courrier, q et z agissent d’abord sur les messages cochés, puis sur la ligne ayant le focus ou le message ouvert. Une conversation repliée inclut tous ses messages. Les raccourcis sont inactifs pendant la saisie ou dans les menus et les boîtes de dialogue.",
+    context: "Dans le courrier, q, u, i, z et {deleteKey} agissent d’abord sur les messages cochés, puis sur la ligne ayant le focus ou le message ouvert. Une conversation repliée inclut tous ses messages. Les raccourcis sont inactifs pendant la saisie ou dans les menus et les boîtes de dialogue.",
   },
   settings: {
     saveFailed: 'Impossible d’enregistrer ce réglage — il pourrait ne pas survivre à la déconnexion',

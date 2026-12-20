@@ -2,7 +2,7 @@ export const pt = {
   shortcuts: {
     title: "Atalhos de teclado",
     enabled: "Ativar atalhos de um só caráter",
-    enabledHint: "Desative esta opção para desativar q, z e ?. Pode sempre abrir esta lista a partir do menu da conta.",
+    enabledHint: "Desative esta opção para desativar os atalhos de correio, incluindo {deleteKey} e ?. Pode sempre abrir esta lista a partir do menu da conta.",
     mail: "Correio",
     navigation: "Navegação",
     move: "Colocar o foco na mensagem seguinte ou anterior",
@@ -10,9 +10,10 @@ export const pt = {
     select: "Selecionar a mensagem com foco e descer",
     space: "Espaço",
     enter: "Enter",
+    deleteKey: "Delete",
     escape: "Esc",
     dismiss: "Fechar uma caixa de diálogo ou um menu",
-    context: "No correio, q e z atuam primeiro nas mensagens assinaladas e depois na linha com foco ou na mensagem aberta. Uma conversa recolhida inclui todas as suas mensagens. Os atalhos ficam inativos enquanto escreve ou utiliza menus e caixas de diálogo.",
+    context: "No correio, q, u, i, z e {deleteKey} atuam primeiro nas mensagens assinaladas e depois na linha com foco ou na mensagem aberta. Uma conversa recolhida inclui todas as suas mensagens. Os atalhos ficam inativos enquanto escreve ou utiliza menus e caixas de diálogo.",
   },
   settings: {
     saveFailed: 'Não foi possível guardar esta definição — pode não sobreviver ao fim da sessão',

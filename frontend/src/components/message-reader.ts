@@ -2656,6 +2656,12 @@ export class MessageReader extends LitElement {
     await this._handleActionForItem(action, loaded);
   }
 
+  /** Use the same message and quote as the visible reply controls. */
+  answerFromKeyboard(action: 'reply' | 'replyAll' | 'forward') {
+    if (this.selectedCount || this.openIsUnsent) return;
+    return this.toolbarIsConversation ? this.answerNewest(action) : this._handleAction(action);
+  }
+
   /**
    * Reply, Reply all and Forward, under the last card.
    *

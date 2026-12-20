@@ -2,7 +2,7 @@ export const en = {
   shortcuts: {
     title: "Keyboard shortcuts",
     enabled: "Enable character shortcuts",
-    enabledHint: "Turn off to disable q, z and ?. You can always open this list from the account menu.",
+    enabledHint: "Turn off to disable mail shortcuts, including {deleteKey} and ?. You can always open this list from the account menu.",
     mail: "Mail",
     navigation: "Navigation",
     move: "Focus the next or previous message",
@@ -10,9 +10,10 @@ export const en = {
     select: "Select the focused message and move down",
     space: "Space",
     enter: "Enter",
+    deleteKey: "Delete",
     escape: "Esc",
     dismiss: "Close a dialog or menu",
-    context: "In Mail, q and z act on checked messages first, then the focused row or open message. A collapsed conversation includes all its messages. Shortcuts are inactive while typing or using menus and dialogs.",
+    context: "In Mail, q, u, i, z and {deleteKey} act on checked messages first, then the focused row or open message. A collapsed conversation includes all its messages. Shortcuts are inactive while typing or using menus and dialogs.",
   },
   tags: {
     important: 'Important',

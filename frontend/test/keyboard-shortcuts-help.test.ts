@@ -60,6 +60,8 @@ describe('shortcut help', () => {
     expect(modal.heading).toBe('Keyboard shortcuts');
     expect(el.shadowRoot!.textContent).toContain('Mark as read');
     expect(el.shadowRoot!.textContent).toContain('Archive');
+    const keys = Array.from(el.shadowRoot!.querySelectorAll('kbd'), key => key.textContent);
+    expect(keys).toEqual(expect.arrayContaining(['u', 'i', 'Delete', 'c', 'w', '/', 'r', 'a', 'f']));
     shadow<HTMLElement>(el, 'alps-button[slot="actions"]').click();
     await app.updateComplete;
     expect(help(app)).toBeNull();
