@@ -152,6 +152,8 @@ export default {
     addEvent: 'إضافة حدث',
     addEventOn: 'إضافة حدث في {date}',
     addEventAt: 'إضافة حدث في {date} الساعة {time}',
+    addEventOrTaskHint: 'يمكن أيضاً إضافة مهمة',
+    createKind: 'نوع العنصر',
     rename: 'إعادة تسمية',
     delete: 'حذف',
     addCalendar: 'إضافة تقويم',
@@ -372,6 +374,8 @@ export default {
   tasks: {
     title: 'المهام',
     addTask: 'إضافة مهمة',
+    addTaskOn: 'إضافة مهمة في {date}',
+    addTaskAt: 'إضافة مهمة في {date} الساعة {time}',
     newTask: 'مهمة جديدة',
     editTask: 'تعديل المهمة',
     allTasks: 'كل المهام',

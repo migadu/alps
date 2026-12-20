@@ -66,7 +66,7 @@ import { motionStyles } from '../../../frontend/src/utils/motion';
 import { browserCalendarZone, calendarZoneContext, loadCalendarZone, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
 import { isolatedCaption, isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
-import { focusIsLost, hasFocusWithin } from '../../../frontend/src/utils/active-element';
+import { deepActiveElement, focusIsLost, hasFocusWithin } from '../../../frontend/src/utils/active-element';
 
 type EditableCalendarProperty = 'description' | 'color';
 type CalendarSharingTarget = { calendar: CalendarData; sharees: CalendarSharee[] };
@@ -135,6 +135,10 @@ interface CalendarEdit {
     slot?: CalendarSlot;
     /** Set when the same calendar slot is opened as a new task. */
     taskDue?: Pick<TaskData, 'due' | 'allDay'>;
+    /** Focus stays on the Event/Task switch after toggling between editors. */
+    fromSwitch?: boolean;
+    /** The calendar target that opened this creation flow, preserved across switches. */
+    opener?: HTMLElement | null;
 }
 
 type ToolbarSubmenu = 'zone' | 'invitations';
@@ -622,6 +626,7 @@ export class CalendarPage extends LitElement {
         task-panel, event-panel, calendar-event-editor {
             flex: 0 0 var(--task-panel-width, 340px);
             min-width: 0;
+            container: calendar-panel / inline-size;
             border-inline-start: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
             /* A pane beside the calendar, in the tone a theme gives one. */
             --detail-bg: var(--pane-bg, var(--bg-primary, #ffffff));
@@ -635,16 +640,7 @@ export class CalendarPage extends LitElement {
             display: none;
         }
 
-        /* The choice belongs to the whole editor. The phone's back button
-           stays at the edge without shifting the choice off centre. */
-        alps-toggle[slot="creation"] {
-            position: absolute;
-            inset-inline: 0;
-            inline-size: fit-content;
-            margin-inline: auto;
-        }
-
-        @media (max-width: 360px) {
+        @container calendar-panel (inline-size <= 360px) {
             alps-toggle[slot="creation"] {
                 --toggle-padding-inline: 8px;
             }
@@ -1797,7 +1793,7 @@ export class CalendarPage extends LitElement {
             // Every calendar listed, the task lists among them: a task's chip
             // is drawn in its list's colour.
             const colorOf = calendarColors(calRes.calendars);
-            const events = [...(evRes.events ?? []), ...taskChips(tasks)].map(event => {
+            const events = [...(evRes.events ?? []), ...taskChips(tasks, { zone: this.displayZone })].map(event => {
                 const seriesMaster = evRes.series?.[event.path];
                 const source = seriesMaster ?? event;
                 const version = source.etag?.replace(/^"|"$/g, '');
@@ -1972,13 +1968,17 @@ export class CalendarPage extends LitElement {
     }
 
     /** A date opens an event by default. Add Event and its shortcut always open an event. */
-    private async openNewItem(slot?: CalendarSlot, kind: 'event' | 'task' = slot && !this.canCreateEvent ? 'task' : 'event') {
+    private async openNewItem(slot?: CalendarSlot, kind: 'event' | 'task' = slot && !this.canCreateEvent ? 'task' : 'event', fromSwitch = false) {
         if (kind === 'event' && !this.canCreateEvent) return;
         if (kind === 'task' && (!slot || !this.canCreateTask)) return;
         if (this.isMobile) this.mobileSidebarOpen = false;
+        const active = deepActiveElement();
+        const opener = fromSwitch && this.panelEdit?.opener !== undefined
+            ? this.panelEdit.opener
+            : active instanceof HTMLElement && !focusIsLost() ? active : null;
         if (!await this.leavePanel()) return;
         this.closePanel('back');
-        const edit: CalendarEdit = { occurrence: false, following: false, slot };
+        const edit: CalendarEdit = { occurrence: false, following: false, slot, fromSwitch, opener };
         if (kind === 'task' && slot) {
             const { date, allDay, hour } = slot;
             // A date is a civil day. A selected hour is an instant in the
@@ -1994,7 +1994,7 @@ export class CalendarPage extends LitElement {
         if (!edit?.slot || this.creation !== 'both') return nothing;
         const value = edit.taskDue ? 'task' : 'event';
         return html`
-            <alps-toggle slot="creation" .label=${this.i18nStore?.t('calendar.title')}
+            <alps-toggle slot="creation" .label=${this.i18nStore?.t('calendar.createKind')}
                 .options=${[
                     { value: 'event', label: this.i18nStore?.t('invitations.kinds.event') },
                     { value: 'task', label: this.i18nStore?.t('invitations.kinds.task') },
@@ -2003,7 +2003,7 @@ export class CalendarPage extends LitElement {
                 @change=${(event: CustomEvent<{ value: 'event' | 'task' }>) => {
                     // Keep the current selection while the editor asks about unsaved changes.
                     (event.currentTarget as AlpsToggle).value = value;
-                    void this.openNewItem(edit.slot, event.detail.value);
+                    void this.openNewItem(edit.slot, event.detail.value, true);
                 }}
             ></alps-toggle>
         `;
@@ -2137,7 +2137,7 @@ export class CalendarPage extends LitElement {
             this.pendingTaskMove = drop;
             return;
         }
-        const [landed] = taskChips([{ ...task, due }]);
+        const [landed] = taskChips([{ ...task, due }], { zone: this.displayZone });
         this.events = this.events.map(e => e.task?.path === task.path ? { ...e, ...landed } : e);
         try {
             const saved = await tasksService.updateTask(task.path, {
@@ -3579,6 +3579,8 @@ export class CalendarPage extends LitElement {
                 ${this.openTask || edit?.taskDue ? html`
                     <task-panel
                         .initialDue=${edit?.taskDue}
+                        .initialFocus=${edit?.taskDue && edit.fromSwitch ? 'creation' : 'title'}
+                        .returnFocusTo=${edit?.taskDue ? edit.opener : undefined}
                         .task=${this.openTask}
                         ?editing=${!!edit?.taskDue || this.taskPanelEditing}
                         ?back=${this.isMobile}
@@ -3618,6 +3620,8 @@ export class CalendarPage extends LitElement {
                         .initialDate=${edit.slot?.date}
                         .initialHour=${edit.slot?.hour}
                         .initialAllDay=${edit.slot?.allDay}
+                        .initialFocus=${edit.fromSwitch ? 'creation' : 'title'}
+                        .returnFocusTo=${edit.opener}
                         .calendars=${this.calendars}
                         .defaultEventCalendar=${defaultEventCalendar}
                         .scheduling=${this.scheduling}

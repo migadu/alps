@@ -48,6 +48,11 @@ test('a month date can create a task, with confirmation before switching away fr
   const event = page.locator('calendar-event-editor');
   await event.getByRole('radio', { name: 'Event', exact: true }).press('ArrowRight');
   const task = page.locator('calendar-page task-panel');
+  await expect(task.getByRole('radio', { name: 'Task', exact: true })).toBeFocused();
+  await task.getByRole('radio', { name: 'Task', exact: true }).press('ArrowLeft');
+  await expect(event.getByRole('radio', { name: 'Event', exact: true })).toBeFocused();
+  await event.getByRole('radio', { name: 'Event', exact: true }).press('ArrowRight');
+  await expect(task.getByRole('radio', { name: 'Task', exact: true })).toBeFocused();
   await expect(task.locator('.due-date input')).toHaveValue('2026-09-16');
   await expect(task.locator('.due-time')).toHaveCount(0);
   await task.locator('.title-input input').fill(title);

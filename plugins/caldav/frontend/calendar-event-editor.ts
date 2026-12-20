@@ -1,6 +1,6 @@
 import { browserCalendarZone, calendarZoneContext, nextCalendarDay } from '../../../frontend/src/utils/calendar-zone';
 import type { EventTimes } from './calendar-drag';
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
@@ -98,6 +98,9 @@ export class CalendarEventEditor extends LitElement {
     settingsStore!: SettingsStore;
 
     @property({ type: Object }) event?: EventData;
+    @property({ attribute: false }) initialFocus: 'title' | 'creation' = 'title';
+    @property({ attribute: false }) returnFocusTo?: HTMLElement | null;
+    @state() private hasCreation = false;
     /** The zone shown by the fields and the exact instants they were drawn from. */
     private fieldZone = browserCalendarZone;
     private drawn?: { fields: EventTimes & { allDay: boolean }; times: EventTimes };
@@ -194,6 +197,17 @@ export class CalendarEventEditor extends LitElement {
                 font-weight: 600;
                 text-overflow: ellipsis;
                 white-space: nowrap;
+            }
+            .visually-hidden {
+                position: absolute;
+                inline-size: 1px;
+                block-size: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
+                border: 0;
             }
             .actions {
                 display: flex;
@@ -425,11 +439,29 @@ export class CalendarEventEditor extends LitElement {
         if (!this.hasAttribute('role')) this.setAttribute('role', 'region');
     }
 
-    /** An edit begun starts in the title, as the dialog it replaces did. */
+    /** An edit begun starts in the title, or keeps focus on the creation switch after toggling. */
     firstUpdated() {
+        if (this.initialFocus === 'creation') {
+            this.focusCreation();
+            return;
+        }
         const summary = this.renderRoot.querySelector<AlpsInput>('#event-summary');
         // Once the field has drawn the input it hands the focus to.
         if (summary) void summary.updateComplete.then(() => summary.focus());
+    }
+
+    private handleCreationChange = (event: Event) => {
+        this.hasCreation = (event.target as HTMLSlotElement).assignedElements({ flatten: true }).length > 0;
+    };
+
+    private async focusCreation() {
+        const frame = this.renderRoot.querySelector<LitElement>('alps-detail-panel');
+        const creation = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="creation"]')?.assignedElements()[0] as (HTMLElement & { updateComplete?: Promise<unknown> }) | undefined;
+        if (!creation) return;
+        await frame?.updateComplete;
+        await frame?.updateComplete;
+        await creation.updateComplete;
+        if (this.isConnected && creation.isConnected) creation.focus();
     }
 
     updated(changedProperties: Map<string, any>) {
@@ -1257,10 +1289,10 @@ export class CalendarEventEditor extends LitElement {
 
         return html`
             <alps-detail-panel ?back=${this.back} backLabel=${this.i18nStore?.t('general.cancel') ?? ''}
+                .returnFocusTo=${this.returnFocusTo}
                 @panel-back=${this.handleCancel} @panel-escape=${this.handleCancel}>
-                ${this.event ? html`<h2 slot="actions" class="heading">${this.i18nStore?.t(heading)}</h2>` : html`
-                    <slot name="creation" slot="actions"><h2 class="heading">${this.i18nStore?.t(heading)}</h2></slot>
-                `}
+                <h2 slot="actions" class=${!this.event && this.hasCreation ? 'heading visually-hidden' : 'heading'}>${this.i18nStore?.t(heading)}</h2>
+                ${this.event ? nothing : html`<slot name="creation" slot="center" @slotchange=${this.handleCreationChange}></slot>`}
                 ${this.conflict ? this.renderConflict(this.conflict) : ''}
                 <div ?hidden=${!!this.conflict}>
                 <div class="form-group">

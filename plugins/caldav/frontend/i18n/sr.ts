@@ -99,6 +99,8 @@ export default {
         addEvent: 'Dodaj događaj',
         addEventOn: 'Dodaj događaj za {date}',
         addEventAt: 'Dodaj događaj za {date} u {time}',
+        addEventOrTaskHint: 'Može se dodati i zadatak',
+        createKind: 'Vrsta stavke',
         rename: 'Preimenuj',
         delete: 'Obriši',
         addCalendar: 'Dodaj kalendar',
@@ -304,6 +306,8 @@ export default {
     tasks: {
         title: 'Zadaci',
         addTask: 'Dodaj zadatak',
+        addTaskOn: 'Dodaj zadatak za {date}',
+        addTaskAt: 'Dodaj zadatak za {date} u {time}',
         newTask: 'Novi zadatak',
         editTask: 'Izmeni zadatak',
         allTasks: 'Svi zadaci',

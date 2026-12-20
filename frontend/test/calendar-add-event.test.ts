@@ -11,8 +11,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../plugins/caldav/frontend/calendar-page';
 import type { AlpsSidebar } from '../src/components/alps-sidebar';
 import { loadCalendarZone } from '../src/utils/calendar-zone';
-import { calendarService, type CalendarData } from '../../plugins/caldav/frontend/calendar-service';
+import { calendarService, taskChips, type CalendarData } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService } from '../../plugins/caldav/frontend/tasks-service';
+import { deepActiveElement } from '../src/utils/active-element';
 import { cleanup, flush, mount, shadow, shadowAll, update, waitFor } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
@@ -102,21 +103,68 @@ describe('creating tasks from calendar dates', () => {
   });
 
   it('offers only writable task lists and keeps the instant picked in the displayed zone', async () => {
+    const tokyo = await loadCalendarZone('Asia/Tokyo');
     const el = await calendarPage([events, shared, tasks, mixed]);
-    await update(el, { viewMode: 'day', currentDate: new Date(2026, 8, 16), displayZone: await loadCalendarZone('Asia/Tokyo') });
+    await update(el, { viewMode: 'day', currentDate: new Date(2026, 8, 16), displayZone: tokyo });
     await settle(el);
     const grid = shadow(shadow(el, 'calendar-day-view'), 'calendar-time-grid');
-    shadow(grid, 'button[data-slot="0-0"]').click();
+    const slotButton = shadow<HTMLButtonElement>(grid, 'button[data-slot="0-0"]');
+    slotButton.focus();
+    slotButton.click();
     await settle(el);
-    const toggle = shadow(el, 'calendar-event-editor alps-toggle');
+    const eventEditor = shadow<El>(el, 'calendar-event-editor');
+    expect(shadow(eventEditor, 'h2').classList.contains('visually-hidden')).toBe(true);
+    const toggle = shadow<El>(el, 'calendar-event-editor alps-toggle');
+    expect(toggle.label).toBe('calendar.createKind');
     shadow(toggle, 'input[value=task]').click();
     await settle(el);
     const panel = shadow<El>(el, 'task-panel');
+    expect(shadow(panel, 'h2').classList.contains('visually-hidden')).toBe(true);
+    const taskToggle = shadow<El>(el, 'task-panel alps-toggle');
+    expect(taskToggle.label).toBe('calendar.createKind');
+    await waitFor(() => deepActiveElement() === shadow(taskToggle, 'input[value=task]'), 'task radio keeps focus');
     expect(shadow<El>(panel, '#task-list').options.map((o: { value: string }) => o.value)).toEqual([tasks.path, mixed.path]);
     expect(panel.input()).toMatchObject({ allDay: false, due: '2026-09-15T15:00:00.000Z' });
     expect(panel.dirty).toBe(false);
     panel.title = 'Draft';
     await el.fetchData();
     expect(shadow<El>(el, 'task-panel').title).toBe('Draft');
+
+    const [chip] = taskChips([{
+      uid: 'tokyo-task', title: 'Midnight Tokyo', due: '2026-09-15T15:00:00.000Z', allDay: false,
+      status: 'needs-action', path: '/tasks/tokyo.ics', calendarPath: tasks.path,
+    }], { zone: tokyo });
+    expect(chip.start).toBe('2026-09-16T00:00:00Z');
+  });
+
+  it('preserves the calendar opener when switching editors and closing on mobile', async () => {
+    const el = await calendarPage([events, tasks]);
+    await update(el, { isMobile: true });
+    await settle(el);
+    const month = shadow(el, 'calendar-month-view');
+    const dateBtn = shadowAll<HTMLButtonElement>(month, 'button.date-number').find(button => button.textContent?.trim() === '16')!;
+    dateBtn.focus();
+    dateBtn.click();
+    await settle(el);
+    expect(el.panelEdit?.opener).toBe(dateBtn);
+    const toggle = shadow(el, 'calendar-event-editor alps-toggle');
+    shadow(toggle, 'input[value=task]').click();
+    await settle(el);
+    expect(el.panelEdit?.opener).toBe(dateBtn);
+    expect(shadow<El>(el, 'task-panel').returnFocusTo).toBe(dateBtn);
+  });
+
+  it('uses parameterized task-only aria labels and hint descriptions', async () => {
+    const month = await mount<El>('calendar-month-view', { i18nStore, date: new Date(2026, 8, 1), events: [], createAllowed: 'task' });
+    expect(shadow(month, 'button.date-number').getAttribute('aria-label')).toBe('tasks.addTaskOn');
+    await update(month, { createAllowed: 'both' });
+    expect(shadow(month, 'button.date-number').getAttribute('aria-description')).toBe('calendar.addEventOrTaskHint');
+
+    const grid = await mount<El>('calendar-time-grid', { i18nStore, days: [new Date(2026, 8, 16)], events: [], createAllowed: 'task' });
+    expect(shadow(grid, 'button.all-day-create').getAttribute('aria-label')).toBe('tasks.addTaskOn');
+    expect(shadow(grid, 'button.time-slot-button').getAttribute('aria-label')).toBe('tasks.addTaskAt');
+    await update(grid, { createAllowed: 'both' });
+    expect(shadow(grid, 'button.all-day-create').getAttribute('aria-description')).toBe('calendar.addEventOrTaskHint');
+    expect(shadow(grid, 'button.time-slot-button').getAttribute('aria-description')).toBe('calendar.addEventOrTaskHint');
   });
 });

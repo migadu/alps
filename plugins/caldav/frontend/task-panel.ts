@@ -73,11 +73,14 @@ export class TaskPanel extends LitElement {
     @property({ type: Array }) lists: TaskList[] = [];
     /** Due date selected in Calendar, before the user edits the new task. */
     @property({ attribute: false }) initialDue?: Pick<TaskData, 'due' | 'allDay'>;
+    @property({ attribute: false }) initialFocus: 'title' | 'creation' = 'title';
+    @property({ attribute: false }) returnFocusTo?: HTMLElement | null;
     /** Where a new task goes unless another list is picked. */
     @property({ type: String }) defaultList = '';
     /** Who tells assignees about a change: the calendar server, or alps by email. */
     @property({ type: String }) scheduling: 'server' | 'email' = 'email';
 
+    @state() private hasCreation = false;
     @state() title = '';
     @state() description = '';
     @state() dueDate = '';
@@ -133,6 +136,17 @@ export class TaskPanel extends LitElement {
                 font-weight: 600;
                 text-overflow: ellipsis;
                 white-space: nowrap;
+            }
+            .visually-hidden {
+                position: absolute;
+                inline-size: 1px;
+                block-size: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
+                border: 0;
             }
             .form-group {
                 margin-bottom: 16px;
@@ -201,11 +215,15 @@ export class TaskPanel extends LitElement {
     protected updated(changed: PropertyValues<this>) {
         const heading = this.task ? this.task.title || this.t('tasks.untitled') : this.t('tasks.newTask');
         if (this.getAttribute('aria-label') !== heading) this.setAttribute('aria-label', heading);
-        // An edit begun starts in the title, as the dialog it replaces did.
+        // An edit begun starts in the title, or keeps focus on the creation switch after toggling.
         if (changed.has('editing') && this.editing && this.formShown) {
-            const title = this.shadowRoot?.querySelector<AlpsInput>('#task-title');
-            // Once the field has drawn the input it hands the focus to.
-            if (title) void title.updateComplete.then(() => title.focus());
+            if (this.initialFocus === 'creation') {
+                this.focusCreation();
+            } else {
+                const title = this.shadowRoot?.querySelector<AlpsInput>('#task-title');
+                // Once the field has drawn the input it hands the focus to.
+                if (title) void title.updateComplete.then(() => title.focus());
+            }
         }
         this.formWasShown = this.formShown;
         if (this.focusToPen) {
@@ -218,6 +236,20 @@ export class TaskPanel extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         if (!this.hasAttribute('role')) this.setAttribute('role', 'region');
+    }
+
+    private handleCreationChange = (event: Event) => {
+        this.hasCreation = (event.target as HTMLSlotElement).assignedElements({ flatten: true }).length > 0;
+    };
+
+    private async focusCreation() {
+        const frame = this.renderRoot.querySelector<LitElement>('alps-detail-panel');
+        const creation = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="creation"]')?.assignedElements()[0] as (HTMLElement & { updateComplete?: Promise<unknown> }) | undefined;
+        if (!creation) return;
+        await frame?.updateComplete;
+        await frame?.updateComplete;
+        await creation.updateComplete;
+        if (this.isConnected && creation.isConnected) creation.focus();
     }
 
     private t(key: string): string {
@@ -465,11 +497,12 @@ export class TaskPanel extends LitElement {
         const readOnly = this.readOnly;
         const editing = this.formShown;
         return html`
-            <alps-detail-panel ?back=${this.back} backLabel=${t('tasks.back')} @panel-back=${this.handleBack} @panel-escape=${this.handleBack}>
+            <alps-detail-panel ?back=${this.back} backLabel=${t('tasks.back')}
+                .returnFocusTo=${this.returnFocusTo}
+                @panel-back=${this.handleBack} @panel-escape=${this.handleBack}>
                 ${editing ? html`
-                    ${task ? html`<h2 slot="actions" class="heading">${t('tasks.editTask')}</h2>` : html`
-                        <slot name="creation" slot="actions"><h2 class="heading">${t('tasks.newTask')}</h2></slot>
-                    `}
+                    <h2 slot="actions" class=${!task && this.hasCreation ? 'heading visually-hidden' : 'heading'}>${t(task ? 'tasks.editTask' : 'tasks.newTask')}</h2>
+                    ${task ? nothing : html`<slot name="creation" slot="center" @slotchange=${this.handleCreationChange}></slot>`}
                 ` : task && !readOnly ? html`
                     <alps-icon-btn slot="actions" class="delete-btn" icon="trash" title=${t('tasks.deleteTask')} @click=${this.requestDelete}></alps-icon-btn>
                 ` : nothing}

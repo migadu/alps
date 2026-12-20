@@ -147,6 +147,8 @@ export default {
     addEvent: 'Tambah Acara',
     addEventOn: 'Tambah acara pada {date}',
     addEventAt: 'Tambah acara pada {date} pukul {time}',
+    addEventOrTaskHint: 'Juga dapat menambahkan tugas',
+    createKind: 'Jenis item',
     rename: 'Ubah Nama',
     delete: 'Hapus',
     addCalendar: 'Tambah Kalender',
@@ -342,6 +344,8 @@ export default {
   tasks: {
     title: 'Tugas',
     addTask: 'Tambah Tugas',
+    addTaskOn: 'Tambah tugas pada {date}',
+    addTaskAt: 'Tambah tugas pada {date} pukul {time}',
     newTask: 'Tugas Baru',
     editTask: 'Edit tugas',
     allTasks: 'Semua Tugas',

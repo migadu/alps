@@ -569,10 +569,8 @@ export class CalendarTimeGrid extends LitElement {
                                             @drop=${(event: DragEvent) => dropEvent(event, d, 'all-day')}>
                                             ${this.createAllowed ? html`
                                                 <button type="button" class="all-day-create"
-                                                    aria-description=${this.createAllowed === 'both' ? this.i18nStore?.t('tasks.addTask') : nothing}
-                                                    aria-label=${this.createAllowed === 'task'
-                                                        ? [this.i18nStore?.t('tasks.addTask'), dateLabels[day]].join(' ')
-                                                        : this.i18nStore?.t('calendar.addEventOn', { date: dateLabels[day] })}
+                                                    aria-description=${this.createAllowed === 'both' ? this.i18nStore?.t('calendar.addEventOrTaskHint') : nothing}
+                                                    aria-label=${this.i18nStore?.t(this.createAllowed === 'task' ? 'tasks.addTaskOn' : 'calendar.addEventOn', { date: dateLabels[day] })}
                                                     @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleAllDayCellClick(d); }}></button>
                                             ` : nothing}
                                             ${allDayEvents.map(e => html`
@@ -611,10 +609,8 @@ export class CalendarTimeGrid extends LitElement {
                                                 <button type="button" class="time-slot-button"
                                                     data-slot="${day}-${hour}"
                                                     tabindex=${day === tabStop.day && hour === tabStop.hour ? 0 : -1}
-                                                    aria-description=${this.createAllowed === 'both' ? this.i18nStore?.t('tasks.addTask') : nothing}
-                                                    aria-label=${this.createAllowed === 'task'
-                                                        ? [this.i18nStore?.t('tasks.addTask'), dateLabels[day], hourLabels[hour]].join(' ')
-                                                        : this.i18nStore?.t('calendar.addEventAt', { date: dateLabels[day], time: hourLabels[hour] })}
+                                                    aria-description=${this.createAllowed === 'both' ? this.i18nStore?.t('calendar.addEventOrTaskHint') : nothing}
+                                                    aria-label=${this.i18nStore?.t(this.createAllowed === 'task' ? 'tasks.addTaskAt' : 'calendar.addEventAt', { date: dateLabels[day], time: hourLabels[hour] })}
                                                     @keydown=${(event: KeyboardEvent) => this.handleSlotKey(event, day, hour)}
                                                     @click=${() => this.createTimedEvent(date, hour)}></button>
                                             </div>

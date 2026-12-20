@@ -98,6 +98,8 @@ export default {
         addEvent: 'Add Event',
         addEventOn: 'Add event on {date}',
         addEventAt: 'Add event on {date} at {time}',
+        addEventOrTaskHint: 'Can also add a task',
+        createKind: 'Item type',
         rename: 'Rename',
         delete: 'Delete',
         addCalendar: 'Add Calendar',
@@ -298,6 +300,8 @@ export default {
     tasks: {
         title: 'Tasks',
         addTask: 'Add Task',
+        addTaskOn: 'Add task on {date}',
+        addTaskAt: 'Add task on {date} at {time}',
         newTask: 'New Task',
         editTask: 'Edit Task',
         allTasks: 'All Tasks',

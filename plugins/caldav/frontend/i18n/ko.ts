@@ -147,6 +147,8 @@ export default {
     addEvent: '일정 추가',
     addEventOn: '{date}에 일정 추가',
     addEventAt: '{date} {time}에 일정 추가',
+    addEventOrTaskHint: '작업도 추가할 수 있습니다',
+    createKind: '항목 유형',
     rename: '이름 변경',
     delete: '삭제',
     addCalendar: '캘린더 추가',
@@ -342,6 +344,8 @@ export default {
   tasks: {
     title: '작업',
     addTask: '작업 추가',
+    addTaskOn: '{date}에 작업 추가',
+    addTaskAt: '{date} {time}에 작업 추가',
     newTask: '새 작업',
     editTask: '작업 편집',
     allTasks: '모든 작업',

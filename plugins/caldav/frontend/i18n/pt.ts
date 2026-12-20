@@ -99,6 +99,8 @@ export default {
         addEvent: 'Adicionar evento',
         addEventOn: 'Adicionar evento a {date}',
         addEventAt: 'Adicionar evento a {date} às {time}',
+        addEventOrTaskHint: 'Também pode adicionar uma tarefa',
+        createKind: 'Tipo de item',
         rename: 'Mudar o nome',
         delete: 'Eliminar',
         addCalendar: 'Adicionar calendário',
@@ -304,6 +306,8 @@ export default {
     tasks: {
         title: 'Tarefas',
         addTask: 'Adicionar tarefa',
+        addTaskOn: 'Adicionar tarefa a {date}',
+        addTaskAt: 'Adicionar tarefa a {date} às {time}',
         newTask: 'Nova tarefa',
         editTask: 'Editar tarefa',
         allTasks: 'Todas as tarefas',

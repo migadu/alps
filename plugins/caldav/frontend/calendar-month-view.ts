@@ -361,10 +361,8 @@ export class CalendarMonthView extends LitElement {
                                     ` : ''}
                                     ${this.createAllowed ? html`
                                         <button type="button" class="date-number ${isToday ? 'today' : ''}"
-                                            aria-description=${this.createAllowed === 'both' ? this.i18nStore?.t('tasks.addTask') : nothing}
-                                            aria-label=${this.createAllowed === 'task'
-                                                ? [this.i18nStore?.t('tasks.addTask'), dayLabel.format(d)].join(' ')
-                                                : this.i18nStore?.t('calendar.addEventOn', { date: dayLabel.format(d) })}
+                                            aria-description=${this.createAllowed === 'both' ? this.i18nStore?.t('calendar.addEventOrTaskHint') : nothing}
+                                            aria-label=${this.i18nStore?.t(this.createAllowed === 'task' ? 'tasks.addTaskOn' : 'calendar.addEventOn', { date: dayLabel.format(d) })}
                                             @click=${(event: MouseEvent) => { event.stopPropagation(); this.handleCellClick(d); }}>
                                             ${d.getDate()}
                                         </button>
