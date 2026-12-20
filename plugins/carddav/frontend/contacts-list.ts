@@ -1,4 +1,4 @@
-import { html, css, LitElement } from 'lit';
+import { html, css, LitElement, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
@@ -12,6 +12,7 @@ import '../../../frontend/src/components/alps-icon-btn';
 import '../../../frontend/src/components/alps-banner';
 import '../../../frontend/src/components/alps-button';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { CATEGORY_FAVORITES } from './constants';
 import { checkboxStyles } from '../../../frontend/src/utils/checkbox-styles';
 
 @customElement('alps-contacts-list')
@@ -181,10 +182,31 @@ export class AlpsContactsList extends LitElement {
     .list-content {
       transition: opacity 0.2s ease-in-out;
     }
-    /* A contact not saved yet cannot be starred. */
-    .star-btn.pending {
+    .star-btn {
+      flex: none;
+      background: none;
+      border: 0;
+      padding: 4px;
+      margin: -4px;
+      min-inline-size: 24px;
+      min-block-size: 24px;
+      border-radius: var(--btn-radius, 4px);
+    }
+    .star-btn:focus-visible {
+      opacity: 1;
+      outline: 2px solid var(--accent-color);
+      outline-offset: 2px;
+    }
+    .star-btn:disabled {
       opacity: 0.5;
       pointer-events: none;
+      cursor: default;
+      transform: none;
+    }
+    @media (hover: none) {
+      .star-btn {
+        opacity: 0.7;
+      }
     }
     .list-content:focus-within .contact-item.focused {
       outline: 2px solid var(--accent-color);
@@ -222,14 +244,6 @@ export class AlpsContactsList extends LitElement {
     :host(.density-compact) .contact-header-row {
       margin-bottom: 2px;
     }
-    .contact-header-inner {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-      flex: 1;
-      margin-inline-end: 12px;
-    }
     .contact-sender {
       font-weight: 450;
       color: var(--text-sender-read, #202020);
@@ -237,17 +251,6 @@ export class AlpsContactsList extends LitElement {
       overflow: hidden;
       text-overflow: ellipsis;
       min-width: 0;
-    }
-    :host(.density-ultra-compact) .contact-sender {
-      width: 120px;
-      flex-shrink: 1;
-      min-width: 80px;
-    }
-    @media (max-width: 768px) {
-      :host(.density-ultra-compact) .contact-sender {
-        width: 80px;
-        min-width: 60px;
-      }
     }
     .contact-date {
       font-size: 12px;
@@ -297,6 +300,7 @@ export class AlpsContactsList extends LitElement {
   }
 
   private handleKeyDown(e: KeyboardEvent) {
+    if ((e.target as HTMLElement | null)?.closest?.('button')) return;
     const filtered = this.getFilteredContacts();
     if (filtered.length === 0) return;
 
@@ -342,6 +346,24 @@ export class AlpsContactsList extends LitElement {
       this.listScrolled = isScrolled;
       this.dispatchEvent(new CustomEvent('list-scrolled', { detail: { scrolled: isScrolled } }));
     }
+  }
+
+  private renderStar(contact: any) {
+    const starred = !!contact.categories?.includes(CATEGORY_FAVORITES);
+    return html`
+      <button type="button"
+        class="star-btn ${starred ? 'starred' : ''}"
+        title=${this.i18nStore?.t('contacts.toggleStar')}
+        aria-label=${this.i18nStore?.t('contacts.toggleStar') || nothing}
+        aria-pressed=${String(starred)}
+        ?disabled=${contact.isTemporary}
+        @click=${(e: Event) => {
+          e.stopPropagation();
+          this.dispatchEvent(new CustomEvent('toggle-star', { detail: { contact } }));
+        }}>
+        ${renderIcon(starred ? 'starFourFill' : 'starFour')}
+      </button>
+    `;
   }
 
   render() {
@@ -413,6 +435,7 @@ export class AlpsContactsList extends LitElement {
                           @change=${(e: Event) => this.dispatchEvent(new CustomEvent('toggle-selection', { detail: { path: c.path, event: e } }))}>
                       </div>
                     ` : ''}
+                    ${this.renderStar(c)}
                     <div class="avatar-stack">
                       <div class="avatar-wrapper">
                         <alps-avatar .name=${c.name || c.email || 'Unknown'} .email=${c.email} .src=${c.avatar || ''} .size=${this.densityMode === 'loose' ? 48 : this.densityMode === 'compact' ? 24 : 40}></alps-avatar>
@@ -420,12 +443,7 @@ export class AlpsContactsList extends LitElement {
                     </div>
                     <div class="contact-details">
                       <div class="contact-header-row">
-                        <div class="contact-header-inner">
-                          <div class="contact-sender"><bdi>${c.name || c.email || this.i18nStore?.t('contacts.unnamedContact')}</bdi></div>
-                          <div @click=${(e: Event) => { e.stopPropagation(); this.dispatchEvent(new CustomEvent('toggle-star', { detail: { contact: c } })); }} class="star-btn ${c.categories?.includes('Favorites') ? 'starred' : ''} ${c.isTemporary ? 'pending' : ''}">
-                            ${renderIcon(c.categories?.includes('Favorites') ? 'starFourFill' : 'starFour')}
-                          </div>
-                        </div>
+                        <div class="contact-sender"><bdi>${c.name || c.email || this.i18nStore?.t('contacts.unnamedContact')}</bdi></div>
                         ${c.revision ? html`<div class="contact-date">${this.formatRevision(c.revision)}</div>` : ''}
                       </div>
                       <div class="contact-subject-row">

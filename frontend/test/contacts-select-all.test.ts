@@ -27,6 +27,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('stars beside the checkbox without opening or selecting the contact', async () => {
+  const list = await mount<El>('alps-contacts-list', { i18nStore, contacts: [ada] });
+  const star = shadow<HTMLButtonElement>(list, '.checkbox-col + .star-btn');
+  expect(star.nextElementSibling?.classList.contains('avatar-stack')).toBe(true);
+  expect(star.getAttribute('aria-pressed')).toBe('true');
+  expect(star.getAttribute('aria-label')).toBe(i18nStore.t('contacts.toggleStar'));
+  const stars = record<CustomEvent>(list, 'toggle-star');
+  const opened = record(list, 'select-contact');
+  const selected = record(list, 'toggle-selection');
+  star.click();
+  expect(stars.map(e => e.detail.contact)).toEqual([ada]);
+  expect(opened).toHaveLength(0);
+  expect(selected).toHaveLength(0);
+
+  await update(list, { isMobile: true, contacts: [bob] });
+  expect(shadow(list, '.contact-item > .star-btn:first-child').getAttribute('aria-pressed')).toBe('false');
+});
+
 describe('the list header checkbox', () => {
   const list = (props: Record<string, unknown>) =>
     mount<El>('alps-contacts-list', { i18nStore, contacts: [ada, bob, cal], selectedContacts: new Set(), ...props });

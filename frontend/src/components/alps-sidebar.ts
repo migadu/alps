@@ -574,6 +574,8 @@ export class AlpsSidebar extends LitElement {
             <alps-icon-btn 
               class="collapse-btn"
               icon="sidebar"
+              ?active=${!this.collapsed}
+              .expanded=${!this.collapsed}
               title=${this.collapsed ? this.i18nStore?.t('folderList.expandSidebar') : this.i18nStore?.t('folderList.collapseSidebar')}
               @click=${() => this.dispatchEvent(new CustomEvent('toggle-collapse'))}
             ></alps-icon-btn>

@@ -69,6 +69,24 @@ describe('the sidebar', () => {
     vi.useRealTimers();
   });
 
+  it('marks the footer toggle active only when docked, including during a peek', async () => {
+    const el = await sidebar({ collapsed: false });
+    const toggle = shadow<El>(el, '.collapse-btn');
+    const button = shadow(toggle, 'button');
+    expect(toggle.active).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.getAttribute('aria-label')).toBe('folderList.collapseSidebar');
+
+    await update(el, { collapsed: true });
+    expect(toggle.active).toBe(false);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.getAttribute('aria-label')).toBe('folderList.expandSidebar');
+    enter(el);
+    await wait(el, PEEK_OPEN_DELAY_MS);
+    expect(el.peeking).toBe(true);
+    expect(toggle.active).toBe(false);
+  });
+
   describe('peek on hover', () => {
     it('opens only after the hover-intent delay', async () => {
       const el = await sidebar();
