@@ -198,6 +198,9 @@ export class TaskPanel extends LitElement {
     ];
 
     willUpdate(changed: PropertyValues<this>) {
+        if (!this.hasUpdated) {
+            this.hasCreation = [...this.children].some(el => el.getAttribute('slot') === 'creation');
+        }
         // An edit ending takes the button or field that had the focus away
         // with it: the pen takes it then, to edit again from where the edit
         // began. Not when the focus is somewhere else, the list's say.
@@ -246,7 +249,6 @@ export class TaskPanel extends LitElement {
         const frame = this.renderRoot.querySelector<LitElement>('alps-detail-panel');
         const creation = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="creation"]')?.assignedElements()[0] as (HTMLElement & { updateComplete?: Promise<unknown> }) | undefined;
         if (!creation) return;
-        await frame?.updateComplete;
         await frame?.updateComplete;
         await creation.updateComplete;
         if (this.isConnected && creation.isConnected) creation.focus();

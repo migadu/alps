@@ -308,6 +308,7 @@ export class CalendarEventEditor extends LitElement {
 
     willUpdate() {
         if (!this.hasUpdated) {
+            this.hasCreation = [...this.children].some(el => el.getAttribute('slot') === 'creation');
             this.start();
             return;
         }
@@ -458,7 +459,6 @@ export class CalendarEventEditor extends LitElement {
         const frame = this.renderRoot.querySelector<LitElement>('alps-detail-panel');
         const creation = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="creation"]')?.assignedElements()[0] as (HTMLElement & { updateComplete?: Promise<unknown> }) | undefined;
         if (!creation) return;
-        await frame?.updateComplete;
         await frame?.updateComplete;
         await creation.updateComplete;
         if (this.isConnected && creation.isConnected) creation.focus();

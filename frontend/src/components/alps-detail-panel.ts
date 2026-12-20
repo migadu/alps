@@ -189,7 +189,18 @@ export class AlpsDetailPanel extends LitElement {
     this.focusInside = false;
   }
 
+  private hasSlottedCenter(): boolean {
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="center"]');
+    if (slot) return slot.assignedElements({ flatten: true }).length > 0;
+    return [...this.children].some(child =>
+      child.getAttribute('slot') === 'center' && (
+        child instanceof HTMLSlotElement ? child.assignedElements({ flatten: true }).length > 0 : true
+      ),
+    );
+  }
+
   protected willUpdate(changed: PropertyValues<this>) {
+    if (!this.hasUpdated) this.hasCenter = this.hasSlottedCenter();
     if (changed.has('returnFocusTo') && this.returnFocusTo !== undefined) {
       this.opener = this.returnFocusTo;
     }
@@ -198,8 +209,6 @@ export class AlpsDetailPanel extends LitElement {
   /** On a phone: the back arrow, once it has drawn its button, unless the
    * page has put the focus in the item itself, as an editor does. */
   protected firstUpdated() {
-    const center = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="center"]');
-    if (center) this.hasCenter = center.assignedElements({ flatten: true }).length > 0;
     const back = this.back ? this.renderRoot.querySelector<AlpsIconBtn>('.back-btn') : null;
     if (back) void back.updateComplete.then(() => { if (!this.focusInside) back.focus(); });
   }
