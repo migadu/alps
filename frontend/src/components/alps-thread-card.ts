@@ -549,7 +549,7 @@ export class AlpsThreadCard extends LitElement {
           ${this.item.activeBanners.map((banner: any) => banner)}
         ` : ''}
         ${this.item.hasRemoteResources && !this.item.allowRemoteResources ? html`
-          <alps-banner class="notice">
+          <alps-banner class="notice" variant="privacy">
             <span>${this.i18nStore?.t('messageReader.remoteContentWarning')}</span>
             <alps-button slot="action" variant="normal" @click=${this.handleLoadRemoteResources}>${this.i18nStore?.t('messageReader.loadRemoteContent')}</alps-button>
           </alps-banner>

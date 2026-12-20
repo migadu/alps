@@ -375,7 +375,7 @@ export class PrintPage extends LitElement {
 
     return html`
       ${this.hasRemoteResources && !this.allowRemoteResources ? html`
-        <alps-banner>
+        <alps-banner variant="privacy">
           <span>${this.i18nStore.t('messageReader.remoteContentWarning')}</span>
           <alps-button slot="action" variant="normal" @click=${this.loadRemoteResources}>
             ${this.i18nStore.t('messageReader.loadRemoteContent')}

@@ -141,7 +141,7 @@ export class AlpsButton extends LitElement {
 
     /* Variant: Normal (Default) */
     :host([variant="normal"]) button {
-      background-color: transparent;
+      background-color: var(--btn-normal-bg, transparent);
       color: var(--text-primary, #111827);
       border: var(--btn-border-width, 1px) solid var(--btn-border-color, var(--border-color, #e5e7eb));
       box-shadow: var(--btn-shadow, none);
