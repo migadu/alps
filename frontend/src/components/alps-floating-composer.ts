@@ -1228,7 +1228,7 @@ export class AlpsFloatingComposer extends LitElement {
     const label = this.i18nStore?.t('floatingComposer.from');
     const invalid = this.showSenderError && incompleteSender(this.instance);
     return html`
-      <div class="field-row">
+      <div class="field-row sender-row">
         <span class="field-label">${label}</span>
         <div class="field-input sender-field">
           ${custom !== undefined ? html`
@@ -1676,18 +1676,27 @@ export class AlpsFloatingComposer extends LitElement {
       min-width: 0;
     }
 
+    .sender-row {
+      padding-inline-end: 0;
+    }
+
     .sender-field {
-      display: flex;
-      align-items: center;
+      /* The picker always spans the field. Its last 48px stay clickable
+         beside the editor, with the caret centred in that space. */
+      --select-caret-width: 48px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--select-caret-width);
+      align-items: stretch;
     }
 
     .sender-select {
-      flex: 1;
+      grid-area: 1 / 1 / 2 / -1;
       min-width: 0;
     }
 
     #custom-from {
-      flex: 1;
+      grid-area: 1 / 1;
+      z-index: 1;
       min-width: 0;
       padding: 0;
       border: none;
@@ -1702,14 +1711,10 @@ export class AlpsFloatingComposer extends LitElement {
       outline: 2px solid transparent;
     }
 
-    /* The plain select reserves its last 24px for the caret. Keep that
-       native picker available alongside the editable address. */
-    #custom-from + .sender-select {
-      flex: 0 0 24px;
-    }
-
-    #custom-from + .sender-select:focus-within {
-      outline: 2px solid var(--accent-color);
+    /* Hide the option label behind the editable address. The native menu
+       still opens at full width, and its separate caret stays visible. */
+    #custom-from + .sender-select::part(control) {
+      opacity: 0;
     }
 
     #sender-error {

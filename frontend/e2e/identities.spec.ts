@@ -183,8 +183,11 @@ test("Escape restores the previous identity and the picker stays available besid
   const from = composer.getByRole("combobox", { name: "From" });
   const input = composer.getByRole("textbox", { name: "From", exact: true });
   await from.selectOption(alias);
+  const picker = await from.boundingBox();
   await from.selectOption({ label: "Custom address…" });
   await expect(input).toHaveValue(alias);
+  // The menu keeps its full width when the address becomes editable.
+  expect(await from.boundingBox()).toEqual(picker);
   await input.fill("other@work.test");
   await input.press("Escape");
   await expect(input).toHaveCount(0);
@@ -197,6 +200,8 @@ test("Escape restores the previous identity and the picker stays available besid
   await input.press("Tab");
   await expect(from).toBeFocused();
   await expect(from).toBeInViewport();
+  await expect(composer.locator(".sender-row")).toHaveCSS("outline-style", "solid");
+  await expect(composer.locator(".sender-select")).toHaveCSS("outline-style", "none");
   await from.selectOption(USER.address);
   await expect(input).toHaveCount(0);
   await expect(from).toHaveValue(USER.address);
