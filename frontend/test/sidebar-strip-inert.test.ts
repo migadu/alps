@@ -126,8 +126,10 @@ describe('mail (alps-folder-list)', () => {
     const { el, sidebar } = await inSidebar<El>('alps-folder-list', {
       i18nStore, mailboxes, currentMailbox: 'Work.Client',
     }, { collapsed: true });
+    const strip = shadow(el, '.folder-strip');
+    expect(strip.getAttribute('aria-hidden')).toBe('true');
     const roles = (selector: string) => Array.from(
-      shadow(el, '.folder-strip').querySelectorAll(selector), row => row.getAttribute('data-role'));
+      strip.querySelectorAll(selector), row => row.getAttribute('data-role'));
     expect(roles('.folder-item')).toEqual(['inbox', 'drafts', 'sent', 'junk', 'custom']);
     expect(roles('.active')).toEqual(['custom']);
     expect(roles('.unread')).toEqual(['inbox']);

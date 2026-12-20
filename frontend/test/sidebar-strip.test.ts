@@ -16,6 +16,7 @@ import { readSources } from './helpers/sources';
 import { rulesOf } from './helpers/styles';
 import { inSidebar, setSidebar, settleSidebar } from './helpers/sidebar';
 import { sidebarLayoutStyles } from '../src/components/alps-sidebar';
+import { THEME_BUNDLES } from '../src/store/themes';
 import '../src/components/alps-sidebar-strip';
 import '../src/components/alps-create-button';
 
@@ -123,6 +124,15 @@ describe('the strip is dimmed in one place', () => {
     expect(scroll.style.getPropertyValue('width')).toBe('100%');
     expect(parseFloat(scroll.style.getPropertyValue('min-width'))).toBe(0);
     expect(scroll.style.getPropertyValue('margin-inline-start')).toBe('');
+  });
+
+  it('gives pane-border-width a length unit in every theme that sets it', () => {
+    for (const [id, theme] of Object.entries(THEME_BUNDLES)) {
+      const width = theme.tokens?.['pane-border-width'];
+      if (width !== undefined) {
+        expect(width, `${id} pane-border-width`).toMatch(/^\d+(\.\d+)?px$/);
+      }
+    }
   });
 });
 

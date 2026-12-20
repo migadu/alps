@@ -199,7 +199,7 @@ describe.each(PIXEL)('$name', (theme) => {
   });
 
   it.each(PANE_EDGES)('draws no line beside $name', ({ styles, selector, side }) => {
-    expect(resolve(declarations(styles, selector)[side]!, theme)).toMatch(/^0 solid/);
+    expect(resolve(declarations(styles, selector)[side]!, theme)).toMatch(/^0(px)? solid/);
   });
 
   // With no line, each area is told by its ground: the header and sidebars,

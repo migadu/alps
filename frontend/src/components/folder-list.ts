@@ -152,7 +152,7 @@ export class FolderList extends LitElement {
     // Restore the saved position after the full tree and its headings reappear.
     if (changedProperties.has('strip') && !this.strip && this.scrolledTo > 0) {
       const folders = this.renderRoot.querySelector('alps-sidebar-content');
-      if (folders) void folders.updateComplete.then(() => { folders.scrollTop = this.scrolledTo; });
+      if (folders) void folders.updateComplete.then(() => { if (!this.strip) folders.scrollTop = this.scrolledTo; });
     }
   }
 
@@ -299,6 +299,19 @@ export class FolderList extends LitElement {
       block-size: 6px;
       border-radius: var(--round-radius, 50%);
       background: var(--accent-color);
+    }
+    @media (forced-colors: active) {
+      .folder-strip .unread::after {
+        background-color: CanvasText;
+      }
+      .folder-strip .folder-item.active {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+      }
+      .folder-strip .folder-item.active .icon {
+        color: HighlightText;
+      }
     }
 
     .folder-item {
@@ -1015,11 +1028,12 @@ export class FolderList extends LitElement {
             data-role=${role}>${renderIcon(display.icon)}</div>
         `;
       }
+      const stripIcons = icons.filter(Boolean);
       return html`
-        <div class="folder-strip">
-          ${icons}
+        <div class="folder-strip" aria-hidden="true">
+          ${stripIcons}
           ${hasCustom ? html`
-            ${icons.length ? html`<div class="folder-separator"></div>` : nothing}
+            ${stripIcons.length ? html`<div class="folder-separator"></div>` : nothing}
             <div class="folder-item ${customActive ? 'active' : ''}" data-role="custom">${renderIcon('folder')}</div>
           ` : nothing}
         </div>

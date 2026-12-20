@@ -102,7 +102,7 @@ const PIXEL_TOKENS = {
   'checkbox-disabled-opacity': '0.5',
   // No line between panes: each area is told by its ground, the header and
   // sidebars darkest, a pane beside the content lighter, the content lightest.
-  'pane-border-width': '0',
+  'pane-border-width': '0px',
   'checkbox-tick': `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffffff' d='M2 12h4v4h-4zM6 16h4v4h-4zM10 12h4v4h-4zM14 8h4v4h-4zM18 4h4v4h-4z'/%3E%3C/svg%3E")`,
 };
 
