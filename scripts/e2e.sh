@@ -400,6 +400,7 @@ type = "imap"
 server = "imap+insecure://127.0.0.1:$IMAP_PORT"
 
 [smtp]
+allow_custom_from = true
 server = "smtp+insecure://127.0.0.1:$SMTP_PORT"
 
 [plugin.base]

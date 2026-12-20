@@ -81,7 +81,8 @@ export class AlpsSelect extends LitElement {
 		:host([plain]) select:disabled {
 			height: auto;
 			padding-block: 8px;
-			padding-inline: 0 24px;
+			padding-inline: 0 var(--select-caret-width, 24px);
+			transition: none;
 			background: transparent;
 			border: none;
 			border-radius: 0;
@@ -91,6 +92,15 @@ export class AlpsSelect extends LitElement {
 
 		:host([plain]) .caret {
 			inset-inline-end: 0;
+			width: var(--select-caret-width, 16px);
+			height: 100%;
+		}
+
+		:host([plain]) select:focus-visible + .caret {
+			color: var(--accent-color, #005A9E);
+			outline: var(--select-caret-focus-outline, none);
+			outline-offset: -2px;
+			border-radius: var(--radius-sm, 4px);
 		}
 
 		.caret {
@@ -106,8 +116,8 @@ export class AlpsSelect extends LitElement {
 		}
 
 		.caret svg {
-			width: 100%;
-			height: 100%;
+			width: 16px;
+			height: 16px;
 		}
 	`];
 
@@ -163,7 +173,7 @@ export class AlpsSelect extends LitElement {
 	render() {
 		return html`
 			<div class="select-wrapper">
-				<select .value=${this.value} aria-label=${this.label || nothing} ?disabled=${this.disabled} @change=${this.handleChange}>
+				<select part="control" .value=${this.value} aria-label=${this.label || nothing} ?disabled=${this.disabled} @change=${this.handleChange}>
 					${this.options.map(opt => html`<option value=${opt.value} lang=${opt.lang ?? nothing} ?selected=${opt.value === this.value} ?disabled=${opt.disabled}>${opt.label}</option>`)}
 				</select>
 				<span class="caret">

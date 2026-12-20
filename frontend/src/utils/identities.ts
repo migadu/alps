@@ -5,8 +5,7 @@ import { stripBidiControls } from './bidi';
  * The other addresses the user sends from: an alias, or an address of their
  * own elsewhere that their mail server lets them send as. They are kept in
  * the account's settings, and the composer offers them beside the account's
- * own address. The server takes a message from one of them, or from the
- * account, and from no other address; the mail server has the last word.
+ * own address. A one-off From address never enters this list.
  */
 export interface Identity {
   /** The display name a message from it goes out under; empty is the
@@ -89,6 +88,22 @@ interface EnvelopeAddress {
 
 const envelopeAddress = (a: EnvelopeAddress | undefined): string =>
   a?.Mailbox && a?.Host ? `${a.Mailbox}@${a.Host}` : '';
+
+/**
+ * Restore only the single From on a draft. Never take a one-off sender from
+ * the recipients or from a message being replied to.
+ */
+export function draftSender(
+  from: EnvelopeAddress[] | undefined, own: string, identities: readonly Identity[] | undefined, allowCustomFrom = false,
+): { from?: string; customFrom?: string } {
+  if (from?.length !== 1) return {};
+  const address = envelopeAddress(from[0]);
+  if (sameAddress(address, own)) return {};
+  const identity = findIdentity(identities, address);
+  if (identity) return { from: identity.address };
+  const customFrom = allowCustomFrom && identityAddress(address);
+  return customFrom ? { customFrom } : {};
+}
 
 /**
  * The identity a reply to, or a forward of, a message starts from: the one

@@ -2,8 +2,8 @@
  * Which address a message is sent from.
  *
  * The composer offers the account and the other addresses the user sends
- * from (Settings › Identity) in a From row, and has no row while there are
- * none. A new message starts from the account; a reply or a forward from the
+ * from (Settings › Identity), plus a one-off address where enabled.
+ * A new message starts from the account; a reply or a forward from the
  * identity the original was sent from or addressed to, else the account; an
  * edited draft from the identity it was saved from. A send names its sender
  * by address, the server writes the From, and a From the server refuses is
@@ -12,7 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appendSenderFields, ComposeStore, draftContentKey, type ComposerInstance } from '../src/store/compose-store';
 import { messageOperations, SenderNotAllowedError } from '../src/services/message-operations';
-import { senderForMessage, senderLabel, type Identity } from '../src/utils/identities';
+import { draftSender, senderForMessage, senderLabel, type Identity } from '../src/utils/identities';
 import { MessageCache } from '../src/utils/message-cache';
 import '../src/components/alps-floating-composer';
 import '../src/components/message-reader';
@@ -72,12 +72,52 @@ describe('the identity an answer starts from', () => {
   });
 });
 
+describe('a one-off sender', () => {
+  const address = 'ada.Company1@example.com';
+
+  it('restores a single valid From on a draft only where enabled', () => {
+    expect(draftSender([at(address)], OWN, IDENTITIES, true)).toEqual({ customFrom: address });
+    expect(draftSender([at(address)], OWN, IDENTITIES, false)).toEqual({});
+    expect(draftSender([at(address), at(OWN)], OWN, IDENTITIES, true)).toEqual({});
+    expect(draftSender([at('two words@example.com')], OWN, IDENTITIES, true)).toEqual({});
+    expect(draftSender([at(OWN)], OWN, IDENTITIES, true)).toEqual({});
+    expect(draftSender([at('ENGINES@work.example')], OWN, IDENTITIES, true)).toEqual({ from: 'engines@work.example' });
+  });
+
+  it('never picks an unlisted recipient for a reply', () => {
+    expect(senderForMessage({ To: [at(address)] }, OWN, IDENTITIES)).toBeUndefined();
+  });
+
+  it('makes a change of one-off sender a draft edit', () => {
+    localStorage.setItem('alps_active_user', OWN);
+    const store = new ComposeStore();
+    store.openComposer({ customFrom: address });
+    const [before] = store.getState().activeComposers;
+    const key = draftContentKey(before);
+    store.updateComposer(before.id, { customFrom: 'ada.Company2@example.com' });
+    const after = store.getComposer(before.id)!;
+    expect(after.dirty).toBe(true);
+    expect(draftContentKey(after)).not.toBe(key);
+  });
+});
+
 describe('what a send or a save posts of its sender', () => {
   const posted = (composer: Partial<ComposerInstance>, settings: Record<string, unknown>) => {
     const form = new FormData();
     appendSenderFields(form, { id: 'c', ...composer }, settings);
     return Object.fromEntries(form.entries());
   };
+
+  it('normalizes a typed domain and keeps the account Reply-To only for the account', () => {
+    const settings = { loginAddress: OWN, replyTo: 'replies@example.com' };
+    expect(posted({ customFrom: 'ada@bücher.example' }, settings)).toEqual({ from: 'ada@xn--bcher-kva.example' });
+    expect(posted({ customFrom: OWN }, settings)).toEqual({ reply_to: settings.replyTo });
+  });
+
+  it('posts a one-off address without the account Reply-To, even if the option has since been disabled', () => {
+    const address = 'ada.Company1@example.com';
+    expect(posted({ customFrom: address }, { allowCustomFrom: false, replyTo: OWN })).toEqual({ from: address });
+  });
 
   it('names an identity by its address, without the account\'s Reply-To', () => {
     expect(posted({ from: 'ENGINES@work.example' }, { identities: IDENTITIES, replyTo: 'replies@example.com' })).toEqual({ from: 'engines@work.example' });
@@ -100,8 +140,8 @@ describe('a sender\'s label', () => {
 });
 
 describe('the From row', () => {
-  function settingsStore(identities: Identity[]) {
-    const state = { loginUsername: OWN, name: 'Ada Lovelace', identities, maxAttachmentMiB: 32 };
+  function settingsStore(identities: Identity[], allowCustomFrom = false) {
+    const state = { loginUsername: OWN, name: 'Ada Lovelace', identities, allowCustomFrom, maxAttachmentMiB: 32 };
     return Object.assign(new EventTarget(), { getState: () => state, state });
   }
 
@@ -115,9 +155,9 @@ describe('the From row', () => {
     };
   }
 
-  async function composer(instance: ComposerInstance, identities = IDENTITIES) {
+  async function composer(instance: ComposerInstance, identities = IDENTITIES, allowCustomFrom = false) {
     const composeStore = storeFor(instance);
-    const el = await mount<El>('alps-floating-composer', { instance, composeStore, i18nStore, settingsStore: settingsStore(identities) });
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore, i18nStore, settingsStore: settingsStore(identities, allowCustomFrom) });
     return { el, composeStore };
   }
 
@@ -127,6 +167,13 @@ describe('the From row', () => {
     await field.updateComplete;
     return shadow<HTMLSelectElement>(field, 'select');
   }
+
+  it.each(['', 'partial@'])('does not autosave an unfinished sender %j as the account', async customFrom => {
+    const save = vi.spyOn(messageOperations, 'saveDraft').mockResolvedValue(null);
+    const { el } = await composer({ id: 'draft', text: 'Body', customFrom, dirty: true });
+    expect(await el._saveDraft()).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
 
   it('is not there while there are no other addresses', async () => {
     const { el } = await composer({ id: 'c1', to: [], text: '' }, []);
@@ -192,6 +239,47 @@ describe('the From row', () => {
     const form = sendDraft.mock.calls[0][0] as FormData;
     expect(form.get('from')).toBe('engines@work.example');
     expect(form.has('reply_to')).toBe(false);
+  });
+
+  it('gives the custom From editor its own label, input hints, polite error region, and distinct picker name', async () => {
+    const menu = await composer({ id: 'c-menu', to: [], text: '' }, IDENTITIES, true);
+    const menuLabel = shadow<HTMLLabelElement>(menu.el, 'label.field-label');
+    expect(menuLabel.getAttribute('for')).toBe('sender-select');
+    expect((await fromSelect(menu.el)).getAttribute('aria-label')).toBe('floatingComposer.from');
+
+    const { el } = await composer({ id: 'c-custom', to: [], text: '', customFrom: 'ada@example.com' }, IDENTITIES, true);
+    const label = shadow<HTMLLabelElement>(el, 'label.field-label');
+    const input = shadow<HTMLInputElement>(el, '#custom-from');
+    const error = shadow<HTMLElement>(el, '#sender-error');
+    expect(label.getAttribute('for')).toBe('custom-from');
+    expect(input.hasAttribute('aria-label')).toBe(false);
+    expect((await fromSelect(el)).getAttribute('aria-label')).toBe('floatingComposer.chooseFrom');
+    expect(input.getAttribute('autocorrect')).toBe('off');
+    expect(input.getAttribute('autocapitalize')).toBe('none');
+    expect(input.getAttribute('spellcheck')).toBe('false');
+    expect(input.getAttribute('enterkeyhint')).toBe('done');
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+    expect(error.getAttribute('role')).toBe('status');
+    expect(error.getAttribute('aria-live')).toBe('polite');
+    expect(error.textContent).toBe('');
+
+    input.value = 'partial@';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe('sender-error');
+    expect(error.textContent).toBe('settings.identity.identityInvalid');
+
+    input.value = 'ada.shop@example.com';
+    input.dispatchEvent(new Event('input'));
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+    expect(error.textContent).toBe('');
   });
 
   it('says a refused From as such, and opens the window again on its row', async () => {
