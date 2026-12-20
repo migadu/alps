@@ -567,6 +567,7 @@ export class CalendarPage extends LitElement {
 
         /* Tasks have no calendar colour of their own. */
         .calendar-checkbox.tasks {
+            flex: none;
             forced-color-adjust: auto;
             --cal-color: var(--text-secondary, #4b5563);
         }

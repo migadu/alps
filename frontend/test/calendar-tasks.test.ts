@@ -94,6 +94,7 @@ describe('the calendar page', () => {
         expect(group.getAttribute('aria-label')).toBe('tasks.title');
         const completed = shadow<HTMLInputElement>(el, '.completed-toggle input[type=checkbox]');
         expect(completed.checked).toBe(false);
+        expect(paintOf(shadow(el, '.tasks-toggle .calendar-checkbox'), 'flex')).toBe('0 0 auto');
         completed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         await vi.waitFor(() => expect(shown(el)).toEqual(['rent', 'passport']));
         expect(completed.checked).toBe(true);
