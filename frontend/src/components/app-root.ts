@@ -1014,6 +1014,52 @@ export class AppRoot extends LitElement {
     }
   }
 
+  private changeTab(event: CustomEvent<{ target: string }>) {
+    if (this.waitForNewItem(window.location.hash, left => {
+      if (left) window.location.hash = event.detail.target;
+    })) event.preventDefault();
+  }
+
+  /** A link or Back/Forward can leave the page without using either tab
+   * menu. Keep the editor mounted and the address on its page until it has
+   * answered. Settings is an overlay and leaves the same page beneath it. */
+  private holdPageChange(event: HashChangeEvent): boolean {
+    if (!event.oldURL || event.newURL !== window.location.href) return false;
+    const from = new URL(event.oldURL).hash;
+    const target = window.location.hash;
+    const key = this.router.matchKey(routePath(from));
+    if (!key || this.pluginPages.get(key) !== this.shownView || isSettingsHash(target)
+        || routePath(target).startsWith('/login') || this.router.matchKey(routePath(target)) === key) return false;
+    const index = window.navigation?.currentEntry?.index;
+    const returnBy = index === undefined || this.lastPageIndex === undefined ? 0 : this.lastPageIndex - index;
+    if (!this.waitForNewItem(from, left => {
+      if (left) {
+        window.location.replace(target || '#/');
+      } else if (returnBy) {
+        // Restore the entry we borrowed while asking, so another Back or
+        // Forward still visits the original destination.
+        history.replaceState(history.state, '', event.newURL);
+        history.go(returnBy);
+      }
+    })) return false;
+    // The header and the page listen too. Only the accepted navigation
+    // should reach them (in particular a contact may have its own prompt).
+    event.stopImmediatePropagation();
+    history.replaceState(history.state, '', from);
+    return true;
+  }
+
+  private waitForNewItem(from: string, resume: (left: boolean) => void): boolean {
+    const page = this.shownView;
+    if (!isReadyingPage(page)) return false;
+    const leaving = page.leaveNewItem?.();
+    if (!leaving) return false;
+    void leaving.then(left => {
+      if (page.isConnected && this.shownView === page && window.location.hash === from) resume(left);
+    });
+    return true;
+  }
+
   private loadFailurePath: string | null = null;
   private router = new Router(
     this.getRoutes(),
@@ -1021,6 +1067,7 @@ export class AppRoot extends LitElement {
     // address may be a calendar or contacts page it is about to add.
     () => registry.activeKnown ? html`<div>404 — ${this.i18nStore.t('general.notFound')}</div>` : nothing,
     (event) => {
+      if (event && this.holdPageChange(event)) return;
       const path = this.router.currentPath;
       if (path !== this.loadFailurePath) {
         this.loadFailurePath = path;
@@ -1079,6 +1126,7 @@ export class AppRoot extends LitElement {
   /** The hash the shell last routed, for `trackSettingsEntry`; null until the
    * first route. */
   private lastHash: string | null = null;
+  private lastPageIndex?: number;
   private lastPageEntryId: string | null = null;
   /** The stamp of the Settings entry last routed, or null if it was a page. */
   private lastSettingsEntry: SettingsEntry | null = null;
@@ -1094,6 +1142,7 @@ export class AppRoot extends LitElement {
    * directly has no page behind it, and a reloaded entry keeps its stamp.
    */
   private trackSettingsEntry(event?: HashChangeEvent) {
+    this.lastPageIndex = window.navigation?.currentEntry?.index;
     let hash = window.location.hash;
     // oldURL is the actual address left, including a silent autosave or page
     // normalization since the last hashchange. lastHash alone can be stale.
@@ -1256,7 +1305,7 @@ export class AppRoot extends LitElement {
     const behind = settings !== nothing;
 
     return html`
-      <div class="route-view ${behind ? 'behind-window' : ''}" ?inert=${behind}>${this.routeSlots[0]}${this.routeSlots[1]}</div>
+      <div @change-tab=${this.changeTab} class="route-view ${behind ? 'behind-window' : ''}" ?inert=${behind}>${this.routeSlots[0]}${this.routeSlots[1]}</div>
       ${settings}
       ${this.shortcutsOpen ? html`
         <keyboard-shortcuts-dialog

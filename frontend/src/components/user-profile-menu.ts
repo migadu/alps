@@ -14,7 +14,7 @@ import type { AlpsStorageUsage, StorageChange } from './alps-storage-usage';
 import { renderIcon } from '../utils/ui';
 import { MessageCache } from '../utils/message-cache';
 import { registry } from '../plugin-registry';
-import { matchesTabRoute } from '../utils/routes';
+import { changeTab } from '../utils/routes';
 import { motionStyles } from '../utils/motion';
 
 @customElement('user-profile-menu')
@@ -269,17 +269,7 @@ export class UserProfileMenu extends LitElement {
 
   private _handleTabChange(tab: string) {
     this._closePopup();
-    if (tab === 'messages') {
-      if (!window.location.hash.startsWith('#/mailbox/')) {
-        window.location.hash = '#/';
-      }
-    } else if (!matchesTabRoute(window.location.hash, tab)) {
-      // A plugin's entry on its own page stays put, as Messages does on an
-      // open folder: its bare `#/<tab>` would be a second history entry for
-      // the page already on screen.
-      window.location.hash = '#/' + tab;
-    }
-    this.dispatchEvent(new CustomEvent('change-tab', { detail: { tab }, bubbles: true, composed: true }));
+    changeTab(this, tab);
   }
 
   private async _handleSwitchAccount(username: string) {

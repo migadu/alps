@@ -728,6 +728,14 @@ export class TasksPage extends LitElement {
         return panel ? panel.confirmLeave() : true;
     }
 
+    leaveNewItem() {
+        if (!this.panelOpen || !this.panelEditing || this.openTask) return;
+        return this.leavePanel().then(left => {
+            if (left) this.closePanel('none');
+            return left;
+        });
+    }
+
     private async openCreate() {
         if (!this.canCreateTask) return;
         this.mobileSidebarOpen = false;

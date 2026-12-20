@@ -5,7 +5,7 @@ import { i18nContext, I18nStore } from '../store/i18n-store';
 import { registry } from '../plugin-registry';
 import { getMailboxLabel } from '../utils/ui';
 import { isComposingKey } from '../utils/active-element';
-import { matchesTabRoute } from '../utils/routes';
+import { changeTab, matchesTabRoute } from '../utils/routes';
 import { pageHash } from '../utils/settings-history';
 import { logoStyles, renderLogo } from '../utils/branding';
 import './alps-header';
@@ -169,21 +169,7 @@ export class AppHeader extends LitElement {
     // opens the page there.
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    // A plugin tab clicked on its own page goes nowhere. Its bare `#/<tab>` is
-    // the page the user is already on under another spelling: setting it was
-    // a history entry, which the page then completed in place to the very
-    // view beneath it, so the history held that address twice and the first
-    // Back appeared to do nothing.
-    if (matchesTabRoute(window.location.hash, tab)) return;
-    this.currentTab = tab;
-    this.dispatchEvent(new CustomEvent('change-tab', { detail: { tab } }));
-    if (tab === 'messages') {
-        if (!window.location.hash.startsWith('#/mailbox/')) {
-            window.location.hash = '#/';
-        }
-    } else {
-        window.location.hash = '#/' + tab;
-    }
+    if (changeTab(this, tab)) this.currentTab = tab;
   }
 
   render() {
