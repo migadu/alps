@@ -19,6 +19,9 @@ export const ARRIVING_ATTRIBUTE = 'data-arriving';
 export interface ReadyingPage extends HTMLElement {
   /** Whether a read of the page's own has landed, or failed, since it was made. */
   readonly pageReady: boolean;
+  /** Close a form for a new item before switching pages. A pending save or
+   * choosing to keep editing refuses the move. No form returns undefined. */
+  leaveNewItem?(): Promise<boolean> | undefined;
 }
 
 export function isReadyingPage(view: unknown): view is ReadyingPage {

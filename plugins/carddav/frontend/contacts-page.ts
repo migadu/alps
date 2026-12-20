@@ -437,6 +437,8 @@ export class ContactsPage extends LitElement {
     // page loads. Read as an address naming no card, it closed the card being
     // read, and an edit with it.
     if (!matchesTabRoute(window.location.hash, 'contacts')) return;
+    // Back was cancelled and the shell returned to this new card's address.
+    if (this.selectedContact?.isTemporary && this.editHash === window.location.hash) return;
     this.readHash(window.location.hash);
   };
 
@@ -971,6 +973,10 @@ export class ContactsPage extends LitElement {
     };
     this.editHash = pageHash() ?? window.location.hash;
     this.isEditing = true;
+  }
+
+  leaveNewItem() {
+    if (this.isEditing && this.selectedContact?.isTemporary) return this.leaveEdit();
   }
 
   private get contactView(): AlpsContactView | null {

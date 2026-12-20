@@ -13,6 +13,19 @@ export function matchesTabRoute(hash: string, id: string): boolean {
   return rest === '' || rest.startsWith('/') || rest.startsWith('?');
 }
 
+/** Both the desktop links and the phone menu ask before changing the
+ * address so keeping an edit leaves browser history untouched. */
+export function changeTab(source: HTMLElement, tab: string): boolean {
+  const hash = window.location.hash;
+  if (matchesTabRoute(hash, tab) || (tab === 'messages' && hash.startsWith('#/mailbox/'))) return false;
+  const target = tab === 'messages' ? '#/' : '#/' + tab;
+  const proceed = source.dispatchEvent(new CustomEvent('change-tab', {
+    detail: { tab, target }, bubbles: true, composed: true, cancelable: true,
+  }));
+  if (proceed) window.location.hash = target;
+  return proceed;
+}
+
 /**
  * The Settings window's route: `#/settings`, or `#/settings/<section>`.
  *

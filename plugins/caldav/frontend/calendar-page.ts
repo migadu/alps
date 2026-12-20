@@ -1621,6 +1621,15 @@ export class CalendarPage extends LitElement {
         this.showItemInAddress({ event: link });
     }
 
+    // Both a new event and a task created from a calendar slot use panelEdit.
+    leaveNewItem() {
+        if (!this.panelEdit || this.panelEdit.event) return;
+        return this.leavePanel().then(left => {
+            if (left) this.closePanel('none');
+            return left;
+        });
+    }
+
     /** Whether the panel may go: it has no edit the user wants to keep. */
     private leavePanel(): Promise<boolean> {
         const panel = this.renderRoot?.querySelector<TaskPanel | CalendarEventEditor>('task-panel, calendar-event-editor');
