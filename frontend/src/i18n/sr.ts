@@ -602,6 +602,7 @@ export const sr = {
     unsavedDraftsMessage: 'Nacrt nije mogao da se sačuva na serveru. Ako se sada odjavite, ostaje na ovom uređaju i otvoriće se ponovo kada se sledeći put prijavite na ovaj nalog.',
     signOutAnyway: 'Ipak se odjavi',
     profileOptions: 'Opcije profila',
+    switchAccount: 'Promeni nalog',
     profileOptionsNotice: 'Opcije profila ({notice})'
   },
   storage: {

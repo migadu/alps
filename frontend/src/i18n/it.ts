@@ -590,6 +590,7 @@ export const it = {
     unsavedDraftsMessage: 'Non è stato possibile salvare una bozza sul server. Se esci ora, resta su questo dispositivo e si riapre al prossimo accesso a questo account.',
     signOutAnyway: 'Esci comunque',
     profileOptions: 'Opzioni profilo',
+    switchAccount: 'Cambia account',
     profileOptionsNotice: 'Opzioni profilo ({notice})'
   },
   storage: {

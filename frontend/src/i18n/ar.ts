@@ -711,6 +711,7 @@ export const ar = {
     unsavedDraftsMessage: 'تعذر حفظ مسودة على الخادم. إذا سجّلت الخروج الآن، فستبقى على هذا الجهاز وتُفتح مجددًا في المرة القادمة التي تسجّل فيها الدخول إلى هذا الحساب.',
     signOutAnyway: 'تسجيل الخروج على أي حال',
     profileOptions: 'خيارات الملف الشخصي',
+    switchAccount: 'تبديل الحساب',
     profileOptionsNotice: 'خيارات الملف الشخصي ({notice})'
   },
   storage: {

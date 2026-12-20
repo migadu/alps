@@ -80,9 +80,27 @@ export class UserProfileMenu extends LitElement {
       text-overflow: ellipsis;
     }
 
-    /* A linked account: its avatar and name, the name stronger than the commands below. */
-    .account-item alps-avatar { margin-inline-end: 4px; }
-    .account-item .item-text { font-weight: 500; }
+    /* Two logins can differ only at the end. Keep the whole username readable. */
+    alps-popup { --popup-max-width: min(320px, 100vw - 20px); }
+    .dropdown-header {
+      text-align: start;
+      color: var(--text-secondary, #4b5563);
+      padding-block: 8px 4px;
+    }
+    .account-list {
+      max-block-size: 30dvh;
+      overflow-y: auto;
+    }
+    .account-item .item-text {
+      display: flex;
+      flex-direction: column;
+      font-weight: 500;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .account-item .user-address-text {
+      white-space: normal;
+    }
 
     .menu-icon { display: inline-flex; flex-shrink: 0; }
     .shortcut-hint {
@@ -357,7 +375,7 @@ export class UserProfileMenu extends LitElement {
       <div class="user-profile">
         <div class="user-info">
           <span class="avatar-wrap">
-            <alps-avatar .name=${displayName} .size=${28}></alps-avatar>
+            <alps-avatar .name=${displayName} .accountUsername=${this.username} .size=${28}></alps-avatar>
             <!-- Hidden from assistive technology: the menu's button says the
                  same in its name, where focus lands, and the badge is not
                  focusable. -->
@@ -383,12 +401,23 @@ export class UserProfileMenu extends LitElement {
             const accounts = this.linkedAccountsStore?.getAccounts() || [];
             if (accounts.length === 0) return '';
             return html`
-              ${accounts.map(account => html`
-                <button class="dropdown-item account-item" @click="${() => this._handleSwitchAccount(account.username)}">
-                  <alps-avatar .name=${account.display_name || account.username} .size=${16}></alps-avatar>
-                  <span class="item-text" title="${account.username}"><bdi>${account.display_name || account.username}</bdi></span>
-                </button>
-              `)}
+              <div class="dropdown-header" id="switch-account">${this.i18nStore?.t('userMenu.switchAccount')}</div>
+              <div class="account-list">
+                ${accounts.map(account => html`
+                  <button type="button" class="dropdown-item account-item" aria-describedby="switch-account"
+                    @click=${() => this._handleSwitchAccount(account.username)}>
+                    <alps-avatar aria-hidden="true" .name=${account.display_name || account.username}
+                      .accountUsername=${account.username} .size=${24}></alps-avatar>
+                    <span class="item-text">
+                      ${account.display_name && account.display_name !== account.username ? html`
+                        <bdi>${account.display_name}</bdi>
+                        <span class="user-address-text"><bdi dir="ltr">${account.username}</bdi></span>
+                      ` : html`<bdi dir="ltr">${account.username}</bdi>`}
+                    </span>
+                    <span class="menu-icon" aria-hidden="true">${renderIcon('arrowsLeftRight')}</span>
+                  </button>
+                `)}
+              </div>
               <div class="dropdown-divider"></div>
             `;
           })()}

@@ -590,6 +590,7 @@ export const es = {
     unsavedDraftsMessage: 'No se pudo guardar un borrador en el servidor. Si cierras sesión ahora, se queda en este dispositivo y se vuelve a abrir la próxima vez que inicies sesión en esta cuenta.',
     signOutAnyway: 'Cerrar sesión de todos modos',
     profileOptions: 'Opciones de perfil',
+    switchAccount: 'Cambiar de cuenta',
     profileOptionsNotice: 'Opciones de perfil ({notice})'
   },
   storage: {

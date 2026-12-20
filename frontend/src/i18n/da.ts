@@ -663,6 +663,7 @@ export const da: TranslationDictionary = {
     unsavedDraftsMessage: 'En kladde kunne ikke gemmes på serveren. Hvis du logger ud nu, bliver den på denne enhed og åbnes igen, næste gang du logger ind på denne konto.',
     signOutAnyway: 'Log ud alligevel',
     profileOptions: 'Profilindstillinger',
+    switchAccount: 'Skift konto',
     profileOptionsNotice: 'Profilindstillinger ({notice})'
   },
   storage: {

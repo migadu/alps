@@ -646,6 +646,7 @@ export const ko = {
     unsavedDraftsMessage: '초안을 서버에 저장하지 못했습니다. 지금 로그아웃하면 이 기기에 보관되며 다음에 이 계정으로 로그인할 때 다시 열립니다.',
     signOutAnyway: '그래도 로그아웃',
     profileOptions: '프로필 옵션',
+    switchAccount: '계정 전환',
     profileOptionsNotice: '프로필 옵션({notice})'
   },
   storage: {

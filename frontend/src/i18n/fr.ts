@@ -590,6 +590,7 @@ export const fr = {
     unsavedDraftsMessage: 'Un brouillon n’a pas pu être enregistré sur le serveur. Si vous vous déconnectez maintenant, il reste sur cet appareil et se rouvre à votre prochaine connexion à ce compte.',
     signOutAnyway: 'Se déconnecter quand même',
     profileOptions: 'Options du profil',
+    switchAccount: 'Changer de compte',
     profileOptionsNotice: 'Options du profil ({notice})'
   },
   storage: {
