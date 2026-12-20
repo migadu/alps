@@ -15,7 +15,7 @@ import { cleanup } from './helpers/dom';
 import { readSources } from './helpers/sources';
 import { rulesOf } from './helpers/styles';
 import { inSidebar, setSidebar, settleSidebar } from './helpers/sidebar';
-import { sidebarLayoutStyles } from '../src/components/alps-sidebar';
+import { AlpsSidebar, sidebarLayoutStyles } from '../src/components/alps-sidebar';
 import { THEME_BUNDLES } from '../src/store/themes';
 import '../src/components/alps-sidebar-strip';
 import '../src/components/alps-create-button';
@@ -133,6 +133,17 @@ describe('the strip is dimmed in one place', () => {
         expect(width, `${id} pane-border-width`).toMatch(/^\d+(\.\d+)?px$/);
       }
     }
+  });
+
+  it('shrinks the sidebar frame and footer smoothly in lockstep with the collapsed width', () => {
+    const css = (AlpsSidebar.styles as { cssText?: string }[]).map((s) => s.cssText ?? '').join('\n');
+    const sidebarRules = rulesOf(css);
+    const collapsedSidebar = sidebarRules.find((r) => r.selectorText === ':host([collapsed]:not([peeking])) .sidebar');
+    expect(collapsedSidebar?.style.getPropertyValue('width')).toBe('var(--sidebar-width, 64px)');
+    const collapsedContent = sidebarRules.find((r) => r.selectorText === ':host([collapsed]:not([peeking])) .sidebar-content');
+    expect(collapsedContent?.style.getPropertyValue('--sidebar-frame-width')).toBe('100%');
+    const collapsedFooter = sidebarRules.find((r) => r.selectorText === ':host([collapsed]:not([peeking])) .sidebar-footer');
+    expect(collapsedFooter?.style.getPropertyValue('inline-size') ?? '').toBe('');
   });
 });
 

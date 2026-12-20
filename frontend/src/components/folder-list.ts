@@ -288,13 +288,14 @@ export class FolderList extends LitElement {
     }
 
     .folder-strip .folder-item {
-      justify-content: center;
+      justify-content: flex-start;
+      padding-inline: 15px;
     }
     .folder-strip .unread::after {
       content: '';
       position: absolute;
       inset-block-start: 5px;
-      inset-inline-end: 7px;
+      inset-inline-start: 35px;
       inline-size: 6px;
       block-size: 6px;
       border-radius: var(--round-radius, 50%);

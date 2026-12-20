@@ -53,6 +53,7 @@ export const sidebarLayoutStyles = css`
     gap: 8px;
     background-color: transparent;
     z-index: 10;
+    transition: padding 0.2s ease;
   }
   .sidebar-wrapper.collapsed .sidebar-header {
     padding: 0 14px !important;
@@ -185,7 +186,7 @@ export class AlpsSidebar extends LitElement {
 
     :host([collapsed]:not([peeking])) .sidebar {
       border-inline-end: none;
-      width: 100%;
+      width: var(--sidebar-width, 64px);
       position: absolute;
       top: 0;
       inset-inline-start: 0;
@@ -218,7 +219,7 @@ export class AlpsSidebar extends LitElement {
       --sidebar-frame-width: calc(var(--sidebar-width-expanded) - var(--pane-border-width, 1px));
     }
     :host([collapsed]:not([peeking])) .sidebar-content {
-      --sidebar-frame-width: var(--sidebar-width, 64px);
+      --sidebar-frame-width: 100%;
     }
 
     /* Mobile overrides */
@@ -294,7 +295,7 @@ export class AlpsSidebar extends LitElement {
     }
 
     .sidebar-footer {
-      padding: 0 16px;
+      padding: 0 17px;
       height: 57px;
       box-sizing: border-box;
       flex-shrink: 0;
@@ -303,6 +304,7 @@ export class AlpsSidebar extends LitElement {
       align-items: center;
       justify-content: flex-start;
       gap: 8px;
+      overflow: hidden;
       background: var(--chrome-bg, var(--bg-secondary, #f9fafb));
     }
     .footer-actions {
@@ -318,11 +320,6 @@ export class AlpsSidebar extends LitElement {
       flex-shrink: 0;
     }
 
-    :host([collapsed]:not([peeking])) .sidebar-footer {
-      inline-size: var(--sidebar-width, 64px);
-      padding-inline: 0;
-      justify-content: center;
-    }
     :host([collapsed]:not([peeking])) .footer-divider,
     :host([collapsed]:not([peeking])) .footer-actions {
       display: none;
