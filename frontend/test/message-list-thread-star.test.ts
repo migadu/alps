@@ -55,8 +55,11 @@ describe('a thread row\'s star', () => {
     const row = rowFor(el, '8');
     expect(row.querySelector('.checkbox-col + .star-btn')).toBe(starOf(row));
     expect(row.querySelector('.star-btn + .caret-col.empty + .message-sender')).not.toBeNull();
-    expect(row.querySelector('.message-subject ~ .indicators-wrapper .indicator-icon')).not.toBeNull();
-    expect(row.querySelector('.message-subject ~ .tag-pills')).not.toBeNull();
+    const subject = row.querySelector('.message-subject')!;
+    for (const selector of ['.indicators-wrapper .indicator-icon', '.tag-pills']) {
+      const after = row.querySelector(selector)!;
+      expect(subject.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     const pressed = record<CustomEvent>(el, 'toggle-star-message');
     starOf(rowFor(el, '9')).click();
     expect(pressed[0].detail.messages.map((m: any) => m.UID)).toEqual(['9', '5']);
