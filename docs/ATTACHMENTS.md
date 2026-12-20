@@ -8,6 +8,8 @@ A file the user attaches in the composer is uploaded to ALPS and held there unti
 
 In rich text, use **Insert Image** next to the paperclip, paste an image from the clipboard, or drop an image file into the message body. The image appears at the cursor or the drop point. To remove it, select it in the editor and press Delete. PNG, JPEG, GIF, WebP, AVIF and BMP files can be inserted this way.
 
+Hover over an inline image or select it to reveal a handle at its bottom-right corner. Drag the handle to resize the image. You can also tab to the handle and use the arrow keys. Hold Shift for steps of 10 pixels. Resizing changes the displayed width and preserves the proportions and original file. Resizing a signature logo in the composer affects only that message.
+
 Use the paperclip or drop a file outside the body to attach it separately. In plain text all dropped files are attachments. Switching a rich message to plain text leaves embedded images out of the next save or send. Switch back before saving to keep them.
 
 Images inserted in the composer use the same uploads and size limits as attached files. For each new image the composer posts `inline_upload_<uuid>` with its Content-ID alongside `attachment-uuids`. The HTML refers to the image by `cid:`. ALPS writes the image as an inline part of `multipart/related` and returns its part path when the draft is saved. Subsequent saves and sends use that path and keep the Content-ID.

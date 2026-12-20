@@ -457,6 +457,7 @@ export const zhHant = {
     senderNotAllowed: '您無法從這個地址寄信。請選擇其他寄件者地址。'
   },
   messageComposer: {
+    imageWidth: '圖片寬度',
     fontSize: '字型大小',
     small: '小',
     normal: '標準',

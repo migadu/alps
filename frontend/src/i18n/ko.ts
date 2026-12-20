@@ -457,6 +457,7 @@ export const ko = {
     senderNotAllowed: '이 주소로는 보낼 수 없습니다. 다른 보낸사람 주소를 선택하세요.'
   },
   messageComposer: {
+    imageWidth: '이미지 너비',
     fontSize: '글자 크기',
     small: '작게',
     normal: '보통',

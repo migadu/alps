@@ -402,6 +402,7 @@ export const sr = {
     senderNotAllowed: 'Sa ove adrese ne možete da šaljete. Izaberite drugu adresu pošiljaoca.'
   },
   messageComposer: {
+    imageWidth: 'Širina slike',
     fontSize: 'Veličina fonta',
     small: 'Mali',
     normal: 'Normalan',

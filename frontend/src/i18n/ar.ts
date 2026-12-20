@@ -517,6 +517,7 @@ export const ar = {
     senderNotAllowed: 'لا يمكنك الإرسال من هذا العنوان. اختر عنوان مرسل آخر.'
   },
   messageComposer: {
+    imageWidth: 'عرض الصورة',
     fontSize: 'حجم الخط',
     small: 'صغير',
     normal: 'عادي',

@@ -462,6 +462,7 @@ export const pt = {
     senderNotAllowed: 'Não pode enviar a partir deste endereço. Escolha outro endereço de remetente.'
   },
   messageComposer: {
+    imageWidth: 'Largura da imagem',
     fontSize: 'Tamanho do tipo de letra',
     small: 'Pequeno',
     normal: 'Normal',

@@ -393,6 +393,7 @@ export const de: TranslationDictionary = {
     senderNotAllowed: 'Von dieser Adresse können Sie nicht senden. Wählen Sie eine andere Absenderadresse.'
   },
   messageComposer: {
+    imageWidth: 'Bildbreite',
     fontSize: 'Schriftgröße',
     small: 'Klein',
     normal: 'Normal',

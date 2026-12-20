@@ -469,6 +469,7 @@ export const hi = {
     senderNotAllowed: 'आप इस पते से नहीं भेज सकते। कोई दूसरा प्रेषक पता चुनें।'
   },
   messageComposer: {
+    imageWidth: 'चित्र की चौड़ाई',
     fontSize: 'फ़ॉन्ट का आकार',
     small: 'छोटा',
     normal: 'सामान्य',

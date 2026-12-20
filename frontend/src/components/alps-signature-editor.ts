@@ -1,217 +1,124 @@
-import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
-import { customElement, eventOptions, property, state } from 'lit/decorators.js';
+import { css, html, LitElement } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
-import { Editor, Node as TiptapNode } from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
+import { loadComponent } from '../plugin-registry';
 import { i18nContext, type I18nStore } from '../store/i18n-store';
-import { isComposingKey } from '../utils/active-element';
-import { motionStyles } from '../utils/motion';
-import { fieldStyles } from '../utils/field-styles';
-import { clipboardImages, imageTypes } from '../utils/attachment-utils';
-import { signaturePaste } from '../utils/signature-images';
-import { signatureImage, signatureLink, signatureMarkup, type Signature } from '../utils/signature';
-import './alps-button';
-import './alps-icon-btn';
-import './alps-input';
+import type { SettingsStore } from '../store/settings-store';
+import { signatureText, signatureTooLong, type Signature } from '../utils/signature';
+import type { AlpsRichSignature } from './alps-rich-signature';
+import type { UnsavedChanges } from './settings-window';
+import './alps-loader';
+import './alps-page-load-error';
+import './alps-setting-group';
+import './alps-textarea';
+import './alps-toggle';
 
-const Logo = TiptapNode.create({
-  name: 'signatureImage',
-  inline: true,
-  group: 'inline',
-  atom: true,
-  addAttributes() {
-    return { src: { parseHTML: () => null }, alt: { default: '' } };
-  },
-  parseHTML() {
-    return [{
-      tag: 'img[src]',
-      getAttrs: el => {
-        const src = el.getAttribute('src') ?? '';
-        return signatureImage(src) ? { src } : false;
-      },
-    }];
-  },
-  renderHTML({ node }) {
-    return ['img', { src: node.attrs.src, alt: node.attrs.alt }];
-  },
-});
-
-/** Loaded only for a formatted signature. Pasted HTML goes through the same
- * restricted schema as typed text. */
+/** One signature with two editing modes. Only valid edits leave this
+ * component. The owner supplies the saved value and handles persistence. */
 @customElement('alps-signature-editor')
-export class AlpsSignatureEditor extends LitElement {
-  @consume({ context: i18nContext }) private i18n!: I18nStore;
+export class AlpsSignatureEditor extends LitElement implements UnsavedChanges {
+  @consume({ context: i18nContext }) i18nStore!: I18nStore;
   @property({ attribute: false }) value: Signature = '';
-  @property() label = '';
-  @property() errorMessage = '';
-  @state() private link: string | null = null;
-  @state() pendingImage?: Promise<void>;
-  private editor?: Editor;
-  private displayed?: Signature;
+  @property() status: SettingsStore['signatureStatus'] = 'idle';
+  @state() private richSignature?: boolean;
+  @state() private oversizedSignature?: Signature;
 
-  static styles = [motionStyles, fieldStyles, css`
-    :host { display: block; min-inline-size: 0; }
-    .tools, .link { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 6px; }
-    alps-input { flex: 1 1 160px; min-inline-size: 0; }
-    .ProseMirror {
-      min-block-size: 100px;
-      padding: 8px 12px;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      line-height: 1.5;
+  static styles = css`
+    :host { display: block; }
+
+    .signature-format {
+      align-self: flex-start;
+      max-inline-size: 100%;
+      --toggle-padding-inline: 10px;
     }
-    p { margin: 0; }
-    img[src] { max-inline-size: 100%; block-size: auto; }
-    img.ProseMirror-separator { inline-size: 0; block-size: 0; }
-    img.ProseMirror-selectednode { outline: 2px solid var(--accent-color); }
-    a { color: var(--accent-color); }
-  `];
 
-  override focus() { this.editor?.view.focus(); }
+    .signature-status {
+      --loader-size: 14px;
+      min-block-size: 18px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+  `;
 
-  disconnectedCallback() {
-    this.editor?.destroy();
-    this.editor = undefined;
-    super.disconnectedCallback();
-  }
+  private languageChanged = () => this.requestUpdate();
 
   connectedCallback() {
     super.connectedCallback();
-    this.requestUpdate();
+    this.i18nStore?.addEventListener('change', this.languageChanged);
   }
 
-  protected updated(changed: PropertyValues) {
-    const attributes = {
-      class: 'field', dir: 'auto', role: 'textbox', 'aria-multiline': 'true',
-      'aria-label': this.label, 'aria-invalid': String(!!this.errorMessage),
-      'aria-describedby': this.errorMessage ? 'signature-error' : '',
-    };
-    if (!this.editor) {
-      this.displayed = this.value;
-      this.editor = new Editor({
-        element: this.renderRoot.querySelector('.editor')!,
-        injectCSS: false,
-        extensions: [Logo, StarterKit.configure({
-          heading: false, blockquote: false, code: false, codeBlock: false,
-          bulletList: false, orderedList: false, listItem: false, listKeymap: false,
-          horizontalRule: false, trailingNode: false,
-          link: {
-            openOnClick: false, defaultProtocol: 'https', isAllowedUri: signatureLink,
-            HTMLAttributes: { target: null, rel: null },
-          },
-        })],
-        content: signatureMarkup(this.value),
-        parseOptions: { preserveWhitespace: true },
-        editorProps: { attributes },
-        onTransaction: () => this.requestUpdate(),
-        onUpdate: ({ editor }) => {
-          const text = editor.getText({ blockSeparator: '\n' });
-          this.displayed = editor.isEmpty ? '' : { text, html: editor.getHTML() };
-          this.dispatchEvent(new CustomEvent('signature-input', { detail: this.displayed }));
-        },
-        onBlur: () => this.dispatchEvent(new Event('signature-blur')),
-      });
-      this.requestUpdate();
-    } else {
-      if (changed.has('label') || changed.has('errorMessage')) this.editor.setOptions({ editorProps: { attributes } });
-      // The store echoes each input. Replacing that document loses the caret.
-      if (changed.has('value') && this.displayed !== this.value) {
-        this.displayed = this.value;
-        this.editor.commands.setContent(signatureMarkup(this.value), { emitUpdate: false, parseOptions: { preserveWhitespace: true } });
-      }
-    }
+  disconnectedCallback() {
+    this.i18nStore?.removeEventListener('change', this.languageChanged);
+    super.disconnectedCallback();
   }
 
-  @eventOptions({ capture: true })
-  private paste(e: ClipboardEvent) {
-    const data = e.clipboardData;
-    if (!data) return;
-    const paste = signaturePaste(data.getData('text/html'), clipboardImages(data));
-    if (!paste) return;
-    e.preventDefault();
-    e.stopPropagation();
-    this.insertLogo(paste);
+  get hasUnsavedChanges() {
+    return this.oversizedSignature !== undefined || !!this.pendingEdit;
   }
 
-  private pickLogo() {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = imageTypes.join(',');
-    input.onchange = () => {
-      const paste = signaturePaste('', Array.from(input.files ?? []));
-      if (paste) this.insertLogo(paste);
-    };
-    input.click();
+  discardUnsavedChanges() {
+    this.oversizedSignature = undefined;
   }
 
-  private insertLogo(paste: Promise<string>) {
-    const pending = Promise.all([this.pendingImage, this.applyLogo(paste)]).then(() => {
-      if (this.pendingImage === pending) this.pendingImage = undefined;
-    });
-    this.pendingImage = pending;
+  private flush() {
+    this.dispatchEvent(new Event('signature-blur'));
   }
 
-  private async applyLogo(paste: Promise<string>) {
-    const editor = this.editor;
-    try {
-      const markup = await paste;
-      if (!editor || editor.isDestroyed) return;
-      editor.view.pasteHTML(markup);
-      if (this.matches(':focus-within')) editor.view.focus();
-    } catch {
-      if (!editor || editor.isDestroyed) return;
-      window.dispatchEvent(new CustomEvent('show-toast', {
-        detail: { message: this.i18n.t('settings.identity.signatureImageFailed'), type: 'error' },
-      }));
-    }
+  get pendingEdit() {
+    return this.shadowRoot?.querySelector<AlpsRichSignature>('alps-rich-signature')?.pendingImage;
   }
 
-  private applyLink() {
-    const editor = this.editor;
-    const href = this.link?.trim() ?? '';
-    if (!editor || !signatureLink(href)) return;
-    const chain = editor.chain().focus().extendMarkRange('link');
-    if (editor.state.selection.empty && !editor.isActive('link')) {
-      chain.insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] });
-    } else chain.setLink({ href });
-    chain.run();
-    this.link = null;
+  private async switchSignatureFormat(e: CustomEvent<{ value: string }>) {
+    const pending = this.pendingEdit;
+    if (pending) await pending;
+    this.richSignature = e.detail.value === 'html';
+  }
+
+  private editSignature(value: Signature) {
+    // Let the user shorten an oversized paste in place, without ever
+    // installing it in the composer or blocking other settings writes.
+    this.oversizedSignature = signatureTooLong(value) ? value : undefined;
+    if (this.oversizedSignature !== undefined) return;
+    this.value = value;
+    this.dispatchEvent(new CustomEvent('signature-input', { detail: value }));
   }
 
   render() {
-    const editor = this.editor;
-    const t = (key: string) => this.i18n.t(key);
+    const value = this.oversizedSignature ?? this.value;
+    const rich = this.richSignature ?? typeof value !== 'string';
+    const t = (key: string) => this.i18nStore?.t(key) ?? key;
+    const label = t('settings.identity.signature');
+    const error = this.oversizedSignature !== undefined ? t('settings.identity.signatureLimit') : '';
+    const status = this.status;
+    const editor = { component: 'alps-rich-signature', load: () => import('./alps-rich-signature') };
     return html`
-      <div class="tools" @mousedown=${(e: Event) => e.preventDefault()}>
-        ${Object.entries({ bold: 'textB', italic: 'textItalic', underline: 'textUnderline' }).map(([mark, icon]) => html`
-          <alps-icon-btn icon=${icon}
-            title=${t('messageComposer.' + mark)} ?active=${editor?.isActive(mark)}
-            @click=${() => editor?.chain().focus().toggleMark(mark).run()}></alps-icon-btn>
-        `)}
-        <alps-icon-btn icon="linkSimple" title=${t('floatingComposer.insertLink')} ?active=${editor?.isActive('link')}
-          @click=${() => { this.link = this.link === null ? editor?.getAttributes('link').href ?? '' : null; }}></alps-icon-btn>
-        <alps-icon-btn icon="image" title=${t('floatingComposer.insertImage')} ?disabled=${this.pendingImage}
-          @click=${this.pickLogo}></alps-icon-btn>
-        ${this.pendingImage ? html`<alps-loader .text=${t('settings.loading')}></alps-loader>` : nothing}
-      </div>
-      ${this.link === null ? nothing : html`
-        <div class="link">
-          <alps-input autofocus type="url" .value=${this.link} label=${t('floatingComposer.linkUrl')}
-            placeholder=${t('floatingComposer.linkUrlPlaceholder')}
-            @input=${(e: Event) => { this.link = (e.target as HTMLInputElement).value; }}
-            @keydown=${(e: KeyboardEvent) => {
-              if (isComposingKey(e)) return;
-              if (e.key === 'Enter') this.applyLink();
-              if (e.key === 'Escape') { e.preventDefault(); this.link = null; this.focus(); }
-            }}></alps-input>
-          <alps-button ?disabled=${!signatureLink(this.link.trim())} @click=${this.applyLink}>${t('messageComposer.apply')}</alps-button>
-          ${editor?.isActive('link') ? html`
-            <alps-button @click=${() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); this.link = null; }}>${t('messageComposer.remove')}</alps-button>
-          ` : nothing}
+      <alps-setting-group label=${label} description=${t('settings.identity.signatureDesc')}>
+        <alps-toggle class="signature-format" .label=${label} .value=${rich ? 'html' : 'text'}
+          .options=${[
+            { value: 'text', label: t('settings.reading.plainText') },
+            { value: 'html', label: t('settings.reading.richText') },
+          ]}
+          @change=${this.switchSignatureFormat}
+        ></alps-toggle>
+        ${rich ? loadComponent(editor, () => this.requestUpdate()) ? html`
+          <alps-rich-signature .value=${value} label=${label} .errorMessage=${error}
+            @signature-input=${(e: CustomEvent<Signature>) => {
+              // Deleting the last character must not replace the focused editor.
+              this.richSignature = true;
+              this.editSignature(e.detail);
+            }}
+            @signature-blur=${this.flush}></alps-rich-signature>
+        ` : html`<alps-page-load-error></alps-page-load-error>` : html`
+          ${typeof value !== 'string' ? html`<div class="signature-status">${t('settings.identity.signaturePlainEdit')}</div>` : ''}
+          <alps-textarea label=${label} .value=${signatureText(value)} .errorMessage=${error}
+            @input=${(e: Event) => this.editSignature((e.target as HTMLTextAreaElement).value)}
+            @change=${this.flush}></alps-textarea>
+        `}
+        <div class="signature-status" role="status">
+          ${error ? '' : status === 'saving' ? html`<alps-loader role="none" .text=${t('floatingComposer.saving')}></alps-loader>`
+            : status === 'saved' ? t('floatingComposer.autosaved') : status === 'failed' ? t('settings.saveFailed') : ''}
         </div>
-      `}
-      <div class="editor" @paste=${this.paste}></div>
-      ${this.errorMessage ? html`<p id="signature-error" class="field-error" role="alert">${this.errorMessage}</p>` : nothing}
+      </alps-setting-group>
     `;
   }
 }

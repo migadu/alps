@@ -36,6 +36,8 @@ import {
   applyAutoDirections, AUTO_DIRECTION_ATTRIBUTE, createDirectionResolver, createDOMDirectionResolver,
   getAuthoredDirection, getAuthoredStyle,
 } from '../utils/content-direction';
+import { inlineImageStyles, inlineImageView } from './inline-image-view';
+import { inlineImageWidth } from '../utils/signature';
 import { motionStyles } from '../utils/motion';
 
 declare module '@tiptap/core' {
@@ -82,14 +84,17 @@ type ImageSource = (id: string) => File | string | undefined;
 
 // The editor stores only the Content-ID. A live image can use a local file
 // or a part of this draft, never a URL supplied by pasted or saved HTML.
-const InlineImage = TiptapNode.create<{ source: ImageSource }>({
+const InlineImage = TiptapNode.create<{ source: ImageSource; widthLabel: string }>({
   name: 'inlineImage',
   inline: true,
   group: 'inline',
   atom: true,
   draggable: true,
   addAttributes() {
-    return { cid: { parseHTML: () => null }, alt: { default: '' } };
+    return {
+      cid: { parseHTML: () => null }, alt: { default: '' },
+      width: { default: null, parseHTML: el => inlineImageWidth(el, 9999) },
+    };
   },
   parseHTML() {
     return [{
@@ -101,22 +106,10 @@ const InlineImage = TiptapNode.create<{ source: ImageSource }>({
     }];
   },
   renderHTML({ node }) {
-    return ['img', { src: 'cid:' + node.attrs.cid, alt: node.attrs.alt, style: 'max-width: 100%; height: auto;' }];
+    return ['img', { src: 'cid:' + node.attrs.cid, alt: node.attrs.alt, width: node.attrs.width, style: 'max-width: 100%; height: auto;' }];
   },
   addNodeView() {
-    return ({ node }) => {
-      const dom = document.createElement('img');
-      dom.alt = node.attrs.alt;
-      dom.decoding = 'async';
-      const source = this.options.source(node.attrs.cid);
-      if (source instanceof File) {
-        const url = URL.createObjectURL(source);
-        dom.src = url;
-        return { dom, destroy: () => URL.revokeObjectURL(url) };
-      }
-      if (source) dom.src = source;
-      return { dom };
-    };
+    return props => inlineImageView(props, this.options.source(props.node.attrs.cid), this.options.widthLabel);
   },
 });
 
@@ -1027,7 +1020,10 @@ export class AlpsMessageComposer extends LitElement {
         TextDirection,
         Indent,
         QuoteBar,
-        InlineImage.configure({ source: id => this.imageSource(id) }),
+        InlineImage.configure({
+          source: id => this.imageSource(id),
+          widthLabel: this.i18nStore?.t('messageComposer.imageWidth'),
+        }),
         QuotedMessage.configure({
           themed: () => this._themed(),
           inlineImages: () => ({
@@ -1258,6 +1254,7 @@ export class AlpsMessageComposer extends LitElement {
   static styles = [
     motionStyles,
     popupStyles,
+    inlineImageStyles,
     css`
     :host {
       display: flex;
@@ -1369,15 +1366,6 @@ export class AlpsMessageComposer extends LitElement {
        infinite animation, and a still bar reads as a caret. */
     .editor-container .ProseMirror [contenteditable="false"] {
       white-space: normal;
-    }
-
-    .editor-container .ProseMirror img:not(.ProseMirror-separator) {
-      max-inline-size: 100%;
-      block-size: auto;
-    }
-
-    .editor-container .ProseMirror img.ProseMirror-selectednode {
-      outline: 2px solid var(--accent-color);
     }
 
     .editor-container .ProseMirror img.ProseMirror-separator {

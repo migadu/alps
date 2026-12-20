@@ -471,6 +471,7 @@ export const da: TranslationDictionary = {
     senderNotAllowed: 'Du kan ikke sende fra denne adresse. Vælg en anden afsenderadresse.'
   },
   messageComposer: {
+    imageWidth: 'Billedbredde',
     fontSize: 'Skriftstørrelse',
     small: 'Lille',
     normal: 'Normal',

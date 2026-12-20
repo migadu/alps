@@ -459,6 +459,7 @@ export const zhHans: TranslationDictionary = {
     senderNotAllowed: '无法使用此地址发件。请选择其他发件地址。'
   },
   messageComposer: {
+    imageWidth: '图片宽度',
     fontSize: '字体大小',
     small: '小',
     normal: '正常',

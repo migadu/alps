@@ -469,6 +469,7 @@ export const en = {
     senderNotAllowed: 'You cannot send from this address. Choose another From address.'
   },
   messageComposer: {
+    imageWidth: 'Image width',
     fontSize: 'Font Size',
     small: 'Small',
     normal: 'Normal',

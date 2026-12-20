@@ -161,10 +161,34 @@ describe('the window', () => {
     expect(deepActiveElement()).toBe(row(el, 'palette'));
   });
 
+  it('keeps an oversized signature inside the editor and clears it on account change', async () => {
+    const store = settingsStore();
+    const el = await page({ settingsStore: store, category: 'identity' });
+    const editor = shadow<El>(el, 'alps-signature-editor');
+    await editor.updateComplete;
+    expect(shadow<El>(editor, 'alps-toggle').value).toBe('text');
+    const input = shadow<El>(editor, 'alps-textarea');
+    input.value = 'a'.repeat(2049);
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await editor.updateComplete;
+    expect(el.hasUnsavedChanges).toBe(true);
+    expect(input.errorMessage).toBeTruthy();
+    store.getState().loginUsername = 'bob@example.com';
+    store.getState().signature = 'Bob';
+    store.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    const next = shadow<El>(el, 'alps-signature-editor');
+    await next.updateComplete;
+    expect(el.hasUnsavedChanges).toBe(false);
+    expect(shadow<El>(next, 'alps-textarea').value).toBe('Bob');
+  });
+
   it('commits the field being typed in before it goes', async () => {
     // The signature flushes its pending save as the field loses focus.
     const el = await page({ category: 'identity' });
-    const signature = shadow<HTMLElement & { updateComplete: Promise<boolean> }>(el, 'alps-textarea');
+    const editor = shadow<El>(el, 'alps-signature-editor');
+    await editor.updateComplete;
+    const signature = shadow<El>(editor, 'alps-textarea');
     await signature.updateComplete;
     const textarea = shadow<HTMLTextAreaElement>(signature, 'textarea');
     textarea.focus();
@@ -396,7 +420,9 @@ describe('staying in step with the store', () => {
     store.getState().signature = 'new';
     store.dispatchEvent(new Event('change'));
     await el.updateComplete;
-    expect(shadow<HTMLTextAreaElement>(el, 'alps-textarea').value).toBe('new');
+    const editor = shadow<El>(el, 'alps-signature-editor');
+    await editor.updateComplete;
+    expect(shadow<El>(editor, 'alps-textarea').value).toBe('new');
   });
 
   it('stores what a control changes, one key at a time', async () => {

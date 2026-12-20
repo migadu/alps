@@ -85,7 +85,7 @@ describe('every handler that acts on Enter', () => {
     'src/components/alps-input.ts',
     'src/components/alps-message-composer.ts',
     'src/components/alps-popup.ts',
-    'src/components/alps-signature-editor.ts',
+    'src/components/alps-rich-signature.ts',
     'src/components/app-header.ts',
     'src/components/folder-share-dialog.ts',
     'src/components/ui-prompt.ts',

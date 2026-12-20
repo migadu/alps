@@ -288,14 +288,15 @@ describe('opening a composer', () => {
 
   it('carries a signature logo inline until the first save, with no file in plain text or after removal', () => {
     const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
-    signIn('ada', { signature: { text: 'Ada', html: `Ada<img src="${src}"><img src="data:image/svg+xml;base64,PHN2Zy8+">` } });
+    signIn('ada', { signature: { text: 'Ada', html: `Ada<img src="${src}" width="120" height="999" style="width:500px"><img src="data:image/svg+xml;base64,PHN2Zy8+">` } });
     const store = makeStore();
     store.openComposer({ attachments: [{ partPath: '2', filename: 'report.pdf' }] });
     const [c] = composers(store);
     expect(c.attachments).toHaveLength(2);
     const logo = c.attachments!.find(a => a.inline);
     expect(c.html).toContain(`src="cid:${logo.contentId}"`);
-    expect(c.html).not.toContain('data:');
+    expect(c.html).toContain('width="120"');
+    expect(c.html).not.toMatch(/data:|height=|style=/);
     const posted = (updates = {}) => {
       const form = new FormData();
       appendAttachmentFields(form, { ...c, ...updates });

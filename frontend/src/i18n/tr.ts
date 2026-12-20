@@ -469,6 +469,7 @@ export const tr = {
     senderNotAllowed: 'Bu adresten gönderemezsiniz. Başka bir gönderen adresi seçin.'
   },
   messageComposer: {
+    imageWidth: 'Görsel genişliği',
     fontSize: 'Yazı Tipi Boyutu',
     small: 'Küçük',
     normal: 'Normal',

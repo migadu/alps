@@ -493,6 +493,7 @@ export const ru = {
     senderNotAllowed: 'С этого адреса отправлять нельзя. Выберите другой адрес отправителя.'
   },
   messageComposer: {
+    imageWidth: 'Ширина изображения',
     fontSize: 'Размер шрифта',
     small: 'Маленький',
     normal: 'Обычно',

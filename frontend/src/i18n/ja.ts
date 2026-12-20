@@ -457,6 +457,7 @@ export const ja = {
     senderNotAllowed: 'このアドレスからは送信できません。別の差出人アドレスを選択してください。'
   },
   messageComposer: {
+    imageWidth: '画像の幅',
     fontSize: '文字サイズ',
     small: '小',
     normal: '標準',

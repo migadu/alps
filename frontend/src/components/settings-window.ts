@@ -3,7 +3,8 @@ import { customElement, state, property } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { settingsContext, SettingsStore } from '../store/settings-store';
 import type { SettingsState } from '../store/settings-store';
-import { signatureText, signatureTooLong, type Signature } from '../utils/signature';
+import { keyed } from 'lit/directives/keyed.js';
+import type { Signature } from '../utils/signature';
 import { themeFamily } from '../store/themes';
 import { i18nContext, I18nStore, intlTag } from '../store/i18n-store';
 import './alps-button';
@@ -12,9 +13,7 @@ import './alps-category-item';
 import './alps-icon-btn';
 import './alps-input';
 import './alps-select';
-import './alps-textarea';
-import './alps-toggle';
-import type { AlpsSignatureEditor } from './alps-signature-editor';
+import './alps-signature-editor';
 import './alps-setting-group';
 import './settings-accounts';
 import './alps-webauthn-settings';
@@ -47,6 +46,8 @@ const MOBILE_MAX_WIDTH = 768;
  */
 export interface UnsavedChanges {
   readonly hasUnsavedChanges: boolean;
+  /** An edit still being prepared must finish before the section unmounts. */
+  readonly pendingEdit?: Promise<void>;
   /** An explicit Discard must also clear any edit kept for a later visit. */
   discardUnsavedChanges?(): void;
 }
@@ -90,23 +91,7 @@ export class SettingsWindow extends LitElement {
   @state() private settingsState!: SettingsState;
   @state() private isMobile = window.innerWidth <= MOBILE_MAX_WIDTH;
 
-  @state() private richSignature?: boolean;
-  @state() private oversizedSignature?: Signature;
-
   static styles = [checkboxStyles, css`
-    .signature-format {
-      align-self: flex-end;
-      max-inline-size: 100%;
-      --toggle-padding-inline: 10px;
-    }
-
-    .signature-status {
-      --loader-size: 14px;
-      min-block-size: 18px;
-      color: var(--text-muted);
-      font-size: 13px;
-    }
-
     :host {
       position: fixed;
       inset: 0;
@@ -396,12 +381,7 @@ export class SettingsWindow extends LitElement {
   };
 
   private _syncState() {
-    const state = this.settingsStore.getState();
-    if (this.settingsState?.loginUsername !== state.loginUsername) {
-      this.oversizedSignature = undefined;
-      this.richSignature = undefined;
-    }
-    this.settingsState = { ...state };
+    this.settingsState = { ...this.settingsStore.getState() };
   }
 
   private getCategoryLabel(category: string) {
@@ -458,8 +438,7 @@ export class SettingsWindow extends LitElement {
    * last thing typed into it would be gone.
    */
   private leave(action: () => void) {
-    // An image is only an edit once the browser has finished resizing it.
-    const pending = this.pendingSignatureImage;
+    const pending = this.sections.find(section => section.pendingEdit)?.pendingEdit;
     if (pending) {
       void pending.then(() => this.leave(action));
       return;
@@ -475,26 +454,25 @@ export class SettingsWindow extends LitElement {
     action();
   }
 
+  private get sections(): Partial<UnsavedChanges>[] {
+    const wrapper = this.shadowRoot?.querySelector('.settings-content-wrapper');
+    return [...(wrapper?.children ?? [])] as Partial<UnsavedChanges>[];
+  }
+
   /**
    * Whether the open section holds what its own Save has not stored (see
    * `UnsavedChanges`): what `leave` asks about, and what the shell asks
    * before an automatic reload, which waits for it.
    */
   get hasUnsavedChanges(): boolean {
-    if (this.oversizedSignature !== undefined || this.pendingSignatureImage) return true;
-    const wrapper = this.shadowRoot?.querySelector('.settings-content-wrapper');
-    return [...(wrapper?.children ?? [])].some((section) => (section as Partial<UnsavedChanges>).hasUnsavedChanges === true);
+    return this.sections.some(section => section.hasUnsavedChanges === true);
   }
 
   private confirmLeave = () => {
     const action = this.pendingLeave;
     this.pendingLeave = null;
     if (action) {
-      this.oversizedSignature = undefined;
-      const wrapper = this.shadowRoot?.querySelector('.settings-content-wrapper');
-      for (const section of wrapper?.children ?? []) {
-        (section as Partial<UnsavedChanges>).discardUnsavedChanges?.();
-      }
+      for (const section of this.sections) section.discardUnsavedChanges?.();
     }
     action?.();
   };
@@ -669,68 +647,16 @@ export class SettingsWindow extends LitElement {
     `;
   }
 
-  private get pendingSignatureImage() {
-    return this.shadowRoot?.querySelector<AlpsSignatureEditor>('alps-signature-editor')?.pendingImage;
-  }
-
-  private async switchSignatureFormat(e: CustomEvent<{ value: string }>) {
-    const pending = this.pendingSignatureImage;
-    if (pending) await pending;
-    this.richSignature = e.detail.value === 'html';
-  }
-
-  private editSignature(value: Signature) {
-    // Let the user shorten an oversized paste in place, without ever
-    // installing it in the composer or blocking other settings writes.
-    this.oversizedSignature = signatureTooLong(value) ? value : undefined;
-    if (this.oversizedSignature === undefined) this.settingsStore.editSignature(value);
-  }
-
-  private renderSignature() {
-    const value = this.oversizedSignature ?? this.settingsState.signature ?? '';
-    const rich = this.richSignature ?? typeof value !== 'string';
-    const t = (key: string) => this.i18nStore?.t(key) ?? '';
-    const label = t('settings.identity.signature');
-    const error = this.oversizedSignature !== undefined ? t('settings.identity.signatureLimit') : '';
-    const status = this.settingsStore?.signatureStatus;
-    const editor = { component: 'alps-signature-editor', load: () => import('./alps-signature-editor') };
-    return html`
-      <alps-setting-group label=${label} description=${t('settings.identity.signatureDesc')}>
-        <alps-toggle class="signature-format" .label=${label} .value=${rich ? 'html' : 'text'}
-          .options=${[
-            { value: 'text', label: t('settings.reading.plainText') },
-            { value: 'html', label: t('settings.reading.richText') },
-          ]}
-          @change=${this.switchSignatureFormat}
-        ></alps-toggle>
-        ${rich ? loadComponent(editor, () => this.requestUpdate()) ? html`
-          <alps-signature-editor .value=${value} label=${label} .errorMessage=${error}
-            @signature-input=${(e: CustomEvent<Signature>) => {
-              // Deleting the last character must not replace the focused editor.
-              this.richSignature = true;
-              this.editSignature(e.detail);
-            }}
-            @signature-blur=${this.settingsStore?.flushSignature}></alps-signature-editor>
-        ` : html`<alps-page-load-error></alps-page-load-error>` : html`
-          ${typeof value !== 'string' ? html`<div class="signature-status">${t('settings.identity.signaturePlainEdit')}</div>` : ''}
-          <alps-textarea label=${label} .value=${signatureText(value)} .errorMessage=${error}
-            @input=${(e: Event) => this.editSignature((e.target as HTMLTextAreaElement).value)}
-            @change=${this.settingsStore?.flushSignature}></alps-textarea>
-        `}
-        <div class="signature-status" role="status">
-          ${error ? '' : status === 'saving' ? html`<alps-loader role="none" .text=${t('floatingComposer.saving')}></alps-loader>`
-            : status === 'saved' ? t('floatingComposer.autosaved') : status === 'failed' ? t('settings.saveFailed') : ''}
-        </div>
-      </alps-setting-group>
-    `;
-  }
-
   renderIdentity() {
     return html`
         <alps-setting-group label="${this.i18nStore?.t('settings.identity.displayName')}" description="${this.i18nStore?.t('settings.identity.displayNameDesc')}">
           <alps-input label="${this.i18nStore?.t('settings.identity.displayName')}" type="text" icon="user" .value=${this.settingsState.name || ''} @change=${(e: Event) => this.handleUpdate(e, 'name')} placeholder="${this.i18nStore?.t('settings.placeholderName')}"></alps-input>
         </alps-setting-group>
-        ${this.renderSignature()}
+        ${keyed(this.settingsState.loginUsername, html`
+          <alps-signature-editor .value=${this.settingsState.signature ?? ''} .status=${this.settingsStore.signatureStatus}
+            @signature-input=${(e: CustomEvent<Signature>) => this.settingsStore.editSignature(e.detail)}
+            @signature-blur=${this.settingsStore.flushSignature}></alps-signature-editor>
+        `)}
         <alps-setting-group label="${this.i18nStore?.t('settings.identity.replyTo')}" description="${this.i18nStore?.t('settings.identity.replyToDesc')}">
           <alps-input label="${this.i18nStore?.t('settings.identity.replyTo')}" type="text" .value=${this.settingsState.replyTo || ''} @change=${(e: Event) => this.handleUpdate(e, 'replyTo')} placeholder="${this.i18nStore?.t('settings.placeholderReplyTo')}"></alps-input>
         </alps-setting-group>

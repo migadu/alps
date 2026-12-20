@@ -479,6 +479,7 @@ export const ptBR = {
     senderNotAllowed: 'Você não pode enviar deste endereço. Escolha outro endereço de remetente.'
   },
   messageComposer: {
+    imageWidth: 'Largura da imagem',
     fontSize: 'Tamanho da fonte',
     small: 'Pequeno',
     normal: 'Normal',

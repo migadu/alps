@@ -457,6 +457,7 @@ export const id = {
     senderNotAllowed: 'Anda tidak dapat mengirim dari alamat ini. Pilih alamat pengirim lain.'
   },
   messageComposer: {
+    imageWidth: 'Lebar gambar',
     fontSize: 'Ukuran Font',
     small: 'Kecil',
     normal: 'Normal',

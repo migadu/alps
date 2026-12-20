@@ -514,7 +514,7 @@ test('pasting a formatted signature scales its embedded logo and preserves its p
     const logo = editor.locator('img[alt="Logo"]');
     await expect(logo).toHaveJSProperty('naturalHeight', 80);
     await expect(editor.locator('strong')).toHaveText('Ada');
-    expect(await logo.evaluate(img => [img.previousElementSibling?.textContent, img.nextSibling?.textContent])).toEqual(['Ada', 'Engines']);
+    expect(await logo.evaluate(img => [img.parentElement?.previousElementSibling?.textContent, img.parentElement?.nextSibling?.textContent])).toEqual(['Ada', 'Engines']);
     await logo.click();
     await page.keyboard.press('Delete');
     await expect(editor.locator('img[src]')).toHaveCount(0);
@@ -548,6 +548,50 @@ test('closing Settings while a pasted logo is decoding keeps the image', async (
     await page.evaluate(() => window.dispatchEvent(new Event('finish-decode')));
     await expect(win(page)).toHaveCount(0);
     await expect.poll(async () => (await savedSignature(page)).signature_html).toContain('data:image/png');
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+test('dragging the corner resizes only the selected signature image', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await login(page);
+  try {
+    await openSettings(page, '#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    await editor.evaluate(el => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 80;
+      canvas.height = 160;
+      const src = canvas.toDataURL();
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/html', `<img alt="First" src="${src}"> <img width="320" alt="Second" src="${src}">`);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    const first = editor.locator('img[alt="First"]');
+    const second = editor.locator('img[alt="Second"]');
+    await expect(second).toHaveJSProperty('width', 80);
+    await second.click();
+    await expect(second.locator('..')).toHaveCSS('outline-width', '2px');
+    const slider = settings.getByRole('slider', { name: 'Image width' });
+    const box = await boxOf(slider);
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 40, y - 80, { steps: 8 });
+    await page.mouse.up();
+    const width = 40;
+    await expect(slider).toHaveAttribute('aria-valuenow', '40');
+    await expect(first).toHaveJSProperty('width', 80);
+    await expect(second).toHaveJSProperty('height', 2 * width);
+    await expect(settings).toContainText('Autosaved');
+    await page.reload();
+    await expect(first).toHaveJSProperty('width', 80);
+    await expect(second).toHaveJSProperty('width', width);
   } finally {
     await page.goto('about:blank');
     await resetSettings();

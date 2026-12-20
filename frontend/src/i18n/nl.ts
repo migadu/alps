@@ -474,6 +474,7 @@ export const nl: TranslationDictionary = {
         senderNotAllowed: 'Je kunt vanaf dit adres geen e-mail versturen. Kies een ander afzenderadres.',
     },
     messageComposer: {
+        imageWidth: 'Afbeeldingsbreedte',
         fontSize: 'Lettergrootte',
         small: 'Klein',
         normal: 'Normaal',

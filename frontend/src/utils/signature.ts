@@ -29,6 +29,12 @@ export function signatureImage(src: string): boolean {
   return src.slice(src.indexOf(',') + 1).length % 4 === 0 && /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(src);
 }
 
+/** Only a bounded pixel width survives. The image supplies the aspect ratio. */
+export function inlineImageWidth(element: Element, limit = 320): number | null {
+  const width = element.getAttribute('width') ?? '';
+  return /^[1-9]\d{0,3}$/.test(width) && Number(width) <= limit ? Number(width) : null;
+}
+
 /** Neither the account record nor this browser's cache is trusted markup.
  * Read it in an inert template. The editor shows the embedded raster data,
  * while the composer replaces each image with a reference to a MIME part. */
@@ -45,7 +51,9 @@ export function signatureMarkup(signature: Signature, imageSource: (src: string)
     if (tag === 'img') {
       const src = element.getAttribute('src') ?? '';
       if (!signatureImage(src)) return '';
-      return `<img src="${escapeHtml(imageSource(src))}" alt="${escapeHtml(element.getAttribute('alt') ?? '')}">`;
+      const width = inlineImageWidth(element);
+      const alt = escapeHtml(element.getAttribute('alt') ?? '');
+      return `<img src="${escapeHtml(imageSource(src))}" alt="${alt}"${width ? ` width="${width}"` : ''}>`;
     }
     if (tag === 'br') return '<br>';
     if (tag === 'script' || tag === 'style') return '';

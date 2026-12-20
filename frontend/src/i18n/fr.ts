@@ -391,6 +391,7 @@ export const fr = {
     senderNotAllowed: "Vous ne pouvez pas envoyer depuis cette adresse. Choisissez une autre adresse d'expéditeur."
   },
   messageComposer: {
+    imageWidth: 'Largeur de l’image',
     fontSize: 'Taille de la police',
     small: 'Petit',
     normal: 'Normal',
