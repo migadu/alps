@@ -344,9 +344,6 @@ export class AlpsSidebar extends LitElement {
       gap: 8px;
       background: var(--chrome-bg, var(--bg-secondary, #f9fafb));
     }
-    .collapse-btn[active] {
-      --btn-hover-bg: var(--bg-selected);
-    }
     .footer-actions {
       display: flex;
       flex: 1;
