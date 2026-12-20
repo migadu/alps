@@ -2,7 +2,7 @@ export const ptBR = {
   shortcuts: {
     title: "Atalhos de teclado",
     enabled: "Ativar atalhos de um único caractere",
-    enabledHint: "Desative esta opção para desativar q, z e ?. Você sempre pode abrir esta lista pelo menu da conta.",
+    enabledHint: "Desative esta opção para desabilitar os atalhos de e-mail, incluindo {deleteKey} e ?. Você sempre pode abrir esta lista pelo menu da conta.",
     mail: "E-mail",
     navigation: "Navegação",
     move: "Colocar o foco na mensagem seguinte ou anterior",
@@ -10,9 +10,10 @@ export const ptBR = {
     select: "Selecionar a mensagem com foco e descer",
     space: "Espaço",
     enter: "Enter",
+    deleteKey: "Delete",
     escape: "Esc",
     dismiss: "Fechar uma caixa de diálogo ou um menu",
-    context: "No e-mail, q e z atuam primeiro nas mensagens marcadas e depois na linha com foco ou na mensagem aberta. Uma conversa recolhida inclui todas as suas mensagens. Os atalhos ficam inativos enquanto você digita ou usa menus e caixas de diálogo.",
+    context: "No e-mail, q, u, i, z e {deleteKey} atuam primeiro nas mensagens marcadas e depois na linha com foco ou na mensagem aberta. Uma conversa recolhida inclui todas as suas mensagens. Os atalhos ficam inativos enquanto você digita ou usa menus e caixas de diálogo.",
   },
   tags: {
     important: 'Importante',

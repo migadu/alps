@@ -453,3 +453,31 @@ test("an open dropdown menu owns the keyboard", async ({ page }) => {
   // silently, with nothing on screen to explain why.
   await expectListAnswersKeys(page, row, "the menu never gave the keyboard back");
 });
+
+test("mail shortcuts focus search, compose, reply, reply all and forward", async ({ page }) => {
+  const subject = `Keyboard answers ${unique()}`;
+  await deliver({ subject, headers: "Cc: second@remote.test", body: "Original text." });
+  await login(page);
+  const list = page.locator("alps-message-list .list-content");
+  await list.focus();
+  await page.keyboard.press("/");
+  const search = page.locator("app-header alps-input input").first();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("");
+  for (const key of ["c", "w"]) {
+    await list.press(key);
+    await expect(composers(page).getByPlaceholder("Subject")).toHaveValue("");
+    await discardAll(page);
+  }
+
+  await openFromList(page, listRow(page, subject), "Original text.");
+  for (const key of ["r", "a", "f"]) {
+    await list.press(key);
+    const composer = composers(page);
+    await expect(composer.getByPlaceholder("Subject")).toHaveValue(`${key === "f" ? "Fwd" : "Re"}: ${subject}`);
+    await expect(composer.locator("alps-address-input")).not.toHaveCount(0);
+    const recipients = composer.locator("alps-address-input").filter({ hasText: "second@remote.test" });
+    await expect(recipients).toHaveCount(key === "a" ? 1 : 0);
+    await discardAll(page);
+  }
+});

@@ -4,7 +4,7 @@ export const de: TranslationDictionary = {
   shortcuts: {
     title: "Tastenkürzel",
     enabled: "Tastenkürzel mit einzelnen Zeichen aktivieren",
-    enabledHint: "Ausschalten, um q, z und ? zu deaktivieren. Diese Liste lässt sich jederzeit über das Kontomenü öffnen.",
+    enabledHint: "Ausschalten, um die Tastenkürzel für E-Mail einschließlich {deleteKey} und ? zu deaktivieren. Diese Liste lässt sich jederzeit über das Kontomenü öffnen.",
     mail: "E-Mail",
     navigation: "Navigation",
     move: "Die nächste oder vorherige Nachricht fokussieren",
@@ -12,9 +12,10 @@ export const de: TranslationDictionary = {
     select: "Die fokussierte Nachricht auswählen und nach unten wechseln",
     space: "Leertaste",
     enter: "Eingabetaste",
+    deleteKey: "Entf",
     escape: "Esc",
     dismiss: "Ein Dialogfeld oder Menü schließen",
-    context: "In E-Mail wirken q und z zuerst auf angekreuzte Nachrichten, dann auf die fokussierte Zeile oder die geöffnete Nachricht. Bei einer eingeklappten Unterhaltung sind alle ihre Nachrichten eingeschlossen. Beim Tippen sowie in Menüs und Dialogfeldern sind Tastenkürzel inaktiv.",
+    context: "In E-Mail wirken q, u, i, z und {deleteKey} zuerst auf angekreuzte Nachrichten, dann auf die fokussierte Zeile oder die geöffnete Nachricht. Bei einer eingeklappten Unterhaltung sind alle ihre Nachrichten eingeschlossen. Beim Tippen sowie in Menüs und Dialogfeldern sind Tastenkürzel inaktiv.",
   },
   settings: {
     saveFailed: 'Diese Einstellung konnte nicht gespeichert werden — sie überlebt das Abmelden möglicherweise nicht',

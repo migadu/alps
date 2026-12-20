@@ -52,6 +52,7 @@ export class KeyboardShortcutsDialog extends LitElement {
 
   render() {
     const t = (key: string) => this.i18nStore?.t(key);
+    const deleteKey = t('shortcuts.deleteKey');
     const rtl = this.i18nStore?.getDirection() === 'rtl';
     return html`
       <ui-modal heading=${t('shortcuts.title')} .dismissible=${true} width="560px" @cancel=${this.close}>
@@ -60,7 +61,7 @@ export class KeyboardShortcutsDialog extends LitElement {
           .checked=${this.settingsStore?.getState().keyboardShortcuts !== false}
           @change=${(e: Event) => { void this.settingsStore.updateSettings({ keyboardShortcuts: (e.target as HTMLInputElement).checked }); }}
         >${t('shortcuts.enabled')}</label>
-        <p id="enabled-hint" class="hint">${t(this.calendar ? 'calendar.shortcutHint' : 'shortcuts.enabledHint')}</p>
+        <p id="enabled-hint" class="hint">${this.calendar ? t('calendar.shortcutHint') : this.i18nStore?.t('shortcuts.enabledHint', { deleteKey })}</p>
         <dl><dt><kbd>?</kbd></dt><dd>${t('shortcuts.title')}</dd></dl>
         ${this.calendar ? html`
           <h4>${t('calendar.title')}</h4>
@@ -77,10 +78,18 @@ export class KeyboardShortcutsDialog extends LitElement {
           </dl>
         ` : html`
           <h4>${t('shortcuts.mail')}</h4>
-          <p>${t('shortcuts.context')}</p>
+          <p>${this.i18nStore?.t('shortcuts.context', { deleteKey })}</p>
           <dl>
             <dt><kbd>q</kbd></dt><dd>${t('messageReader.markRead')}</dd>
+            <dt><kbd>u</kbd></dt><dd>${t('messageReader.markUnread')}</dd>
+            <dt><kbd>i</kbd></dt><dd>${t('messageReader.star')}</dd>
             <dt><kbd>z</kbd></dt><dd>${t('messageReader.archive')}</dd>
+            <dt><kbd>${deleteKey}</kbd></dt><dd>${t('messageReader.delete')}</dd>
+            <dt><kbd>r</kbd></dt><dd>${t('messageReader.reply')}</dd>
+            <dt><kbd>a</kbd></dt><dd>${t('messageReader.replyAll')}</dd>
+            <dt><kbd>f</kbd></dt><dd>${t('messageReader.forward')}</dd>
+            <dt><kbd>c</kbd> <kbd>w</kbd></dt><dd>${t('folderList.compose')}</dd>
+            <dt><kbd>/</kbd></dt><dd>${t('search.placeholder')}</dd>
           </dl>
           <h4>${t('shortcuts.navigation')}</h4>
           <dl>

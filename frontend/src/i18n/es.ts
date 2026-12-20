@@ -2,7 +2,7 @@ export const es = {
   shortcuts: {
     title: "Atajos de teclado",
     enabled: "Activar atajos de un solo carácter",
-    enabledHint: "Desactiva esta opción para desactivar q, z y ?. Siempre puedes abrir esta lista desde el menú de la cuenta.",
+    enabledHint: "Desactiva esta opción para deshabilitar los atajos de correo, incluidos {deleteKey} y ?. Siempre puedes abrir esta lista desde el menú de la cuenta.",
     mail: "Correo",
     navigation: "Navegación",
     move: "Enfocar el mensaje siguiente o anterior",
@@ -10,9 +10,10 @@ export const es = {
     select: "Seleccionar el mensaje enfocado y bajar",
     space: "Espacio",
     enter: "Intro",
+    deleteKey: "Supr",
     escape: "Esc",
     dismiss: "Cerrar un diálogo o menú",
-    context: "En el correo, q y z actúan primero sobre los mensajes marcados, después sobre la fila enfocada o el mensaje abierto. Una conversación contraída incluye todos sus mensajes. Los atajos están inactivos al escribir o al usar menús y diálogos.",
+    context: "En el correo, q, u, i, z y {deleteKey} actúan primero sobre los mensajes marcados, después sobre la fila enfocada o el mensaje abierto. Una conversación contraída incluye todos sus mensajes. Los atajos están inactivos al escribir o al usar menús y diálogos.",
   },
   settings: {
     saveFailed: 'No se pudo guardar ese ajuste: puede que no se conserve al cerrar sesión',

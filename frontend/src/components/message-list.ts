@@ -1647,6 +1647,12 @@ export class MessageList extends LitElement {
     return null;
   }
 
+  /** The same row the pointer would star, including hidden thread members. */
+  get focusedStarRow() {
+    const face = this.visibleMessages[this.focusedIndex];
+    return face ? { face, messages: this.rowMessages(face) } : undefined;
+  }
+
   /** The keyboard cursor's operand, with the same thread scope as its checkbox. */
   get focusedRowKeys(): string[] {
     const message = this.visibleMessages[this.focusedIndex];
