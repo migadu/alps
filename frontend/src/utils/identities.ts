@@ -25,11 +25,11 @@ export const MAX_IDENTITY_ADDRESS = 254;
 const LOCAL_PART = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/;
 
 /** Two spellings of one address: its domain in A-label form, and either case. */
-const keyOf = (address: string): string => (canonicalAddress(address.trim()) ?? address.trim()).toLowerCase();
+export const addressKey = (address: string): string => (canonicalAddress(address.trim()) ?? address.trim()).toLowerCase();
 
 /** Whether `a` and `b` are the same address. */
 export function sameAddress(a: string, b: string): boolean {
-  return !!a && !!b && keyOf(a) === keyOf(b);
+  return !!a && !!b && addressKey(a) === addressKey(b);
 }
 
 /**

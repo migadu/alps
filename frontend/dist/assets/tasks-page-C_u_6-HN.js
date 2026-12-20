@@ -1,4 +1,4 @@
-import{n as e}from"./task-panel-DTjHRPut.js";import{Bt as t,C as n,Ct as r,Ft as i,Gt as a,It as o,Kt as s,Lt as c,S as l,Ut as u,Vt as d,Wt as f,_t as p,b as m,bt as h,c as g,d as _,f as v,ht as y,kt as b,l as ee,nn as x,r as S,tn as C,u as w,x as T,zt as E}from"./index-NAnS1_pz.js";import{C as D,d as O,l as k,m as A,s as j,u as M,v as N,x as P,y as F}from"./lit-L0IAGrW1.js";import{a as I,n as L,t as R,x as z}from"./alps-button-Dal9LL48.js";import{b as B,p as V,w as H}from"./settings-store-CFpf74Sz.js";import{o as U,s as W}from"./fetch-utils-CWENtoX1.js";var G={overdue:`tasks.groups.overdue`,today:`tasks.groups.today`,week:`tasks.groups.week`,undated:`tasks.groups.undated`,later:`tasks.groups.later`,completed:`tasks.groups.completed`},K={high:`tasks.priorities.high`,medium:`tasks.priorities.medium`,low:`tasks.priorities.low`},q={high:`!!!`,medium:`!!`,low:`!`},J=class extends N{constructor(...e){super(...e),this.clock=new x(this),this.tasks=[],this.pendingPaths=new Set,this.settling=new Set,this.openPath=``,this.searching=!1,this.loading=!1,this.focusedIndex=-1}static{this.styles=D`
+import{n as e}from"./task-panel-BNc41eso.js";import{Bt as t,C as n,Ct as r,Ft as i,Gt as a,It as o,Kt as s,Lt as c,S as l,Ut as u,Vt as d,Wt as f,_t as p,b as m,bt as h,c as g,d as _,f as v,ht as y,kt as b,l as ee,nn as x,r as S,tn as C,u as w,x as T,zt as E}from"./index-B9xfszFd.js";import{C as D,d as O,l as k,m as A,s as j,u as M,v as N,x as P,y as F}from"./lit-L0IAGrW1.js";import{a as I,n as L,t as R,x as z}from"./alps-button-Dal9LL48.js";import{T as B,p as V,x as H}from"./settings-store-CgPtW5pH.js";import{o as U,s as W}from"./fetch-utils-CWENtoX1.js";var G={overdue:`tasks.groups.overdue`,today:`tasks.groups.today`,week:`tasks.groups.week`,undated:`tasks.groups.undated`,later:`tasks.groups.later`,completed:`tasks.groups.completed`},K={high:`tasks.priorities.high`,medium:`tasks.priorities.medium`,low:`tasks.priorities.low`},q={high:`!!!`,medium:`!!`,low:`!`},J=class extends N{constructor(...e){super(...e),this.clock=new x(this),this.tasks=[],this.pendingPaths=new Set,this.settling=new Set,this.openPath=``,this.searching=!1,this.loading=!1,this.focusedIndex=-1}static{this.styles=D`
         :host {
             display: flex;
             flex-direction: column;
@@ -137,7 +137,7 @@ import{n as e}from"./task-panel-DTjHRPut.js";import{Bt as t,C as n,Ct as r,Ft as
                         ${a?P`<span class="chip">${r(`tasks.statuses.cancelled`)}</span>`:``}
                         ${e.due?P`<span class="due ${n===`overdue`?`overdue`:``}">${E(e,s,r(`tasks.today`),this.i18nStore?.getIntlLanguage?.(),this.clock.hour12?`12`:`24`)}</span>`:``}
                         ${e.rrule?P`<span class="repeats" role="img" aria-label=${r(`tasks.repeats`)} title=${r(`tasks.repeats`)}>${z(`arrowsClockwise`)}</span>`:``}
-                        ${e.role===`attendee`&&e.organizer?P`<span class="assigned">${r(`tasks.assignedBy`)} ${B(e.organizer.name,e.organizer.email)}</span>`:e.role===`organizer`&&e.attendees?.length?P`<span class="assigned">${r(`tasks.assignedTo`)} ${e.attendees.map((e,t)=>P`${t?`, `:``}${B(e.name,e.email)}`)}</span>`:``}
+                        ${e.role===`attendee`&&e.organizer?P`<span class="assigned">${r(`tasks.assignedBy`)} ${H(e.organizer.name,e.organizer.email)}</span>`:e.role===`organizer`&&e.attendees?.length?P`<span class="assigned">${r(`tasks.assignedTo`)} ${e.attendees.map((e,t)=>P`${t?`, `:``}${H(e.name,e.email)}`)}</span>`:``}
                         ${o?P`<span class="priority ${o}" role="img" aria-label=${r(K[o])} title=${r(K[o])}>${q[o]}</span>`:``}
                     </div>
                 </div>
@@ -496,7 +496,7 @@ import{n as e}from"./task-panel-DTjHRPut.js";import{Bt as t,C as n,Ct as r,Ft as
                     isDanger
                     @confirm=${()=>void this.confirmDeleteList()}
                     @cancel=${()=>{this.listToDelete=null}}
-                >${H(this.i18nStore,h(this.listToDelete)?`tasks.deleteMixedListConfirm`:`tasks.deleteListConfirm`,{name:P`<bdi>${this.listToDelete.name}</bdi>`})}</ui-confirm>
+                >${B(this.i18nStore,h(this.listToDelete)?`tasks.deleteMixedListConfirm`:`tasks.deleteListConfirm`,{name:P`<bdi>${this.listToDelete.name}</bdi>`})}</ui-confirm>
             `:``}
 
             ${this.taskToDelete&&b(this.taskToDelete,this.scheduling)?P`
