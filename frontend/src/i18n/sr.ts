@@ -2,7 +2,7 @@ export const sr = {
   shortcuts: {
     title: "Prečice na tastaturi",
     enabled: "Omogući prečice sa jednim znakom",
-    enabledHint: "Isključite da biste onemogućili q, z i ?. Ovu listu uvek možete otvoriti iz menija naloga.",
+    enabledHint: "Isključite da biste onemogućili prečice za poštu, uključujući {deleteKey} i ?. Ovu listu uvek možete otvoriti iz menija naloga.",
     mail: "Pošta",
     navigation: "Navigacija",
     move: "Fokusiraj sledeću ili prethodnu poruku",
@@ -10,9 +10,10 @@ export const sr = {
     select: "Izaberi fokusiranu poruku i pomeri se naniže",
     space: "Razmak",
     enter: "Enter",
+    deleteKey: "Delete",
     escape: "Esc",
     dismiss: "Zatvori dijalog ili meni",
-    context: "U pošti, q i z prvo deluju na štiklirane poruke, a zatim na fokusirani red ili otvorenu poruku. Skupljeni razgovor obuhvata sve svoje poruke. Prečice su neaktivne tokom kucanja ili korišćenja menija i dijaloga.",
+    context: "U pošti, q, u, i, z i {deleteKey} prvo deluju na štiklirane poruke, a zatim na fokusirani red ili otvorenu poruku. Skupljeni razgovor obuhvata sve svoje poruke. Prečice su neaktivne tokom kucanja ili korišćenja menija i dijaloga.",
   },
   settings: {
     saveFailed: 'Nije moguće sačuvati to podešavanje; možda neće preživeti odjavu',

@@ -172,10 +172,37 @@ describe('mail action shortcuts', () => {
     }
     expect(press(document.body, 'Backspace').defaultPrevented).toBe(false);
     page.settingsStore.getState().keyboardShortcuts = false;
-    for (const key of ['c', 'w', 'r', 'a', 'f', '/', 'u', 'i']) {
+    for (const key of ['Delete', 'c', 'w', 'r', 'a', 'f', '/', 'u', 'i']) {
       expect(press(document.body, key).defaultPrevented).toBe(false);
     }
     expect(moves).not.toHaveBeenCalled();
+  });
+
+  it('keeps a reply on the open message and ignores a different cursor, checked rows and drafts', async () => {
+    const { page, list } = await shownInbox();
+    page.selectedMessage = page.messages[0];
+    await page.updateComplete;
+    const reader = shadow<El>(page, 'alps-message-reader');
+    await reader.updateComplete;
+    const answer = vi.spyOn(reader, '_handleAction').mockResolvedValue(undefined);
+    press(listContent(list), 'ArrowDown');
+    press(listContent(list), 'r');
+    expect(answer).not.toHaveBeenCalled();
+    press(reader, 'a');
+    expect(answer).toHaveBeenCalledExactlyOnceWith('replyAll');
+    page.selectedKeys = new Set(inInbox(8));
+    press(reader, 'f');
+    page.selectedKeys = new Set();
+    reader.message = { ...reader.message, Flags: ['\\Draft'] };
+    press(reader, 'r');
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts the Shift needed to type a slash on some layouts', async () => {
+    const { page } = await shownInbox();
+    const search = vi.spyOn(shadow<El>(page, 'app-header'), 'focusSearch');
+    expect(press(document.body, '/', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(search).toHaveBeenCalledOnce();
   });
 
   it('marks a cursor row read explicitly, even when pressed again', async () => {

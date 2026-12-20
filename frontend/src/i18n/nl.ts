@@ -4,7 +4,7 @@ export const nl: TranslationDictionary = {
     shortcuts: {
         title: 'Sneltoetsen',
         enabled: 'Sneltoetsen voor tekens inschakelen',
-        enabledHint: 'Schakel deze optie uit om q, z en ? uit te schakelen. Je kunt deze lijst altijd openen via het accountmenu.',
+        enabledHint: 'Schakel deze optie uit om de sneltoetsen voor e-mail uit te schakelen, inclusief {deleteKey} en ?. Je kunt deze lijst altijd openen via het accountmenu.',
         mail: 'E-mail',
         navigation: 'Navigatie',
         move: 'Ga naar het volgende of vorige bericht',
@@ -12,9 +12,10 @@ export const nl: TranslationDictionary = {
         select: 'Selecteer het gemarkeerde bericht en ga naar beneden',
         space: 'Spatie',
         enter: 'Enter',
+        deleteKey: "Delete",
         escape: 'Esc',
         dismiss: 'Een dialoogvenster of menu sluiten',
-        context: 'In Mail worden de toetsen q en z eerst toegepast op gemarkeerde berichten en daarna op de geselecteerde rij of het geopende bericht. Een ingeklapte conversatie omvat alle berichten daarin. Sneltoetsen werken niet tijdens het typen of bij het gebruik van menu’s en dialoogvensters.',
+        context: 'In Mail worden de toetsen q, u, i, z en {deleteKey} eerst toegepast op gemarkeerde berichten en daarna op de geselecteerde rij of het geopende bericht. Een ingeklapte conversatie omvat alle berichten daarin. Sneltoetsen werken niet tijdens het typen of bij het gebruik van menu’s en dialoogvensters.',
     },
     tags: {
         important: 'Belangrijk',

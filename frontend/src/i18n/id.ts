@@ -2,7 +2,7 @@ export const id = {
   shortcuts: {
     title: "Pintasan keyboard",
     enabled: "Aktifkan pintasan satu karakter",
-    enabledHint: "Nonaktifkan untuk menonaktifkan q, z, dan ?. Anda selalu dapat membuka daftar ini dari menu akun.",
+    enabledHint: "Nonaktifkan untuk mematikan pintasan email, termasuk {deleteKey} dan ?. Anda selalu dapat membuka daftar ini dari menu akun.",
     mail: "Email",
     navigation: "Navigasi",
     move: "Fokuskan pesan berikutnya atau sebelumnya",
@@ -10,9 +10,10 @@ export const id = {
     select: "Pilih pesan yang difokuskan dan pindah ke bawah",
     space: "Spasi",
     enter: "Enter",
+    deleteKey: "Delete",
     escape: "Esc",
     dismiss: "Tutup dialog atau menu",
-    context: "Di Email, q dan z berlaku pada pesan yang dicentang terlebih dahulu, lalu baris yang difokuskan atau pesan yang terbuka. Percakapan yang diciutkan mencakup semua pesannya. Pintasan tidak aktif saat mengetik atau menggunakan menu dan dialog.",
+    context: "Di Email, q, u, i, z dan {deleteKey} berlaku pada pesan yang dicentang terlebih dahulu, lalu baris yang difokuskan atau pesan yang terbuka. Percakapan yang diciutkan mencakup semua pesannya. Pintasan tidak aktif saat mengetik atau menggunakan menu dan dialog.",
   },
   tags: {
     important: 'Penting',
