@@ -444,6 +444,9 @@ export const de: TranslationDictionary = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'Von',
+    customAddress: 'Andere Adresse…',
+    customAddressHint: 'Diese Adresse nur für diese Nachricht verwenden. Ihr Mailserver muss den Versand von dieser Adresse erlauben.',
+    chooseFrom: 'Absenderadresse wählen',
     subject: 'Betreff',
     toggleFormatting: 'Formatierungsoptionen umschalten',
     attachFiles: 'Dateien anhängen',
@@ -592,6 +595,7 @@ export const de: TranslationDictionary = {
     unsavedDraftsMessage: 'Ein Entwurf konnte nicht auf dem Server gespeichert werden. Wenn Sie sich jetzt abmelden, bleibt er auf diesem Gerät und wird bei der nächsten Anmeldung bei diesem Konto wieder geöffnet.',
     signOutAnyway: 'Trotzdem abmelden',
     profileOptions: 'Profiloptionen',
+    switchAccount: 'Konto wechseln',
     profileOptionsNotice: 'Profiloptionen ({notice})'
   },
   storage: {

@@ -515,6 +515,9 @@ export const da: TranslationDictionary = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'Fra',
+    customAddress: 'Brugerdefineret adresse…',
+    customAddressHint: 'Brug kun denne adresse til denne besked. Din mailserver skal tillade, at du sender fra den.',
+    chooseFrom: 'Vælg Fra-adresse',
     subject: 'Emne',
     toggleFormatting: 'Vis/skjul formateringsmuligheder',
     attachFiles: 'Vedhæft filer',
@@ -663,6 +666,7 @@ export const da: TranslationDictionary = {
     unsavedDraftsMessage: 'En kladde kunne ikke gemmes på serveren. Hvis du logger ud nu, bliver den på denne enhed og åbnes igen, næste gang du logger ind på denne konto.',
     signOutAnyway: 'Log ud alligevel',
     profileOptions: 'Profilindstillinger',
+    switchAccount: 'Skift konto',
     profileOptionsNotice: 'Profilindstillinger ({notice})'
   },
   storage: {

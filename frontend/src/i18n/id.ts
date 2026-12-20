@@ -501,6 +501,9 @@ export const id = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'Dari',
+    customAddress: 'Alamat khusus…',
+    customAddressHint: 'Gunakan alamat ini hanya untuk pesan ini. Server email Anda harus mengizinkan Anda mengirim dari alamat ini.',
+    chooseFrom: 'Pilih alamat pengirim',
     subject: 'Subjek',
     toggleFormatting: 'Tampilkan/Sembunyikan Opsi Pemformatan',
     attachFiles: 'Lampirkan File',
@@ -646,6 +649,7 @@ export const id = {
     unsavedDraftsMessage: 'Draf tidak dapat disimpan ke server. Jika Anda keluar sekarang, draf tetap di perangkat ini dan dibuka kembali saat Anda masuk lagi ke akun ini.',
     signOutAnyway: 'Tetap keluar',
     profileOptions: 'Opsi profil',
+    switchAccount: 'Ganti akun',
     profileOptionsNotice: 'Opsi profil ({notice})'
   },
   storage: {

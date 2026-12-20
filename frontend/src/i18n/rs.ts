@@ -453,6 +453,9 @@ export const rs = {
     cc: 'Цц',
     bcc: 'Бцц',
     from: 'Од',
+    customAddress: 'Друга адреса…',
+    customAddressHint: 'Користите ову адресу само за ову поруку. Сервер поште мора да вам дозволи слање са ове адресе.',
+    chooseFrom: 'Изаберите адресу пошиљаоца',
     subject: 'Наслов',
     toggleFormatting: 'Укључи/искључи опције форматирања',
     attachFiles: 'Приложи датотеке',
@@ -602,6 +605,7 @@ export const rs = {
     unsavedDraftsMessage: 'Нацрт није могао да се сачува на серверу. Ако се сада одјавите, остаје на овом уређају и отвориће се поново када се следећи пут пријавите на овај налог.',
     signOutAnyway: 'Ипак се одјави',
     profileOptions: 'Опције профила',
+    switchAccount: 'Промени налог',
     profileOptionsNotice: 'Опције профила ({notice})'
   },
   storage: {

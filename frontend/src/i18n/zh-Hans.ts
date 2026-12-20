@@ -503,6 +503,9 @@ export const zhHans: TranslationDictionary = {
     cc: '抄送',
     bcc: '暗送',
     from: '发件人',
+    customAddress: '自定义地址…',
+    customAddressHint: '此地址仅用于这封邮件。邮件服务器必须允许你使用此地址发信。',
+    chooseFrom: '选择发件人地址',
     subject: '主题',
     toggleFormatting: '切换格式选项',
     attachFiles: '添加附件',
@@ -650,6 +653,7 @@ export const zhHans: TranslationDictionary = {
     unsavedDraftsMessage: '有一份草稿未能保存至服务器。如果您现在退出登录，该草稿将保留在此设备上；下次您登录此账户时，它会自动重新打开。',
     signOutAnyway: '仍然退出',
     profileOptions: '个人资料选项',
+    switchAccount: '切换账号',
     profileOptionsNotice: '个人资料选项（{notice}）'
   },
   storage: {

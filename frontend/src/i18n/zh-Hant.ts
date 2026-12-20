@@ -501,6 +501,9 @@ export const zhHant = {
     cc: '副本',
     bcc: '密件副本',
     from: '寄件者',
+    customAddress: '自訂地址…',
+    customAddressHint: '此地址僅用於這封郵件。郵件伺服器必須允許你使用此地址寄信。',
+    chooseFrom: '選擇寄件人地址',
     subject: '主旨',
     toggleFormatting: '顯示或隱藏格式選項',
     attachFiles: '新增附件',
@@ -646,6 +649,7 @@ export const zhHant = {
     unsavedDraftsMessage: '草稿無法儲存到伺服器。若現在登出，草稿將保留在此裝置上，並在您下次登入此帳號時重新開啟。',
     signOutAnyway: '仍然登出',
     profileOptions: '個人資料選項',
+    switchAccount: '切換帳號',
     profileOptionsNotice: '個人資料選項（{notice}）'
   },
   storage: {

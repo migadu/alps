@@ -442,6 +442,9 @@ export const it = {
     cc: 'Cc',
     bcc: 'Ccn',
     from: 'Da',
+    customAddress: 'Indirizzo personalizzato…',
+    customAddressHint: 'Usa questo indirizzo solo per questo messaggio. Il server di posta deve consentirti di inviare messaggi da questo indirizzo.',
+    chooseFrom: 'Scegli indirizzo mittente',
     subject: 'Oggetto',
     toggleFormatting: 'Attiva/disattiva opzioni di formattazione',
     attachFiles: 'Allega file',
@@ -590,6 +593,7 @@ export const it = {
     unsavedDraftsMessage: 'Non è stato possibile salvare una bozza sul server. Se esci ora, resta su questo dispositivo e si riapre al prossimo accesso a questo account.',
     signOutAnyway: 'Esci comunque',
     profileOptions: 'Opzioni profilo',
+    switchAccount: 'Cambia account',
     profileOptionsNotice: 'Opzioni profilo ({notice})'
   },
   storage: {

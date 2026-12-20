@@ -453,6 +453,9 @@ export const sr = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'Od',
+    customAddress: 'Druga adresa…',
+    customAddressHint: 'Koristite ovu adresu samo za ovu poruku. Server pošte mora da vam dozvoli slanje sa ove adrese.',
+    chooseFrom: 'Izaberite adresu pošiljaoca',
     subject: 'Naslov',
     toggleFormatting: 'Uključi/isključi opcije formatiranja',
     attachFiles: 'Priloži datoteke',
@@ -602,6 +605,7 @@ export const sr = {
     unsavedDraftsMessage: 'Nacrt nije mogao da se sačuva na serveru. Ako se sada odjavite, ostaje na ovom uređaju i otvoriće se ponovo kada se sledeći put prijavite na ovaj nalog.',
     signOutAnyway: 'Ipak se odjavi',
     profileOptions: 'Opcije profila',
+    switchAccount: 'Promeni nalog',
     profileOptionsNotice: 'Opcije profila ({notice})'
   },
   storage: {

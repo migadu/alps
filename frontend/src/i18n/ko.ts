@@ -501,6 +501,9 @@ export const ko = {
     cc: '참조',
     bcc: '숨은참조',
     from: '보낸사람',
+    customAddress: '사용자 지정 주소…',
+    customAddressHint: '이 메시지에만 사용할 주소입니다. 메일 서버에서 이 주소로 보내는 것을 허용해야 합니다.',
+    chooseFrom: '보내는 사람 주소 선택',
     subject: '제목',
     toggleFormatting: '서식 옵션 표시 전환',
     attachFiles: '파일 첨부',
@@ -646,6 +649,7 @@ export const ko = {
     unsavedDraftsMessage: '초안을 서버에 저장하지 못했습니다. 지금 로그아웃하면 이 기기에 보관되며 다음에 이 계정으로 로그인할 때 다시 열립니다.',
     signOutAnyway: '그래도 로그아웃',
     profileOptions: '프로필 옵션',
+    switchAccount: '계정 전환',
     profileOptionsNotice: '프로필 옵션({notice})'
   },
   storage: {

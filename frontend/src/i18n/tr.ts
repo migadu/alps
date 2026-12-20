@@ -513,6 +513,9 @@ export const tr = {
     cc: 'Bilgi',
     bcc: 'Gizli',
     from: 'Kimden',
+    customAddress: 'Özel adres…',
+    customAddressHint: 'Bu adresi yalnızca bu ileti için kullanın. Posta sunucunuz bu adresten gönderim yapmanıza izin vermelidir.',
+    chooseFrom: 'Gönderen adresi seç',
     subject: 'Konu',
     toggleFormatting: 'Biçimlendirme Seçeneklerini Aç/Kapat',
     attachFiles: 'Dosya Ekle',
@@ -659,6 +662,7 @@ export const tr = {
     unsavedDraftsMessage: 'Bir taslak sunucuya kaydedilemedi. Şimdi çıkarsanız bu cihazda kalır ve bu hesapta yeniden oturum açtığınızda açılır.',
     signOutAnyway: 'Yine de çık',
     profileOptions: 'Profil seçenekleri',
+    switchAccount: 'Hesap değiştir',
     profileOptionsNotice: 'Profil seçenekleri ({notice})'
   },
   storage: {

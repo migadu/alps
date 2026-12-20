@@ -3011,10 +3011,8 @@ func handleComposeNew(ctx *alps.Context) error {
 		doMail = ctx.Session.DoBackgroundMail
 	}
 
-	// The composer names the address it sends from, and the server writes the
-	// From itself: the account's, or one of the identities in the settings,
-	// with the name kept there. Any other address is refused.
-	fromAddr, fromIdentity, err := senderFor(ctx, ctx.FormValue("from"))
+	// The composer names a bare address. The server writes the From header.
+	fromAddr, alternateSender, err := senderFor(ctx, ctx.FormValue("from"))
 	if errors.Is(err, errSenderNotAllowed) {
 		return refuseSender(ctx, err)
 	} else if err != nil {
@@ -3479,10 +3477,10 @@ func handleComposeNew(ctx *alps.Context) error {
 			return ctx.JSON(http.StatusForbidden, map[string]string{"error": "Forbidden"})
 		}
 		// The mail server, not alps, decides which addresses a login may send
-		// as, and one that refuses an identity says so in a way the composer
+		// as, and one that refuses a sender says so in a way the composer
 		// can put to the user: choose another From. A refusal of the account's
 		// own address is some other trouble, and is said as it was.
-		if fromIdentity && senderRefused(err) {
+		if alternateSender && senderRefused(err) {
 			return refuseSender(ctx, fmt.Errorf("the mail server refused the sender: %v", err))
 		}
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to send message: " + err.Error()})
@@ -3594,19 +3592,17 @@ func handleComposeNew(ctx *alps.Context) error {
 	return ctx.JSON(http.StatusOK, map[string]interface{}{"ok": true})
 }
 
-// errSenderNotAllowed is a message from an address that is neither the
-// account's nor one of its identities.
+// errSenderNotAllowed marks a sender the composer must ask the user to change.
 var errSenderNotAllowed = errors.New("not an address this account sends from")
 
-// senderFor is the From of a message sent from address, and whether that is
-// one of the identities rather than the account's own address. No address is
-// the account's.
+// senderFor returns the From header and whether the user chose a sender
+// other than the account. An empty address selects the account.
 //
 // An identity's name is the one kept with it, or the account's display name
 // when it has none. An address that is not an identity in the session's copy
 // of the settings is looked for in the record as the server holds it now: it
 // may have been added in another browser since this session read it.
-func senderFor(ctx *alps.Context, address string) (from string, identity bool, err error) {
+func senderFor(ctx *alps.Context, address string) (from string, alternate bool, err error) {
 	own := ctx.Session.Address()
 	if address == "" || strings.EqualFold(address, own) {
 		// The user's address, not the login: a login can be a bare user
@@ -3628,7 +3624,12 @@ func senderFor(ctx *alps.Context, address string) (from string, identity bool, e
 		found, ok = findIdentity(settings.Identities, address)
 	}
 	if !ok {
-		return "", false, fmt.Errorf("%q: %w", address, errSenderNotAllowed)
+		// A one-off sender uses the account's display name and never enters
+		// the settings. As for saved identities, SMTP authorizes the sender.
+		if !ctx.Server.Options.SMTP.AllowCustomFrom || !validSenderAddress(address) {
+			return "", false, fmt.Errorf("%q: %w", address, errSenderNotAllowed)
+		}
+		return mailboxFrom(settings.From, address), true, nil
 	}
 	name := found.Name
 	if strings.TrimSpace(name) == "" {
@@ -4668,6 +4669,16 @@ const (
 	maxIdentityAddressRunes = 254
 )
 
+// Both a saved identity and a one-off sender must be one bare address.
+// Only the server supplies the display name.
+func validSenderAddress(address string) bool {
+	if utf8.RuneCountInString(address) > maxIdentityAddressRunes {
+		return false
+	}
+	addr, err := mail.ParseAddress(address)
+	return err == nil && addr.Name == "" && addr.Address == address
+}
+
 // checkIdentities holds the identities to their caps, and to one bare address
 // each, none of them twice. `own` is the account's address, which is never an
 // identity of its own; empty where it is not known, as when a record is read.
@@ -4680,10 +4691,7 @@ func checkIdentities(identities []Identity, own string) error {
 		if utf8.RuneCountInString(id.Name) > maxIdentityNameRunes {
 			return fmt.Errorf("identities: a name must be %d characters or fewer", maxIdentityNameRunes)
 		}
-		// The address alone, as the composer names it: not a name and an
-		// address, nor one in angle brackets, which would read as another.
-		addr, err := mail.ParseAddress(id.Address)
-		if err != nil || addr.Name != "" || addr.Address != id.Address || utf8.RuneCountInString(id.Address) > maxIdentityAddressRunes {
+		if !validSenderAddress(id.Address) {
 			return fmt.Errorf("identities: %q is not an email address", id.Address)
 		}
 		key := strings.ToLower(id.Address)
@@ -5291,6 +5299,7 @@ func handleSettings(ctx *alps.Context) error {
 		"Mailboxes":            mailboxes,
 		"AutoLogout":           settings.AutoLogout,
 		"MaxAttachmentMiB":     maxAttachmentMiB,
+		"AllowCustomFrom":      ctx.Server.Options.SMTP.AllowCustomFrom,
 		"HasThreadCapability":  hasThreadCapability,
 		"HasESearchCapability": hasESearchCapability,
 		// Whether the pages are to open the event stream (see handleEvents).

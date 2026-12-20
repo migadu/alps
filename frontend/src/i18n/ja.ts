@@ -501,6 +501,9 @@ export const ja = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: '差出人',
+    customAddress: '別のアドレス…',
+    customAddressHint: 'このメッセージにのみ使用するアドレスです。このアドレスからの送信がメールサーバーで許可されている必要があります。',
+    chooseFrom: '差出人アドレスを選択',
     subject: '件名',
     toggleFormatting: '書式オプションの表示切り替え',
     attachFiles: 'ファイルを添付',
@@ -646,6 +649,7 @@ export const ja = {
     unsavedDraftsMessage: '下書きをサーバーに保存できませんでした。今ログアウトすると、この端末に残り、次にこのアカウントでログインしたときに開きます。',
     signOutAnyway: 'このままログアウト',
     profileOptions: 'プロフィールのオプション',
+    switchAccount: 'アカウントを切り替える',
     profileOptionsNotice: 'プロフィールのオプション（{notice}）'
   },
   storage: {

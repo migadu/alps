@@ -513,6 +513,9 @@ export const pt = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'De',
+    customAddress: 'Endereço personalizado…',
+    customAddressHint: 'Utilize este endereço apenas para esta mensagem. O servidor de correio tem de permitir o envio a partir deste endereço.',
+    chooseFrom: 'Escolher endereço de remetente',
     subject: 'Assunto',
     toggleFormatting: 'Alternar opções de formatação',
     attachFiles: 'Anexar ficheiros',
@@ -661,6 +664,7 @@ export const pt = {
     unsavedDraftsMessage: 'Não foi possível guardar um rascunho no servidor. Se terminar sessão agora, o rascunho fica neste dispositivo e volta a abrir na próxima vez que iniciar sessão nesta conta.',
     signOutAnyway: 'Terminar sessão mesmo assim',
     profileOptions: 'Opções de perfil',
+    switchAccount: 'Mudar de conta',
     profileOptionsNotice: 'Opções de perfil ({notice})'
   },
   storage: {

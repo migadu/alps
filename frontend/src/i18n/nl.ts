@@ -518,6 +518,9 @@ export const nl: TranslationDictionary = {
         cc: 'Cc',
         bcc: 'Bcc',
         from: 'Van',
+        customAddress: 'Aangepast adres…',
+        customAddressHint: 'Gebruik dit adres alleen voor dit bericht. Je mailserver moet je toestaan om vanaf dit adres te verzenden.',
+        chooseFrom: 'Kies afzenderadres',
         subject: 'Onderwerp',
         toggleFormatting: 'Opmaakopties in- of uitschakelen',
         attachFiles: 'Bestanden bijvoegen',
@@ -664,6 +667,7 @@ export const nl: TranslationDictionary = {
         unsavedDraftsMessage: 'Een concept kon niet op de server worden opgeslagen. Als je je nu afmeldt, blijft het op dit apparaat staan en wordt het opnieuw geopend zodra je je de volgende keer bij dit account aanmeldt.',
         signOutAnyway: 'Toch uitloggen',
         profileOptions: 'Profielinstellingen',
+        switchAccount: 'Van account wisselen',
         profileOptionsNotice: 'Profielinstellingen ({notice})',
     },
     storage: {

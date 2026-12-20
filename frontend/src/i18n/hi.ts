@@ -513,6 +513,9 @@ export const hi = {
     cc: 'प्रतिलिपि',
     bcc: 'गुप्त प्रतिलिपि',
     from: 'प्रेषक',
+    customAddress: 'कस्टम पता…',
+    customAddressHint: 'इस पते का उपयोग केवल इस संदेश के लिए करें। आपके मेल सर्वर को इस पते से संदेश भेजने की अनुमति देनी होगी।',
+    chooseFrom: 'प्रेषक पता चुनें',
     subject: 'विषय',
     toggleFormatting: 'स्वरूप विकल्प दिखाएँ या छिपाएँ',
     attachFiles: 'फ़ाइलें अटैच करें',
@@ -659,6 +662,7 @@ export const hi = {
     unsavedDraftsMessage: 'ड्राफ़्ट सर्वर में नहीं सहेजा जा सका। अभी साइन आउट करने पर यह इसी डिवाइस पर रहेगा और अगली बार इस खाते में साइन इन करने पर खुलेगा।',
     signOutAnyway: 'फिर भी साइन आउट करें',
     profileOptions: 'प्रोफ़ाइल विकल्प',
+    switchAccount: 'खाता बदलें',
     profileOptionsNotice: 'प्रोफ़ाइल विकल्प ({notice})'
   },
   storage: {

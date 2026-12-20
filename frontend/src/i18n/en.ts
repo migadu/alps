@@ -513,6 +513,9 @@ export const en = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'From',
+    customAddress: 'Custom address…',
+    customAddressHint: 'Use this address for this message only. Your mail server must allow you to send from it.',
+    chooseFrom: 'Choose From address',
     subject: 'Subject',
     toggleFormatting: 'Toggle Formatting Options',
     attachFiles: 'Attach Files',
@@ -662,6 +665,7 @@ export const en = {
     unsavedDraftsMessage: 'A draft could not be saved to the server. If you sign out now, it stays on this device and reopens the next time you sign in to this account.',
     signOutAnyway: 'Sign out anyway',
     profileOptions: 'Profile options',
+    switchAccount: 'Switch account',
     profileOptionsNotice: 'Profile options ({notice})'
   },
   storage: {

@@ -442,6 +442,9 @@ export const es = {
     cc: 'Cc',
     bcc: 'Bcc',
     from: 'De',
+    customAddress: 'Dirección personalizada…',
+    customAddressHint: 'Usa esta dirección solo para este mensaje. Tu servidor de correo debe permitirte enviar desde ella.',
+    chooseFrom: 'Elegir dirección de remitente',
     subject: 'Asunto',
     toggleFormatting: 'Alternar opciones de formato',
     attachFiles: 'Adjuntar archivos',
@@ -590,6 +593,7 @@ export const es = {
     unsavedDraftsMessage: 'No se pudo guardar un borrador en el servidor. Si cierras sesión ahora, se queda en este dispositivo y se vuelve a abrir la próxima vez que inicies sesión en esta cuenta.',
     signOutAnyway: 'Cerrar sesión de todos modos',
     profileOptions: 'Opciones de perfil',
+    switchAccount: 'Cambiar de cuenta',
     profileOptionsNotice: 'Opciones de perfil ({notice})'
   },
   storage: {

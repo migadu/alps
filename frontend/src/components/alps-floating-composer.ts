@@ -1,8 +1,8 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import {
-  appendSenderFields, bareAddress, composeContext, discardedInlineAfterSave, draftContentKey, inlinePartPaths, keptAfterSave, postedAttachments, quoteSourceAfterSave,
+  appendSenderFields, bareAddress, composeContext, discardedInlineAfterSave, draftContentKey, incompleteSender, inlinePartPaths, keptAfterSave, postedAttachments, quoteSourceAfterSave,
   recipientField, reconcileSavedAttachments, uploadGone,
 } from '../store/compose-store';
 import type { ComposerInstance, ComposeStore } from '../store/compose-store';
@@ -32,6 +32,7 @@ import { MessageCache } from '../utils/message-cache';
 import { motionStyles } from '../utils/motion';
 import { findIdentity, sameAddress, senderLabel } from '../utils/identities';
 const UNDO_TOAST_TIMEOUT_MS = 5000;
+const CUSTOM_SENDER = ':custom:';
 
 /** A draft on the server: its mailbox, and its UID there. */
 type StoredDraft = { mailbox: string; uid: string };
@@ -317,7 +318,7 @@ export class AlpsFloatingComposer extends LitElement {
     const currentInstance = this.composeStore.getComposer(id) || this.instance;
     // `isSaving` in the store is the sign-out flush saving this draft, which a
     // second save beside it would race.
-    if (currentInstance.isSending || currentInstance.isSaving || this.discarding) return false;
+    if (currentInstance.isSending || currentInstance.isSaving || this.discarding || incompleteSender(currentInstance)) return false;
 
     // Check if we have anything to save
     const hasRecipient = (currentInstance.to?.length || 0) > 0 || (currentInstance.cc?.length || 0) > 0 || (currentInstance.bcc?.length || 0) > 0;
@@ -634,6 +635,7 @@ export class AlpsFloatingComposer extends LitElement {
   }
 
   private async _handleCloseClick() {
+    if (this._focusIncompleteSender()) return;
     this._takeTypedRecipients();
     const hasUploading = (this.instance.attachments || []).some(a => a.uploading);
     if (hasUploading) {
@@ -952,6 +954,7 @@ export class AlpsFloatingComposer extends LitElement {
     // The store's composer, which a recipient just taken is already in: the
     // rendered property lags it.
     const composer = this.composeStore.getComposer(id) ?? this.instance;
+    if (this._focusIncompleteSender()) return;
     const hasUploading = (composer.attachments || []).some(a => a.uploading);
     if (hasUploading) {
       window.dispatchEvent(new CustomEvent('show-toast', {
@@ -1144,56 +1147,116 @@ export class AlpsFloatingComposer extends LitElement {
           duration: senderRefused ? 8000 : 5000
         }
       }));
-      if (senderRefused) {
-        void this.updateComplete.then(() => this.shadowRoot?.querySelector<HTMLElement>('alps-select.sender-select')?.focus());
-      }
+      if (senderRefused) this._focusSender();
     }
   }
 
-  /** What the From row offers: the account, then each identity. */
   private _senderSettings() {
     return this.settingsStore?.getState?.() ?? readUserSettings();
   }
 
-  /** A pick from the From row. The account's own address is no identity, and
-   * is kept as none (see appendSenderFields). */
-  private _pickSender(address: string) {
-    const own = ownAddress(this._senderSettings());
-    this.composeStore.updateComposer(this.instance.id, { from: sameAddress(address, own) ? undefined : address });
+  private previousSender?: Pick<ComposerInstance, 'from' | 'customFrom'>;
+  @state() private showSenderError = false;
+
+  private _focusSender(selectLocalPart = false) {
+    void this.updateComplete.then(() => {
+      const input = this.renderRoot.querySelector<HTMLInputElement>('#custom-from');
+      if (!input) {
+        this.renderRoot.querySelector<HTMLElement>('alps-select.sender-select')?.focus();
+        return;
+      }
+      input.focus();
+      if (selectLocalPart) {
+        const at = input.value.lastIndexOf('@');
+        input.setSelectionRange(0, at < 0 ? input.value.length : at);
+      }
+    });
   }
 
-  /**
-   * The From row: a menu of the account and each of the other addresses the
-   * user sends from (Settings › Identity), when there are any, each as the
-   * name it goes out under and its address. Without them there is no row,
-   * which is how every composer looked before there was a choice.
-   *
-   * A pick that is no longer an identity, removed in Settings since, shows
-   * as the account, which is what the message is then sent from.
-   */
+  private _focusIncompleteSender() {
+    if (!incompleteSender(this.composeStore.getComposer(this.instance.id) ?? this.instance)) return false;
+    this.showSenderError = true;
+    this._focusSender();
+    return true;
+  }
+
+  private _pickSender(address: string, selected: string) {
+    this.showSenderError = false;
+    if (address === CUSTOM_SENDER) {
+      this.previousSender = { from: this.instance.from, customFrom: undefined };
+      this.composeStore.updateComposer(this.instance.id, { from: undefined, customFrom: selected }, { edit: false });
+      this._focusSender(true);
+      return;
+    }
+    this.previousSender = undefined;
+    const own = ownAddress(this._senderSettings());
+    this.composeStore.updateComposer(this.instance.id, {
+      from: sameAddress(address, own) ? undefined : address, customFrom: undefined,
+    });
+  }
+
+  private _senderKeydown(e: KeyboardEvent) {
+    if (isComposingKey(e)) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.composeStore.updateComposer(this.instance.id, this.previousSender ?? { from: undefined, customFrom: undefined });
+      this.previousSender = undefined;
+      this.showSenderError = false;
+      this._focusSender();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!this._focusIncompleteSender()) (e.target as HTMLInputElement).blur();
+    }
+  }
+
   private _renderSenderRow() {
     const settings = this._senderSettings();
     const identities = settings.identities ?? [];
-    if (identities.length === 0) return '';
+    const custom = this.instance.customFrom;
+    if (!identities.length && !settings.allowCustomFrom && custom === undefined) return '';
     const own = ownAddress(settings);
     const accountName = settings.name?.trim() ?? '';
-    const chosen = findIdentity(identities, this.instance.from);
+    const selected = findIdentity(identities, this.instance.from)?.address ?? own;
+    const options = [
+      { value: own, label: senderLabel(accountName, own) },
+      ...identities.map(identity => ({ value: identity.address, label: senderLabel(identity.name || accountName, identity.address) })),
+    ];
+    if (settings.allowCustomFrom || custom !== undefined) {
+      options.push({ value: CUSTOM_SENDER, label: this.i18nStore.t('floatingComposer.customAddress') });
+    }
     const label = this.i18nStore?.t('floatingComposer.from');
+    const invalid = this.showSenderError && incompleteSender(this.instance);
     return html`
-      <div class="field-row">
-        <span class="field-label">${label}</span>
-        <alps-select
-          plain
-          class="field-input sender-select"
-          label=${label ?? ''}
-          .value=${chosen?.address ?? own}
-          .options=${[
-            { value: own, label: senderLabel(accountName, own) },
-            ...identities.map(identity => ({ value: identity.address, label: senderLabel(identity.name || accountName, identity.address) })),
-          ]}
-          ?disabled=${this.instance.isSending}
-          @change=${(e: Event) => this._pickSender((e.target as HTMLSelectElement).value)}
-        ></alps-select>
+      <div class="field-row sender-row">
+        <label class="field-label" for=${custom !== undefined ? 'custom-from' : 'sender-select'}>${label}</label>
+        <div class="field-input sender-field">
+          ${custom !== undefined ? html`
+            <input id="custom-from" type="text" inputmode="email" dir="ltr"
+              autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done"
+              aria-description=${this.i18nStore.t('floatingComposer.customAddressHint')}
+              aria-invalid=${invalid} aria-describedby=${invalid ? 'sender-error' : nothing}
+              .value=${custom} ?disabled=${this.instance.isSending}
+              @focus=${() => {
+                if (!incompleteSender(this.instance)) this.previousSender ??= { from: undefined, customFrom: custom };
+              }}
+              @input=${(e: Event) => this.composeStore.updateComposer(this.instance.id, { customFrom: (e.target as HTMLInputElement).value })}
+              @keydown=${this._senderKeydown}
+              @blur=${() => {
+                this.showSenderError = incompleteSender(this.instance);
+                if (!this.showSenderError) this.previousSender = undefined;
+              }}
+            >
+          ` : ''}
+          <alps-select plain id="sender-select" class="sender-select"
+            label=${(custom === undefined ? label : this.i18nStore?.t('floatingComposer.chooseFrom')) ?? ''}
+            .value=${custom === undefined ? selected : CUSTOM_SENDER}
+            .options=${options}
+            ?disabled=${this.instance.isSending}
+            @change=${(e: Event) => this._pickSender((e.target as HTMLSelectElement).value, selected)}
+          ></alps-select>
+        </div>
+        <div id="sender-error" role="status" aria-live="polite">${invalid ? this.i18nStore.t('settings.identity.identityInvalid') : ''}</div>
       </div>
     `;
   }
@@ -1613,6 +1676,57 @@ export class AlpsFloatingComposer extends LitElement {
       min-width: 0;
     }
 
+    .sender-row {
+      padding-inline-end: 0;
+    }
+
+    .sender-field {
+      /* The picker always spans the field. Its last 48px stay clickable
+         beside the editor, with the caret centred in that space. */
+      --select-caret-width: 48px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--select-caret-width);
+      align-items: stretch;
+    }
+
+    .sender-select {
+      grid-area: 1 / 1 / 2 / -1;
+      min-width: 0;
+    }
+
+    #custom-from {
+      grid-area: 1 / 1;
+      z-index: 1;
+      min-width: 0;
+      padding: 0;
+      border: none;
+      color: var(--text-primary);
+      background: transparent;
+      font: var(--input-font-size, 14px) var(--font-base, 'Inter', sans-serif);
+    }
+
+    /* The row draws focus in normal themes. Keep the input itself outlined
+       in forced colors so it is distinct from the adjacent picker. */
+    #custom-from:focus {
+      outline: 2px solid transparent;
+    }
+
+    /* Hide the option label behind the editable address. The native menu
+       still opens at full width, and its separate caret stays visible. */
+    #custom-from + .sender-select {
+      --select-caret-focus-outline: 2px solid var(--accent-color, #005A9E);
+    }
+
+    #custom-from + .sender-select::part(control) {
+      opacity: 0;
+    }
+
+    #sender-error {
+      grid-column: 2 / -1;
+      color: var(--error, #ef4444);
+      font-size: 13px;
+    }
+
     .address-input {
       flex: 1;
       min-width: 0;
@@ -1704,7 +1818,7 @@ export class AlpsFloatingComposer extends LitElement {
     }
 
     const hasRecipient = (this.instance.to?.length || 0) > 0 || (this.instance.cc?.length || 0) > 0 || (this.instance.bcc?.length || 0) > 0;
-    const canSend = (hasRecipient || this.typedRecipient) && (this.instance.text?.trim().length || 0) > 0;
+    const canSend = !incompleteSender(this.instance) && (hasRecipient || this.typedRecipient) && (this.instance.text?.trim().length || 0) > 0;
 
     const minimizeWidth = 260;
     const gap = 16;

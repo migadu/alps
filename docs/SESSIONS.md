@@ -151,7 +151,9 @@ A password change through the password plugin re-encrypts this account's new pas
 
 ## Account Switching
 
-ALPS lets users link several accounts and switch between them. Because a session holds the mail connection of one account, a switch opens a new session:
+To switch accounts, open the account menu in the header and choose a username under **Switch account**. If the link has a display name, the username appears below it so that accounts with the same name can be told apart. Each account's avatar colour follows its username.
+
+Because a session holds the mail connection of one account, a switch opens a new session:
 
 1. The frontend requests an account switch via `POST /accounts/switch` with the target username.
 2. The server reads the current account's `linked_accounts` entry from the mail server and decrypts the target's stored password with `login_key`.

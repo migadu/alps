@@ -561,6 +561,9 @@ export const ar = {
     cc: 'نسخة',
     bcc: 'نسخة مخفية',
     from: 'من',
+    customAddress: 'عنوان مخصص…',
+    customAddressHint: 'استخدم هذا العنوان لهذه الرسالة فقط. يجب أن يسمح لك خادم البريد بالإرسال من هذا العنوان.',
+    chooseFrom: 'اختر عنوان المرسل',
     subject: 'الموضوع',
     toggleFormatting: 'إظهار خيارات التنسيق أو إخفاؤها',
     attachFiles: 'إرفاق ملفات',
@@ -711,6 +714,7 @@ export const ar = {
     unsavedDraftsMessage: 'تعذر حفظ مسودة على الخادم. إذا سجّلت الخروج الآن، فستبقى على هذا الجهاز وتُفتح مجددًا في المرة القادمة التي تسجّل فيها الدخول إلى هذا الحساب.',
     signOutAnyway: 'تسجيل الخروج على أي حال',
     profileOptions: 'خيارات الملف الشخصي',
+    switchAccount: 'تبديل الحساب',
     profileOptionsNotice: 'خيارات الملف الشخصي ({notice})'
   },
   storage: {
