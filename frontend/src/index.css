@@ -48,12 +48,12 @@
   --error: #ef4444;
 
   /* Typography */
-  --font-base: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-base: var(--font-sans);
   --font-heading: 'Inter', sans-serif;
-  /* Professional UI often sticks to a single clean font */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   /* Small labels and figures: section names, dates, sizes. */
-  --font-label: var(--font-base);
+  --font-label: var(--font-sans);
 
   /* Forms */
   --input-padding: 8px 12px;

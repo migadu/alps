@@ -41,12 +41,10 @@ export interface ThemeBundle {
   icons?: IconSet;
 }
 
-/* Migadu: the type and shapes of migadu.com, shared by both modes. */
+/* Migadu keeps the Alps headings and labels in both modes. */
 const MIGADU_TOKENS = {
   'font-base': '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-  'font-heading': '"Source Serif 4", "Iowan Old Style", "Palatino Linotype", Georgia, serif',
   'font-mono': '"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace',
-  'font-label': 'var(--font-mono)',
   'radius-sm': '2px',
   'radius-md': '3px',
   'radius-lg': '4px',
