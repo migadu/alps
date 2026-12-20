@@ -36,6 +36,15 @@ export class CalendarEventState extends LitElement {
             border-color: transparent;
         }
 
+        @media (forced-colors: active) {
+            .glyph.completed {
+                forced-color-adjust: none;
+                background: CanvasText;
+                color: Canvas;
+                border-color: CanvasText;
+            }
+        }
+
         .glyph {
             display: inline-grid;
             place-items: center;

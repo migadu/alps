@@ -68,7 +68,7 @@ export class CalendarListView extends LitElement {
             gap: 16px;
         }
 
-        .event-item.completed .event-title {
+        .event-item.completed .event-title bdi {
             color: var(--text-secondary, #4b5563);
             text-decoration: line-through;
         }

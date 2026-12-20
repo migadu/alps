@@ -798,7 +798,7 @@ export function openChip(view: HTMLElement, chip: EventData, click: Event) {
  * repeating task shows once, on the date it is due now; ticked off, it moves
  * to its next.
  */
-export function taskChips(tasks: TaskData[], includeCompleted = false): EventData[] {
+export function taskChips(tasks: TaskData[], { includeCompleted = false }: { includeCompleted?: boolean } = {}): EventData[] {
     const chips: EventData[] = [];
     for (const task of tasks) {
         const due = dueOf(task);

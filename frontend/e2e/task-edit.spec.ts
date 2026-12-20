@@ -549,7 +549,7 @@ test("Calendar can keep a completed task on its due date and reopen it", async (
   await login(page);
   await page.goto("/#/calendar/month/2026-06");
   const chip = page.locator("calendar-month-view .event-chip.task", { hasText: summary });
-  const completed = page.locator("calendar-page .completed-toggle [role=checkbox]");
+  const completed = page.locator("calendar-page .completed-toggle").getByRole("checkbox");
   await expect(completed).not.toBeChecked();
   await chip.click();
   const box = page.locator("calendar-page task-panel alps-round-checkbox button");

@@ -62,6 +62,7 @@ import { renderIcon } from '../../../frontend/src/utils/ui';
 import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { checkboxStyles } from '../../../frontend/src/utils/checkbox-styles';
 import { browserCalendarZone, calendarZoneContext, loadCalendarZone, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
 import { isolatedCaption, isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
@@ -398,6 +399,7 @@ export class CalendarPage extends LitElement {
 
     static styles = [
         motionStyles,
+        checkboxStyles,
         sidebarLayoutStyles,
         sectionHeadingStyles,
         popupStyles,
@@ -463,6 +465,31 @@ export class CalendarPage extends LitElement {
         /* As a folder in the mail sidebar is, on any ground. */
         .calendar-item:hover {
             background-color: var(--hover-color, rgba(0, 0, 0, 0.05));
+        }
+
+        @media (pointer: coarse) {
+            .calendar-item {
+                min-block-size: 44px;
+            }
+        }
+
+        .tasks-toggle {
+            position: relative;
+        }
+
+        .task-switch-input {
+            position: absolute;
+            inset: 0;
+            inline-size: 100%;
+            block-size: 100%;
+            margin: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .tasks-toggle:has(.task-switch-input:focus-visible) {
+            outline: 2px solid var(--accent-color, #005A9E);
+            outline-offset: -2px;
         }
 
         .completed-toggle {
@@ -540,7 +567,21 @@ export class CalendarPage extends LitElement {
 
         /* Tasks have no calendar colour of their own. */
         .calendar-checkbox.tasks {
+            forced-color-adjust: auto;
             --cal-color: var(--text-secondary, #4b5563);
+        }
+
+        @media (forced-colors: active) {
+            .calendar-checkbox.tasks {
+                border-color: CanvasText;
+                background-color: Canvas;
+            }
+            .calendar-checkbox.tasks.checked {
+                forced-color-adjust: none;
+                border-color: Highlight;
+                background-color: Highlight;
+                --cal-text: HighlightText;
+            }
         }
 
         .calendar-checkbox svg {
@@ -1781,7 +1822,7 @@ export class CalendarPage extends LitElement {
             // Every calendar listed, the task lists among them: a task's chip
             // is drawn in its list's colour.
             const colorOf = calendarColors(calRes.calendars);
-            const events = [...(evRes.events ?? []), ...taskChips(tasks, this.showCompletedTasks)].map(event => {
+            const events = [...(evRes.events ?? []), ...taskChips(tasks, { includeCompleted: this.showCompletedTasks })].map(event => {
                 const seriesMaster = evRes.series?.[event.path];
                 const source = seriesMaster ?? event;
                 const version = source.etag?.replace(/^"|"$/g, '');
@@ -2091,7 +2132,7 @@ export class CalendarPage extends LitElement {
             this.pendingTaskMove = drop;
             return;
         }
-        const [landed] = taskChips([{ ...task, due }], true);
+        const [landed] = taskChips([{ ...task, due }], { includeCompleted: true });
         this.events = this.events.map(e => e.task?.path === task.path ? { ...e, ...landed } : e);
         try {
             const saved = await tasksService.updateTask(task.path, {
@@ -2730,15 +2771,23 @@ export class CalendarPage extends LitElement {
 
     private renderTaskSwitch(name: string, label: string, checked: boolean, toggle: () => void) {
         return html`
-            <div class="calendar-item tasks-toggle ${name}" @click=${toggle}>
-                <div class="calendar-control" role="checkbox" tabindex="0" aria-checked=${String(checked)}
-                    @keydown=${(event: KeyboardEvent) => this.handleCheckboxKeyDown(event, toggle)}>
-                    <div class="calendar-checkbox tasks ${checked ? 'checked' : ''}">
-                        ${checked ? renderIcon('check') : nothing}
-                    </div>
-                    <span>${this.i18nStore?.t(label)}</span>
-                </div>
-            </div>
+            <label class="calendar-item tasks-toggle ${name}">
+                <input type="checkbox"
+                    class="task-switch-input"
+                    .checked=${checked}
+                    @change=${toggle}
+                    @keydown=${(event: KeyboardEvent) => {
+                        if (event.key === 'Enter' && !event.repeat) {
+                            event.preventDefault();
+                            (event.currentTarget as HTMLInputElement).click();
+                        }
+                    }}
+                >
+                <span class="calendar-checkbox tasks ${checked ? 'checked' : ''}" aria-hidden="true">
+                    ${checked ? renderIcon('check') : nothing}
+                </span>
+                <span>${this.i18nStore?.t(label)}</span>
+            </label>
         `;
     }
 
@@ -3375,8 +3424,10 @@ export class CalendarPage extends LitElement {
                                             </div>
                                         </div>
                                     `)}
-                                    ${this.renderTaskSwitch('active-toggle', 'tasks.title', this.showTasks, () => this.toggleTasks())}
-                                    ${this.showTasks ? this.renderTaskSwitch('completed-toggle', 'tasks.completed', this.showCompletedTasks, () => this.toggleCompletedTasks()) : nothing}
+                                    <div role="group" aria-label=${this.i18nStore?.t('tasks.title')}>
+                                        ${this.renderTaskSwitch('active-toggle', 'tasks.title', this.showTasks, () => this.toggleTasks())}
+                                        ${this.showTasks ? this.renderTaskSwitch('completed-toggle', 'tasks.completed', this.showCompletedTasks, () => this.toggleCompletedTasks()) : nothing}
+                                    </div>
                                 </div>
 
                                 <alps-sidebar-calendar

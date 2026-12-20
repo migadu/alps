@@ -267,13 +267,18 @@ describe('the calendar sidebar', () => {
   }
 
   const controls = (el: El) => shadowAll<HTMLElement>(el, '.calendar-item .calendar-control');
+  const taskSwitches = (el: El) => shadowAll<HTMLInputElement>(el, '.tasks-toggle input[type="checkbox"]');
   const states = (el: El) => controls(el).map(c => [c.textContent?.trim(), c.getAttribute('role'), c.tabIndex, c.getAttribute('aria-checked')]);
+  const taskStates = (el: El) => taskSwitches(el).map(input => [input.closest('label')?.textContent?.trim(), input.type, input.tabIndex, String(input.checked)]);
 
-  it('has a checkbox for each calendar and for Tasks, named by it, checked while it is shown', async () => {
+  it('has a checkbox for each calendar and native checkboxes grouped for Tasks and Completed', async () => {
     const el = await calendarPage();
     expect(states(el)).toEqual([
       ['Home', 'checkbox', 0, 'true'],
       ['Work', 'checkbox', 0, 'true'],
+    ]);
+    expect(shadow(el, '[role="group"]').getAttribute('aria-label')).toBe('tasks.title');
+    expect(taskStates(el)).toEqual([
       ['tasks.title', 'checkbox', 0, 'true'],
       ['tasks.completed', 'checkbox', 0, 'false'],
     ]);
@@ -282,12 +287,16 @@ describe('the calendar sidebar', () => {
   it.each([' ', 'Enter'])('shows and hides a calendar, and the tasks, with %j', async (name) => {
     const el = await calendarPage();
     const event = key(controls(el)[1], name);
-    key(controls(el)[2], name);
+    const taskInput = taskSwitches(el)[0];
+    if (name === ' ') taskInput.click();
+    else key(taskInput, name);
     await el.updateComplete;
 
     expect(states(el).map(([label, , , checked]) => [label, checked])).toEqual([
       ['Home', 'true'],
       ['Work', 'false'],
+    ]);
+    expect(taskStates(el).map(([label, , , checked]) => [label, checked])).toEqual([
       ['tasks.title', 'false'],
     ]);
     expect(event.defaultPrevented).toBe(true);

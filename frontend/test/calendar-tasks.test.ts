@@ -90,8 +90,13 @@ describe('the calendar page', () => {
         const { el, fetchTasks } = await calendarPage(tasks);
         expect(shown(el)).toEqual(['passport']);
 
-        shadow(el, '.completed-toggle [role=checkbox]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        const group = shadow(el, '[role="group"]');
+        expect(group.getAttribute('aria-label')).toBe('tasks.title');
+        const completed = shadow<HTMLInputElement>(el, '.completed-toggle input[type=checkbox]');
+        expect(completed.checked).toBe(false);
+        completed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         await vi.waitFor(() => expect(shown(el)).toEqual(['rent', 'passport']));
+        expect(completed.checked).toBe(true);
         expect(fetchTasks).toHaveBeenLastCalledWith(undefined);
         el.toggleCalendar('/cal/work/');
         expect(shown(el)).toEqual(['passport']);
@@ -99,7 +104,9 @@ describe('the calendar page', () => {
         cleanup();
         const again = await calendarPage(tasks);
         expect(shown(again.el)).toEqual(['rent', 'passport']);
-        shadow(again.el, '.completed-toggle').click();
+        const againCompleted = shadow<HTMLInputElement>(again.el, '.completed-toggle input[type=checkbox]');
+        expect(againCompleted.checked).toBe(true);
+        againCompleted.click();
         expect(shown(again.el)).toEqual(['passport']);
         await vi.waitFor(() => expect(again.fetchTasks).toHaveBeenLastCalledWith('active'));
     });
@@ -258,5 +265,15 @@ describe('a task chip', () => {
             expect(paintOf(tasks[0], 'border')).toBe('1px solid #16a34a');
             expect(paintOf(tasks[0], 'background-color')).toBe('#ffffff');
         }
+    });
+
+    it('marks completed tasks with a completed badge and list-view completed class', async () => {
+        const [doneChip] = taskChips([task('done', { due: '2026-09-15T00:00:00Z', allDay: true, status: 'completed' })], { includeCompleted: true });
+        const list = await mount<El>('calendar-list-view', { i18nStore, events: [{ ...doneChip, color: '#16a34a' }] });
+        const item = shadow(list, '.event-item');
+        expect(item.classList.contains('completed')).toBe(true);
+        const state = shadow<El>(list, 'calendar-event-state');
+        await state.updateComplete;
+        expect(shadow(state, '.glyph').classList.contains('completed')).toBe(true);
     });
 });
