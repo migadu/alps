@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { renderIcon } from '../utils/ui';
 
-export type BannerVariant = 'info' | 'warning' | 'error' | 'success';
+export type BannerVariant = 'info' | 'privacy' | 'warning' | 'error' | 'success';
 
 @customElement('alps-banner')
 export class AlpsBanner extends LitElement {
@@ -39,6 +39,14 @@ export class AlpsBanner extends LitElement {
       background: var(--bg-primary, #ffffff);
       color: var(--text-primary, #111827);
       box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) 0 4px var(--edge-shadow-blur, 4px) -2px;
+    }
+
+    .banner.privacy {
+      background: color-mix(in srgb, light-dark(#facc15, var(--warning, #f59e0b)) 22%, var(--bg-primary, #ffffff));
+    }
+
+    .banner.privacy ::slotted(alps-button) {
+      --btn-normal-bg: var(--bg-primary, #ffffff);
     }
 
     .banner.warning {
