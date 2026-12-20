@@ -150,6 +150,8 @@ export default {
     addEvent: 'Добавить событие',
     addEventOn: 'Добавить событие на {date}',
     addEventAt: 'Добавить событие на {date} в {time}',
+    addEventOrTaskHint: 'Можно также добавить задачу',
+    createKind: 'Тип записи',
     rename: 'Переименовать',
     delete: 'Удалить',
     addCalendar: 'Добавить календарь',
@@ -360,6 +362,8 @@ export default {
   tasks: {
     title: 'Задачи',
     addTask: 'Добавить задачу',
+    addTaskOn: 'Добавить задачу на {date}',
+    addTaskAt: 'Добавить задачу на {date} в {time}',
     newTask: 'Новая задача',
     editTask: 'Изменить задачу',
     allTasks: 'Все задачи',

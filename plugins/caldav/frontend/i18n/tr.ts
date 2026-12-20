@@ -148,6 +148,8 @@ export default {
     addEvent: 'Etkinlik Ekle',
     addEventOn: '{date} tarihinde etkinlik ekle',
     addEventAt: '{date} tarihinde saat {time} için etkinlik ekle',
+    addEventOrTaskHint: 'Görev de eklenebilir',
+    createKind: 'Öğe türü',
     rename: 'Yeniden Adlandır',
     delete: 'Sil',
     addCalendar: 'Takvim Ekle',
@@ -348,6 +350,8 @@ export default {
   tasks: {
     title: 'Görevler',
     addTask: 'Görev Ekle',
+    addTaskOn: '{date} tarihinde görev ekle',
+    addTaskAt: '{date} tarihinde saat {time} için görev ekle',
     newTask: 'Yeni Görev',
     editTask: 'Görevi düzenle',
     allTasks: 'Tüm Görevler',

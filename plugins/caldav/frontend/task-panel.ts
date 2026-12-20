@@ -71,11 +71,16 @@ export class TaskPanel extends LitElement {
     /** A tick on its way to the server: the box waits for it. */
     @property({ type: Boolean }) pending = false;
     @property({ type: Array }) lists: TaskList[] = [];
+    /** Due date selected in Calendar, before the user edits the new task. */
+    @property({ attribute: false }) initialDue?: Pick<TaskData, 'due' | 'allDay'>;
+    @property({ attribute: false }) initialFocus: 'title' | 'creation' = 'title';
+    @property({ attribute: false }) returnFocusTo?: HTMLElement | null;
     /** Where a new task goes unless another list is picked. */
     @property({ type: String }) defaultList = '';
     /** Who tells assignees about a change: the calendar server, or alps by email. */
     @property({ type: String }) scheduling: 'server' | 'email' = 'email';
 
+    @state() private hasCreation = false;
     @state() title = '';
     @state() description = '';
     @state() dueDate = '';
@@ -132,6 +137,17 @@ export class TaskPanel extends LitElement {
                 text-overflow: ellipsis;
                 white-space: nowrap;
             }
+            .visually-hidden {
+                position: absolute;
+                inline-size: 1px;
+                block-size: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
+                border: 0;
+            }
             .form-group {
                 margin-bottom: 16px;
                 flex: 1;
@@ -182,6 +198,9 @@ export class TaskPanel extends LitElement {
     ];
 
     willUpdate(changed: PropertyValues<this>) {
+        if (!this.hasUpdated) {
+            this.hasCreation = [...this.children].some(el => el.getAttribute('slot') === 'creation');
+        }
         // An edit ending takes the button or field that had the focus away
         // with it: the pen takes it then, to edit again from where the edit
         // began. Not when the focus is somewhere else, the list's say.
@@ -190,7 +209,7 @@ export class TaskPanel extends LitElement {
         // leaves the one being edited first (see confirmLeave). The same task
         // read again, by the page's refresh, keeps what was typed.
         const another = changed.has('task') && changed.get('task')?.path !== this.task?.path;
-        if (this.editing && (changed.has('editing') || another)) this.reset();
+        if (this.editing && (changed.has('editing') || another || changed.has('initialDue'))) this.reset();
         else if (this.editing && !this.task && changed.has('lists') && !this.canSaveToList) {
             this.calendarPath = this.newTaskList();
         }
@@ -199,11 +218,15 @@ export class TaskPanel extends LitElement {
     protected updated(changed: PropertyValues<this>) {
         const heading = this.task ? this.task.title || this.t('tasks.untitled') : this.t('tasks.newTask');
         if (this.getAttribute('aria-label') !== heading) this.setAttribute('aria-label', heading);
-        // An edit begun starts in the title, as the dialog it replaces did.
+        // An edit begun starts in the title, or keeps focus on the creation switch after toggling.
         if (changed.has('editing') && this.editing && this.formShown) {
-            const title = this.shadowRoot?.querySelector<AlpsInput>('#task-title');
-            // Once the field has drawn the input it hands the focus to.
-            if (title) void title.updateComplete.then(() => title.focus());
+            if (this.initialFocus === 'creation') {
+                this.focusCreation();
+            } else {
+                const title = this.shadowRoot?.querySelector<AlpsInput>('#task-title');
+                // Once the field has drawn the input it hands the focus to.
+                if (title) void title.updateComplete.then(() => title.focus());
+            }
         }
         this.formWasShown = this.formShown;
         if (this.focusToPen) {
@@ -216,6 +239,19 @@ export class TaskPanel extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         if (!this.hasAttribute('role')) this.setAttribute('role', 'region');
+    }
+
+    private handleCreationChange = (event: Event) => {
+        this.hasCreation = (event.target as HTMLSlotElement).assignedElements({ flatten: true }).length > 0;
+    };
+
+    private async focusCreation() {
+        const frame = this.renderRoot.querySelector<LitElement>('alps-detail-panel');
+        const creation = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="creation"]')?.assignedElements()[0] as (HTMLElement & { updateComplete?: Promise<unknown> }) | undefined;
+        if (!creation) return;
+        await frame?.updateComplete;
+        await creation.updateComplete;
+        if (this.isConnected && creation.isConnected) creation.focus();
     }
 
     private t(key: string): string {
@@ -254,8 +290,9 @@ export class TaskPanel extends LitElement {
         this.repeat = repeatOf(this.originalRRule);
         this.dueDate = '';
         this.dueTime = '';
-        this.allDay = task?.due ? task.allDay : true;
-        const due = task ? dueOf(task) : null;
+        const source = task ?? this.initialDue;
+        this.allDay = source?.due ? source.allDay : true;
+        const due = source ? dueOf(source) : null;
         if (due) {
             this.dueDate = `${due.getFullYear()}-${pad(due.getMonth() + 1)}-${pad(due.getDate())}`;
             if (!this.allDay) this.dueTime = `${pad(due.getHours())}:${pad(due.getMinutes())}`;
@@ -319,11 +356,12 @@ export class TaskPanel extends LitElement {
     input(): TaskInput {
         let due = '';
         const untouched = this.dueDate === this.openedDue.date && this.dueTime === this.openedDue.time && this.allDay === this.openedDue.allDay;
-        if (this.task && untouched) {
+        const source = this.task ?? this.initialDue;
+        if (source && untouched) {
             // As read, to the second and in its own offset: rebuilt from the
             // form, a time with seconds would come back changed, and the server
             // would rewrite a date nobody touched.
-            due = this.task.due ?? '';
+            due = source.due ?? '';
         } else if (this.dueDate) {
             due = this.allDay
                 ? `${this.dueDate}T00:00:00Z`
@@ -461,9 +499,12 @@ export class TaskPanel extends LitElement {
         const readOnly = this.readOnly;
         const editing = this.formShown;
         return html`
-            <alps-detail-panel ?back=${this.back} backLabel=${t('tasks.back')} @panel-back=${this.handleBack} @panel-escape=${this.handleBack}>
+            <alps-detail-panel ?back=${this.back} backLabel=${t('tasks.back')}
+                .returnFocusTo=${this.returnFocusTo}
+                @panel-back=${this.handleBack} @panel-escape=${this.handleBack}>
                 ${editing ? html`
-                    <h2 slot="actions" class="heading">${t(task ? 'tasks.editTask' : 'tasks.newTask')}</h2>
+                    <h2 slot="actions" class=${!task && this.hasCreation ? 'heading visually-hidden' : 'heading'}>${t(task ? 'tasks.editTask' : 'tasks.newTask')}</h2>
+                    ${task ? nothing : html`<slot name="creation" slot="center" @slotchange=${this.handleCreationChange}></slot>`}
                 ` : task && !readOnly ? html`
                     <alps-icon-btn slot="actions" class="delete-btn" icon="trash" title=${t('tasks.deleteTask')} @click=${this.requestDelete}></alps-icon-btn>
                 ` : nothing}

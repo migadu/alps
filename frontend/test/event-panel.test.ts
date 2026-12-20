@@ -9,6 +9,7 @@ import '../../plugins/caldav/frontend/calendar-page';
 import { calendarService, type EventData } from '../../plugins/caldav/frontend/calendar-service';
 import { tasksService, type TaskData } from '../../plugins/caldav/frontend/tasks-service';
 import { cleanup, installDialogSupport, mount, record, shadow, shadowAll, text, waitFor } from './helpers/dom';
+import { loadCalendarZone } from '../src/utils/calendar-zone';
 import { hasFocusWithin } from '../src/utils/active-element';
 import { HttpStatusError } from '../src/utils/fetch-utils';
 
@@ -542,6 +543,32 @@ describe('the calendar page, with an event open beside it', () => {
         stored();
         await waitFor(() => el.shadowRoot?.querySelector<El>('task-panel')?.task?.etag === 'v2', 'the task as stored');
         expect(shadow<El>(el, 'task-panel').editing).toBe(false);
+    });
+
+    it('drops a timed task on the selected calendar day when the device is a day behind', async () => {
+        const device = process.env.TZ;
+        process.env.TZ = 'UTC';
+        try {
+            const call = { ...dueRent, due: '2026-09-15T15:30:12Z', allDay: false };
+            const { el } = await calendarPage([lunch], [call]);
+            el.displayZone = await loadCalendarZone('Asia/Tokyo');
+            await el.fetchData();
+            const chip = () => el.events.find((e: EventData) => e.task);
+            expect(chip().start).toBe('2026-09-16T00:00:00Z');
+            const saved = { ...call, due: '2026-09-23T15:30:12.000Z', etag: 'v2' };
+            let finish!: () => void;
+            const update = vi.spyOn(tasksService, 'updateTask').mockImplementation(() => new Promise(resolve => { finish = () => resolve(saved); }));
+            dropTask(el, call.path);
+            await waitFor(() => update.mock.calls.length > 0, 'the save');
+            expect(update.mock.calls[0][1].due).toBe(saved.due);
+            expect(chip().start).toBe('2026-09-24T00:00:00Z');
+            vi.mocked(tasksService.fetchTasks).mockResolvedValue({ tasks: [saved], calendars: [], failedCalendars: 0 });
+            finish();
+            await waitFor(() => el.openTask?.etag === 'v2', 'the saved task');
+            expect(chip().start).toBe('2026-09-24T00:00:00Z');
+        } finally {
+            process.env.TZ = device;
+        }
     });
 
     it('keeps the time a dropped task is due at, across a change of the clocks', async () => {

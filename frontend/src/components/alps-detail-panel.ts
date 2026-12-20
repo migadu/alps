@@ -1,4 +1,4 @@
-import { LitElement, html, css, nothing } from 'lit';
+import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import './alps-toolbar';
 import './alps-icon-btn';
@@ -38,8 +38,11 @@ export class AlpsDetailPanel extends LitElement {
   @property({ type: Boolean }) back = false;
   /** The back arrow's name. */
   @property() backLabel = '';
+  /** Element to return focus to on close when the default opener cannot be captured. */
+  @property({ attribute: false }) returnFocusTo?: HTMLElement | null;
 
   @state() private scrolled = false;
+  @state() private hasCenter = false;
   @state() private hasFooter = false;
   /** What had the focus as the item opened: the focus goes back there. */
   private opener: HTMLElement | null = null;
@@ -63,8 +66,52 @@ export class AlpsDetailPanel extends LitElement {
       z-index: 10;
     }
 
-    .spacer {
-      flex: 1;
+    .start {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+
+    .center {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+
+    .center[hidden] {
+      display: none;
+    }
+
+    .end {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: none;
+      margin-inline-start: auto;
+    }
+
+    alps-toolbar.has-center {
+      display: grid;
+      grid-template-columns: minmax(auto, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+    }
+
+    alps-toolbar.has-center .start {
+      flex: none;
+      justify-self: start;
+    }
+
+    alps-toolbar.has-center .center {
+      justify-self: center;
+    }
+
+    alps-toolbar.has-center .end {
+      margin-inline-start: 0;
+      justify-self: end;
     }
 
     .separator,
@@ -101,6 +148,10 @@ export class AlpsDetailPanel extends LitElement {
     if (this.scrolled !== scrolled) this.scrolled = scrolled;
   };
 
+  private handleCenterChange = (event: Event) => {
+    this.hasCenter = (event.target as HTMLSlotElement).assignedElements({ flatten: true }).length > 0;
+  };
+
   private handleFooterChange = (event: Event) => {
     this.hasFooter = (event.target as HTMLSlotElement).assignedElements().length > 0;
   };
@@ -116,8 +167,12 @@ export class AlpsDetailPanel extends LitElement {
     this.addEventListener('focusout', this.onFocusOut);
     // Opened, not shown again with its page: its opener is still the one.
     if (!this.hasUpdated) {
-      const active = deepActiveElement();
-      this.opener = active instanceof HTMLElement && !focusIsLost() ? active : null;
+      if (this.returnFocusTo !== undefined) {
+        this.opener = this.returnFocusTo;
+      } else {
+        const active = deepActiveElement();
+        this.opener = active instanceof HTMLElement && !focusIsLost() ? active : null;
+      }
     }
   }
 
@@ -132,6 +187,23 @@ export class AlpsDetailPanel extends LitElement {
       opener.focus();
     }
     this.focusInside = false;
+  }
+
+  private hasSlottedCenter(): boolean {
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="center"]');
+    if (slot) return slot.assignedElements({ flatten: true }).length > 0;
+    return [...this.children].some(child =>
+      child.getAttribute('slot') === 'center' && (
+        child instanceof HTMLSlotElement ? child.assignedElements({ flatten: true }).length > 0 : true
+      ),
+    );
+  }
+
+  protected willUpdate(changed: PropertyValues<this>) {
+    if (!this.hasUpdated) this.hasCenter = this.hasSlottedCenter();
+    if (changed.has('returnFocusTo') && this.returnFocusTo !== undefined) {
+      this.opener = this.returnFocusTo;
+    }
   }
 
   /** On a phone: the back arrow, once it has drawn its button, unless the
@@ -169,14 +241,20 @@ export class AlpsDetailPanel extends LitElement {
 
   render() {
     return html`
-      <alps-toolbar ?scrolled=${this.scrolled}>
-        ${this.back ? html`
-          <alps-icon-btn class="back-btn" icon="arrowLeft" title=${this.backLabel} @click=${this.handleBack}></alps-icon-btn>
-          <div class="separator"></div>
-        ` : nothing}
-        <slot name="actions"></slot>
-        <div class="spacer"></div>
-        <slot name="end"></slot>
+      <alps-toolbar ?scrolled=${this.scrolled} class=${this.hasCenter ? 'has-center' : ''}>
+        <div class="start">
+          ${this.back ? html`
+            <alps-icon-btn class="back-btn" icon="arrowLeft" title=${this.backLabel} @click=${this.handleBack}></alps-icon-btn>
+            <div class="separator"></div>
+          ` : nothing}
+          <slot name="actions"></slot>
+        </div>
+        <div class="center" ?hidden=${!this.hasCenter}>
+          <slot name="center" @slotchange=${this.handleCenterChange}></slot>
+        </div>
+        <div class="end">
+          <slot name="end"></slot>
+        </div>
       </alps-toolbar>
       <div class="body" part="body" @scroll=${this.handleScroll}>
         <slot></slot>

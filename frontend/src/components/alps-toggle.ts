@@ -45,7 +45,7 @@ export class AlpsToggle extends LitElement {
 
     label {
       position: relative;
-      padding: 4px 16px;
+      padding: 4px var(--toggle-padding-inline, 16px);
       border-radius: var(--radius-sm, 4px);
       cursor: pointer;
       font-family: inherit;
@@ -54,7 +54,17 @@ export class AlpsToggle extends LitElement {
       line-height: normal;
       text-align: center;
       color: var(--text-secondary, #4b5563);
-      transition: all 0.2s;
+      transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+    }
+
+    @media (pointer: coarse) {
+      label {
+        box-sizing: border-box;
+        min-block-size: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
     }
 
     label:has(:checked) {
@@ -73,8 +83,8 @@ export class AlpsToggle extends LitElement {
     input {
       position: absolute;
       inset: 0;
-      width: 100%;
-      height: 100%;
+      inline-size: 100%;
+      block-size: 100%;
       margin: 0;
       opacity: 0;
       cursor: pointer;
@@ -114,6 +124,11 @@ export class AlpsToggle extends LitElement {
         `)}
       </div>
     `;
+  }
+
+  override focus(options?: FocusOptions) {
+    (this.renderRoot.querySelector<HTMLInputElement>('input[type="radio"]:checked')
+      ?? this.renderRoot.querySelector<HTMLInputElement>('input[type="radio"]'))?.focus(options);
   }
 
   private _select(val: string) {

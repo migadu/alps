@@ -98,6 +98,8 @@ export default {
         addEvent: 'Tilføj begivenhed',
         addEventOn: 'Tilføj begivenhed den {date}',
         addEventAt: 'Tilføj begivenhed den {date} kl. {time}',
+        addEventOrTaskHint: 'Kan også tilføje en opgave',
+        createKind: 'Elementtype',
         rename: 'Omdøb',
         delete: 'Slet',
         addCalendar: 'Tilføj kalender',
@@ -298,6 +300,8 @@ export default {
     tasks: {
         title: 'Opgaver',
         addTask: 'Tilføj opgave',
+        addTaskOn: 'Tilføj opgave den {date}',
+        addTaskAt: 'Tilføj opgave den {date} kl. {time}',
         newTask: 'Ny opgave',
         editTask: 'Rediger opgave',
         allTasks: 'Alle opgaver',

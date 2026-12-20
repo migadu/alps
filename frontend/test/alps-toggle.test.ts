@@ -75,4 +75,10 @@ describe('alps-toggle', () => {
     await update(el, { value: 'week' });
     expect(checked(el)).toEqual(['week']);
   });
+
+  it('focuses the checked radio when focus() is called on the host', async () => {
+    const el = await mount<El>('alps-toggle', { options, value: 'month' });
+    el.focus();
+    expect(el.shadowRoot?.activeElement).toBe(radios(el)[2]);
+  });
 });

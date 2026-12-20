@@ -58,3 +58,31 @@ test('a phone shows compact day counts in Month and opens the selected day’s e
   await expect(page).toHaveURL(/#\/calendar\/agenda\/2026-09-16$/);
   await expect(page.locator('calendar-list-view .event-title')).toHaveText([summary]);
 });
+
+test('a phone can switch a month date to a new task and return to the month', async ({ page }) => {
+  await login(page);
+  await page.goto('/#/calendar/month/2026-09');
+  const month = page.locator('calendar-month-view');
+  await month.getByRole('button', { name: 'Add event on Wednesday, September 16, 2026' }).tap();
+  const switcher = page.locator('calendar-page alps-toggle[slot="creation"]');
+  const centred = () => switcher.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return Math.abs(rect.x + rect.width / 2 - window.innerWidth / 2) < 1;
+  });
+  await expect.poll(centred).toBe(true);
+  await switcher.getByRole('radio', { name: 'Task', exact: true }).tap();
+  const task = page.locator('calendar-page task-panel');
+  await expect(month).toBeHidden();
+  await expect(task.locator('.due-date input')).toHaveValue('2026-09-16');
+  await expect.poll(centred).toBe(true);
+  await page.setViewportSize({ width: 320, height: 844 });
+  const back = task.locator('alps-detail-panel .back-btn');
+  await expect(back).toBeVisible();
+  await expect.poll(async () => {
+    const [button, toggle] = await Promise.all([back.boundingBox(), switcher.boundingBox()]);
+    return !!button && !!toggle && toggle.x >= button.x + button.width;
+  }).toBe(true);
+  await task.getByRole('button', { name: 'Cancel', exact: true }).tap();
+  await expect(task).toHaveCount(0);
+  await expect(month).toBeVisible();
+});

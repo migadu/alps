@@ -232,14 +232,15 @@ export function movedEventTimes(edited: EventData, selected: EventData, move: Ca
 /**
  * When a task is due once its chip is dropped on `move.date`, as the server
  * takes it, or undefined when it was put down on the day it is due already.
- * The chip stands for the due date alone, so a task due at a time keeps that
- * time, on this device's clock as everywhere a task is shown (see dueOf).
+ * Timed chips follow the calendar's display zone. Keep the wall time there
+ * when moving the deadline, including across a change of UTC offset.
  */
-export function movedTaskDue(task: TaskData, move: CalendarMove): string | undefined {
+export function movedTaskDue(task: TaskData, move: CalendarMove, zone: CalendarZone): string | undefined {
     const due = dueOf(task);
-    if (!due || localDateKey(due) === localDateKey(move.date)) return undefined;
+    if (!due) return undefined;
+    const day = task.allDay ? due : zone.date(due);
+    if (localDateKey(day) === localDateKey(move.date)) return undefined;
     if (task.allDay) return `${localDateKey(move.date)}T00:00:00Z`;
-    const moved = new Date(due);
-    moved.setFullYear(move.date.getFullYear(), move.date.getMonth(), move.date.getDate());
-    return moved.toISOString();
+    const minutes = zone.minutes(due);
+    return zone.atTime(move.date, Math.floor(minutes / 60), minutes % 60, due.getSeconds(), due.getMilliseconds()).toISOString();
 }

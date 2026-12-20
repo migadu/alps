@@ -15,7 +15,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { consume, provide } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import { activeUsername, CALENDAR_VIEW_CHOICES, calendarDefaultView, calendarLastUsedView, calendarDisplayZone, settingsContext, SettingsStore } from '../../../frontend/src/store/settings-store';
-import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, EventWallTimeError, holdsEvents, isAllDayEvent, isDefaultCalendarPath, localDateKey, SERIES_NOTIFY_UNAVAILABLE, SPLIT_COPY_CHANGED, taskChips, weekStart } from './calendar-service';
+import { calendarService, taskTellsSomeone, tellsSomeone, calendarColors, textOnCalendarColor, calendarRangeFilter, eventMoveTargets, EventWallTimeError, holdsEvents, holdsTasks, type CalendarCreation, isAllDayEvent, isDefaultCalendarPath, localDateKey, SERIES_NOTIFY_UNAVAILABLE, SPLIT_COPY_CHANGED, taskChips, weekStart } from './calendar-service';
 import { inputOf, tasksService, type TaskData } from './tasks-service';
 import { announceCalendarMailSubmission } from './invitation-service';
 import type { CalendarData, CalendarImportProgress, CalendarImportResult, CalendarQuota, CalendarShareAction, CalendarSharee, CalendarShareInvitation, EventData } from './calendar-service';
@@ -25,6 +25,7 @@ import '../../../frontend/src/components/alps-sidebar';
 import '../../../frontend/src/components/alps-sidebar-strip';
 import { sectionHeadingStyles } from '../../../frontend/src/components/alps-sidebar-heading';
 import type { AppHeader } from '../../../frontend/src/components/app-header';
+import type { AlpsToggle } from '../../../frontend/src/components/alps-toggle';
 import '../../../frontend/src/components/alps-toggle';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-toolbar';
@@ -66,7 +67,7 @@ import { checkboxStyles } from '../../../frontend/src/utils/checkbox-styles';
 import { browserCalendarZone, calendarZoneContext, loadCalendarZone, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
 import { isolatedCaption, isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
-import { focusIsLost, hasFocusWithin } from '../../../frontend/src/utils/active-element';
+import { deepActiveElement, focusIsLost, hasFocusWithin } from '../../../frontend/src/utils/active-element';
 
 type EditableCalendarProperty = 'description' | 'color';
 type CalendarSharingTarget = { calendar: CalendarData; sharees: CalendarSharee[] };
@@ -117,18 +118,28 @@ interface CalendarImportJob {
     errorKey?: string;
 }
 
+interface CalendarSlot {
+    date: Date;
+    allDay: boolean;
+    hour?: number;
+}
+
 /** An edit open in the panel beside the calendar. */
-interface EventEdit {
+interface CalendarEdit {
     /** The event or occurrence edited, as it opened; none for a new event. */
     event?: EventData;
     /** Whether the edit is of the occurrence, not the whole series. */
     occurrence: boolean;
     /** Whether it is of this occurrence and the ones after it. */
     following: boolean;
-    /** Where a new event was asked for: see CalendarEventEditor. */
-    initialDate?: Date;
-    initialHour?: number;
-    initialAllDay?: boolean;
+    /** The original selection survives switching between Event and Task. */
+    slot?: CalendarSlot;
+    /** Set when the same calendar slot is opened as a new task. */
+    taskDue?: Pick<TaskData, 'due' | 'allDay'>;
+    /** Focus stays on the Event/Task switch after toggling between editors. */
+    fromSwitch?: boolean;
+    /** The calendar target that opened this creation flow, preserved across switches. */
+    opener?: HTMLElement | null;
 }
 
 type ToolbarSubmenu = 'zone' | 'invitations';
@@ -305,8 +316,8 @@ export class CalendarPage extends LitElement {
     @state() private showInitialLoader = false;
 
     /** The edit open in the panel: of the event the address names, or of a
-     * new event, which no address names. */
-    @state() private eventEdit?: EventEdit;
+     * new event or task, which no address names. */
+    @state() private panelEdit?: CalendarEdit;
     @state() private eventToMove?: EventData;
     @state() private moveCalendarPath = '';
     @state() private moveScope: '' | 'series' | 'following' = '';
@@ -355,7 +366,7 @@ export class CalendarPage extends LitElement {
     private itemEntryHash = '';
     /** A tick from the panel on its way to the server. */
     @state() private completingTask = '';
-    /** Every list a task can be in, events or not, to name the panel's. */
+    /** All collections that can hold tasks, including task-only lists. */
     @state() private taskLists: CalendarData[] = [];
     @state() searchQuery = '';
     @state() private searchScope?: SearchScope;
@@ -663,6 +674,7 @@ export class CalendarPage extends LitElement {
         task-panel, event-panel, calendar-event-editor {
             flex: 0 0 var(--task-panel-width, 340px);
             min-width: 0;
+            container: calendar-panel / inline-size;
             border-inline-start: var(--pane-border-width, 1px) solid var(--border-color, #e5e7eb);
             /* A pane beside the calendar, in the tone a theme gives one. */
             --detail-bg: var(--pane-bg, var(--bg-primary, #ffffff));
@@ -674,6 +686,12 @@ export class CalendarPage extends LitElement {
         }
         .layout.mobile.panel-open .main-content {
             display: none;
+        }
+
+        @container calendar-panel (inline-size <= 360px) {
+            alps-toggle[slot="creation"] {
+                --toggle-padding-inline: 8px;
+            }
         }
 
         .share-invitations {
@@ -1396,7 +1414,7 @@ export class CalendarPage extends LitElement {
         this.addressEvent = eventLink;
         // An edit open beside the calendar is left only once the user agrees:
         // see followAddress.
-        if (!this.eventEdit || this.addressKeepsEditor()) this.syncEventLink(eventLink);
+        if (!this.panelEdit || this.addressKeepsEditor()) this.syncEventLink(eventLink);
         if (this.searchQuery !== query) {
             this.searchQuery = query;
             changed = true;
@@ -1516,7 +1534,7 @@ export class CalendarPage extends LitElement {
      */
     private followLinkedEvent() {
         const link = this.eventLink;
-        if (!link || this.eventEdit || this.eventLinkFailed) return;
+        if (!link || this.panelEdit || this.eventLinkFailed) return;
         const loaded = this.loadedEvent(link);
         if (loaded) {
             this.linkedRead?.abort();
@@ -1594,7 +1612,7 @@ export class CalendarPage extends LitElement {
         this.openTask = undefined;
         this.taskPanelEditing = false;
         this.addressTask = '';
-        this.eventEdit = undefined;
+        this.panelEdit = undefined;
         this.linkedRead?.abort();
         this.linkedRead = undefined;
         this.eventLink = link;
@@ -1633,7 +1651,7 @@ export class CalendarPage extends LitElement {
         const named = !!this.openItem;
         this.openTask = undefined;
         this.taskPanelEditing = false;
-        this.eventEdit = undefined;
+        this.panelEdit = undefined;
         this.addressTask = '';
         this.linkedRead?.abort();
         this.linkedRead = undefined;
@@ -1657,13 +1675,13 @@ export class CalendarPage extends LitElement {
      * once it has read (`read`, or no read under way), leaves the address.
      */
     private async followAddress(read = false) {
-        if (this.eventEdit && !this.addressKeepsEditor()) {
+        if (this.panelEdit && !this.addressKeepsEditor()) {
             if (!await this.leavePanel()) {
                 this.replaceAddress(calendarItemHash(this.viewHash(), this.openItem));
                 return;
             }
-            if (this.eventEdit && !this.addressKeepsEditor()) {
-                this.eventEdit = undefined;
+            if (this.panelEdit && !this.addressKeepsEditor()) {
+                this.panelEdit = undefined;
                 this.syncEventLink(this.addressEvent);
             }
         }
@@ -1823,7 +1841,8 @@ export class CalendarPage extends LitElement {
             // Every calendar listed, the task lists among them: a task's chip
             // is drawn in its list's colour.
             const colorOf = calendarColors(calRes.calendars);
-            const events = [...(evRes.events ?? []), ...taskChips(tasks, { includeCompleted: this.showCompletedTasks })].map(event => {
+            const chips = taskChips(tasks, { zone: this.displayZone, includeCompleted: this.showCompletedTasks });
+            const events = [...(evRes.events ?? []), ...chips].map(event => {
                 const seriesMaster = evRes.series?.[event.path];
                 const source = seriesMaster ?? event;
                 const version = source.etag?.replace(/^"|"$/g, '');
@@ -1842,7 +1861,7 @@ export class CalendarPage extends LitElement {
             }
             this.loadedEventWindow = evRes.failedCalendars ? undefined : eventWindow;
             this.events = events;
-            this.taskLists = calRes.calendars.map((c: CalendarData) => ({ ...c, color: colorOf(c.path) }));
+            this.taskLists = calRes.calendars.filter(holdsTasks).map((c: CalendarData) => ({ ...c, color: colorOf(c.path) }));
             this.followOpenTask();
             this.followLinkedEvent();
             void this.followAddress(true);
@@ -1935,9 +1954,8 @@ export class CalendarPage extends LitElement {
     private handleShortcut = (e: KeyboardEvent) => {
         const hash = window.location.hash;
         if (!matchesTabRoute(hash, 'calendar') || !characterShortcutAllowed(e)) return;
-        // The event editor's keys are its form's, a checkbox's or a button's
-        // too, as they were while it was a dialog.
-        if (e.composedPath().some(node => node instanceof HTMLElement && node.localName === 'calendar-event-editor')) return;
+        // Let the editors handle their own keys, including checkboxes and buttons.
+        if (e.composedPath().some(node => node instanceof HTMLElement && (node.localName === 'calendar-event-editor' || node.localName === 'task-panel'))) return;
         if (e.shiftKey && e.key !== '/') return;
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
             if (e.composedPath().some(node => node instanceof HTMLElement && node.tabIndex >= 0)) return;
@@ -1956,7 +1974,7 @@ export class CalendarPage extends LitElement {
         } else if (e.key === 't') {
             this.goToToday();
         } else if (e.key === 'c' && this.canCreateEvent) {
-            this.openNewEvent();
+            this.openNewItem();
         } else if (e.key === '/') {
             this.renderRoot.querySelector<AppHeader>('app-header')?.focusSearch();
         } else {
@@ -1988,22 +2006,56 @@ export class CalendarPage extends LitElement {
         return this.calendars.some(calendar => !calendar.readOnly);
     }
 
-    /**
-     * Opens the editor of a new event in the panel beside the calendar, in
-     * place of what is open there; an edit is left only if the user agrees.
-     */
-    private async openNewEvent(date?: Date, allDay?: boolean, hour?: number) {
-        if (!this.canCreateEvent) return;
-        // Add event is in the sidebar, which on a phone is a drawer: shut it,
-        // as New task and Compose do, instead of leaving it over the calendar
-        // once the editor is gone.
-        if (this.isMobile) {
-            this.mobileSidebarOpen = false;
-        }
+    private get canCreateTask(): boolean {
+        return this.taskLists.some(list => !list.readOnly);
+    }
+
+    private get creation(): CalendarCreation {
+        const tasks = this.canCreateTask;
+        if (this.canCreateEvent) return tasks ? 'both' : 'event';
+        return tasks ? 'task' : false;
+    }
+
+    /** A date opens an event by default. Add Event and its shortcut always open an event. */
+    private async openNewItem(slot?: CalendarSlot, kind: 'event' | 'task' = slot && !this.canCreateEvent ? 'task' : 'event', fromSwitch = false) {
+        if (kind === 'event' && !this.canCreateEvent) return;
+        if (kind === 'task' && (!slot || !this.canCreateTask)) return;
+        if (this.isMobile) this.mobileSidebarOpen = false;
+        const active = deepActiveElement();
+        const opener = fromSwitch && this.panelEdit?.opener !== undefined
+            ? this.panelEdit.opener
+            : active instanceof HTMLElement && !focusIsLost() ? active : null;
         if (!await this.leavePanel()) return;
-        // The event or task read before leaves the address: a new event is in none.
         this.closePanel('back');
-        this.eventEdit = { occurrence: false, following: false, initialDate: date, initialHour: hour, initialAllDay: allDay };
+        const edit: CalendarEdit = { occurrence: false, following: false, slot, fromSwitch, opener };
+        if (kind === 'task' && slot) {
+            const { date, allDay, hour } = slot;
+            // A date is a civil day. A selected hour is an instant in the
+            // calendar's display zone, shown on the device clock in Tasks.
+            edit.taskDue = hour === undefined || allDay
+                ? { allDay: true, due: `${localDateKey(date)}T00:00:00Z` }
+                : { allDay: false, due: this.displayZone.atTime(date, hour, 0).toISOString() };
+        }
+        this.panelEdit = edit;
+    }
+
+    private creationSwitch(edit?: CalendarEdit) {
+        if (!edit?.slot || this.creation !== 'both') return nothing;
+        const value = edit.taskDue ? 'task' : 'event';
+        return html`
+            <alps-toggle slot="creation" .label=${this.i18nStore?.t('calendar.createKind')}
+                .options=${[
+                    { value: 'event', label: this.i18nStore?.t('invitations.kinds.event') },
+                    { value: 'task', label: this.i18nStore?.t('invitations.kinds.task') },
+                ]}
+                .value=${value}
+                @change=${(event: CustomEvent<{ value: 'event' | 'task' }>) => {
+                    // Keep the current selection while the editor asks about unsaved changes.
+                    (event.currentTarget as AlpsToggle).value = value;
+                    void this.openNewItem(edit.slot, event.detail.value, true);
+                }}
+            ></alps-toggle>
+        `;
     }
 
     /**
@@ -2030,10 +2082,11 @@ export class CalendarPage extends LitElement {
      */
     private async rescheduleEvent(event: EventData, move: CalendarMove) {
         if (!canDragEvent(event)) return;
-        const due = event.task && movedTaskDue(event.task, move);
+        const due = event.task && movedTaskDue(event.task, move, this.displayZone);
         if (event.task ? !due : !movedEventTimes(event, event, move, this.displayZone)) return;
         if (!await this.leavePanel()) return;
-        if (this.eventEdit) this.leaveEventEditor();
+        if (this.panelEdit?.taskDue) this.closePanel();
+        else if (this.panelEdit) this.leaveEventEditor();
         if (this.taskPanelEditing) {
             this.taskPanelEditing = false;
             this.followOpenTask();
@@ -2102,7 +2155,7 @@ export class CalendarPage extends LitElement {
                 .sort((a, b) => Math.abs(Date.parse(a.start) - Date.parse(landed.start)) - Math.abs(Date.parse(b.start) - Date.parse(landed.start)))[0]
                 ?? await calendarService.fetchEvent(path).catch(() => undefined);
             // An edit opened meanwhile stays.
-            if (stored && !this.eventEdit && !this.taskPanelEditing) this.showEvent(stored);
+            if (stored && !this.panelEdit && !this.taskPanelEditing) this.showEvent(stored);
         } catch (error) {
             if (error instanceof HttpStatusError && error.message === SERIES_NOTIFY_UNAVAILABLE) {
                 this.pendingMove = { ...drop, ask: 'refused' };
@@ -2133,7 +2186,7 @@ export class CalendarPage extends LitElement {
             this.pendingTaskMove = drop;
             return;
         }
-        const [landed] = taskChips([{ ...task, due }], { includeCompleted: true });
+        const [landed] = taskChips([{ ...task, due }], { zone: this.displayZone, includeCompleted: true });
         this.events = this.events.map(e => e.task?.path === task.path ? { ...e, ...landed } : e);
         try {
             const saved = await tasksService.updateTask(task.path, {
@@ -2142,7 +2195,7 @@ export class CalendarPage extends LitElement {
             if (saved.sendFailed) this.reportFailure('invitations.notTold');
             await this.fetchData();
             // An edit opened meanwhile stays.
-            if (!this.eventEdit && !this.taskPanelEditing) await this.openTaskPanel(saved);
+            if (!this.panelEdit && !this.taskPanelEditing) await this.openTaskPanel(saved);
         } catch (error) {
             const gone = isGone(error);
             const conflict = isVersionConflict(error);
@@ -2203,7 +2256,7 @@ export class CalendarPage extends LitElement {
 
     private showEventEditor(event: EventData, occurrence: boolean, following = false) {
         if (this.openTask || !this.eventLink || !linksTo(this.eventLink, event)) this.showEvent(event);
-        this.eventEdit = { event, occurrence, following };
+        this.panelEdit = { event, occurrence, following };
     }
 
     /** Whether the edit ends with the focus in the editor: it goes to the pen then. */
@@ -2222,7 +2275,7 @@ export class CalendarPage extends LitElement {
      * again, and a new event's panel closes. */
     private leaveEventEditor = () => {
         const refocus = this.editorHasFocus();
-        this.eventEdit = undefined;
+        this.panelEdit = undefined;
         this.leaveEditLink();
         this.followLinkedEvent();
         if (refocus) void this.focusEventPen();
@@ -2236,12 +2289,12 @@ export class CalendarPage extends LitElement {
      * stays, saved.
      */
     private handleEventSaved = async (e: CustomEvent<{ path?: string }>) => {
-        const edit = this.eventEdit;
+        const edit = this.panelEdit;
         if (!edit) return;
         const refocus = this.editorHasFocus();
         const path = e.detail?.path;
         if (!path || path === edit.event?.path) {
-            this.eventEdit = undefined;
+            this.panelEdit = undefined;
             this.leaveEditLink();
             if (refocus) void this.focusEventPen();
             await this.fetchData();
@@ -2251,7 +2304,7 @@ export class CalendarPage extends LitElement {
         const stored = this.events.filter(event => event.path === path && !event.task)
             .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())[0]
             ?? await calendarService.fetchEvent(path).catch(() => undefined);
-        if (this.eventEdit !== edit) return;
+        if (this.panelEdit !== edit) return;
         if (!stored) {
             this.closePanel();
             return;
@@ -2264,9 +2317,9 @@ export class CalendarPage extends LitElement {
     protected willUpdate(changed: PropertyValues<this>) {
         super.willUpdate(changed);
         const event = this.linkedEvent;
-        if (this.eventLink?.edit && event && !event.readOnly && !this.eventEdit && !this.openTask) {
+        if (this.eventLink?.edit && event && !event.readOnly && !this.panelEdit && !this.openTask) {
             const following = !event.canEditOccurrence && !!event.canEditFollowing;
-            this.eventEdit = { event, occurrence: !!event.canEditOccurrence || following, following };
+            this.panelEdit = { event, occurrence: !!event.canEditOccurrence || following, following };
         }
     }
 
@@ -2550,6 +2603,7 @@ export class CalendarPage extends LitElement {
         try {
             await calendarService.deleteCalendar(calendar.path);
             this.calendars = this.calendars.filter(c => c.path !== calendar.path);
+            this.taskLists = this.taskLists.filter(c => c.path !== calendar.path);
             this.listedCalendarPaths.delete(calendar.path);
             // The event or task open beside the calendar went with it. Left
             // open, the panel read its link again and showed it as gone.
@@ -2751,6 +2805,7 @@ export class CalendarPage extends LitElement {
         this.eventLink = undefined;
         this.linkedEvent = undefined;
         this.eventLinkFailed = false;
+        this.panelEdit = undefined;
         this.openTask = { ...task, color: task.color ?? chip?.color };
         this.taskPanelEditing = editing && !task.readOnly;
         this.addressTask = task.path;
@@ -3309,7 +3364,8 @@ export class CalendarPage extends LitElement {
         const dateWindow = this.currentSearchWindow();
         const defaultEventCalendar = this.settingsStore?.getState()?.defaultEventCalendar ?? '';
         const defaultCalendarLabel = this.i18nStore?.t('calendar.defaultForNewEvents');
-        const edit = this.eventEdit;
+        const creation = this.creation;
+        const edit = this.panelEdit;
         const edited = edit?.event && (edit.occurrence ? edit.event : edit.event.seriesMaster ?? edit.event);
 
         return html`
@@ -3366,7 +3422,7 @@ export class CalendarPage extends LitElement {
                             <alps-create-button 
                                 icon="calendarPlus" 
                                 ?disabled=${!this.canCreateEvent}
-                                @click=${() => this.openNewEvent()}
+                                @click=${() => this.openNewItem()}
                             >${this.i18nStore?.t('calendar.addEvent')}</alps-create-button>
                         </alps-toolbar>
                         <alps-sidebar-content class="sidebar-content">
@@ -3530,6 +3586,7 @@ export class CalendarPage extends LitElement {
                         </div>
                     ` : ''}
                     <div class="calendar-body"
+                        @create-event=${(e: CustomEvent<CalendarSlot>) => void this.openNewItem(e.detail)}
                         @reschedule-event=${(event: CustomEvent<RescheduleEvent>) => void this.rescheduleEvent(event.detail.event, event.detail.move)}
                         @open-task=${(e: CustomEvent) => void this.openTaskPanel(e.detail.task)}
                         @open-event=${(e: CustomEvent) => void this.openEventPanel(e.detail.event)}>
@@ -3551,10 +3608,9 @@ export class CalendarPage extends LitElement {
                             <calendar-month-view 
                                 .date=${this.currentDate} 
                                 .events=${visibleEvents}
-                                .createAllowed=${this.canCreateEvent}
+                                .createAllowed=${creation}
                                 .weekStart=${this.getFirstDayOfWeek()}
                                 .compact=${this.isMobile}
-                                @create-event=${(e: CustomEvent) => this.openNewEvent(e.detail.date, e.detail.allDay)}
                                 @show-day-events=${(e: CustomEvent<{ date: Date }>) => this.navigate('agenda', e.detail.date)}
                             ></calendar-month-view>
                         ` : ''}
@@ -3562,17 +3618,15 @@ export class CalendarPage extends LitElement {
                             <calendar-week-view 
                                 .date=${this.currentDate} 
                                 .events=${visibleEvents}
-                                .createAllowed=${this.canCreateEvent}
+                                .createAllowed=${creation}
                                 .weekStart=${this.getFirstDayOfWeek()}
-                                @create-event=${(e: CustomEvent) => this.openNewEvent(e.detail.date, e.detail.allDay, e.detail.hour)}
                             ></calendar-week-view>
                         ` : ''}
                             ${this.viewMode === 'day' ? html`
                                 <calendar-day-view 
                                     .date=${this.currentDate} 
                                     .events=${visibleEvents}
-                                    .createAllowed=${this.canCreateEvent}
-                                    @create-event=${(e: CustomEvent) => this.openNewEvent(e.detail.date, e.detail.allDay, e.detail.hour)}
+                                    .createAllowed=${creation}
                                 ></calendar-day-view>
                             ` : ''}
                         `}
@@ -3591,20 +3645,32 @@ export class CalendarPage extends LitElement {
                         </div>
                     ` : ''}
                 </div>
-                ${this.openTask ? html`
+                ${this.openTask || edit?.taskDue ? html`
                     <task-panel
+                        .initialDue=${edit?.taskDue}
+                        .initialFocus=${edit?.taskDue && edit.fromSwitch ? 'creation' : 'title'}
+                        .returnFocusTo=${edit?.taskDue ? edit.opener : undefined}
                         .task=${this.openTask}
-                        ?editing=${this.taskPanelEditing}
+                        ?editing=${!!edit?.taskDue || this.taskPanelEditing}
                         ?back=${this.isMobile}
-                        ?pending=${this.completingTask === this.openTask.path}
+                        ?pending=${this.completingTask === this.openTask?.path}
                         .lists=${this.taskLists}
                         .scheduling=${this.scheduling}
                         @edit=${() => { this.taskPanelEditing = true; }}
-                        @cancel-edit=${() => { this.taskPanelEditing = false; this.followOpenTask(); }}
+                        @cancel-edit=${() => {
+                            if (edit?.taskDue) this.closePanel();
+                            else { this.taskPanelEditing = false; this.followOpenTask(); }
+                        }}
                         @close=${() => this.closePanel('back')}
                         @saved=${(e: CustomEvent<{ task: TaskData }>) => {
-                            this.openTask = { ...e.detail.task, color: this.openTask?.color };
+                            const task = e.detail.task;
+                            this.openTask = { ...task, color: this.taskLists.find(list => list.path === task.calendarPath)?.color };
                             this.taskPanelEditing = false;
+                            if (edit?.taskDue) {
+                                this.panelEdit = undefined;
+                                this.addressTask = task.path;
+                                this.showItemInAddress({ task: task.path });
+                            }
                             void this.fetchData();
                         }}
                         @conflict=${() => void this.fetchData()}
@@ -3613,16 +3679,18 @@ export class CalendarPage extends LitElement {
                             const task = e.detail.task as TaskData;
                             this.eventToDelete = { path: task.path, readOnly: task.readOnly, task };
                         }}
-                    ></task-panel>
+                    >${this.creationSwitch(edit)}</task-panel>
                 ` : edit ? keyed(edit, html`
                     <calendar-event-editor
                         .event=${edited}
                         .editingSeries=${!edit.occurrence && !!edit.event?.seriesMaster}
                         .editingOccurrence=${edit.occurrence}
                         .editingFollowing=${edit.following}
-                        .initialDate=${edit.initialDate}
-                        .initialHour=${edit.initialHour}
-                        .initialAllDay=${edit.initialAllDay}
+                        .initialDate=${edit.slot?.date}
+                        .initialHour=${edit.slot?.hour}
+                        .initialAllDay=${edit.slot?.allDay}
+                        .initialFocus=${edit.fromSwitch ? 'creation' : 'title'}
+                        .returnFocusTo=${edit.opener}
                         .calendars=${this.calendars}
                         .defaultEventCalendar=${defaultEventCalendar}
                         .scheduling=${this.scheduling}
@@ -3630,7 +3698,7 @@ export class CalendarPage extends LitElement {
                         @cancel-edit=${this.leaveEventEditor}
                         @saved=${this.handleEventSaved}
                         @conflict=${() => void this.fetchData()}
-                    ></calendar-event-editor>
+                    >${this.creationSwitch(edit)}</calendar-event-editor>
                 `) : this.eventLink ? html`
                     <event-panel
                         .event=${this.linkedEvent}

@@ -147,6 +147,8 @@ export default {
     addEvent: '予定を追加',
     addEventOn: '{date}に予定を追加',
     addEventAt: '{date}の{time}に予定を追加',
+    addEventOrTaskHint: 'タスクも追加できます',
+    createKind: '項目の種類',
     rename: '名前を変更',
     delete: '削除',
     addCalendar: 'カレンダーを追加',
@@ -342,6 +344,8 @@ export default {
   tasks: {
     title: 'タスク',
     addTask: 'タスクを追加',
+    addTaskOn: '{date}にタスクを追加',
+    addTaskAt: '{date}の{time}にタスクを追加',
     newTask: '新しいタスク',
     editTask: 'タスクを編集',
     allTasks: 'すべてのタスク',

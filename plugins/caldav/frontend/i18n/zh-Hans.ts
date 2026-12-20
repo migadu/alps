@@ -97,6 +97,8 @@ export default {
         addEvent: '添加活动',
         addEventOn: '在 {date} 添加活动',
         addEventAt: '在 {date} {time} 添加活动',
+        addEventOrTaskHint: '也可以添加任务',
+        createKind: '项目类型',
         rename: '重命名',
         delete: '删除',
         addCalendar: '添加日历',
@@ -292,6 +294,8 @@ export default {
     tasks: {
         title: '任务',
         addTask: '添加任务',
+        addTaskOn: '在 {date} 添加任务',
+        addTaskAt: '在 {date} {time} 添加任务',
         newTask: '新任务',
         editTask: '编辑任务',
         allTasks: '所有任务',

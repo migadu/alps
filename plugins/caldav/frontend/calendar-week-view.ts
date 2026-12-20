@@ -2,7 +2,7 @@ import { LitElement, html, css } from 'lit';
 import { consume } from '@lit/context';
 import { weekNumber, weekStart } from './calendar-service';
 import { customElement, property } from 'lit/decorators.js';
-import type { EventData } from './calendar-service';
+import type { CalendarCreation, EventData } from './calendar-service';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
 import './calendar-time-grid';
 
@@ -13,7 +13,7 @@ export class CalendarWeekView extends LitElement {
     i18nStore!: I18nStore;
     @property({ type: Object }) date!: Date;
     @property({ type: Array }) events: EventData[] = [];
-    @property({ attribute: false }) createAllowed = true;
+    @property({ attribute: false }) createAllowed: CalendarCreation = 'event';
     @property({ type: Number }) weekStart = 1;
 
     private getFirstDayOfWeek(): number {

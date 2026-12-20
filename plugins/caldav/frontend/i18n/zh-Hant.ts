@@ -147,6 +147,8 @@ export default {
     addEvent: '新增行程',
     addEventOn: '在 {date} 新增行程',
     addEventAt: '在 {date} {time} 新增行程',
+    addEventOrTaskHint: '也可以新增工作',
+    createKind: '項目類型',
     rename: '重新命名',
     delete: '刪除',
     addCalendar: '新增行事曆',
@@ -342,6 +344,8 @@ export default {
   tasks: {
     title: '工作',
     addTask: '新增工作',
+    addTaskOn: '在 {date} 新增工作',
+    addTaskAt: '在 {date} {time} 新增工作',
     newTask: '新工作',
     editTask: '編輯工作',
     allTasks: '所有工作',

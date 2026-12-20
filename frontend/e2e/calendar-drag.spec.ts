@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedCalendarObject, seedEvent, test, USER } from './fixtures';
+import { allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedCalendarObject, seedEvent, test, toast, USER } from './fixtures';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -51,7 +51,7 @@ test('dragging through Day, Week, and Month moves the event at once and preserve
       response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/edit'));
     await month.locator('.event-chip').filter({ hasText: summary }).dragTo(monthCell(page, '2026-06-04'));
     expect((await conflict).status()).toBe(412);
-    await expect(page.getByText('This event was changed on another device, so it was not moved.')).toBeVisible();
+    await expect(toast(page, 'This event was changed on another device, so it was not moved.')).toBeVisible();
     const kept = await readCalendarObject(uid);
     expect(kept).toContain('DTSTART:20260603T031500Z');
     expect(kept).toContain('DTEND:20260603T050000Z');

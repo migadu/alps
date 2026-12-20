@@ -36,15 +36,34 @@ function slotted(el: El, name: string) {
 }
 
 describe('alps-detail-panel', () => {
-  it('puts the actions at the start of the toolbar, the end buttons after the spacer, and the item below', async () => {
+  it('puts the actions at the start of the toolbar, the end buttons after the center slot, and the item below', async () => {
     const el = await panel();
     const toolbar = shadow<El>(el, 'alps-toolbar');
-    expect([...toolbar.children].map(node => node.localName === 'slot' ? `slot:${node.getAttribute('name')}` : node.className))
-      .toEqual(['slot:actions', 'spacer', 'slot:end']);
+    expect([...toolbar.children].map(node => node.className))
+      .toEqual(['start', 'center', 'end']);
+    expect(toolbar.classList.contains('has-center')).toBe(false);
+    expect(shadow<HTMLElement>(el, '.center').hidden).toBe(true);
     expect(slotted(el, 'actions')).toEqual(['first', 'second']);
+    expect(slotted(el, 'center')).toEqual([]);
     expect(slotted(el, 'end')).toEqual(['end']);
     expect(slotted(el, '')).toEqual(['item']);
     expect(shadow(el, '.body').contains(shadow(el, 'slot:not([name])'))).toBe(true);
+  });
+
+  it('centers slotted content in the toolbar and hides the container when empty', async () => {
+    const el = await panel();
+    const toolbar = shadow<El>(el, 'alps-toolbar');
+    const center = document.createElement('div');
+    center.slot = 'center';
+    center.id = 'middle';
+    el.append(center);
+    await waitFor(() => toolbar.classList.contains('has-center'), 'center active');
+    expect(shadow<HTMLElement>(el, '.center').hidden).toBe(false);
+    expect(slotted(el, 'center')).toEqual(['middle']);
+
+    center.remove();
+    await waitFor(() => !toolbar.classList.contains('has-center'), 'center hidden');
+    expect(shadow<HTMLElement>(el, '.center').hidden).toBe(true);
   });
 
   it('has a back arrow only when asked, named as the page names it, which sends panel-back', async () => {
@@ -195,6 +214,18 @@ describe('the focus around the item', () => {
     const arrow = shadow<El>(el, '.back-btn');
     await waitFor(() => deepActiveElement() === arrow.shadowRoot!.querySelector('button'), 'the arrow focused');
     row.remove();
+  });
+
+  it('returns focus to returnFocusTo when closed instead of a lost opener', async () => {
+    const target = document.createElement('button');
+    target.textContent = 'Trigger';
+    document.body.append(target);
+    const el = await panel({ returnFocusTo: target });
+    const inner = el.querySelector<HTMLButtonElement>('#first')!;
+    inner.focus();
+    el.remove();
+    expect(deepActiveElement()).toBe(target);
+    target.remove();
   });
 });
 

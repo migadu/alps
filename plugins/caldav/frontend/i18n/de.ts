@@ -98,6 +98,8 @@ export default {
         addEvent: 'Ereignis hinzufügen',
         addEventOn: 'Ereignis am {date} hinzufügen',
         addEventAt: 'Ereignis am {date} um {time} hinzufügen',
+        addEventOrTaskHint: 'Kann auch eine Aufgabe hinzufügen',
+        createKind: 'Eintragstyp',
         rename: 'Umbenennen',
         delete: 'Löschen',
         addCalendar: 'Kalender hinzufügen',
@@ -298,6 +300,8 @@ export default {
     tasks: {
         title: 'Aufgaben',
         addTask: 'Aufgabe hinzufügen',
+        addTaskOn: 'Aufgabe am {date} hinzufügen',
+        addTaskAt: 'Aufgabe am {date} um {time} hinzufügen',
         newTask: 'Neue Aufgabe',
         editTask: 'Aufgabe bearbeiten',
         allTasks: 'Alle Aufgaben',

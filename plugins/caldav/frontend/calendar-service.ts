@@ -107,6 +107,13 @@ export function holdsEvents(calendar: Pick<CalendarData, 'components'>): boolean
     return !calendar.components?.length || calendar.components.some(component => component.toUpperCase() === 'VEVENT');
 }
 
+export function holdsTasks(calendar: Pick<CalendarData, 'components'>): boolean {
+    return !calendar.components?.length || calendar.components.some(component => component.toUpperCase() === 'VTODO');
+}
+
+/** What an empty date or hour can open, given the writable collections. */
+export type CalendarCreation = false | 'event' | 'task' | 'both';
+
 /** The collection protected by the delete route. */
 export function isDefaultCalendarPath(path: string): boolean {
     return /(?:^|\/)default\/?$/.test(path);
@@ -798,17 +805,19 @@ export function openChip(view: HTMLElement, chip: EventData, click: Event) {
  * repeating task shows once, on the date it is due now; ticked off, it moves
  * to its next.
  */
-export function taskChips(tasks: TaskData[], { includeCompleted = false }: { includeCompleted?: boolean } = {}): EventData[] {
+export function taskChips(tasks: TaskData[], options: { zone?: CalendarZone; includeCompleted?: boolean } = {}): EventData[] {
+    const { zone = browserCalendarZone, includeCompleted = false } = options;
     const chips: EventData[] = [];
     for (const task of tasks) {
         const due = dueOf(task);
         if (!due || task.status === 'cancelled' || (task.status === 'completed' && !includeCompleted)) continue;
-        const next = new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1);
+        const day = task.allDay ? due : zone.date(due);
+        const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
         chips.push({
             uid: task.uid,
             summary: task.title,
             // The views read an all-day start's date part as a date here.
-            start: `${localDateKey(due)}T00:00:00Z`,
+            start: `${localDateKey(day)}T00:00:00Z`,
             end: `${localDateKey(next)}T00:00:00Z`,
             allDay: true,
             path: task.path,

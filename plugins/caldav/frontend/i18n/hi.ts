@@ -148,6 +148,8 @@ export default {
     addEvent: 'इवेंट जोड़ें',
     addEventOn: '{date} को इवेंट जोड़ें',
     addEventAt: '{date} को {time} बजे इवेंट जोड़ें',
+    addEventOrTaskHint: 'कार्य भी जोड़ा जा सकता है',
+    createKind: 'आइटम प्रकार',
     rename: 'नाम बदलें',
     delete: 'हटाएँ',
     addCalendar: 'कैलेंडर जोड़ें',
@@ -348,6 +350,8 @@ export default {
   tasks: {
     title: 'कार्य',
     addTask: 'कार्य जोड़ें',
+    addTaskOn: '{date} को कार्य जोड़ें',
+    addTaskAt: '{date} को {time} बजे कार्य जोड़ें',
     newTask: 'नया कार्य',
     editTask: 'कार्य बदलें',
     allTasks: 'सभी कार्य',

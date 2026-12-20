@@ -98,6 +98,8 @@ export default {
         addEvent: 'Afspraak toevoegen',
         addEventOn: 'Afspraak toevoegen op {date}',
         addEventAt: 'Afspraak toevoegen op {date} om {time}',
+        addEventOrTaskHint: 'Kan ook een taak toevoegen',
+        createKind: 'Type item',
         rename: 'Hernoemen',
         delete: 'Verwijderen',
         addCalendar: 'Agenda toevoegen',
@@ -298,6 +300,8 @@ export default {
     tasks: {
         title: 'Taken',
         addTask: 'Taak toevoegen',
+        addTaskOn: 'Taak toevoegen op {date}',
+        addTaskAt: 'Taak toevoegen op {date} om {time}',
         newTask: 'Nieuwe taak',
         editTask: 'Taak bewerken',
         allTasks: 'Alle taken',
