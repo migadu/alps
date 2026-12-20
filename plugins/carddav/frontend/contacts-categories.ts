@@ -42,7 +42,8 @@ export class AlpsContactsCategories extends LitElement {
       background-color: var(--chrome-bg, var(--bg-secondary, #f9fafb));
     }
     alps-sidebar-content[strip] .category-control {
-      justify-content: center;
+      justify-content: flex-start;
+      padding-inline-start: 1px;
     }
     alps-sidebar-content[strip] .category-icon {
       margin-inline-end: 0;
