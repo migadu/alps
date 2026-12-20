@@ -328,7 +328,7 @@ export class MessageList extends LitElement {
     }
     /* Reserve room beside the badges, then give the preview only what
        the subject leaves. A late preview never shortens the subject. */
-    .subject-and-preview {
+    :host(.density-ultra-compact) .subject-and-preview {
       display: flex;
       align-items: center;
       flex: 1 1 0;
@@ -342,6 +342,7 @@ export class MessageList extends LitElement {
       margin: 0;
     }
     :host(.density-ultra-compact) .preview-inline {
+      container: preview-inline / inline-size;
       display: flex;
       align-items: center;
       gap: 4px;
@@ -366,6 +367,12 @@ export class MessageList extends LitElement {
       overflow: hidden;
       text-overflow: ellipsis;
       text-align: match-parent;
+    }
+    @container preview-inline (inline-size < 2.5em) {
+      :host(.density-ultra-compact) .preview-sep,
+      :host(.density-ultra-compact) .message-preview {
+        display: none;
+      }
     }
     :host(.density-ultra-compact) .indicators-wrapper,
     :host(.density-ultra-compact) .tag-pills,
