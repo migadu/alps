@@ -84,6 +84,26 @@ describe('the calendar page', () => {
         expect(shown(el)).toEqual(['rent', 'passport']);
     });
 
+    it('includes only dated, completed tasks alongside open work when enabled, and remembers the choice', async () => {
+        const done = { ...rent, status: 'completed' as const };
+        const tasks = [done, passport, task('cancelled', { due: rent.due, status: 'cancelled' }), task('undated', { status: 'completed' })];
+        const { el, fetchTasks } = await calendarPage(tasks);
+        expect(shown(el)).toEqual(['passport']);
+
+        shadow(el, '.completed-toggle [role=checkbox]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await vi.waitFor(() => expect(shown(el)).toEqual(['rent', 'passport']));
+        expect(fetchTasks).toHaveBeenLastCalledWith(undefined);
+        el.toggleCalendar('/cal/work/');
+        expect(shown(el)).toEqual(['passport']);
+
+        cleanup();
+        const again = await calendarPage(tasks);
+        expect(shown(again.el)).toEqual(['rent', 'passport']);
+        shadow(again.el, '.completed-toggle').click();
+        expect(shown(again.el)).toEqual(['passport']);
+        await vi.waitFor(() => expect(again.fetchTasks).toHaveBeenLastCalledWith('active'));
+    });
+
     it('hides a task with its calendar, while a task-only list follows the Tasks switch alone', async () => {
         const { el } = await calendarPage();
         el.toggleCalendar('/cal/work/');

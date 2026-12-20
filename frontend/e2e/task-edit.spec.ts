@@ -541,3 +541,29 @@ test("setting a date but no time is saved as an all-day due date, never discarde
   expect(await save(page, editor)).toBe(200);
   expect(await storedProp(uid, "DUE"), "the date the user typed should be stored").toBe("DUE;VALUE=DATE:20260630");
 });
+
+test("Calendar can keep a completed task on its due date and reopen it", async ({ page }) => {
+  const uid = `e2e-calendar-completed-${run}`;
+  const summary = `Calendar task ${run}`;
+  await seedTask({ uid, summary, due: "20260615", allDay: true });
+  await login(page);
+  await page.goto("/#/calendar/month/2026-06");
+  const chip = page.locator("calendar-month-view .event-chip.task", { hasText: summary });
+  const completed = page.locator("calendar-page .completed-toggle [role=checkbox]");
+  await expect(completed).not.toBeChecked();
+  await chip.click();
+  const box = page.locator("calendar-page task-panel alps-round-checkbox button");
+  await box.click();
+  await expect(chip).toHaveCount(0);
+  await completed.click();
+  await expect(chip).toHaveAccessibleName(`Completed ${summary}`);
+  await page.reload();
+  await expect(completed).toBeChecked();
+  await expect(chip).toHaveClass(/completed/);
+  await expect(box).toBeChecked();
+  await box.click();
+  await expect(chip).not.toHaveClass(/completed/);
+  await completed.click();
+  await expect(chip).toBeVisible();
+  await expect.poll(() => storedProp(uid, "STATUS")).toBe("STATUS:NEEDS-ACTION");
+});

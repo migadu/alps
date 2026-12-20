@@ -262,7 +262,7 @@ describe('the calendar sidebar', () => {
     vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 } as any);
     window.location.hash = '#/calendar/month/2026-10';
     const el = await mount<El>('calendar-page', { i18nStore, settingsStore });
-    await waitFor(() => !el.loading && shadowAll(el, '.calendar-item').length === 3, 'the calendars');
+    await waitFor(() => !el.loading && shadowAll(el, '.calendar-item').length === 4, 'the calendars');
     return el;
   }
 
@@ -275,6 +275,7 @@ describe('the calendar sidebar', () => {
       ['Home', 'checkbox', 0, 'true'],
       ['Work', 'checkbox', 0, 'true'],
       ['tasks.title', 'checkbox', 0, 'true'],
+      ['tasks.completed', 'checkbox', 0, 'false'],
     ]);
   });
 

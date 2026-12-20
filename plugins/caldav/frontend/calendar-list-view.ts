@@ -68,6 +68,11 @@ export class CalendarListView extends LitElement {
             gap: 16px;
         }
 
+        .event-item.completed .event-title {
+            color: var(--text-secondary, #4b5563);
+            text-decoration: line-through;
+        }
+
         /* An invitation the user declined stays in view, so it can be taken
            back, but reads as not happening. */
         .event-item.declined .event-title {
@@ -166,7 +171,7 @@ export class CalendarListView extends LitElement {
             <ol class="list-container" role="list">
                 ${sortedEvents.map(({ event, allDay, instant, date: startDate }) => html`
                         <li>
-                            <button type="button" class="event-item ${event.status === 'declined' ? 'declined' : ''}"
+                            <button type="button" class="event-item ${event.status === 'declined' ? 'declined' : ''} ${event.task?.status === 'completed' ? 'completed' : ''}"
                                 @click=${(click: Event) => openChip(this, event, click)}
                                 ?data-push-updated=${event.pushUpdated}>
                                 <span class="event-date">
