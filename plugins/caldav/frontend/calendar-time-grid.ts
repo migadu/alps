@@ -380,6 +380,11 @@ export class CalendarTimeGrid extends LitElement {
             box-shadow: var(--lift-shadow, 0 1px 2px rgba(0,0,0,0.1));
             opacity: 0.9;
         }
+        .event-chip.completed bdi {
+            color: var(--text-secondary, #4b5563);
+            text-decoration: line-through;
+        }
+
         /* An invitation the user declined stays in view, so it can be taken
            back, but reads as not happening. */
         .declined {
@@ -575,13 +580,13 @@ export class CalendarTimeGrid extends LitElement {
                                             ${allDayEvents.map(e => html`
                                                     <button type="button"
                                                         @click=${(event: Event) => openChip(this, e, event)}
-                                                        class="event-chip ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''}"
+                                                        class="event-chip ${e.task ? 'task' : ''} ${e.status === 'declined' ? 'declined' : ''} ${e.task?.status === 'completed' ? 'completed' : ''}"
                                                         draggable=${canDragEvent(e) ? 'true' : 'false'}
                                                         @dragstart=${(event: DragEvent) => startEventDrag(event, e, d)} @dragend=${stopEventDrag}
                                                         ?data-push-updated=${e.pushUpdated}
                                                         style=${e.color ? `--event-color: ${e.color}; --event-text: ${textOnCalendarColor(e.color)}` : nothing}
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
-                                                        ${e.task ? renderIcon('checkCircle') : html`
+                                                        ${e.task && e.task.status !== 'completed' ? renderIcon('checkCircle') : html`
                                                             <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
                                                         `}<bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
                                                     </button>

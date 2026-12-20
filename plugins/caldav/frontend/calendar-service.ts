@@ -3,7 +3,7 @@ import { davReadError } from './dav-state';
 import { encodePathParam, fetchWithTimeout, HttpStatusError } from '../../../frontend/src/utils/fetch-utils';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
 import { getTagTextColor } from '../../../frontend/src/utils/flags';
-import { dueOf, isClosed, type TaskData } from './tasks-service';
+import { dueOf, type TaskData } from './tasks-service';
 import { invitationService, type CalendarResourceType, type InvitationPerson, type SavedInvitation } from './invitation-service';
 import type { EventLink } from './event-links';
 
@@ -791,18 +791,18 @@ export function openChip(view: HTMLElement, chip: EventData, click: Event) {
 }
 
 /**
- * The open tasks that have a due date, as chips for the calendar.
+ * The tasks that have a due date, as chips for the calendar.
  *
  * A chip sits in the all-day row of its due date whether or not the task has
  * a due time: a deadline is a moment, not a span to draw across the hours. A
  * repeating task shows once, on the date it is due now; ticked off, it moves
  * to its next.
  */
-export function taskChips(tasks: TaskData[]): EventData[] {
+export function taskChips(tasks: TaskData[], { includeCompleted = false }: { includeCompleted?: boolean } = {}): EventData[] {
     const chips: EventData[] = [];
     for (const task of tasks) {
         const due = dueOf(task);
-        if (!due || isClosed(task)) continue;
+        if (!due || task.status === 'cancelled' || (task.status === 'completed' && !includeCompleted)) continue;
         const next = new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1);
         chips.push({
             uid: task.uid,

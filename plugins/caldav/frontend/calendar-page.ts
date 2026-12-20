@@ -62,6 +62,7 @@ import { renderIcon } from '../../../frontend/src/utils/ui';
 import { isSettingsHash, matchesTabRoute } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
 import { motionStyles } from '../../../frontend/src/utils/motion';
+import { checkboxStyles } from '../../../frontend/src/utils/checkbox-styles';
 import { browserCalendarZone, calendarZoneContext, loadCalendarZone, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { CALENDAR_VIEW_SHORTCUTS, characterShortcutAllowed } from '../../../frontend/src/utils/keyboard-shortcuts';
 import { isolatedCaption, isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
@@ -165,6 +166,7 @@ const SIDEBAR_WIDTH_MAX = 500;
 const SIDEBAR_COLLAPSE_THRESHOLD = 120;
 
 const SHOW_TASKS_KEY = 'alps.calendar.showTasks';
+const SHOW_COMPLETED_KEY = 'alps.calendar.showCompletedTasks';
 
 // Match the limits on calendar paths in the account's settings record.
 const MAX_HIDDEN_CALENDARS = 200;
@@ -230,18 +232,18 @@ function dateFromPicker(value: string): Date | undefined {
     if (localDateKey(date) === value) return date;
 }
 
-/** Whether tasks are drawn on the calendar: on unless switched off here. */
-function readShowTasks(): boolean {
+function readTaskSwitch(key: string, fallback: boolean): boolean {
     try {
-        return localStorage.getItem(SHOW_TASKS_KEY) !== 'false';
+        const value = localStorage.getItem(key);
+        return value === null ? fallback : value === 'true';
     } catch {
-        return true;
+        return fallback;
     }
 }
 
-function writeShowTasks(show: boolean) {
+function writeTaskSwitch(key: string, show: boolean) {
     try {
-        localStorage.setItem(SHOW_TASKS_KEY, String(show));
+        localStorage.setItem(key, String(show));
     } catch {
         // Storage refused (a private window): the choice lasts this visit.
     }
@@ -335,7 +337,8 @@ export class CalendarPage extends LitElement {
     private listedCalendarPaths = new Set<string>();
     /** Whether the last read may have left out delegated calendars. */
     private calendarListingPartial = false;
-    @state() private showTasks = readShowTasks();
+    @state() private showTasks = readTaskSwitch(SHOW_TASKS_KEY, true);
+    @state() private showCompletedTasks = readTaskSwitch(SHOW_COMPLETED_KEY, false);
     /** The task open in the panel beside the calendar, and whether it is being edited. */
     @state() private openTask?: TaskData;
     @state() private taskPanelEditing = false;
@@ -396,6 +399,7 @@ export class CalendarPage extends LitElement {
 
     static styles = [
         motionStyles,
+        checkboxStyles,
         sidebarLayoutStyles,
         sectionHeadingStyles,
         popupStyles,
@@ -461,6 +465,35 @@ export class CalendarPage extends LitElement {
         /* As a folder in the mail sidebar is, on any ground. */
         .calendar-item:hover {
             background-color: var(--hover-color, rgba(0, 0, 0, 0.05));
+        }
+
+        @media (pointer: coarse) {
+            .calendar-item {
+                min-block-size: 44px;
+            }
+        }
+
+        .tasks-toggle {
+            position: relative;
+        }
+
+        .task-switch-input {
+            position: absolute;
+            inset: 0;
+            inline-size: 100%;
+            block-size: 100%;
+            margin: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .tasks-toggle:has(.task-switch-input:focus-visible) {
+            outline: 2px solid var(--accent-color, #005A9E);
+            outline-offset: -2px;
+        }
+
+        .completed-toggle {
+            margin-inline-start: 24px;
         }
 
         .calendar-order-status {
@@ -534,7 +567,22 @@ export class CalendarPage extends LitElement {
 
         /* Tasks have no calendar colour of their own. */
         .calendar-checkbox.tasks {
+            flex: none;
+            forced-color-adjust: auto;
             --cal-color: var(--text-secondary, #4b5563);
+        }
+
+        @media (forced-colors: active) {
+            .calendar-checkbox.tasks {
+                border-color: CanvasText;
+                background-color: Canvas;
+            }
+            .calendar-checkbox.tasks.checked {
+                forced-color-adjust: none;
+                border-color: Highlight;
+                background-color: Highlight;
+                --cal-text: HighlightText;
+            }
         }
 
         .calendar-checkbox svg {
@@ -1707,7 +1755,7 @@ export class CalendarPage extends LitElement {
         // leave the calendar's own events on screen, and say so separately.
         // Not during a search, whose results are events.
         const tasksLoad = this.showTasks && !this.searchQuery
-            ? tasksService.fetchTasks('active').catch(err => {
+            ? tasksService.fetchTasks(this.showCompletedTasks ? undefined : 'active').catch(err => {
                 if (isCalDAVNotConfigured(err)) {
                     if (seq === this.fetchSeq) this.notConfigured = true;
                     return null;
@@ -1775,7 +1823,7 @@ export class CalendarPage extends LitElement {
             // Every calendar listed, the task lists among them: a task's chip
             // is drawn in its list's colour.
             const colorOf = calendarColors(calRes.calendars);
-            const events = [...(evRes.events ?? []), ...taskChips(tasks)].map(event => {
+            const events = [...(evRes.events ?? []), ...taskChips(tasks, { includeCompleted: this.showCompletedTasks })].map(event => {
                 const seriesMaster = evRes.series?.[event.path];
                 const source = seriesMaster ?? event;
                 const version = source.etag?.replace(/^"|"$/g, '');
@@ -2085,7 +2133,7 @@ export class CalendarPage extends LitElement {
             this.pendingTaskMove = drop;
             return;
         }
-        const [landed] = taskChips([{ ...task, due }]);
+        const [landed] = taskChips([{ ...task, due }], { includeCompleted: true });
         this.events = this.events.map(e => e.task?.path === task.path ? { ...e, ...landed } : e);
         try {
             const saved = await tasksService.updateTask(task.path, {
@@ -2605,12 +2653,19 @@ export class CalendarPage extends LitElement {
         const listed = this.listedCalendarPaths.has(event.calendarPath);
         const shown = !this.hiddenCalendarPaths.has(event.calendarPath);
         if (!event.task) return listed && shown;
-        return this.showTasks && (!listed || shown);
+        return this.showTasks && (!listed || shown)
+            && (this.showCompletedTasks || event.task.status !== 'completed');
     }
 
     private toggleTasks() {
         this.showTasks = !this.showTasks;
-        writeShowTasks(this.showTasks);
+        writeTaskSwitch(SHOW_TASKS_KEY, this.showTasks);
+        void this.fetchData();
+    }
+
+    private toggleCompletedTasks() {
+        this.showCompletedTasks = !this.showCompletedTasks;
+        writeTaskSwitch(SHOW_COMPLETED_KEY, this.showCompletedTasks);
         void this.fetchData();
     }
 
@@ -2705,8 +2760,8 @@ export class CalendarPage extends LitElement {
     /**
      * The panel's task as the calendar now has it. Not while it is edited:
      * the edit is saved against the version it began from, so that a change
-     * made elsewhere is refused, not overwritten. A task ticked off has no
-     * chip, and stays as it was.
+     * made elsewhere is refused, not overwritten. A hidden task has no chip,
+     * so the panel keeps the last version it received.
      */
     private followOpenTask() {
         const open = this.openTask;
@@ -2715,7 +2770,29 @@ export class CalendarPage extends LitElement {
         if (chip?.task) this.openTask = { ...chip.task, color: chip.color };
     }
 
-    /** A calendar's checkbox, and the Tasks one, answer Space and Enter,
+    private renderTaskSwitch(name: string, label: string, checked: boolean, toggle: () => void) {
+        return html`
+            <label class="calendar-item tasks-toggle ${name}">
+                <input type="checkbox"
+                    class="task-switch-input"
+                    .checked=${checked}
+                    @change=${toggle}
+                    @keydown=${(event: KeyboardEvent) => {
+                        if (event.key === 'Enter' && !event.repeat) {
+                            event.preventDefault();
+                            (event.currentTarget as HTMLInputElement).click();
+                        }
+                    }}
+                >
+                <span class="calendar-checkbox tasks ${checked ? 'checked' : ''}" aria-hidden="true">
+                    ${checked ? renderIcon('check') : nothing}
+                </span>
+                <span>${this.i18nStore?.t(label)}</span>
+            </label>
+        `;
+    }
+
+    /** Calendar and task checkboxes answer Space and Enter,
      * once per press: a key held down would show and hide the calendar
      * over and over, and Tasks would fetch the tasks each time. */
     private handleCheckboxKeyDown(e: KeyboardEvent, toggle: () => void) {
@@ -3348,18 +3425,9 @@ export class CalendarPage extends LitElement {
                                             </div>
                                         </div>
                                     `)}
-                                    <div class="calendar-item tasks-toggle" @click=${this.toggleTasks}>
-                                        <div class="calendar-control"
-                                            role="checkbox"
-                                            tabindex="0"
-                                            aria-checked=${this.showTasks ? 'true' : 'false'}
-                                            @keydown=${(e: KeyboardEvent) => this.handleCheckboxKeyDown(e, () => this.toggleTasks())}
-                                        >
-                                            <div class="calendar-checkbox tasks ${this.showTasks ? 'checked' : ''}">
-                                                ${this.showTasks ? renderIcon('check') : ''}
-                                            </div>
-                                            <span>${this.i18nStore?.t('tasks.title')}</span>
-                                        </div>
+                                    <div role="group" aria-label=${this.i18nStore?.t('tasks.title')}>
+                                        ${this.renderTaskSwitch('active-toggle', 'tasks.title', this.showTasks, () => this.toggleTasks())}
+                                        ${this.showTasks ? this.renderTaskSwitch('completed-toggle', 'tasks.completed', this.showCompletedTasks, () => this.toggleCompletedTasks()) : nothing}
                                     </div>
                                 </div>
 

@@ -84,6 +84,34 @@ describe('the calendar page', () => {
         expect(shown(el)).toEqual(['rent', 'passport']);
     });
 
+    it('includes only dated, completed tasks alongside open work when enabled, and remembers the choice', async () => {
+        const done = { ...rent, status: 'completed' as const };
+        const tasks = [done, passport, task('cancelled', { due: rent.due, status: 'cancelled' }), task('undated', { status: 'completed' })];
+        const { el, fetchTasks } = await calendarPage(tasks);
+        expect(shown(el)).toEqual(['passport']);
+
+        const group = shadow(el, '[role="group"]');
+        expect(group.getAttribute('aria-label')).toBe('tasks.title');
+        const completed = shadow<HTMLInputElement>(el, '.completed-toggle input[type=checkbox]');
+        expect(completed.checked).toBe(false);
+        expect(paintOf(shadow(el, '.tasks-toggle .calendar-checkbox'), 'flex')).toBe('0 0 auto');
+        completed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(shown(el)).toEqual(['rent', 'passport']));
+        expect(completed.checked).toBe(true);
+        expect(fetchTasks).toHaveBeenLastCalledWith(undefined);
+        el.toggleCalendar('/cal/work/');
+        expect(shown(el)).toEqual(['passport']);
+
+        cleanup();
+        const again = await calendarPage(tasks);
+        expect(shown(again.el)).toEqual(['rent', 'passport']);
+        const againCompleted = shadow<HTMLInputElement>(again.el, '.completed-toggle input[type=checkbox]');
+        expect(againCompleted.checked).toBe(true);
+        againCompleted.click();
+        expect(shown(again.el)).toEqual(['passport']);
+        await vi.waitFor(() => expect(again.fetchTasks).toHaveBeenLastCalledWith('active'));
+    });
+
     it('hides a task with its calendar, while a task-only list follows the Tasks switch alone', async () => {
         const { el } = await calendarPage();
         el.toggleCalendar('/cal/work/');
@@ -238,5 +266,15 @@ describe('a task chip', () => {
             expect(paintOf(tasks[0], 'border')).toBe('1px solid #16a34a');
             expect(paintOf(tasks[0], 'background-color')).toBe('#ffffff');
         }
+    });
+
+    it('marks completed tasks with a completed badge and list-view completed class', async () => {
+        const [doneChip] = taskChips([task('done', { due: '2026-09-15T00:00:00Z', allDay: true, status: 'completed' })], { includeCompleted: true });
+        const list = await mount<El>('calendar-list-view', { i18nStore, events: [{ ...doneChip, color: '#16a34a' }] });
+        const item = shadow(list, '.event-item');
+        expect(item.classList.contains('completed')).toBe(true);
+        const state = shadow<El>(list, 'calendar-event-state');
+        await state.updateComplete;
+        expect(shadow(state, '.glyph').classList.contains('completed')).toBe(true);
     });
 });

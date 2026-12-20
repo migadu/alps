@@ -4,6 +4,7 @@ import type { I18nStore } from '../../../frontend/src/store/i18n-store';
 import type { EventData } from './calendar-service';
 
 function marker(event?: EventData) {
+    if (event?.task?.status === 'completed') return { glyph: '✓', label: 'tasks.statuses.completed' };
     if (!event || event.task) return;
     if (event.eventState === 'cancelled') return { glyph: '×', label: 'invitations.kinds.cancelled' };
     if (event.eventState === 'tentative' || (event.role === 'attendee' && event.status === 'tentative')) {
@@ -29,6 +30,21 @@ export class CalendarEventState extends LitElement {
             white-space: nowrap;
         }
 
+        .glyph.completed {
+            background: var(--text-secondary, #4b5563);
+            color: var(--bg-primary, #fff);
+            border-color: transparent;
+        }
+
+        @media (forced-colors: active) {
+            .glyph.completed {
+                forced-color-adjust: none;
+                background: CanvasText;
+                color: Canvas;
+                border-color: CanvasText;
+            }
+        }
+
         .glyph {
             display: inline-grid;
             place-items: center;
@@ -47,7 +63,7 @@ export class CalendarEventState extends LitElement {
         const label = this.i18nStore?.t(status.label);
         return html`
             <span class="badge" role="img" aria-label=${label ?? ''} title=${label ?? ''}>
-                <span class="glyph" aria-hidden="true">${status.glyph}</span>
+                <span class="glyph ${this.event?.task ? 'completed' : ''}" aria-hidden="true">${status.glyph}</span>
                 ${this.showLabel ? html`<span>${label}</span>` : nothing}
             </span>
         `;
