@@ -138,26 +138,19 @@ test("a one-off From survives editing the draft and goes out without a saved ide
   const composer = await compose(page, subject);
   const from = composer.getByRole("combobox", { name: "From" });
   await from.selectOption({ label: "Custom address…" });
-  const prompt = composer.locator("ui-prompt");
-  const input = prompt.getByLabel("Email address");
+  const input = composer.getByRole("textbox", { name: "From", exact: true });
+  await expect(input).toBeFocused();
   await expect(input).toHaveValue(USER.address);
-  await input.fill("not an address");
-  await input.press("Enter");
-  await expect(prompt.getByText("Enter an email address, like name@example.com.")).toBeVisible();
-  await input.fill(address);
-  await input.press("Enter");
-  await expect(from).toHaveValue(address);
-  await from.selectOption({ label: "Custom address…" });
+  // Typing replaces only the local part. No Enter or Apply before saving.
+  await page.keyboard.type("alice.Company1");
   await expect(input).toHaveValue(address);
-  await prompt.getByRole("button", { name: "Cancel" }).click();
-  await expect(from).toHaveValue(address);
 
   await composer.locator('alps-icon-btn[title="Save & close"]').click();
   await expect(composer).toHaveCount(0);
   await page.locator('alps-folder-list .folder-item[title="Drafts"]').click();
   await page.locator("alps-message-list .message-item").filter({ hasText: subject }).locator(".message-subject").click();
   await page.locator("alps-message-reader").getByRole("button", { name: "Edit Draft" }).first().click();
-  await expect(from).toHaveValue(address);
+  await expect(input).toHaveValue(address);
   await sendNow(page, composer);
   const sent = await waitForSent((m) => header(m, "Subject") === subject, 20_000);
   expect(sent.from).toBe(address);
@@ -171,12 +164,61 @@ test("a refused custom sender stays selected for correction", async ({ page }) =
   const composer = await compose(page, `Refused custom sender ${Date.now()}`);
   const from = composer.getByRole("combobox", { name: "From" });
   await from.selectOption({ label: "Custom address…" });
-  const input = composer.locator("ui-prompt").getByLabel("Email address");
+  const input = composer.getByRole("textbox", { name: "From", exact: true });
   await input.fill("alice@not-yours.test");
   await input.press("Enter");
   allowConsoleErrors(page, /403/, /Failed to send message/);
   await sendNow(page, composer);
   await expect(toast(page, "You cannot send from this address. Choose another From address.")).toBeVisible();
-  await expect(from).toHaveValue("alice@not-yours.test");
+  await expect(input).toHaveValue("alice@not-yours.test");
+  await expect(input).toBeFocused();
+});
+
+test("Escape restores the previous identity and the picker stays available beside the input", async ({ page }) => {
+  const alias = "engines@work.test";
+  await openIdentity(page);
+  await addAddress(page, "Ada", alias);
+  await page.locator("settings-window .close-btn").click();
+  const composer = await compose(page, `Switch sender ${Date.now()}`);
+  const from = composer.getByRole("combobox", { name: "From" });
+  const input = composer.getByRole("textbox", { name: "From", exact: true });
+  await from.selectOption(alias);
+  await from.selectOption({ label: "Custom address…" });
+  await expect(input).toHaveValue(alias);
+  await input.fill("other@work.test");
+  await input.press("Escape");
+  await expect(input).toHaveCount(0);
+  await expect(from).toHaveValue(alias);
   await expect(from).toBeFocused();
+
+  await from.selectOption({ label: "Custom address…" });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await input.fill("alice.long.company.name.for.a.narrow.screen@example.test");
+  await input.press("Tab");
+  await expect(from).toBeFocused();
+  await expect(from).toBeInViewport();
+  await from.selectOption(USER.address);
+  await expect(input).toHaveCount(0);
+  await expect(from).toHaveValue(USER.address);
+});
+
+test("an incomplete From stays editable and blocks sending and closing", async ({ page }) => {
+  await login(page);
+  const composer = await compose(page, `Unfinished sender ${Date.now()}`);
+  await composer.getByRole("combobox", { name: "From" }).selectOption({ label: "Custom address…" });
+  const input = composer.getByRole("textbox", { name: "From", exact: true });
+  await input.clear();
+  const send = composer.locator(".send-actions").getByRole("button", { name: "Send", exact: true });
+  await expect(send).toBeDisabled();
+  await composer.locator('alps-icon-btn[title="Save & close"]').click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  const error = composer.getByText("Enter an email address, like name@example.com.");
+  await expect(error).toBeVisible();
+  await input.fill("unfinished@");
+  await input.press("Enter");
+  await expect(send).toBeDisabled();
+  await input.fill("alice.updated@example.test");
+  await expect(error).toHaveCount(0);
+  await expect(send).toBeEnabled();
 });

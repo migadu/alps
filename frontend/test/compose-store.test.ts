@@ -372,6 +372,21 @@ describe('editing', () => {
 });
 
 describe('saving everything at sign-out', () => {
+  it('keeps an unfinished custom sender locally until it can be saved with the draft', async () => {
+    signIn('ada@example.com');
+    const store = makeStore();
+    const saveDraft = vi.spyOn(messageOperations, 'saveDraft').mockResolvedValue({ uid: '1', mailbox: 'Drafts' });
+    store.openComposer({ subject: 'work' });
+    const id = composers(store)[0].id;
+    store.updateComposer(id, { customFrom: '' });
+    await expect(store.saveAllDirtyDrafts()).rejects.toBeInstanceOf(DraftFlushError);
+    expect(saveDraft).not.toHaveBeenCalled();
+    expect(storedDrafts('ada@example.com')[0].customFrom).toBe('');
+    store.updateComposer(id, { customFrom: 'ada.work@example.com' });
+    await store.saveAllDirtyDrafts();
+    expect(saveDraft.mock.calls[0][0].get('from')).toBe('ada.work@example.com');
+  });
+
   it('saves each composer worth saving, and keeps open the one the server refused', async () => {
     signIn('ada@example.com');
     const store = makeStore();

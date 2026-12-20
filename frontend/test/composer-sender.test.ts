@@ -108,6 +108,12 @@ describe('what a send or a save posts of its sender', () => {
     return Object.fromEntries(form.entries());
   };
 
+  it('normalizes a typed domain and keeps the account Reply-To only for the account', () => {
+    const settings = { loginAddress: OWN, replyTo: 'replies@example.com' };
+    expect(posted({ customFrom: 'ada@bücher.example' }, settings)).toEqual({ from: 'ada@xn--bcher-kva.example' });
+    expect(posted({ customFrom: OWN }, settings)).toEqual({ reply_to: settings.replyTo });
+  });
+
   it('posts a one-off address without the account Reply-To, even if the option has since been disabled', () => {
     const address = 'ada.Company1@example.com';
     expect(posted({ customFrom: address }, { allowCustomFrom: false, replyTo: OWN })).toEqual({ from: address });
@@ -161,6 +167,13 @@ describe('the From row', () => {
     await field.updateComplete;
     return shadow<HTMLSelectElement>(field, 'select');
   }
+
+  it.each(['', 'partial@'])('does not autosave an unfinished sender %j as the account', async customFrom => {
+    const save = vi.spyOn(messageOperations, 'saveDraft').mockResolvedValue(null);
+    const { el } = await composer({ id: 'draft', text: 'Body', customFrom, dirty: true });
+    expect(await el._saveDraft()).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
 
   it('is not there while there are no other addresses', async () => {
     const { el } = await composer({ id: 'c1', to: [], text: '' }, []);

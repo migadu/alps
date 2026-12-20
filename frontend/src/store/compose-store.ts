@@ -7,7 +7,7 @@ import { appendReplyFields } from '../utils/reply-context';
 import { cidReferencesOf, escapeHtml, withoutCidReferences } from '../utils/html-sanitizer';
 import { DraftFlushError } from '../utils/draft-flush-error';
 import { canonicalRecipient } from '../utils/address-display';
-import { findIdentity } from '../utils/identities';
+import { findIdentity, identityAddress, sameAddress } from '../utils/identities';
 
 /**
  * Where a user's unsent drafts are kept, scoped to WHOSE they are.
@@ -54,6 +54,11 @@ export const draftContentKey = (c: ComposerInstance): string => JSON.stringify([
   (c.attachments || []).map(a => [a._tempId, a.uuid, a.partPath, a.filename]),
 ]);
 
+/** An empty custom field is an unfinished edit. Only undefined selects the menu sender. */
+export function incompleteSender(composer: ComposerInstance): boolean {
+  return composer.customFrom !== undefined && !identityAddress(composer.customFrom);
+}
+
 /**
  * The default sender is the account, with its own Reply-To. An alternate
  * sender gets replies directly. Removing a saved identity while the window
@@ -63,7 +68,12 @@ export function appendSenderFields(formData: FormData, composer: ComposerInstanc
   // A one-off address belongs to the message, even if the server option
   // changes while the window is open. Let the server refuse it in that case
   // rather than silently sending from the account.
-  const sender = composer.customFrom || findIdentity(settings.identities, composer.from)?.address;
+  let sender = findIdentity(settings.identities, composer.from)?.address;
+  if (composer.customFrom !== undefined) {
+    const address = identityAddress(composer.customFrom);
+    if (!address) throw new Error('Incomplete custom sender');
+    sender = sameAddress(address, ownAddress(settings)) ? undefined : address;
+  }
   if (sender) formData.append('from', sender);
   else if (settings.replyTo) formData.append('reply_to', settings.replyTo);
 }
@@ -237,7 +247,7 @@ export interface ComposerInstance {
   /** The address of the identity the message is sent from; none for the
    * account's own (see appendSenderFields). */
   from?: string;
-  /** Kept separately so removing a saved identity cannot make it a one-off choice in an open composer. */
+  /** The inline From field as typed, including a temporarily empty value. */
   customFrom?: string;
   to?: string[];
   cc?: string[];
@@ -728,6 +738,11 @@ export class ComposeStore extends EventTarget {
         if (this.username !== username) throw new DraftFlushError();
         const composer = this.getComposer(id);
         if (!composer) continue;
+        // Keep the local draft until the sender can be stored with it.
+        if (incompleteSender(composer)) {
+          failed = true;
+          continue;
+        }
         if (composer.isSending || composer.isSaving || composer.closing || composer.attachments?.some(a => a.uploading || a.missing)) {
           // Missing placeholders exist only here and in localStorage, never
           // in the saved MIME draft. Even a clean autosaved composer must
