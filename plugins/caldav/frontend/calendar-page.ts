@@ -461,8 +461,11 @@ export class CalendarPage extends LitElement {
         }
         alps-sidebar-content[strip] .calendar-item,
         alps-sidebar-content[strip] .calendar-control {
-            justify-content: center;
+            justify-content: flex-start;
             margin-inline-start: 0;
+        }
+        alps-sidebar-content[strip] .calendar-item {
+            padding-inline: 16px;
         }
         alps-sidebar-content[strip] .calendar-checkbox {
             margin-inline-end: 0;

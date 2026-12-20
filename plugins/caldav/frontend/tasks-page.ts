@@ -168,7 +168,8 @@ export class TasksPage extends LitElement {
                 overflow: hidden;
             }
             alps-sidebar-content[strip] .nav-item {
-                justify-content: center;
+                justify-content: flex-start;
+                padding-inline: 15px;
             }
             alps-sidebar-content[strip] .nav-item > span,
             alps-sidebar-content[strip] .task-list-row > alps-popup:not([open]) {
