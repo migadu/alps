@@ -344,6 +344,9 @@ export class AlpsSidebar extends LitElement {
       gap: 8px;
       background: var(--chrome-bg, var(--bg-secondary, #f9fafb));
     }
+    .collapse-btn[active] {
+      --btn-hover-bg: var(--bg-selected);
+    }
     .footer-actions {
       display: flex;
       flex: 1;
@@ -574,6 +577,8 @@ export class AlpsSidebar extends LitElement {
             <alps-icon-btn 
               class="collapse-btn"
               icon="sidebar"
+              ?active=${!this.collapsed}
+              .expanded=${!this.collapsed}
               title=${this.collapsed ? this.i18nStore?.t('folderList.expandSidebar') : this.i18nStore?.t('folderList.collapseSidebar')}
               @click=${() => this.dispatchEvent(new CustomEvent('toggle-collapse'))}
             ></alps-icon-btn>
