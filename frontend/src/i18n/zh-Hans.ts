@@ -99,6 +99,7 @@ export const zhHans: TranslationDictionary = {
       signature: '签名',
       signatureDesc: '会附加到发送邮件的末尾。',
       signatureLimit: '签名过长。最多可输入 2,048 个字符，带格式的 HTML 不能超过 16 KiB。',
+      signatureImageFailed: '无法添加图片。请尝试较小的 PNG 或 JPEG 文件。',
       signaturePlainEdit: '编辑纯文本将移除格式。',
       replyTo: '回复地址',
       replyToDesc: '可选: 指定用于回复的其它地址。',

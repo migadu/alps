@@ -90,6 +90,7 @@ export const pt = {
       signature: 'Assinatura',
       signatureDesc: 'Adicionada ao final das suas mensagens enviadas.',
       signatureLimit: 'Assinatura demasiado longa. O limite é de 2048 caracteres e 16 KiB de HTML formatado.',
+      signatureImageFailed: 'Não foi possível adicionar a imagem. Experimente um ficheiro PNG ou JPEG mais pequeno.',
       signaturePlainEdit: 'Editar o texto simples remove a formatação.',
       replyTo: 'Endereço de resposta',
       replyToDesc: 'Opcional: especifique um endereço diferente para respostas.',

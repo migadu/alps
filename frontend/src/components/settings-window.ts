@@ -13,6 +13,8 @@ import './alps-icon-btn';
 import './alps-input';
 import './alps-select';
 import './alps-textarea';
+import './alps-toggle';
+import type { AlpsSignatureEditor } from './alps-signature-editor';
 import './alps-setting-group';
 import './settings-accounts';
 import './alps-webauthn-settings';
@@ -93,9 +95,9 @@ export class SettingsWindow extends LitElement {
 
   static styles = [checkboxStyles, css`
     .signature-format {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
+      align-self: flex-end;
+      max-inline-size: 100%;
+      --toggle-padding-inline: 10px;
     }
 
     .signature-status {
@@ -456,6 +458,12 @@ export class SettingsWindow extends LitElement {
    * last thing typed into it would be gone.
    */
   private leave(action: () => void) {
+    // An image is only an edit once the browser has finished resizing it.
+    const pending = this.pendingSignatureImage;
+    if (pending) {
+      void pending.then(() => this.leave(action));
+      return;
+    }
     const active = deepActiveElement();
     if (active instanceof HTMLElement && (active.localName === 'input' || active.localName === 'textarea' || active.isContentEditable)) {
       active.blur();
@@ -473,7 +481,7 @@ export class SettingsWindow extends LitElement {
    * before an automatic reload, which waits for it.
    */
   get hasUnsavedChanges(): boolean {
-    if (this.oversizedSignature !== undefined) return true;
+    if (this.oversizedSignature !== undefined || this.pendingSignatureImage) return true;
     const wrapper = this.shadowRoot?.querySelector('.settings-content-wrapper');
     return [...(wrapper?.children ?? [])].some((section) => (section as Partial<UnsavedChanges>).hasUnsavedChanges === true);
   }
@@ -661,6 +669,16 @@ export class SettingsWindow extends LitElement {
     `;
   }
 
+  private get pendingSignatureImage() {
+    return this.shadowRoot?.querySelector<AlpsSignatureEditor>('alps-signature-editor')?.pendingImage;
+  }
+
+  private async switchSignatureFormat(e: CustomEvent<{ value: string }>) {
+    const pending = this.pendingSignatureImage;
+    if (pending) await pending;
+    this.richSignature = e.detail.value === 'html';
+  }
+
   private editSignature(value: Signature) {
     // Let the user shorten an oversized paste in place, without ever
     // installing it in the composer or blocking other settings writes.
@@ -678,10 +696,13 @@ export class SettingsWindow extends LitElement {
     const editor = { component: 'alps-signature-editor', load: () => import('./alps-signature-editor') };
     return html`
       <alps-setting-group label=${label} description=${t('settings.identity.signatureDesc')}>
-        <div class="signature-format" role="group" aria-label=${label}>
-          <alps-button .pressed=${!rich} @click=${() => { this.richSignature = false; }}>${t('settings.reading.plainText')}</alps-button>
-          <alps-button .pressed=${rich} @click=${() => { this.richSignature = true; }}>${t('settings.reading.richText')}</alps-button>
-        </div>
+        <alps-toggle class="signature-format" .label=${label} .value=${rich ? 'html' : 'text'}
+          .options=${[
+            { value: 'text', label: t('settings.reading.plainText') },
+            { value: 'html', label: t('settings.reading.richText') },
+          ]}
+          @change=${this.switchSignatureFormat}
+        ></alps-toggle>
         ${rich ? loadComponent(editor, () => this.requestUpdate()) ? html`
           <alps-signature-editor .value=${value} label=${label} .errorMessage=${error}
             @signature-input=${(e: CustomEvent<Signature>) => {

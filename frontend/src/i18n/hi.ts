@@ -97,6 +97,7 @@ export const hi = {
       signature: 'हस्ताक्षर',
       signatureDesc: 'आपके भेजे गए संदेशों के अंत में जोड़ा जाता है।',
       signatureLimit: 'हस्ताक्षर बहुत लंबा है। अधिकतम 2,048 वर्ण और 16 KiB फ़ॉर्मैट किया हुआ HTML इस्तेमाल करें।',
+      signatureImageFailed: 'चित्र नहीं जोड़ा जा सका। छोटी PNG या JPEG फ़ाइल आज़माएँ।',
       signaturePlainEdit: 'सादा टेक्स्ट बदलने से फ़ॉर्मैटिंग हट जाती है।',
       replyTo: 'उत्तर का पता',
       replyToDesc: 'वैकल्पिक: उत्तर के लिए अलग पता दें।',

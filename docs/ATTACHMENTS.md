@@ -10,7 +10,9 @@ In rich text, use **Insert Image** next to the paperclip, paste an image from th
 
 Use the paperclip or drop a file outside the body to attach it separately. In plain text all dropped files are attachments. Switching a rich message to plain text leaves embedded images out of the next save or send. Switch back before saving to keep them.
 
-Inline images use the same uploads and size limits as attached files. For each new image the composer posts `inline_upload_<uuid>` with its Content-ID alongside `attachment-uuids`. The HTML refers to the image by `cid:`. ALPS writes the image as an inline part of `multipart/related` and returns its part path when the draft is saved. Subsequent saves and sends use that path and keep the Content-ID.
+Images inserted in the composer use the same uploads and size limits as attached files. For each new image the composer posts `inline_upload_<uuid>` with its Content-ID alongside `attachment-uuids`. The HTML refers to the image by `cid:`. ALPS writes the image as an inline part of `multipart/related` and returns its part path when the draft is saved. Subsequent saves and sends use that path and keep the Content-ID.
+
+A [signature logo](ARCHITECTURE.md#message-signatures) is already stored with the signature. Its image data travels in `signature_images` on the first draft save or send. After a save it uses the stored part path just like other inline images.
 
 ## The Attachment Lifecycle
 

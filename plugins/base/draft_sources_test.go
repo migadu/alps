@@ -351,3 +351,25 @@ func TestHTTP_InlineImageUpload(t *testing.T) {
 		t.Errorf("stored image = %q, want %q", got, image)
 	}
 }
+
+func TestHTTP_SignatureImages(t *testing.T) {
+	s := newIMAPTestServer(t, figuresMessage)
+	s.login()
+	s.expect(s.do("POST", "/mailboxes", url.Values{"name": {"Drafts"}}), http.StatusOK)
+	const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="
+	form := url.Values{"save_as_draft": {"1"}, "html": {`<img src="cid:logo@alps">`}}
+	for _, invalid := range []string{
+		`{"logo@alps":"data:image/svg+xml;base64,PHN2Zy8+"}`,
+		`{"logo@alps":"data:image/png;base64,PHN2Zy8+"}`,
+		`{"other@alps":"` + pixel + `"}`,
+		`{"logo@alps":"` + strings.Repeat("a", 16385) + `"}`,
+	} {
+		form.Set("signature_images", invalid)
+		s.expect(s.do("POST", "/messages", form), http.StatusBadRequest)
+	}
+	form.Set("signature_images", `{"logo@alps":"`+pixel+`"}`)
+	saved := s.saveDraft(form)
+	if len(saved.Attachments) != 1 || !saved.Attachments[0].Inline || saved.Attachments[0].Name != "signature.png" {
+		t.Fatalf("want one inline logo, got %+v", saved.Attachments)
+	}
+}

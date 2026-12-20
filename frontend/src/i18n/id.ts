@@ -97,6 +97,7 @@ export const id = {
       signature: 'Tanda Tangan',
       signatureDesc: 'Ditambahkan di akhir pesan terkirim Anda.',
       signatureLimit: 'Tanda tangan terlalu panjang. Gunakan maksimal 2.048 karakter dan 16 KiB HTML berformat.',
+      signatureImageFailed: 'Gambar tidak dapat ditambahkan. Coba berkas PNG atau JPEG yang lebih kecil.',
       signaturePlainEdit: 'Mengedit teks biasa akan menghapus pemformatan.',
       replyTo: 'Alamat Balasan',
       replyToDesc: 'Opsional: tentukan alamat lain untuk balasan.',

@@ -1,6 +1,19 @@
 import { cidReferencesOf } from './html-sanitizer';
 import { Logger } from './logger';
 
+export const imageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'];
+
+export function clipboardImages(data: DataTransfer | null): File[] {
+  const raw = Array.from(data?.files || []);
+  const candidates = raw.length
+    ? raw
+    : Array.from(data?.items || [])
+        .filter(item => item.kind === 'file')
+        .map(item => item.getAsFile())
+        .filter((file): file is File => !!file);
+  return candidates.filter(f => imageTypes.includes(f.type));
+}
+
 /** The English fallback for the over-budget refusal, used when a caller has no
  * translation to hand. */
 const DEFAULT_TOO_LARGE = 'Attachments exceed the maximum allowed size.';

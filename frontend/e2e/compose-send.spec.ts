@@ -718,7 +718,7 @@ test('pasted rich signatures survive reload and reach both parts of a new messag
   try {
     await page.goto('/#/settings/identity');
     const settings = page.locator('settings-window');
-    await settings.getByRole('button', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await editor.evaluate(el => {
@@ -747,6 +747,52 @@ test('pasted rich signatures survive reload and reach both parts of a new messag
     expect(textPart(sent, 'html')).toContain('<strong>Ada</strong>');
     expect(textPart(sent, 'html')).toContain('href="https://example.org/"');
     expect(textPart(sent, 'html')).not.toContain('tracker');
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+test('a pasted logo alone survives settings, a saved draft and delivery as an inline image', async ({ page }) => {
+  await login(page);
+  try {
+    await page.goto('/#/settings/identity');
+    const settings = page.locator('settings-window');
+    const toggle = settings.getByRole('radiogroup', { name: 'Signature' });
+    const field = settings.locator('alps-textarea textarea');
+    await expect(toggle.getByRole('radio', { name: 'Plain Text' })).toBeChecked();
+    const box = (await toggle.boundingBox())!;
+    const input = (await field.boundingBox())!;
+    expect(Math.abs(box.x + box.width - input.x - input.width)).toBeLessThan(2);
+    expect(box.y + box.height).toBeLessThanOrEqual(input.y);
+    await toggle.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    await transferPixel(editor, 'paste');
+    await expect(editor.locator('img[src]')).toHaveJSProperty('naturalWidth', 1);
+    await expect(settings).toContainText('Autosaved');
+    await page.reload();
+    await expect(editor.locator('img[src]')).toHaveJSProperty('naturalWidth', 1);
+    await settings.locator('.close-btn').click();
+    const composer = await openComposer(page);
+    const image = composer.locator('.ProseMirror img[src]');
+    await expect(image).toHaveJSProperty('naturalWidth', 1);
+    const subject = `Signature logo ${Date.now()}`;
+    await addRecipient(composer, USER.address);
+    await composer.getByPlaceholder('Subject').fill(subject);
+    await composer.locator('alps-icon-btn[title="Save & close"]').click();
+    await expect(composer).toHaveCount(0);
+    await openFolder(page, 'Drafts');
+    await page.locator('alps-message-list .message-item').filter({ hasText: subject }).first().click();
+    await page.locator('alps-message-reader').getByRole('button', { name: 'Edit Draft' }).first().click();
+    await expect(image).toHaveJSProperty('naturalWidth', 1);
+    await sendNow(page, composer);
+    const sent = await sentWithSubject(subject);
+    const ids = [...sent.data.matchAll(/^Content-ID: <([^>]+)>/gim)];
+    expect(ids).toHaveLength(1);
+    expect(textPart(sent, 'html')).toContain(`src="cid:${ids[0][1]}"`);
+    expect(sent.data).toMatch(/multipart\/related/i);
+    expect(sent.data).not.toMatch(/Content-Disposition: attachment|data:image|blob:/i);
   } finally {
     await page.goto('about:blank');
     await resetSettings();

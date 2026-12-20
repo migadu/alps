@@ -137,7 +137,7 @@ export async function handlePresend(payload: any) {
     // Inline PGP encrypts only the message body; attachments travel as separate
     // form fields and would be sent (and stored in Sent) in cleartext. Refuse to
     // send rather than silently leak them under the guise of an encrypted message.
-    const hasAttachments = !!(formData.get('attachment-uuids') || formData.get('prev_attachments'));
+    const hasAttachments = !!(formData.get('attachment-uuids') || formData.get('prev_attachments') || formData.get('signature_images'));
     if (hasAttachments) {
         const msg = composer?.i18nStore?.t('gpg.attachmentsNotEncryptable') as string;
         alert(msg || 'Attachments cannot be encrypted with inline PGP and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.');

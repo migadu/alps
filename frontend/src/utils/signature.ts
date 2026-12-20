@@ -9,7 +9,7 @@ export const signatureText = (signature: Signature) =>
 
 export function signatureFrom(record: { signature?: string; signature_html?: string }): Signature {
   const text = typeof record.signature === 'string' ? record.signature : '';
-  return text && typeof record.signature_html === 'string' && record.signature_html
+  return typeof record.signature_html === 'string' && record.signature_html
     ? { text, html: record.signature_html } : text;
 }
 
@@ -23,10 +23,16 @@ export function signatureLink(url: string): boolean {
   return /^(?:https?:\/\/|mailto:|tel:)\S+$/i.test(url);
 }
 
+/** Only local raster images. The signature editor converts pasted logos
+ * to one of these formats, never retaining an external image URL. */
+export function signatureImage(src: string): boolean {
+  return src.slice(src.indexOf(',') + 1).length % 4 === 0 && /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(src);
+}
+
 /** Neither the account record nor this browser's cache is trusted markup.
- * Read it in an inert template. Rebuild only inline formatting and links,
- * with no styles, images, quote markers or other attributes. */
-export function signatureMarkup(signature: Signature): string {
+ * Read it in an inert template. The editor shows the embedded raster data,
+ * while the composer replaces each image with a reference to a MIME part. */
+export function signatureMarkup(signature: Signature, imageSource: (src: string) => string = src => src): string {
   const plain = escapeHtml(signatureText(signature)).replace(/\r?\n/g, '<br>');
   if (typeof signature === 'string') return plain;
   const template = document.createElement('template');
@@ -36,6 +42,11 @@ export function signatureMarkup(signature: Signature): string {
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const element = node as Element;
     const tag = element.localName;
+    if (tag === 'img') {
+      const src = element.getAttribute('src') ?? '';
+      if (!signatureImage(src)) return '';
+      return `<img src="${escapeHtml(imageSource(src))}" alt="${escapeHtml(element.getAttribute('alt') ?? '')}">`;
+    }
     if (tag === 'br') return '<br>';
     if (tag === 'script' || tag === 'style') return '';
     const inner = Array.from(node.childNodes, render).join('');

@@ -99,6 +99,7 @@ export const nl: TranslationDictionary = {
             signature: 'Handtekening',
             signatureDesc: 'Wordt aan het einde van je verzonden berichten toegevoegd.',
             signatureLimit: 'De handtekening is te lang. Gebruik maximaal 2.048 tekens en 16 KiB opgemaakte HTML.',
+            signatureImageFailed: 'Kan de afbeelding niet toevoegen. Probeer een kleiner PNG- of JPEG-bestand.',
             signaturePlainEdit: 'Als je de platte tekst bewerkt, verdwijnt de opmaak.',
             replyTo: 'Antwoordadres',
             replyToDesc: 'Optioneel: geef een ander adres op voor antwoorden.',

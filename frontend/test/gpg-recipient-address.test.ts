@@ -197,3 +197,10 @@ describe('translated send failures', () => {
     expect(alerts).toEqual([]);
   });
 });
+
+it('treats signature images like other attachments for inline encryption', async () => {
+  const formData = new FormData();
+  formData.set('signature_images', '{"logo@alps":"data:image/png;base64,..."}');
+  expect(await handlePresend({ instance: { encryptGpg: true }, formData, composer: { i18nStore } })).toBe(false);
+  expect(alerts).toEqual(['gpg.attachmentsNotEncryptable']);
+});

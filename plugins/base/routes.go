@@ -3080,6 +3080,16 @@ func handleComposeNew(ctx *alps.Context) error {
 	// or the earlier part the composer named it by. A draft save answers with
 	// it, so the composer can tell which stored part each of its entries became.
 	var sources []map[string]string
+	if raw := ctx.FormValue("signature_images"); raw != "" {
+		images, err := signatureImages(raw, msg.HTML)
+		if err != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, err)
+		}
+		for _, image := range images {
+			msg.Attachments = append(msg.Attachments, image)
+			sources = append(sources, map[string]string{"signatureCID": image.CID})
+		}
+	}
 
 	// Every id the session does not hold (it ended, or the attachment budget
 	// let the upload go) is refused before anything is taken, all of them
@@ -4839,7 +4849,7 @@ func (s *Settings) check() error {
 	if utf8.RuneCountInString(s.Signature) > 2048 {
 		return fmt.Errorf("signature must be 2048 characters or fewer")
 	}
-	if len(s.SignatureHTML) > 16<<10 {
+	if len(s.SignatureHTML) > maxSignatureHTML {
 		return fmt.Errorf("signature HTML exceeds 16 KiB")
 	}
 	if len(s.From) > 512 {
@@ -5050,8 +5060,9 @@ func handleSettings(ctx *alps.Context) error {
 				settings.SignatureHTML = ""
 			}
 			if req.SignatureHTML != nil {
-				if req.Signature == nil || (*req.Signature == "" && *req.SignatureHTML != "") {
-					return alps.NewHTTPError(http.StatusBadRequest, errors.New("formatted signatures require plain text"))
+				// The plain alternative of a logo alone is empty.
+				if req.Signature == nil {
+					return alps.NewHTTPError(http.StatusBadRequest, errors.New("formatted signatures require a text field"))
 				}
 				settings.SignatureHTML = *req.SignatureHTML
 			}

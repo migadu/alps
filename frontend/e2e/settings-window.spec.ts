@@ -405,7 +405,7 @@ test('a rich signature round trips with a plain alternative and can be cleared',
     await openSettings(page, '#/settings/identity');
     const settings = page.locator('settings-window');
     await signatureField(page).fill('Ada\nEngines');
-    await settings.getByRole('button', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await page.keyboard.press('ControlOrMeta+a');
@@ -415,9 +415,9 @@ test('a rich signature round trips with a plain alternative and can be cleared',
     expect((await savedSignature(page)).signature).toBe('Ada\nEngines');
     await page.reload();
     await expect(editor.locator('strong').first()).toContainText('Ada');
-    await settings.getByRole('button', { name: 'Plain Text', exact: true }).click();
+    await settings.getByRole('radio', { name: 'Plain Text', exact: true }).click();
     await expect(signatureField(page)).toHaveValue('Ada\nEngines');
-    await settings.getByRole('button', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
     await expect(editor.locator('strong').first()).toContainText('Ada');
     await editor.fill('');
     await closeButton(page).click();
@@ -466,7 +466,7 @@ test('typing in a rich signature keeps the caret, including after deleting the l
   try {
     await openSettings(page, '#/settings/identity');
     const settings = page.locator('settings-window');
-    await settings.getByRole('button', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await page.keyboard.type('Contact');
@@ -485,6 +485,69 @@ test('typing in a rich signature keeps the caret, including after deleting the l
     await page.keyboard.type('Replacement');
     await expect(editor).toHaveText('Replacement');
     await expect.poll(async () => (await savedSignature(page)).signature).toBe('Replacement');
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+test('pasting a formatted signature scales its embedded logo and preserves its position', async ({ page }) => {
+  await login(page);
+  try {
+    await openSettings(page, '#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    await editor.evaluate(el => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 300;
+      canvas.getContext('2d')!.fillRect(0, 0, 400, 300);
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/html', `<p><b>Ada</b><img alt="Logo" src="${canvas.toDataURL()}">Engines</p>`);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    await expect(editor.locator('img[src]')).toHaveJSProperty('naturalWidth', 320);
+    await expect(settings).toContainText('Autosaved');
+    await page.reload();
+    const logo = editor.locator('img[alt="Logo"]');
+    await expect(logo).toHaveJSProperty('naturalHeight', 80);
+    await expect(editor.locator('strong')).toHaveText('Ada');
+    expect(await logo.evaluate(img => [img.previousElementSibling?.textContent, img.nextSibling?.textContent])).toEqual(['Ada', 'Engines']);
+    await logo.click();
+    await page.keyboard.press('Delete');
+    await expect(editor.locator('img[src]')).toHaveCount(0);
+    await expect.poll(async () => (await savedSignature(page)).signature_html).not.toContain('data:image');
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+test('closing Settings while a pasted logo is decoding keeps the image', async ({ page }) => {
+  await login(page);
+  try {
+    await openSettings(page, '#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    await editor.evaluate(el => {
+      const decode = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = async function () {
+        HTMLImageElement.prototype.decode = decode;
+        await new Promise<void>(resolve => window.addEventListener('finish-decode', () => resolve(), { once: true }));
+        await decode.call(this);
+      };
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/html', `<img src="${document.createElement('canvas').toDataURL()}">`);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    await closeButton(page).click();
+    await page.evaluate(() => window.dispatchEvent(new Event('finish-decode')));
+    await expect(win(page)).toHaveCount(0);
+    await expect.poll(async () => (await savedSignature(page)).signature_html).toContain('data:image/png');
   } finally {
     await page.goto('about:blank');
     await resetSettings();

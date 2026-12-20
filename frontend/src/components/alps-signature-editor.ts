@@ -1,19 +1,43 @@
 import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { customElement, eventOptions, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
-import { Editor } from '@tiptap/core';
+import { Editor, Node as TiptapNode } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { i18nContext, type I18nStore } from '../store/i18n-store';
 import { isComposingKey } from '../utils/active-element';
 import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
-import { signatureLink, signatureMarkup, type Signature } from '../utils/signature';
+import { clipboardImages, imageTypes } from '../utils/attachment-utils';
+import { signaturePaste } from '../utils/signature-images';
+import { signatureImage, signatureLink, signatureMarkup, type Signature } from '../utils/signature';
 import './alps-button';
 import './alps-icon-btn';
 import './alps-input';
 
+const Logo = TiptapNode.create({
+  name: 'signatureImage',
+  inline: true,
+  group: 'inline',
+  atom: true,
+  addAttributes() {
+    return { src: { parseHTML: () => null }, alt: { default: '' } };
+  },
+  parseHTML() {
+    return [{
+      tag: 'img[src]',
+      getAttrs: el => {
+        const src = el.getAttribute('src') ?? '';
+        return signatureImage(src) ? { src } : false;
+      },
+    }];
+  },
+  renderHTML({ node }) {
+    return ['img', { src: node.attrs.src, alt: node.attrs.alt }];
+  },
+});
+
 /** Loaded only for a formatted signature. Pasted HTML goes through the same
- * restricted schema as typed text. No image or quoted-message nodes. */
+ * restricted schema as typed text. */
 @customElement('alps-signature-editor')
 export class AlpsSignatureEditor extends LitElement {
   @consume({ context: i18nContext }) private i18n!: I18nStore;
@@ -21,6 +45,7 @@ export class AlpsSignatureEditor extends LitElement {
   @property() label = '';
   @property() errorMessage = '';
   @state() private link: string | null = null;
+  @state() pendingImage?: Promise<void>;
   private editor?: Editor;
   private displayed?: Signature;
 
@@ -36,6 +61,9 @@ export class AlpsSignatureEditor extends LitElement {
       line-height: 1.5;
     }
     p { margin: 0; }
+    img[src] { max-inline-size: 100%; block-size: auto; }
+    img.ProseMirror-separator { inline-size: 0; block-size: 0; }
+    img.ProseMirror-selectednode { outline: 2px solid var(--accent-color); }
     a { color: var(--accent-color); }
   `];
 
@@ -63,7 +91,7 @@ export class AlpsSignatureEditor extends LitElement {
       this.editor = new Editor({
         element: this.renderRoot.querySelector('.editor')!,
         injectCSS: false,
-        extensions: [StarterKit.configure({
+        extensions: [Logo, StarterKit.configure({
           heading: false, blockquote: false, code: false, codeBlock: false,
           bulletList: false, orderedList: false, listItem: false, listKeymap: false,
           horizontalRule: false, trailingNode: false,
@@ -78,7 +106,7 @@ export class AlpsSignatureEditor extends LitElement {
         onTransaction: () => this.requestUpdate(),
         onUpdate: ({ editor }) => {
           const text = editor.getText({ blockSeparator: '\n' });
-          this.displayed = text ? { text, html: editor.getHTML() } : '';
+          this.displayed = editor.isEmpty ? '' : { text, html: editor.getHTML() };
           this.dispatchEvent(new CustomEvent('signature-input', { detail: this.displayed }));
         },
         onBlur: () => this.dispatchEvent(new Event('signature-blur')),
@@ -91,6 +119,50 @@ export class AlpsSignatureEditor extends LitElement {
         this.displayed = this.value;
         this.editor.commands.setContent(signatureMarkup(this.value), { emitUpdate: false, parseOptions: { preserveWhitespace: true } });
       }
+    }
+  }
+
+  @eventOptions({ capture: true })
+  private paste(e: ClipboardEvent) {
+    const data = e.clipboardData;
+    if (!data) return;
+    const paste = signaturePaste(data.getData('text/html'), clipboardImages(data));
+    if (!paste) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.insertLogo(paste);
+  }
+
+  private pickLogo() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = imageTypes.join(',');
+    input.onchange = () => {
+      const paste = signaturePaste('', Array.from(input.files ?? []));
+      if (paste) this.insertLogo(paste);
+    };
+    input.click();
+  }
+
+  private insertLogo(paste: Promise<string>) {
+    const pending = Promise.all([this.pendingImage, this.applyLogo(paste)]).then(() => {
+      if (this.pendingImage === pending) this.pendingImage = undefined;
+    });
+    this.pendingImage = pending;
+  }
+
+  private async applyLogo(paste: Promise<string>) {
+    const editor = this.editor;
+    try {
+      const markup = await paste;
+      if (!editor || editor.isDestroyed) return;
+      editor.view.pasteHTML(markup);
+      if (this.matches(':focus-within')) editor.view.focus();
+    } catch {
+      if (!editor || editor.isDestroyed) return;
+      window.dispatchEvent(new CustomEvent('show-toast', {
+        detail: { message: this.i18n.t('settings.identity.signatureImageFailed'), type: 'error' },
+      }));
     }
   }
 
@@ -118,6 +190,9 @@ export class AlpsSignatureEditor extends LitElement {
         `)}
         <alps-icon-btn icon="linkSimple" title=${t('floatingComposer.insertLink')} ?active=${editor?.isActive('link')}
           @click=${() => { this.link = this.link === null ? editor?.getAttributes('link').href ?? '' : null; }}></alps-icon-btn>
+        <alps-icon-btn icon="image" title=${t('floatingComposer.insertImage')} ?disabled=${this.pendingImage}
+          @click=${this.pickLogo}></alps-icon-btn>
+        ${this.pendingImage ? html`<alps-loader .text=${t('settings.loading')}></alps-loader>` : nothing}
       </div>
       ${this.link === null ? nothing : html`
         <div class="link">
@@ -135,7 +210,7 @@ export class AlpsSignatureEditor extends LitElement {
           ` : nothing}
         </div>
       `}
-      <div class="editor"></div>
+      <div class="editor" @paste=${this.paste}></div>
       ${this.errorMessage ? html`<p id="signature-error" class="field-error" role="alert">${this.errorMessage}</p>` : nothing}
     `;
   }

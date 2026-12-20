@@ -91,6 +91,7 @@ export const it = {
       signature: 'Firma',
       signatureDesc: 'Aggiunta alla fine dei messaggi inviati.',
       signatureLimit: 'Firma troppo lunga. Il limite è di 2.048 caratteri e 16 KiB di HTML formattato.',
+      signatureImageFailed: 'Impossibile aggiungere l’immagine. Prova con un file PNG o JPEG più piccolo.',
       signaturePlainEdit: 'La modifica del testo semplice rimuove la formattazione.',
       replyTo: 'Indirizzo Rispondi a',
       replyToDesc: 'Opzionale: specifica un indirizzo diverso per le risposte.',

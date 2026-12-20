@@ -91,6 +91,7 @@ export const sr = {
       signature: 'Potpis',
       signatureDesc: 'Dodaje se na kraj poslatih poruka.',
       signatureLimit: 'Potpis je predugačak. Dozvoljeno je najviše 2.048 znakova i 16 KiB formatiranog HTML-a.',
+      signatureImageFailed: 'Sliku nije moguće dodati. Pokušajte sa manjom slikom.',
       signaturePlainEdit: 'Uređivanjem običnog teksta uklanja se formatiranje.',
       replyTo: 'Adresa za odgovor',
       replyToDesc: 'Opciono: navedite drugu adresu za odgovore.',
