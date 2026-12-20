@@ -586,3 +586,71 @@ test("eight files picked at once all upload, and all eight go out", async ({ pag
   const filed = [...sent.data.matchAll(/^Content-Disposition: attachment; filename="?([^"\r\n]+?)"?\r?$/gm)].map((m) => m[1]);
   expect(filed.sort()).toEqual(names);
 });
+
+const pixel = {
+  name: "pixel.png", mimeType: "image/png",
+  buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"),
+};
+
+test("insert an inline image between words, reopen the draft and send it", async ({ page }) => {
+  await login(page);
+  const composer = await openComposer(page);
+  const subject = `Inline picture ${Date.now()}`;
+  await addRecipient(composer, USER.address);
+  await fillMessage(composer, subject, "BeforeAfter");
+  const editor = composer.locator(".ProseMirror");
+  for (let i = 0; i < 5; i++) await editor.press("ArrowLeft");
+  const button = composer.locator('alps-icon-btn[title="Insert Image"]');
+  await expect(button).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await button.click();
+  await (await chooser).setFiles(pixel);
+  const image = editor.locator('img[alt="pixel.png"]');
+  await expect(image).toHaveJSProperty("naturalWidth", 1);
+  await expect(composer.locator("alps-attachment-pill")).toHaveCount(0);
+  await composer.locator('alps-icon-btn[title="Save & close"]').click();
+  await expect(composer).toHaveCount(0);
+  await openFolder(page, "Drafts");
+  await page.locator("alps-message-list .message-item").filter({ hasText: subject }).first().click();
+  await page.locator("alps-message-reader").getByRole("button", { name: "Edit Draft" }).first().click();
+  await expect(image).toHaveJSProperty("naturalWidth", 1);
+  await editor.press("End");
+  await editor.pressSequentially("!");
+  await sendNow(page, composer);
+  const { data } = await sentWithSubject(subject);
+  const cid = data.match(/^Content-ID: <([^>]+)>/im)?.[1];
+  expect(cid).toBeTruthy();
+  expect(data).toMatch(/multipart\/related/i);
+  expect(data.replace(/=\r?\n/g, "").replaceAll("=3D", "=")).toContain(`Before<img src="cid:${cid}"`);
+  expect(data).toContain("After!");
+  expect(data).toMatch(/Content-Disposition: inline; filename="?pixel.png/i);
+  expect(data).not.toMatch(/Content-Disposition: attachment/i);
+  expect(data).not.toContain("blob:");
+});
+
+test("dropping an image and a document into the rich text body embeds only the image", async ({ page }) => {
+  await login(page);
+  const composer = await openComposer(page);
+  const subject = `Dropped picture ${Date.now()}`;
+  await addRecipient(composer, USER.address);
+  await composer.getByPlaceholder("Subject").fill(subject);
+  const editor = composer.locator(".ProseMirror");
+  await editor.evaluate((el, encoded) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))], "pixel.png", { type: "image/png" }));
+    transfer.items.add(new File(["A note"], "note.txt", { type: "text/plain" }));
+    const { x, y } = el.getBoundingClientRect();
+    for (const type of ["dragover", "drop"]) {
+      el.dispatchEvent(new DragEvent(type, { clientX: x + 2, clientY: y + 2, dataTransfer: transfer,
+        bubbles: true, composed: true, cancelable: true }));
+    }
+  }, pixel.buffer.toString("base64"));
+  await expect(editor.locator('img[alt="pixel.png"]')).toHaveJSProperty("naturalWidth", 1);
+  await expect(composer.locator("alps-attachment-pill")).toHaveCount(1);
+  await expect(composer.locator("alps-attachment-pill")).toContainText("note.txt");
+  await expect(composer.locator(".progress-bar")).toHaveCount(0);
+  await sendNow(page, composer);
+  const { data } = await sentWithSubject(subject);
+  expect(data).toMatch(/Content-Disposition: inline; filename="?pixel.png/i);
+  expect(data).toMatch(/Content-Disposition: attachment; filename="?note.txt/i);
+});

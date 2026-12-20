@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
@@ -18,9 +19,17 @@ import (
 // id the session keeps it under.
 func (s *testServer) upload(name, content string) string {
 	s.t.Helper()
+	return s.uploadAs(name, content, "application/octet-stream")
+}
+
+func (s *testServer) uploadAs(name, content, mimeType string) string {
+	s.t.Helper()
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)
-	part, err := w.CreateFormFile("attachments", name)
+	part, err := w.CreatePart(textproto.MIMEHeader{
+		"Content-Disposition": {multipart.FileContentDisposition("attachments", name)},
+		"Content-Type":        {mimeType},
+	})
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -308,5 +317,28 @@ func TestHTTP_ADraftSaveAnswersWithTheStoredDraftsStructure(t *testing.T) {
 	chart := byName(t, saved.Attachments)["chart.png"]
 	if got := pathOfContentID(*saved.Structure, "<chart@remote.test>", ""); got == "" || got != chart.PartPath {
 		t.Errorf("the structure holds the chart at %q, the answer stores it at %q", got, chart.PartPath)
+	}
+}
+
+func TestHTTP_InlineImageUpload(t *testing.T) {
+	s := newIMAPTestServer(t, figuresMessage)
+	s.login()
+	s.expect(s.do("POST", "/mailboxes", url.Values{"name": {"Drafts"}}), http.StatusOK)
+	const image = "\x89PNG\r\n\x1a\n"
+	id := s.uploadAs("chart.png", image, "image/png")
+	form := url.Values{
+		"save_as_draft":       {"1"},
+		"html":                {`<p><img src="cid:chart@alps"></p>`},
+		"attachment-uuids":    {id},
+		"inline_upload_" + id: {"bad\r\nvalue"},
+	}
+	s.expect(s.do("POST", "/messages", form), http.StatusBadRequest)
+	form.Set("inline_upload_"+id, "chart@alps")
+	saved := s.saveDraft(form)
+	if len(saved.Attachments) != 1 || !saved.Attachments[0].Inline || saved.Attachments[0].Source.UUID != id {
+		t.Fatalf("want one inline part from upload %s, got %+v", id, saved.Attachments)
+	}
+	if got := s.partBody(saved.Mailbox, saved.UID, saved.Attachments[0].PartPath); got != image {
+		t.Errorf("stored image = %q, want %q", got, image)
 	}
 }

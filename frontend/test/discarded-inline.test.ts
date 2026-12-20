@@ -98,3 +98,12 @@ describe('inline resources an HTML save leaves out', () => {
     });
   });
 });
+
+it('omits a newly inserted image deleted before or after its first save', () => {
+  const image = { inline: true, inserted: true, contentId: 'new@alps', uuid: 'upload' };
+  const composer = { id: 'a', format: 'html' as const, html: '<p>words</p>', attachments: [image] };
+  expect(postedAttachments(composer)).toEqual([]);
+  const stored = reconcileSavedAttachments([image], [image], [{ inline: true, partPath: '2', source: { uuid: 'upload' } }]);
+  expect(postedAttachments({ ...composer, attachments: stored })).toEqual([]);
+  expect(postedAttachments({ ...composer, html: '<img src="cid:new@alps">', attachments: stored })).toEqual(stored);
+});
