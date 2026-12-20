@@ -1229,6 +1229,15 @@ export class MessageList extends LitElement {
   // Settings can change while this list remains open. Build the lookup once
   // for the whole list, including the members of expanded threads.
   @state() private ownAddresses = new Set<string>();
+  private subscribedSettings?: SettingsStore;
+
+  private syncSettingsSubscription() {
+    if (this.subscribedSettings === this.settingsStore) return;
+    this.subscribedSettings?.removeEventListener('change', this.syncOwnAddresses);
+    this.subscribedSettings = this.settingsStore;
+    this.subscribedSettings?.addEventListener('change', this.syncOwnAddresses);
+    this.syncOwnAddresses();
+  }
 
   private syncOwnAddresses = () => {
     const settings = this.settingsStore?.getState();
@@ -1241,8 +1250,8 @@ export class MessageList extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this.syncSettingsSubscription();
     this.syncOwnAddresses();
-    this.settingsStore?.addEventListener('change', this.syncOwnAddresses);
     if (this.membersNeedRead) this.requestUpdate();
     messageSync.addEventListener('sync-start', this.handleSyncStart);
     messageSync.addEventListener('sync-success', this.handleSyncEnd);
@@ -1275,7 +1284,8 @@ export class MessageList extends LitElement {
     messageSync.removeEventListener('sync-error', this.handleSyncEnd);
     messageSync.removeEventListener('sync-unchanged', this.handleSyncEnd);
     this.i18nStore?.removeEventListener('change', this._handleStoreChange);
-    this.settingsStore?.removeEventListener('change', this.syncOwnAddresses);
+    this.subscribedSettings?.removeEventListener('change', this.syncOwnAddresses);
+    this.subscribedSettings = undefined;
   }
 
   private _handleStoreChange = () => {
@@ -1293,6 +1303,7 @@ export class MessageList extends LitElement {
 
   willUpdate(changedProperties: Map<string, any>) {
     super.willUpdate(changedProperties);
+    if (this.isConnected) this.syncSettingsSubscription();
     if (this.verdictsSignIn !== signIns) {
       this.forgetVerdicts();
     } else if (changedProperties.has('currentMailbox')) {
@@ -1822,8 +1833,9 @@ export class MessageList extends LitElement {
     const allContacts: any[] = [];
     for (const c of rawContacts) {
       const email = c.Mailbox && c.Host ? `${c.Mailbox}@${c.Host}`.toLowerCase() : '';
-      if (email && this.ownAddresses.has(addressKey(email))) continue;
-      const key = email || c.Name || 'unknown';
+      const canonical = email ? addressKey(email) : '';
+      if (canonical && this.ownAddresses.has(canonical)) continue;
+      const key = canonical || c.Name || 'unknown';
       if (key !== 'unknown' && !seenEmails.has(key)) {
         seenEmails.add(key);
         allContacts.push(c);

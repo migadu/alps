@@ -104,4 +104,41 @@ describe('own addresses in a message row', () => {
   it('keeps one participant for mail between the account and its alias', async () => {
     expect(await participants(me, [alias])).toEqual({ avatars: ['me@example.test'], caption: 'Me' });
   });
+
+  it('deduplicates an external participant written in both Unicode and A-label form', async () => {
+    const unicode = { Name: 'Bob', Mailbox: 'bob', Host: 'bücher.test' };
+    const punycode = { Name: 'Bob', Mailbox: 'Bob', Host: 'xn--bcher-kva.test' };
+    expect(await participants(unicode, [me], [punycode])).toEqual({
+      avatars: ['bob@bücher.test'], caption: 'Bob',
+    });
+  });
+
+  it('subscribes to a late settingsStore and updates rows when an alias is added', async () => {
+    verdictServer();
+    let identities: { name: string; address: string }[] = [];
+    const lateStore = Object.assign(new EventTarget(), {
+      getState: () => ({ loginAddress: 'me@example.test', identities }),
+    });
+    const message = row(1);
+    const Envelope = { ...message.Envelope, From: [ada], To: [alias] };
+    const el = await mount(TAG, { currentMailbox: 'INBOX', messages: [{ ...message, Envelope }] });
+    expect(shadowAll(el, 'alps-avatar')).toHaveLength(2);
+
+    await update(el, { settingsStore: lateStore });
+    expect(shadowAll(el, 'alps-avatar')).toHaveLength(2);
+
+    identities = [{ name: 'Work', address: 'work@xn--bcher-kva.test' }];
+    lateStore.dispatchEvent(new Event('change'));
+    await waitFor(() => shadowAll(el, 'alps-avatar').length === 1, 'alias avatar removed');
+    expect(text(el, '.message-sender')).toBe('Ada');
+  });
+
+  it('hides an own alias in Cc on a sent message', async () => {
+    verdictServer();
+    const message = row(1);
+    const Envelope = { ...message.Envelope, From: [me], To: [ada], Cc: [alias] };
+    const el = await mount(TAG, { settingsStore, currentMailbox: 'Sent', currentMailboxRole: 'sent', messages: [{ ...message, Envelope }] });
+    expect(shadowAll<HTMLElement & { email: string }>(el, 'alps-avatar').map(a => a.email)).toEqual(['ada@remote.test']);
+    expect(text(el, '.message-sender')).toBe('Ada');
+  });
 });
