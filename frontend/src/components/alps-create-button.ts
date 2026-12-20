@@ -58,7 +58,7 @@ export class AlpsCreateButton extends LitElement {
     }
 
     :host([collapsed]) .create-text {
-      transition: none;
+      transition: max-width 0.15s ease, opacity 0.1s ease, margin 0.15s ease;
       max-width: 0;
       opacity: 0;
       margin-inline-start: 0;
