@@ -6,7 +6,9 @@ import { linkedAccountsContext, LinkedAccountsStore } from '../store/linked-acco
 import './alps-setting-group';
 import './alps-icon-btn';
 import './alps-avatar';
-import './alps-input';
+import { motionStyles } from '../utils/motion';
+import { fieldStyles } from '../utils/field-styles';
+import { renderIcon } from '../utils/ui';
 import './alps-button';
 import './alps-loader';
 
@@ -18,14 +20,12 @@ export class SettingsAccounts extends LitElement {
     @consume({ context: linkedAccountsContext })
     linkedAccountsStore!: LinkedAccountsStore;
 
-    @state() private newUsername = '';
-    @state() private newPassword = '';
-    @state() private newDisplayName = '';
+    @state() private showPassword = false;
     @state() private isSubmitting = false;
     @state() private error = '';
     @state() private showAddForm = false;
 
-    static styles = css`
+    static styles = [motionStyles, fieldStyles, css`
         :host {
             display: block;
         }
@@ -79,8 +79,25 @@ export class SettingsAccounts extends LitElement {
 
         .form-row {
             display: flex;
-            flex-direction: column;
-            gap: 4px;
+            position: relative;
+            align-items: center;
+        }
+        .field {
+            width: 100%;
+            height: 36px;
+            padding: 0 36px;
+        }
+        .form-row > svg {
+            position: absolute;
+            inset-inline-start: 10px;
+            width: 16px;
+            height: 16px;
+            fill: var(--text-muted);
+            pointer-events: none;
+        }
+        .form-row alps-icon-btn {
+            position: absolute;
+            inset-inline-end: 4px;
         }
 
         .error-message {
@@ -95,7 +112,7 @@ export class SettingsAccounts extends LitElement {
             padding: 16px 0;
             text-align: start;
         }
-    `;
+    `];
 
     private _handleStoreChange = () => {
         this.requestUpdate();
@@ -119,19 +136,28 @@ export class SettingsAccounts extends LitElement {
         this.linkedAccountsStore?.removeEventListener('change', this._handleStoreChange);
     }
 
-    private async handleAdd(e: Event) {
-        e.preventDefault();
-        if (!this.newUsername || !this.newPassword) return;
+    private closeForm() {
+        this.showAddForm = false;
+        this.showPassword = false;
+        this.error = '';
+    }
 
+    private async handleAdd(e: SubmitEvent) {
+        e.preventDefault();
+        if (this.isSubmitting) return;
+
+        // Fill tools can set a field without sending an input event. Read
+        // the form itself, including a password replaced after typing.
+        const data = new FormData(e.currentTarget as HTMLFormElement);
+        const username = String(data.get('username') ?? '').trim();
+        const password = String(data.get('password') ?? '');
+        if (!username || !password) return;
         this.isSubmitting = true;
         this.error = '';
 
         try {
-            await this.linkedAccountsStore.addAccount(this.newUsername, this.newPassword, this.newDisplayName);
-            this.newUsername = '';
-            this.newPassword = '';
-            this.newDisplayName = '';
-            this.showAddForm = false;
+            await this.linkedAccountsStore.addAccount(username, password, String(data.get('display_name') ?? ''));
+            this.closeForm();
             window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.i18nStore?.t('linkedAccounts.addedSuccess') } }));
         } catch (err: any) {
             this.error = err.message || this.i18nStore?.t('linkedAccounts.addError');
@@ -197,43 +223,40 @@ export class SettingsAccounts extends LitElement {
             <alps-setting-group 
                 label="${this.i18nStore?.t('linkedAccounts.addTitle')}"
                 description="${this.i18nStore?.t('linkedAccounts.description')}">
-                <form class="add-form" @submit=${this.handleAdd}>
+                <form class="add-form" method="post" @submit=${this.handleAdd}>
                     <div class="form-row">
-                        <alps-input 
-                            type="email" 
-                            placeholder="${this.i18nStore?.t('login.emailPlaceholder')}"
-                            .value=${this.newUsername}
-                            @input=${(e: Event) => this.newUsername = (e.target as HTMLInputElement).value}
-                            ?required=${true}
-                        ></alps-input>
+                        ${renderIcon('at')}
+                        <input class="field" dir="ltr" name="username" inputmode="email" autocomplete="username"
+                            autocapitalize="none" spellcheck="false" required pattern=".*\\S.*"
+                            placeholder=${this.i18nStore?.t('login.emailPlaceholder')}
+                            aria-label=${this.i18nStore?.t('login.emailPlaceholder')}>
                     </div>
-                    
                     <div class="form-row">
-                        <alps-input 
-                            type="password" icon="key"
-                            placeholder="${this.i18nStore?.t('login.passwordPlaceholder')}"
-                            .value=${this.newPassword}
-                            @input=${(e: Event) => this.newPassword = (e.target as HTMLInputElement).value}
-                            ?required=${true}
-                        ></alps-input>
+                        ${renderIcon('key')}
+                        <input class="field" dir="ltr" name="password" autocomplete="current-password"
+                            type=${this.showPassword ? 'text' : 'password'} required spellcheck="false" autocapitalize="none"
+                            placeholder=${this.i18nStore?.t('login.passwordPlaceholder')}
+                            aria-label=${this.i18nStore?.t('login.passwordPlaceholder')}>
+                        <alps-icon-btn icon=${this.showPassword ? 'eyeSlash' : 'eye'}
+                            title=${this.i18nStore?.t(this.showPassword ? 'general.hidePassword' : 'general.showPassword')}
+                            @click=${() => this.showPassword = !this.showPassword}></alps-icon-btn>
                     </div>
-
                     <div class="form-row">
-                        <alps-input 
-                            type="text" icon="user"
-                            placeholder="${this.i18nStore?.t('settings.identity.displayName')} (${this.i18nStore?.t('general.optional')})"
-                            .value=${this.newDisplayName}
-                            @input=${(e: Event) => this.newDisplayName = (e.target as HTMLInputElement).value}
-                        ></alps-input>
+                        ${renderIcon('user')}
+                        <input class="field" name="display_name" dir="auto" autocomplete="off"
+                            aria-label=${this.i18nStore?.t('settings.identity.displayName')}
+                            placeholder="${this.i18nStore?.t('settings.identity.displayName')} (${this.i18nStore?.t('general.optional')})">
                     </div>
 
-                    ${this.error ? html`<div class="error-message">${this.error}</div>` : ''}
+                    ${this.error ? html`<div role="alert" class="error-message">${this.error}</div>` : ''}
 
+                    <!-- The visible button lives in a shadow root. Enter needs a submitter in this form. -->
+                    <button type="submit" hidden></button>
                     <div class="form-actions">
-                        <alps-button variant="primary" ?disabled=${this.isSubmitting || !this.newUsername || !this.newPassword} ?spinning=${this.isSubmitting} @click=${this.handleAdd}>
+                        <alps-button type="submit" variant="primary" ?spinning=${this.isSubmitting}>
                             ${this.i18nStore?.t('linkedAccounts.linkAccount')}
                         </alps-button>
-                        <alps-button variant="text" @click=${(e: Event) => { e.preventDefault(); this.showAddForm = false; }}>
+                        <alps-button variant="text" ?disabled=${this.isSubmitting} @click=${this.closeForm}>
                             ${this.i18nStore?.t('general.cancel')}
                         </alps-button>
                     </div>

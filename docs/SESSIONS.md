@@ -137,7 +137,11 @@ Behind a load balancer, route each browser to the same node (session affinity), 
 
 ## Linked Accounts
 
-Account linking requires `[server] login_key`. Without it, `POST /accounts` answers 400 `Account linking requires login key to be configured`.
+In **Settings > Linked Accounts**, choose **Link Account**, enter the other account’s login and password or fill them with a password manager, then press **Enter** or choose **Link Account**. The display name is optional. **Cancel** clears the form.
+
+Account linking requires `[server] login_key`. Without it, `POST /accounts` answers 400 `In **Settings > Linked Accounts**, choose **Link Account**, enter the other account’s login and password or fill them with a password manager, then press **Enter** or choose **Link Account**. The display name is optional. **Cancel** clears the form.
+
+Account linking requires login key to be configured`.
 
 Adding an account signs in to it with the password given. This counts against the login rate limits for that account and the client address, like a sign-in at the login form (see [RATELIMIT.md](RATELIMIT.md)).
 
