@@ -264,6 +264,53 @@ test("a conversation row says how many messages it holds", async ({ page }) => {
   await expect(underneath.filter({ hasText: chain.subject })).toHaveCount(2);
 });
 
+test("ultra-compact rows line up with and without a thread, even when expanded", async ({ page }) => {
+  const chain = await deliverChain();
+  const single = `Standalone ${chain.run}`;
+  await deliver({ subject: single });
+  // Only this browser should see the change of density.
+  await page.route("**/settings", async route => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const data = await response.json();
+    const settings = data.Settings ?? {};
+    await route.fulfill({ response, json: {
+      ...data, Settings: { ...settings, ui: { ...settings.ui, densityMode: "ultra-compact" } },
+    } });
+  });
+  await login(page);
+  await expect(page.locator("alps-message-list")).toHaveClass(/density-ultra-compact/);
+  const listed = rows(page, chain.run);
+
+  // A narrow list must still leave room for the subject beside the count.
+  async function expectColumns(count: number) {
+    await expect(listed).toHaveCount(count);
+    const positions = await listed.evaluateAll(items => items.map(row => {
+      const rect = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+      return {
+        star: rect(".star-btn").x,
+        sender: rect(".message-sender").x,
+        subject: rect(".message-subject").x,
+        room: rect(".message-subject").width,
+      };
+    }));
+    for (const pos of positions) {
+      expect(pos.star).toBeLessThan(pos.sender);
+      expect(pos.room).toBeGreaterThan(24);
+      expect(pos.star).toBe(positions[0].star);
+      expect(pos.sender).toBe(positions[0].sender);
+      expect(pos.subject).toBe(positions[0].subject);
+    }
+  }
+
+  await expectColumns(2);
+  await rows(page, chain.subject).locator(".caret-col").click();
+  await expectColumns(4);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(page.locator("alps-message-list .mobile-bottom-header")).toBeVisible();
+  await expectColumns(4);
+});
+
 test("checking a conversation's row checks every message in it", async ({ page }) => {
   // Collapsed, the row is the whole conversation, so its checkbox is too. It
   // stood for the newest message alone: the selection bar said "1 message",
