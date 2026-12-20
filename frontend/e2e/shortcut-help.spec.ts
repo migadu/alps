@@ -282,3 +282,27 @@ test("mail actions keep the cursor on its row and choose a neighbour when the la
     expect(removed.ok()).toBe(true);
   }
 });
+
+test("Delete moves the open message to Trash with Undo and leaves text editing alone", async ({ page }) => {
+  const subject = `Shortcut delete ${unique()}`;
+  await deliver({ subject, body: "Keyboard delete." });
+  await login(page);
+  const message = row(page, subject);
+  await message.locator(".message-subject").click();
+  const body = page.locator("alps-message-reader pre.reader-preformatted");
+  await expect(body).toContainText("Keyboard delete.");
+  const search = page.locator("app-header alps-input input").first();
+  await search.fill("cwuira/f");
+  await search.press("Home");
+  await search.press("Delete");
+  await expect(search).toHaveValue("wuira/f");
+  await search.fill("");
+  await body.click();
+  const moved = written(page, "move");
+  await page.keyboard.press("Delete");
+  await moved;
+  await expect(message).toHaveCount(0);
+  expect(await flagsIn(page, "Trash", subject)).not.toBeNull();
+  await toast(page, /moved to Trash/i).getByRole("button", { name: "Undo" }).click();
+  await expect(message).toBeVisible();
+});

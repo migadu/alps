@@ -80,6 +80,104 @@ async function listed(page: El, messages: any[]) {
 }
 
 describe('mail action shortcuts', () => {
+  it('deletes checked messages before the cursor and offers Undo', async () => {
+    const { page, list } = await shownInbox();
+    page.mailboxes = [{ Name: 'INBOX', Attrs: [] }, { Name: 'Bin', Attrs: ['\\Trash'] }];
+    const moves = vi.spyOn(messageOperations, 'moveMessages').mockResolvedValue({ success: true, uidMapping: { '8': '108' } });
+    const toasts = record<CustomEvent>(window, 'show-toast');
+    press(document.body, 'ArrowDown');
+    page.selectedKeys = new Set(inInbox(8));
+    await page.updateComplete;
+
+    expect(press(listContent(list), 'Delete').defaultPrevented).toBe(true);
+    await waitFor(() => !page.shortcutProcessing);
+    expect(moves).toHaveBeenCalledExactlyOnceWith('INBOX', ['8'], 'Bin');
+    expect(toasts.at(-1)!.detail.actionFn).toBeTypeOf('function');
+    expect(page.messages.map((m: any) => m.UID)).toEqual(['9']);
+  });
+
+  it('deletes the focused conversation without closing a different open message', async () => {
+    const { page, list } = await shownInbox();
+    await listed(page, [message(9), { ...message(8), ThreadCount: 2, SubMessages: [message(4)] }]);
+    page.selectedMessage = page.messages[0];
+    await page.updateComplete;
+    await list.updateComplete;
+    const moves = vi.spyOn(messageOperations, 'moveMessages').mockResolvedValue({ success: true });
+    press(listContent(list), 'ArrowDown');
+    expect(press(listContent(list), 'Delete').defaultPrevented).toBe(true);
+    await waitFor(() => moves.mock.calls.length > 0);
+    expect(moves).toHaveBeenCalledExactlyOnceWith('INBOX', ['8', '4'], 'Trash');
+    expect(page.selectedMessage.UID).toBe('9');
+    expect(page.messages).toHaveLength(1);
+  });
+
+  it.each(['Trash', 'Junk', 'Drafts'])('asks before permanent deletion of a focused row in %s', async role => {
+    const { page, list } = await shownInbox();
+    page.mailboxes = [{ Name: 'INBOX', Attrs: [`\\${role}`] }];
+    const remove = vi.spyOn(messageOperations, 'deleteMessagesResult').mockResolvedValue({ ok: true });
+    const move = vi.spyOn(messageOperations, 'moveMessages').mockResolvedValue({ success: true });
+    press(document.body, 'ArrowDown');
+    expect(press(listContent(list), 'Delete').defaultPrevented).toBe(true);
+    expect(page.pendingDeleteDetails.doomed).toEqual(inInbox(9));
+    expect(page.pendingDeleteDetails.isDrafts).toBe(role === 'Drafts');
+    page._cancelDelete();
+    expect(remove).not.toHaveBeenCalled();
+    expect(move).not.toHaveBeenCalled();
+    press(listContent(list), 'Delete');
+    await page._confirmDelete();
+    expect(remove).toHaveBeenCalledExactlyOnceWith('INBOX', ['9']);
+    expect(page.messages.map((m: any) => m.UID)).toEqual(['8']);
+  });
+
+  it('asks about the entire matching selection before deleting for good', async () => {
+    const { page } = await shownInbox();
+    page.mailboxes = [{ Name: 'INBOX', Attrs: ['\\Trash'] }];
+    page.selectAllMatching = true;
+    page.selectedKeys = new Set(inInbox(9));
+    page.excludedKeys = new Set(inInbox(8));
+    page.totalMessages = 20;
+    press(document.body, 'Delete');
+    expect(page.pendingDeleteDetails?.matching).toEqual({ count: 19, mailbox: 'INBOX', scope: { query: '', except: ['8'] } });
+  });
+
+  it('marks unread explicitly and toggles the focused row’s star', async () => {
+    const { page, list } = await shownInbox();
+    const flags = vi.spyOn(messageOperations, 'setFlag').mockResolvedValue({ ok: true });
+    press(document.body, 'ArrowDown');
+    for (const key of ['u', 'u', 'i', 'i']) {
+      expect(press(listContent(list), key).defaultPrevented).toBe(true);
+      await waitFor(() => !page.shortcutProcessing);
+      await list.updateComplete;
+    }
+    expect(flags.mock.calls).toEqual([
+      ['INBOX', ['9'], ['\\Seen'], 'remove'],
+      ['INBOX', ['9'], ['\\Seen'], 'remove'],
+      ['INBOX', ['9'], ['\\Flagged'], 'add'],
+      ['INBOX', ['9'], ['\\Flagged'], 'remove'],
+    ]);
+  });
+
+  it('keeps Delete and character commands out of fields and ignores modified or repeated Delete', async () => {
+    const { page, list } = await shownInbox();
+    page.selectedKeys = new Set(inInbox(9));
+    const field = document.createElement('input');
+    listContent(list).append(field);
+    const moves = vi.spyOn(messageOperations, 'moveMessages').mockResolvedValue({ success: true });
+    for (const key of ['Delete', 'c', 'w', 'r', 'a', 'f', '/', 'u', 'i']) {
+      expect(press(field, key).defaultPrevented).toBe(false);
+    }
+    for (const init of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true },
+      { repeat: true }, { isComposing: true }, { keyCode: 229 }]) {
+      expect(press(document.body, 'Delete', init).defaultPrevented).toBe(false);
+    }
+    expect(press(document.body, 'Backspace').defaultPrevented).toBe(false);
+    page.settingsStore.getState().keyboardShortcuts = false;
+    for (const key of ['c', 'w', 'r', 'a', 'f', '/', 'u', 'i']) {
+      expect(press(document.body, key).defaultPrevented).toBe(false);
+    }
+    expect(moves).not.toHaveBeenCalled();
+  });
+
   it('marks a cursor row read explicitly, even when pressed again', async () => {
     const { page, list } = await shownInbox();
     await listed(page, [unread(9), unread(8)]);
