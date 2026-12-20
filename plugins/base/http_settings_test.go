@@ -800,3 +800,41 @@ func TestHTTP_SettingsPersistCalendarDisplayZone(t *testing.T) {
 		t.Fatalf("cleared display zone is %q, want browser default", got)
 	}
 }
+
+func TestHTTP_Signature(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+	save := func(body map[string]string, status int) {
+		t.Helper()
+		s.expect(s.do("PUT", "/settings", body), status)
+	}
+	check := func(text, html string) {
+		t.Helper()
+		var got struct {
+			Settings struct {
+				Text string `json:"signature"`
+				HTML string `json:"signature_html"`
+			}
+		}
+		r := s.do("GET", "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		if got.Settings.Text != text || got.Settings.HTML != html {
+			t.Fatalf("signature lengths %d, %d, want %d, %d", len(got.Settings.Text), len(got.Settings.HTML), len(text), len(html))
+		}
+	}
+	text := strings.Repeat("🙂", 2048)
+	rich := "<strong>" + text + "</strong>"
+	save(map[string]string{"signature": text, "signature_html": rich}, http.StatusOK)
+	save(map[string]string{"from": "Ada"}, http.StatusOK)
+	check(text, rich)
+	save(map[string]string{"signature": text + "a"}, http.StatusBadRequest)
+	save(map[string]string{"signature": "Ada", "signature_html": strings.Repeat("x", 16385)}, http.StatusBadRequest)
+	save(map[string]string{"signature_html": rich}, http.StatusBadRequest)
+	check(text, rich)
+	// A plain edit by an older client replaces the whole signature.
+	save(map[string]string{"signature": "Grace"}, http.StatusOK)
+	check("Grace", "")
+	save(map[string]string{"signature": ""}, http.StatusOK)
+	check("", "")
+}

@@ -272,6 +272,20 @@ describe('opening a composer', () => {
     expect(c.text).toContain('-- \nAda <ada@example.com>\r\nR&D <b>dept</b>\n');
   });
 
+  it('uses formatted signatures only in HTML, keeping just inline formatting and safe links', () => {
+    signIn('ada', { signature: {
+      text: 'Ada\nEngines',
+      html: '<strong onclick="go()">Ada</strong><br><a href="https://example.org">Engines</a>'
+        + '<img src="https://example.org/pixel"><script>bad()</script><a href="javascript:bad()">!</a>',
+    } });
+    const store = makeStore();
+    store.openComposer();
+    const [c] = composers(store);
+    expect(c.text).toBe('\n\n-- \nAda\nEngines\n');
+    expect(c.html).toContain('<strong>Ada</strong><br><a href="https://example.org">Engines</a>');
+    expect(c.html).not.toMatch(/onclick|bad|<img|script/);
+  });
+
   it('adds no signature to a draft being reopened, and reuses its window', () => {
     signIn('ada', { signature: 'Ada' });
     const store = makeStore();

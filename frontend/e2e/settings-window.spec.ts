@@ -350,3 +350,96 @@ test('phone keyboard navigation moves focus between the section list and its bac
   // Onto the section just left, not the first row.
   await expect(section(page, 'Appearance')).toBeFocused();
 });
+
+const signatureField = (page: Page) => page.locator('settings-window alps-textarea textarea');
+
+async function savedSignature(page: Page) {
+  const response = await page.request.get('/settings');
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()).Settings;
+}
+
+for (const action of ['reload', 'close tab']) {
+  test(`a focused signature survives ${action} before any PUT reaches the server`, async ({ page, context }) => {
+    await login(page);
+    let next = page;
+    try {
+      await openSettings(page, '#/settings/identity');
+      // Hold the first document's write, even if pagehide tries to flush it.
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      await page.route('**/settings', async route => {
+        if (route.request().method() === 'PUT') {
+          await gate;
+          await route.abort().catch(() => {});
+        } else await route.continue();
+      });
+      const signature = `Ada\n${Date.now()}`;
+      await signatureField(page).fill(signature);
+      await expect(signatureField(page)).toBeFocused();
+      if (action === 'close tab') {
+        await page.close();
+        next = await context.newPage();
+        release();
+        await next.goto('/#/settings/identity');
+      } else {
+        // Leave the document while the field still has focus.
+        await page.unroute('**/settings');
+        release();
+        await page.reload();
+      }
+      await expect(signatureField(next)).toHaveValue(signature);
+      await expect.poll(async () => (await savedSignature(next)).signature).toBe(signature);
+    } finally {
+      if (!next.isClosed()) await next.goto('about:blank');
+      await resetSettings();
+    }
+  });
+}
+
+test('signature length is checked before saving, including non-ASCII text', async ({ page }) => {
+  await login(page);
+  try {
+    await openSettings(page, '#/settings/identity');
+    const signature = 'é'.repeat(2048);
+    await signatureField(page).fill(signature + 'x');
+    await expect(signatureField(page)).toHaveAttribute('aria-invalid', 'true');
+    expect((await savedSignature(page)).signature).toBeUndefined();
+    await signatureField(page).fill(signature);
+    await expect(page.locator('settings-window')).toContainText('Autosaved');
+    expect((await savedSignature(page)).signature).toBe(signature);
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+test('a rich signature round trips with a plain alternative and can be cleared', async ({ page }) => {
+  await login(page);
+  try {
+    await openSettings(page, '#/settings/identity');
+    const settings = page.locator('settings-window');
+    await signatureField(page).fill('Ada\nEngines');
+    await settings.getByRole('button', { name: 'Rich Text (HTML)' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await settings.getByRole('button', { name: 'Bold', exact: true }).click();
+    await expect(editor.locator('strong').first()).toContainText('Ada');
+    await expect.poll(async () => (await savedSignature(page)).signature_html).toContain('<strong>');
+    expect((await savedSignature(page)).signature).toBe('Ada\nEngines');
+    await page.reload();
+    await expect(editor.locator('strong').first()).toContainText('Ada');
+    await settings.getByRole('button', { name: 'Plain Text', exact: true }).click();
+    await expect(signatureField(page)).toHaveValue('Ada\nEngines');
+    await settings.getByRole('button', { name: 'Rich Text (HTML)' }).click();
+    await expect(editor.locator('strong').first()).toContainText('Ada');
+    await editor.fill('');
+    await closeButton(page).click();
+    await expect.poll(async () => (await savedSignature(page)).signature).toBeUndefined();
+    expect((await savedSignature(page)).signature_html).toBeUndefined();
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});

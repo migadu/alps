@@ -801,6 +801,38 @@ describe('a change the server has not taken', () => {
 
   const puts = (calls: { key: string; body?: any }[]) => calls.filter((c) => c.key === 'PUT /settings').map((c) => c.body);
 
+  it('recovers a second edit when the first PUT landed before the tab closed but its response did not', async () => {
+    const before = await signIn('server', () => new Promise<Response>(() => {}));
+    void before.store.updateSettings({ signature: 'first' });
+    void before.store.updateSettings({ signature: 'second' });
+    expect(puts(before.calls)).toEqual([{ signature: 'first' }]);
+
+    const after = await signIn('first', () => json(200));
+    expect(after.store.getState().signature).toBe('second');
+    expect(puts(after.calls)).toEqual([{ signature: 'second' }]);
+  });
+
+  it('does not restore a cached signature after another client cleared it', async () => {
+    localStorage.setItem(`alps_settings_${USER}`, JSON.stringify({signature: 'stale'}));
+    signedIn();
+    serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, { Settings: { language: 'en' } }),
+    });
+    const store = new SettingsStore();
+    await vi.waitFor(() => expect(store.recordRead).toBe(true));
+    expect(store.getState().signature).toBe('');
+    expect(readUserSettings().signature).toBe('');
+  });
+
+  it('reverts a signature the server refused in settings and the composer cache', async () => {
+    const { store } = await signIn('server', () => json(400));
+    await store.updateSettings({ signature: 'rejected' });
+    expect(store.getState().signature).toBe('server');
+    expect(readUserSettings().signature).toBe('server');
+    expect(stored()).toBeNull();
+  });
+
   it('is still set after a reload, and is sent then', async () => {
     const before = await signIn('server', () => json(503));
     await before.store.updateSettings({ signature: 'typed here' });
