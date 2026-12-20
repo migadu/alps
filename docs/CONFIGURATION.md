@@ -165,11 +165,11 @@ Settings required for WebAuthn (Two-Factor Authentication).
 
 | Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `rpid` | String | `"localhost"` | Relying Party ID: the browser-facing hostname (e.g., `"webmail.example.com"`). When it is unset, ALPS warns at startup that 2FA works only from localhost. |
+| `rpid` | String | Hostname of the matched origin | Set a fixed RP ID to share keys between trusted subdomains, for example `"example.com"`. |
 | `display_name` | String | `"Alps Webmail"` | The application name displayed during authentication. |
-| `origins` | Array | `["http://localhost:1323", "http://localhost:5173"]` | Allowed origins (e.g., `["https://webmail.example.com"]`). Must include scheme, no trailing slash. |
+| `origins` | Array | Built-in Let's Encrypt domains on HTTPS port 443 when `rpid` is unset, otherwise localhost | Exact browser origins including scheme and any non-default port, without a trailing slash. An explicit list replaces the defaults. |
 
-Each key falls back to its default on its own, so setting `rpid` without `origins` keeps the localhost origins. ALPS warns at startup about each origin whose host is neither `rpid` nor a name under it, as the localhost origins are then (`WebAuthn: origin "<origin>" is outside rpid "<rpid>"; security-key enrolment will fail; set [webauthn] origins to the browser-facing origin`), and about each origin without a host name (`WebAuthn: origin "<origin>" has no usable hostname; check [webauthn] origins`). Set both to the browser-facing hostname for any real deployment; neither can be derived from a reverse proxy's forwarded headers. See [WEBAUTHN.md](WEBAUTHN.md).
+When both `origins` and `rpid` are omitted and ALPS serves TLS with `provider = "letsencrypt"`, every valid hostname in `[tls.letsencrypt] domains` supplies one HTTPS origin. With `rpid` omitted, ALPS uses the matched hostname as the RP ID. Set `origins` to restrict the list, use another public port, or configure a fixed `rpid`. When there are no inherited or explicit origins, including with `origins = []`, ALPS allows only `http://localhost:1323` and `http://localhost:5173`. See [WebAuthn](WEBAUTHN.md) for examples and how to preserve existing keys.
 
 ---
 
@@ -189,7 +189,7 @@ With `"file"`, the pair is read once at startup: a renewed certificate takes eff
 | Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `email` | String | None (required) | Email address for ACME registration. Start-up fails without it. |
-| `domains` | Array | None (required) | Domains to obtain certificates for; at least one is required. Only the listed domains get certificates, and a handshake whose SNI is an IP address is refused. A handshake without SNI, as a client connecting to an IP address usually sends, gets the `default_domain` certificate. |
+| `domains` | Array | None (required) | List at least one hostname for certificates. These names also supply the default [WebAuthn origins](#5-webauthn-webauthn). Only the listed domains get certificates, and a handshake whose SNI is an IP address is refused. A handshake without SNI, as a client connecting to an IP address usually sends, gets the `default_domain` certificate. |
 | `default_domain` | String | The first entry of `domains` | (Optional) Domain used for connections that send no SNI. |
 | `storage_provider`| String | `"s3"` | `"s3"`: certificates are shared through the `[tls.letsencrypt.s3]` bucket, with a local copy in `cache_dir`. The bucket must be reachable at startup, or ALPS does not start. `"file"`: `cache_dir` only, for a single node. Any other value stops startup. Because the default is `"s3"`, a single node without an S3 bucket must set `storage_provider = "file"`. With `[cluster]` enabled it must be `"s3"`. |
 | `cache_dir` | String | `"cert-cache"`| Local filesystem cache directory for certificates. A relative path is relative to the working directory of the ALPS process. |

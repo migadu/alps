@@ -23,6 +23,28 @@ type Middleware func(HandlerFunc) HandlerFunc
 // HTTPHandlerFunc is the standard http.HandlerFunc signature.
 type HTTPHandlerFunc func(http.ResponseWriter, *http.Request)
 
+func (ctx *Context) expectedOrigin() string {
+	// Get expected origin from the request. When alps runs behind a trusted
+	// TLS-terminating reverse proxy, the proxy forwards over plain HTTP, so the
+	// scheme/host as seen by alps do not match what the browser sees. Honor the
+	// standard X-Forwarded-Proto / X-Forwarded-Host headers, but only when the
+	// immediate peer is a configured trusted proxy (otherwise they are spoofable).
+	scheme := "https"
+	if !ctx.IsTLS() {
+		scheme = "http"
+	}
+	host := ctx.Request.Host
+	if isRequestFromTrustedProxy(ctx) {
+		if proto := firstForwardedValue(ctx.Request.Header.Get("X-Forwarded-Proto")); proto != "" {
+			scheme = proto
+		}
+		if fwdHost := firstForwardedValue(ctx.Request.Header.Get("X-Forwarded-Host")); fwdHost != "" {
+			host = fwdHost
+		}
+	}
+	return scheme + "://" + host
+}
+
 // CSRFMiddleware validates Origin/Referer headers for state-changing requests.
 // This provides defense-in-depth alongside SameSite=Strict cookies.
 func CSRFMiddleware(next HandlerFunc) HandlerFunc {
@@ -34,25 +56,7 @@ func CSRFMiddleware(next HandlerFunc) HandlerFunc {
 			return next(ctx)
 		}
 
-		// Get expected origin from the request. When alps runs behind a trusted
-		// TLS-terminating reverse proxy, the proxy forwards over plain HTTP, so the
-		// scheme/host as seen by alps do not match what the browser sees. Honor the
-		// standard X-Forwarded-Proto / X-Forwarded-Host headers, but only when the
-		// immediate peer is a configured trusted proxy (otherwise they are spoofable).
-		scheme := "https"
-		if !ctx.IsTLS() {
-			scheme = "http"
-		}
-		host := ctx.Request.Host
-		if isRequestFromTrustedProxy(ctx) {
-			if proto := firstForwardedValue(ctx.Request.Header.Get("X-Forwarded-Proto")); proto != "" {
-				scheme = proto
-			}
-			if fwdHost := firstForwardedValue(ctx.Request.Header.Get("X-Forwarded-Host")); fwdHost != "" {
-				host = fwdHost
-			}
-		}
-		expectedOrigin := scheme + "://" + host
+		expectedOrigin := ctx.expectedOrigin()
 
 		// Additional origins explicitly trusted via config (trusted_origins). Useful
 		// when the deployment cannot set forwarded headers or lists trusted proxies.

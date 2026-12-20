@@ -43,7 +43,7 @@ provider = "file" # or "letsencrypt"
 
 ALPS does not redirect HTTP to HTTPS. With `provider = "file"`, nothing listens on port 80. With `provider = "letsencrypt"`, the `acme_http_addr` listener answers only ACME challenges and returns 404 for every other path. If plain-HTTP visitors should be redirected, the redirect has to come from something in front of ALPS (see [Passing ACME Challenges through a Proxy](#passing-acme-challenges-through-a-proxy)).
 
-Whichever provider you use, a deployment served under a real hostname must also set `[webauthn] rpid` and `origins` (see [WebAuthn](#webauthn-behind-a-proxy)).
+Built-in Let's Encrypt supplies default [WebAuthn origins](#webauthn-behind-a-proxy) from its domain list. With file certificates, set `[webauthn] origins` explicitly.
 
 ---
 
@@ -330,15 +330,16 @@ Do **not** work around the mismatch by rewriting the `Origin` header in the prox
 
 ### WebAuthn Behind a Proxy
 
-WebAuthn (2FA with security keys) is bound to the browser-facing hostname and is **not** derived from forwarded headers. Every deployment served under a real hostname, behind a proxy or with built-in TLS, must set `rpid` (the hostname) and `origins` (the exact browser origins, with the port when it is not the default), or registration and verification will fail:
+When ALPS handles TLS with Let's Encrypt, omit both `[webauthn] rpid` and `origins` to use the exact hosts in `[tls.letsencrypt] domains`. ALPS assumes public HTTPS port 443, including when a proxy forwards TCP to port 1323. Adding a domain also enables WebAuthn on that hostname. Set `origins` to limit WebAuthn to a subset.
+
+If the proxy terminates TLS, the public port differs from 443, or you use a fixed RP ID, list each public origin explicitly.
 
 ```toml
 [webauthn]
-rpid = "webmail.example.com"
-origins = ["https://webmail.example.com"]
+origins = ["https://webmail.example.com", "https://mail.example.net:8443"]
 ```
 
-The defaults (`localhost`, `http://localhost:1323`, `http://localhost:5173`) work only for local development. ALPS logs a warning at startup when `rpid` is unset, and one for each origin whose host is outside `rpid`, as the localhost origins are when `rpid` is set alone. See [WEBAUTHN.md](WEBAUTHN.md).
+With `rpid` omitted, ALPS uses the hostname of the matching origin. Pass the browser's `Origin` header through unchanged. When it is missing, ALPS checks the request scheme and host against the same list, accepting `X-Forwarded-Proto` and `X-Forwarded-Host` only from trusted proxies. See [WebAuthn](WEBAUTHN.md) before changing an existing RP ID.
 
 ### Passing ACME Challenges through a Proxy
 
