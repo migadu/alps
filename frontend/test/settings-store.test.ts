@@ -1124,6 +1124,15 @@ describe('colour themes', () => {
     setIconSet('default');
   });
 
+  it.each(['light', 'dark'])('keeps the Alps headings and labels in Migadu %s', themeMode => {
+    localStorage.setItem('alps_settings', JSON.stringify({ colorFamily: 'migadu', themeMode }));
+    new SettingsStore();
+    const root = document.documentElement.style;
+    expect(root.getPropertyValue('--font-mono')).toContain('JetBrains Mono');
+    expect(root.getPropertyValue('--font-heading')).toBe('');
+    expect(root.getPropertyValue('--font-label')).toBe('');
+  });
+
   it('takes away what the last theme set beyond the colours', async () => {
     signedIn();
     serve({
@@ -1137,11 +1146,11 @@ describe('colour themes', () => {
 
     await store.updateSettings({ colorFamily: 'migadu' });
     expect(root.getPropertyValue('--bg-primary')).toBe('#f5f9ff');
-    expect(root.getPropertyValue('--font-heading')).toContain('Source Serif 4');
+    expect(root.getPropertyValue('--font-mono')).toContain('JetBrains Mono');
 
     await store.updateSettings({ colorFamily: 'nord' });
     expect(root.getPropertyValue('--bg-primary')).toBe('#eceff4');
-    expect(root.getPropertyValue('--font-heading')).toBe('');
+    expect(root.getPropertyValue('--font-mono')).toBe('');
     expect(root.getPropertyValue('--accent-fill')).toBe('');
   });
 
