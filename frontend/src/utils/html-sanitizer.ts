@@ -70,6 +70,11 @@ function cidOf(value: string): string {
   return value.replace(/[^\x21-\x7e]/g, '').substring(4);
 }
 
+/** The normalized Content-ID a `cid:` URL names, or null when `value` is not one. */
+export function cidFromUrl(value: string): string | null {
+  return isCidUrl(value) ? cidOf(value).replace(/^<|>$/g, '') : null;
+}
+
 /** The URL attributes supported by a resource or link element. */
 function resourceAttributes(el: Element): Set<string> {
   const urlAttributes: Record<string, string[]> = {

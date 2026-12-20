@@ -325,6 +325,15 @@ func TestHTTP_InlineImageUpload(t *testing.T) {
 	s.login()
 	s.expect(s.do("POST", "/mailboxes", url.Values{"name": {"Drafts"}}), http.StatusOK)
 	const image = "\x89PNG\r\n\x1a\n"
+	svgID := s.uploadAs("icon.svg", "<svg/>", "image/svg+xml")
+	svgForm := url.Values{
+		"save_as_draft":          {"1"},
+		"html":                   {`<p><img src="cid:icon@alps"></p>`},
+		"attachment-uuids":       {svgID},
+		"inline_upload_" + svgID: {"icon@alps"},
+	}
+	s.expect(s.do("POST", "/messages", svgForm), http.StatusBadRequest)
+
 	id := s.uploadAs("chart.png", image, "image/png")
 	form := url.Values{
 		"save_as_draft":       {"1"},

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cidReferencesOf, withoutCidReferences } from '../src/utils/html-sanitizer';
+import { cidFromUrl, cidReferencesOf, withoutCidReferences } from '../src/utils/html-sanitizer';
 import { appendAttachmentFields, discardedInlineAfterSave, keptAfterSave, postedAttachments, reconcileSavedAttachments, recoverUploads } from '../src/store/compose-store';
 
 describe('inline resources discarded by a text save', () => {
@@ -127,4 +127,9 @@ it('makes a missing image visible for recovery and removes the broken reference'
     discardedInlineIds: ['lost@alps'],
     attachments: [{ filename: 'pixel.png', size: 40, missing: true }],
   });
+});
+
+it('normalizes cid URLs with whitespace and angle brackets', () => {
+  expect(cidFromUrl(' cid:<chart@alps> ')).toBe('chart@alps');
+  expect(cidFromUrl('https://example.com/a.png')).toBeNull();
 });

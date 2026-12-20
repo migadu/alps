@@ -3003,6 +3003,15 @@ func forgetAppendOutcome(cache *alps.Cache, mailbox string, attempted bool, draf
 // can insert it at the caret and keep that ID through saves and retries.
 var inlineUploadID = regexp.MustCompile(`^[a-zA-Z0-9-]{1,64}@alps$`)
 
+var inlineImageTypes = map[string]bool{
+	"image/png":  true,
+	"image/jpeg": true,
+	"image/gif":  true,
+	"image/webp": true,
+	"image/avif": true,
+	"image/bmp":  true,
+}
+
 func handleComposeNew(ctx *alps.Context) error {
 	// Before the first FormValue, which is what triggers parsing.
 	ctx.Request.Body = ctx.MaxBytesReader(maxComposeBodyBytes)
@@ -3128,7 +3137,7 @@ func handleComposeNew(ctx *alps.Context) error {
 		part := &formAttachment{FileHeader: attachment.File, CID: ctx.FormValue("inline_upload_" + uuid)}
 		if part.CID != "" {
 			t, _ := part.MIMEType()
-			if msg.HTML == "" || !inlineUploadID.MatchString(part.CID) || !strings.HasPrefix(t, "image/") {
+			if msg.HTML == "" || !inlineUploadID.MatchString(part.CID) || !inlineImageTypes[strings.ToLower(t)] {
 				return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "invalid inline image"})
 			}
 		}

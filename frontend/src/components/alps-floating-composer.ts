@@ -4,7 +4,7 @@ import { consume } from '@lit/context';
 import {
   appendAttachmentFields, appendSenderFields, bareAddress, composeContext,
   discardedInlineAfterSave, draftContentKey, incompleteSender, keptAfterSave,
-  quoteSourceAfterSave, recoverUploads, releaseOmittedUploads,
+  postedAttachments, quoteSourceAfterSave, recoverUploads, releaseOmittedUploads,
   recipientField, reconcileSavedAttachments, uploadGone,
 } from '../store/compose-store';
 import type { ComposerInstance, ComposeStore } from '../store/compose-store';
@@ -339,7 +339,7 @@ export class AlpsFloatingComposer extends LitElement {
 
     // Check if we have anything to save
     const hasRecipient = (currentInstance.to?.length || 0) > 0 || (currentInstance.cc?.length || 0) > 0 || (currentInstance.bcc?.length || 0) > 0;
-    const hasAttachments = (currentInstance.attachments && currentInstance.attachments.length > 0);
+    const hasAttachments = postedAttachments(currentInstance).length > 0;
     const textIsJustInitial = currentInstance.text?.trim() === currentInstance.initialText?.trim();
     const hasContent = !textIsJustInitial || (currentInstance.subject?.trim().length || 0) > 0 || hasAttachments;
     // Only for a message never stored. A stored draft emptied to blank is
@@ -348,6 +348,12 @@ export class AlpsFloatingComposer extends LitElement {
     // window away without a save. Saved, not deleted, so emptying the text
     // before writing it again loses nothing.
     if (!hasRecipient && !hasContent && !currentInstance.draftUid) {
+      releaseOmittedUploads(currentInstance);
+      const kept = keptAfterSave(currentInstance.attachments || [], currentInstance);
+      const discarded = discardedInlineAfterSave(currentInstance, currentInstance);
+      if (kept !== currentInstance.attachments || Object.keys(discarded).length > 0) {
+        this.composeStore.updateComposer(id, { attachments: kept, ...discarded, dirty: false });
+      }
       return true; // nothing to lose
     }
 
@@ -1311,7 +1317,7 @@ export class AlpsFloatingComposer extends LitElement {
   }
 
   private _imageSource = (id: string): File | string | undefined => {
-    const c = this.instance;
+    const c = this.composeStore.getComposer(this.instance.id) ?? this.instance;
     const image = c.attachments?.find(a => a.inline && a.contentId === id);
     if (image?.[previewFile]) return image[previewFile];
     return attachmentPartUrl(c.draftMailbox || '', c.draftUid, { Path: image?.partPath }) || undefined;
@@ -1322,14 +1328,25 @@ export class AlpsFloatingComposer extends LitElement {
     input.type = 'file';
     input.multiple = true;
     input.accept = imageTypes.join(',');
-    input.onchange = () => this._startUpload(Array.from(input.files || []), true);
+    input.onchange = () => {
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
+      this._startUpload(files, true);
+    };
     input.click();
   }
 
   @eventOptions({ capture: true })
   private _pasteImages(e: ClipboardEvent) {
     if (!this._overRichBody(e) || this.instance.isSending) return;
-    const files = Array.from(e.clipboardData?.files || []).filter(f => imageTypes.includes(f.type));
+    const raw = Array.from(e.clipboardData?.files || []);
+    const candidates = raw.length
+      ? raw
+      : Array.from(e.clipboardData?.items || [])
+          .filter(item => item.kind === 'file')
+          .map(item => item.getAsFile())
+          .filter((file): file is File => !!file);
+    const files = candidates.filter(f => imageTypes.includes(f.type));
     if (!files.length) return;
     e.preventDefault();
     e.stopPropagation();
@@ -1433,7 +1450,10 @@ export class AlpsFloatingComposer extends LitElement {
         if (idx !== -1) {
           // A file being added again is still one to add again.
           const failed = attachments[idx];
-          if (failed.inline && composer) {
+          const stillShown = !!failed.inline && !!composer
+            && composer.format === 'html'
+            && cidReferencesOf(composer.html || '').has(failed.contentId);
+          if (stillShown) {
             // An inline upload may have held up Save & close. Leave the
             // window open with a visible reminder that the image is missing.
             attachments[idx] = uploadGone(failed);

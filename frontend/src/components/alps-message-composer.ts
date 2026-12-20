@@ -29,7 +29,7 @@ import { readUserSettings, settingsContext } from '../store/settings-store';
 import type { SettingsStore } from '../store/settings-store';
 import type { QuoteSource } from '../store/compose-store';
 import { QUOTE_ATTRIBUTE } from '../utils/email-quote';
-import { escapeHtml, sanitizeMessageHTML, sanitizeQuotedHTML, stripCssUrls, withoutCidReferences } from '../utils/html-sanitizer';
+import { cidFromUrl, escapeHtml, sanitizeMessageHTML, sanitizeQuotedHTML, stripCssUrls, withoutCidReferences } from '../utils/html-sanitizer';
 import type { SanitizeOptions } from '../utils/html-sanitizer';
 import { applyThemeToIframe, htmlToPlainText, setupIframeSizing } from '../utils/reader-utils';
 import {
@@ -95,9 +95,8 @@ const InlineImage = TiptapNode.create<{ source: ImageSource }>({
     return [{
       tag: 'img[src]',
       getAttrs: el => {
-        const src = el.getAttribute('src') || '';
-        const cid = src.slice(4);
-        return /^cid:/i.test(src) && this.options.source(cid) ? { cid } : false;
+        const cid = cidFromUrl(el.getAttribute('src') || '');
+        return cid && this.options.source(cid) ? { cid } : false;
       },
     }];
   },
@@ -108,6 +107,7 @@ const InlineImage = TiptapNode.create<{ source: ImageSource }>({
     return ({ node }) => {
       const dom = document.createElement('img');
       dom.alt = node.attrs.alt;
+      dom.decoding = 'async';
       const source = this.options.source(node.attrs.cid);
       if (source instanceof File) {
         const url = URL.createObjectURL(source);
