@@ -321,19 +321,28 @@ export class MessageList extends LitElement {
       flex: 0 0 clamp(56px, 20%, 120px);
     }
     :host(.density-ultra-compact) .message-subject-row {
-      container: subject-row / inline-size;
       flex: 1 1 0;
       min-width: 0;
       margin: 0;
       gap: 4px;
     }
-    :host(.density-ultra-compact) .message-subject {
+    /* Reserve room beside the badges, then give the preview only what
+       the subject leaves. A late preview never shortens the subject. */
+    .subject-and-preview {
+      display: flex;
+      align-items: center;
+      flex: 1 1 0;
       font-size: 13px;
       min-width: min(50%, 8em);
+    }
+    :host(.density-ultra-compact) .message-subject {
+      flex: 0 1 auto;
+      font-size: 13px;
+      min-width: 0;
       margin: 0;
     }
     :host(.density-ultra-compact) .preview-inline {
-      display: none;
+      display: flex;
       align-items: center;
       gap: 4px;
       flex: 1 1 0;
@@ -342,6 +351,7 @@ export class MessageList extends LitElement {
     }
     :host(.density-ultra-compact) .preview-sep {
       flex: none;
+      margin-inline-start: 4px;
       color: var(--text-muted);
       font-size: 13px;
     }
@@ -356,16 +366,6 @@ export class MessageList extends LitElement {
       overflow: hidden;
       text-overflow: ellipsis;
       text-align: match-parent;
-    }
-    @container subject-row (inline-size > 220px) {
-      :host(.density-ultra-compact) .message-subject:has(+ .preview-inline) {
-        flex: 0 0 auto;
-        max-width: min(50%, 40ch);
-        min-width: 0;
-      }
-      :host(.density-ultra-compact) .preview-inline {
-        display: flex;
-      }
     }
     :host(.density-ultra-compact) .indicators-wrapper,
     :host(.density-ultra-compact) .tag-pills,
@@ -1995,13 +1995,15 @@ export class MessageList extends LitElement {
 
         <div class="message-sender">${senderCaption}</div>
         <div class="message-subject-row">
-          <div class="message-subject" dir="auto">${subject}</div>
-          ${preview ? html`
-            <div class="preview-inline">
-              <span class="preview-sep" aria-hidden="true">–</span>
-              <div class="message-preview" dir="auto">${preview}</div>
-            </div>
-          ` : nothing}
+          <div class="subject-and-preview">
+            <div class="message-subject" dir="auto">${subject}</div>
+            ${preview ? html`
+              <div class="preview-inline">
+                <span class="preview-sep" aria-hidden="true">–</span>
+                <div class="message-preview" dir="auto">${preview}</div>
+              </div>
+            ` : nothing}
+          </div>
           ${isAnswered || isForwarded ? html`
             <div class="indicators-wrapper">
               ${isAnswered ? html`<div class="indicator-icon" title=${this.i18nStore?.t('messageList.replied')}>${renderIcon('arrowBendUpLeft')}</div>` : ''}
