@@ -149,6 +149,11 @@ export class FolderList extends LitElement {
   updated(changedProperties: Map<string, any>) {
     super.updated(changedProperties);
     this.settleUnsubscribed();
+    // Restore the saved position after the full tree and its headings reappear.
+    if (changedProperties.has('strip') && !this.strip && this.scrolledTo > 0) {
+      const folders = this.renderRoot.querySelector('alps-sidebar-content');
+      if (folders) void folders.updateComplete.then(() => { if (!this.strip) folders.scrollTop = this.scrolledTo; });
+    }
   }
 
   /** The folders unsubscribed from here, as the account's settings hold them;
@@ -265,11 +270,6 @@ export class FolderList extends LitElement {
       width: 100%;
       min-height: 0;
       box-sizing: border-box;
-      /* The collapsed strip's slide (sidebarLayoutStyles): a folder's icon
-         sits 46px in, after the content's 8px padding, the row's 4px, the
-         30px expander and the 4px gap, so it slides 38px to stand 8px inside
-         the strip. */
-      --strip-slide: 38px;
     }
 
     .sidebar-wrapper {
@@ -287,10 +287,31 @@ export class FolderList extends LitElement {
       padding: 12px 8px;
     }
 
-    .sidebar-wrapper.collapsed .folder-item {
-      border-radius: 0;
-      border-start-start-radius: var(--radius-md, 6px);
-      border-end-start-radius: var(--radius-md, 6px);
+    .folder-strip .folder-item {
+      justify-content: center;
+    }
+    .folder-strip .unread::after {
+      content: '';
+      position: absolute;
+      inset-block-start: 5px;
+      inset-inline-end: 7px;
+      inline-size: 6px;
+      block-size: 6px;
+      border-radius: var(--round-radius, 50%);
+      background: var(--accent-color);
+    }
+    @media (forced-colors: active) {
+      .folder-strip .unread::after {
+        background-color: CanvasText;
+      }
+      .folder-strip .folder-item.active {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+      }
+      .folder-strip .folder-item.active .icon {
+        color: HighlightText;
+      }
     }
 
     .folder-item {
@@ -528,6 +549,7 @@ export class FolderList extends LitElement {
   }
 
   private handleScroll = (e: Event) => {
+    if (this.strip) return;
     const target = e.target as HTMLElement;
     this.scrolledTo = target.scrollTop;
     this.isScrolled = target.scrollTop > 0;
@@ -985,6 +1007,39 @@ export class FolderList extends LitElement {
       if (name !== null) specialSlotOf.set(name, i);
     });
 
+    // Use the same special folders as the tree, even when the server nests
+    // them under Inbox. All other mailboxes share one place in the strip.
+    const renderStrip = () => {
+      const icons: TemplateResult[] = [];
+      let hasCustom = false;
+      let customActive = false;
+      for (const mb of this.mailboxes) {
+        const name = mb.Name || mb.Mailbox;
+        const slot = specialSlotOf.get(name);
+        if (slot === undefined) {
+          if (!nameInNamespace(mb) || mb.Attrs?.some((a: string) => /^\\(noselect|nonexistent)$/i.test(a))) continue;
+          hasCustom = true;
+          if (name === this.currentMailbox) customActive = true;
+          continue;
+        }
+        const { role, display } = specialSlots[slot];
+        icons[slot] = html`
+          <div class="folder-item ${name === this.currentMailbox ? 'active' : ''} ${role === 'inbox' && mb.Unseen > 0 ? 'unread' : ''}"
+            data-role=${role}>${renderIcon(display.icon)}</div>
+        `;
+      }
+      const stripIcons = icons.filter(Boolean);
+      return html`
+        <div class="folder-strip" aria-hidden="true">
+          ${stripIcons}
+          ${hasCustom ? html`
+            ${stripIcons.length ? html`<div class="folder-separator"></div>` : nothing}
+            <div class="folder-item ${customActive ? 'active' : ''}" data-role="custom">${renderIcon('folder')}</div>
+          ` : nothing}
+        </div>
+      `;
+    };
+
     const standardBySlot = new Map<number, TreeNode>();
     const customNodes: TreeNode[] = [];
 
@@ -1385,15 +1440,8 @@ export class FolderList extends LitElement {
     };
 
     return html`
-      <!-- Frame and content follow the strip state alps-sidebar provides.
-           In the strip the content is inert, not only dimmed:
-           sidebarLayoutStyles gives it pointer-events: none, which keeps the
-           mouse out; inert keeps the keyboard out too, so Tab cannot walk
-           into folder carets clipped past the strip's edge. Compose, above,
-           stays live, and the keyboard reaching it (or the expand button)
-           opens the overlay, where the folders are live. -->
       <alps-sidebar-frame class="sidebar-wrapper">
-        <alps-toolbar class="sidebar-header" ?scrolled=${this.isScrolled}>
+        <alps-toolbar class="sidebar-header" ?scrolled=${!this.strip && this.isScrolled}>
           <alps-create-button 
             icon="pen"
             ?disabled=${(this.composeStore?.getState()?.activeComposers?.length || 0) >= 3}
@@ -1409,7 +1457,8 @@ export class FolderList extends LitElement {
           aria-label=${this.i18nStore?.t('folderList.title') ?? 'Folders'}
           @scroll=${this.handleScroll}
         >
-          <div class="sidebar-scroll-content">
+          ${this.strip ? renderStrip() : nothing}
+          <div class="sidebar-scroll-content" ?hidden=${this.strip}>
             ${renderTree(standardNodes)}
             ${standardNodes.length > 0 && customNodes.length > 0 ? html`
               <div class="folder-separator"></div>

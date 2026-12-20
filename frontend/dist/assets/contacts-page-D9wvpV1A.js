@@ -1,4 +1,4 @@
-import{C as e,S as t,T as n,a as r,b as i,c as a,d as o,dt as s,f as c,ft as l,k as u,l as d,mt as f,p as ee,pt as p,r as m,t as h,u as g,w as _}from"./index-CFvx1j5a.js";import{S as v,b as y,d as b,f as x,h as S,u as C,w,y as T}from"./lit-DtMl9kg-.js";import{a as E,d as te,f as D,n as O,p as ne,t as k,u as re,x as A}from"./alps-button-J2QTC2jp.js";import{S as ie,i as j,p as M}from"./settings-store-BQin7QwI.js";import{a as N,i as P,r as F}from"./alps-input-C560vft0.js";import"./alps-textarea-BNR5j3Oa.js";import"./alps-detail-panel-BerjG59f.js";import{s as I}from"./address-display-sQT7k9zy.js";import{c as L,l as R,n as z,o as B}from"./fetch-utils-DhL7VSVd.js";var ae=`All Contacts`,V=`Favorites`,H=class extends T{constructor(...e){super(...e),this.contacts=[],this.uniqueCategories=[],this.selectedCategory=``,this.filterQuery=``,this.activeKebabMenu=null,this.sidebarScrolled=!1}static{this.styles=[O,_,e,w`
+import{C as e,S as t,T as n,a as r,b as i,c as a,d as o,dt as s,f as c,ft as l,k as u,l as d,mt as f,p as ee,pt as p,r as m,t as h,u as g,w as _}from"./index-D_-qvaeo.js";import{S as v,b as y,d as b,f as x,h as S,u as C,w,y as T}from"./lit-DtMl9kg-.js";import{a as E,d as te,f as D,n as O,p as ne,t as k,u as re,x as A}from"./alps-button-J2QTC2jp.js";import{S as ie,i as j,p as M}from"./settings-store-CjJ93GC8.js";import{a as N,i as P,r as F}from"./alps-input-C560vft0.js";import"./alps-textarea-BNR5j3Oa.js";import"./alps-detail-panel-CeANwlkl.js";import{s as I}from"./address-display-Ca6bT8pr.js";import{c as L,l as R,n as z,o as B}from"./fetch-utils-DhL7VSVd.js";var ae=`All Contacts`,V=`Favorites`,H=class extends T{constructor(...e){super(...e),this.contacts=[],this.uniqueCategories=[],this.selectedCategory=``,this.filterQuery=``,this.activeKebabMenu=null,this.sidebarScrolled=!1}static{this.styles=[O,_,e,w`
     :host {
       display: flex;
       flex-direction: column;
@@ -6,10 +6,6 @@ import{C as e,S as t,T as n,a as r,b as i,c as a,d as o,dt as s,f as c,ft as l,k
       width: 100%;
       min-height: 0;
       box-sizing: border-box;
-      /* The collapsed strip's slide (sidebarLayoutStyles): a category's icon
-         sits 22px in, after the content's 8px padding, the row's 8px and the
-         icon's own 6px, so it slides 14px to stand 8px inside the strip. */
-      --strip-slide: 14px;
     }
     .sidebar-wrapper {
       background-color: var(--chrome-bg, var(--bg-secondary, #f9fafb));
@@ -17,10 +13,16 @@ import{C as e,S as t,T as n,a as r,b as i,c as a,d as o,dt as s,f as c,ft as l,k
     .sidebar-header {
       background-color: var(--chrome-bg, var(--bg-secondary, #f9fafb));
     }
-    .sidebar-wrapper.collapsed .category-item {
-      border-radius: 0;
-      border-start-start-radius: var(--radius-md, 6px);
-      border-end-start-radius: var(--radius-md, 6px);
+    alps-sidebar-content[strip] .category-control {
+      justify-content: center;
+    }
+    alps-sidebar-content[strip] .category-icon {
+      margin-inline-end: 0;
+    }
+    alps-sidebar-content[strip] .category-name,
+    alps-sidebar-content[strip] .category-item .category-actions:not(.popup-open),
+    alps-sidebar-content[strip] .category-badge {
+      display: none;
     }
     .sidebar-content {
       flex: 1;
@@ -136,9 +138,6 @@ import{C as e,S as t,T as n,a as r,b as i,c as a,d as o,dt as s,f as c,ft as l,k
       fill: currentColor;
     }
   `]}selectCategory(e){this.dispatchEvent(new CustomEvent(`select-category`,{detail:{category:e}}))}handleControlKeyDown(e,t){(e.key===`Enter`||e.key===` `)&&(e.preventDefault(),this.selectCategory(t))}handleSidebarScroll(e){let t=e.target.scrollTop>0;this.sidebarScrolled!==t&&(this.sidebarScrolled=t)}render(){return v`
-      <!-- Frame and content follow the strip state alps-sidebar provides:
-           collapsed, they keep every category, dimmed, inert and behind the
-           main view. Create, above, stays live. -->
       <alps-sidebar-frame class="sidebar-wrapper">
         <alps-toolbar class="sidebar-header" ?scrolled=${this.sidebarScrolled}>
           <alps-create-button 

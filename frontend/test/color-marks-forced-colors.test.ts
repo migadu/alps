@@ -86,4 +86,9 @@ describe('colour marks in forced colors', () => {
     const css = SOURCES['plugins/caldav/frontend/calendar-mini-month.ts'];
     expect(css).toMatch(/@media \(forced-colors: active\) \{\s*\.mini-day\.has-event \.day-num::after[^{]*\{[^}]*background-color: CanvasText/);
   });
+
+  it('the collapsed inbox unread dot keeps its mark in forced colors', () => {
+    const css = SOURCES['src/components/folder-list.ts'];
+    expect(css).toMatch(/@media \(forced-colors: active\) \{\s*\.folder-strip \.unread::after[^{]*\{[^}]*background-color: CanvasText/);
+  });
 });
