@@ -40,18 +40,25 @@ func TestIMAPValidDefaultConfig(t *testing.T) {
 	}
 }
 
-func TestCustomFromIsOptIn(t *testing.T) {
-	for _, option := range []string{"", "allow_custom_from = true"} {
+func TestCustomFromDefaultsToEnabled(t *testing.T) {
+	for _, tc := range []struct {
+		option string
+		want   bool
+	}{
+		{"", true},
+		{"allow_custom_from = true", true},
+		{"allow_custom_from = false", false},
+	} {
 		cfg, err := LoadConfigString(`[smtp]
 server = "smtps://smtp.example.com"
-` + option + `
+` + tc.option + `
 [provider.imap]
 server = "imaps://imap.example.com"
 `)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		opts, err := cfg.ToOptions()
-		assert.NoError(t, err)
-		assert.Equal(t, option != "", opts.SMTP.AllowCustomFrom)
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, opts.SMTP.AllowCustomFrom, "option %q", tc.option)
 	}
 }
 

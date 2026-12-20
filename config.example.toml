@@ -841,10 +841,10 @@ server = "imaps://imap.migadu.com:993"
 # smtp = "smtps://smtp.fallback.com:465"
 
 [smtp]
-# Offer a one-off From address in the composer, without saving an identity.
-# Off by default. Enable only when every submission server checks the
-# authenticated user's right to send from the chosen address.
-# allow_custom_from = false
+# Offer a one-off From address in the composer (default: true).
+# Each submission server must check which addresses the user may send from.
+# Set this to false to limit the composer to the account and saved identities.
+# allow_custom_from = true
 
 # SMTP server (required, also with [provider] type = "multi")
 # Supported schemes: smtps:// (implicit TLS, default port 465), smtp://
