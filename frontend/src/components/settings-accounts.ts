@@ -77,6 +77,16 @@ export class SettingsAccounts extends LitElement {
             margin-top: 8px;
         }
 
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .field-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
         .form-row {
             display: flex;
             position: relative;
@@ -86,6 +96,9 @@ export class SettingsAccounts extends LitElement {
             width: 100%;
             height: 36px;
             padding: 0 36px;
+        }
+        .field:user-invalid {
+            border-color: var(--error, #ef4444);
         }
         .form-row > svg {
             position: absolute;
@@ -136,10 +149,43 @@ export class SettingsAccounts extends LitElement {
         this.linkedAccountsStore?.removeEventListener('change', this._handleStoreChange);
     }
 
+    private openForm() {
+        this.showAddForm = true;
+        void this.updateComplete.then(() => {
+            this.renderRoot.querySelector<HTMLInputElement>('#link-account-username')?.focus();
+        });
+    }
+
     private closeForm() {
         this.showAddForm = false;
         this.showPassword = false;
         this.error = '';
+    }
+
+    private syncFieldValidity(e: Event) {
+        const input = e.currentTarget as HTMLInputElement;
+        if (input.name === 'username' && input.value.length > 0 && input.value.trim() === '') {
+            // Convert whitespace-only input to empty so native `required` reports
+            // a localized missing-value message instead of a generic pattern error.
+            input.value = '';
+        }
+        if (e.type === 'invalid') {
+            input.setAttribute('aria-invalid', 'true');
+            return;
+        }
+        if (e.type === 'input') {
+            if (input.getAttribute('aria-invalid') === 'true' && input.validity.valid) {
+                input.setAttribute('aria-invalid', 'false');
+            }
+            return;
+        }
+        let userInvalid = false;
+        try {
+            userInvalid = input.matches(':user-invalid');
+        } catch {
+            userInvalid = !input.validity.valid && input.value.length > 0;
+        }
+        input.setAttribute('aria-invalid', userInvalid ? 'true' : 'false');
     }
 
     private async handleAdd(e: SubmitEvent) {
@@ -213,7 +259,7 @@ export class SettingsAccounts extends LitElement {
                 </div>
 
                 ${!this.showAddForm ? html`
-                    <alps-button variant="normal" @click=${() => this.showAddForm = true}>
+                    <alps-button variant="normal" @click=${this.openForm}>
                         ${this.i18nStore?.t('linkedAccounts.addTitle')}
                     </alps-button>
                 ` : ''}
@@ -224,28 +270,40 @@ export class SettingsAccounts extends LitElement {
                 label="${this.i18nStore?.t('linkedAccounts.addTitle')}"
                 description="${this.i18nStore?.t('linkedAccounts.description')}">
                 <form class="add-form" method="post" @submit=${this.handleAdd}>
-                    <div class="form-row">
-                        ${renderIcon('at')}
-                        <input class="field" dir="ltr" name="username" inputmode="email" autocomplete="username"
-                            autocapitalize="none" spellcheck="false" required pattern=".*\\S.*"
-                            placeholder=${this.i18nStore?.t('login.emailPlaceholder')}
-                            aria-label=${this.i18nStore?.t('login.emailPlaceholder')}>
+                    <div class="field-group">
+                        <label class="field-label" for="link-account-username">${this.i18nStore?.t('login.emailPlaceholder')}</label>
+                        <div class="form-row">
+                            ${renderIcon('at')}
+                            <input id="link-account-username" class="field" dir="ltr" name="username" inputmode="email"
+                                autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false"
+                                enterkeyhint="next" required pattern=".*\\S.*" aria-invalid="false"
+                                placeholder=${this.i18nStore?.t('login.emailPlaceholder')}
+                                @invalid=${this.syncFieldValidity} @blur=${this.syncFieldValidity} @input=${this.syncFieldValidity}>
+                        </div>
                     </div>
-                    <div class="form-row">
-                        ${renderIcon('key')}
-                        <input class="field" dir="ltr" name="password" autocomplete="current-password"
-                            type=${this.showPassword ? 'text' : 'password'} required spellcheck="false" autocapitalize="none"
-                            placeholder=${this.i18nStore?.t('login.passwordPlaceholder')}
-                            aria-label=${this.i18nStore?.t('login.passwordPlaceholder')}>
-                        <alps-icon-btn icon=${this.showPassword ? 'eyeSlash' : 'eye'}
-                            title=${this.i18nStore?.t(this.showPassword ? 'general.hidePassword' : 'general.showPassword')}
-                            @click=${() => this.showPassword = !this.showPassword}></alps-icon-btn>
+                    <div class="field-group">
+                        <label class="field-label" for="link-account-password">${this.i18nStore?.t('login.passwordPlaceholder')}</label>
+                        <div class="form-row">
+                            ${renderIcon('key')}
+                            <input id="link-account-password" class="field" dir="ltr" name="password"
+                                autocomplete="current-password" type=${this.showPassword ? 'text' : 'password'}
+                                required spellcheck="false" autocapitalize="none" enterkeyhint="next" aria-invalid="false"
+                                placeholder=${this.i18nStore?.t('login.passwordPlaceholder')}
+                                @invalid=${this.syncFieldValidity} @blur=${this.syncFieldValidity} @input=${this.syncFieldValidity}>
+                            <alps-icon-btn icon=${this.showPassword ? 'eyeSlash' : 'eye'}
+                                ?disabled=${this.isSubmitting}
+                                title=${this.i18nStore?.t(this.showPassword ? 'general.hidePassword' : 'general.showPassword')}
+                                @click=${() => this.showPassword = !this.showPassword}></alps-icon-btn>
+                        </div>
                     </div>
-                    <div class="form-row">
-                        ${renderIcon('user')}
-                        <input class="field" name="display_name" dir="auto" autocomplete="off"
-                            aria-label=${this.i18nStore?.t('settings.identity.displayName')}
-                            placeholder="${this.i18nStore?.t('settings.identity.displayName')} (${this.i18nStore?.t('general.optional')})">
+                    <div class="field-group">
+                        <label class="field-label" for="link-account-display-name">${this.i18nStore?.t('settings.identity.displayName')} (${this.i18nStore?.t('general.optional')})</label>
+                        <div class="form-row">
+                            ${renderIcon('user')}
+                            <input id="link-account-display-name" class="field" name="display_name" dir="auto"
+                                autocomplete="off" enterkeyhint="done"
+                                placeholder="${this.i18nStore?.t('settings.identity.displayName')} (${this.i18nStore?.t('general.optional')})">
+                        </div>
                     </div>
 
                     ${this.error ? html`<div role="alert" class="error-message">${this.error}</div>` : ''}
@@ -253,7 +311,7 @@ export class SettingsAccounts extends LitElement {
                     <!-- The visible button lives in a shadow root. Enter needs a submitter in this form. -->
                     <button type="submit" hidden></button>
                     <div class="form-actions">
-                        <alps-button type="submit" variant="primary" ?spinning=${this.isSubmitting}>
+                        <alps-button type="submit" variant="primary" ?busy=${this.isSubmitting}>
                             ${this.i18nStore?.t('linkedAccounts.linkAccount')}
                         </alps-button>
                         <alps-button variant="text" ?disabled=${this.isSubmitting} @click=${this.closeForm}>
