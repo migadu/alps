@@ -50,8 +50,9 @@ const MIGADU_TOKENS = {
   'radius-lg': '4px',
   'input-radius': '3px',
   'btn-radius': '3px',
-  // The site's buttons have a light-blue edge in both modes.
+  // Keep the site's light-blue edge except on the sidebar's solid buttons.
   'accent-fill-border': '#60a5fa',
+  'create-btn-border': 'transparent',
 };
 
 /* Pixel: pixel icons, a pixel typeface, and the edges of an 8-bit interface,

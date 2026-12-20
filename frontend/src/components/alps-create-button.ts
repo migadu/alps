@@ -39,6 +39,7 @@ export class AlpsCreateButton extends LitElement {
     .create-btn::part(button) {
       width: 100%;
       height: 100%;
+      border-color: var(--create-btn-border, var(--accent-fill-border, transparent));
     }
 
     :host([collapsed]) .create-btn {
