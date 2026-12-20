@@ -2033,7 +2033,7 @@ export class CalendarPage extends LitElement {
      */
     private async rescheduleEvent(event: EventData, move: CalendarMove) {
         if (!canDragEvent(event)) return;
-        const due = event.task && movedTaskDue(event.task, move);
+        const due = event.task && movedTaskDue(event.task, move, this.displayZone);
         if (event.task ? !due : !movedEventTimes(event, event, move, this.displayZone)) return;
         if (!await this.leavePanel()) return;
         if (this.panelEdit?.taskDue) this.closePanel();
