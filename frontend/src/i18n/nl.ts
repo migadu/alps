@@ -98,6 +98,8 @@ export const nl: TranslationDictionary = {
             displayNameDesc: 'De naam die ontvangers te zien krijgen wanneer je een e-mail verstuurt.',
             signature: 'Handtekening',
             signatureDesc: 'Wordt aan het einde van je verzonden berichten toegevoegd.',
+            signatureLimit: 'De handtekening is te lang. Gebruik maximaal 2.048 tekens en 16 KiB opgemaakte HTML.',
+            signaturePlainEdit: 'Als je de platte tekst bewerkt, verdwijnt de opmaak.',
             replyTo: 'Antwoordadres',
             replyToDesc: 'Optioneel: geef een ander adres op voor antwoorden.',
             bccMyself: 'Zet mezelf altijd in BCC bij uitgaande e-mails',

@@ -1,3 +1,4 @@
+import { signatureFrom, signatureText, type Signature } from '../utils/signature';
 import { createContext } from '@lit/context';
 import { THEME_BUNDLES, themeFamily } from './themes';
 import { setIconSet } from '../utils/ui';
@@ -80,7 +81,7 @@ export interface SettingsState {
   soundNotifications: boolean;
 
   name: string;
-  signature: string;
+  signature: Signature;
   replyTo: string;
   bccMyself: boolean;
   /** The other addresses the user sends from, in the order the composer
@@ -225,7 +226,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   desktopNotifications: { name: 'desktop_notifications', value: s => Boolean(s.desktopNotifications) },
   soundNotifications: { name: 'sound_notifications', value: s => Boolean(s.soundNotifications) },
   name: { name: 'from', value: s => s.name },
-  signature: { name: 'signature', value: s => s.signature },
+  signature: { name: 'signature', value: s => signatureText(s.signature) },
   replyTo: { name: 'reply_to', value: s => s.replyTo },
   bccMyself: { name: 'bcc_myself', value: s => Boolean(s.bccMyself) },
   identities: { name: 'identities', value: s => s.identities },
@@ -265,6 +266,9 @@ function serverFields(state: SettingsState, keys: Iterable<ServerKey>): Record<s
       ui[field.name] = field.value(state);
     } else {
       body[field.name] = field.value(state);
+      if (key === 'signature' && typeof state.signature !== 'string') {
+        body.signature_html = state.signature.html;
+      }
     }
   }
   return body;
@@ -272,6 +276,7 @@ function serverFields(state: SettingsState, keys: Iterable<ServerKey>): Record<s
 
 /** `key`'s value in the account's record as `GET /settings` gives it. */
 function recordValue(record: Record<string, any>, key: ServerKey): unknown {
+  if (key === 'signature') return signatureFrom(record);
   const field = SERVER_FIELDS[key]!;
   return field.ui ? record.ui?.[field.name] : record[field.name];
 }
@@ -292,6 +297,8 @@ function sameValue(a: unknown, b: unknown): boolean {
 interface Unsaved {
   value: unknown;
   base?: unknown;
+  /** A preceding write that may have landed without its answer reaching us. */
+  previous?: unknown;
 }
 
 /** How long a save that failed waits before it is tried again, by attempt; the
@@ -385,7 +392,7 @@ export class SettingsStore extends EventTarget {
     });
 
     window.addEventListener('session-cleared', () => {
-      this.epoch++;
+      this.beginEpoch();
       this.initialFetchCompleted = false;
       this.settingsReadFailed = false;
       this.unsaved.clear();
@@ -399,7 +406,7 @@ export class SettingsStore extends EventTarget {
 
     window.addEventListener('user-logged-in', (e: Event) => {
       const username = (e as CustomEvent).detail?.username;
-      this.epoch++;
+      this.beginEpoch();
       this.cancelRetry();
       this.failures = 0;
       this.initializeSession(username);
@@ -419,7 +426,17 @@ export class SettingsStore extends EventTarget {
       void this._saveBackendSettings();
     });
 
+    window.addEventListener('pagehide', this.flushSignature);
     this.initializeSession();
+  }
+
+  private beginEpoch() {
+    this.epoch++;
+    // The pending request still owns its slot, but none of its values
+    // can serve as the previous write for a different session.
+    this.saveInFlight?.clear();
+    this.cancelSignatureTimer();
+    this.signatureStatus = 'idle';
   }
 
   private async initializeSession(knownUsername?: string) {
@@ -539,6 +556,9 @@ export class SettingsStore extends EventTarget {
     const value = this.state[key];
     const entry = this.unsaved.get(key);
     if (entry) {
+      // If the tab goes away before the answer, either the old base or
+      // the value in flight can legitimately be on the server next time.
+      if (this.saveInFlight?.has(key)) entry.previous = this.saveInFlight.get(key);
       entry.value = value;
     } else if (this.record) {
       this.unsaved.set(key, { value, base: recordValue(this.record, key) ?? null });
@@ -556,15 +576,18 @@ export class SettingsStore extends EventTarget {
    * What it can tell is whether the record still holds the value the change
    * was made from. If it does, nobody has touched the setting since and the
    * change stands. If it holds anything else, another browser has saved that
-   * setting since, or this one's save landed and only its answer was lost,
-   * and either way the record's value is the newer one.
+   * setting since, unless it matches our preceding write. That write may
+   * have landed just before this tab closed, with a newer edit still queued.
    */
   private yieldToRecord(record: Record<string, any>) {
     if (this.unsaved.size === 0) return;
     const superseded: ServerKey[] = [];
     for (const [key, entry] of this.unsaved) {
       const current = recordValue(record, key) ?? null;
-      if ('base' in entry && !sameValue(current, entry.base)) {
+      // Older versions recorded an omitted empty signature as null.
+      const base = key === 'signature' ? entry.base ?? '' : entry.base;
+      const ourWrite = 'previous' in entry && sameValue(current, entry.previous);
+      if ('base' in entry && !sameValue(current, base) && !ourWrite) {
         superseded.push(key);
       } else {
         entry.base = current;
@@ -684,6 +707,35 @@ export class SettingsStore extends EventTarget {
   get recordRead(): boolean {
     return this.initialFetchCompleted;
   }
+
+  signatureStatus: 'idle' | 'saving' | 'saved' | 'failed' = 'idle';
+  private signatureTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private cancelSignatureTimer() {
+    if (this.signatureTimer !== null) clearTimeout(this.signatureTimer);
+    this.signatureTimer = null;
+  }
+
+  /** Persist each edit synchronously. Only the network write waits for a
+   * pause or blur. A new document can recover even if pagehide never runs. */
+  editSignature(signature: Signature) {
+    if (sameValue(signature, this.state.signature)) return;
+    this.state = { ...this.state, signature };
+    this.saveSettings();
+    this.markUnsaved('signature');
+    this.storeUnsaved();
+    this.cancelSignatureTimer();
+    this.signatureTimer = setTimeout(this.flushSignature, 500);
+    this.signatureStatus = 'saving';
+    // Other pages need not render again on each keystroke.
+    this.dispatchEvent(new Event('signature-change'));
+  }
+
+  flushSignature = () => {
+    if (this.signatureTimer === null) return;
+    this.cancelSignatureTimer();
+    void this._saveBackendSettings();
+  };
 
   async updateSettings(updates: Partial<SettingsState>) {
     const oldUsername = this.state.loginUsername;
@@ -815,7 +867,8 @@ export class SettingsStore extends EventTarget {
           if (s.desktop_notifications !== undefined) updates.desktopNotifications = s.desktop_notifications;
           if (s.sound_notifications !== undefined) updates.soundNotifications = s.sound_notifications;
           if (s.from !== undefined) updates.name = s.from;
-          if (s.signature !== undefined) updates.signature = s.signature;
+          // The server omits cleared signatures. Replace any cached copy.
+          updates.signature = signatureFrom(s);
           if (s.reply_to !== undefined) updates.replyTo = s.reply_to;
           if (s.bcc_myself !== undefined) updates.bccMyself = s.bcc_myself;
           // Missing is empty, as the folders unsubscribed here are.
@@ -913,7 +966,7 @@ export class SettingsStore extends EventTarget {
    * change, which may never come: a save that failed is tried again by
    * itself ({@link retryLater}).
    */
-  private saveInFlight = false;
+  private saveInFlight: Map<ServerKey, unknown> | null = null;
   private savePending = false;
 
   private async _saveBackendSettings() {
@@ -930,7 +983,13 @@ export class SettingsStore extends EventTarget {
         } finally {
           this.rereadInFlight = false;
         }
-        if (!this.initialFetchCompleted) this.reportSaveFailure();
+        if (!this.initialFetchCompleted) {
+          if (this.unsaved.has('signature')) {
+            this.signatureStatus = 'failed';
+            this.dispatchEvent(new Event('signature-change'));
+          }
+          this.reportSaveFailure();
+        }
       }
       return;
     }
@@ -943,7 +1002,12 @@ export class SettingsStore extends EventTarget {
     const epoch = this.epoch;
     const body = serverFields(this.state, keys);
     const sent = new Map(keys.map(key => [key, this.state[key]]));
-    this.saveInFlight = true;
+    this.saveInFlight = sent;
+    if (sent.has('signature')) {
+      this.cancelSignatureTimer();
+      this.signatureStatus = 'saving';
+      this.dispatchEvent(new Event('signature-change'));
+    }
     try {
       const outcome = await this._putBackendSettings(body, epoch);
       // An answer for a session that has ended is not this one's to act on.
@@ -955,6 +1019,10 @@ export class SettingsStore extends EventTarget {
       } else if (typeof outcome === 'object') {
         // Said once for a run of failures, not once for every retry of it.
         if (this.failures === 0) this.reportSaveFailure();
+        if (sent.has('signature')) {
+          this.signatureStatus = 'failed';
+          this.dispatchEvent(new Event('signature-change'));
+        }
         this.retryLater(outcome.retryAfterMs);
         return;
       } else {
@@ -983,10 +1051,19 @@ export class SettingsStore extends EventTarget {
           // Changed again while the save was out: the value it carried is
           // now the record's, and the one the newer change is made from.
           entry.base = recordValue(this.record, key) ?? null;
+          delete entry.previous;
         }
       }
       for (const key of settled) this.unsaved.delete(key);
       this.storeUnsaved(settled);
+      if (settled.includes('signature')) {
+        this.signatureStatus = outcome === 'saved' ? 'saved' : 'failed';
+        if (outcome !== 'saved') {
+          this.state = { ...this.state, signature: signatureFrom(this.record ?? {}) };
+          this.saveSettings();
+        }
+        this.notify();
+      }
       // Said once the server has the values, for what reads them there rather
       // than here: a mail listing is threaded and paged by the account's
       // record (mailbox-page).
@@ -994,7 +1071,7 @@ export class SettingsStore extends EventTarget {
         this.dispatchEvent(new CustomEvent('saved', { detail: { keys } }));
       }
     } finally {
-      this.saveInFlight = false;
+      this.saveInFlight = null;
       if (this.savePending) {
         this.savePending = false;
         void this._saveBackendSettings();
@@ -1031,6 +1108,7 @@ export class SettingsStore extends EventTarget {
    * to those settings is made from. */
   private noteSaved(body: Record<string, any>) {
     if (!this.record) return;
+    if ('signature' in body) delete this.record.signature_html;
     for (const [name, value] of Object.entries(body)) {
       if (name === 'ui') {
         this.record.ui = { ...(this.record.ui ?? {}), ...value };
@@ -1045,6 +1123,9 @@ export class SettingsStore extends EventTarget {
     try {
       const response = await fetch('/settings', {
         method: 'PUT',
+        // Keepalive has a small shared body budget. A combined settings
+        // patch can exceed it, so only use it for a signature on its own.
+        keepalive: 'signature' in body && Object.keys(body).every(k => k === 'signature' || k === 'signature_html'),
         headers: {
           'Content-Type': 'application/json',
         },

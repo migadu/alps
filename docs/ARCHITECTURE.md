@@ -191,6 +191,14 @@ ALPS uses the `store` abstraction to read and write these entries:
 
 There are no other plugin entries. ManageSieve keeps nothing in METADATA: its server comes from `[plugin.managesieve] server` or from the `multi` provider's routes.
 
+### Message signatures
+
+In **Settings → Identity**, the Plain Text and Rich Text (HTML) buttons show two views of one signature. Rich Text accepts typed and pasted formatting, including bold, italics, underline, links and line breaks. Images and custom styles are excluded. Viewing the plain text preserves the formatting. Editing it replaces the formatted signature. Changes apply to new messages, replies and forwards. Existing drafts keep their original content.
+
+The `base.settings` record stores `signature` (up to 2,048 Unicode code points) and optional `signature_html` (up to 16 KiB). A formatted edit sends both fields together. A plain edit sends only `signature`, which clears any previous HTML. An empty signature is omitted on read. The composer escapes plain signatures and rebuilds rich signatures from allowed inline elements and links before insertion.
+
+The browser records valid edits in per-account local storage as they are typed. It sends them after a half-second pause, on blur or when the page is hidden on navigation. On reload it compares the server value with both the last confirmed value and any preceding write still awaiting a response when the user edited again. A different value saved by another client takes precedence.
+
 ### Without METADATA
 Persistence needs an IMAP server that advertises METADATA or METADATA-SERVER. Without it, ALPS logs once "IMAP server doesn't support the METADATA extension, using transient store instead" and keeps entries only in the memory of that one mail connection. Nothing saved then survives a reconnect or a new sign-in, and the session's background connection does not see it. Use the transient store only for trying ALPS out.
 

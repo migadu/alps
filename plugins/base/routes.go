@@ -4627,6 +4627,7 @@ type UIPreferences struct {
 type Settings struct {
 	MessagesPerPage int           `json:"messages_per_page,omitempty"`
 	Signature       string        `json:"signature,omitempty"`
+	SignatureHTML   string        `json:"signature_html,omitempty"`
 	From            string        `json:"from,omitempty"`
 	PreferredView   string        `json:"preferred_view,omitempty"` // "html" or "text", defaults to "html"
 	UI              UIPreferences `json:"ui,omitempty"`
@@ -4835,8 +4836,11 @@ func (s *Settings) check() error {
 	if s.MessagesPerPage <= 0 || s.MessagesPerPage > maxMessagesPerPage {
 		return fmt.Errorf("messages per page out of bounds: %v", s.MessagesPerPage)
 	}
-	if len(s.Signature) > 2048 {
+	if utf8.RuneCountInString(s.Signature) > 2048 {
 		return fmt.Errorf("signature must be 2048 characters or fewer")
+	}
+	if len(s.SignatureHTML) > 16<<10 {
+		return fmt.Errorf("signature HTML exceeds 16 KiB")
 	}
 	if len(s.From) > 512 {
 		return fmt.Errorf("full name must be 512 characters or fewer")
@@ -5000,6 +5004,7 @@ func handleSettings(ctx *alps.Context) error {
 			var req struct {
 				MessagesPerPage *int           `json:"messages_per_page"`
 				Signature       *string        `json:"signature"`
+				SignatureHTML   *string        `json:"signature_html"`
 				From            *string        `json:"from"`
 				PreferredView   *string        `json:"preferred_view"`
 				UI              *UIPreferences `json:"ui"`
@@ -5039,7 +5044,16 @@ func handleSettings(ctx *alps.Context) error {
 				settings.MessagesPerPage = *req.MessagesPerPage
 			}
 			if req.Signature != nil {
+				// The text and its formatting change together. A plain edit
+				// (including one from an older client) removes any old HTML.
 				settings.Signature = *req.Signature
+				settings.SignatureHTML = ""
+			}
+			if req.SignatureHTML != nil {
+				if req.Signature == nil || (*req.Signature == "" && *req.SignatureHTML != "") {
+					return alps.NewHTTPError(http.StatusBadRequest, errors.New("formatted signatures require plain text"))
+				}
+				settings.SignatureHTML = *req.SignatureHTML
 			}
 			if req.From != nil {
 				settings.From = *req.From
@@ -5216,6 +5230,7 @@ func handleSettings(ctx *alps.Context) error {
 				return alps.NewHTTPError(http.StatusBadRequest, "invalid messages per page: %v", err)
 			}
 			settings.Signature = ctx.FormValue("signature")
+			settings.SignatureHTML = ""
 			settings.From = ctx.FormValue("from")
 			settings.PreferredView = ctx.FormValue("preferred_view")
 			if settings.PreferredView == "" {

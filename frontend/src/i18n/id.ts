@@ -96,6 +96,8 @@ export const id = {
       displayNameDesc: 'Nama yang ditampilkan kepada penerima saat Anda mengirim email.',
       signature: 'Tanda Tangan',
       signatureDesc: 'Ditambahkan di akhir pesan terkirim Anda.',
+      signatureLimit: 'Tanda tangan terlalu panjang. Gunakan maksimal 2.048 karakter dan 16 KiB HTML berformat.',
+      signaturePlainEdit: 'Mengedit teks biasa akan menghapus pemformatan.',
       replyTo: 'Alamat Balasan',
       replyToDesc: 'Opsional: tentukan alamat lain untuk balasan.',
       bccMyself: 'Selalu kirim BCC ke diri sendiri untuk email keluar',

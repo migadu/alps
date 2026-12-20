@@ -801,6 +801,44 @@ describe('a change the server has not taken', () => {
 
   const puts = (calls: { key: string; body?: any }[]) => calls.filter((c) => c.key === 'PUT /settings').map((c) => c.body);
 
+  it('keeps typed formatting locally at once and coalesces keystrokes into one write', async () => {
+    const { store, calls } = await signIn('server', () => json(200));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      store.editSignature('A');
+      await vi.advanceTimersByTimeAsync(400);
+      const value = { text: 'Ada', html: '<p><strong>Ada</strong></p>' };
+      store.editSignature(value);
+      expect(stored().signature).toEqual({ value, base: 'server' });
+      expect(readUserSettings().signature).toEqual(value);
+      expect(store.signatureStatus).toBe('saving');
+      await vi.advanceTimersByTimeAsync(499);
+      expect(puts(calls)).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(puts(calls)).toEqual([{ signature: value.text, signature_html: value.html }]);
+      expect(store.signatureStatus).toBe('saved');
+      expect(stored()).toBeNull();
+
+      store.editSignature('');
+      window.dispatchEvent(new Event('pagehide'));
+      await vi.advanceTimersByTimeAsync(500);
+      expect(puts(calls).slice(1)).toEqual([{ signature: '' }]);
+      expect(stored()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a newer remote change when neither pending value was saved', async () => {
+    const before = await signIn('server', () => new Promise<Response>(() => {}));
+    void before.store.updateSettings({ signature: 'first' });
+    void before.store.updateSettings({ signature: 'second' });
+    const after = await signIn('from the phone', () => json(200));
+    expect(after.store.getState().signature).toBe('from the phone');
+    expect(puts(after.calls)).toEqual([]);
+    expect(stored()).toBeNull();
+  });
+
   it('recovers a second edit when the first PUT landed before the tab closed but its response did not', async () => {
     const before = await signIn('server', () => new Promise<Response>(() => {}));
     void before.store.updateSettings({ signature: 'first' });

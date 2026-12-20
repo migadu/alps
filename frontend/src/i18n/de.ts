@@ -92,6 +92,8 @@ export const de: TranslationDictionary = {
       displayNameDesc: 'Der Name, der Empfängern angezeigt wird, wenn Sie eine E-Mail senden.',
       signature: 'Signatur',
       signatureDesc: 'Wird an das Ende Ihrer gesendeten Nachrichten angehängt.',
+      signatureLimit: 'Die Signatur ist zu lang. Maximal 2.048 Zeichen und 16 KiB formatiertes HTML.',
+      signaturePlainEdit: 'Wenn Sie den Klartext bearbeiten, geht die Formatierung verloren.',
       replyTo: 'Antwortadresse',
       replyToDesc: 'Optional: Geben Sie eine andere Adresse für Antworten an.',
       bccMyself: 'Mich selbst immer in BCC setzen (ausgehende E-Mails)',

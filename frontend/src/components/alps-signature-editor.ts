@@ -1,0 +1,142 @@
+import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import { consume } from '@lit/context';
+import { Editor } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { i18nContext, type I18nStore } from '../store/i18n-store';
+import { isComposingKey } from '../utils/active-element';
+import { motionStyles } from '../utils/motion';
+import { fieldStyles } from '../utils/field-styles';
+import { signatureLink, signatureMarkup, type Signature } from '../utils/signature';
+import './alps-button';
+import './alps-icon-btn';
+import './alps-input';
+
+/** Loaded only for a formatted signature. Pasted HTML goes through the same
+ * restricted schema as typed text. No image or quoted-message nodes. */
+@customElement('alps-signature-editor')
+export class AlpsSignatureEditor extends LitElement {
+  @consume({ context: i18nContext }) private i18n!: I18nStore;
+  @property({ attribute: false }) value: Signature = '';
+  @property() label = '';
+  @property() errorMessage = '';
+  @state() private link: string | null = null;
+  private editor?: Editor;
+  private displayed?: Signature;
+
+  static styles = [motionStyles, fieldStyles, css`
+    :host { display: block; min-inline-size: 0; }
+    .tools, .link { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 6px; }
+    alps-input { flex: 1 1 160px; min-inline-size: 0; }
+    .ProseMirror {
+      min-block-size: 100px;
+      padding: 8px 12px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+    }
+    p { margin: 0; }
+    a { color: var(--accent-color); }
+  `];
+
+  override focus() { this.editor?.view.focus(); }
+
+  disconnectedCallback() {
+    this.editor?.destroy();
+    this.editor = undefined;
+    super.disconnectedCallback();
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
+
+  protected updated(changed: PropertyValues) {
+    const attributes = {
+      class: 'field', dir: 'auto', role: 'textbox', 'aria-multiline': 'true',
+      'aria-label': this.label, 'aria-invalid': String(!!this.errorMessage),
+      'aria-describedby': this.errorMessage ? 'signature-error' : '',
+    };
+    if (!this.editor) {
+      this.displayed = this.value;
+      this.editor = new Editor({
+        element: this.renderRoot.querySelector('.editor')!,
+        injectCSS: false,
+        extensions: [StarterKit.configure({
+          heading: false, blockquote: false, code: false, codeBlock: false,
+          bulletList: false, orderedList: false, listItem: false, listKeymap: false,
+          horizontalRule: false, trailingNode: false,
+          link: {
+            openOnClick: false, defaultProtocol: 'https', isAllowedUri: signatureLink,
+            HTMLAttributes: { target: null, rel: null },
+          },
+        })],
+        content: signatureMarkup(this.value),
+        parseOptions: { preserveWhitespace: true },
+        editorProps: { attributes },
+        onTransaction: () => this.requestUpdate(),
+        onUpdate: ({ editor }) => {
+          const text = editor.getText({ blockSeparator: '\n' });
+          this.displayed = text ? { text, html: editor.getHTML() } : '';
+          this.dispatchEvent(new CustomEvent('signature-input', { detail: this.displayed }));
+        },
+        onBlur: () => this.dispatchEvent(new Event('signature-blur')),
+      });
+      this.requestUpdate();
+    } else {
+      if (changed.has('label') || changed.has('errorMessage')) this.editor.setOptions({ editorProps: { attributes } });
+      // The store echoes each input. Replacing that document loses the caret.
+      if (changed.has('value') && this.displayed !== this.value) {
+        this.displayed = this.value;
+        this.editor.commands.setContent(signatureMarkup(this.value), { emitUpdate: false, parseOptions: { preserveWhitespace: true } });
+      }
+    }
+  }
+
+  private applyLink() {
+    const editor = this.editor;
+    const href = this.link?.trim() ?? '';
+    if (!editor || !signatureLink(href)) return;
+    const chain = editor.chain().focus().extendMarkRange('link');
+    if (editor.state.selection.empty && !editor.isActive('link')) {
+      chain.insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] });
+    } else chain.setLink({ href });
+    chain.run();
+    this.link = null;
+  }
+
+  render() {
+    const editor = this.editor;
+    const t = (key: string) => this.i18n.t(key);
+    return html`
+      <div class="tools" @mousedown=${(e: Event) => e.preventDefault()}>
+        ${Object.entries({ bold: 'textB', italic: 'textItalic', underline: 'textUnderline' }).map(([mark, icon]) => html`
+          <alps-icon-btn icon=${icon}
+            title=${t('messageComposer.' + mark)} ?active=${editor?.isActive(mark)}
+            @click=${() => editor?.chain().focus().toggleMark(mark).run()}></alps-icon-btn>
+        `)}
+        <alps-icon-btn icon="linkSimple" title=${t('floatingComposer.insertLink')} ?active=${editor?.isActive('link')}
+          @click=${() => { this.link = this.link === null ? editor?.getAttributes('link').href ?? '' : null; }}></alps-icon-btn>
+      </div>
+      ${this.link === null ? nothing : html`
+        <div class="link">
+          <alps-input autofocus type="url" .value=${this.link} label=${t('floatingComposer.linkUrl')}
+            placeholder=${t('floatingComposer.linkUrlPlaceholder')}
+            @input=${(e: Event) => { this.link = (e.target as HTMLInputElement).value; }}
+            @keydown=${(e: KeyboardEvent) => {
+              if (isComposingKey(e)) return;
+              if (e.key === 'Enter') this.applyLink();
+              if (e.key === 'Escape') { e.preventDefault(); this.link = null; this.focus(); }
+            }}></alps-input>
+          <alps-button ?disabled=${!signatureLink(this.link.trim())} @click=${this.applyLink}>${t('messageComposer.apply')}</alps-button>
+          ${editor?.isActive('link') ? html`
+            <alps-button @click=${() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); this.link = null; }}>${t('messageComposer.remove')}</alps-button>
+          ` : nothing}
+        </div>
+      `}
+      <div class="editor"></div>
+      ${this.errorMessage ? html`<p id="signature-error" class="field-error" role="alert">${this.errorMessage}</p>` : nothing}
+    `;
+  }
+}

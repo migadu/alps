@@ -90,6 +90,8 @@ export const fr = {
       displayNameDesc: 'Le nom affiché aux destinataires lorsque vous envoyez un e-mail.',
       signature: 'Signature',
       signatureDesc: 'Ajoutée à la fin de vos messages envoyés.',
+      signatureLimit: 'Signature trop longue. Maximum de 2 048 caractères et de 16 384 octets de HTML mis en forme.',
+      signaturePlainEdit: 'Modifier le texte brut supprime la mise en forme.',
       replyTo: 'Adresse de réponse (Reply-To)',
       replyToDesc: 'Facultatif : spécifiez une adresse différente pour les réponses.',
       bccMyself: 'Toujours m\'ajouter en Cci sur le courrier sortant',

@@ -162,8 +162,7 @@ describe('the window', () => {
   });
 
   it('commits the field being typed in before it goes', async () => {
-    // The signature saves on `change`, which fires as the field loses focus;
-    // Escape removed it while it still had focus.
+    // The signature flushes its pending save as the field loses focus.
     const el = await page({ category: 'identity' });
     const signature = shadow<HTMLElement & { updateComplete: Promise<boolean> }>(el, 'alps-textarea');
     await signature.updateComplete;

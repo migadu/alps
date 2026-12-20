@@ -89,6 +89,8 @@ export const pt = {
       displayNameDesc: 'O nome mostrado aos destinatários quando envia um e-mail.',
       signature: 'Assinatura',
       signatureDesc: 'Adicionada ao final das suas mensagens enviadas.',
+      signatureLimit: 'Assinatura demasiado longa. O limite é de 2048 caracteres e 16 KiB de HTML formatado.',
+      signaturePlainEdit: 'Editar o texto simples remove a formatação.',
       replyTo: 'Endereço de resposta',
       replyToDesc: 'Opcional: especifique um endereço diferente para respostas.',
       bccMyself: 'Incluir-me sempre em Bcc nos e-mails enviados',

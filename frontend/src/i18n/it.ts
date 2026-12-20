@@ -90,6 +90,8 @@ export const it = {
       displayNameDesc: 'Il nome mostrato ai destinatari quando invii un\'email.',
       signature: 'Firma',
       signatureDesc: 'Aggiunta alla fine dei messaggi inviati.',
+      signatureLimit: 'Firma troppo lunga. Il limite è di 2.048 caratteri e 16 KiB di HTML formattato.',
+      signaturePlainEdit: 'La modifica del testo semplice rimuove la formattazione.',
       replyTo: 'Indirizzo Rispondi a',
       replyToDesc: 'Opzionale: specifica un indirizzo diverso per le risposte.',
       bccMyself: 'Aggiungimi sempre in Ccn nella posta in uscita',

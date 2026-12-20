@@ -712,3 +712,43 @@ test("dropping an image in plain text attaches the file", async ({ page }) => {
   await expect(composer.locator("alps-attachment-pill")).toContainText("pixel.png");
   await discardDraft(composer);
 });
+
+test('pasted rich signatures survive reload and reach both parts of a new message', async ({ page }) => {
+  await login(page);
+  try {
+    await page.goto('/#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('button', { name: 'Rich Text (HTML)' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    await editor.evaluate(el => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', 'Ada\nEngines');
+      clipboardData.setData('text/html', '<p><b>Ada</b><br><a href="https://example.org/"><i><u>Engines</u></i></a>'
+        + '<img src="https://example.org/tracker"></p>');
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    await expect(editor.locator('strong')).toHaveText('Ada');
+    await expect(settings).toContainText('Autosaved');
+    await page.reload();
+    await expect(editor.locator('a')).toHaveAttribute('href', 'https://example.org/');
+    await expect(editor.locator('em')).toHaveText('Engines');
+    await expect(editor.locator('u')).toHaveText('Engines');
+    await expect(editor.locator('img')).toHaveCount(0);
+    await settings.locator('.close-btn').click();
+    const composer = await openComposer(page);
+    await expect(composer.locator('.ProseMirror strong')).toHaveText('Ada');
+    const subject = `Pasted signature ${Date.now()}`;
+    await addRecipient(composer, USER.address);
+    await composer.getByPlaceholder('Subject').fill(subject);
+    await sendNow(page, composer);
+    const sent = await sentWithSubject(subject);
+    expect(textPart(sent, 'plain')).toContain('-- \nAda\nEngines');
+    expect(textPart(sent, 'html')).toContain('<strong>Ada</strong>');
+    expect(textPart(sent, 'html')).toContain('href="https://example.org/"');
+    expect(textPart(sent, 'html')).not.toContain('tracker');
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});

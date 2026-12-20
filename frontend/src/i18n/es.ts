@@ -90,6 +90,8 @@ export const es = {
       displayNameDesc: 'El nombre que se muestra a los destinatarios cuando envías un correo.',
       signature: 'Firma',
       signatureDesc: 'Añadido al final de tus mensajes enviados.',
+      signatureLimit: 'La firma es demasiado larga. El máximo es de 2048 caracteres y 16 KiB de HTML con formato.',
+      signaturePlainEdit: 'Al editar el texto sin formato se pierde el formato.',
       replyTo: 'Dirección de respuesta (Reply-To)',
       replyToDesc: 'Opcional: especifica una dirección diferente para las respuestas.',
       bccMyself: 'Añadirme siempre en CCO en el correo saliente',

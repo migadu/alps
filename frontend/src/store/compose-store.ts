@@ -4,7 +4,8 @@ import { activeUsername, ownAddress, readUserSettings, type SettingsState } from
 import { abortUploads, deleteAttachment, inlinePartsOf } from '../utils/attachment-utils';
 import { Logger } from '../utils/logger';
 import { appendReplyFields } from '../utils/reply-context';
-import { cidReferencesOf, escapeHtml, withoutCidReferences } from '../utils/html-sanitizer';
+import { signatureMarkup, signatureText } from '../utils/signature';
+import { cidReferencesOf, withoutCidReferences } from '../utils/html-sanitizer';
 import { DraftFlushError } from '../utils/draft-flush-error';
 import { canonicalRecipient } from '../utils/address-display';
 import { findIdentity, identityAddress, sameAddress } from '../utils/identities';
@@ -587,7 +588,6 @@ export class ComposeStore extends EventTarget {
     const id = 'composer_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
     
     let defaultFormat: 'html' | 'text' = 'html';
-    let signature = '';
     // Through the store's own reader. Parsing `alps_settings` by hand here
     // could never find these: that key holds only the seven theme/layout values
     // the settings store calls `globalSettings`, so `composeFormat` and
@@ -596,20 +596,15 @@ export class ComposeStore extends EventTarget {
     if (userSettings.composeFormat === 'text') {
       defaultFormat = 'text';
     }
-    if (userSettings.signature) {
-      signature = userSettings.signature;
-    }
+    const signature = userSettings.signature;
 
     let initialText = initialData?.text || '';
     let initialHtml = initialData?.html || '';
 
     if (signature && !initialData?.draftUid) {
-      const sigText = `-- \n${signature}`;
-      // The signature is plain text, typed into a textarea: escaped, so an
-      // address in angle brackets or an ampersand reads as written instead of
-      // as markup, with its line breaks kept.
-      const sigHtml = `<div class="alps-signature">-- <br>${escapeHtml(signature).replace(/\r?\n/g, '<br>')}</div>`;
-      
+      const sigText = `-- \n${signatureText(signature)}`;
+      const sigHtml = `<div class="alps-signature">-- <br>${signatureMarkup(signature)}</div>`;
+
       if (options.signature === 'below') {
         initialText = `${initialText}\n\n${sigText}`;
         initialHtml = `${initialHtml}<br><br>${sigHtml}`;

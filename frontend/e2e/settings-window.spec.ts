@@ -232,8 +232,7 @@ test("on a phone, Back closes Settings, from a section too", async ({ page }) =>
 });
 
 test("Escape keeps the display name being typed", async ({ page }) => {
-  // The display name saves as the field is left, as the signature does, and
-  // Escape is a way of leaving it.
+  // The display name saves as the field is left, including with Escape.
   const name = `Window Name ${Date.now()}`;
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
@@ -256,8 +255,7 @@ test("Escape keeps the display name being typed", async ({ page }) => {
 });
 
 test("Escape keeps the signature being typed", async ({ page }) => {
-  // The signature saves as the field loses focus. Escape would remove it with
-  // focus still inside, and the change would never be heard.
+  // Escape flushes the debounced save as the field loses focus.
   const signature = `Sent from the window ${Date.now()}`;
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
@@ -360,32 +358,19 @@ async function savedSignature(page: Page) {
 }
 
 for (const action of ['reload', 'close tab']) {
-  test(`a focused signature survives ${action} before any PUT reaches the server`, async ({ page, context }) => {
+  test(`a focused signature survives ${action} during the debounce interval`, async ({ page, context }) => {
     await login(page);
     let next = page;
     try {
       await openSettings(page, '#/settings/identity');
-      // Hold the first document's write, even if pagehide tries to flush it.
-      let release!: () => void;
-      const gate = new Promise<void>(resolve => { release = resolve; });
-      await page.route('**/settings', async route => {
-        if (route.request().method() === 'PUT') {
-          await gate;
-          await route.abort().catch(() => {});
-        } else await route.continue();
-      });
       const signature = `Ada\n${Date.now()}`;
       await signatureField(page).fill(signature);
       await expect(signatureField(page)).toBeFocused();
       if (action === 'close tab') {
         await page.close();
         next = await context.newPage();
-        release();
         await next.goto('/#/settings/identity');
       } else {
-        // Leave the document while the field still has focus.
-        await page.unroute('**/settings');
-        release();
         await page.reload();
       }
       await expect(signatureField(next)).toHaveValue(signature);
@@ -438,6 +423,68 @@ test('a rich signature round trips with a plain alternative and can be cleared',
     await closeButton(page).click();
     await expect.poll(async () => (await savedSignature(page)).signature).toBeUndefined();
     expect((await savedSignature(page)).signature_html).toBeUndefined();
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+test('a second signature edit survives closing the tab before the first response', async ({ page, context }) => {
+  await login(page);
+  let next = page;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await openSettings(page, '#/settings/identity');
+    await page.route('**/settings', async route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response }).catch(() => {});
+    });
+    await signatureField(page).fill('First');
+    await signatureField(page).press('Tab');
+    await expect.poll(async () => (await savedSignature(page)).signature).toBe('First');
+    await signatureField(page).fill('Second');
+    await closeButton(page).click();
+    await expect(win(page)).toHaveCount(0);
+    await page.close();
+    release();
+    next = await context.newPage();
+    await next.goto('/#/settings/identity');
+    await expect(signatureField(next)).toHaveValue('Second');
+    await expect.poll(async () => (await savedSignature(next)).signature).toBe('Second');
+  } finally {
+    release();
+    if (!next.isClosed()) await next.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+test('typing in a rich signature keeps the caret, including after deleting the last character', async ({ page }) => {
+  await login(page);
+  try {
+    await openSettings(page, '#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('button', { name: 'Rich Text (HTML)' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    await page.keyboard.type('Contact');
+    await expect(editor).toHaveText('Contact');
+    await page.keyboard.press('ControlOrMeta+a');
+    await settings.getByRole('button', { name: 'Insert Link' }).click();
+    await settings.getByRole('textbox', { name: 'Link URL' }).fill('https://example.org');
+    await settings.getByRole('button', { name: 'Apply' }).click();
+    await expect(editor.locator('a')).toHaveText('Contact');
+    await expect.poll(async () => (await savedSignature(page)).signature_html).toContain('https://example.org');
+    await page.reload();
+    await expect(editor.locator('a')).toHaveText('Contact');
+    await editor.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('Replacement');
+    await expect(editor).toHaveText('Replacement');
+    await expect.poll(async () => (await savedSignature(page)).signature).toBe('Replacement');
   } finally {
     await page.goto('about:blank');
     await resetSettings();

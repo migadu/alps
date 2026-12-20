@@ -96,6 +96,8 @@ export const en = {
       displayNameDesc: 'The name shown to recipients when you send an email.',
       signature: 'Signature',
       signatureDesc: 'Appended to the end of your sent messages.',
+      signatureLimit: 'Signature too long. Use up to 2,048 characters and 16 KiB of formatted HTML.',
+      signaturePlainEdit: 'Editing the plain text removes formatting.',
       replyTo: 'Reply-To Address',
       replyToDesc: 'Optional: specify a different address for replies.',
       bccMyself: 'Always BCC myself on outgoing mail',

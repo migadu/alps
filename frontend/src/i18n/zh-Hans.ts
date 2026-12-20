@@ -98,6 +98,8 @@ export const zhHans: TranslationDictionary = {
       displayNameDesc: '发送电子邮件时显示给收件人的名字。',
       signature: '签名',
       signatureDesc: '会附加到发送邮件的末尾。',
+      signatureLimit: '签名过长。最多可输入 2,048 个字符，带格式的 HTML 不能超过 16 KiB。',
+      signaturePlainEdit: '编辑纯文本将移除格式。',
       replyTo: '回复地址',
       replyToDesc: '可选: 指定用于回复的其它地址。',
       bccMyself: '发送邮件时始终将邮件暗送给自己',

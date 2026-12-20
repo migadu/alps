@@ -98,6 +98,8 @@ export const da: TranslationDictionary = {
       displayNameDesc: 'Navnet, som modtagere ser, når du sender en e-mail.',
       signature: 'Signatur',
       signatureDesc: 'Tilføjes i slutningen af dine sendte beskeder.',
+      signatureLimit: 'Signaturen er for lang. Brug højst 2.048 tegn og 16 KiB formateret HTML.',
+      signaturePlainEdit: 'Redigering af almindelig tekst fjerner formateringen.',
       replyTo: 'Svar-til-adresse',
       replyToDesc: 'Valgfrit: angiv en anden adresse til svar.',
       bccMyself: 'Sæt altid mig selv på BCC ved udgående mail',
