@@ -75,10 +75,12 @@ describe('the sidebar', () => {
     const button = shadow(toggle, 'button');
     expect(toggle.active).toBe(true);
     expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.getAttribute('aria-label')).toBe('folderList.collapseSidebar');
 
     await update(el, { collapsed: true });
     expect(toggle.active).toBe(false);
     expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.getAttribute('aria-label')).toBe('folderList.expandSidebar');
     enter(el);
     await wait(el, PEEK_OPEN_DELAY_MS);
     expect(el.peeking).toBe(true);

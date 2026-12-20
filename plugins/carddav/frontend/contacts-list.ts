@@ -1,4 +1,4 @@
-import { html, css, LitElement } from 'lit';
+import { html, css, LitElement, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
@@ -188,14 +188,25 @@ export class AlpsContactsList extends LitElement {
       border: 0;
       padding: 4px;
       margin: -4px;
+      min-inline-size: 24px;
+      min-block-size: 24px;
+      border-radius: var(--btn-radius, 4px);
     }
     .star-btn:focus-visible {
       opacity: 1;
       outline: 2px solid var(--accent-color);
+      outline-offset: 2px;
     }
     .star-btn:disabled {
       opacity: 0.5;
       pointer-events: none;
+      cursor: default;
+      transform: none;
+    }
+    @media (hover: none) {
+      .star-btn {
+        opacity: 0.7;
+      }
     }
     .list-content:focus-within .contact-item.focused {
       outline: 2px solid var(--accent-color);
@@ -289,7 +300,7 @@ export class AlpsContactsList extends LitElement {
   }
 
   private handleKeyDown(e: KeyboardEvent) {
-    if (e.target instanceof HTMLButtonElement) return;
+    if ((e.target as HTMLElement | null)?.closest?.('button')) return;
     const filtered = this.getFilteredContacts();
     if (filtered.length === 0) return;
 
@@ -343,6 +354,7 @@ export class AlpsContactsList extends LitElement {
       <button type="button"
         class="star-btn ${starred ? 'starred' : ''}"
         title=${this.i18nStore?.t('contacts.toggleStar')}
+        aria-label=${this.i18nStore?.t('contacts.toggleStar') || nothing}
         aria-pressed=${String(starred)}
         ?disabled=${contact.isTemporary}
         @click=${(e: Event) => {

@@ -32,6 +32,7 @@ it('stars beside the checkbox without opening or selecting the contact', async (
   const star = shadow<HTMLButtonElement>(list, '.checkbox-col + .star-btn');
   expect(star.nextElementSibling?.classList.contains('avatar-stack')).toBe(true);
   expect(star.getAttribute('aria-pressed')).toBe('true');
+  expect(star.getAttribute('aria-label')).toBe(i18nStore.t('contacts.toggleStar'));
   const stars = record<CustomEvent>(list, 'toggle-star');
   const opened = record(list, 'select-contact');
   const selected = record(list, 'toggle-selection');

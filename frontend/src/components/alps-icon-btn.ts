@@ -43,6 +43,11 @@ export class AlpsIconBtn extends LitElement {
       box-sizing: border-box;
     }
 
+    button:focus-visible {
+      outline: 2px solid var(--accent-color, #005A9E);
+      outline-offset: 2px;
+    }
+
     button:disabled {
       opacity: 0.5;
       cursor: not-allowed;
@@ -62,6 +67,17 @@ export class AlpsIconBtn extends LitElement {
     }
     :host([active]) .icon {
       color: var(--text-primary);
+    }
+
+    @media (forced-colors: active) {
+      :host([active]) button {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+      }
+      :host([active]) .icon {
+        color: HighlightText;
+      }
     }
 
     .icon {
@@ -92,6 +108,7 @@ export class AlpsIconBtn extends LitElement {
       <button 
         type="button"
         title=${this.title}
+        aria-label=${this.icon && this.title ? this.title : nothing}
         aria-expanded=${this.expanded === undefined ? nothing : String(this.expanded)}
         ?disabled=${this.disabled}
         class=${this.spinning ? 'spinning' : ''}
