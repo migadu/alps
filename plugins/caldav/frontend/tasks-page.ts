@@ -163,6 +163,17 @@ export class TasksPage extends LitElement {
                 box-sizing: border-box;
                 overflow-y: auto;
             }
+            alps-sidebar-content[strip] .sidebar-scroll-content {
+                padding-inline: 8px;
+                overflow: hidden;
+            }
+            alps-sidebar-content[strip] .nav-item {
+                justify-content: center;
+            }
+            alps-sidebar-content[strip] .nav-item > span,
+            alps-sidebar-content[strip] .task-list-row > alps-popup:not([open]) {
+                display: none;
+            }
             .nav-item {
                 display: flex;
                 align-items: center;
@@ -871,10 +882,6 @@ export class TasksPage extends LitElement {
                         @drag-end=${() => { this.isSidebarDragging = false; }}
                         @close-sidebar=${() => { this.mobileSidebarOpen = false; }}
                     >
-                        <!-- Frame and content follow the strip state
-                             alps-sidebar provides: collapsed, they keep the
-                             smart lists and the lists, dimmed, inert and
-                             behind the main view. -->
                         <alps-sidebar-frame class="sidebar-wrapper">
                             <alps-toolbar class="sidebar-header">
                                 <alps-create-button

@@ -453,6 +453,26 @@ export class CalendarPage extends LitElement {
             gap: 24px;
         }
 
+        alps-sidebar-content[strip] .sidebar-scroll-content {
+            padding-inline: 8px;
+        }
+        alps-sidebar-content[strip] .calendars-list {
+            overflow: hidden;
+        }
+        alps-sidebar-content[strip] .calendar-item,
+        alps-sidebar-content[strip] .calendar-control {
+            justify-content: center;
+            margin-inline-start: 0;
+        }
+        alps-sidebar-content[strip] .calendar-checkbox {
+            margin-inline-end: 0;
+        }
+        alps-sidebar-content[strip] .calendar-control > span,
+        alps-sidebar-content[strip] .calendar-item > :not(.calendar-control, .calendar-checkbox, .popup-open, .storage-open),
+        alps-sidebar-content[strip] alps-sidebar-calendar {
+            display: none;
+        }
+
         .calendars-list {
             flex: 1;
             overflow-y: auto;
@@ -3422,10 +3442,6 @@ export class CalendarPage extends LitElement {
                         @drag-end=${() => this.isSidebarDragging = false}
                         @close-sidebar=${() => this.mobileSidebarOpen = false}
                     >
-                    <!-- Frame and content follow the strip state alps-sidebar
-                         provides: collapsed, they keep everything (the
-                         calendars, their menus, the mini-month), dimmed,
-                         inert and behind the main view. -->
                     <alps-sidebar-frame class="sidebar-wrapper">
                         <alps-toolbar class="sidebar-header">
                             <alps-create-button 

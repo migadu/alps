@@ -13,8 +13,8 @@ import { createContext, consume } from '@lit/context';
  * in all of them. Those three now read it from here:
  *
  *  - `<alps-sidebar-frame>`: the sidebar's wrapper; carries the `collapsed`
- *    class the pages' own row styles key on.
- *  - `<alps-sidebar-content>`: the scrolling content; dimmed by
+ *    class for the compact header.
+ *  - `<alps-sidebar-content>`: the scrolling content; icon-only, dimmed by
  *    `sidebarLayoutStyles` and `inert` in the strip, so the keyboard cannot
  *    walk rows the pointer cannot use. Both reach the rows through the
  *    overlay: the pointer resting on the strip opens it, and so does keyboard

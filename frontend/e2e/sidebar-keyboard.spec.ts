@@ -188,27 +188,31 @@ test("a settings category is opened from the keyboard", async ({ page }) => {
  * expanded for good. Keyboard focus coming into the strip opens the overlay
  * the pointer opens, with every row live.
  */
-const STRIP: { name: string; route: string; row: (page: Page) => Locator; opens: RegExp }[] = [
+const STRIP: { name: string; host: string; route: string; row: (page: Page) => Locator; opens: RegExp }[] = [
   {
     name: "Mail",
+    host: "mailbox-page",
     route: "/#/mailbox/INBOX",
     row: (page) => page.locator("alps-folder-list").getByRole("button", { name: "Sent", exact: true }),
     opens: /#\/mailbox\/Sent/,
   },
   {
     name: "Contacts",
+    host: "contacts-page",
     route: "/#/contacts",
     row: (page) => page.locator("alps-contacts-categories").getByRole("button", { name: "Favorites", exact: true }),
     opens: /#\/contacts\/Favorites/,
   },
   {
     name: "Calendar",
+    host: "calendar-page",
     route: "/#/calendar/month/2026-06",
     row: (page) => page.locator("alps-sidebar-calendar calendar-mini-month").getByRole("button", { name: "Monday, June 1, 2026" }),
     opens: /#\/calendar\/day\/2026-06-01/,
   },
   {
     name: "Tasks",
+    host: "tasks-page",
     route: "/#/tasks/all",
     row: (page) => page.locator('tasks-page .smart-list[data-list="today"]'),
     opens: /#\/tasks\/today/,
@@ -247,7 +251,8 @@ test("the collapsed sidebar is reached from the keyboard on every page, and a ch
       await page.goto(entry.route);
       const { sidebar, create, expand } = stripOf(page);
       const row = entry.row(page);
-      await expect(row).toBeAttached();
+      // The strip hides row labels and the mini-month until focus opens it.
+      await expect(page.locator(`${entry.host} alps-sidebar-content[strip]`)).toBeAttached();
       // On Calendar and Tasks, Create stays disabled until the page's lists
       // have loaded, and Tab passes over a disabled button.
       await expect(create).toBeEnabled();
@@ -255,8 +260,8 @@ test("the collapsed sidebar is reached from the keyboard on every page, and a ch
 
       await tabIntoStrip(page);
       await expect(sidebar, `${entry.name}: the keyboard opens the overlay`).toHaveAttribute("peeking", "");
-      await tabTo(page, row, `${entry.name}'s row`);
       await expect(row).toBeVisible();
+      await tabTo(page, row, `${entry.name}'s row`);
 
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(entry.opens);
@@ -318,7 +323,7 @@ test("a click on the strip's Create button opens no overlay of its own", async (
   try {
     await page.goto("/#/calendar/month/2026-06");
     const { sidebar, create } = stripOf(page);
-    await expect(create).toBeVisible();
+    await expect(page.locator("calendar-page alps-create-button button")).toBeEnabled();
     // How long after the pointer came onto the sidebar the overlay opened.
     // The pointer's own overlay opens once it has rested there 300ms; the
     // focus the click leaves on the button must not open one sooner.

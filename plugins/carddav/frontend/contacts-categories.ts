@@ -34,10 +34,6 @@ export class AlpsContactsCategories extends LitElement {
       width: 100%;
       min-height: 0;
       box-sizing: border-box;
-      /* The collapsed strip's slide (sidebarLayoutStyles): a category's icon
-         sits 22px in, after the content's 8px padding, the row's 8px and the
-         icon's own 6px, so it slides 14px to stand 8px inside the strip. */
-      --strip-slide: 14px;
     }
     .sidebar-wrapper {
       background-color: var(--chrome-bg, var(--bg-secondary, #f9fafb));
@@ -45,10 +41,16 @@ export class AlpsContactsCategories extends LitElement {
     .sidebar-header {
       background-color: var(--chrome-bg, var(--bg-secondary, #f9fafb));
     }
-    .sidebar-wrapper.collapsed .category-item {
-      border-radius: 0;
-      border-start-start-radius: var(--radius-md, 6px);
-      border-end-start-radius: var(--radius-md, 6px);
+    alps-sidebar-content[strip] .category-control {
+      justify-content: center;
+    }
+    alps-sidebar-content[strip] .category-icon {
+      margin-inline-end: 0;
+    }
+    alps-sidebar-content[strip] .category-name,
+    alps-sidebar-content[strip] .category-item .category-actions:not(.popup-open),
+    alps-sidebar-content[strip] .category-badge {
+      display: none;
     }
     .sidebar-content {
       flex: 1;
@@ -186,9 +188,6 @@ export class AlpsContactsCategories extends LitElement {
 
   render() {
     return html`
-      <!-- Frame and content follow the strip state alps-sidebar provides:
-           collapsed, they keep every category, dimmed, inert and behind the
-           main view. Create, above, stays live. -->
       <alps-sidebar-frame class="sidebar-wrapper">
         <alps-toolbar class="sidebar-header" ?scrolled=${this.sidebarScrolled}>
           <alps-create-button 

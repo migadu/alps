@@ -265,11 +265,6 @@ export class FolderList extends LitElement {
       width: 100%;
       min-height: 0;
       box-sizing: border-box;
-      /* The collapsed strip's slide (sidebarLayoutStyles): a folder's icon
-         sits 46px in, after the content's 8px padding, the row's 4px, the
-         30px expander and the 4px gap, so it slides 38px to stand 8px inside
-         the strip. */
-      --strip-slide: 38px;
     }
 
     .sidebar-wrapper {
@@ -287,10 +282,27 @@ export class FolderList extends LitElement {
       padding: 12px 8px;
     }
 
-    .sidebar-wrapper.collapsed .folder-item {
-      border-radius: 0;
-      border-start-start-radius: var(--radius-md, 6px);
-      border-end-start-radius: var(--radius-md, 6px);
+    alps-sidebar-content[strip] .folder-children {
+      margin-inline-start: 0;
+    }
+    alps-sidebar-content[strip] .folder-item {
+      justify-content: center;
+    }
+    alps-sidebar-content[strip] .folder-item > :not(.folder-icon) {
+      display: none;
+    }
+    alps-sidebar-content[strip] .folder-icon {
+      margin-inline-end: 0;
+    }
+    alps-sidebar-content[strip] .folder-item:has(.folder-badge)::after {
+      content: '';
+      position: absolute;
+      inset-block-start: 5px;
+      inset-inline-end: 7px;
+      inline-size: 6px;
+      block-size: 6px;
+      border-radius: var(--round-radius, 50%);
+      background: var(--accent-color);
     }
 
     .folder-item {
@@ -1385,13 +1397,6 @@ export class FolderList extends LitElement {
     };
 
     return html`
-      <!-- Frame and content follow the strip state alps-sidebar provides.
-           In the strip the content is inert, not only dimmed:
-           sidebarLayoutStyles gives it pointer-events: none, which keeps the
-           mouse out; inert keeps the keyboard out too, so Tab cannot walk
-           into folder carets clipped past the strip's edge. Compose, above,
-           stays live, and the keyboard reaching it (or the expand button)
-           opens the overlay, where the folders are live. -->
       <alps-sidebar-frame class="sidebar-wrapper">
         <alps-toolbar class="sidebar-header" ?scrolled=${this.isScrolled}>
           <alps-create-button 

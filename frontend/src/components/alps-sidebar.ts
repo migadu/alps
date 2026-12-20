@@ -32,16 +32,13 @@ export const sidebarLayoutStyles = css`
     transition: none;
   }
   .sidebar-wrapper {
-    width: 100%;
+    width: var(--sidebar-frame-width, 100%);
     flex: 1;
     display: flex;
     flex-direction: column;
     overflow: hidden;
     background-color: transparent;
   }
-  /* The content follows the strip state alps-sidebar provides
-     (alps-sidebar-strip.ts): in the strip it stays exactly as it is, dimmed,
-     behind the main view and inert. */
   alps-sidebar-content {
     display: block;
     transition: opacity 0.2s ease;
@@ -61,61 +58,16 @@ export const sidebarLayoutStyles = css`
     padding: 0 14px !important;
     justify-content: flex-start;
   }
-  /* Docked, the content is as wide as the sidebar, however narrow it is
-     dragged: names shorten, and each row's count and menu stay in view at
-     its inline end. It used to keep 215px there too, so a sidebar dragged
-     narrower cut them off instead.
-
-     In the strip the content keeps at least 215px, so that it is clipped
-     rather than reflowed, and slides behind the main view: what the 64px
-     strip should show is each row's ICON. Every sidebar sets --strip-slide,
-     how far its content moves to bring its icons 8px inside the strip, the
-     same place on every page. The default suits rows padded 8px inside 16px
-     of content padding (Calendar, Tasks). Mail's rows lead with the expander
-     column and slide 38px, Contacts' 14px, Settings' 20px. One slide for all
-     of them put mail's icons half out of the strip and everyone else's under
-     the main view.
-
-     The slide starts only below 120px of content, narrower than any docked
-     sidebar's (a drag below 120px snaps to the strip, and the narrowest
-     docked sidebar, SIDEBAR_WIDTH_MIN, keeps 163px inside its border and
-     padding, 148px beside a scrollbar that takes room), so a sidebar dragged
-     narrow keeps every column in view, the expander carets included. On the
-     way into the strip the content moves with the edge until it has slid
-     --strip-slide.
-
-     Out of the strip, expanding or opening as the overlay, the 215px stay
-     while the sidebar widens (its 0.2s) and go once it has: let go at once,
-     the rows reflowed through every width from the strip's up, and each
-     count set off from beside its icon. Into the strip they come at once. */
   .sidebar-scroll-content {
     width: 100%;
     min-width: 0;
-    margin-inline-start: max(0px - var(--strip-slide, 16px), min(0px, 100% - 120px));
-    transition: min-width 0s 0.2s;
   }
-  alps-sidebar-content[strip] .sidebar-scroll-content {
-    min-width: 215px;
-    transition: none;
-  }
-  /* The sidebar jumps to its width instead of widening: so does the content. */
-  @media (prefers-reduced-motion: reduce) {
-    .sidebar-scroll-content {
-      transition-delay: 0s;
-    }
+  alps-sidebar-content[strip] alps-sidebar-heading {
+    display: none;
   }
 `;
 
-/**
- * The narrowest docked sidebar, on every page: a drag that ends between the
- * strip's snap (120px) and this stops here. The content follows a docked
- * sidebar's width, so this decides what is left of a name beside a row's
- * icon and count. At 150px that was the first letters ("In…" for the Inbox
- * beside its count, "All Co…" and "Favori…" in Contacts), the mini
- * calendar's seven columns were 15px each, and beside a scrollbar that takes
- * room mail's content was narrower than the 120px at which the strip's
- * slide begins, so a docked sidebar slid under its own edge.
- */
+/** Minimum width after a resize that stops above the 120px collapse threshold. */
 export const SIDEBAR_WIDTH_MIN = 180;
 
 /** How long the pointer rests on the collapsed strip before the overlay opens.
@@ -260,6 +212,15 @@ export class AlpsSidebar extends LitElement {
       overflow: hidden;
     }
 
+    /* Clip the frame as the edge animates. Rows lay out once at their
+       destination width, so icons stay centered and labels do not reflow. */
+    :host(.desktop-sidebar) .sidebar-content {
+      --sidebar-frame-width: calc(var(--sidebar-width-expanded) - var(--pane-border-width, 1px));
+    }
+    :host([collapsed]:not([peeking])) .sidebar-content {
+      --sidebar-frame-width: var(--sidebar-width, 64px);
+    }
+
     /* Mobile overrides */
     :host(.mobile-sidebar) {
       position: absolute;
@@ -357,8 +318,13 @@ export class AlpsSidebar extends LitElement {
       flex-shrink: 0;
     }
 
+    :host([collapsed]:not([peeking])) .sidebar-footer {
+      inline-size: var(--sidebar-width, 64px);
+      padding-inline: 0;
+      justify-content: center;
+    }
     :host([collapsed]:not([peeking])) .footer-divider,
-    :host([collapsed]:not([peeking])) ::slotted([slot="footer-actions"]) {
+    :host([collapsed]:not([peeking])) .footer-actions {
       display: none;
     }
 
