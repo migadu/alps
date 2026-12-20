@@ -330,10 +330,21 @@ export class MessageList extends LitElement {
       min-width: min(50%, 8em);
       margin: 0;
     }
+    :host(.density-ultra-compact) .indicators-wrapper,
     :host(.density-ultra-compact) .tag-pills,
     :host(.density-ultra-compact) .mailbox-badge {
-      flex-shrink: 1;
       margin: 0;
+    }
+    :host(.density-ultra-compact) .tag-pills {
+      flex-shrink: 1;
+      min-width: 0;
+      overflow: hidden;
+    }
+    :host(.density-ultra-compact) .mailbox-badge {
+      display: block;
+      flex-shrink: 1;
+      min-width: 0;
+      white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
@@ -348,6 +359,9 @@ export class MessageList extends LitElement {
     @media (max-width: 768px) {
       :host(.density-ultra-compact) .message-item {
         padding-block: 12px;
+      }
+      :host(.density-ultra-compact) .checkbox-col {
+        margin-block: -12px;
       }
       :host(.density-compact) .message-item {
         padding: 12px;
