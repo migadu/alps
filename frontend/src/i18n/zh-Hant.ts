@@ -649,6 +649,7 @@ export const zhHant = {
     unsavedDraftsMessage: '草稿無法儲存到伺服器。若現在登出，草稿將保留在此裝置上，並在您下次登入此帳號時重新開啟。',
     signOutAnyway: '仍然登出',
     profileOptions: '個人資料選項',
+    switchAccount: '切換帳號',
     profileOptionsNotice: '個人資料選項（{notice}）'
   },
   storage: {

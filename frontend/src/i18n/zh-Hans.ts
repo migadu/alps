@@ -653,6 +653,7 @@ export const zhHans: TranslationDictionary = {
     unsavedDraftsMessage: '有一份草稿未能保存至服务器。如果您现在退出登录，该草稿将保留在此设备上；下次您登录此账户时，它会自动重新打开。',
     signOutAnyway: '仍然退出',
     profileOptions: '个人资料选项',
+    switchAccount: '切换账号',
     profileOptionsNotice: '个人资料选项（{notice}）'
   },
   storage: {

@@ -673,6 +673,7 @@ export const ptBR = {
     unsavedDraftsMessage: 'Não foi possível salvar um rascunho no servidor. Se você sair agora, ele ficará neste dispositivo e será reaberto na próxima vez que entrar nesta conta.',
     signOutAnyway: 'Sair mesmo assim',
     profileOptions: 'Opções de Perfil',
+    switchAccount: 'Trocar de conta',
     profileOptionsNotice: 'Opções de Perfil ({notice})'
   },
   storage: {

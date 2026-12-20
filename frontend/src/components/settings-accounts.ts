@@ -168,7 +168,7 @@ export class SettingsAccounts extends LitElement {
                     accounts.map(account => html`
                         <div class="setting-row">
                             <div class="row-main">
-                                <alps-avatar .name=${account.display_name || account.username} .size=${24}></alps-avatar>
+                                <alps-avatar .name=${account.display_name || account.username} .accountUsername=${account.username} .size=${24}></alps-avatar>
                                 <div class="row-names">
                                     <strong><bdi>${account.display_name || account.username}</bdi></strong>
                                     ${account.display_name ? html`<div class="row-sub"><bdi dir="ltr">${account.username}</bdi></div>` : ''}

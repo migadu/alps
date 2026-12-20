@@ -595,6 +595,7 @@ export const de: TranslationDictionary = {
     unsavedDraftsMessage: 'Ein Entwurf konnte nicht auf dem Server gespeichert werden. Wenn Sie sich jetzt abmelden, bleibt er auf diesem Gerät und wird bei der nächsten Anmeldung bei diesem Konto wieder geöffnet.',
     signOutAnyway: 'Trotzdem abmelden',
     profileOptions: 'Profiloptionen',
+    switchAccount: 'Konto wechseln',
     profileOptionsNotice: 'Profiloptionen ({notice})'
   },
   storage: {

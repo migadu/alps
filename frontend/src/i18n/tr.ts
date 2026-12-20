@@ -662,6 +662,7 @@ export const tr = {
     unsavedDraftsMessage: 'Bir taslak sunucuya kaydedilemedi. Şimdi çıkarsanız bu cihazda kalır ve bu hesapta yeniden oturum açtığınızda açılır.',
     signOutAnyway: 'Yine de çık',
     profileOptions: 'Profil seçenekleri',
+    switchAccount: 'Hesap değiştir',
     profileOptionsNotice: 'Profil seçenekleri ({notice})'
   },
   storage: {

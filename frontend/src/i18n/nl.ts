@@ -667,6 +667,7 @@ export const nl: TranslationDictionary = {
         unsavedDraftsMessage: 'Een concept kon niet op de server worden opgeslagen. Als je je nu afmeldt, blijft het op dit apparaat staan en wordt het opnieuw geopend zodra je je de volgende keer bij dit account aanmeldt.',
         signOutAnyway: 'Toch uitloggen',
         profileOptions: 'Profielinstellingen',
+        switchAccount: 'Van account wisselen',
         profileOptionsNotice: 'Profielinstellingen ({notice})',
     },
     storage: {

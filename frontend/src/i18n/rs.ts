@@ -605,6 +605,7 @@ export const rs = {
     unsavedDraftsMessage: 'Нацрт није могао да се сачува на серверу. Ако се сада одјавите, остаје на овом уређају и отвориће се поново када се следећи пут пријавите на овај налог.',
     signOutAnyway: 'Ипак се одјави',
     profileOptions: 'Опције профила',
+    switchAccount: 'Промени налог',
     profileOptionsNotice: 'Опције профила ({notice})'
   },
   storage: {

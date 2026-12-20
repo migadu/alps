@@ -662,6 +662,7 @@ export const hi = {
     unsavedDraftsMessage: 'ड्राफ़्ट सर्वर में नहीं सहेजा जा सका। अभी साइन आउट करने पर यह इसी डिवाइस पर रहेगा और अगली बार इस खाते में साइन इन करने पर खुलेगा।',
     signOutAnyway: 'फिर भी साइन आउट करें',
     profileOptions: 'प्रोफ़ाइल विकल्प',
+    switchAccount: 'खाता बदलें',
     profileOptionsNotice: 'प्रोफ़ाइल विकल्प ({notice})'
   },
   storage: {

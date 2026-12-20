@@ -688,6 +688,7 @@ export const ru = {
     unsavedDraftsMessage: 'Не удалось сохранить черновик на сервере. Если выйти сейчас, он останется на устройстве и откроется при следующем входе в этот аккаунт.',
     signOutAnyway: 'Всё равно выйти',
     profileOptions: 'Параметры профиля',
+    switchAccount: 'Сменить аккаунт',
     profileOptionsNotice: 'Параметры профиля ({notice})'
   },
   storage: {

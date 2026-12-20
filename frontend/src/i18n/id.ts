@@ -649,6 +649,7 @@ export const id = {
     unsavedDraftsMessage: 'Draf tidak dapat disimpan ke server. Jika Anda keluar sekarang, draf tetap di perangkat ini dan dibuka kembali saat Anda masuk lagi ke akun ini.',
     signOutAnyway: 'Tetap keluar',
     profileOptions: 'Opsi profil',
+    switchAccount: 'Ganti akun',
     profileOptionsNotice: 'Opsi profil ({notice})'
   },
   storage: {

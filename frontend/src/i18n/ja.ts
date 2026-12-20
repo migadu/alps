@@ -649,6 +649,7 @@ export const ja = {
     unsavedDraftsMessage: '下書きをサーバーに保存できませんでした。今ログアウトすると、この端末に残り、次にこのアカウントでログインしたときに開きます。',
     signOutAnyway: 'このままログアウト',
     profileOptions: 'プロフィールのオプション',
+    switchAccount: 'アカウントを切り替える',
     profileOptionsNotice: 'プロフィールのオプション（{notice}）'
   },
   storage: {

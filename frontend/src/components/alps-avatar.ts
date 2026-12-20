@@ -10,6 +10,8 @@ export class AlpsAvatar extends LitElement {
   settingsStore!: SettingsStore;
   @property({ type: String }) name = '';
   @property({ type: String }) email = '';
+  /** An account has a known login, even when its label matches another account's name. */
+  @property({ type: String }) accountUsername = '';
   @property({ type: String }) src = '';
   @property({ type: Number }) size = 40;
 
@@ -75,20 +77,18 @@ export class AlpsAvatar extends LitElement {
   }
 
   render() {
-    const loginUser = this.settingsStore?.getState()?.loginUsername || '';
-    const loginName = this.settingsStore?.getState()?.name || '';
-    
-    let isSelf = false;
-    if (loginUser && this.email && this.email.toLowerCase() === loginUser.toLowerCase()) {
-      isSelf = true;
-    } else if (loginName && this.name && this.name.toLowerCase() === loginName.toLowerCase()) {
-      isSelf = true;
-    } else if (loginUser && this.name && this.name.toLowerCase() === loginUser.toLowerCase()) {
-      isSelf = true;
-    }
-
-    const effectiveAvatarSeed = isSelf ? (loginName || loginUser) : (this.email || this.name);
-    const effectiveInitialsSeed = isSelf ? (loginName || loginUser || this.name) : this.name;
+    const settings = this.settingsStore?.getState();
+    const loginUser = settings?.loginUsername || '';
+    const loginName = settings?.name || '';
+    const accountSeed = this.accountUsername.trim().toLowerCase();
+    const isSelf = !accountSeed && (
+      (loginUser && this.email?.toLowerCase() === loginUser.toLowerCase()) ||
+      (loginName && this.name?.toLowerCase() === loginName.toLowerCase()) ||
+      (loginUser && this.name?.toLowerCase() === loginUser.toLowerCase())
+    );
+    const selfName = isSelf ? loginName || loginUser : '';
+    const effectiveAvatarSeed = accountSeed || selfName || this.email || this.name;
+    const effectiveInitialsSeed = selfName || this.name;
 
     const fontSize = Math.round(this.size / 2.3);
 
