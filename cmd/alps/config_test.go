@@ -40,6 +40,21 @@ func TestIMAPValidDefaultConfig(t *testing.T) {
 	}
 }
 
+func TestCustomFromIsOptIn(t *testing.T) {
+	for _, option := range []string{"", "allow_custom_from = true"} {
+		cfg, err := LoadConfigString(`[smtp]
+server = "smtps://smtp.example.com"
+` + option + `
+[provider.imap]
+server = "imaps://imap.example.com"
+`)
+		assert.NoError(t, err)
+		opts, err := cfg.ToOptions()
+		assert.NoError(t, err)
+		assert.Equal(t, option != "", opts.SMTP.AllowCustomFrom)
+	}
+}
+
 func TestProviderCaseInsensitive(t *testing.T) {
 	data := "[smtp]\nserver = \"smtps://smtp.example.com:465\"\n[provider]\ntype = \"IMAP\"\n[provider.IMAP]\nserver = \"imaps://imap.example.com:993\"\n"
 	cfg, err := LoadConfigString(data)

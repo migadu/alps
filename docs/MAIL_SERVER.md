@@ -211,7 +211,7 @@ With the `multi` provider, each `[provider.multi.domains."<domain>"]` table, eac
 
 ## 7. How a Message Is Sent
 
-1. **The From is checked.** The server writes the From header itself, from the account's address or one of its identities (section 8).
+1. **The From is checked.** The server writes the From header itself, using the account's address, a saved identity or, where enabled, a one-off address (section 8).
 2. **The message is submitted** over SMTP as in section 6. It goes out without a Bcc header; the Bcc recipients are only in the SMTP envelope.
 3. **A reply marks the original.** The message replied to is flagged `\Answered`. If that fails, the failure is logged and the send still counts as done.
 4. **ALPS files the sent copy itself.** It stores the message as submitted, flagged `\Seen`, with IMAP `APPEND` into the account's Sent folder (section 4). After a network error during the APPEND, ALPS does not store the copy again: on another connection it looks in Sent for the copy by its Message-ID and carries on when it is there. When it is not, the filing counts as failed, since the first APPEND may still complete.
@@ -238,13 +238,15 @@ The account's own address is the login when it contains an `@`. Under `multi`, a
 
 **The message list** leaves the account's address and its identities out of the names and avatars when other participants are present. For mail between the user's own addresses, it shows the first address alone.
 
-**The composer's From menu** appears once the account has an identity, and offers the account's own address and each identity.
+**The composer's From menu** appears when the account has an identity or the administrator enables `allow_custom_from` under `[smtp]` (off by default). A new message starts with the account's own address.
 
-**The server's check.** When a message is sent or a draft saved, the composer names only the address. The server builds the From from it and accepts only the account's address or an identity. If the session's copy of the settings does not hold the address, the server reads the record again from the IMAP server first, in case another browser has just added it. Any other address gets 403 `{"code":"sender_not_allowed"}`.
+**One-off addresses.** With `allow_custom_from = true`, choose **From → Custom address…** to edit the address in place. The part before `@` is selected, so you can type a new name and keep the domain. Press Escape to undo the edit, or use the arrow beside the address to switch back to the account or a saved identity. An incomplete address blocks sending and saving to Drafts until corrected. For example, a mailbox with wildcard sending permission can use `ada.shop@example.com` for one purchase. ALPS uses the account's display name and keeps the address when you reopen the draft. It does not add an identity or automatically select this address when replying to incoming mail. Make sure replies to that address reach you.
 
-**The mail server has the final say.** ALPS does not decide which addresses a login may send from; the submission server does. When it refuses an identity for good, the composer is told `sender_not_allowed` so that the user can pick another From. A permanent refusal of `MAIL FROM` counts, and so does a later permanent refusal with an enhanced status code of 5.1.7 or 5.1.8, or with the text "sender address rejected". A refusal of the account's own address is reported as a failed send.
+**The server's check.** When sending or saving a draft, the composer names only the address. ALPS checks the account and saved identities, refreshing the settings from the mail server on a miss in case another browser added an identity. It accepts an unlisted sender only with `allow_custom_from` enabled and only as one bare address subject to the same length and syntax checks as a saved identity. Otherwise it answers 403 `{"code":"sender_not_allowed"}`.
+
+**The mail server has the final say.** The option applies to all accounts and all submission servers on the installation. Enable it only if every submission server checks which addresses the authenticated login may use. ALPS uses the chosen address for both the From header and SMTP `MAIL FROM`. If the submission server refuses an alternate sender, ALPS returns `sender_not_allowed` and the composer stays open for correction. A permanent refusal of `MAIL FROM` counts, as does a later permanent refusal with an enhanced status code of 5.1.7 or 5.1.8, or with the text "sender address rejected". A refusal of the account's own address is reported as a failed send.
 
 **Reply-To and Bcc myself** are per-account settings in the same record:
 
-- `reply_to`: the composer adds the account's Reply-To only when sending from the account's own address, never from an identity. The server refuses a Reply-To that is not a valid address.
+- `reply_to`: the composer adds the account's Reply-To only when sending from the account's own address. Replies to an identity or one-off address go back to that address. The server refuses a Reply-To that is not a valid address.
 - `bcc_myself`: the composer adds the account's own address to Bcc when sending or saving a draft, unless it is already there.

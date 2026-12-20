@@ -177,10 +177,11 @@ type ProviderConfig struct {
 }
 
 type SMTPConfig struct {
-	Server         string `toml:"server"`           // Server URL (e.g., "smtps://smtp.example.com:465")
-	Insecure       bool   `toml:"insecure"`         // Allow insecure connections
-	ClientCertFile string `toml:"client_cert_file"` // TLS client certificate presented to the server (PEM)
-	ClientKeyFile  string `toml:"client_key_file"`  // Its private key (PEM)
+	AllowCustomFrom bool   `toml:"allow_custom_from"`
+	Server          string `toml:"server"`           // Server URL (e.g., "smtps://smtp.example.com:465")
+	Insecure        bool   `toml:"insecure"`         // Allow insecure connections
+	ClientCertFile  string `toml:"client_cert_file"` // TLS client certificate presented to the server (PEM)
+	ClientKeyFile   string `toml:"client_key_file"`  // Its private key (PEM)
 }
 
 type TLSConfig struct {
@@ -604,10 +605,11 @@ func (c *Config) ToOptions() (alps.Options, error) {
 
 	// Set SMTP and IMAP options
 	options.SMTP = alps.SMTPOptions{
-		Server:         c.SMTP.Server,
-		Insecure:       c.SMTP.Insecure,
-		ClientCertFile: c.SMTP.ClientCertFile,
-		ClientKeyFile:  c.SMTP.ClientKeyFile,
+		AllowCustomFrom: c.SMTP.AllowCustomFrom,
+		Server:          c.SMTP.Server,
+		Insecure:        c.SMTP.Insecure,
+		ClientCertFile:  c.SMTP.ClientCertFile,
+		ClientKeyFile:   c.SMTP.ClientKeyFile,
 	}
 
 	// Validation

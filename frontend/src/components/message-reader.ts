@@ -7,7 +7,7 @@ import { ALL_MAILBOXES, FOLDER_INBOX, encodeMailboxPath, mailboxRoleByName, sent
 import { BACKGROUND_REQUEST, fetchWithTimeout } from '../utils/fetch-utils';
 import { consume } from '@lit/context';
 import { activeUsername, ownAddress, settingsContext, SettingsStore } from '../store/settings-store';
-import { senderForMessage } from '../utils/identities';
+import { draftSender, senderForMessage } from '../utils/identities';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { renderIcon, formatFullDate, formatSize, bimiAvatarUrlFor } from '../utils/ui';
 import './alps-recipient-pill';
@@ -131,8 +131,7 @@ export class MessageReader extends LitElement {
   /**
    * Which of the user's addresses an answer to `envelope` is sent from: the
    * identity the message was sent from, or the first it was addressed to,
-   * else the account (see senderForMessage). For a draft, the From it was
-   * saved with, while that is still one of them.
+   * else the account (see senderForMessage).
    */
   private senderFor(envelope: any): string | undefined {
     const state = this.settingsStore?.getState();
@@ -2575,11 +2574,11 @@ export class MessageReader extends LitElement {
       ...inlinePartsOf(msg.BodyStructure, rawMessageHtml || '').filter(part => !files.some((f: any) => f.partPath === part.partPath)),
     ];
 
+    const settings = this.settingsStore?.getState();
     this.composeStore.openComposer({
       draftUid: msg.UID.toString(),
       draftMailbox: mailbox,
-      // The address the draft was saved from, not the ones it is addressed to.
-      from: this.senderFor({ From: msg.Envelope?.From }),
+      ...draftSender(msg.Envelope?.From, ownAddress(settings) || activeUsername() || '', settings?.identities, settings?.allowCustomFrom),
       subject: msg.Envelope?.Subject || '',
       to: formatAddrs(msg.Envelope?.To),
       cc: formatAddrs(msg.Envelope?.Cc),
