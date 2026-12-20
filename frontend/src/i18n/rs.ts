@@ -459,6 +459,7 @@ export const rs = {
     subject: 'Наслов',
     toggleFormatting: 'Укључи/искључи опције форматирања',
     attachFiles: 'Приложи датотеке',
+    insertImage: 'Уметни слику',
     insertLink: 'Уметни везу',
     insertEmoji: 'Уметни емоџи',
     send: 'Пошаљи',

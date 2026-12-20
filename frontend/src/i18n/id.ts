@@ -507,6 +507,7 @@ export const id = {
     subject: 'Subjek',
     toggleFormatting: 'Tampilkan/Sembunyikan Opsi Pemformatan',
     attachFiles: 'Lampirkan File',
+    insertImage: 'Sisipkan Gambar',
     insertLink: 'Sisipkan Tautan',
     insertEmoji: 'Sisipkan Emoji',
     send: 'Kirim',

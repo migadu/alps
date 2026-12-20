@@ -519,6 +519,7 @@ export const hi = {
     subject: 'विषय',
     toggleFormatting: 'स्वरूप विकल्प दिखाएँ या छिपाएँ',
     attachFiles: 'फ़ाइलें अटैच करें',
+    insertImage: 'चित्र डालें',
     insertLink: 'लिंक डालें',
     insertEmoji: 'इमोजी डालें',
     send: 'भेजें',

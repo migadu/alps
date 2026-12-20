@@ -592,6 +592,41 @@ const pixel = {
   buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"),
 };
 
+async function transferPixel(body: Locator, action: "paste" | "drop" | "mixed", offset?: number) {
+  await body.evaluate((el, { action, encoded, offset }) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))], "pixel.png", { type: "image/png" }));
+    const event = { bubbles: true, composed: true, cancelable: true };
+    if (action === "paste") {
+      el.dispatchEvent(new ClipboardEvent("paste", { ...event, clipboardData: transfer }));
+      return;
+    }
+    if (action === "mixed") transfer.items.add(new File(["A note"], "note.txt", { type: "text/plain" }));
+    let rect = el.getBoundingClientRect();
+    if (offset !== undefined) {
+      const range = document.createRange();
+      range.setStart(el.querySelector("p")!.firstChild!, offset);
+      range.collapse(true);
+      rect = range.getBoundingClientRect();
+    }
+    for (const type of ["dragover", "drop"]) {
+      el.dispatchEvent(new DragEvent(type, { ...event, clientX: rect.x + 1, clientY: rect.y + 4, dataTransfer: transfer }));
+    }
+  }, { action, encoded: pixel.buffer.toString("base64"), offset });
+}
+
+test("a drop inserts the image at the pointer even with the caret at the end", async ({ page }) => {
+  await login(page);
+  const composer = await openComposer(page);
+  await fillMessage(composer, `Drop point ${Date.now()}`, "BeforeAfter");
+  const editor = composer.locator(".ProseMirror");
+  await transferPixel(editor, "drop", 6);
+  const image = editor.locator('img[alt="pixel.png"]');
+  await expect(image).toHaveJSProperty("naturalWidth", 1);
+  expect(await image.evaluate(el => [el.previousSibling?.textContent, el.nextSibling?.textContent])).toEqual(["Before", "After"]);
+  await discardDraft(composer);
+});
+
 test("insert an inline image between words, reopen the draft and send it", async ({ page }) => {
   await login(page);
   const composer = await openComposer(page);
@@ -635,22 +670,45 @@ test("dropping an image and a document into the rich text body embeds only the i
   await addRecipient(composer, USER.address);
   await composer.getByPlaceholder("Subject").fill(subject);
   const editor = composer.locator(".ProseMirror");
-  await editor.evaluate((el, encoded) => {
-    const transfer = new DataTransfer();
-    transfer.items.add(new File([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))], "pixel.png", { type: "image/png" }));
-    transfer.items.add(new File(["A note"], "note.txt", { type: "text/plain" }));
-    const { x, y } = el.getBoundingClientRect();
-    for (const type of ["dragover", "drop"]) {
-      el.dispatchEvent(new DragEvent(type, { clientX: x + 2, clientY: y + 2, dataTransfer: transfer,
-        bubbles: true, composed: true, cancelable: true }));
-    }
-  }, pixel.buffer.toString("base64"));
+  const saved = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/messages" && r.ok());
+  await transferPixel(editor, "mixed");
   await expect(editor.locator('img[alt="pixel.png"]')).toHaveJSProperty("naturalWidth", 1);
   await expect(composer.locator("alps-attachment-pill")).toHaveCount(1);
   await expect(composer.locator("alps-attachment-pill")).toContainText("note.txt");
-  await expect(composer.locator(".progress-bar")).toHaveCount(0);
+  await saved;
   await sendNow(page, composer);
   const { data } = await sentWithSubject(subject);
   expect(data).toMatch(/Content-Disposition: inline; filename="?pixel.png/i);
   expect(data).toMatch(/Content-Disposition: attachment; filename="?note.txt/i);
+});
+
+test("a pasted image removed from the body is absent from the sent message", async ({ page }) => {
+  await login(page);
+  const composer = await openComposer(page);
+  const subject = `Removed picture ${Date.now()}`;
+  await addRecipient(composer, USER.address);
+  await fillMessage(composer, subject, "Keep these words.");
+  const editor = composer.locator(".ProseMirror");
+  const saved = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/messages" && r.ok());
+  await transferPixel(editor, "paste");
+  const image = editor.locator('img[alt="pixel.png"]');
+  await expect(image).toHaveJSProperty("naturalWidth", 1);
+  await saved;
+  await editor.press("Backspace");
+  await expect(image).toHaveCount(0);
+  await sendNow(page, composer);
+  const { data } = await sentWithSubject(subject);
+  expect(data).toContain("Keep these words.");
+  expect(data).not.toMatch(/cid:|image\/png|pixel\.png/i);
+});
+
+test("dropping an image in plain text attaches the file", async ({ page }) => {
+  await login(page);
+  const composer = await openComposer(page);
+  await composer.locator('alps-icon-btn[icon="textAa"]').click();
+  await expect(composer.locator('alps-icon-btn[icon="image"]')).toHaveCount(0);
+  const body = composer.locator("textarea.reply-box");
+  await transferPixel(body, "drop");
+  await expect(composer.locator("alps-attachment-pill")).toContainText("pixel.png");
+  await discardDraft(composer);
 });

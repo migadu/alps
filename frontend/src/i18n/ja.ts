@@ -507,6 +507,7 @@ export const ja = {
     subject: '件名',
     toggleFormatting: '書式オプションの表示切り替え',
     attachFiles: 'ファイルを添付',
+    insertImage: '画像を挿入',
     insertLink: 'リンクを挿入',
     insertEmoji: '絵文字を挿入',
     send: '送信',

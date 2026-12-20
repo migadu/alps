@@ -117,9 +117,10 @@ export function cidReferencesOf(html: string): Set<string> {
 
 /**
  * Retained HTML without references to inline parts a committed plain-text
- * save left out. Other resources and the quote's markup stay as they were.
+ * save left out. For a failed image upload, remove its whole element too,
+ * so even the alt text disappears with the preview.
  */
-export function withoutCidReferences(html: string, discarded: ReadonlySet<string>): string {
+export function withoutCidReferences(html: string, discarded: ReadonlySet<string>, removeImages = false): string {
   if (!html || !discarded.size) return html;
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const gone = (url: string) => isCidUrl(url) && discarded.has(cidOf(url).replace(/^<|>$/g, ''));
@@ -136,7 +137,8 @@ export function withoutCidReferences(html: string, discarded: ReadonlySet<string
         else el.removeAttribute(name);
       } else {
         if (!gone(value)) continue;
-        el.removeAttribute(name);
+        if (removeImages && el.localName === 'img') el.remove();
+        else el.removeAttribute(name);
       }
       changed = true;
     }

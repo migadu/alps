@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -2998,6 +2999,10 @@ func forgetAppendOutcome(cache *alps.Cache, mailbox string, attempted bool, draf
 	}
 }
 
+// A new image has its own ID before the upload finishes, so the editor
+// can insert it at the caret and keep that ID through saves and retries.
+var inlineUploadID = regexp.MustCompile(`^[a-zA-Z0-9-]{1,64}@alps$`)
+
 func handleComposeNew(ctx *alps.Context) error {
 	// Before the first FormValue, which is what triggers parsing.
 	ctx.Request.Body = ctx.MaxBytesReader(maxComposeBodyBytes)
@@ -3120,7 +3125,14 @@ func handleComposeNew(ctx *alps.Context) error {
 			return refuseMissing([]string{uuid})
 		}
 		taken = append(taken, takenUpload{uuid, attachment})
-		msg.Attachments = append(msg.Attachments, &formAttachment{attachment.File})
+		part := &formAttachment{FileHeader: attachment.File, CID: ctx.FormValue("inline_upload_" + uuid)}
+		if part.CID != "" {
+			t, _ := part.MIMEType()
+			if msg.HTML == "" || !inlineUploadID.MatchString(part.CID) || !strings.HasPrefix(t, "image/") {
+				return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "invalid inline image"})
+			}
+		}
+		msg.Attachments = append(msg.Attachments, part)
 		sources = append(sources, map[string]string{"uuid": uuid})
 	}
 

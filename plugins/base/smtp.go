@@ -25,7 +25,11 @@ type Attachment interface {
 
 type formAttachment struct {
 	*multipart.FileHeader
+	CID string
 }
+
+func (att *formAttachment) ContentID() string { return att.CID }
+func (att *formAttachment) IsInline() bool    { return att.CID != "" }
 
 func (att *formAttachment) Open() (io.ReadCloser, error) {
 	return att.FileHeader.Open()

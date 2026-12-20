@@ -1,8 +1,10 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { customElement, eventOptions, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import {
-  appendSenderFields, bareAddress, composeContext, discardedInlineAfterSave, draftContentKey, incompleteSender, inlinePartPaths, keptAfterSave, postedAttachments, quoteSourceAfterSave,
+  appendAttachmentFields, appendSenderFields, bareAddress, composeContext,
+  discardedInlineAfterSave, draftContentKey, incompleteSender, keptAfterSave,
+  quoteSourceAfterSave, recoverUploads, releaseOmittedUploads,
   recipientField, reconcileSavedAttachments, uploadGone,
 } from '../store/compose-store';
 import type { ComposerInstance, ComposeStore } from '../store/compose-store';
@@ -24,6 +26,8 @@ import './alps-attachment-list.js';
 import './alps-emoji-selector-popup.js';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { settingsContext, SettingsStore } from '../store/settings-store';
+import { cidReferencesOf } from '../utils/html-sanitizer';
+import { attachmentPartUrl } from '../utils/attachment-url';
 import { Logger } from '../utils/logger';
 import { isComposingKey } from '../utils/active-element';
 import { appendReplyFields } from '../utils/reply-context';
@@ -36,6 +40,17 @@ const CUSTOM_SENDER = ':custom:';
 
 /** A draft on the server: its mailbox, and its UID there. */
 type StoredDraft = { mailbox: string; uid: string };
+
+const imageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'];
+// Only needed until the first draft save. A symbol keeps the File out of local storage.
+const previewFile = Symbol('previewFile');
+
+function hasBody(c: ComposerInstance): boolean {
+  if (c.text?.trim()) return true;
+  if (c.format !== 'html' || !c.html || !c.attachments?.length) return false;
+  const shown = cidReferencesOf(c.html);
+  return c.attachments.some(a => a.inline && shown.has(a.contentId));
+}
 
 @customElement('alps-floating-composer')
 export class AlpsFloatingComposer extends LitElement {
@@ -292,7 +307,7 @@ export class AlpsFloatingComposer extends LitElement {
       return uploadGone(a);
     });
     if (count === 0) return;
-    this.composeStore.updateComposer(id, { attachments });
+    this.composeStore.updateComposer(id, recoverUploads(composer, attachments));
     this._toastUploadsGone(count);
   }
 
@@ -319,6 +334,8 @@ export class AlpsFloatingComposer extends LitElement {
     // `isSaving` in the store is the sign-out flush saving this draft, which a
     // second save beside it would race.
     if (currentInstance.isSending || currentInstance.isSaving || this.discarding || incompleteSender(currentInstance)) return false;
+    // Its cid: is already in the body, but the server cannot write the image until it has the upload.
+    if (currentInstance.attachments?.some(a => a.inline && a.uploading)) return false;
 
     // Check if we have anything to save
     const hasRecipient = (currentInstance.to?.length || 0) > 0 || (currentInstance.cc?.length || 0) > 0 || (currentInstance.bcc?.length || 0) > 0;
@@ -402,6 +419,7 @@ export class AlpsFloatingComposer extends LitElement {
       }
 
       if (result) {
+        releaseOmittedUploads(currentInstance);
         // Clean only if nothing changed while the request was out. What was
         // typed meanwhile is not in this draft, and marking it clean let a
         // close, which saves only a dirty composer, or a sign-out drop it.
@@ -486,19 +504,7 @@ export class AlpsFloatingComposer extends LitElement {
       formData.append('html', currentInstance.html);
     }
 
-    const attachments = postedAttachments(currentInstance);
-    const uuids = attachments.map(a => a.uuid).filter(Boolean).join(',');
-    if (uuids) {
-      formData.append('attachment-uuids', uuids);
-    }
-    const prev = attachments.map(a => a.partPath).filter(Boolean).join(',');
-    if (prev) {
-      formData.append('prev_attachments', prev);
-    }
-    const inline = inlinePartPaths(attachments);
-    if (inline) {
-      formData.append('inline_attachments', inline);
-    }
+    appendAttachmentFields(formData, currentInstance);
 
     if (currentInstance.draftMailbox) {
       formData.append('draft_mailbox', currentInstance.draftMailbox);
@@ -973,7 +979,6 @@ export class AlpsFloatingComposer extends LitElement {
       return;
     }
 
-    const text = composer.text || '';
     const to = composer.to || [];
     const cc = composer.cc || [];
     const bcc = composer.bcc || [];
@@ -982,7 +987,7 @@ export class AlpsFloatingComposer extends LitElement {
     // No subject check. A message without one is valid mail, the server omits
     // the header when it is empty, and the Send button is enabled for it, so
     // refusing here left the window open with nothing on screen to say why.
-    if (!text || allTo.length === 0) return;
+    if (!hasBody(composer) || allTo.length === 0) return;
 
     this._clearAutoSave();
     this.composeStore.updateComposer(id, { isSending: true, minimized: true });
@@ -1098,6 +1103,7 @@ export class AlpsFloatingComposer extends LitElement {
         return;
       }
 
+      releaseOmittedUploads(currentInstance);
       // The server deleted the draft this message was saved as. The re-sync
       // takes its row off the list, but a reader showing it, on its own or as
       // a card in a conversation, is told as a discard tells it
@@ -1304,18 +1310,45 @@ export class AlpsFloatingComposer extends LitElement {
     );
   }
 
-  private _startUpload(files: File[]) {
+  private _imageSource = (id: string): File | string | undefined => {
+    const c = this.instance;
+    const image = c.attachments?.find(a => a.inline && a.contentId === id);
+    if (image?.[previewFile]) return image[previewFile];
+    return attachmentPartUrl(c.draftMailbox || '', c.draftUid, { Path: image?.partPath }) || undefined;
+  };
+
+  private _pickImages() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.accept = imageTypes.join(',');
+    input.onchange = () => this._startUpload(Array.from(input.files || []), true);
+    input.click();
+  }
+
+  @eventOptions({ capture: true })
+  private _pasteImages(e: ClipboardEvent) {
+    if (!this._overRichBody(e) || this.instance.isSending) return;
+    const files = Array.from(e.clipboardData?.files || []).filter(f => imageTypes.includes(f.type));
+    if (!files.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this._startUpload(files, true);
+  }
+
+  private _startUpload(files: File[], inline = false, drop?: DragEvent) {
+    if (!this.isConnected || this.instance.isSending || this.instance.closing) return;
     uploadFiles(
       files,
       this.instance.id,
       this._maxAttachmentBytes(),
       this._attachedBytes(),
-      ...this._getUploadCallbacks(),
+      ...this._getUploadCallbacks(inline && this.instance.format === 'html', drop),
       this._attachmentsTooLarge()
     );
   }
 
-  private _getUploadCallbacks(): [
+  private _getUploadCallbacks(inline = false, drop?: DragEvent): [
     (tempId: string, file: File) => void,
     (tempId: string, progress: number) => void,
     (tempId: string, uuids: string[]) => void,
@@ -1326,7 +1359,9 @@ export class AlpsFloatingComposer extends LitElement {
         // onFileAdded
         const composer = this.composeStore.getComposer(this.instance.id);
         const currentAttachments = composer?.attachments || [];
+        const contentId = inline && imageTypes.includes(file.type) ? tempId + '@alps' : '';
         const newAttachment = {
+          ...(contentId && { inline: true, inserted: true, contentId, [previewFile]: file }),
           _tempId: tempId,
           filename: file.name,
           size: file.size,
@@ -1341,6 +1376,11 @@ export class AlpsFloatingComposer extends LitElement {
           ? [...currentAttachments, newAttachment]
           : currentAttachments.map((a, i) => (i === again ? { ...newAttachment, _replaces: a } : a));
         this.composeStore.updateComposer(this.instance.id, { attachments });
+        if (contentId) {
+          this.composer.insertImage(contentId, file.name, drop);
+          // Subsequent files follow the first at the caret in selection order.
+          drop = undefined;
+        }
       },
       (tempId, progress) => {
         // onProgress
@@ -1392,10 +1432,17 @@ export class AlpsFloatingComposer extends LitElement {
         const idx = attachments.findIndex(a => a._tempId === tempId);
         if (idx !== -1) {
           // A file being added again is still one to add again.
-          const replaced = attachments[idx]._replaces;
-          if (replaced) attachments[idx] = replaced;
-          else attachments.splice(idx, 1);
-          this.composeStore.updateComposer(this.instance.id, { attachments });
+          const failed = attachments[idx];
+          if (failed.inline && composer) {
+            // An inline upload may have held up Save & close. Leave the
+            // window open with a visible reminder that the image is missing.
+            attachments[idx] = uploadGone(failed);
+            this.composeStore.updateComposer(this.instance.id, recoverUploads(composer, attachments));
+          } else {
+            if (failed._replaces) attachments[idx] = failed._replaces;
+            else attachments.splice(idx, 1);
+            this.composeStore.updateComposer(this.instance.id, { attachments });
+          }
         }
 
         const latestComposer = this.composeStore.getComposer(this.instance.id);
@@ -1429,31 +1476,31 @@ export class AlpsFloatingComposer extends LitElement {
     this.composeStore.updateComposer(this.instance.id, { attachments });
   }
 
+  private _overRichBody(e: Event) {
+    return this.instance.format === 'html' && e.composedPath().some(el =>
+      el instanceof HTMLElement && el.classList.contains('editor-container'));
+  }
+
   private _handleDragOver = (e: DragEvent) => {
-    if (this.instance.isSending || this.instance.minimized) return;
+    if (!e.dataTransfer?.types.includes('Files') || this.instance.isSending || this.instance.minimized) return;
     e.preventDefault();
     e.stopPropagation();
-    this.isDragOver = true;
+    // Leave the body visible for positioning an image with the editor's drop cursor.
+    this.isDragOver = !(this._overRichBody(e) && Array.from(e.dataTransfer.items).some(item => imageTypes.includes(item.type)));
   };
 
-  private _handleDragLeave = (e: DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    this.isDragOver = false;
-  };
-
-  private _handleDrop = (e: DragEvent) => {
-    if (this.instance.isSending || this.instance.minimized) return;
+  // Take file drops before ProseMirror can also insert the browser's HTML.
+  // Internal drags of text, images and quotes remain editor operations.
+  @eventOptions({ capture: true })
+  private _handleDrop(e: DragEvent) {
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (!files.length) return;
     e.preventDefault();
     e.stopPropagation();
     this.isDragOver = false;
     window.dispatchEvent(new CustomEvent('alps-composer-drop'));
-
-    const files = Array.from(e.dataTransfer?.files || []);
-    if (files.length > 0) {
-      this._startUpload(files);
-    }
-  };
+    if (!this.instance.minimized) this._startUpload(files, this._overRichBody(e), e);
+  }
 
   static styles = [motionStyles, css`
     :host {
@@ -1530,10 +1577,7 @@ export class AlpsFloatingComposer extends LitElement {
       z-index: 60;
       display: flex;
       padding: 16px;
-      pointer-events: auto;
-    }
-
-    .drag-overlay * {
+      /* Keep hit testing the body when moving in from the header. */
       pointer-events: none;
     }
 
@@ -1751,6 +1795,7 @@ export class AlpsFloatingComposer extends LitElement {
     }
 
     .send-actions {
+      margin-inline-start: auto;
       display: flex;
       gap: 8px;
     }
@@ -1760,6 +1805,8 @@ export class AlpsFloatingComposer extends LitElement {
     }
 
     .send-row {
+      flex-wrap: wrap;
+      row-gap: 4px;
       padding: 8px 16px;
       display: flex;
       justify-content: space-between;
@@ -1818,7 +1865,7 @@ export class AlpsFloatingComposer extends LitElement {
     }
 
     const hasRecipient = (this.instance.to?.length || 0) > 0 || (this.instance.cc?.length || 0) > 0 || (this.instance.bcc?.length || 0) > 0;
-    const canSend = !incompleteSender(this.instance) && (hasRecipient || this.typedRecipient) && (this.instance.text?.trim().length || 0) > 0;
+    const canSend = !incompleteSender(this.instance) && (hasRecipient || this.typedRecipient) && hasBody(this.instance);
 
     const minimizeWidth = 260;
     const gap = 16;
@@ -1946,7 +1993,7 @@ export class AlpsFloatingComposer extends LitElement {
            @drop=${this._handleDrop}>
         
         ${this.isDragOver && !this.instance.isSending ? html`
-          <div class="drag-overlay" @dragleave=${this._handleDragLeave}>
+          <div class="drag-overlay">
             <div class="drag-drop-zone">
               <svg viewBox="0 0 256 256">
                 <path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216ZM128,112a8,8,0,0,0-8,8v44.69l-22.34-22.35a8,8,0,0,0-11.32,11.32l36,36a8,8,0,0,0,11.32,0l36-36a8,8,0,0,0-11.32-11.32L136,164.69V120A8,8,0,0,0,128,112Z"></path>
@@ -2060,6 +2107,8 @@ export class AlpsFloatingComposer extends LitElement {
               .htmlText=${this.instance.html || ''}
               .format=${this.instance.format || 'html'}
               .initialText=${this.instance.initialText || ''}
+              .imageSource=${this._imageSource}
+              @paste=${this._pasteImages}
               .quoteSource=${this.instance.quoteSource}
               .discardedInlineIds=${this.instance.discardedInlineIds || []}
               @text-changed=${(e: CustomEvent) => this.composeStore.updateComposer(
@@ -2075,10 +2124,7 @@ export class AlpsFloatingComposer extends LitElement {
 
           <alps-attachment-list
             .attachments=${
-              // Inline parts are the quote's own images, carried so its cid:
-              // references resolve. As chips the user would see files they never
-              // attached. Removal looks the entry up in the full list, so the
-              // filtered one is fine to hand over.
+              // Only regular files have chips. Inline images are removed in the editor.
               (this.instance.attachments || []).filter((a: any) => !a.inline)
             }
             .removable=${true}
@@ -2106,6 +2152,8 @@ export class AlpsFloatingComposer extends LitElement {
                 @click=${this._handleAttachClick}>
               </alps-icon-btn>
               ${(this.instance.format || 'html') === 'html' ? html`
+                <alps-icon-btn title=${this.i18nStore?.t('floatingComposer.insertImage')} icon="image"
+                  @mousedown=${(e: Event) => e.preventDefault()} @click=${this._pickImages}></alps-icon-btn>
                 <alps-popup id="linkPopup" align="start" position="top">
                   <alps-icon-btn slot="trigger" title=${this.i18nStore?.t('floatingComposer.insertLink')} icon="linkSimple" @mousedown=${(e: Event) => e.preventDefault()} @click=${this._handleLinkClick}></alps-icon-btn>
                   <div class="popup-form" @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && !isComposingKey(e)) this._handleLinkSubmit(); }}>

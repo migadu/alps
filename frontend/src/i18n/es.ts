@@ -448,6 +448,7 @@ export const es = {
     subject: 'Asunto',
     toggleFormatting: 'Alternar opciones de formato',
     attachFiles: 'Adjuntar archivos',
+    insertImage: 'Insertar imagen',
     insertLink: 'Insertar enlace',
     insertEmoji: 'Insertar emoji',
     send: 'Enviar',

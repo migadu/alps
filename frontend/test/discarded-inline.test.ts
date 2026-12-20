@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cidReferencesOf, withoutCidReferences } from '../src/utils/html-sanitizer';
-import { discardedInlineAfterSave, keptAfterSave, postedAttachments, reconcileSavedAttachments } from '../src/store/compose-store';
+import { appendAttachmentFields, discardedInlineAfterSave, keptAfterSave, postedAttachments, reconcileSavedAttachments, recoverUploads } from '../src/store/compose-store';
 
 describe('inline resources discarded by a text save', () => {
   it('removes only the discarded URLs across supported resource and link attributes', () => {
@@ -106,4 +106,25 @@ it('omits a newly inserted image deleted before or after its first save', () => 
   const stored = reconcileSavedAttachments([image], [image], [{ inline: true, partPath: '2', source: { uuid: 'upload' } }]);
   expect(postedAttachments({ ...composer, attachments: stored })).toEqual([]);
   expect(postedAttachments({ ...composer, html: '<img src="cid:new@alps">', attachments: stored })).toEqual(stored);
+});
+
+it('pairs inline uploads with their own IDs and keeps ordinary files separate', () => {
+  const image = { inline: true, inserted: true, contentId: 'new@alps', uuid: 'upload' };
+  const composer = { id: 'a', format: 'html' as const, html: '<img src="cid:new@alps">', attachments: [image, { uuid: 'file' }] };
+  const rich = new FormData();
+  appendAttachmentFields(rich, composer);
+  expect(Object.fromEntries(rich)).toEqual({ 'attachment-uuids': 'upload,file', inline_upload_upload: 'new@alps' });
+  const plain = new FormData();
+  appendAttachmentFields(plain, { ...composer, format: 'text' });
+  expect(Object.fromEntries(plain)).toEqual({ 'attachment-uuids': 'file' });
+});
+
+it('makes a missing image visible for recovery and removes the broken reference', () => {
+  const image = { inline: true, contentId: 'lost@alps', filename: 'pixel.png', size: 40, missing: true };
+  const html = '<p>keep<img src="cid:lost@alps" alt="pixel.png"><img src="cid:other"></p>';
+  expect(recoverUploads({ id: 'a', html }, [image])).toEqual({
+    html: '<p>keep<img src="cid:other"></p>',
+    discardedInlineIds: ['lost@alps'],
+    attachments: [{ filename: 'pixel.png', size: 40, missing: true }],
+  });
 });

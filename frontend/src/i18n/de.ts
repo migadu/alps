@@ -450,6 +450,7 @@ export const de: TranslationDictionary = {
     subject: 'Betreff',
     toggleFormatting: 'Formatierungsoptionen umschalten',
     attachFiles: 'Dateien anhängen',
+    insertImage: 'Bild einfügen',
     insertLink: 'Link einfügen',
     insertEmoji: 'Emoji einfügen',
     send: 'Senden',
