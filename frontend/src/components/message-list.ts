@@ -7,6 +7,7 @@ import { mailboxOperations } from '../services/mailbox-operations';
 import { fetchAuthVerdicts, VERDICT_BATCH, type AuthVerdict } from '../services/auth-verdicts';
 import { fetchPreviews, PREVIEW_BATCH } from '../services/message-previews';
 import { fetchWithTimeout, foregroundSettled } from '../utils/fetch-utils';
+import { addressKey } from '../utils/identities';
 import { mailboxOf, messageKey } from '../utils/message-key';
 import { addressText, addressWarning, displayAddress, mixedScriptStyles } from '../utils/address-display';
 import { ALL_MAILBOXES, encodeMailboxPath, specialMailboxName } from '../utils/folders';
@@ -1225,8 +1226,23 @@ export class MessageList extends LitElement {
     return !!this.selectedMessage && this.keyOf(this.selectedMessage) === this.keyOf(msg);
   }
 
+  // Settings can change while this list remains open. Build the lookup once
+  // for the whole list, including the members of expanded threads.
+  @state() private ownAddresses = new Set<string>();
+
+  private syncOwnAddresses = () => {
+    const settings = this.settingsStore?.getState();
+    const addresses = [ownAddress(settings), ...(settings?.identities ?? []).map(identity => identity.address)];
+    const next = new Set(addresses.filter(Boolean).map(addressKey));
+    if (next.size !== this.ownAddresses.size || [...next].some(key => !this.ownAddresses.has(key))) {
+      this.ownAddresses = next;
+    }
+  };
+
   connectedCallback() {
     super.connectedCallback();
+    this.syncOwnAddresses();
+    this.settingsStore?.addEventListener('change', this.syncOwnAddresses);
     if (this.membersNeedRead) this.requestUpdate();
     messageSync.addEventListener('sync-start', this.handleSyncStart);
     messageSync.addEventListener('sync-success', this.handleSyncEnd);
@@ -1259,6 +1275,7 @@ export class MessageList extends LitElement {
     messageSync.removeEventListener('sync-error', this.handleSyncEnd);
     messageSync.removeEventListener('sync-unchanged', this.handleSyncEnd);
     this.i18nStore?.removeEventListener('change', this._handleStoreChange);
+    this.settingsStore?.removeEventListener('change', this.syncOwnAddresses);
   }
 
   private _handleStoreChange = () => {
@@ -1802,9 +1819,10 @@ export class MessageList extends LitElement {
     }
 
     const seenEmails = new Set<string>();
-    let allContacts: any[] = [];
+    const allContacts: any[] = [];
     for (const c of rawContacts) {
       const email = c.Mailbox && c.Host ? `${c.Mailbox}@${c.Host}`.toLowerCase() : '';
+      if (email && this.ownAddresses.has(addressKey(email))) continue;
       const key = email || c.Name || 'unknown';
       if (key !== 'unknown' && !seenEmails.has(key)) {
         seenEmails.add(key);
@@ -1814,22 +1832,8 @@ export class MessageList extends LitElement {
       }
     }
 
-    const loginUser = ownAddress(this.settingsStore?.getState()).toLowerCase();
-
-    const isSelf = (c: any) => {
-      const email = c.Mailbox && c.Host ? `${c.Mailbox}@${c.Host}`.toLowerCase() : '';
-      if (loginUser && email === loginUser) return true;
-      return false;
-    };
-
-    if (allContacts.length > 1) {
-      const filtered = allContacts.filter(c => !isSelf(c));
-      if (filtered.length > 0) {
-        allContacts = filtered;
-      }
-    }
-
-    if (!allContacts.length) allContacts = [{}];
+    // Mail between two of the user's own addresses still needs one name and avatar.
+    if (!allContacts.length) allContacts.push(rawContacts[0] ?? {});
 
     // The reader's noRecipients string, which every locale defines. The list used
     // a noRecipient key of its own that no locale defines, and t() answers a

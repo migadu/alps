@@ -236,6 +236,8 @@ The account's own address is the login when it contains an `@`. Under `multi`, a
 - an address of at most 254 characters, written as one bare address, with no display name and no angle brackets.
 - not the account's own address, and no address twice (compared in any case).
 
+**The message list** leaves the account's address and its identities out of the names and avatars when other participants are present. For mail between the user's own addresses, it shows the first address alone.
+
 **The composer's From menu** appears once the account has an identity, and offers the account's own address and each identity.
 
 **The server's check.** When a message is sent or a draft saved, the composer names only the address. The server builds the From from it and accepts only the account's address or an identity. If the session's copy of the settings does not hold the address, the server reads the record again from the IMAP server first, in case another browser has just added it. Any other address gets 403 `{"code":"sender_not_allowed"}`.
