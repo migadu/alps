@@ -323,14 +323,16 @@ describe('the settings', () => {
   /** Each setting's label with the name of the field it holds, for every section of the window. */
   async function settingFields(): Promise<[string, string][]> {
     const page = document.createElement('settings-window') as El;
-    Object.assign(page, { i18nStore, settingsState: settingsState() });
+    Object.assign(page, { i18nStore, settingsStore: new SettingsStore(), settingsState: settingsState() });
     const host = document.createElement('div');
     document.body.appendChild(host);
     const sections: (() => TemplateResult)[] = [
       page.renderGeneral, page.renderIdentity, page.renderReading, page.renderAppearance, page.renderLocalization,
     ];
     render(sections.map(section => section.call(page)), host);
-    const fields = Array.from(host.querySelectorAll<El>(FIELDS.join(', ')));
+    const signature = host.querySelector<El>('alps-signature-editor')!;
+    await signature.updateComplete;
+    const fields = [host, signature.shadowRoot!].flatMap(root => Array.from(root.querySelectorAll<El>(FIELDS.join(', '))));
     await Promise.all(fields.map(f => f.updateComplete));
     return fields.map(f => [f.closest('alps-setting-group')!.getAttribute('label')!, accessibleName(inner(f))] as [string, string]);
   }

@@ -7,7 +7,7 @@
  * erased by a session quietly expiring.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ComposeStore, bareAddress } from '../src/store/compose-store';
+import { ComposeStore, bareAddress, appendAttachmentFields, reconcileSavedAttachments } from '../src/store/compose-store';
 import { messageOperations, MissingUploadsError } from '../src/services/message-operations';
 import { DraftFlushError } from '../src/utils/draft-flush-error';
 
@@ -270,6 +270,47 @@ describe('opening a composer', () => {
     expect([...sig.children].map((el) => el.tagName)).toEqual(['BR', 'BR', 'BR']);
     expect(sig.textContent).toBe('-- Ada <ada@example.com>R&D <b>dept</b><img src=x onerror="steal()">');
     expect(c.text).toContain('-- \nAda <ada@example.com>\r\nR&D <b>dept</b>\n');
+  });
+
+  it('uses formatted signatures only in HTML, keeping just inline formatting and safe links', () => {
+    signIn('ada', { signature: {
+      text: 'Ada\nEngines',
+      html: '<strong onclick="go()">Ada</strong><br><a href="https://example.org">Engines</a>'
+        + '<img src="https://example.org/pixel"><script>bad()</script><a href="javascript:bad()">!</a>',
+    } });
+    const store = makeStore();
+    store.openComposer();
+    const [c] = composers(store);
+    expect(c.text).toBe('\n\n-- \nAda\nEngines\n');
+    expect(c.html).toContain('<strong>Ada</strong><br><a href="https://example.org">Engines</a>');
+    expect(c.html).not.toMatch(/onclick|bad|<img|script/);
+  });
+
+  it('carries a signature logo inline until the first save, with no file in plain text or after removal', () => {
+    const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+    signIn('ada', { signature: { text: 'Ada', html: `Ada<img src="${src}" width="120" height="999" style="width:500px"><img src="data:image/svg+xml;base64,PHN2Zy8+">` } });
+    const store = makeStore();
+    store.openComposer({ attachments: [{ partPath: '2', filename: 'report.pdf' }] });
+    const [c] = composers(store);
+    expect(c.attachments).toHaveLength(2);
+    const logo = c.attachments!.find(a => a.inline);
+    expect(c.html).toContain(`src="cid:${logo.contentId}"`);
+    expect(c.html).toContain('width="120"');
+    expect(c.html).not.toMatch(/data:|height=|style=/);
+    const posted = (updates = {}) => {
+      const form = new FormData();
+      appendAttachmentFields(form, { ...c, ...updates });
+      return form;
+    };
+    expect(JSON.parse(String(posted().get('signature_images')))).toEqual({ [logo.contentId]: src });
+    expect(posted().get('prev_attachments')).toBe('2');
+    expect(posted({ format: 'text' }).has('signature_images')).toBe(false);
+    expect(posted({ html: '<p>Edited</p>' }).has('signature_images')).toBe(false);
+    const attachments = reconcileSavedAttachments(c.attachments!, c.attachments!, [
+      { partPath: '1.2', inline: true, source: { signatureCID: logo.contentId } },
+    ]);
+    expect(posted({ attachments }).has('signature_images')).toBe(false);
+    expect(posted({ attachments }).get('inline_attachments')).toBe('1.2');
   });
 
   it('adds no signature to a draft being reopened, and reuses its window', () => {

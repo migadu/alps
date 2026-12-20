@@ -1,10 +1,11 @@
 import { createContext } from '@lit/context';
 import { messageOperations, MissingUploadsError } from '../services/message-operations';
 import { activeUsername, ownAddress, readUserSettings, type SettingsState } from './settings-store';
-import { abortUploads, deleteAttachment, inlinePartsOf } from '../utils/attachment-utils';
+import { abortUploads, deleteAttachment, inlinePartsOf, newAttachmentId } from '../utils/attachment-utils';
 import { Logger } from '../utils/logger';
 import { appendReplyFields } from '../utils/reply-context';
-import { cidReferencesOf, escapeHtml, withoutCidReferences } from '../utils/html-sanitizer';
+import { signatureMarkup, signatureText } from '../utils/signature';
+import { cidReferencesOf, withoutCidReferences } from '../utils/html-sanitizer';
 import { DraftFlushError } from '../utils/draft-flush-error';
 import { canonicalRecipient } from '../utils/address-display';
 import { findIdentity, identityAddress, sameAddress } from '../utils/identities';
@@ -96,7 +97,11 @@ export const uploadGone = (att: any): any => {
  * Keep additions and removals made while the request was out.
  */
 export const reconcileSavedAttachments = (latest: any[], sent: any[], stored: any[]): any[] => {
-  const sourceKey = (a: any): string | undefined => a.uuid ? `uuid:${a.uuid}` : a.partPath ? `part:${a.partPath}` : undefined;
+  const sourceKey = (a: any): string | undefined => {
+    if (a.signatureCID) return `signature:${a.signatureCID}`;
+    if (a.uuid) return `uuid:${a.uuid}`;
+    return a.partPath ? `part:${a.partPath}` : undefined;
+  };
   const sentKeys = new Set(sent.map(sourceKey));
   const storedFrom = new Map<string, any>();
   for (const { source, ...part } of stored) {
@@ -249,6 +254,12 @@ const inlinePartPaths = (posted: any[]): string =>
 /** Shared by send, autosave and the sign-out draft flush. */
 export function appendAttachmentFields(formData: FormData, composer: ComposerInstance) {
   const attachments = postedAttachments(composer);
+  // A signature is small enough to travel with the first save. From then
+  // on the draft's part path takes its place, just like an uploaded file.
+  const images = attachments.filter(a => a.signatureCID && a.signatureImage);
+  if (images.length) {
+    formData.append('signature_images', JSON.stringify(Object.fromEntries(images.map(a => [a.signatureCID, a.signatureImage]))));
+  }
   const uuids = attachments.map(a => a.uuid).filter(Boolean).join(',');
   if (uuids) formData.append('attachment-uuids', uuids);
 
@@ -587,7 +598,6 @@ export class ComposeStore extends EventTarget {
     const id = 'composer_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
     
     let defaultFormat: 'html' | 'text' = 'html';
-    let signature = '';
     // Through the store's own reader. Parsing `alps_settings` by hand here
     // could never find these: that key holds only the seven theme/layout values
     // the settings store calls `globalSettings`, so `composeFormat` and
@@ -596,30 +606,31 @@ export class ComposeStore extends EventTarget {
     if (userSettings.composeFormat === 'text') {
       defaultFormat = 'text';
     }
-    if (userSettings.signature) {
-      signature = userSettings.signature;
-    }
+    const signature = userSettings.signature;
 
     let initialText = initialData?.text || '';
     let initialHtml = initialData?.html || '';
 
+    const attachments = [...(initialData?.attachments ?? [])];
     if (signature && !initialData?.draftUid) {
-      const sigText = `-- \n${signature}`;
-      // The signature is plain text, typed into a textarea: escaped, so an
-      // address in angle brackets or an ampersand reads as written instead of
-      // as markup, with its line breaks kept.
-      const sigHtml = `<div class="alps-signature">-- <br>${escapeHtml(signature).replace(/\r?\n/g, '<br>')}</div>`;
-      
+      const text = signatureText(signature);
+      const markup = signatureMarkup(signature, src => {
+        const contentId = newAttachmentId() + '@alps';
+        attachments.push({
+          inline: true, inserted: true, contentId, signatureCID: contentId, signatureImage: src,
+          filename: src.startsWith('data:image/png;') ? 'signature.png' : 'signature.jpg',
+          size: atob(src.split(',')[1]).length,
+        });
+        return 'cid:' + contentId;
+      });
+      const sigHtml = `<div class="alps-signature">-- <br>${markup}</div>`;
+      // An image-only signature has no separator in a text-only message.
       if (options.signature === 'below') {
-        initialText = `${initialText}\n\n${sigText}`;
-        initialHtml = `${initialHtml}<br><br>${sigHtml}`;
+        if (text) initialText += `\n\n-- \n${text}`;
+        if (markup) initialHtml += `<br><br>${sigHtml}`;
       } else {
-        initialText = `\n\n${sigText}\n${initialText}`;
-        if (initialHtml || initialData?.text) {
-          initialHtml = `<br><br>${sigHtml}${initialHtml}`;
-        } else {
-          initialHtml = `<br><br>${sigHtml}`;
-        }
+        if (text) initialText = `\n\n-- \n${text}\n${initialText}`;
+        if (markup) initialHtml = `<br><br>${sigHtml}${initialHtml}`;
       }
     }
 
@@ -631,9 +642,9 @@ export class ComposeStore extends EventTarget {
       subject: '',
       format: initialData?.format || defaultFormat,
 
-      attachments: [],
       zIndex: 1000 + this.state.activeComposers.length,
       ...initialData,
+      attachments,
       to: filterAddresses(initialData?.to) || [],
       cc: filterAddresses(initialData?.cc) || [],
       bcc: filterAddresses(initialData?.bcc) || [],
@@ -804,7 +815,7 @@ export class ComposeStore extends EventTarget {
         // Nothing to save only in a message never stored: a stored draft
         // emptied to blank is saved, as its window saves it, or Drafts keeps
         // what the user took out.
-        if (!composer.draftUid && !hasRecipient && !hasContent && !(composer.attachments && composer.attachments.length > 0)) {
+        if (!composer.draftUid && !hasRecipient && !hasContent && !composer.attachments?.some(a => !a.signatureImage)) {
           this.closeComposer(id);
           continue;
         }

@@ -91,6 +91,9 @@ export const it = {
       displayNameDesc: 'Il nome mostrato ai destinatari quando invii un\'email.',
       signature: 'Firma',
       signatureDesc: 'Aggiunta alla fine dei messaggi inviati.',
+      signatureLimit: 'Firma troppo lunga. Il limite è di 2.048 caratteri e 16 KiB di HTML formattato.',
+      signatureImageFailed: 'Impossibile aggiungere l’immagine. Prova con un file PNG o JPEG più piccolo.',
+      signaturePlainEdit: 'La modifica del testo semplice rimuove la formattazione.',
       replyTo: 'Indirizzo Rispondi a',
       replyToDesc: 'Opzionale: specifica un indirizzo diverso per le risposte.',
       bccMyself: 'Aggiungimi sempre in Ccn nella posta in uscita',
@@ -389,6 +392,7 @@ export const it = {
     senderNotAllowed: 'Non puoi inviare da questo indirizzo. Scegli un altro indirizzo mittente.'
   },
   messageComposer: {
+    imageWidth: 'Larghezza immagine',
     fontSize: 'Dimensione carattere',
     small: 'Piccolo',
     normal: 'Normale',

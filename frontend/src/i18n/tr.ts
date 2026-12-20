@@ -97,6 +97,9 @@ export const tr = {
       displayNameDesc: 'E-posta gönderdiğinizde alıcılara gösterilen ad.',
       signature: 'İmza',
       signatureDesc: 'Gönderdiğiniz iletilerin sonuna eklenir.',
+      signatureLimit: 'İmza çok uzun. En fazla 2.048 karakter ve 16 KiB biçimlendirilmiş HTML kullanın.',
+      signatureImageFailed: 'Resim eklenemedi. Daha küçük bir PNG veya JPEG dosyası deneyin.',
+      signaturePlainEdit: 'Düz metni düzenlemek biçimlendirmeyi kaldırır.',
       replyTo: 'Yanıt Adresi',
       replyToDesc: 'İsteğe bağlı: yanıtlar için farklı bir adres belirtin.',
       bccMyself: 'Giden postalarda kendimi her zaman gizli alıcıya ekle',
@@ -467,6 +470,7 @@ export const tr = {
     senderNotAllowed: 'Bu adresten gönderemezsiniz. Başka bir gönderen adresi seçin.'
   },
   messageComposer: {
+    imageWidth: 'Görsel genişliği',
     fontSize: 'Yazı Tipi Boyutu',
     small: 'Küçük',
     normal: 'Normal',

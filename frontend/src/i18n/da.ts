@@ -99,6 +99,9 @@ export const da: TranslationDictionary = {
       displayNameDesc: 'Navnet, som modtagere ser, når du sender en e-mail.',
       signature: 'Signatur',
       signatureDesc: 'Tilføjes i slutningen af dine sendte beskeder.',
+      signatureLimit: 'Signaturen er for lang. Brug højst 2.048 tegn og 16 KiB formateret HTML.',
+      signatureImageFailed: 'Billedet kunne ikke tilføjes. Prøv en mindre PNG- eller JPEG-fil.',
+      signaturePlainEdit: 'Redigering af almindelig tekst fjerner formateringen.',
       replyTo: 'Svar-til-adresse',
       replyToDesc: 'Valgfrit: angiv en anden adresse til svar.',
       bccMyself: 'Sæt altid mig selv på BCC ved udgående mail',
@@ -469,6 +472,7 @@ export const da: TranslationDictionary = {
     senderNotAllowed: 'Du kan ikke sende fra denne adresse. Vælg en anden afsenderadresse.'
   },
   messageComposer: {
+    imageWidth: 'Billedbredde',
     fontSize: 'Skriftstørrelse',
     small: 'Lille',
     normal: 'Normal',

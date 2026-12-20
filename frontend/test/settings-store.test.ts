@@ -801,6 +801,95 @@ describe('a change the server has not taken', () => {
 
   const puts = (calls: { key: string; body?: any }[]) => calls.filter((c) => c.key === 'PUT /settings').map((c) => c.body);
 
+  it('keeps typed formatting locally at once and coalesces keystrokes into one write', async () => {
+    const { store, calls } = await signIn('server', () => json(200));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      store.editSignature('A');
+      await vi.advanceTimersByTimeAsync(400);
+      const value = { text: 'Ada', html: '<p><strong>Ada</strong></p>' };
+      store.editSignature(value);
+      expect(stored().signature).toEqual({ value, base: 'server' });
+      expect(readUserSettings().signature).toEqual(value);
+      expect(store.signatureStatus).toBe('saving');
+      await vi.advanceTimersByTimeAsync(499);
+      expect(puts(calls)).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(puts(calls)).toEqual([{ signature: value.text, signature_html: value.html }]);
+      expect(store.signatureStatus).toBe('saved');
+      expect(stored()).toBeNull();
+
+      store.editSignature('');
+      window.dispatchEvent(new Event('pagehide'));
+      await vi.advanceTimersByTimeAsync(500);
+      expect(puts(calls).slice(1)).toEqual([{ signature: '' }]);
+      expect(stored()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('flushes a pending signature edit when the document becomes hidden', async () => {
+    const { store, calls } = await signIn('server', () => json(200));
+    const original = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      store.editSignature('Hidden');
+      expect(puts(calls)).toEqual([]);
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(puts(calls)).toEqual([{ signature: 'Hidden' }]);
+      expect(stored()).toBeNull();
+    } finally {
+      if (original) Object.defineProperty(document, 'visibilityState', original);
+      else delete (document as any).visibilityState;
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a newer remote change when neither pending value was saved', async () => {
+    const before = await signIn('server', () => new Promise<Response>(() => {}));
+    void before.store.updateSettings({ signature: 'first' });
+    void before.store.updateSettings({ signature: 'second' });
+    const after = await signIn('from the phone', () => json(200));
+    expect(after.store.getState().signature).toBe('from the phone');
+    expect(puts(after.calls)).toEqual([]);
+    expect(stored()).toBeNull();
+  });
+
+  it('recovers a second edit when the first PUT landed before the tab closed but its response did not', async () => {
+    const before = await signIn('server', () => new Promise<Response>(() => {}));
+    void before.store.updateSettings({ signature: 'first' });
+    void before.store.updateSettings({ signature: 'second' });
+    expect(puts(before.calls)).toEqual([{ signature: 'first' }]);
+
+    const after = await signIn('first', () => json(200));
+    expect(after.store.getState().signature).toBe('second');
+    expect(puts(after.calls)).toEqual([{ signature: 'second' }]);
+  });
+
+  it('does not restore a cached signature after another client cleared it', async () => {
+    localStorage.setItem(`alps_settings_${USER}`, JSON.stringify({signature: 'stale'}));
+    signedIn();
+    serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, { Settings: { language: 'en' } }),
+    });
+    const store = new SettingsStore();
+    await vi.waitFor(() => expect(store.recordRead).toBe(true));
+    expect(store.getState().signature).toBe('');
+    expect(readUserSettings().signature).toBe('');
+  });
+
+  it('reverts a signature the server refused in settings and the composer cache', async () => {
+    const { store } = await signIn('server', () => json(400));
+    await store.updateSettings({ signature: 'rejected' });
+    expect(store.getState().signature).toBe('server');
+    expect(readUserSettings().signature).toBe('server');
+    expect(stored()).toBeNull();
+  });
+
   it('is still set after a reload, and is sent then', async () => {
     const before = await signIn('server', () => json(503));
     await before.store.updateSettings({ signature: 'typed here' });

@@ -623,7 +623,7 @@ test("a drop inserts the image at the pointer even with the caret at the end", a
   await transferPixel(editor, "drop", 6);
   const image = editor.locator('img[alt="pixel.png"]');
   await expect(image).toHaveJSProperty("naturalWidth", 1);
-  expect(await image.evaluate(el => [el.previousSibling?.textContent, el.nextSibling?.textContent])).toEqual(["Before", "After"]);
+  expect(await image.evaluate(el => [el.parentNode?.previousSibling?.textContent, el.parentNode?.nextSibling?.textContent])).toEqual(["Before", "After"]);
   await discardDraft(composer);
 });
 
@@ -639,16 +639,29 @@ test("insert an inline image between words, reopen the draft and send it", async
   await expect(button).toBeVisible();
   const chooser = page.waitForEvent("filechooser");
   await button.click();
-  await (await chooser).setFiles(pixel);
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 200;
+    canvas.height = 80;
+    return canvas.toDataURL().split(',')[1];
+  });
+  await (await chooser).setFiles({ ...pixel, buffer: Buffer.from(png, 'base64') });
   const image = editor.locator('img[alt="pixel.png"]');
-  await expect(image).toHaveJSProperty("naturalWidth", 1);
+  await expect(image).toHaveJSProperty("naturalWidth", 200);
+  await resizeImage(page, image, 100);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(image).toHaveJSProperty('width', 200);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(image).toHaveJSProperty('width', 100);
   await expect(composer.locator("alps-attachment-pill")).toHaveCount(0);
   await composer.locator('alps-icon-btn[title="Save & close"]').click();
   await expect(composer).toHaveCount(0);
   await openFolder(page, "Drafts");
   await page.locator("alps-message-list .message-item").filter({ hasText: subject }).first().click();
   await page.locator("alps-message-reader").getByRole("button", { name: "Edit Draft" }).first().click();
-  await expect(image).toHaveJSProperty("naturalWidth", 1);
+  await expect(image).toHaveJSProperty("naturalWidth", 200);
+  await expect(image).toHaveJSProperty('width', 100);
+  await expect(image).toHaveJSProperty('height', 40);
   await editor.press("End");
   await editor.pressSequentially("!");
   await sendNow(page, composer);
@@ -711,4 +724,145 @@ test("dropping an image in plain text attaches the file", async ({ page }) => {
   await transferPixel(body, "drop");
   await expect(composer.locator("alps-attachment-pill")).toContainText("pixel.png");
   await discardDraft(composer);
+});
+
+test('pasted rich signatures survive reload and reach both parts of a new message', async ({ page }) => {
+  await login(page);
+  try {
+    await page.goto('/#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    await editor.evaluate(el => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', 'Ada\nEngines');
+      clipboardData.setData('text/html', '<p><b>Ada</b><br><a href="https://example.org/"><i><u>Engines</u></i></a>'
+        + '<img src="https://example.org/tracker"></p>');
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    await expect(editor.locator('strong')).toHaveText('Ada');
+    await expect(settings).toContainText('Autosaved');
+    await page.reload();
+    await expect(editor.locator('a')).toHaveAttribute('href', 'https://example.org/');
+    await expect(editor.locator('em')).toHaveText('Engines');
+    await expect(editor.locator('u')).toHaveText('Engines');
+    await expect(editor.locator('img')).toHaveCount(0);
+    await settings.locator('.close-btn').click();
+    const composer = await openComposer(page);
+    await expect(composer.locator('.ProseMirror strong')).toHaveText('Ada');
+    const subject = `Pasted signature ${Date.now()}`;
+    await addRecipient(composer, USER.address);
+    await composer.getByPlaceholder('Subject').fill(subject);
+    await sendNow(page, composer);
+    const sent = await sentWithSubject(subject);
+    expect(textPart(sent, 'plain')).toContain('-- \nAda\nEngines');
+    expect(textPart(sent, 'html')).toContain('<strong>Ada</strong>');
+    expect(textPart(sent, 'html')).toContain('href="https://example.org/"');
+    expect(textPart(sent, 'html')).not.toContain('tracker');
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+async function resizeImage(page: Page, image: Locator, target: number) {
+  const wrapper = image.locator('..');
+  const handle = wrapper.getByRole('slider', { name: 'Image width' });
+  await image.hover();
+  await expect(handle).toHaveCSS('opacity', '1');
+  await expect(wrapper).toHaveCSS('outline-width', '1px');
+  await page.mouse.move(1, 1);
+  await expect(handle).toHaveCSS('opacity', '0');
+  await expect(handle).toHaveCSS('pointer-events', 'none');
+  await expect(wrapper).toHaveCSS('outline-style', 'none');
+  await image.hover();
+  await expect(handle).toHaveCSS('opacity', '1');
+  const box = (await image.boundingBox())!;
+  const grip = (await handle.boundingBox())!;
+  const x = grip.x + grip.width / 2, y = grip.y + grip.height / 2;
+  expect(Math.abs(x - box.x - box.width)).toBeLessThan(2);
+  expect(Math.abs(y - box.y - box.height)).toBeLessThan(2);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + target - box.width, y + (target - box.width) * box.height / box.width, { steps: 6 });
+  await expect(image).toHaveJSProperty('width', target);
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute('aria-valuenow', String(target));
+  return handle;
+}
+
+test('a resized signature logo survives settings, a saved draft and delivery as an inline image', async ({ page }) => {
+  await login(page);
+  try {
+    await page.goto('/#/settings/identity');
+    const settings = page.locator('settings-window');
+    const toggle = settings.getByRole('radiogroup', { name: 'Signature' });
+    const field = settings.locator('alps-textarea textarea');
+    await expect(toggle.getByRole('radio', { name: 'Plain Text' })).toBeChecked();
+    const box = (await toggle.boundingBox())!;
+    const input = (await field.boundingBox())!;
+    expect(Math.abs(box.x - input.x)).toBeLessThan(2);
+    expect(box.y + box.height).toBeLessThanOrEqual(input.y);
+    await toggle.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    await editor.evaluate(async el => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 240;
+      canvas.height = 80;
+      canvas.getContext('2d')!.fillRect(0, 0, 240, 80);
+      const blob = await new Promise<Blob>(resolve => canvas.toBlob(b => resolve(b!)));
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File([blob], 'logo.png', { type: 'image/png' }));
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    const logo = editor.locator('img[src]');
+    await expect(logo).toHaveJSProperty('naturalWidth', 240);
+    const handle = await resizeImage(page, logo, 110);
+    await page.keyboard.press('Tab');
+    await expect(handle).toBeFocused();
+    await page.mouse.move(1, 1);
+    await expect(handle).toHaveCSS('opacity', '1');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Escape');
+    await expect(editor).toBeFocused();
+    await expect(logo).toHaveJSProperty('width', 120);
+    await expect(logo).toHaveJSProperty('height', 40);
+    await expect(settings).toContainText('Autosaved');
+    await page.reload();
+    await expect(logo).toHaveJSProperty('naturalWidth', 240);
+    await expect(logo).toHaveJSProperty('width', 120);
+    await settings.locator('.close-btn').click();
+    const composer = await openComposer(page);
+    const image = composer.locator('.ProseMirror img[src]');
+    await expect(image).toHaveJSProperty('naturalWidth', 240);
+    await expect(image).toHaveJSProperty('width', 120);
+    // An image in a particular message can grow beyond the signature limit.
+    await resizeImage(page, image, 360);
+    await expect(image).toHaveJSProperty('height', 120);
+    const subject = `Signature logo ${Date.now()}`;
+    await addRecipient(composer, USER.address);
+    await composer.getByPlaceholder('Subject').fill(subject);
+    await composer.locator('alps-icon-btn[title="Save & close"]').click();
+    await expect(composer).toHaveCount(0);
+    await openFolder(page, 'Drafts');
+    await page.locator('alps-message-list .message-item').filter({ hasText: subject }).first().click();
+    await page.locator('alps-message-reader').getByRole('button', { name: 'Edit Draft' }).first().click();
+    await expect(image).toHaveJSProperty('naturalWidth', 240);
+    await expect(image).toHaveJSProperty('width', 360);
+    await composer.locator('.ProseMirror').press('Home');
+    await page.keyboard.type('Hello');
+    await sendNow(page, composer);
+    const sent = await sentWithSubject(subject);
+    const ids = [...sent.data.matchAll(/^Content-ID: <([^>]+)>/gim)];
+    expect(ids).toHaveLength(1);
+    expect(textPart(sent, 'html')).toContain(`src="cid:${ids[0][1]}"`);
+    expect(textPart(sent, 'html')).toMatch(/<img [^>]*width="360"/);
+    expect(sent.data).toMatch(/multipart\/related/i);
+    expect(sent.data).not.toMatch(/Content-Disposition: attachment|data:image|blob:|image-resize|role="slider"/i);
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
 });

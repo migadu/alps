@@ -90,6 +90,9 @@ export const pt = {
       displayNameDesc: 'O nome mostrado aos destinatários quando envia um e-mail.',
       signature: 'Assinatura',
       signatureDesc: 'Adicionada ao final das suas mensagens enviadas.',
+      signatureLimit: 'Assinatura demasiado longa. O limite é de 2048 caracteres e 16 KiB de HTML formatado.',
+      signatureImageFailed: 'Não foi possível adicionar a imagem. Experimente um ficheiro PNG ou JPEG mais pequeno.',
+      signaturePlainEdit: 'Editar o texto simples remove a formatação.',
       replyTo: 'Endereço de resposta',
       replyToDesc: 'Opcional: especifique um endereço diferente para respostas.',
       bccMyself: 'Incluir-me sempre em Bcc nos e-mails enviados',
@@ -460,6 +463,7 @@ export const pt = {
     senderNotAllowed: 'Não pode enviar a partir deste endereço. Escolha outro endereço de remetente.'
   },
   messageComposer: {
+    imageWidth: 'Largura da imagem',
     fontSize: 'Tamanho do tipo de letra',
     small: 'Pequeno',
     normal: 'Normal',

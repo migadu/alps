@@ -3,6 +3,8 @@ import { customElement, state, property } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { settingsContext, SettingsStore } from '../store/settings-store';
 import type { SettingsState } from '../store/settings-store';
+import { keyed } from 'lit/directives/keyed.js';
+import type { Signature } from '../utils/signature';
 import { themeFamily } from '../store/themes';
 import { i18nContext, I18nStore, intlTag } from '../store/i18n-store';
 import './alps-button';
@@ -11,7 +13,7 @@ import './alps-category-item';
 import './alps-icon-btn';
 import './alps-input';
 import './alps-select';
-import './alps-textarea';
+import './alps-signature-editor';
 import './alps-setting-group';
 import './settings-accounts';
 import './alps-webauthn-settings';
@@ -44,6 +46,8 @@ const MOBILE_MAX_WIDTH = 768;
  */
 export interface UnsavedChanges {
   readonly hasUnsavedChanges: boolean;
+  /** An edit still being prepared must finish before the section unmounts. */
+  readonly pendingEdit?: Promise<void>;
   /** An explicit Discard must also clear any edit kept for a later visit. */
   discardUnsavedChanges?(): void;
 }
@@ -306,6 +310,7 @@ export class SettingsWindow extends LitElement {
     this.previouslyFocused = deepActiveElement();
     document.addEventListener('keydown', this.onDocumentKeydown);
     this.settingsStore.addEventListener('change', this._handleSettingsChange);
+    this.settingsStore.addEventListener('signature-change', this._handleSettingsChange);
     this.i18nStore?.addEventListener('change', this._handleI18nChange);
     window.addEventListener('resize', this._handleResize);
     window.addEventListener('plugins-updated', this.handlePluginsUpdated);
@@ -316,6 +321,7 @@ export class SettingsWindow extends LitElement {
     super.disconnectedCallback();
     document.removeEventListener('keydown', this.onDocumentKeydown);
     this.settingsStore.removeEventListener('change', this._handleSettingsChange);
+    this.settingsStore.removeEventListener('signature-change', this._handleSettingsChange);
     this.i18nStore?.removeEventListener('change', this._handleI18nChange);
     window.removeEventListener('resize', this._handleResize);
     window.removeEventListener('plugins-updated', this.handlePluginsUpdated);
@@ -426,12 +432,17 @@ export class SettingsWindow extends LitElement {
    * another section asks first. The browser's Back cannot be asked: it has
    * already gone when anything hears it.
    *
-   * The field being typed in is committed first. The signature, the display
-   * name and the reply-to save on `change`, which a field fires as it loses
+   * The field being typed in is committed first. The display name
+   * and the reply-to save on `change`, which a field fires as it loses
    * focus; Escape would otherwise remove it while it still had focus, and the
    * last thing typed into it would be gone.
    */
   private leave(action: () => void) {
+    const pending = this.sections.find(section => section.pendingEdit)?.pendingEdit;
+    if (pending) {
+      void pending.then(() => this.leave(action));
+      return;
+    }
     const active = deepActiveElement();
     if (active instanceof HTMLElement && (active.localName === 'input' || active.localName === 'textarea' || active.isContentEditable)) {
       active.blur();
@@ -443,24 +454,25 @@ export class SettingsWindow extends LitElement {
     action();
   }
 
+  private get sections(): Partial<UnsavedChanges>[] {
+    const wrapper = this.shadowRoot?.querySelector('.settings-content-wrapper');
+    return [...(wrapper?.children ?? [])] as Partial<UnsavedChanges>[];
+  }
+
   /**
    * Whether the open section holds what its own Save has not stored (see
    * `UnsavedChanges`): what `leave` asks about, and what the shell asks
    * before an automatic reload, which waits for it.
    */
   get hasUnsavedChanges(): boolean {
-    const wrapper = this.shadowRoot?.querySelector('.settings-content-wrapper');
-    return [...(wrapper?.children ?? [])].some((section) => (section as Partial<UnsavedChanges>).hasUnsavedChanges === true);
+    return this.sections.some(section => section.hasUnsavedChanges === true);
   }
 
   private confirmLeave = () => {
     const action = this.pendingLeave;
     this.pendingLeave = null;
     if (action) {
-      const wrapper = this.shadowRoot?.querySelector('.settings-content-wrapper');
-      for (const section of wrapper?.children ?? []) {
-        (section as Partial<UnsavedChanges>).discardUnsavedChanges?.();
-      }
+      for (const section of this.sections) section.discardUnsavedChanges?.();
     }
     action?.();
   };
@@ -640,9 +652,11 @@ export class SettingsWindow extends LitElement {
         <alps-setting-group label="${this.i18nStore?.t('settings.identity.displayName')}" description="${this.i18nStore?.t('settings.identity.displayNameDesc')}">
           <alps-input label="${this.i18nStore?.t('settings.identity.displayName')}" type="text" icon="user" .value=${this.settingsState.name || ''} @change=${(e: Event) => this.handleUpdate(e, 'name')} placeholder="${this.i18nStore?.t('settings.placeholderName')}"></alps-input>
         </alps-setting-group>
-        <alps-setting-group label="${this.i18nStore?.t('settings.identity.signature')}" description="${this.i18nStore?.t('settings.identity.signatureDesc')}">
-          <alps-textarea label=${this.i18nStore?.t('settings.identity.signature') ?? ''} @change=${(e: Event) => this.handleUpdate(e, 'signature')} .value=${this.settingsState.signature || ''}></alps-textarea>
-        </alps-setting-group>
+        ${keyed(this.settingsState.loginUsername, html`
+          <alps-signature-editor .value=${this.settingsState.signature ?? ''} .status=${this.settingsStore.signatureStatus}
+            @signature-input=${(e: CustomEvent<Signature>) => this.settingsStore.editSignature(e.detail)}
+            @signature-blur=${this.settingsStore.flushSignature}></alps-signature-editor>
+        `)}
         <alps-setting-group label="${this.i18nStore?.t('settings.identity.replyTo')}" description="${this.i18nStore?.t('settings.identity.replyToDesc')}">
           <alps-input label="${this.i18nStore?.t('settings.identity.replyTo')}" type="text" .value=${this.settingsState.replyTo || ''} @change=${(e: Event) => this.handleUpdate(e, 'replyTo')} placeholder="${this.i18nStore?.t('settings.placeholderReplyTo')}"></alps-input>
         </alps-setting-group>

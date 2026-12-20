@@ -91,6 +91,9 @@ export const fr = {
       displayNameDesc: 'Le nom affiché aux destinataires lorsque vous envoyez un e-mail.',
       signature: 'Signature',
       signatureDesc: 'Ajoutée à la fin de vos messages envoyés.',
+      signatureLimit: 'Signature trop longue. Maximum de 2 048 caractères et de 16 384 octets de HTML mis en forme.',
+      signatureImageFailed: 'Impossible d’ajouter l’image. Essayez un fichier PNG ou JPEG plus petit.',
+      signaturePlainEdit: 'Modifier le texte brut supprime la mise en forme.',
       replyTo: 'Adresse de réponse (Reply-To)',
       replyToDesc: 'Facultatif : spécifiez une adresse différente pour les réponses.',
       bccMyself: 'Toujours m\'ajouter en Cci sur le courrier sortant',
@@ -389,6 +392,7 @@ export const fr = {
     senderNotAllowed: "Vous ne pouvez pas envoyer depuis cette adresse. Choisissez une autre adresse d'expéditeur."
   },
   messageComposer: {
+    imageWidth: 'Largeur de l’image',
     fontSize: 'Taille de la police',
     small: 'Petit',
     normal: 'Normal',

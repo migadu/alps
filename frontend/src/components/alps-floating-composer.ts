@@ -8,7 +8,7 @@ import {
   recipientField, reconcileSavedAttachments, uploadGone,
 } from '../store/compose-store';
 import type { ComposerInstance, ComposeStore } from '../store/compose-store';
-import { handleAttachClick, abortUpload, deleteAttachment, uploadFiles } from '../utils/attachment-utils';
+import { handleAttachClick, abortUpload, deleteAttachment, uploadFiles, clipboardImages, imageTypes } from '../utils/attachment-utils';
 import { messageOperations, MessageTooLargeError, MissingUploadsError, SenderNotAllowedError } from '../services/message-operations';
 import { ownAddress, readUserSettings } from '../store/settings-store';
 import './alps-address-input.js';
@@ -26,6 +26,7 @@ import './alps-attachment-list.js';
 import './alps-emoji-selector-popup.js';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { settingsContext, SettingsStore } from '../store/settings-store';
+import { signatureImage } from '../utils/signature';
 import { cidReferencesOf } from '../utils/html-sanitizer';
 import { attachmentPartUrl } from '../utils/attachment-url';
 import { Logger } from '../utils/logger';
@@ -41,7 +42,6 @@ const CUSTOM_SENDER = ':custom:';
 /** A draft on the server: its mailbox, and its UID there. */
 type StoredDraft = { mailbox: string; uid: string };
 
-const imageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'];
 // Only needed until the first draft save. A symbol keeps the File out of local storage.
 const previewFile = Symbol('previewFile');
 
@@ -339,7 +339,7 @@ export class AlpsFloatingComposer extends LitElement {
 
     // Check if we have anything to save
     const hasRecipient = (currentInstance.to?.length || 0) > 0 || (currentInstance.cc?.length || 0) > 0 || (currentInstance.bcc?.length || 0) > 0;
-    const hasAttachments = postedAttachments(currentInstance).length > 0;
+    const hasAttachments = postedAttachments(currentInstance).some(a => !a.signatureImage);
     const textIsJustInitial = currentInstance.text?.trim() === currentInstance.initialText?.trim();
     const hasContent = !textIsJustInitial || (currentInstance.subject?.trim().length || 0) > 0 || hasAttachments;
     // Only for a message never stored. A stored draft emptied to blank is
@@ -712,7 +712,7 @@ export class AlpsFloatingComposer extends LitElement {
     const isDirty = this.instance.dirty;
 
     const hasRecipient = (this.instance.to?.length || 0) > 0 || (this.instance.cc?.length || 0) > 0 || (this.instance.bcc?.length || 0) > 0;
-    const hasAttachments = (this.instance.attachments && this.instance.attachments.length > 0);
+    const hasAttachments = this.instance.attachments?.some(a => !a.signatureImage);
     const textIsJustInitial = this.instance.text?.trim() === this.instance.initialText?.trim();
     const hasContent = !textIsJustInitial || (this.instance.subject?.trim().length || 0) > 0 || hasAttachments;
     const isBlank = !hasRecipient && !hasContent;
@@ -1319,6 +1319,7 @@ export class AlpsFloatingComposer extends LitElement {
   private _imageSource = (id: string): File | string | undefined => {
     const c = this.composeStore.getComposer(this.instance.id) ?? this.instance;
     const image = c.attachments?.find(a => a.inline && a.contentId === id);
+    if (image?.signatureImage && signatureImage(image.signatureImage)) return image.signatureImage;
     if (image?.[previewFile]) return image[previewFile];
     return attachmentPartUrl(c.draftMailbox || '', c.draftUid, { Path: image?.partPath }) || undefined;
   };
@@ -1339,14 +1340,7 @@ export class AlpsFloatingComposer extends LitElement {
   @eventOptions({ capture: true })
   private _pasteImages(e: ClipboardEvent) {
     if (!this._overRichBody(e) || this.instance.isSending) return;
-    const raw = Array.from(e.clipboardData?.files || []);
-    const candidates = raw.length
-      ? raw
-      : Array.from(e.clipboardData?.items || [])
-          .filter(item => item.kind === 'file')
-          .map(item => item.getAsFile())
-          .filter((file): file is File => !!file);
-    const files = candidates.filter(f => imageTypes.includes(f.type));
+    const files = clipboardImages(e.clipboardData);
     if (!files.length) return;
     e.preventDefault();
     e.stopPropagation();

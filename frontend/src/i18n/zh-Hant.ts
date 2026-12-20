@@ -97,6 +97,9 @@ export const zhHant = {
       displayNameDesc: '傳送郵件時，收件者看到的名稱。',
       signature: '簽名',
       signatureDesc: '附加到已傳送郵件的末尾。',
+      signatureLimit: '簽名過長。最多可輸入 2,048 個字元，含格式的 HTML 不得超過 16 KiB。',
+      signatureImageFailed: '無法加入圖片。請嘗試較小的 PNG 或 JPEG 檔案。',
+      signaturePlainEdit: '編輯純文字會移除格式。',
       replyTo: '回覆位址',
       replyToDesc: '可選：指定其他位址接收回覆。',
       bccMyself: '傳送郵件時一律密件副本給自己',
@@ -455,6 +458,7 @@ export const zhHant = {
     senderNotAllowed: '您無法從這個地址寄信。請選擇其他寄件者地址。'
   },
   messageComposer: {
+    imageWidth: '圖片寬度',
     fontSize: '字型大小',
     small: '小',
     normal: '標準',

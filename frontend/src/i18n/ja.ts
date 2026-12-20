@@ -97,6 +97,9 @@ export const ja = {
       displayNameDesc: 'メールを送信したときに受信者に表示される名前です。',
       signature: '署名',
       signatureDesc: '送信メールの末尾に追加されます。',
+      signatureLimit: '署名が長すぎます。2,048 文字以内、書式付き HTML は 16 KiB 以内にしてください。',
+      signatureImageFailed: '画像を追加できませんでした。より小さい PNG または JPEG ファイルをお試しください。',
+      signaturePlainEdit: 'プレーンテキストを編集すると書式が削除されます。',
       replyTo: '返信先アドレス',
       replyToDesc: '必要に応じて、別の返信先アドレスを指定できます。',
       bccMyself: '送信メールのBCCに常に自分を追加する',
@@ -455,6 +458,7 @@ export const ja = {
     senderNotAllowed: 'このアドレスからは送信できません。別の差出人アドレスを選択してください。'
   },
   messageComposer: {
+    imageWidth: '画像の幅',
     fontSize: '文字サイズ',
     small: '小',
     normal: '標準',

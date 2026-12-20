@@ -97,6 +97,9 @@ export const en = {
       displayNameDesc: 'The name shown to recipients when you send an email.',
       signature: 'Signature',
       signatureDesc: 'Appended to the end of your sent messages.',
+      signatureLimit: 'Signature too long. Use up to 2,048 characters and 16 KiB of formatted HTML.',
+      signatureImageFailed: 'Could not add the image. Try a smaller PNG or JPEG.',
+      signaturePlainEdit: 'Editing the plain text removes formatting.',
       replyTo: 'Reply-To Address',
       replyToDesc: 'Optional: specify a different address for replies.',
       bccMyself: 'Always BCC myself on outgoing mail',
@@ -467,6 +470,7 @@ export const en = {
     senderNotAllowed: 'You cannot send from this address. Choose another From address.'
   },
   messageComposer: {
+    imageWidth: 'Image width',
     fontSize: 'Font Size',
     small: 'Small',
     normal: 'Normal',
