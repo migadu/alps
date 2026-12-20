@@ -1,4 +1,4 @@
-import{S as e,a as t,b as n,c as r,d as i,f as a,g as o,h as s,o as c,s as l,t as u,u as d,w as f,y as p}from"./lit-DtMl9kg-.js";import{$t as m,At as h,Bt as g,C as ee,Ct as _,Dt as te,Et as v,Ft as ne,It as re,Jt as ie,Lt as y,Mt as b,Nt as x,Ot as S,Pt as ae,Qt as oe,Rt as se,S as ce,St as le,T as ue,Tt as de,Wt as C,an as fe,bt as pe,c as me,cn as w,d as he,en as T,f as E,gt as D,ht as O,i as ge,in as _e,jt as ve,kt as ye,l as be,nn as k,o as xe,on as Se,p as Ce,r as we,rn as Te,s as Ee,sn as De,t as Oe,tn as ke,u as Ae,w as je,wt as Me,x as Ne,xt as Pe,yt as Fe,zt as Ie}from"./index-CFvx1j5a.js";import{n as Le,t as Re}from"./task-panel-Cr0-HgG8.js";import{a as A,h as ze,n as j,t as M,x as N}from"./alps-button-J2QTC2jp.js";import{C as Be,D as Ve,E as He,S as Ue,c as We,i as Ge,l as Ke,n as qe,o as Je,p as Ye,s as Xe}from"./settings-store-BQin7QwI.js";import{a as Ze,i as Qe,n as $e,r as et,s as tt}from"./alps-input-C560vft0.js";import{c as P,l as nt,n as F,o as I}from"./fetch-utils-DhL7VSVd.js";import"./alps-detail-panel-BerjG59f.js";import"./alps-textarea-BNR5j3Oa.js";import"./alps-address-input-C1lLIy_t.js";var rt=`application/x-alps-calendar-event`,L,R,it=3,at=f`
+import{S as e,a as t,b as n,c as r,d as i,f as a,g as o,h as s,o as c,s as l,t as u,u as d,w as f,y as p}from"./lit-DtMl9kg-.js";import{$t as m,At as h,Bt as g,C as ee,Ct as _,Dt as te,Et as v,Ft as ne,It as re,Jt as ie,Lt as y,Mt as b,Nt as x,Ot as S,Pt as ae,Qt as oe,Rt as se,S as ce,St as le,T as ue,Tt as de,Wt as C,an as fe,bt as pe,c as me,cn as w,d as he,en as T,f as E,gt as D,ht as O,i as ge,in as _e,jt as ve,kt as ye,l as be,nn as k,o as xe,on as Se,p as Ce,r as we,rn as Te,s as Ee,sn as De,t as Oe,tn as ke,u as Ae,w as je,wt as Me,x as Ne,xt as Pe,yt as Fe,zt as Ie}from"./index-jSJ1jwfr.js";import{n as Le,t as Re}from"./task-panel-DNQ5LXyk.js";import{a as A,h as ze,n as j,t as M,x as N}from"./alps-button-J2QTC2jp.js";import{C as Be,D as Ve,E as He,S as Ue,c as We,i as Ge,l as Ke,n as qe,o as Je,p as Ye,s as Xe}from"./settings-store-BQin7QwI.js";import{a as Ze,i as Qe,n as $e,r as et,s as tt}from"./alps-input-C560vft0.js";import{c as P,l as nt,n as F,o as I}from"./fetch-utils-DhL7VSVd.js";import"./alps-detail-panel-DPWWMAv6.js";import"./alps-textarea-BNR5j3Oa.js";import"./alps-address-input-BVn4V0mw.js";var rt=`application/x-alps-calendar-event`,L,R,it=3,at=f`
     button[draggable="true"] {
         cursor: grab;
         -webkit-user-select: none;
@@ -2760,6 +2760,26 @@ import{S as e,a as t,b as n,c as r,d as i,f as a,g as o,h as s,o as c,s as l,t a
             gap: 24px;
         }
 
+        alps-sidebar-content[strip] .sidebar-scroll-content {
+            padding-inline: 8px;
+        }
+        alps-sidebar-content[strip] .calendars-list {
+            overflow: hidden;
+        }
+        alps-sidebar-content[strip] .calendar-item,
+        alps-sidebar-content[strip] .calendar-control {
+            justify-content: center;
+            margin-inline-start: 0;
+        }
+        alps-sidebar-content[strip] .calendar-checkbox {
+            margin-inline-end: 0;
+        }
+        alps-sidebar-content[strip] .calendar-control > span,
+        alps-sidebar-content[strip] .calendar-item > :not(.calendar-control, .calendar-checkbox, .popup-open, .storage-open),
+        alps-sidebar-content[strip] alps-sidebar-calendar {
+            display: none;
+        }
+
         .calendars-list {
             flex: 1;
             overflow-y: auto;
@@ -3537,10 +3557,6 @@ import{S as e,a as t,b as n,c as r,d as i,f as a,g as o,h as s,o as c,s as l,t a
                         @drag-end=${()=>this.isSidebarDragging=!1}
                         @close-sidebar=${()=>this.mobileSidebarOpen=!1}
                     >
-                    <!-- Frame and content follow the strip state alps-sidebar
-                         provides: collapsed, they keep everything (the
-                         calendars, their menus, the mini-month), dimmed,
-                         inert and behind the main view. -->
                     <alps-sidebar-frame class="sidebar-wrapper">
                         <alps-toolbar class="sidebar-header">
                             <alps-create-button 
