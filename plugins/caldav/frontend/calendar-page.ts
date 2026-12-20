@@ -635,6 +635,21 @@ export class CalendarPage extends LitElement {
             display: none;
         }
 
+        /* The choice belongs to the whole editor. The phone's back button
+           stays at the edge without shifting the choice off centre. */
+        alps-toggle[slot="creation"] {
+            position: absolute;
+            inset-inline: 0;
+            inline-size: fit-content;
+            margin-inline: auto;
+        }
+
+        @media (max-width: 360px) {
+            alps-toggle[slot="creation"] {
+                --toggle-padding-inline: 8px;
+            }
+        }
+
         .share-invitations {
             flex: none;
             max-block-size: min(38vh, 320px);

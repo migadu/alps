@@ -64,10 +64,17 @@ test('a phone can switch a month date to a new task and return to the month', as
   await page.goto('/#/calendar/month/2026-09');
   const month = page.locator('calendar-month-view');
   await month.getByRole('button', { name: 'Add event on Wednesday, September 16, 2026' }).tap();
-  await page.locator('calendar-event-editor').getByRole('radio', { name: 'Task', exact: true }).tap();
+  const switcher = page.locator('calendar-page alps-toggle[slot="creation"]');
+  const centred = () => switcher.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return Math.abs(rect.x + rect.width / 2 - window.innerWidth / 2) < 1;
+  });
+  await expect.poll(centred).toBe(true);
+  await switcher.getByRole('radio', { name: 'Task', exact: true }).tap();
   const task = page.locator('calendar-page task-panel');
   await expect(month).toBeHidden();
   await expect(task.locator('.due-date input')).toHaveValue('2026-09-16');
+  await expect.poll(centred).toBe(true);
   await task.getByRole('button', { name: 'Cancel', exact: true }).tap();
   await expect(task).toHaveCount(0);
   await expect(month).toBeVisible();

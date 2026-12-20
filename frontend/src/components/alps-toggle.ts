@@ -45,7 +45,7 @@ export class AlpsToggle extends LitElement {
 
     label {
       position: relative;
-      padding: 4px 16px;
+      padding: 4px var(--toggle-padding-inline, 16px);
       border-radius: var(--radius-sm, 4px);
       cursor: pointer;
       font-family: inherit;
