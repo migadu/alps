@@ -307,21 +307,86 @@ export class MessageList extends LitElement {
       margin-bottom: -8px;
     }
 
-    /* Density: Ultra-compact */
+    /* Density: Ultra-compact. Size the columns against the list pane,
+       which can be narrow even on a wide screen. */
     :host(.density-ultra-compact) .message-item {
       padding-block: 4px;
       padding-inline: 0 12px;
-      gap: 12px;
+      gap: clamp(4px, 1.25%, 12px);
+    }
+    :host(.density-ultra-compact) .star-btn {
+      flex: none;
+    }
+    :host(.density-ultra-compact) .message-sender {
+      flex: 0 0 clamp(56px, 20%, 120px);
+    }
+    :host(.density-ultra-compact) .message-subject-row {
+      container: subject-row / inline-size;
+      flex: 1 1 0;
+      min-width: 0;
+      margin: 0;
+      gap: 4px;
     }
     :host(.density-ultra-compact) .message-subject {
       font-size: 13px;
-      flex: 1;
+      min-width: min(50%, 8em);
       margin: 0;
     }
-    :host(.density-ultra-compact) .message-sender {
-      width: 120px;
+    :host(.density-ultra-compact) .preview-inline {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+    :host(.density-ultra-compact) .preview-sep {
+      flex: none;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    :host(.density-ultra-compact) .message-preview {
+      display: block;
+      -webkit-line-clamp: unset;
+      flex: 1 1 0;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 400;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: match-parent;
+    }
+    @container subject-row (inline-size > 220px) {
+      :host(.density-ultra-compact) .message-subject:has(+ .preview-inline) {
+        flex: 0 0 auto;
+        max-width: min(50%, 40ch);
+        min-width: 0;
+      }
+      :host(.density-ultra-compact) .preview-inline {
+        display: flex;
+      }
+    }
+    :host(.density-ultra-compact) .indicators-wrapper,
+    :host(.density-ultra-compact) .tag-pills,
+    :host(.density-ultra-compact) .mailbox-badge {
+      margin: 0;
+    }
+    :host(.density-ultra-compact) .tag-pills {
       flex-shrink: 1;
-      min-width: 80px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    :host(.density-ultra-compact) .mailbox-badge {
+      display: block;
+      flex-shrink: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    :host(.density-ultra-compact) .message-date {
+      margin-inline-start: 0;
     }
     :host(.density-ultra-compact) .checkbox-col {
       margin-top: -4px;
@@ -329,11 +394,12 @@ export class MessageList extends LitElement {
     }
 
     @media (max-width: 768px) {
-      :host(.density-ultra-compact) .message-sender {
-        width: 80px;
-        min-width: 60px;
+      :host(.density-ultra-compact) .message-item {
+        padding-block: 12px;
       }
-      :host(.density-ultra-compact) .message-item,
+      :host(.density-ultra-compact) .checkbox-col {
+        margin-block: -12px;
+      }
       :host(.density-compact) .message-item {
         padding: 12px;
       }
@@ -616,17 +682,6 @@ export class MessageList extends LitElement {
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
-    }
-
-    .star-btn-wrapper-ultra {
-      margin-inline-end: 8px;
-    }
-
-    .indicators-wrapper-ultra {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      margin-inline-end: 4px;
     }
 
     .message-header-inner {
@@ -993,7 +1048,7 @@ export class MessageList extends LitElement {
 
   private async askPreviews() {
     const shown = this.currentMailbox;
-    if (!shown || this.densityMode === 'ultra-compact' || this.previewsUnsupported) return;
+    if (!shown || this.previewsUnsupported) return;
     const generation = this.previewGeneration;
     const signIn = signIns;
     const current = () => shown === this.currentMailbox && generation === this.previewGeneration && signIn === signIns;
@@ -1805,7 +1860,10 @@ export class MessageList extends LitElement {
     return this.rowsAreCurrent ? this.currentMailboxRole : this.listedMailboxRole;
   }
 
-  private renderMessageItem(msg: any, isSubMessage: boolean = false, isFirstSub: boolean = false, isLastSub: boolean = false) {
+  private renderMessageItem(msg: any, reserveCaret: boolean, subIndex = -1, subCount = 0) {
+    const isSubMessage = subIndex >= 0;
+    const isFirstSub = subIndex === 0;
+    const isLastSub = isSubMessage && subIndex === subCount - 1;
     // The cursor is on a row of the listing, so it is decided before an older
     // message is filled in below. The filled-in copy is in no listing: looked
     // up, it was found nowhere, which matched "no cursor yet" and outlined every
@@ -1905,6 +1963,7 @@ export class MessageList extends LitElement {
     const avatarSize = this.densityMode === 'loose' ? 48 : this.densityMode === 'compact' ? 24 : 40;
 
     if (this.densityMode === 'ultra-compact') {
+      const preview = this.previewOf(msg);
       return html`
       <div class="message-item ${isSubMessage ? 'sub-message-item' : ''} ${isFirstSub ? 'first-sub-item' : ''} ${isLastSub ? 'last-sub-item' : ''} ${(this.selectedMessages.size === 0 && this.isOpen(msg)) || rowSelection !== 'none' ? 'active' : ''} ${isUnseen ? 'unread' : ''} ${isStarred ? 'starred' : ''} ${focused ? 'focused' : ''} ${this.isDragged(msg) ? 'is-dragging' : ''}"
         draggable=${this.isMobile ? 'false' : 'true'}
@@ -1922,36 +1981,43 @@ export class MessageList extends LitElement {
             @change=${(e: Event) => { e.stopPropagation(); this.toggleRow(msg); }}>
         </div>
 
+        <div @click=${(e: Event) => this.toggleStar(e, msg)} class="star-btn ${isStarred ? 'starred' : ''}">
+          ${renderIcon(isStarred ? 'starFourFill' : 'starFour')}
+        </div>
+
         <!-- Caret Toggle Button -->
         ${!isSubMessage && hasSubMessages ? html`
           <div class="caret-col" @click=${(e: Event) => this.toggleThreadCollapse(e, String(msg.UID))}>
             ${renderIcon(expanded ? 'caretDown' : 'caretRight')}
             <span class="thread-count-caret-badge" title="${msg.ThreadCount} messages">${msg.ThreadCount}</span>
           </div>
-        ` : isSubMessage ? html`<div class="caret-col empty"></div>` : ''}
+        ` : reserveCaret ? html`<div class="caret-col empty"></div>` : ''}
 
         <div class="message-sender">${senderCaption}</div>
-        <div @click=${(e: Event) => this.toggleStar(e, msg)} class="star-btn ${isStarred ? 'starred' : ''} star-btn-wrapper-ultra">
-          ${renderIcon(isStarred ? 'starFourFill' : 'starFour')}
-        </div>
-        ${isAnswered || isForwarded ? html`
-          <div class="indicators-wrapper-ultra">
-            ${isAnswered ? html`<div class="indicator-icon" title=${this.i18nStore?.t('messageList.replied')}>${renderIcon('arrowBendUpLeft')}</div>` : ''}
-            ${isForwarded ? html`<div class="indicator-icon" title=${this.i18nStore?.t('messageList.forwarded')}>${renderIcon('arrowBendUpRight')}</div>` : ''}
-          </div>
-        ` : ''}
-        ${customTags.length > 0 ? html`
-          <div class="tag-pills">
-            ${customTags.map(tag => html`
-              <alps-tag .name=${tag.name} .color=${tag.color}></alps-tag>
-            `)}
-          </div>
-        ` : ''}
-        ${showsFolder && msg.Mailbox ? html`
-          <span class="mailbox-badge" title="Folder: ${msg.Mailbox}">${msg.Mailbox}</span>
-        ` : ''}
-        <div class="message-subject" dir="auto">
-          ${subject}
+        <div class="message-subject-row">
+          <div class="message-subject" dir="auto">${subject}</div>
+          ${preview ? html`
+            <div class="preview-inline">
+              <span class="preview-sep" aria-hidden="true">–</span>
+              <div class="message-preview" dir="auto">${preview}</div>
+            </div>
+          ` : nothing}
+          ${isAnswered || isForwarded ? html`
+            <div class="indicators-wrapper">
+              ${isAnswered ? html`<div class="indicator-icon" title=${this.i18nStore?.t('messageList.replied')}>${renderIcon('arrowBendUpLeft')}</div>` : ''}
+              ${isForwarded ? html`<div class="indicator-icon" title=${this.i18nStore?.t('messageList.forwarded')}>${renderIcon('arrowBendUpRight')}</div>` : ''}
+            </div>
+          ` : ''}
+          ${customTags.length > 0 ? html`
+            <div class="tag-pills">
+              ${customTags.map(tag => html`
+                <alps-tag .name=${tag.name} .color=${tag.color}></alps-tag>
+              `)}
+            </div>
+          ` : ''}
+          ${showsFolder && msg.Mailbox ? html`
+            <span class="mailbox-badge" title="Folder: ${msg.Mailbox}">${msg.Mailbox}</span>
+          ` : ''}
         </div>
         <div class="message-indicators">
           <div class="attachment-col">
@@ -2160,6 +2226,9 @@ export class MessageList extends LitElement {
   }
 
   render() {
+    // A threaded listing can consist entirely of single messages. Only
+    // reserve the column when at least one row actually draws a caret.
+    const reserveCaret = this.densityMode === 'ultra-compact' && this.messages.some(msg => msg.SubMessages?.length);
     return html`
       ${!this.isMobile ? html`
         <alps-toolbar class="list-header ${this.showsBulkActions ? 'has-bulk-actions' : ''}" ?scrolled=${this.isScrolled}>
@@ -2263,9 +2332,9 @@ export class MessageList extends LitElement {
         </div>` :
         this.messages.length === 0 ? html`<div class="empty-state">${this.i18nStore?.t('messageList.noMessages')}</div>` :
           repeat(this.messages, msg => this.keyOf(msg), msg => html`
-            ${this.renderMessageItem(msg, false)}
+            ${this.renderMessageItem(msg, reserveCaret)}
             ${msg.SubMessages && msg.SubMessages.length > 0 && this.isThreadExpanded(String(msg.UID)) ? 
-              msg.SubMessages.map((subMsg: any, idx: number) => this.renderMessageItem(subMsg, true, idx === 0, idx === msg.SubMessages.length - 1)) : ''}
+              msg.SubMessages.map((subMsg: any, idx: number) => this.renderMessageItem(subMsg, reserveCaret, idx, msg.SubMessages.length)) : ''}
           `)}
       </div>
       ${this.isMobile && this.messages.length > 0 ? html`
