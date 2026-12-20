@@ -76,15 +76,12 @@ test('a phone can switch a month date to a new task and return to the month', as
   await expect(task.locator('.due-date input')).toHaveValue('2026-09-16');
   await expect.poll(centred).toBe(true);
   await page.setViewportSize({ width: 320, height: 844 });
-  const clearsBack = () => page.evaluate(() => {
-    const cal = document.querySelector('calendar-page')?.shadowRoot;
-    const panel = cal?.querySelector('task-panel')?.shadowRoot?.querySelector('alps-detail-panel')?.shadowRoot;
-    const back = panel?.querySelector('.back-btn');
-    const toggle = cal?.querySelector('alps-toggle[slot="creation"]');
-    if (!back || !toggle) return false;
-    return toggle.getBoundingClientRect().left >= back.getBoundingClientRect().right;
-  });
-  await expect.poll(clearsBack).toBe(true);
+  const back = task.locator('alps-detail-panel .back-btn');
+  await expect(back).toBeVisible();
+  await expect.poll(async () => {
+    const [button, toggle] = await Promise.all([back.boundingBox(), switcher.boundingBox()]);
+    return !!button && !!toggle && toggle.x >= button.x + button.width;
+  }).toBe(true);
   await task.getByRole('button', { name: 'Cancel', exact: true }).tap();
   await expect(task).toHaveCount(0);
   await expect(month).toBeVisible();
