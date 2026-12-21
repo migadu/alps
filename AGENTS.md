@@ -142,7 +142,8 @@ The interface ships 20 languages. [docs/LOCALIZATION.md](docs/LOCALIZATION.md) h
   suggest. `pt` is the Portuguese of Portugal and `pt-BR` that of Brazil. Write each new string in
   the right variety, and do not reword existing ones in passing.
 - When translations are machine-written, say so in the PR so a native speaker can check them.
-- The text of calendar invitation emails is in `plugins/caldav/mailtext.go`, not in the
+- The text of calendar invitation emails is in `plugins/caldav/mailtext.go`, and that of the
+  message about refused second-factor codes in `plugins/base/mailtext.go`, not in the
   dictionaries.
 
 ## Settings, configuration and docs
