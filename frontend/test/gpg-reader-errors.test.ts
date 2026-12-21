@@ -62,3 +62,55 @@ describe('GPG reader failures', () => {
     expect(await result).toContain('gpg.passphraseCancelled');
   });
 });
+
+const envelope = {
+  Subtype: 'ENCRYPTED',
+  Extended: { Params: { protocol: 'application/pgp-encrypted' } },
+  Children: [
+    { Type: 'APPLICATION', Subtype: 'PGP-ENCRYPTED' },
+    { Type: 'application', Subtype: 'octet-stream' },
+  ],
+};
+
+function mimePayload(structure = envelope) {
+  return { content: '', mailbox: 'INBOX', message: { UID: '7', BodyStructure: structure }, isHtml: false, i18nStore, banners: [] };
+}
+
+describe('PGP/MIME', () => {
+  it('reads binary ciphertext and decodes the HTML alternative', async () => {
+    const bytes = new Uint8Array([0xc1, 0, 255]);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/mailboxes/INBOX/messages/7/raw?part=2'
+      ? new Response(bytes) : new Response('{"encrypted_private_key":"key"}')));
+    const entity = [
+      'Content-Type: multipart/alternative; boundary=body', '',
+      '--body', 'Content-Type: text/plain', '', 'plain version',
+      '--body', 'Content-Type: text/html', '', '<b>HTML version</b>', '--body--', '',
+    ].join('\r\n');
+    pgp.decrypt.mockResolvedValue({ data: new TextEncoder().encode(entity) });
+    const payload = mimePayload();
+    expect(await handleReaderContent(payload)).toContain('<b>HTML version</b>');
+    expect(payload.isHtml).toBe(true);
+    expect(pgp.readMessage).toHaveBeenCalledWith({ binaryMessage: bytes });
+  });
+
+  it('does not open an ordinary attachment or another encryption protocol', async () => {
+    for (const structure of [
+      { ...envelope, Subtype: 'mixed' },
+      { ...envelope, Extended: { Params: { protocol: 'application/other' } } },
+      { ...envelope, Children: envelope.Children.slice(1) },
+    ]) {
+      expect(await handleReaderContent(mimePayload(structure))).toBe('');
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('reports a part that cannot be read without requesting the private key', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+    const payload = mimePayload();
+    expect(await handleReaderContent(payload)).toBe('');
+    const el = document.createElement('div');
+    render(payload.banners, el);
+    expect(el.textContent).toContain('gpg.messageUnreadable');
+    expect(pgp.readPrivateKey).not.toHaveBeenCalled();
+  });
+});
