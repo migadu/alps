@@ -334,12 +334,13 @@ export class UserProfileMenu extends LitElement {
     // Wait for fade in to complete
     await new Promise(resolve => setTimeout(resolve, 300));
 
+    let reloading = false;
     try {
       const response = await this.linkedAccountsStore.switchAccount(username);
       // A new session has already replaced this one, even when it still
       // needs a second factor. Retire the old windows and outstanding reads
       // but keep the new cookies and the old account's local drafts.
-      drafts?.clearAllComposers();
+      drafts?.clearAllComposers({ forgetAccount: true });
       clearSessionSettings(false);
       MessageCache.clear();
       sessionStorage.clear();
@@ -350,6 +351,7 @@ export class UserProfileMenu extends LitElement {
         } catch {}
         window.location.hash = secondFactorPage(response);
       } else {
+        reloading = true;
         window.location.reload();
       }
     } catch (e: any) {
@@ -363,9 +365,11 @@ export class UserProfileMenu extends LitElement {
         }
       }));
     } finally {
-      if (drafts) drafts.switchingAccount = false;
-      overlayDiv.style.opacity = '0';
-      setTimeout(() => overlayContainer.remove(), 300);
+      if (!reloading) {
+        if (drafts) drafts.switchingAccount = false;
+        if (overlayDiv) overlayDiv.style.opacity = '0';
+        setTimeout(() => overlayContainer.remove(), 300);
+      }
     }
   }
 

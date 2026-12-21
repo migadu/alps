@@ -41,7 +41,12 @@ async function readErrorBody(res: Response): Promise<Record<string, any>> {
 }
 
 /** The session no longer belongs to the composer. No mail work was done. */
-export class ComposeAccountChangedError extends Error {}
+export class ComposeAccountChangedError extends Error {
+  constructor() {
+    super('account_changed');
+    this.name = 'ComposeAccountChangedError';
+  }
+}
 
 function postMessageForm(form: FormData, account: string | null) {
   // Keep the login out of the MIME fields and independent of a presend

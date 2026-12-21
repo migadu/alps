@@ -15,6 +15,7 @@ import { DEFAULT_MAX_IDENTITIES, identitiesFrom, type Identity } from '../utils/
  * the user typed into this browser themselves; nothing secret.
  */
 const ACTIVE_USER_KEY = 'alps_active_user';
+let sessionClearSeq = 0;
 
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
@@ -378,6 +379,8 @@ export class SettingsStore extends EventTarget {
    * only if it has not moved.
    */
   private epoch = 0;
+  private announcedUser: string | null = activeUsername();
+  private announcedClearSeq = sessionClearSeq;
 
   constructor() {
     super();
@@ -396,6 +399,7 @@ export class SettingsStore extends EventTarget {
 
     window.addEventListener('session-cleared', () => {
       this.beginEpoch();
+      this.announcedUser = null;
       this.initialFetchCompleted = false;
       this.settingsReadFailed = false;
       this.unsaved.clear();
@@ -454,7 +458,7 @@ export class SettingsStore extends EventTarget {
 
     if (knownUsername) {
       this.state.loginUsername = knownUsername;
-      rememberActiveUser(knownUsername);
+      this.rememberActiveUser(knownUsername);
       const userSettings = this.loadSettings(knownUsername);
       this.state = { ...this.state, ...userSettings, loginUsername: knownUsername };
       this.adoptUnsaved(knownUsername);
@@ -483,7 +487,7 @@ export class SettingsStore extends EventTarget {
           const address: string | undefined = data.Address || undefined;
           if (username) {
             this.state.loginUsername = username;
-            rememberActiveUser(username);
+            this.rememberActiveUser(username);
             const userSettings = this.loadSettings(username);
             this.state = { ...this.state, ...userSettings, loginUsername: username, loginAddress: address };
             this.adoptUnsaved(username);
@@ -652,7 +656,7 @@ export class SettingsStore extends EventTarget {
       }
       // Save full settings to user-specific key
       localStorage.setItem(`alps_settings_${username}`, JSON.stringify(this.state));
-      rememberActiveUser(username);
+      this.rememberActiveUser(username);
     }
     
     // Always save a minimized public dictionary (theme/language only) to global key for pre-login UI
@@ -1213,21 +1217,25 @@ export class SettingsStore extends EventTarget {
   }
 
   private themeProperties: string[] = [];
+
+  // The login belongs to this tab's session. Pass it directly to the
+  // composer even if storage is full or another tab already wrote it.
+  private rememberActiveUser(username: string) {
+    try {
+      if (localStorage.getItem(ACTIVE_USER_KEY) !== username) {
+        localStorage.setItem(ACTIVE_USER_KEY, username);
+      }
+    } catch (e) {
+      Logger.error('Failed to record the active user', e);
+    }
+    if (this.announcedUser === username && this.announcedClearSeq === sessionClearSeq) return;
+    this.announcedUser = username;
+    this.announcedClearSeq = sessionClearSeq;
+    window.dispatchEvent(new CustomEvent('alps-active-user-changed', { detail: { username } }));
+  }
 }
 
 export const settingsContext = createContext<SettingsStore>('settings-store');
-
-// The login belongs to this tab's session. Pass it directly to the
-// composer even if storage is full or another tab changes the pointer.
-function rememberActiveUser(username: string) {
-  try {
-    if (localStorage.getItem(ACTIVE_USER_KEY) === username) return;
-    localStorage.setItem(ACTIVE_USER_KEY, username);
-  } catch (e) {
-    Logger.error('Failed to record the active user', e);
-  }
-  window.dispatchEvent(new CustomEvent('alps-active-user-changed', { detail: { username } }));
-}
 
 export function activeUsername(): string | null {
   try {
@@ -1287,6 +1295,7 @@ export function readUserSettings(username = activeUsername()): Partial<SettingsS
 // a valid session for the new account, and deleting alps_logged_in / alps_has_login_token
 // here would make the reloaded SPA believe it is logged out and bounce to #/login.
 export function clearSessionSettings(clearAuthCookies: boolean = true) {
+  sessionClearSeq++;
   const stored = localStorage.getItem('alps_settings');
   if (stored) {
     try {

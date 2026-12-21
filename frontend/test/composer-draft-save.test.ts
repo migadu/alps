@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, mount, record, text, waitFor } from './helpers/dom';
 import { ComposeStore } from '../src/store/compose-store';
+import { SettingsStore } from '../src/store/settings-store';
 import { DraftFlushError } from '../src/utils/draft-flush-error';
 import { messageOperations } from '../src/services/message-operations';
 import { generateQuote } from '../src/utils/email-quote';
@@ -1415,4 +1416,36 @@ it('keeps an unsaved draft locally and pauses autosave after an account change',
   expect(notices.at(-1)?.detail.i18nKey).toBe('composer.accountChanged');
   await vi.advanceTimersByTimeAsync(10000);
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it('skips draft saves while an account switch is in progress', async () => {
+  localStorage.setItem('alps_active_user', 'ada');
+  const { store, instance } = composerIn({ dirty: true });
+  const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  store.switchingAccount = true;
+  expect(await el._saveDraft()).toBe(false);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('announces the active user again after session-cleared even if localStorage already names it', async () => {
+  const fetch = vi.fn(async (url: string) => {
+    if (url === '/session') return Response.json({ Username: 'bob@example.com' });
+    return Response.json({});
+  });
+  vi.stubGlobal('fetch', fetch);
+  localStorage.setItem('alps_active_user', 'bob@example.com');
+  const settingsStore = new SettingsStore();
+  window.dispatchEvent(new CustomEvent('session-cleared'));
+
+  // Simulate another tab writing the same username before this tab reads /session.
+  localStorage.setItem('alps_active_user', 'bob@example.com');
+  const announced = record<CustomEvent>(window, 'alps-active-user-changed');
+  window.dispatchEvent(new CustomEvent('user-logged-in'));
+  await waitFor(
+    () => announced.some(e => e.detail?.username === 'bob@example.com'),
+    'alps-active-user-changed for bob',
+  );
+  expect(settingsStore.getState().loginUsername).toBe('bob@example.com');
 });

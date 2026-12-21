@@ -262,3 +262,12 @@ describe('message size refusals', () => {
     expect(sync).not.toHaveBeenCalled();
   });
 });
+
+describe('account mismatch refusals', () => {
+  it.each(['save', 'send'] as const)('classifies %s refusals with ComposeAccountChangedError', async operation => {
+    fetchMock.mockResolvedValueOnce(json(409, { code: 'account_changed', error: 'Account changed.' }));
+    const request = operation === 'save' ? ops.saveDraft(new FormData(), 'ada@example.com') : ops.sendDraft(new FormData(), 'ada@example.com');
+    await expect(request).rejects.toMatchObject({ name: 'ComposeAccountChangedError', message: 'account_changed' });
+    expect(sync).not.toHaveBeenCalled();
+  });
+});

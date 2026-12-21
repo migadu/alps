@@ -778,8 +778,9 @@ export class ComposeStore extends EventTarget {
    * change it announced regardless had the shell render the login screen a
    * second time.
    */
-  clearAllComposers() {
+  clearAllComposers({ forgetAccount = false }: { forgetAccount?: boolean } = {}) {
     if (this.saveTimeout !== null) this.persistNow();
+    if (forgetAccount) this.username = null;
     if (this.state.activeComposers.length === 0) return;
     this.state = { ...this.state, activeComposers: [] };
     this.notify();
