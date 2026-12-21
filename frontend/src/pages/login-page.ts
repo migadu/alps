@@ -13,6 +13,7 @@ import '../components/alps-button';
 import '../components/alps-loader';
 import '../components/alps-icon-btn';
 import { motionStyles } from '../utils/motion';
+import { secondFactorPage } from '../utils/second-factor';
 import { fieldStyles } from '../utils/field-styles';
 import { checkboxStyles } from '../utils/checkbox-styles';
 
@@ -313,7 +314,7 @@ export class LoginPage extends LitElement {
           try {
             sessionStorage.setItem('pending_2fa_username', this.username);
           } catch {}
-          window.location.hash = '/login/webauthn';
+          window.location.hash = secondFactorPage(data);
           this.isSubmitting = false;
         } else {
           window.dispatchEvent(new CustomEvent('user-logged-in', {

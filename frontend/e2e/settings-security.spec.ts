@@ -626,10 +626,16 @@ test("an authenticator app is added in settings, asked for on a page of its own,
       if (m.type() === "error" && !/status of 400/.test(m.text())) errors.push(m.text());
     });
     await elsewhere.goto("/#/login");
+    // Every page the sign-in passes through: the account has no key, so the
+    // key's page is never shown on the way to the code's.
+    const visited: string[] = [];
+    elsewhere.on("framenavigated", (frame) => visited.push(new URL(frame.url()).hash));
     await elsewhere.locator("login-page #username").fill(address);
     await elsewhere.locator("login-page #password").fill(PASSWORD);
     await elsewhere.locator("login-page button[type=submit]").click();
     await expect(elsewhere).toHaveURL(/#\/login\/totp$/);
+    expect(visited).toContain("#/login/totp");
+    expect(visited).not.toContain("#/login/webauthn");
     const codePage = elsewhere.locator("login-totp-page");
     const code = codePage.locator("#second-factor-code");
     await expect(code).toBeFocused();

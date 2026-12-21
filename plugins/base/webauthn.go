@@ -471,6 +471,42 @@ func logKeyChange(ctx *alps.Context, msg string, key CredentialInfo, keys int) {
 		"agent", ctx.Request.UserAgent())
 }
 
+// waysBesideAKey is what a pending sign-in can be answered with in a key's
+// place: a recovery code, and the authenticator app's code when the account
+// has an app whose secret can be read here.
+func waysBesideAKey(ctx *alps.Context, session *alps.Session, creds *UserCredentials) verifyOptions {
+	ways := verifyOptions{
+		RecoveryCodesAvailable: recoveryCodesAvailable(ctx, session),
+		TOTPAvailable:          creds.hasTOTP() && totpAvailable(ctx, session),
+	}
+	if ways.TOTPAvailable {
+		_, err := openTOTPSecret(session, creds.TOTP.SecretEnc)
+		ways.TOTPAvailable = err == nil
+	}
+	return ways
+}
+
+// secondFactorAwaited answers a password that was accepted for an account
+// with a second factor: "requires_2fa", and, when no key will be asked for
+// and the authenticator app's code is the way in, "second_factor": "totp".
+// The page that took the password then shows the code's page at once, not
+// the key's page first. It is a hint: /webauthn/verify/begin decides, and a
+// record that cannot be read here leaves the hint out.
+func secondFactorAwaited(ctx *alps.Context, pending *alps.Session) map[string]interface{} {
+	answer := map[string]interface{}{"requires_2fa": true}
+	creds, err := loadCredentials(pending)
+	if err != nil || !waysBesideAKey(ctx, pending, creds).TOTPAvailable {
+		return answer
+	}
+	if len(creds.Credentials) > 0 {
+		if _, _, err := ctx.WebAuthnParty(); err == nil {
+			return answer
+		}
+	}
+	answer["second_factor"] = "totp"
+	return answer
+}
+
 // handleVerifyBegin initiates WebAuthn authentication during login
 func handleVerifyBegin(ctx *alps.Context) error {
 	// Get pending 2FA session cookie
@@ -501,14 +537,7 @@ func handleVerifyBegin(ctx *alps.Context) error {
 	// What stands in for a key, or beside one. An account with an
 	// authenticator app and no key is answered with these alone, and so is
 	// one whose keys cannot be asked for on this site while its app can.
-	others := verifyOptions{
-		RecoveryCodesAvailable: recoveryCodesAvailable(ctx, session),
-		TOTPAvailable:          creds.hasTOTP() && totpAvailable(ctx, session),
-	}
-	if others.TOTPAvailable {
-		_, err := openTOTPSecret(session, creds.TOTP.SecretEnc)
-		others.TOTPAvailable = err == nil
-	}
+	others := waysBesideAKey(ctx, session, creds)
 	if len(creds.Credentials) == 0 {
 		return ctx.JSON(http.StatusOK, others)
 	}

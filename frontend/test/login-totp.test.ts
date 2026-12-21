@@ -11,6 +11,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as webauthnUtils from '../src/utils/webauthn-utils';
+import { cleanup, mount } from './helpers/dom';
 import '../src/pages/login-totp-page';
 import '../src/pages/login-webauthn-page';
 import type { LoginTotpPage } from '../src/pages/login-totp-page';
@@ -333,5 +334,36 @@ describe('the security key\'s page, for an account with an authenticator app', (
     options = () => answer(200, { publicKey: { challenge: 'c' }, totpAvailable: true, recoveryCodesAvailable: true });
     keyPage();
     await vi.waitFor(() => expect(window.location.hash).toBe('#/login/totp'), { timeout: 2000 });
+  });
+});
+
+describe('the password, accepted for an account with a second factor', () => {
+  /** Signs in on a page whose POST /session answers `body`, and says where it went. */
+  async function goesTo(body: unknown) {
+    await import('../src/pages/login-page');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(body)));
+    const store = Object.assign(new EventTarget(), { t: (key: string) => key });
+    const login = await mount<HTMLElement & Record<string, any>>('login-page', {
+      i18nStore: store, username: 'ada@example.com', password: 'correct horse',
+    });
+    vi.useFakeTimers();
+    try {
+      const submitted = login.handleSubmit(new Event('submit'));
+      await vi.advanceTimersByTimeAsync(600);
+      await submitted;
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      cleanup();
+    }
+    return window.location.hash;
+  }
+
+  it('leads straight to the code when the server says the code comes next', async () => {
+    expect(await goesTo({ requires_2fa: true, second_factor: 'totp' })).toBe('#/login/totp');
+  });
+
+  it("leads to the key's page when no factor is named", async () => {
+    expect(await goesTo({ requires_2fa: true })).toBe('#/login/webauthn');
   });
 });

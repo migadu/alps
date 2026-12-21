@@ -38,6 +38,15 @@ export const KEY_PAGE = '#/login/webauthn';
 export const CODE_PAGE = '#/login/totp';
 
 /**
+ * The page a sign-in goes to once its password is accepted and a second
+ * factor is asked for. The server names the code when no key will be asked
+ * for, so the code's page is shown at once, not the key's page first. With
+ * nothing named it is the key's page, which finds its own way to the code.
+ */
+export const secondFactorPage = (answer: { second_factor?: unknown } | null | undefined) =>
+  answer?.second_factor === 'totp' ? CODE_PAGE : KEY_PAGE;
+
+/**
  * The password was accepted; the pending sign-in it left behind has expired
  * or is gone, so there is no second factor left to check. The login page says
  * why the password is asked for again.

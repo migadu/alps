@@ -269,6 +269,56 @@ func TestHTTP_AKeyOrTheAppSignsIn(t *testing.T) {
 	expectError(t, p.giveTOTP("123456"), http.StatusBadRequest, "no_totp")
 }
 
+// The answer to the password says when the code is what comes next, so the
+// page that took it shows the code's page and not the key's first: for an
+// account with an app and no key, and for one whose keys cannot be asked for
+// on this site. An account that will be asked for a key is told nothing more.
+func TestHTTP_ThePasswordsAnswerSaysWhenTheCodeComesNext(t *testing.T) {
+	clock := withTOTPClock(t)
+	awaited := func(s *testServer) map[string]any {
+		t.Helper()
+		b := s.anotherBrowser()
+		r := b.signIn()
+		b.expect(r, http.StatusOK)
+		var got map[string]any
+		r.json(t, &got)
+		if got["requires_2fa"] != true {
+			t.Fatalf("signing in answered %v, want requires_2fa", got)
+		}
+		return got
+	}
+
+	s := newTestServer(t)
+	s.withWebAuthn()
+	s.login()
+	s.enrolTOTP(clock)
+	if got := awaited(s); got["second_factor"] != "totp" {
+		t.Errorf("an account with an app alone is answered %v, want the code named", got)
+	}
+
+	s.enrolKey(newSoftKey(t), "laptop")
+	if got := awaited(s); got["second_factor"] != nil {
+		t.Errorf("an account with a key is answered %v, want no factor named", got)
+	}
+
+	elsewhere, err := webauthn.New(&webauthn.Config{RPDisplayName: "alps", RPOrigins: []string{"https://elsewhere.example"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.server.WebAuthn = elsewhere
+	if got := awaited(s); got["second_factor"] != "totp" {
+		t.Errorf("where the keys cannot be asked for, the answer is %v, want the code named", got)
+	}
+
+	keys := newTestServer(t)
+	keys.withWebAuthn()
+	keys.login()
+	keys.enrolKey(newSoftKey(t), "laptop")
+	if got := awaited(keys); got["second_factor"] != nil {
+		t.Errorf("an account with keys alone is answered %v, want no factor named", got)
+	}
+}
+
 // On a site where the account's keys cannot be asked for, the app's code
 // still signs in: the second factor begins without a key's challenge. With
 // keys alone it is refused there, as before.
