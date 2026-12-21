@@ -248,6 +248,12 @@ const (
 	NamespaceShared = "shared"
 )
 
+// EmptyMailboxDeleter can remove a folder after checking for both messages
+// and descendants. A false result leaves the folder for a move to Trash.
+type EmptyMailboxDeleter interface {
+	DeleteMailboxIfEmpty(name string) (bool, error)
+}
+
 // FolderSharer is a MailProvider whose mail server keeps who may do what in
 // each folder (IMAP ACL, RFC 4314), so that a user can share a folder with
 // other people. An identifier names one of them as the server does, which for

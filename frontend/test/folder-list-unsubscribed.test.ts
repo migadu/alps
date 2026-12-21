@@ -274,6 +274,47 @@ describe('renaming and deleting here', () => {
     expect(store.state.unsubscribedFolders).toEqual(['Older']);
   });
 
+  it('deletes an empty folder behind More without a second prompt', async () => {
+    const guarded = vi.spyOn(mailboxOperations, 'deleteMailboxIfEmpty').mockResolvedValue('deleted');
+    const store = settings(['Old', 'Older']);
+    const el = await sidebar([...SPECIAL, off('Old'), off('Older')], store);
+    await click(moreRow(el)!, el);
+    await click(menuItem(el, 'Old', 'folderList.delete'), el);
+    expect(guarded).toHaveBeenCalledWith('Old');
+    expect(el.shadowRoot!.querySelector('ui-confirm')).toBeNull();
+    expect(store.state.unsubscribedFolders).toEqual(['Older']);
+  });
+
+  it('ignores concurrent empty-folder checks, stays quiet on auth, and clears busy state on rejection', async () => {
+    let resolveAuth!: (v: 'auth') => void;
+    let rejectCall!: (err: Error) => void;
+    const guarded = vi.spyOn(mailboxOperations, 'deleteMailboxIfEmpty')
+      .mockImplementationOnce(() => new Promise(resolve => { resolveAuth = resolve; }))
+      .mockImplementationOnce(() => new Promise((_, reject) => { rejectCall = reject; }))
+      .mockResolvedValueOnce('deleted');
+    const store = settings(['Old', 'Older']);
+    const el = await sidebar([...SPECIAL, off('Old'), off('Older')], store);
+    const toasts: Event[] = [];
+    el.addEventListener('toast', (e) => toasts.push(e));
+    await click(moreRow(el)!, el);
+
+    await click(menuItem(el, 'Old', 'folderList.delete'), el);
+    await click(menuItem(el, 'Older', 'folderList.delete'), el);
+    expect(guarded).toHaveBeenCalledTimes(1);
+
+    resolveAuth('auth');
+    await waitFor(() => !el.checkingEmpty, 'auth cleared busy state');
+    expect(toasts).toHaveLength(0);
+
+    const rejected = (el as any).deleteIfEmpty('Old', '/').catch(() => {});
+    rejectCall(new Error('boom'));
+    await rejected;
+    expect(el.checkingEmpty).toBe(false);
+
+    await click(menuItem(el, 'Old', 'folderList.delete'), el);
+    expect(guarded).toHaveBeenCalledTimes(3);
+  });
+
   it('a delete drops them', async () => {
     vi.spyOn(mailboxOperations, 'deleteMailbox').mockResolvedValue(true);
     const store = settings(['Trash/Old', 'Trash/Old/2019', 'Older']);

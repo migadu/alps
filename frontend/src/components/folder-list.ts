@@ -117,6 +117,7 @@ export class FolderList extends LitElement {
   @state() private promptBusy = false;
   @state() private showRenamePrompt = false;
   @state() private mailboxToRename = '';
+  @state() private checkingEmpty = false;
   @state() private showDeleteConfirm = false;
   @state() private showMoveToTrashConfirm = false;
   @state() private mailboxToDelete = '';
@@ -663,33 +664,46 @@ export class FolderList extends LitElement {
     }
   }
 
-  private async handleDeleteConfirm() {
-    if (this.mailboxToDelete) {
-      const deleted = this.mailboxToDelete;
-      const delimiter = delimiterOf(this.mailboxes.find(m => (m.Name || m.Mailbox) === deleted));
-      const success = await mailboxOperations.deleteMailbox(deleted);
-      if (success) {
-        this.goneHere(deleted, delimiter);
-        // `startsWith` alone also matched a sibling that merely shares a prefix,
-        // so deleting `Arch` navigated away from `Archive`.
-        if (isSelfOrDescendantMailbox(this.currentMailbox, this.mailboxToDelete)) {
-          this.selectMailbox(FOLDER_INBOX);
-        }
-
-        this.dispatchEvent(new CustomEvent('toast', {
-          detail: {
-            message: this.i18nStore?.t('toast.folderPermanentlyDeleted'),
-            duration: 3000
-          },
-          bubbles: true,
-          composed: true
-        }));
-      } else {
-        this.toast(this.i18nStore?.t('toast.folderDeleteFailed'), 'Could not delete the folder', { type: 'error' });
-      }
+  private folderDeleted(name: string, delimiter: string) {
+    this.goneHere(name, delimiter);
+    if (isSelfOrDescendantMailbox(this.currentMailbox, name, delimiter)) {
+      this.selectMailbox(FOLDER_INBOX);
     }
+    this.toast(this.i18nStore?.t('toast.folderPermanentlyDeleted'), 'Folder permanently deleted', { duration: 3000 });
+  }
+
+  private async deleteIfEmpty(name: string, delimiter: string) {
+    if (this.checkingEmpty) return;
+    // Counts in the sidebar can predate a delivery or a move out of this
+    // folder. Only the guarded request can remove one without confirmation.
+    this.checkingEmpty = true;
+    let outcome: Awaited<ReturnType<typeof mailboxOperations.deleteMailboxIfEmpty>>;
+    try {
+      outcome = await mailboxOperations.deleteMailboxIfEmpty(name);
+    } finally {
+      this.checkingEmpty = false;
+    }
+    if (outcome === 'kept') {
+      this.mailboxToDelete = name;
+      this.showMoveToTrashConfirm = true;
+    } else if (outcome === 'deleted') {
+      this.folderDeleted(name, delimiter);
+    } else if (outcome === 'failed') {
+      this.toast(this.i18nStore?.t('toast.folderDeleteFailed'), 'Could not delete the folder', { type: 'error' });
+    }
+  }
+
+  private async handleDeleteConfirm() {
+    const name = this.mailboxToDelete;
     this.showDeleteConfirm = false;
     this.mailboxToDelete = '';
+    if (!name) return;
+    const delimiter = delimiterOf(this.mailboxes.find(m => (m.Name || m.Mailbox) === name));
+    if (await mailboxOperations.deleteMailbox(name)) {
+      this.folderDeleted(name, delimiter);
+    } else {
+      this.toast(this.i18nStore?.t('toast.folderDeleteFailed'), 'Could not delete the folder', { type: 'error' });
+    }
   }
 
   private async handleMoveToTrashConfirm() {
@@ -1387,27 +1401,22 @@ export class FolderList extends LitElement {
 
                   ${canRemove ? html`
                   <div class="dropdown-divider"></div>
-                  <button class="dropdown-item" @click=${(e: Event) => {
+                  <button class="dropdown-item" ?disabled=${this.checkingEmpty} @click=${(e: Event) => {
               const popup = (e.target as HTMLElement).closest('alps-popup') as any;
               if (popup) popup.close();
-              this.mailboxToDelete = node.fullName;
-              // Trash itself, or a folder already inside it, is deleted outright; any
-              // other folder is offered move-to-trash. See issue #4.
-              //
-              // By role and by real location, never by a name prefix. The prefix ran
-              // even when the server named its own Trash, so a user's "Trash receipts"
-              // or "Trashcan" was treated as Trash: Delete offered only permanent
-              // deletion, never the move. It also stood in for "inside Trash", which
-              // the resolved Trash name and the server's delimiter answer exactly.
-              //
-              // A folder of another namespace is deleted outright too: moved into
-              // the user's own Trash, it would leave the people it is shared with.
+              // Inside Trash and in another person's namespace the existing
+              // permanent-delete confirmation applies even to empty folders.
               const trashName = findMailboxNameByRole('trash', this.mailboxes, FOLDER_TRASH);
+              const delimiter = delimiterOf(node.mb);
               if (shared || mailboxRoleByName(node.fullName, this.mailboxes) === 'trash'
-                || isSelfOrDescendantMailbox(node.fullName, trashName, delimiterOf(node.mb))) {
+                || isSelfOrDescendantMailbox(node.fullName, trashName, delimiter)) {
+                this.mailboxToDelete = node.fullName;
                 this.showDeleteConfirm = true;
-              } else {
+              } else if (hasChildren) {
+                this.mailboxToDelete = node.fullName;
                 this.showMoveToTrashConfirm = true;
+              } else {
+                void this.deleteIfEmpty(node.fullName, delimiter);
               }
             }}>
                     ${renderIcon('trash')} <span class="item-text">${this.i18nStore?.t('folderList.delete')}</span>

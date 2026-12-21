@@ -4,10 +4,9 @@
 // Trash — the ones the server creates with every account). alps draws those
 // first, in a fixed order, under its own names, and offers no folder verbs on
 // them: they belong to the server, which relies on them existing. Everything
-// else is the user's, and can be created, renamed and deleted — where deleting
-// moves a folder into Trash, and only a folder already in Trash is deleted for
-// good. The sidebar is the only place a user meets that model, so it is the
-// only place alps can silently contradict it: by offering a verb on a system
+// else is the user's, and can be created, renamed and deleted — where only
+// folders holding mail or subfolders need a trip through Trash.
+// The sidebar can contradict that model by offering a verb on a system
 // folder, by losing the unread counts, or by claiming a folder was deleted
 // when it was not.
 
@@ -92,8 +91,9 @@ function menuItem(item: Locator, text: string) {
   return item.locator("button.dropdown-item").filter({ hasText: new RegExp(`^\\s*${text}\\s*$`) });
 }
 
-/** Deletes a top-level user folder, which moves it into Trash. */
+/** Deliver after creation so the sidebar can still show an empty folder. */
 async function moveFolderToTrash(page: Page, name: string) {
+  await deliver({ mailbox: name, subject: `Keep in ${name}` });
   const item = await openFolderMenu(page, name);
   await menuItem(item, "Delete").click();
   const confirm = page.locator("alps-folder-list ui-confirm");
@@ -314,12 +314,25 @@ test("renaming a folder updates the sidebar and offers an undo", async ({ page }
   expect(names).not.toContain(renamed);
 });
 
-// Deleting a user folder is not immediate: it is moved into Trash, where it can
-// still be opened, and only a folder already inside Trash is deleted for good.
-// "Gone from the list" is therefore not by itself proof of anything — a moved
-// folder is also gone from the top of the list, merely hidden inside the
-// collapsed Trash — so these tests look inside Trash, and ask the server.
-test("deleting a user folder moves it into the Trash", async ({ page }) => {
+test("deleting an empty folder skips Trash and returns to the inbox", async ({ page }) => {
+  const name = `${PREFIX}empty-${Date.now()}`;
+  await login(page);
+  await createFolder(page, name);
+  await folder(page, name).click();
+  await expect(page.locator("alps-message-list .empty-state")).toHaveText("No messages");
+
+  litter.add(`Trash/${name}`);
+  await menuItem(await openFolderMenu(page, name), "Delete").click();
+  await expect(toast(page, "Folder permanently deleted")).toBeVisible();
+  await expect(folder(page, "Inbox")).toHaveClass(/\bactive\b/);
+  await expect(folder(page, name)).toHaveCount(0);
+  const names = await mailboxNames(page);
+  expect(names).not.toBeNull();
+  expect(names).not.toContain(name);
+  expect(names).not.toContain(`Trash/${name}`);
+});
+
+test("deleting a folder with mail moves it into the Trash", async ({ page }) => {
   const name = `${PREFIX}trash-${Date.now()}`;
   await login(page);
   await expect(folder(page, "Trash")).toBeVisible();
@@ -358,6 +371,10 @@ test("a folder deleted into the Trash comes back with undo", async ({ page }) =>
   await expect(folder(page, name)).toHaveCount(1);
   await expect.poll(() => mailboxNames(page)).toContain(name);
   expect(await mailboxNames(page)).not.toContain(`Trash/${name}`);
+  await folder(page, name).click();
+  await expect(row(page, `Keep in ${name}`)).toBeVisible();
+  await folder(page, "Inbox").click();
+  await expect(folder(page, "Inbox")).toHaveClass(/\bactive\b/);
 });
 
 // The second step of the two: a folder already in Trash is deleted outright,
@@ -411,6 +428,7 @@ test("the folder dialogs are named by their titles, and a confirmation by its qu
   await prompt.getByRole("button", { name: "Create Folder", exact: true }).click();
   await expect(folder(page, name)).toBeVisible();
 
+  await deliver({ mailbox: name, subject: `Keep in ${name}` });
   const item = await openFolderMenu(page, name);
   await menuItem(item, "Delete").click();
   const dialog = page.getByRole("dialog", { name: "Move to Trash" });

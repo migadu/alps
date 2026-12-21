@@ -38,6 +38,7 @@ func registerRoutes(p *alps.GoPlugin) {
 	p.GET("/mailboxes/{mbox}", handleGetMailbox)
 	p.GET("/mailboxes/{mbox}/status", handleMailboxStatus)
 	p.POST("/mailboxes", handleNewMailbox)
+	p.POST("/mailboxes/{mbox}/delete-if-empty", handleDeleteMailboxIfEmpty)
 	p.DELETE("/mailboxes/{mbox}", handleDeleteMailbox)
 	p.PUT("/mailboxes/{mbox}/rename", handleRenameMailbox)
 	p.PUT("/mailboxes/{mbox}/subscribe", handleSubscribeMailbox)
@@ -1783,6 +1784,36 @@ func handleNewMailbox(ctx *alps.Context) error {
 	// renamed while this session's cache still holds its pages.
 	invalidateMailboxTree(ctx)
 	return ctx.JSON(http.StatusOK, map[string]string{"ok": "true", "mailbox": name})
+}
+
+// A separate route keeps an older node from treating a conditional deletion
+// as the unconditional DELETE. The sidebar has not asked for confirmation.
+func handleDeleteMailboxIfEmpty(ctx *alps.Context) error {
+	name, err := url.PathUnescape(ctx.Param("mbox"))
+	if err != nil {
+		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid mailbox name"})
+	}
+
+	var deleted bool
+	err = ctx.Session.DoMailOnceWithContext(ctx.Request.Context(), func(p provider.MailProvider) error {
+		d, ok := p.(provider.EmptyMailboxDeleter)
+		if !ok {
+			return nil
+		}
+		var err error
+		deleted, err = d.DeleteMailboxIfEmpty(name)
+		if err != nil || deleted {
+			invalidateMailboxTree(ctx)
+		}
+		if deleted {
+			_ = p.UnsubscribeMailbox(name)
+		}
+		return err
+	})
+	if err != nil {
+		return respondMailboxError(ctx, "delete mailbox", err)
+	}
+	return ctx.JSON(http.StatusOK, map[string]bool{"deleted": deleted})
 }
 
 func handleDeleteMailbox(ctx *alps.Context) error {

@@ -580,6 +580,44 @@ func (p *IMAPProvider) DeleteMailbox(name string) error {
 	return cmd.Wait()
 }
 
+// DeleteMailboxIfEmpty checks the hierarchy and count on this connection.
+// LIST's pattern can also match siblings (and names can contain wildcards),
+// so look for the exact folder and use its delimiter to identify children.
+func (p *IMAPProvider) DeleteMailboxIfEmpty(name string) (bool, error) {
+	folders, err := p.client.List("", name+"*", nil).Collect()
+	if err != nil {
+		return false, err
+	}
+	var folder *imap.ListData
+	for _, f := range folders {
+		if f.Mailbox == name {
+			folder = f
+			break
+		}
+	}
+	if folder == nil || slices.Contains(folder.Attrs, imap.MailboxAttrNoSelect) ||
+		slices.Contains(folder.Attrs, imap.MailboxAttrNonExistent) || slices.Contains(folder.Attrs, imap.MailboxAttrHasChildren) {
+		return false, nil
+	}
+	if folder.Delim != 0 {
+		prefix := name + string(folder.Delim)
+		for _, f := range folders {
+			if strings.HasPrefix(f.Mailbox, prefix) {
+				return false, nil
+			}
+		}
+	}
+
+	// IMAP has no conditional DELETE. Ask for MESSAGES immediately before
+	// DELETE, with no intervening command or round trip to the browser.
+	status, err := p.client.Status(name, &imap.StatusOptions{NumMessages: true}).Wait()
+	if err != nil || status == nil || status.NumMessages == nil || *status.NumMessages != 0 {
+		return false, err
+	}
+	err = p.DeleteMailbox(name)
+	return err == nil, err
+}
+
 // EmptyMailbox deletes every message in a mailbox, and returns how many there
 // were when it started.
 //

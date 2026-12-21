@@ -83,6 +83,34 @@ describe('deleting and emptying', () => {
     expect(messageSync.syncLabels).not.toHaveBeenCalled();
   });
 
+  it('only switches the poll after a confirmed empty-folder deletion', async () => {
+    const deleted = vi.spyOn(messageSync, 'mailboxDeleted');
+    fetchMock.mockResolvedValueOnce(body(200, { deleted: false }))
+      .mockResolvedValueOnce(answer(500))
+      .mockResolvedValueOnce(body(200, { deleted: true }));
+    expect(await ops.deleteMailboxIfEmpty('Work/Old')).toBe('kept');
+    expect(await ops.deleteMailboxIfEmpty('Work/Old')).toBe('failed');
+    expect(deleted).not.toHaveBeenCalled();
+    expect(messageSync.sync).not.toHaveBeenCalled();
+    expect(await ops.deleteMailboxIfEmpty('Work/Old')).toBe('deleted');
+    expect(deleted).toHaveBeenCalledWith('Work/Old');
+    expect(messageSync.sync).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    for (const [url, init] of fetchMock.mock.calls) {
+      expect(url).toBe('/mailboxes/Work%252FOld/delete-if-empty');
+      expect(init.method).toBe('POST');
+    }
+  });
+
+  it('dispatches auth-error and returns auth on 401 when deleting an empty folder', async () => {
+    const deleted = vi.spyOn(messageSync, 'mailboxDeleted');
+    fetchMock.mockResolvedValueOnce(answer(401));
+    expect(await ops.deleteMailboxIfEmpty('Work/Old')).toBe('auth');
+    expect(authErrors.length).toBeGreaterThan(0);
+    expect(deleted).not.toHaveBeenCalled();
+    expect(messageSync.sync).not.toHaveBeenCalled();
+  });
+
   it('answers false for a refused delete or empty', async () => {
     fetchMock.mockResolvedValueOnce(answer(500)).mockResolvedValueOnce(answer(403)).mockResolvedValueOnce(answer(401));
     expect(await ops.deleteMailbox('Work')).toBe(false);

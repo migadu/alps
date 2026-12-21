@@ -3,6 +3,7 @@ package maildir
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"strings"
@@ -400,6 +401,62 @@ func (p *Provider) DeleteMailbox(name string) error {
 		return nonexistent(name)
 	}
 	return b.root.RemoveAll(b.dir)
+}
+
+// DeleteMailboxIfEmpty checks Maildir++ descendants beside the folder and
+// the files inside it, including deliveries still in tmp or new. Remove only
+// empty directories so a concurrent delivery cannot be swept up by RemoveAll.
+func (p *Provider) DeleteMailboxIfEmpty(name string) (bool, error) {
+	if name == "INBOX" {
+		return false, refused("cannot delete INBOX")
+	}
+	b, err := p.openBox(name)
+	if err != nil {
+		return false, err
+	}
+	defer closeRoot(b.root)
+	if ok, err := isFolder(b); err != nil || !ok {
+		return false, err
+	}
+	root := b.root.FS()
+	entries, err := fs.ReadDir(root, ".")
+	if err != nil {
+		return false, err
+	}
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), b.dir+".") {
+			return false, nil
+		}
+	}
+
+	dirs, err := fs.ReadDir(root, b.dir)
+	if err != nil {
+		return false, err
+	}
+	for _, d := range dirs {
+		if !d.IsDir() || (d.Name() != "cur" && d.Name() != "new" && d.Name() != "tmp") {
+			return false, nil
+		}
+		dir, err := b.root.Open(b.path(d.Name()))
+		if err != nil {
+			return false, err
+		}
+		// One entry is enough, even in a folder with years of mail.
+		_, err = dir.Readdirnames(1)
+		dir.Close()
+		if err != io.EOF {
+			return false, err
+		}
+	}
+	for _, d := range dirs {
+		if err := b.root.Remove(b.path(d.Name())); err != nil {
+			return false, errors.Join(err, b.init())
+		}
+	}
+	if err := b.root.Remove(b.dir); err != nil {
+		return false, errors.Join(err, b.init())
+	}
+	return true, nil
 }
 
 // EmptyMailbox removes every message in a mailbox and returns how many it
