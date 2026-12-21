@@ -1382,18 +1382,37 @@ describe('a message refused for its size', () => {
 });
 
 describe('the account that owns a draft', () => {
-  it.each(['autosave', 'sign-out'])('uses the tab’s login for %s even when another tab changes storage', async mode => {
+  it.each(['autosave', 'sign-out'])('uses the original login and Reply-To for %s when another tab changes storage', async mode => {
     const account = 'adá+work@example.com';
     localStorage.setItem('alps_active_user', account);
+    localStorage.setItem(`alps_settings_${account}`, JSON.stringify({ replyTo: 'mine@example.com' }));
     const { store, instance } = composerIn({ dirty: true });
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
     localStorage.setItem('alps_active_user', 'other@example.com');
-    const fetch = vi.fn(async () => Response.json({ draft_uid: '8', draft_mailbox: 'Drafts' }));
+    localStorage.setItem('alps_settings_other@example.com', JSON.stringify({ replyTo: 'other@example.com' }));
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ draft_uid: '8', draft_mailbox: 'Drafts' }));
     vi.stubGlobal('fetch', fetch);
     if (mode === 'autosave') await el._saveDraft();
     else await store.saveAllDirtyDrafts();
+    expect((fetch.mock.calls[0][1].body as FormData).get('reply_to')).toBe('mine@example.com');
     expect(fetch).toHaveBeenCalledWith('/messages', expect.objectContaining({
       headers: { 'X-Alps-Account': encodeURIComponent(account) },
     }));
   });
+});
+
+it('keeps an unsaved draft locally and pauses autosave after an account change', async () => {
+  localStorage.setItem('alps_active_user', 'ada');
+  const { store, instance, id } = composerIn({ dirty: true });
+  const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
+  vi.useFakeTimers();
+  const fetch = vi.fn(async () => Response.json({ code: 'account_changed' }, { status: 409 }));
+  vi.stubGlobal('fetch', fetch);
+  const notices = record<CustomEvent>(window, 'show-toast');
+  expect(await el._saveDraft()).toBe(false);
+  expect(store.getComposer(id)?.dirty).toBe(true);
+  expect(JSON.parse(localStorage.getItem('alps_compose_drafts_ada')!)[0].text).toBe('Notes');
+  expect(notices.at(-1)?.detail.i18nKey).toBe('composer.accountChanged');
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
