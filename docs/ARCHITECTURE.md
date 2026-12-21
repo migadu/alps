@@ -172,6 +172,11 @@ changes. If a newer request has already applied its folder list, an older respon
 display its messages while the sidebar keeps the newer list. A folder unsubscribed while open
 stays visible under expanded **More** even when navigation finishes after the sidebar refresh.
 
+After a message is marked read or unread, the sidebar checks the affected folders' counts in
+one background request. Each folder keeps the counts from the most recent successful request,
+ordered by when the page sent it. This includes folder lists and checks triggered by push.
+If a newer check covers only the Inbox, an earlier response can still update the other folders.
+
 **Mark as unread** keeps the message or conversation open and updates its read state in the list and reader together. The message stays unread while it remains open; automatic marking as read applies again when it is reopened. For another message's conversation card, collapsing and expanding that card also resumes automatic marking. In a fully read conversation, the toolbar marks the open message unread; a card's menu marks that card's message unread, including a reply in Sent.
 
 ---
