@@ -102,6 +102,15 @@ describe('deleting and emptying', () => {
     }
   });
 
+  it('dispatches auth-error and returns auth on 401 when deleting an empty folder', async () => {
+    const deleted = vi.spyOn(messageSync, 'mailboxDeleted');
+    fetchMock.mockResolvedValueOnce(answer(401));
+    expect(await ops.deleteMailboxIfEmpty('Work/Old')).toBe('auth');
+    expect(authErrors.length).toBeGreaterThan(0);
+    expect(deleted).not.toHaveBeenCalled();
+    expect(messageSync.sync).not.toHaveBeenCalled();
+  });
+
   it('answers false for a refused delete or empty', async () => {
     fetchMock.mockResolvedValueOnce(answer(500)).mockResolvedValueOnce(answer(403)).mockResolvedValueOnce(answer(401));
     expect(await ops.deleteMailbox('Work')).toBe(false);

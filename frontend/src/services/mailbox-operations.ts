@@ -171,12 +171,16 @@ export class MailboxOperationsService {
     messageSync.sync();
   }
 
-  async deleteMailboxIfEmpty(name: string): Promise<'deleted' | 'kept' | 'failed'> {
+  async deleteMailboxIfEmpty(name: string): Promise<'deleted' | 'kept' | 'auth' | 'failed'> {
     try {
       const res = await fetchWithTimeout(`/mailboxes/${encodeMailboxPath(name)}/delete-if-empty`, {
         method: 'POST'
       });
-      if (!res.ok) return 'failed';
+      if (res.status === 401) {
+        window.dispatchEvent(new CustomEvent('auth-error'));
+        return 'auth';
+      }
+      if ((await this.classify(res, 'delete empty mailbox')) !== 'ok') return 'failed';
       const { deleted } = await res.json();
       if (deleted === false) return 'kept';
       if (deleted !== true) return 'failed';

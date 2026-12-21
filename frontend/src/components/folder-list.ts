@@ -673,17 +673,22 @@ export class FolderList extends LitElement {
   }
 
   private async deleteIfEmpty(name: string, delimiter: string) {
+    if (this.checkingEmpty) return;
     // Counts in the sidebar can predate a delivery or a move out of this
     // folder. Only the guarded request can remove one without confirmation.
     this.checkingEmpty = true;
-    const outcome = await mailboxOperations.deleteMailboxIfEmpty(name);
-    this.checkingEmpty = false;
+    let outcome: Awaited<ReturnType<typeof mailboxOperations.deleteMailboxIfEmpty>>;
+    try {
+      outcome = await mailboxOperations.deleteMailboxIfEmpty(name);
+    } finally {
+      this.checkingEmpty = false;
+    }
     if (outcome === 'kept') {
       this.mailboxToDelete = name;
       this.showMoveToTrashConfirm = true;
     } else if (outcome === 'deleted') {
       this.folderDeleted(name, delimiter);
-    } else {
+    } else if (outcome === 'failed') {
       this.toast(this.i18nStore?.t('toast.folderDeleteFailed'), 'Could not delete the folder', { type: 'error' });
     }
   }
