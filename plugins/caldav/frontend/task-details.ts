@@ -8,15 +8,8 @@ import { isolatedCaption, isolatedSentence } from '../../../frontend/src/utils/b
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { taskReminderLabel } from './calendar-reminder-editor';
 import { statusKey } from './invitation-service';
-import { dueOf, groupOf, priorityBand } from './tasks-service';
-import type { TaskData, TaskList, TaskStatus } from './tasks-service';
-
-const STATUS_LABELS: Record<TaskStatus, string> = {
-    'needs-action': 'tasks.statuses.needsAction',
-    'in-process': 'tasks.statuses.inProcess',
-    completed: 'tasks.statuses.completed',
-    cancelled: 'tasks.statuses.cancelled',
-};
+import { dueOf, groupOf, priorityBand, TASK_STATUS_LABELS } from './tasks-service';
+import type { TaskData, TaskList } from './tasks-service';
 
 const REPEAT_LABELS: Record<string, string> = {
     'FREQ=DAILY': 'calendar.repeatDaily',
@@ -179,7 +172,7 @@ export class TaskDetails extends LitElement {
         const showPercent = task.status !== 'completed' && task.status !== 'cancelled' && percent > 0;
         if (task.status === 'needs-action' && !showPercent) return nothing;
         const locale = this.i18nStore?.getIntlLanguage?.();
-        const status = this.t(STATUS_LABELS[task.status] ?? STATUS_LABELS['needs-action']);
+        const status = this.t(TASK_STATUS_LABELS[task.status] ?? TASK_STATUS_LABELS['needs-action']);
         const amount = new Intl.NumberFormat(locale, { style: 'percent' }).format(percent / 100);
         return this.group(this.t('tasks.status'), showPercent ? `${status} · ${amount}` : status);
     }

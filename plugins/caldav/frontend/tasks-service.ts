@@ -14,6 +14,13 @@ import type { CalendarData, Reminder } from './calendar-service';
 /** The four statuses RFC 5545 defines for a task. */
 export type TaskStatus = 'needs-action' | 'in-process' | 'completed' | 'cancelled';
 
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+    'needs-action': 'tasks.statuses.needsAction',
+    'in-process': 'tasks.statuses.inProcess',
+    completed: 'tasks.statuses.completed',
+    cancelled: 'tasks.statuses.cancelled',
+};
+
 export interface TaskData {
     uid: string;
     title: string;

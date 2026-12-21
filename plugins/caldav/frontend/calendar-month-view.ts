@@ -1,6 +1,5 @@
 import { calendarDragStyles, canDragEvent, dropEvent, enterEventDrop, leaveEventDrop, startEventDrag, stopEventDrag } from './calendar-drag';
 import { browserCalendarZone, calendarZoneContext, nextCalendarDay } from '../../../frontend/src/utils/calendar-zone';
-import { renderIcon } from '../../../frontend/src/utils/ui';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
@@ -258,12 +257,6 @@ export class CalendarMonthView extends LitElement {
             border-inline-start-width: 3px;
             box-shadow: none;
         }
-        .event-chip.task svg {
-            flex-shrink: 0;
-            width: 12px;
-            height: 12px;
-            fill: currentColor;
-        }
         .event-chip.all-day {
             background-color: var(--event-color, #f59e0b);
         }
@@ -389,9 +382,8 @@ export class CalendarMonthView extends LitElement {
                                             ?data-push-updated=${e.pushUpdated}
                                             style=${e.color ? `--event-color: ${e.color}; --event-text: ${textOnCalendarColor(e.color)}` : nothing}
                                             title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
-                                            ${e.task && e.task.status !== 'completed' ? renderIcon('checkCircle') : html`
-                                                <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
-                                            `}<bdi class="event-chip-title">${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
+                                            <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
+                                            <bdi class="event-chip-title">${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
                                             ${!isAllDayEvent(e) ? html`
                                                 <bdi class="event-chip-time">${clock.formatRange(
                                                     this.displayZone.parseEventTime(e.start, e.floating),
