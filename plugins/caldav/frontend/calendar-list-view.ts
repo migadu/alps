@@ -1,13 +1,15 @@
 import { browserCalendarZone, calendarZoneContext } from '../../../frontend/src/utils/calendar-zone';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
+import type { TaskData } from './tasks-service';
 import type { EventData } from './calendar-service';
 import { eventDisplayDate, isAllDayEvent, openChip } from './calendar-service';
 import { pushHighlightStyles } from './calendar-push-highlight';
 import '../../../frontend/src/components/alps-color-dot';
+import '../../../frontend/src/components/alps-round-checkbox';
 import './calendar-event-state';
 import { motionStyles } from '../../../frontend/src/utils/motion';
 
@@ -22,6 +24,9 @@ export class CalendarListView extends LitElement {
     i18nStore!: I18nStore;
     @property({ type: Array }) events: EventData[] = [];
     @property({ attribute: false }) emptyLabel?: string;
+
+    @property({ attribute: false }) completingTask = '';
+    @property({ type: Boolean }) editing = false;
 
     static styles = [motionStyles, css`
         :host {
@@ -51,11 +56,22 @@ export class CalendarListView extends LitElement {
             font-size: 16px;
         }
 
+        li {
+            display: flex;
+            align-items: center;
+            border-block-end: 1px solid var(--border-color, #e5e7eb);
+        }
+
+        .list-container:has(alps-round-checkbox) li {
+            display: grid;
+            grid-template-columns: 24px minmax(0, 1fr);
+        }
+
         .event-item {
+            grid-column: 2;
             display: flex;
             padding: 16px;
             border: 0;
-            border-block-end: 1px solid var(--border-color, #e5e7eb);
             box-sizing: border-box;
             background: transparent;
             inline-size: 100%;
@@ -149,7 +165,19 @@ export class CalendarListView extends LitElement {
         }
     `, pushHighlightStyles];
 
-
+    private taskCheckbox(task: TaskData) {
+        const done = task.status === 'completed';
+        const action = this.i18nStore?.t(done ? 'tasks.markNotDone' : 'tasks.markDone');
+        return html`
+            <alps-round-checkbox
+                ?checked=${done}
+                ?disabled=${task.readOnly || this.editing || !!this.completingTask}
+                ?pending=${this.completingTask === task.path}
+                label=${`${action} — ${task.title || this.i18nStore?.t('tasks.untitled')}`}
+                @click=${() => this.dispatchEvent(new CustomEvent('toggle-complete', { detail: { task, done: !done } }))}
+            ></alps-round-checkbox>
+        `;
+    }
 
     render() {
         if (this.events.length === 0) {
@@ -171,6 +199,7 @@ export class CalendarListView extends LitElement {
             <ol class="list-container" role="list">
                 ${sortedEvents.map(({ event, allDay, instant, date: startDate }) => html`
                         <li>
+                            ${event.task ? this.taskCheckbox(event.task) : nothing}
                             <button type="button" class="event-item ${event.status === 'declined' ? 'declined' : ''} ${event.task?.status === 'completed' ? 'completed' : ''}"
                                 @click=${(click: Event) => openChip(this, event, click)}
                                 ?data-push-updated=${event.pushUpdated}>
@@ -184,7 +213,7 @@ export class CalendarListView extends LitElement {
                                 <span class="event-details">
                                     <span class="event-title">
                                         <alps-color-dot color=${event.color || '#2563eb'}></alps-color-dot>
-                                        <calendar-event-state .event=${event} .i18nStore=${this.i18nStore}></calendar-event-state>
+                                        ${event.task ? nothing : html`<calendar-event-state .event=${event} .i18nStore=${this.i18nStore}></calendar-event-state>`}
                                         <bdi>${event.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
                                     </span>
                                     ${event.location ? html`

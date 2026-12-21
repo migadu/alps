@@ -1,11 +1,13 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { I18nStore } from '../../../frontend/src/store/i18n-store';
+import { renderIcon } from '../../../frontend/src/utils/ui';
+import { TASK_STATUS_LABELS } from './tasks-service';
 import type { EventData } from './calendar-service';
 
 function marker(event?: EventData) {
-    if (event?.task?.status === 'completed') return { glyph: '✓', label: 'tasks.statuses.completed' };
-    if (!event || event.task) return;
+    if (!event) return;
+    if (event.task) return { glyph: renderIcon('check'), label: TASK_STATUS_LABELS[event.task.status] };
     if (event.eventState === 'cancelled') return { glyph: '×', label: 'invitations.kinds.cancelled' };
     if (event.eventState === 'tentative' || (event.role === 'attendee' && event.status === 'tentative')) {
         return { glyph: '≈', label: 'invitations.statuses.tentative' };
@@ -28,6 +30,12 @@ export class CalendarEventState extends LitElement {
             gap: .35em;
             margin-inline-end: .3em;
             white-space: nowrap;
+        }
+
+        .glyph svg {
+            inline-size: .8em;
+            block-size: .8em;
+            fill: currentColor;
         }
 
         .glyph.completed {
@@ -63,7 +71,7 @@ export class CalendarEventState extends LitElement {
         const label = this.i18nStore?.t(status.label);
         return html`
             <span class="badge" role="img" aria-label=${label ?? ''} title=${label ?? ''}>
-                <span class="glyph ${this.event?.task ? 'completed' : ''}" aria-hidden="true">${status.glyph}</span>
+                <span class="glyph ${this.event?.task?.status === 'completed' ? 'completed' : ''}" aria-hidden="true">${status.glyph}</span>
                 ${this.showLabel ? html`<span>${label}</span>` : nothing}
             </span>
         `;

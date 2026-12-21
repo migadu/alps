@@ -1,7 +1,6 @@
 import { calendarDragStyles, canDragEvent, dropEvent, enterEventDrop, leaveEventDrop, startEventDrag, stopEventDrag } from './calendar-drag';
 import { browserCalendarZone, calendarZoneContext, nextCalendarDay, type CalendarZone } from '../../../frontend/src/utils/calendar-zone';
 import { TimeFormatController } from '../../../frontend/src/utils/time-format-controller';
-import { renderIcon } from '../../../frontend/src/utils/ui';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { CalendarCreation, EventData } from './calendar-service';
@@ -408,12 +407,6 @@ export class CalendarTimeGrid extends LitElement {
             border-inline-start-width: 3px;
             box-shadow: none;
         }
-        .event-chip.task svg {
-            flex-shrink: 0;
-            width: 12px;
-            height: 12px;
-            fill: currentColor;
-        }
 
         .now-line {
             position: absolute;
@@ -587,9 +580,8 @@ export class CalendarTimeGrid extends LitElement {
                                                         ?data-push-updated=${e.pushUpdated}
                                                         style=${e.color ? `--event-color: ${e.color}; --event-text: ${textOnCalendarColor(e.color)}` : nothing}
                                                         title="${e.summary || (this.i18nStore?.t('calendar.noTitle'))}">
-                                                        ${e.task && e.task.status !== 'completed' ? renderIcon('checkCircle') : html`
-                                                            <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
-                                                        `}<bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
+                                                        <calendar-event-state .event=${e} .i18nStore=${this.i18nStore}></calendar-event-state>
+                                                        <bdi>${e.summary || (this.i18nStore?.t('calendar.noTitle'))}</bdi>
                                                     </button>
                                             `)}
                                         </div>

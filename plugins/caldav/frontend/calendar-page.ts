@@ -2793,7 +2793,7 @@ export class CalendarPage extends LitElement {
         }
     }
 
-    /** Ticks a task off, or back on, from the panel's box. */
+    /** Ticks a task off, or back on, from Agenda or the panel. */
     private async completeTask(task: TaskData, done = true) {
         if (task.readOnly || this.completingTask) return;
         this.completingTask = task.path;
@@ -3615,6 +3615,9 @@ export class CalendarPage extends LitElement {
                         ${this.searchQuery || listRange ? html`
                             <calendar-list-view
                                 .events=${visibleEvents}
+                                .completingTask=${this.completingTask}
+                                .editing=${this.taskPanelEditing || !!edit}
+                                @toggle-complete=${(e: CustomEvent) => void this.completeTask(e.detail.task, e.detail.done)}
                                 .emptyLabel=${listRange ? this.i18nStore?.t('calendar.emptyAgenda') : undefined}
                             ></calendar-list-view>
                         ` : html`
