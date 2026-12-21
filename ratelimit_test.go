@@ -1010,3 +1010,46 @@ func TestRateLimiter_CloseIsIdempotent(t *testing.T) {
 	}()
 	rl.Close()
 }
+
+// Each code counts once globally and once for its IP on every node.
+// Both account counters follow the result, even on repeated delivery.
+func TestRateLimiter_OneClusterAttemptPerCode(t *testing.T) {
+	bus := &mockBroadcaster{}
+	source := NewRateLimiter(DefaultRateLimitConfig(), &mockLogger{}, bus)
+	defer source.Close()
+	peer := NewRateLimiter(DefaultRateLimitConfig(), &mockLogger{}, nil)
+	defer peer.Close()
+	req := httptest.NewRequest("POST", "/", nil)
+	session := &Session{username: "ada", address: "Ada@EXAMPLE.COM"}
+
+	check := func(name string, rl *RateLimiter, attempts, failures int) {
+		t.Helper()
+		rl.mu.RLock()
+		defer rl.mu.RUnlock()
+		if got := len(rl.globalTS); got != attempts {
+			t.Errorf("%s counted %d global attempts, want %d", name, got, attempts)
+		}
+		if ip := rl.ipMap[getClientIP(req, nil)]; ip == nil || len(ip.timestamps) != attempts {
+			t.Errorf("%s IP entry = %+v, want %d attempts", name, ip, attempts)
+		}
+		for _, key := range []string{session.Username(), secondFactorUser("ada@example.com")} {
+			if entry := rl.userMap[key]; entry == nil || len(entry.timestamps) != failures {
+				t.Errorf("%s entry for %q = %+v, want %d failures", name, key, entry, failures)
+			}
+		}
+	}
+	for _, step := range []struct {
+		success            bool
+		attempts, failures int
+	}{{false, 1, 1}, {true, 2, 0}} {
+		source.RecordSecondFactorAttempt(req, session, step.success)
+		if len(bus.messages) != 1 {
+			t.Fatalf("one code produced %d cluster events, want one", len(bus.messages))
+		}
+		peer.HandleClusterMessage(bus.messages[0])
+		peer.HandleClusterMessage(bus.messages[0])
+		bus.messages = nil
+		check("source", source, step.attempts, step.failures)
+		check("peer", peer, step.attempts, step.failures)
+	}
+}

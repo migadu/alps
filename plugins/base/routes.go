@@ -98,6 +98,10 @@ func registerRoutes(p *alps.GoPlugin) {
 	p.POST("/webauthn/verify/begin", handleVerifyBegin)
 	p.POST("/webauthn/verify/finish", handleVerifyFinish)
 	p.POST("/webauthn/verify/recovery", handleVerifyRecovery)
+	p.POST("/settings/2fa/totp/begin", handleTOTPBegin)
+	p.POST("/settings/2fa/totp/finish", handleTOTPFinish)
+	p.POST("/settings/2fa/totp/delete", handleTOTPDelete)
+	p.POST("/webauthn/verify/totp", handleVerifyTOTP)
 
 	p.GET("/accounts", handleSettingsAccounts)
 	p.POST("/accounts", handleAddAccount)

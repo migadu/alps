@@ -77,6 +77,9 @@ type RateLimitEvent struct {
 	Username  string    `json:"username,omitempty"`
 	Success   bool      `json:"success"`
 	Timestamp time.Time `json:"timestamp"`
+	// SecondFactorAccount names the mailbox for a code attempt. The login
+	// and code counters travel together under the same event ID.
+	SecondFactorAccount string `json:"second_factor_account,omitempty"`
 	// Errored marks an attempt that ended in an error, not in an answer to
 	// its credentials: see RecordLoginError. Sent with Success false and no
 	// Username, so a node from before it counts a failure for the address
@@ -288,88 +291,133 @@ func (rl *RateLimiter) CheckLoginAllowed(r *http.Request, username string) (bool
 
 	// Check 3: Username-based rate limiting (if username provided)
 	if username != "" {
-		userEntry := rl.getOrCreateEntry(rl.userMap, username)
+		return rl.checkUserAllowed(username, username, now)
+	}
 
-		// Check if username is locked out
-		if now.Before(userEntry.lockedUntil) {
-			retryAfter := userEntry.lockedUntil.Sub(now)
-			return false, "Account temporarily locked due to too many failed login attempts", retryAfter
+	return true, "", 0
+}
+
+// checkUserAllowed is the account's part of the check: the failures counted
+// under key, for the account named name in the log. The caller holds the lock.
+func (rl *RateLimiter) checkUserAllowed(key, name string, now time.Time) (bool, string, time.Duration) {
+	userEntry := rl.getOrCreateEntry(rl.userMap, key)
+
+	// Check if username is locked out
+	if now.Before(userEntry.lockedUntil) {
+		retryAfter := userEntry.lockedUntil.Sub(now)
+		return false, "Account temporarily locked due to too many failed login attempts", retryAfter
+	}
+
+	// Check per-15-minute limit
+	if rl.config.UsernameFailsPerQuarter > 0 {
+		recentQuarter := filterTimestamps(userEntry.timestamps, now.Add(-15*time.Minute))
+		if len(recentQuarter) >= rl.config.UsernameFailsPerQuarter {
+			return false, "Too many failed login attempts for this account", 15 * time.Minute
 		}
+	}
 
-		// Check per-15-minute limit
-		if rl.config.UsernameFailsPerQuarter > 0 {
-			recentQuarter := filterTimestamps(userEntry.timestamps, now.Add(-15*time.Minute))
-			if len(recentQuarter) >= rl.config.UsernameFailsPerQuarter {
-				return false, "Too many failed login attempts for this account", 15 * time.Minute
-			}
-		}
-
-		// Check per-hour limit
-		if rl.config.UsernameFailsPerHour > 0 {
-			recentHour := filterTimestamps(userEntry.timestamps, now.Add(-1*time.Hour))
-			if len(recentHour) >= rl.config.UsernameFailsPerHour {
-				// Lock out account for configured duration
-				userEntry.lockedUntil = now.Add(rl.config.LockoutDuration)
-				userEntry.timestamps = nil
-				rl.logger.Printf("Username %s locked out for %v after %d failed attempts in 1 hour", username, rl.config.LockoutDuration, len(recentHour))
-				return false, "Account temporarily locked due to too many failed login attempts", rl.config.LockoutDuration
-			}
+	// Check per-hour limit
+	if rl.config.UsernameFailsPerHour > 0 {
+		recentHour := filterTimestamps(userEntry.timestamps, now.Add(-1*time.Hour))
+		if len(recentHour) >= rl.config.UsernameFailsPerHour {
+			// Lock out account for configured duration
+			userEntry.lockedUntil = now.Add(rl.config.LockoutDuration)
+			userEntry.timestamps = nil
+			rl.logger.Printf("Username %s locked out for %v after %d failed attempts in 1 hour", name, rl.config.LockoutDuration, len(recentHour))
+			return false, "Account temporarily locked due to too many failed login attempts", rl.config.LockoutDuration
 		}
 	}
 
 	return true, "", 0
 }
 
-// RecordLoginAttempt records a login attempt (successful or failed)
+// Login limits use the name given at sign-in. The separate count of refused
+// codes follows the mailbox, just like the lock on its WebAuthn record.
+// A successful password check clears only the login count.
+func secondFactorUser(address string) string {
+	return "\x00second factor\x00" + strings.ToLower(address)
+}
+
+// CheckSecondFactorAllowed applies both the login limits and the mailbox's
+// limit on refused authenticator and recovery codes.
+func (rl *RateLimiter) CheckSecondFactorAllowed(r *http.Request, session *Session) (bool, string, time.Duration) {
+	if rl == nil {
+		return true, "", 0
+	}
+	if allowed, reason, retryAfter := rl.CheckLoginAllowed(r, session.Username()); !allowed {
+		return allowed, reason, retryAfter
+	}
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	return rl.checkUserAllowed(secondFactorUser(session.Address()), session.Username(), time.Now())
+}
+
+// RecordSecondFactorAttempt records one attempt against both sets of limits.
+func (rl *RateLimiter) RecordSecondFactorAttempt(r *http.Request, session *Session, success bool) {
+	rl.recordLoginAttempt(r, session.Username(), session.Address(), success)
+}
+
+// RecordLoginAttempt records a login attempt (successful or failed).
 func (rl *RateLimiter) RecordLoginAttempt(r *http.Request, username string, success bool) {
+	rl.recordLoginAttempt(r, username, "", success)
+}
+
+func (rl *RateLimiter) recordLoginAttempt(r *http.Request, username, secondFactorAccount string, success bool) {
 	if rl == nil {
 		return
 	}
 
 	ip := getClientIP(r, rl.config.TrustedProxies)
 	now := time.Now()
+	event := RateLimitEvent{
+		IP:                  ip,
+		Username:            username,
+		SecondFactorAccount: secondFactorAccount,
+		Success:             success,
+		Timestamp:           now,
+	}
 
 	rl.mu.Lock()
-
-	// Always record global attempt
 	rl.globalTS = append(rl.globalTS, now)
-
-	// Always record IP attempt
 	ipEntry := rl.getOrCreateEntry(rl.ipMap, ip)
 	ipEntry.timestamps = append(ipEntry.timestamps, now)
-	if !success {
+	if success {
+		ipEntry.failures = nil
+	} else {
 		ipEntry.failures = append(ipEntry.failures, now)
 	}
 	rl.logger.Debugf("Rate limit: Recorded login attempt for IP=%s, success=%v, total_attempts=%d", ip, success, len(ipEntry.timestamps))
-
-	// Only record failed attempts for username rate limiting
-	if !success && username != "" {
-		userEntry := rl.getOrCreateEntry(rl.userMap, username)
-		userEntry.timestamps = append(userEntry.timestamps, now)
-	}
-
-	// A success clears the IP's failure run too, matching what has always
-	// happened for the username just below: the point of the hourly rule is to
-	// stop a guessing run, and a correct password ends one.
-	if success {
-		ipEntry.failures = nil
-	}
-
-	// If login succeeded, clear the username's failed attempts
-	if success && username != "" {
-		if userEntry, exists := rl.userMap[username]; exists {
-			userEntry.timestamps = nil
-			userEntry.lockedUntil = time.Time{}
-		}
-	}
+	rl.recordAccountResult(event, now)
 	rl.mu.Unlock()
 
-	rl.broadcast(RateLimitEvent{
-		IP:        ip,
-		Username:  username,
-		Success:   success,
-		Timestamp: now,
-	})
+	rl.broadcast(event)
+}
+
+// recordAccountResult applies the same account limits on the originating
+// node and its peers. The caller holds the lock and supplies the local time
+// of the attempt, clamped for events received from another node.
+func (rl *RateLimiter) recordAccountResult(event RateLimitEvent, at time.Time) {
+	if event.Errored {
+		return
+	}
+	if event.Username != "" {
+		rl.recordUserResult(event.Username, event.Success, at)
+	}
+	if event.SecondFactorAccount != "" {
+		rl.recordUserResult(secondFactorUser(event.SecondFactorAccount), event.Success, at)
+	}
+}
+
+func (rl *RateLimiter) recordUserResult(key string, success bool, at time.Time) {
+	if success {
+		if entry := rl.userMap[key]; entry != nil {
+			entry.timestamps = nil
+			entry.lockedUntil = time.Time{}
+		}
+		return
+	}
+	entry := rl.getOrCreateEntry(rl.userMap, key)
+	entry.timestamps = append(entry.timestamps, at)
 }
 
 // RecordLoginError records a login attempt that ended in an error rather than
@@ -477,17 +525,7 @@ func (rl *RateLimiter) HandleClusterMessage(data []byte) {
 		}
 	}
 
-	// Record or clear username attempt
-	if event.Username != "" && !event.Errored {
-		userEntry := rl.getOrCreateEntry(rl.userMap, event.Username)
-		if event.Success {
-			// If login succeeded on another node, clear failures locally too
-			userEntry.timestamps = nil
-			userEntry.lockedUntil = time.Time{}
-		} else {
-			userEntry.timestamps = append(userEntry.timestamps, ts)
-		}
-	}
+	rl.recordAccountResult(event, ts)
 }
 
 // getOrCreateEntry gets or creates an entry in the map

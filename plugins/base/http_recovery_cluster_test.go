@@ -92,6 +92,8 @@ func clusterRecoveryPair(t *testing.T) (*testServer, *testServer, *clusterRecove
 	b := newTestServerWithOptions(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) {
 		o.ClusterBroadcaster = recoveryClusterBroadcaster{}
 		o.Provider = a.server.Options.Provider
+		// The nodes of a cluster share their login_key.
+		o.LoginKey = a.server.Options.LoginKey
 	})
 	a.withWebAuthn()
 	b.withWebAuthn()

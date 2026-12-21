@@ -63,14 +63,16 @@ debug = false
 # encrypted with this key. In the same way it encrypts the separate CalDAV and
 # CardDAV passwords users save in Settings (see docs/CDAV.md): without it, a
 # user's calendar and contacts connection can only use the mail username and
-# password.
+# password. And it encrypts the secret of a user's authenticator app (see
+# docs/WEBAUTHN.md): without it, no authenticator app can be added.
 # Every node serving the same hostname must use the same login_key.
 # Generate with: python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 # login_key = "your-fernet-key-here"
 #
 # Security note: Rotating the login_key signs everyone out, every linked
-# account must then be linked again, and users must enter their separate
-# CalDAV and CardDAV passwords again. Use it to invalidate all persisted
+# account must then be linked again, users must enter their separate CalDAV
+# and CardDAV passwords again, and each authenticator app must be removed and
+# added again, after a sign-in with a security key or a recovery code. Use it to invalidate all persisted
 # credentials during security incidents or when you suspect credential
 # compromise.
 

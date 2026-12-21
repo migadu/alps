@@ -38,7 +38,7 @@ func (s *Session) ReadWebAuthn(out interface{}) error {
 }
 
 // webAuthnEnabled reports whether signing in to the account takes a second
-// factor: WebAuthn is on, with at least one credential.
+// factor: it is on, with at least one security key or an authenticator app.
 func (s *Session) webAuthnEnabled() (bool, error) {
 	var data map[string]interface{}
 	if err := s.ReadWebAuthn(&data); errors.Is(err, provider.ErrNoStoreEntry) {
@@ -48,13 +48,15 @@ func (s *Session) webAuthnEnabled() (bool, error) {
 	}
 	enabled, _ := data["enabled"].(bool)
 	credentials, _ := data["credentials"].([]interface{})
-	return enabled && len(credentials) > 0, nil
+	totp, _ := data["totp"].(map[string]interface{})
+	secret, _ := totp["secret_enc"].(string)
+	return enabled && (len(credentials) > 0 || secret != ""), nil
 }
 
 // TrustLinkedAccountsVersion is stored beside trust in linked accounts, as
 // trust_linked_accounts_version, when it is turned on. It names the rules
-// trust was turned on under: on an account with a key, by a session that gave
-// it, with the account's password.
+// trust was turned on under: on an account with a second factor, by a session
+// that gave it, with the account's password.
 //
 // Trust stored without it was turned on before those rules, when any session
 // of the account could turn it on, one that never gave the second factor
@@ -64,12 +66,13 @@ func (s *Session) webAuthnEnabled() (bool, error) {
 const TrustLinkedAccountsVersion = 1
 
 // TrustCounts reports whether trust in linked accounts, as stored in an
-// account's WebAuthn record with keys keys, lets a linked account that gave
-// its own second factor switch to the account without giving the account's.
-// It must be on, beside a key, and turned on under the rules that hold now.
-// This is the one place that decides it.
-func TrustCounts(trust bool, version, keys int) bool {
-	return trust && keys > 0 && version >= TrustLinkedAccountsVersion
+// account's WebAuthn record with factors second factors (its security keys,
+// and its authenticator app), lets a linked account that gave its own second
+// factor switch to the account without giving the account's. It must be on,
+// beside a factor, and turned on under the rules that hold now. This is the
+// one place that decides it.
+func TrustCounts(trust bool, version, factors int) bool {
+	return trust && factors > 0 && version >= TrustLinkedAccountsVersion
 }
 
 // TrustsLinkedAccounts reports whether the account lets a linked account that
@@ -80,11 +83,18 @@ func (s *Session) TrustsLinkedAccounts() (bool, error) {
 		Credentials []json.RawMessage `json:"credentials"`
 		Trust       bool              `json:"trust_linked_accounts"`
 		Version     int               `json:"trust_linked_accounts_version"`
+		TOTP        struct {
+			Secret string `json:"secret_enc"`
+		} `json:"totp"`
 	}
 	if err := s.ReadWebAuthn(&data); errors.Is(err, provider.ErrNoStoreEntry) {
 		return false, nil
 	} else if err != nil {
 		return false, err
 	}
-	return TrustCounts(data.Trust, data.Version, len(data.Credentials)), nil
+	factors := len(data.Credentials)
+	if data.TOTP.Secret != "" {
+		factors++
+	}
+	return TrustCounts(data.Trust, data.Version, factors), nil
 }

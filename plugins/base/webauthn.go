@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -34,6 +35,14 @@ type WebAuthnSettingsData struct {
 	// How many recovery codes are left to sign in with.
 	RecoveryCodesLeft      int  `json:"recoveryCodesLeft"`
 	RecoveryCodesAvailable bool `json:"recoveryCodesAvailable"`
+	// The account's authenticator app: whether it has one, since when, and
+	// whether this installation takes one at all (see totpAvailable).
+	// An app whose secret this server cannot read, after a change of
+	// login_key, is unreadable: it takes no code until it is added again.
+	TOTPEnabled    bool   `json:"totpEnabled"`
+	TOTPAddedAt    string `json:"totpAddedAt,omitempty"`
+	TOTPAvailable  bool   `json:"totpAvailable"`
+	TOTPUnreadable bool   `json:"totpUnreadable"`
 }
 
 // handleSetupPage shows the WebAuthn enrollment page
@@ -64,18 +73,26 @@ func handleSetupPage(ctx *alps.Context) error {
 		TrustLinkedAccounts:    creds.TrustLinkedAccounts,
 		RecoveryCodesLeft:      len(creds.RecoveryCodes),
 		RecoveryCodesAvailable: recoveryCodesAvailable(ctx),
+		TOTPEnabled:            creds.hasTOTP(),
+		TOTPAvailable:          totpAvailable(ctx),
+	}
+	if creds.hasTOTP() {
+		data.TOTPAddedAt = creds.TOTP.AddedAt
+		_, err := openTOTPSecret(ctx.Session, creds.TOTP.SecretEnc)
+		data.TOTPUnreadable = err != nil
 	}
 
 	return ctx.JSON(http.StatusOK, data)
 }
 
 // lacksSecondFactor reports whether this session may not change the
-// account's keys: once the account has one, only a session that has given it
-// may add or remove any. Without this, a session opened before the first key
-// was enrolled, or one that never gave it, could remove the keys or plant one
-// of its own. A first key needs no second factor, for there is none yet.
+// account's second factors, its keys and its authenticator app: once the
+// account has one, only a session that has given it may add or remove any.
+// Without this, a session opened before the first was enrolled, or one that
+// never gave it, could remove them or plant one of its own. A first factor
+// needs no second factor, for there is none yet.
 func lacksSecondFactor(ctx *alps.Context, creds *UserCredentials) bool {
-	return len(creds.Credentials) > 0 && !ctx.Session.IsAuthenticated2FA()
+	return creds.factors() > 0 && !ctx.Session.IsAuthenticated2FA()
 }
 
 // respondTwoFactorRequired refuses a change that takes the second factor, with
@@ -243,11 +260,12 @@ func handleSetupFinish(ctx *alps.Context) error {
 			credName = fmt.Sprintf("Security Key %d", len(creds.Credentials)+1)
 		}
 
-		// The first key turns the second factor on, and comes with the recovery
-		// codes that stand in for it when it is not at hand (see
-		// webauthn_recovery.go). They are in this answer alone.
+		// The first factor turns the second factor on, and comes with the
+		// recovery codes that stand in for it when it is not at hand (see
+		// webauthn_recovery.go). They are in this answer alone. A key added to
+		// an account with an authenticator app comes with none.
 		var codes []string
-		if len(creds.Credentials) == 0 && recoveryCodesAvailable(ctx) {
+		if creds.factors() == 0 && recoveryCodesAvailable(ctx) {
 			var hashes []string
 			if codes, hashes, err = newRecoveryCodes(); err != nil {
 				return err
@@ -282,11 +300,7 @@ func handleSetupFinish(ctx *alps.Context) error {
 		// before the account had one, and is asked for it before it goes on.
 		ctx.Server.Sessions.RequireSecondFactor(ctx.Session.Username())
 
-		// Update the login token so the session restoration knows 2FA is verified
-		tokenUser, tokenPass, _, isPersistent := ctx.GetLoginToken()
-		if tokenUser != "" && tokenPass != "" {
-			ctx.SetLoginToken(tokenUser, tokenPass, true, isPersistent)
-		}
+		vouchInLoginToken(ctx)
 
 		answer := map[string]interface{}{"success": true}
 		if codes != nil {
@@ -295,6 +309,25 @@ func handleSetupFinish(ctx *alps.Context) error {
 		ctx.Response.Header().Set("Content-Type", "application/json")
 		return json.NewEncoder(ctx.Response).Encode(answer)
 	})
+}
+
+// vouchInLoginToken has the browser's login token say that the second factor
+// was given, after this session enrolled one, so that a session restored from
+// the token is not asked for it again.
+//
+// Only a token that is this session's own is marked: for its account, and
+// with its password. The token is a cookie of its own beside the session's,
+// and a token for another account says nothing about that account's second
+// factor, whatever this session has just shown about its own.
+func vouchInLoginToken(ctx *alps.Context) {
+	tokenUser, tokenPass, _, persistent := ctx.GetLoginToken()
+	if tokenUser == "" || tokenPass == "" {
+		return
+	}
+	if !strings.EqualFold(tokenUser, ctx.Session.Username()) || !ctx.Session.CheckPassword(tokenPass) {
+		return
+	}
+	ctx.SetLoginToken(tokenUser, tokenPass, true, persistent)
 }
 
 // deleteCredentialRequest is the body of a security key removal.
@@ -345,7 +378,7 @@ func confirmCurrentPassword(ctx *alps.Context, password string) (bool, error) {
 // handleDeleteCredential removes one of the account's security keys. It takes
 // a session that has given the second factor, and then the account's password
 // (see confirmCurrentPassword). Removing the last one turns the second factor
-// off.
+// off, unless the account has an authenticator app.
 func handleDeleteCredential(ctx *alps.Context) error {
 	if ctx.Session == nil {
 		return alps.NewHTTPError(http.StatusUnauthorized, "not logged in")
@@ -406,12 +439,7 @@ func handleDeleteCredential(ctx *alps.Context) error {
 
 		creds.Credentials = newCreds
 
-		// If no credentials left, disable 2FA, and with it the trust that waived
-		// it for linked accounts: it must not come back with the next key.
-		if len(newCreds) == 0 {
-			creds.Enabled = false
-			creds.setTrust(false)
-		}
+		creds.noFactorLeft()
 
 		if err := saveCredentials(record.Write, creds); err != nil {
 			ctx.Server.Logger().Errorf("WebAuthn delete: failed to save credentials for user %s: %v", ctx.Session.Username(), err)
@@ -466,8 +494,23 @@ func handleVerifyBegin(ctx *alps.Context) error {
 		return alps.NewHTTPError(http.StatusServiceUnavailable, "security keys unavailable")
 	}
 
-	if !creds.Enabled || len(creds.Credentials) == 0 {
+	if !creds.Enabled || creds.factors() == 0 {
 		return alps.NewHTTPError(http.StatusBadRequest, "2FA not enabled")
+	}
+
+	// What stands in for a key, or beside one. An account with an
+	// authenticator app and no key is answered with these alone, and so is
+	// one whose keys cannot be asked for on this site while its app can.
+	others := verifyOptions{
+		RecoveryCodesAvailable: recoveryCodesAvailable(ctx, session),
+		TOTPAvailable:          creds.hasTOTP() && totpAvailable(ctx, session),
+	}
+	if others.TOTPAvailable {
+		_, err := openTOTPSecret(session, creds.TOTP.SecretEnc)
+		others.TOTPAvailable = err == nil
+	}
+	if len(creds.Credentials) == 0 {
+		return ctx.JSON(http.StatusOK, others)
 	}
 
 	user := &webauthnUser{
@@ -477,6 +520,9 @@ func handleVerifyBegin(ctx *alps.Context) error {
 
 	rpID, origin, err := ctx.WebAuthnParty()
 	if err != nil {
+		if others.TOTPAvailable {
+			return ctx.JSON(http.StatusOK, others)
+		}
 		return err
 	}
 	options, webauthnSession, err := ctx.Server.WebAuthn.BeginLogin(user,
@@ -501,8 +547,15 @@ func handleVerifyBegin(ctx *alps.Context) error {
 	ctx.Response.Header().Set("Content-Type", "application/json")
 	return json.NewEncoder(ctx.Response).Encode(struct {
 		*protocol.CredentialAssertion
-		RecoveryCodesAvailable bool `json:"recoveryCodesAvailable"`
-	}{options, recoveryCodesAvailable(ctx, session)})
+		verifyOptions
+	}{options, others})
+}
+
+// verifyOptions is what the answer that begins the second factor says beside
+// the key's challenge: what else the sign-in can be answered with.
+type verifyOptions struct {
+	RecoveryCodesAvailable bool `json:"recoveryCodesAvailable"`
+	TOTPAvailable          bool `json:"totpAvailable"`
 }
 
 // keptSignedInData is the session data that holds, while a sign-in or an
@@ -576,8 +629,8 @@ func handleVerifyFinish(ctx *alps.Context) error {
 }
 
 // completeSecondFactor lets in a sign-in, or an account switch, that waited
-// for the second factor and has now given it, with the key or a recovery
-// code: the session is marked as having given it and issued to the browser,
+// for the second factor and has now given it, with the key, an authenticator
+// app's code or a recovery code: the session is marked as having given it and issued to the browser,
 // and the pending one's cookie and data are cleared. The answer gains success
 // and the username; logged is added to the sign-in's log line.
 func completeSecondFactor(ctx *alps.Context, session *alps.Session, answer map[string]interface{}, logged ...any) error {
@@ -706,8 +759,8 @@ type trustRequest struct {
 //
 // Trust lets a linked account that gave its own second factor switch to this
 // one without giving this one's, so turning it on is as strong a change as
-// removing a key, and asks as much: the account must have a key, the session
-// must have given it, and the account's password must be given again (see
+// removing a key, and asks as much: the account must have a second factor,
+// the session must have given it, and the account's password must be given again (see
 // confirmCurrentPassword). Any session of the account could turn it on before,
 // with no key and no password. Turning it off waives nothing, so the session
 // is enough.
@@ -732,7 +785,7 @@ func handleLinkedAccountsTrust(ctx *alps.Context) error {
 		}
 
 		if req.Trust {
-			if len(creds.Credentials) == 0 {
+			if creds.factors() == 0 {
 				return ctx.JSON(http.StatusConflict, map[string]string{"error": "no_security_key"})
 			}
 			// Checked before the password, so that a session without the second

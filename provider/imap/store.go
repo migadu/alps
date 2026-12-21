@@ -39,6 +39,10 @@ func newMemoryStore() *memoryStore {
 	return &memoryStore{entries: make(map[string]interface{})}
 }
 
+// Ephemeral marks the store as one that keeps nothing past its connection
+// (see provider.EphemeralStore).
+func (s *memoryStore) Ephemeral() {}
+
 func (s *memoryStore) Get(key string, out interface{}) error {
 	s.locker.RLock()
 	defer s.locker.RUnlock()

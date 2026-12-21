@@ -153,7 +153,7 @@ When the user's maildir does not exist yet, the first write of the file creates 
 
 Each change rewrites the whole `alps_store.json` through `alps_store.json.tmp` (mode `0600`) and a rename, so a reader never sees a half-written file. Changes are serialised only within one ALPS process, so serve each maildir from a single ALPS instance.
 
-With clustering enabled (`[cluster] enabled = true`, see [CLUSTER.md](CLUSTER.md)), recovery codes for security keys are not available to maildir accounts: `GET /settings/2fa` reports `recoveryCodesAvailable` false, a first key comes without codes, and the recovery endpoints answer `503 recovery_unavailable` (see [WEBAUTHN.md](WEBAUTHN.md)).
+With clustering enabled (`[cluster] enabled = true`, see [CLUSTER.md](CLUSTER.md)), recovery codes and the authenticator app are not available to maildir accounts: `GET /settings/2fa` reports `recoveryCodesAvailable` and `totpAvailable` false, a first key comes without codes, the recovery endpoints answer `503 recovery_unavailable` and the authenticator app's `503 totp_unavailable` (see [WEBAUTHN.md](WEBAUTHN.md)).
 
 ## Search
 

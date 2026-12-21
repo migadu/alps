@@ -1,6 +1,6 @@
 # ALPS Rate Limiting
 
-ALPS includes a multi-tier rate limiter that limits how often passwords and recovery codes can be tried. It slows down and then stops repeated password guesses, against one account or from one address, and keeps a flood of sign-in attempts from reaching the mail server. It guards the sign-in form and the other requests that check a password or a recovery code, listed under [Protected Endpoints](#protected-endpoints).
+ALPS includes a multi-tier rate limiter that limits how often passwords, authenticator codes and recovery codes can be tried. It slows down and then stops repeated password guesses, against one account or from one address, and keeps a flood of sign-in attempts from reaching the mail server. It guards the sign-in form and the other requests that check a password, an authenticator app's code or a recovery code, listed under [Protected Endpoints](#protected-endpoints).
 
 ## Tiers of Protection
 
@@ -27,7 +27,9 @@ Tracks *failed* attempts for each user account, to limit repeated guesses at one
 - **Per-15-Minutes Limit**: `username_fails_per_quarter` (Default: 5). Once an account has that many refused attempts in the last 15 minutes, further attempts for the account are refused with HTTP 429 and a fixed wait of 15 minutes (`Retry-After: 900`), whatever the age of those failures. This refusal arms no lockout and clears no count.
 - **Per-Hour Limit**: `username_fails_per_hour` (Default: 10). Once an account has that many refused attempts in the last hour, the next attempt for it is refused and locks the account out for `lockout_minutes`. Only this limit locks an account.
 
-*Note: A successful attempt for an account clears the account's recorded failures and any lockout of the account. That covers a sign-in, a correct current-password confirmation, an accepted recovery code, and a successful link of that account. It happens on the node that records the success and on every node that receives its cluster event. The success also clears the hourly failure count of the address it came from. It leaves the address's per-minute count and any lockout of the address unchanged. While an account is locked, its own attempts are refused before the password is checked, so the user has to wait for the lockout to end.*
+**Authenticator and recovery codes share a mailbox limit.** A refused code counts against the usual login limits and a separate count of refused codes, with the same 15-minute and hourly thresholds. ALPS uses the mailbox address in lower case for this separate count. A bare login completed with `default_domain` shares it with the full address. Only an accepted code clears this count. While the separate limit applies, the code endpoints return HTTP 429 (`rate_limited`). A security key remains available. The usual login limits still apply to the password.
+
+*Note: A successful attempt for an account clears the account's recorded failures and any lockout of the account. That covers a sign-in, a correct current-password confirmation, an accepted authenticator or recovery code, and a successful link of that account. The account's refused second-factor codes, described above, are the exception: only an accepted code clears them. It happens on the node that records the success and on every node that receives its cluster event. The success also clears the hourly failure count of the address it came from. It leaves the address's per-minute count and any lockout of the address unchanged. While an account is locked, its own attempts are refused before the password is checked, so the user has to wait for the lockout to end.*
 
 ---
 
@@ -84,7 +86,8 @@ The same limiter, counts and lockouts guard these requests as well as the sign-i
 | `POST /session`, including a request without credentials that signs in from the `alps_login_token` cookie (see [SESSIONS.md](SESSIONS.md)) | the account signing in, or the account in the token | `{"error": <reason>, "retry_after": n}`, plus `"code": "server_busy"` for the global limit |
 | `POST /accounts`: linking another account | the account being linked, from the requesting address | `{"error": <reason>, "retry_after": n}` |
 | `POST /webauthn/verify/recovery`: an accepted recovery code is a success, a refused one a failure (see [WEBAUTHN.md](WEBAUTHN.md)) | the account signing in | `{"error": "rate_limited", "retry_after": n}` |
-| The current-password confirmation asked when removing a security key (`POST /settings/2fa/credential/{id}/delete`), when turning on trust for linked accounts (`POST /settings/2fa/trust-linked-accounts`) and when generating recovery codes (`POST /settings/2fa/recovery-codes`) | the session's account | `{"error": "rate_limited", "retry_after": n}` |
+| `POST /webauthn/verify/totp`: an accepted authenticator code is a success, a refused one a failure, a code already used included (see [WEBAUTHN.md](WEBAUTHN.md#authenticator-app-totp)) | the account signing in | `{"error": "rate_limited", "retry_after": n}` |
+| The current-password confirmation asked when removing a security key (`POST /settings/2fa/credential/{id}/delete`) or the authenticator app (`POST /settings/2fa/totp/delete`), when turning on trust for linked accounts (`POST /settings/2fa/trust-linked-accounts`) and when generating recovery codes (`POST /settings/2fa/recovery-codes`) | the session's account | `{"error": "rate_limited", "retry_after": n}` |
 | The password plugin's current-password check (`POST /password/change`, see [PASSWORD_CHANGE.md](PASSWORD_CHANGE.md)) | the session's account | `{"error": <reason>, "code": "rate_limited", "retry_after": n}` |
 | The mail-password confirmation asked before a CalDAV or CardDAV connection sends the mail password to a server the user entered (`PUT /settings/dav/caldav` or `/settings/dav/carddav` with `mail_password`, see [CDAV.md](CDAV.md#connections-in-settings)) | the session's account | `{"error": "rate_limited", "reason": <reason>, "retry_after": n}` |
 
@@ -106,7 +109,7 @@ Two refusals look similar but do not come from `[server.rate_limit]` (see [MAIL_
 With `[cluster] enabled = true` (see [CLUSTER.md](CLUSTER.md), and the `[cluster]` section of [CONFIGURATION.md](CONFIGURATION.md)), rate limit events are shared with every node of the cluster.
 
 1. When a node records an attempt (a success, refused credentials or an error), it sends it to the other nodes as a JSON `RateLimitEvent` with a unique ID. Each event goes directly to every member and is also gossiped, so a node can receive it more than once; the node applies each event once, by its ID.
-2. The receiving node counts the event in its global and per-address windows. A failure is also added to the address's hourly count and the account's failure counts. An error counts as an attempt only.
+2. The receiving node counts the attempt once globally and once for its IP. For a code attempt, the same event carries the mailbox address in `second_factor_account`. A failure also counts toward the IP's hourly limit and the applicable account limits. An error counts as an attempt only.
 3. If a user signs in successfully on Node A, Node A sends the success event. Node B clears the address's hourly failure count and the account's failures, and lifts any lockout of the account on Node B. A lockout of the address is left as it is.
 4. Events older than 2 hours are ignored, and timestamps ahead of the receiver's clock are taken as now.
 
@@ -185,6 +188,7 @@ Each sign-in the limiter refuses is logged at warn level as `sign-in failed` wit
 - `Linked accounts: linking <user> rate limited`
 - `WebAuthn: password confirmation rate limited for <user>`
 - `WebAuthn: recovery code rate limited for <user>`
+- `Authenticator app: code rate limited for <user>`
 - `Password change: current password check rate limited for <user>`
 
 The mail-password confirmation of a CalDAV or CardDAV connection logs no refusal of its own.

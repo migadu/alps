@@ -267,3 +267,20 @@ func TestStoreRemembersThatAnEntryIsNotThere(t *testing.T) {
 		t.Errorf("read fresh, the entry another client wrote is %+v, %v", got, err)
 	}
 }
+
+// The store that stands in for METADATA on a server without it says that it
+// keeps nothing past its connection. The METADATA store does not.
+func TestOnlyTheStandInStoreIsEphemeral(t *testing.T) {
+	var standIn provider.Store = newMemoryStore()
+	if _, ok := standIn.(provider.EphemeralStore); !ok {
+		t.Error("the store used without METADATA is not marked as ephemeral")
+	}
+	p := memIMAP(t, &memServer{caps: imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMetadata: {}}})
+	if _, ok := p.store.(provider.EphemeralStore); ok {
+		t.Error("the METADATA store is marked as ephemeral")
+	}
+	without := memIMAP(t, &memServer{caps: imap.CapSet{imap.CapIMAP4rev1: {}}})
+	if _, ok := without.store.(provider.EphemeralStore); !ok {
+		t.Errorf("a server without METADATA has a %T, not marked as ephemeral", without.store)
+	}
+}
