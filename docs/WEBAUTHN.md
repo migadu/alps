@@ -129,6 +129,16 @@ The app added and removed are logged at info level as `authenticator app added` 
 
 **Upgrading.** An ALPS binary from before the authenticator app reads an account that has only an app as having no second factor, and signs it in with the password alone. Every ALPS instance must be upgraded together before serving traffic, as for recovery codes.
 
+### When Codes Are Refused
+
+Whoever reaches the second step has given the account's password. When the codes entered there are then refused, ALPS tells the account's owner: it places a message in the account's INBOX, unread, with the time, the IP address and the browser of the attempt. The message says there is nothing to do if it was the owner, and to change the password if it was not. The second factor protects the webmail only, so a password someone else knows still opens the mail over IMAP.
+
+- The message is written after 3 refused codes for the mailbox within an hour, authenticator codes and recovery codes alike, whether they came in one sign-in or in several. A code that is accepted starts the count over. It is also written when a code is turned away (`429 rate_limited`) because the mailbox's refused codes reached their limit. A code turned away by a limit that other sign-ins reached (those from the same address, refused passwords, or the whole server's) is not read and does not count. A security key that fails to verify does not count: its answer cannot be guessed.
+- An account gets at most one such message in 24 hours. The time of the last one is kept in the account's store (`/private/vendor/alps/second_factor_notice`), so the nodes of a cluster share it. The count of refused codes is each node's own.
+- The message is stored over the IMAP connection the pending sign-in holds, not sent: it needs no SMTP server, and every mail program the account is read with shows it. It is from the account's own address under `[webauthn] display_name`, and carries `Auto-Submitted: auto-generated`.
+- It is written in the language the account chose in settings, and in English for an account that chose none. The texts are in `plugins/base/mailtext.go`.
+- The answer to the code does not depend on it. A message that cannot be stored is logged as an error and tried again at the next refused code. One stored is logged at info level as `refused codes notice stored`, with `user`, `ip` and `session`.
+
 ### When the Key Is Lost and the Codes Are Gone
 
 An account whose keys and authenticator app are not at hand and whose codes are used up or lost cannot pass the second factor. IMAP and SMTP clients are not affected: this second factor protects the webmail.
@@ -191,6 +201,8 @@ The other 2FA lines are in the log table of [CONFIGURATION.md](CONFIGURATION.md#
 - `sign-in` after the key, with `2fa: true`, `remember` and `factor: "security key"`, after an authenticator app's code with `factor: "authenticator app"`, or after a recovery code with `factor: "recovery code"` and `recovery_codes_left`.
 - `sign-in failed` with `reason: "second factor refused"`, `session` and `error`, or with `reason: "authenticator code refused"` or `reason: "recovery code refused"` and `session`.
 - `account switch awaits second factor`, and `account switch` with `2fa_trusted`.
+
+The message that tells an owner of refused codes is logged as `refused codes notice stored` (see [When Codes Are Refused](#when-codes-are-refused)).
 
 Key changes and new recovery codes are logged as `security key added`, `security key removed` and `recovery codes created` (see [Changing the Keys](#changing-the-keys) and [Recovery Codes](#recovery-codes)), and the authenticator app as `authenticator app added` and `authenticator app removed` (see [Authenticator App (TOTP)](#authenticator-app-totp)).
 

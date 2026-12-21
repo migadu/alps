@@ -352,6 +352,30 @@ func (rl *RateLimiter) CheckSecondFactorAllowed(r *http.Request, session *Sessio
 	return rl.checkUserAllowed(secondFactorUser(session.Address()), session.Username(), time.Now())
 }
 
+// SecondFactorCodesLimited tells whether the mailbox's own refused codes have
+// reached their limit, on this node or a peer. CheckSecondFactorAllowed also
+// refuses a code for what other sign-ins did: from the same address, with
+// passwords refused for the same login, or to the whole server. It only
+// looks: no lockout begins here.
+func (rl *RateLimiter) SecondFactorCodesLimited(session *Session) bool {
+	if rl == nil {
+		return false
+	}
+	now := time.Now()
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	entry := rl.userMap[secondFactorUser(session.Address())]
+	if entry == nil {
+		return false
+	}
+	reached := func(limit int, window time.Duration) bool {
+		return limit > 0 && len(filterTimestamps(entry.timestamps, now.Add(-window))) >= limit
+	}
+	return now.Before(entry.lockedUntil) ||
+		reached(rl.config.UsernameFailsPerQuarter, 15*time.Minute) ||
+		reached(rl.config.UsernameFailsPerHour, time.Hour)
+}
+
 // RecordSecondFactorAttempt records one attempt against both sets of limits.
 func (rl *RateLimiter) RecordSecondFactorAttempt(r *http.Request, session *Session, success bool) {
 	rl.recordLoginAttempt(r, session.Username(), session.Address(), success)

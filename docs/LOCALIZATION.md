@@ -138,6 +138,7 @@ Settings > Localization has three more settings beside Language:
 - There is no configuration key for the language and no server-side default. The server does not read `Accept-Language`. What a user sees changes only through Settings > Localization or, while the setting is on Auto, through the browser's language order.
 - The first day of the week for users who have not chosen one is Monday. `options = { week_start = 0 }` in the `[plugin.caldav]` section makes it Sunday (see [CDAV.md](CDAV.md#options)). A user who chooses one in Settings keeps their own.
 - Calendar scheduling emails (invitations, replies and cancellations) are written by the server. The browser sends the user's resolved language with the request (`lang`), and the readable text of the email comes from a table in `plugins/caldav/mailtext.go`. A code missing from that table falls back to its primary subtag, then to English. The calendar data in the email is the same in every language. See [CDAV.md](CDAV.md#5-scheduling-invitations-and-tasks).
+- The message that tells an account's owner of codes refused at the second step of a sign-in is written by the server too, in the language saved in the account's settings (English when none is saved). Its text comes from `noticeDictionaries` in `plugins/base/mailtext.go`, which has an entry for every language the interface ships; a test fails when one is missing. See [WEBAUTHN.md](WEBAUTHN.md#when-codes-are-refused).
 
 ---
 
@@ -151,6 +152,7 @@ A new file in `frontend/src/i18n/` is a language `auto` can choose as soon as it
 4. **Its name in its own words**, as `settings.localization.<name>`, in every core dictionary. The name is the same in all of them, written in the new language's own script, such as "Deutsch" or "Српски (ћирилица)".
 5. **The tests.** `frontend/test/i18n-dictionaries.test.ts` finds the core dictionaries by their files, and checks each plugin against `SUPPORTED_LANGUAGES`, so the new language is checked as soon as its files exist. Add its name to `ENDONYMS` there. In `frontend/test/settings-language-picker.test.ts`, add the option to the expected picker list.
 6. **Optionally, calendar email text**: an entry in `mailDictionaries` in `plugins/caldav/mailtext.go`, keyed by the code in lower case. Without one, scheduling emails are written in English, or in the dictionary of the code's primary subtag where one exists.
+7. **The text of the refused-codes message**: an entry in `noticeDictionaries` in `plugins/base/mailtext.go`, keyed by the dictionary's code. `TestTheNoticeOfRefusedCodesHasEveryLanguage` fails without one.
 
 Right-to-left layout needs no extra step when the language's script is one of those listed under [Right-to-Left Layout](#right-to-left-layout).
 
