@@ -143,12 +143,24 @@ describe('adding the authenticator app', () => {
     const qr = setup.querySelector('.qr')!;
     expect(qr.getAttribute('role')).toBe('img');
     expect(qr.getAttribute('aria-label')).toBe('webauthn.totp.qr_label');
-    const size = Number(qr.querySelector('svg')!.getAttribute('viewBox')!.split(' ')[2]);
-    expect(size).toBeGreaterThanOrEqual(21);
-    const drawn = qr.querySelector('path')!.getAttribute('d')!;
-    // The three finder squares in the corners begin a QR code's first row.
-    expect(drawn.startsWith('M0 0h1v1h-1zM1 0h1v1h-1z')).toBe(true);
+    const svgEl = qr.querySelector('svg')!;
+    expect(svgEl.getAttribute('aria-hidden')).toBe('true');
+    const size = Number(svgEl.getAttribute('viewBox')!.split(' ')[2]);
+    expect(size).toBeGreaterThanOrEqual(29);
+    const drawn = svgEl.querySelector('path')!.getAttribute('d')!;
+    // The three finder squares begin inside the 4-module quiet zone.
+    expect(drawn.startsWith('M4 4h1v1h-1zM5 4h1v1h-1z')).toBe(true);
     expect(drawn.split('M').length).toBeGreaterThan(100);
+
+    expect((setup as any).bodyDescribes).toBe(false);
+    const input = shadow<HTMLInputElement>(codeField(el), 'input');
+    expect(input.getAttribute('autocorrect')).toBe('off');
+    expect(input.getAttribute('autocapitalize')).toBe('none');
+    expect(input.getAttribute('spellcheck')).toBe('false');
+    expect(input.getAttribute('enterkeyhint')).toBe('done');
+    const label = setup.querySelector<HTMLLabelElement>('label[for="totp-code"]')!;
+    label.click();
+    expect(codeField(el).shadowRoot!.activeElement).toBe(input);
 
     expect(setup.querySelector('code')!.textContent).toBe('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP');
     expect(setup.querySelector('code')!.getAttribute('dir')).toBe('ltr');
@@ -158,11 +170,21 @@ describe('adding the authenticator app', () => {
   it('copies the key as the app takes it, without the spaces', async () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    const el = await pane();
-    await beginApp(el);
-    (setupDialog(el)!.querySelector('alps-icon-btn[icon="copy"]') as HTMLElement).click();
-    await waitFor(() => writeText.mock.calls.length === 1, 'the copy');
-    expect(writeText).toHaveBeenCalledWith(SECRET);
+    const toasts: CustomEvent[] = [];
+    const onToast = (e: Event) => toasts.push(e as CustomEvent);
+    window.addEventListener('show-toast', onToast);
+    try {
+      const el = await pane();
+      await beginApp(el);
+      (setupDialog(el)!.querySelector('alps-icon-btn[icon="copy"]') as HTMLElement).click();
+      await waitFor(() => writeText.mock.calls.length === 1, 'the copy');
+      expect(writeText).toHaveBeenCalledWith(SECRET);
+      expect(toasts).toHaveLength(1);
+      expect(toasts[0].detail.duration).toBe(3000);
+      expect(toasts[0].detail.timeout).toBeUndefined();
+    } finally {
+      window.removeEventListener('show-toast', onToast);
+    }
   });
 
   it('saves the app once its code is given, and shows the recovery codes that come with it', async () => {
@@ -230,7 +252,7 @@ describe('adding the authenticator app', () => {
     expect(dialog(el, 'webauthn.recovery.codes_title')).toBeUndefined();
   });
 
-  it('keeps the dialog open on a wrong code, and says so under the field', async () => {
+  it('keeps the dialog open on a wrong code, clears it, and says so under the field', async () => {
     answers['/settings/2fa/totp/finish'] = () => json(400, { error: 'wrong_code' });
     const el = await pane();
     await beginApp(el);
@@ -238,6 +260,7 @@ describe('adding the authenticator app', () => {
     await save(el);
     expect(setupDialog(el)).toBeDefined();
     expect(codeField(el).errorMessage).toBe('webauthn.totp.wrong_code');
+    expect(codeField(el).value).toBe('');
     expect(errorDialog(el)).toBeUndefined();
 
     // Typing again clears what was said.
@@ -245,12 +268,17 @@ describe('adding the authenticator app', () => {
     expect(codeField(el).errorMessage).toBeUndefined();
   });
 
-  it('asks for a code before sending one', async () => {
+  it('checks for all six digits before sending a code', async () => {
     const el = await pane();
     await beginApp(el);
     await save(el);
     expect(calls('/settings/2fa/totp/finish')).toHaveLength(0);
     expect(codeField(el).errorMessage).toBe('webauthn.totp.code_required');
+
+    await typeCode(el, '123');
+    await save(el);
+    expect(calls('/settings/2fa/totp/finish')).toHaveLength(0);
+    expect(codeField(el).errorMessage).toBe('webauthn.totp.instruction');
   });
 
   it('saves nothing on Cancel', async () => {

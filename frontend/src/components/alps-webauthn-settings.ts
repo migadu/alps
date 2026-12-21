@@ -159,11 +159,12 @@ export class AlpsWebauthnSettings extends LitElement {
         .qr svg {
             width: 184px;
             height: 184px;
-            padding: 12px;
+            padding: 0;
             box-sizing: border-box;
             border-radius: var(--radius-lg, 8px);
             background: var(--qr-light, #fff);
             fill: var(--qr-dark, #000);
+            forced-color-adjust: none;
         }
         .setup-key {
             display: flex;
@@ -468,8 +469,9 @@ export class AlpsWebauthnSettings extends LitElement {
         this.error = '';
         try {
             const res = await fetchWithTimeout('/settings/2fa/totp/begin', { method: 'POST' });
-            if (res.status === 401) return;
+            if (!this.isConnected || res.status === 401) return;
             const body = await res.json().catch(() => null);
+            if (!this.isConnected) return;
             if (!res.ok || typeof body?.secret !== 'string' || typeof body?.uri !== 'string') {
                 this.error = this.totpRefusal(res.status, body?.error, 'webauthn.totp.add_failed');
                 if (body?.error === 'totp_exists') this.fetchData();
@@ -478,7 +480,7 @@ export class AlpsWebauthnSettings extends LitElement {
             let qr: TotpSetup['qr'] = null;
             try {
                 const { encode } = await import('uqr');
-                const { size, data } = encode(body.uri, { ecc: 'M', border: 0 });
+                const { size, data } = encode(body.uri, { ecc: 'M', border: 4 });
                 let path = '';
                 data.forEach((row, y) => row.forEach((dark, x) => {
                     if (dark) path += `M${x} ${y}h1v1h-1z`;
@@ -487,6 +489,7 @@ export class AlpsWebauthnSettings extends LitElement {
             } catch (e) {
                 console.error('The QR code could not be drawn', e);
             }
+            if (!this.isConnected) return;
             this.totpCode = '';
             this.totpCodeError = '';
             this.totpSetup = { secret: body.secret, uri: body.uri, qr };
@@ -515,6 +518,12 @@ export class AlpsWebauthnSettings extends LitElement {
         const code = this.totpCode.trim();
         if (!code) {
             this.totpCodeError = this.t('webauthn.totp.code_required');
+            this.renderRoot.querySelector<HTMLElement>('.totp-code')?.focus();
+            return;
+        }
+        if (!/^\d{6}$/.test(code.replace(/\s/g, ''))) {
+            this.totpCodeError = this.t('webauthn.totp.instruction');
+            this.renderRoot.querySelector<HTMLElement>('.totp-code')?.focus();
             return;
         }
         this.totpBusy = true;
@@ -525,11 +534,13 @@ export class AlpsWebauthnSettings extends LitElement {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ code }),
             });
+            if (!this.isConnected) return;
             if (res.status === 401) {
                 this.totpSetup = null;
                 return;
             }
             const body = await res.json().catch(() => null);
+            if (!this.isConnected) return;
             if (res.ok && body?.success) {
                 this.totpSetup = null;
                 this.totpCode = '';
@@ -540,6 +551,8 @@ export class AlpsWebauthnSettings extends LitElement {
             const refusal = this.totpRefusal(res.status, body?.error, 'webauthn.totp.add_failed');
             if (body?.error === 'wrong_code' || body?.error === 'code_required') {
                 this.totpCodeError = refusal;
+                if (body?.error === 'wrong_code') this.totpCode = '';
+                this.renderRoot.querySelector<HTMLElement>('.totp-code')?.focus();
                 return;
             }
             // Nothing a new code would mend: the dialog closes on what is said.
@@ -547,6 +560,7 @@ export class AlpsWebauthnSettings extends LitElement {
             this.error = refusal;
             if (body?.error === 'totp_exists') this.fetchData();
         } catch {
+            if (!this.isConnected) return;
             this.totpCodeError = this.t('webauthn.totp.add_failed');
         } finally {
             this.totpBusy = false;
@@ -556,9 +570,9 @@ export class AlpsWebauthnSettings extends LitElement {
     private async copyTotpKey() {
         try {
             await navigator.clipboard.writeText(this.totpSetup?.secret ?? '');
-            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.t('originalMessage.copied'), timeout: 3000 } }));
+            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.t('originalMessage.copied'), duration: 3000 } }));
         } catch {
-            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.t('originalMessage.copyFailed'), type: 'error', timeout: 3000 } }));
+            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.t('originalMessage.copyFailed'), type: 'error', duration: 3000 } }));
         }
     }
 
@@ -615,12 +629,11 @@ export class AlpsWebauthnSettings extends LitElement {
             <ui-modal
                 heading=${this.t('webauthn.totp.add')}
                 .dismissible=${!this.totpBusy}
-                .bodyDescribes=${true}
                 @cancel=${this.cancelTotp}>
                 <p class="setup-intro">${this.t('webauthn.totp.setup_intro')}</p>
                 ${setup.qr ? html`
                     <div class="qr" role="img" aria-label=${this.t('webauthn.totp.qr_label')}>
-                        <svg viewBox="0 0 ${setup.qr.size} ${setup.qr.size}" shape-rendering="crispEdges">
+                        <svg viewBox="0 0 ${setup.qr.size} ${setup.qr.size}" shape-rendering="crispEdges" aria-hidden="true">
                             ${svg`<path d=${setup.qr.path}></path>`}
                         </svg>
                     </div>
@@ -634,16 +647,19 @@ export class AlpsWebauthnSettings extends LitElement {
                 </div>
                 <!-- A form, so that Enter in the field saves: alps-input submits
                      the form it is in, and leaves an input method its own Enter. -->
-                <form @submit=${(e: Event) => { e.preventDefault(); this.saveTotp(); }}>
-                    <label class="field-label" @click=${() => this.renderRoot.querySelector<HTMLElement>('.totp-code')?.focus()}>${this.t('webauthn.totp.code_label')}</label>
+                <form id="totp-setup-form" @submit=${(e: Event) => { e.preventDefault(); this.saveTotp(); }}>
+                    <label class="field-label" for="totp-code">${this.t('webauthn.totp.code_label')}</label>
                     <alps-input
+                        id="totp-code"
                         class="totp-code"
                         inputId="totp-code"
                         label=${this.t('webauthn.totp.code_label')}
                         input-dir="ltr"
                         input-mode="numeric"
+                        enterkeyhint="done"
                         autocomplete="one-time-code"
                         autofocus
+                        ?disabled=${this.totpBusy}
                         .value=${this.totpCode}
                         .errorMessage=${this.totpCodeError || undefined}
                         @input=${(e: Event) => { this.totpCode = (e.target as HTMLInputElement).value; this.totpCodeError = ''; }}
@@ -651,7 +667,7 @@ export class AlpsWebauthnSettings extends LitElement {
                 </form>
                 <div slot="actions">
                     <alps-button variant="text" ?disabled=${this.totpBusy} @click=${this.cancelTotp}>${this.t('general.cancel')}</alps-button>
-                    <alps-button variant="normal" ?disabled=${this.totpBusy} ?spinning=${this.totpBusy} @click=${this.saveTotp}>${this.t('general.save')}</alps-button>
+                    <alps-button variant="normal" type="submit" form="totp-setup-form" ?disabled=${this.totpBusy} ?spinning=${this.totpBusy}>${this.t('general.save')}</alps-button>
                 </div>
             </ui-modal>
         `;
@@ -750,9 +766,9 @@ export class AlpsWebauthnSettings extends LitElement {
     private async copyCodes() {
         try {
             await navigator.clipboard.writeText((this.shownCodes ?? []).join('\n'));
-            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.t('originalMessage.copied'), timeout: 3000 } }));
+            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.t('originalMessage.copied'), duration: 3000 } }));
         } catch {
-            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.t('originalMessage.copyFailed'), type: 'error', timeout: 3000 } }));
+            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.t('originalMessage.copyFailed'), type: 'error', duration: 3000 } }));
         }
     }
 

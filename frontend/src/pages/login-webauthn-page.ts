@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { authenticateCredential, InvalidOptionsError, isWebAuthnSupported } from '../utils/webauthn-utils';
 import { consume } from '@lit/context';
@@ -10,6 +10,7 @@ import { fieldStyles } from '../utils/field-styles';
 
 import '../components/alps-auth-card';
 import '../components/alps-banner';
+import '../components/alps-button';
 
 @customElement('login-webauthn-page')
 export class LoginWebAuthnPage extends LitElement {
@@ -354,6 +355,7 @@ export class LoginWebAuthnPage extends LitElement {
   }
 
   private _renderCode() {
+    const hasError = this.statusType === 'error' && !!this.statusMessage;
     return html`
       <!-- A native input, as the sign-in page's are: the browser offers a
            code it has received to a field of a form, and the input inside an
@@ -362,28 +364,33 @@ export class LoginWebAuthnPage extends LitElement {
         <label class="code-label" for="recovery-code">${this.i18nStore?.t('webauthn.recovery.code_label')}</label>
         <input
           id="recovery-code"
+          name="code"
           class="code-input field"
           type="text"
           dir="ltr"
-          autocomplete="one-time-code"
+          autocomplete="off"
+          autocorrect="off"
           autocapitalize="none"
           spellcheck="false"
+          enterkeyhint="done"
+          aria-invalid=${hasError ? 'true' : nothing}
+          aria-describedby=${hasError ? 'webauthn-status' : nothing}
           .value=${this.code}
+          ?readonly=${this.codeBusy}
           ?disabled=${this.isSuccess}
           @input=${(e: Event) => this.code = (e.target as HTMLInputElement).value}
         />
+        <alps-button
+          type="submit"
+          variant="primary"
+          full-width
+          class="code-submit"
+          ?disabled=${this.codeBusy || this.isSuccess}
+          ?spinning=${this.codeBusy}
+        >
+          ${this.i18nStore?.t('login.signIn')}
+        </alps-button>
       </form>
-
-      <alps-button
-        variant="primary"
-        full-width
-        class="code-submit"
-        @click=${() => this._submitCode()}
-        ?disabled=${this.codeBusy || this.isSuccess}
-        ?spinning=${this.codeBusy}
-      >
-        ${this.i18nStore?.t('login.signIn')}
-      </alps-button>
 
       ${isWebAuthnSupported() ? html`
         <alps-button variant="text" full-width @click=${this._useKey} ?disabled=${this.codeBusy || this.isSuccess}>
@@ -394,6 +401,7 @@ export class LoginWebAuthnPage extends LitElement {
   }
 
   render() {
+    const statusRole = this.statusType === 'error' ? 'alert' : this.statusType === 'success' ? 'status' : nothing;
     return html`
       <alps-auth-card
         icon="fingerprint"
@@ -401,7 +409,7 @@ export class LoginWebAuthnPage extends LitElement {
         subtitle="${this.i18nStore?.t(this.usingCode ? 'webauthn.recovery.instruction' : 'webauthn.instruction')}"
       >
         ${this.statusMessage ? html`
-          <alps-banner boxed class="status" variant=${this.statusType}>
+          <alps-banner id="webauthn-status" boxed class="status" variant=${this.statusType} role=${statusRole}>
             <span>${this.statusMessage}</span>
           </alps-banner>
         ` : ''}

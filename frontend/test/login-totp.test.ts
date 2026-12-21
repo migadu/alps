@@ -102,9 +102,41 @@ describe('the page that asks for the authenticator app\'s code', () => {
     const el = await codePage();
     expect(card(el).title).toBe('webauthn.totp.title');
     expect(card(el).subtitle).toBe('webauthn.totp.instruction');
-    expect(field(el).getAttribute('autocomplete')).toBe('one-time-code');
-    expect(field(el).getAttribute('inputmode')).toBe('numeric');
+    const input = field(el);
+    expect(input.getAttribute('name')).toBe('code');
+    expect(input.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(input.getAttribute('autocorrect')).toBe('off');
+    expect(input.getAttribute('enterkeyhint')).toBe('done');
+    expect(input.getAttribute('inputmode')).toBe('numeric');
     expect(el.shadowRoot!.querySelector('label[for="second-factor-code"]')!.textContent).toBe('webauthn.totp.code_label');
+    const submitBtn = el.shadowRoot!.querySelector('form alps-button.code-submit');
+    expect(submitBtn).not.toBeNull();
+    expect(submitBtn!.getAttribute('type')).toBe('submit');
+  });
+
+  it('marks the field readOnly while a code is in flight and announces live status changes', async () => {
+    let release!: (res: any) => void;
+    verdicts['/webauthn/verify/totp'] = () => new Promise((resolve) => { release = resolve; });
+    const el = await codePage();
+
+    await type(el, '123456');
+    expect(field(el).readOnly).toBe(true);
+    const verifying = el.shadowRoot!.querySelector('#code-status')!;
+    expect(verifying.hasAttribute('role')).toBe(false);
+    expect(field(el).hasAttribute('aria-invalid')).toBe(false);
+
+    release(answer(400, { error: 'wrong_code' }));
+    await settle(el);
+    expect(field(el).readOnly).toBe(false);
+    expect(el.shadowRoot!.querySelector('#code-status')!.getAttribute('role')).toBe('alert');
+    expect(field(el).getAttribute('aria-invalid')).toBe('true');
+    expect(field(el).getAttribute('aria-describedby')).toBe('code-status');
+
+    verdicts['/webauthn/verify/totp'] = () => answer(200, { success: true, username: 'ada@example.com' });
+    await type(el, '654321');
+    await settle(el);
+    expect(el.shadowRoot!.querySelector('#code-status')!.getAttribute('role')).toBe('status');
+    expect(field(el).hasAttribute('aria-invalid')).toBe(false);
   });
 
   it('signs in with the code, without a click, once its six digits are typed', async () => {
@@ -218,6 +250,7 @@ describe('the other ways in, beside the app\'s code', () => {
     expect(card(el).title).toBe('webauthn.recovery.title');
     expect(card(el).subtitle).toBe('webauthn.recovery.instruction');
     expect(field(el).getAttribute('inputmode')).toBe('text');
+    expect(field(el).getAttribute('autocomplete')).toBe('off');
     expect(buttons(el)).toEqual(['login.signIn', 'webauthn.totp.use_app', '← webauthn.back_to_login']);
 
     // Six digits are no recovery code: nothing is sent until Sign In.
@@ -325,6 +358,29 @@ describe('the other ways in, beside the app\'s code', () => {
     await type(el, '123456');
     await settle(el);
     expect(el.isSuccess).toBe(true);
+  });
+
+  it('retries options instead of showing no_method when initial begin failed and the app becomes unusable', async () => {
+    let releaseRetry!: (res: any) => void;
+    let beginCalls = 0;
+    options = () => {
+      beginCalls++;
+      if (beginCalls === 1) return answer(503, { error: 'security keys unavailable' });
+      return new Promise((resolve) => { releaseRetry = resolve; });
+    };
+    verdicts['/webauthn/verify/totp'] = () => answer(409, { error: 'totp_unreadable' });
+    const el = await codePage();
+    await type(el, '123456');
+    await settle(el);
+
+    expect(beginCalls).toBe(2);
+    expect(el.shadowRoot!.textContent).not.toContain('webauthn.totp.no_method');
+    expect(el.statusMessage).toBe('login.serviceUnavailable');
+
+    releaseRetry(answer(200, { totpAvailable: false, recoveryCodesAvailable: true }));
+    await vi.waitFor(() => expect(el.mode).toBe('recovery'));
+    await el.updateComplete;
+    expect(el.statusMessage).toBe('webauthn.totp.not_usable');
   });
 });
 

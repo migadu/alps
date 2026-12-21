@@ -114,7 +114,8 @@ describe('a recovery code in the key\'s place', () => {
     try {
       const el = await keyNotAtHand();
       await typeCode(el, 'abcde-fghjk');
-      expect(codeField(el)!.autocomplete).toBe('one-time-code');
+      // Recovery codes are not OTP autofill targets.
+      expect(codeField(el)!.autocomplete).toBe('off');
       await submitCode(el);
 
       expect(posted).toEqual([{ code: 'abcde-fghjk' }]);

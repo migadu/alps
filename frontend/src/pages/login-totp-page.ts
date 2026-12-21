@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
@@ -116,6 +116,11 @@ export class LoginTotpPage extends LitElement {
   @state()
   private recoveryCodesAvailable = false;
 
+  @state()
+  private optionsLoaded = false;
+
+  private optionsFailed = false;
+
   private _completeLogin: ReturnType<typeof setTimeout> | undefined;
   private _options: AbortController | null = null;
 
@@ -169,18 +174,31 @@ export class LoginTotpPage extends LitElement {
     this._options = asking;
     const begin = await post('/webauthn/verify/begin', { signal: asking.signal });
     if (!this.isConnected || this.isSuccess || this._options !== asking || asking.signal.aborted) return;
-    if (begin === null || isOutage(begin)) return;
+    if (begin === null || isOutage(begin)) {
+      this.optionsFailed = true;
+      return;
+    }
     if (begin.status === 401) return this._backToPassword();
     if (!begin.ok) return this._backToLogin();
 
     this.keyAvailable = !!begin.body?.publicKey && isWebAuthnSupported();
     this.recoveryCodesAvailable = begin.body?.recoveryCodesAvailable !== false;
+    this.optionsLoaded = true;
+    this.optionsFailed = false;
     if (!this.appAvailable || begin.body?.totpAvailable !== true) this._appNotUsable();
   }
 
   /** The app's code is not taken here: on to what is. */
   private _appNotUsable() {
     this.appAvailable = false;
+    if (!this.optionsLoaded) {
+      if (this.optionsFailed) {
+        this.optionsFailed = false;
+        this._say('login.serviceUnavailable');
+        void this._learnOptions();
+      }
+      return;
+    }
     if (this.keyAvailable) return this._useKey();
     this.code = '';
     if (!this.recoveryCodesAvailable) return;
@@ -255,8 +273,8 @@ export class LoginTotpPage extends LitElement {
       }
       this._say(refusal === 'code_required' ? words.required : words.wrong);
       // A code that was refused is no use typed again: the field is ready
-      // for the next one.
-      this.code = '';
+      // for the next one, unless the user already edited it.
+      if (this.code.trim() === code) this.code = '';
       this._focusCode();
     } finally {
       this.codeBusy = false;
@@ -271,16 +289,18 @@ export class LoginTotpPage extends LitElement {
         ← ${t('webauthn.back_to_login')}
       </alps-button>
     `;
-    if (!this.appAvailable && !this.recoveryCodesAvailable && !this.keyAvailable) {
+    if (this.optionsLoaded && !this.appAvailable && !this.recoveryCodesAvailable && !this.keyAvailable) {
       return html`
         <alps-auth-card icon="password" title="${t('login.signIn')}">
-          <alps-banner boxed class="status" variant="error">
+          <alps-banner boxed class="status" variant="error" role="alert">
             <span>${t('webauthn.totp.no_method')}</span>
           </alps-banner>
           ${back}
         </alps-auth-card>
       `;
     }
+    const statusRole = this.statusType === 'error' ? 'alert' : this.statusType === 'success' ? 'status' : nothing;
+    const hasError = this.statusType === 'error' && !!this.statusMessage;
     return html`
       <alps-auth-card
         icon="password"
@@ -288,7 +308,7 @@ export class LoginTotpPage extends LitElement {
         subtitle="${t(app ? 'webauthn.totp.instruction' : 'webauthn.recovery.instruction')}"
       >
         ${this.statusMessage ? html`
-          <alps-banner boxed class="status" variant=${this.statusType}>
+          <alps-banner id="code-status" boxed class="status" variant=${this.statusType} role=${statusRole}>
             <span>${this.statusMessage}</span>
           </alps-banner>
         ` : ''}
@@ -300,29 +320,34 @@ export class LoginTotpPage extends LitElement {
           <label class="code-label" for="second-factor-code">${t(app ? 'webauthn.totp.code_label' : 'webauthn.recovery.code_label')}</label>
           <input
             id="second-factor-code"
+            name="code"
             class="code-input field ${app ? 'digits' : ''}"
             type="text"
             dir="ltr"
             inputmode=${app ? 'numeric' : 'text'}
-            autocomplete="one-time-code"
+            autocomplete=${app ? 'one-time-code' : 'off'}
+            autocorrect="off"
             autocapitalize="none"
             spellcheck="false"
+            enterkeyhint="done"
+            aria-invalid=${hasError ? 'true' : nothing}
+            aria-describedby=${hasError ? 'code-status' : nothing}
             .value=${this.code}
+            ?readonly=${this.codeBusy}
             ?disabled=${this.isSuccess}
             @input=${this._handleInput}
           />
+          <alps-button
+            type="submit"
+            variant="primary"
+            full-width
+            class="code-submit"
+            ?disabled=${this.codeBusy || this.isSuccess}
+            ?spinning=${this.codeBusy}
+          >
+            ${t('login.signIn')}
+          </alps-button>
         </form>
-
-        <alps-button
-          variant="primary"
-          full-width
-          class="code-submit"
-          @click=${() => this._submitCode()}
-          ?disabled=${this.codeBusy || this.isSuccess}
-          ?spinning=${this.codeBusy}
-        >
-          ${t('login.signIn')}
-        </alps-button>
 
         ${!app && this.appAvailable ? html`
           <alps-button variant="text" full-width @click=${() => this._switchTo('app')} ?disabled=${this.codeBusy || this.isSuccess}>
