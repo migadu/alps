@@ -34,7 +34,8 @@
     "openpgp": "^6.3.2",
     "postal-mime": "^4.2.1",
     "temporal-polyfill": "1.0.9",
-    "unicode-emoji-picker": "^2.0.1"
+    "unicode-emoji-picker": "^2.0.1",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

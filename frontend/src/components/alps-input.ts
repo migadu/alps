@@ -37,6 +37,7 @@ export class AlpsInput extends LitElement {
   @property({ type: Number, attribute: 'maxlength' }) maxLength = -1;
   @property({ type: String }) autocomplete = '';
   @property({ type: String, attribute: 'input-mode' }) inputModeHint = '';
+  @property({ type: String, attribute: 'enterkeyhint' }) enterKeyHint = '';
   @property({ type: String, attribute: 'error-message' }) errorMessage?: string;
   @property({ type: String }) inputId = '';
   /**
@@ -274,8 +275,10 @@ export class AlpsInput extends LitElement {
     const currentType = isPasswordType && this.showPassword ? 'text' : this.type;
     const effectiveIcon = this.icon || (this.type === 'email' ? 'at' : '');
     const inputDir = this.inputDir || (LTR_INPUT_TYPES.has(this.type) ? 'ltr' : 'auto');
+    const autocompleteTokens = this.autocomplete.split(/\s+/);
     const identifier = ['url', 'email', 'password'].includes(this.type)
-      || this.autocomplete.split(/\s+/).includes('username');
+      || autocompleteTokens.includes('username')
+      || autocompleteTokens.includes('one-time-code');
 
     return html`
       <div class="input-wrapper ${effectiveIcon ? 'has-left-icon' : ''} ${(isPasswordType || this.clearable) && this.value ? 'has-right-icon' : ''}">
@@ -297,6 +300,7 @@ export class AlpsInput extends LitElement {
           aria-invalid=${this.errorMessage === undefined ? nothing : String(!!this.errorMessage)}
           aria-describedby=${this.errorMessage ? 'field-error' : nothing}
           inputmode=${this.inputModeHint || nothing}
+          enterkeyhint=${this.enterKeyHint || nothing}
           ?required=${this.required}
           ?disabled=${this.disabled}
           maxlength=${this.maxLength >= 0 ? this.maxLength : nothing}

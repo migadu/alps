@@ -16,6 +16,7 @@ import { MessageCache } from '../utils/message-cache';
 import { registry } from '../plugin-registry';
 import { changeTab } from '../utils/routes';
 import { motionStyles } from '../utils/motion';
+import { secondFactorPage } from '../utils/second-factor';
 
 @customElement('user-profile-menu')
 export class UserProfileMenu extends LitElement {
@@ -334,7 +335,7 @@ export class UserProfileMenu extends LitElement {
            sessionStorage.setItem('pending_2fa_username', username);
            sessionStorage.setItem('pending_2fa_is_switch', '1');
          } catch {}
-         window.location.hash = '#/login/webauthn';
+         window.location.hash = secondFactorPage(response);
          // Remove overlay so webauthn page is visible
          if (overlayDiv) overlayDiv.style.opacity = '0';
          setTimeout(() => overlayContainer.remove(), 300);

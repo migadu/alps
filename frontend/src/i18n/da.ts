@@ -291,6 +291,33 @@ export const da: TranslationDictionary = {
       codes_intro: 'Hver af disse koder logger dig ind én gang, når din sikkerhedsnøgle ikke er ved hånden. Opbevar dem et sikkert sted: de vises ikke igen.',
       create_failed: 'Der kunne ikke oprettes nye gendannelseskoder. Prøv igen.',
       done: 'Færdig'
+    },
+    totp: {
+      title: "Godkendelseskode",
+      instruction: "Indtast den 6-cifrede kode fra din godkendelsesapp.",
+      code_label: "Godkendelseskode",
+      wrong_code: "Koden er ikke rigtig, eller den er allerede brugt. Vent på den næste kode, og prøv igen.",
+      code_required: "Indtast koden fra din godkendelsesapp.",
+      not_usable: "Din godkendelsesapp kan ikke bruges til at logge ind her. Brug i stedet en gendannelseskode eller en sikkerhedsnøgle.",
+      unavailable: "Godkendelsesapps er ikke tilgængelige på denne installation.",
+      use_app: "Brug en godkendelsesapp",
+      use_key: "Brug en sikkerhedsnøgle",
+      settings_title: "Godkendelsesapp",
+      settings_desc: "Log ind med en sekscifret kode fra en godkendelsesapp på din telefon. Når du har tilføjet appen, beder login til webmailen om en kode efter din adgangskode.",
+      none: "Ingen godkendelsesapp tilføjet.",
+      add: "Tilføj godkendelsesapp",
+      setup_intro: "Scan denne QR-kode med din godkendelsesapp, eller indtast opsætningsnøglen i appen. Indtast derefter den 6-cifrede kode, som appen viser, og gem.",
+      setup_key_label: "Opsætningsnøgle",
+      setup_expired: "Opsætningen tog for lang tid. Start forfra.",
+      exists: "Denne konto har allerede en godkendelsesapp.",
+      add_failed: "Godkendelsesappen kunne ikke tilføjes. Prøv igen.",
+      confirm_remove: "Fjern godkendelsesappen?",
+      remove_password_label: "Indtast din adgangskode for at fjerne godkendelsesappen",
+      remove_failed: "Godkendelsesappen kunne ikke fjernes. Prøv igen.",
+      needs_readding: "Denne godkendelsesapp kan ikke længere bruges til at logge ind. Fjern den, og tilføj den igen.",
+      cannot_replace: "Du kan ikke bruge eller udskifte denne godkendelsesapp lige nu. Kontakt din administrator, før du fjerner den.",
+      no_method: "Der er ingen anden faktor tilgængelig her. Kontakt din administrator for at få hjælp til at logge ind.",
+      qr_label: "QR-kode til din godkendelsesapp"
     }
   },
   print: {

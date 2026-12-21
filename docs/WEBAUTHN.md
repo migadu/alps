@@ -44,7 +44,7 @@ Signing in to an account that has a security key takes these steps:
 3. **Pending State**: If the account asks for a second factor, ALPS does **not** issue the `alps_session` cookie. Instead, it:
    - Sets an `alps_2fa_pending` cookie carrying the pending session's token. It is HttpOnly, SameSite=Strict and Secure when the request is HTTPS (directly or through a trusted proxy), and it expires after 5 minutes (`Max-Age` 300).
    - Keeps the username and password in the pending session's memory (session data `2fa_login_credentials`), and the "Stay signed in after closing the browser" choice beside them (`2fa_kept_signed_in`). Nothing about the pending sign-in is written to IMAP METADATA.
-   - Logs `sign-in awaits second factor` and returns `{"requires_2fa": true}`.
+   - Logs `sign-in awaits second factor` and returns `{"requires_2fa": true}`. When no key will be asked for and the authenticator app's code is the way in, the answer also carries `"second_factor": "totp"`, and the frontend shows the code's page instead of the key's. An account switch that awaits a second factor is answered the same way.
 4. **Verification**: The frontend shows the key page, which first calls `POST /webauthn/verify/begin` with the pending cookie. It returns the assertion options, `recoveryCodesAvailable` and `totpAvailable`, and each call replaces the challenge kept for the pending session. An account with an authenticator app and no key is answered without assertion options, and so is one with both on a site where its keys cannot be asked for (an origin that is not allowed): the app's code is then the way in. The browser runs `navigator.credentials.get`, and the page posts the assertion to `POST /webauthn/verify/finish`. ALPS requests user presence only (user verification "discouraged"), so it does not require a PIN or biometric.
 5. **Session Elevation**: Once the key verifies, ALPS marks the session as having given the second factor and issues it as `alps_session`. That cookie lasts 30 days when "Stay signed in after closing the browser" was ticked at the password step, and is a browser-session cookie otherwise. When `[server] login_key` is set, ALPS also sets `alps_login_token`, which records that the second factor was given, so a session restored from it is not asked again (see [SESSIONS.md](SESSIONS.md)). Without `login_key` no login token is issued. ALPS clears `alps_2fa_pending` and the stored credentials, and saves the key's new signature count and flags to the record when they changed. It answers `{"success": true, "username": "..."}`.
 
@@ -94,6 +94,14 @@ An account can have one authenticator app beside its security keys, or without a
 2. `POST /settings/2fa/totp/finish` (`{"code": "..."}`) takes the app's code and saves the app to the record. A first second factor turns it on for the account, comes with the recovery codes (`recovery_codes` beside `success`) and asks the account's other sessions for it, as a first key does.
 
 Both are refused as adding a key is on an account that has a second factor the session has not passed (`403 two_factor_required`). They also answer `409 totp_exists` when the account has an app already, readable or not, `503 totp_unavailable` where the app is not available (see below) and `503 keys_unavailable` when the record cannot be read or saved. Finish answers `400 code_required`, `400 wrong_code`, and `400 no_setup` when no secret is waiting or it waited too long.
+
+**In the interface.** Settings > 2FA / WebAuthn has an "Authenticator App" group. "Add Authenticator App" shows the secret as a QR code and as a setup key to type, and saves once the app's code is entered. The app is then listed there, with a button that removes it after asking for the password.
+
+When adding the app turns on two-factor authentication, the recovery codes appear immediately and stay visible while settings refresh. If the server can no longer read the app's secret, settings recommends adding it again only when enrollment is available. When enrollment is unavailable, settings asks the user to contact the administrator before removing the app.
+
+At sign-in the code has a page of its own, `#/login/totp`, shown after the password. An account whose only second factor is the app goes there directly. An account that also has a security key is asked for the key first, and "Use an authenticator app" leads to the code. The page sends the code automatically once all six digits are in. Pressing Enter or clicking "Sign in" requires the same six digits. Spaces are allowed.
+
+The page offers a recovery code or a security key when available. If the account has an app, a browser without WebAuthn goes to the app's page unless the user has already chosen to use an available recovery code. In that case the recovery field keeps what the user typed and offers a switch to the app. If no second factor can be used, the page directs the user to the administrator and offers a way back to sign-in.
 
 **Signing in**: `POST /webauthn/verify/totp` (`{"code": "..."}`), with the pending sign-in's cookie, as the key's own answer goes. An accepted code answers `success` and the `username`, and the session is issued as after a key.
 
@@ -149,7 +157,7 @@ So that a switch does not have to ask again, ALPS has a **"Trust Linked Accounts
 
 ### How Trust Linked Accounts Works
 
-Trust is turned on in Settings > 2FA / WebAuthn. Once the account has a security key, a "Trust Linked Accounts" group appears there. Tick "Allow switching to this account without 2FA" and confirm with the account's password. This tells ALPS that a switch into this account may skip its 2FA prompt under the conditions below.
+Trust is turned on in Settings > 2FA / WebAuthn. Once the account has a security key or an authenticator app, a "Trust Linked Accounts" group appears there. Tick "Allow switching to this account without 2FA" and confirm with the account's password. This tells ALPS that a switch into this account may skip its 2FA prompt under the conditions below.
 
 The prompt is skipped only if **both** of the following conditions are met:
 1. The **target** account has `trust_linked_accounts = true`, turned on under the rules below (`trust_linked_accounts_version` is set).

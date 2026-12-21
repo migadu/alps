@@ -289,6 +289,33 @@ export const en = {
       codes_intro: 'Each of these codes signs you in once when your security key is not at hand. Keep them somewhere safe: they are not shown again.',
       create_failed: 'New recovery codes could not be created. Please try again.',
       done: 'Done'
+    },
+    totp: {
+      title: "Authenticator Code",
+      instruction: "Enter the 6-digit code from your authenticator app.",
+      code_label: "Authenticator code",
+      wrong_code: "That code is not right, or it has been used already. Wait for the next code and try again.",
+      code_required: "Enter the code from your authenticator app.",
+      not_usable: "Your authenticator app cannot be used to sign in here. Use a recovery code or a security key instead.",
+      unavailable: "Authenticator apps are unavailable on this installation.",
+      use_app: "Use an authenticator app",
+      use_key: "Use a security key",
+      settings_title: "Authenticator App",
+      settings_desc: "Sign in with a six-digit code from an authenticator app on your phone. Once you add the app, signing in to the webmail asks for a code after your password.",
+      none: "No authenticator app added.",
+      add: "Add Authenticator App",
+      setup_intro: "Scan this QR code with your authenticator app, or type the setup key into it. Then enter the 6-digit code the app shows and save.",
+      setup_key_label: "Setup key",
+      setup_expired: "The setup took too long. Please start again.",
+      exists: "This account already has an authenticator app.",
+      add_failed: "The authenticator app could not be added. Please try again.",
+      confirm_remove: "Remove the authenticator app?",
+      remove_password_label: "Enter your password to remove the authenticator app",
+      remove_failed: "The authenticator app could not be removed. Please try again.",
+      needs_readding: "This authenticator app can no longer be used to sign in. Remove it and add it again.",
+      cannot_replace: "You can’t use or replace this authenticator app right now. Contact your administrator before removing it.",
+      no_method: "No second factor is available here. Contact your administrator for help signing in.",
+      qr_label: "QR code for your authenticator app"
     }
   },
   print: {

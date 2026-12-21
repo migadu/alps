@@ -287,6 +287,33 @@ export const zhHant = {
       codes_intro: '安全金鑰不在手邊時，每組復原碼都可以登入一次。請將它們存放在安全的地方：它們不會再次顯示。',
       create_failed: '無法建立新的復原碼。請再試一次。',
       done: '完成'
+    },
+    totp: {
+      title: "驗證碼",
+      instruction: "請輸入驗證器應用程式中的 6 位數驗證碼。",
+      code_label: "驗證碼",
+      wrong_code: "驗證碼不正確，或已使用過。請等待下一組驗證碼後再試一次。",
+      code_required: "請輸入驗證器應用程式中的驗證碼。",
+      not_usable: "此處無法使用您的驗證器應用程式登入。請改用復原碼或安全金鑰。",
+      unavailable: "此安裝不支援驗證器應用程式。",
+      use_app: "使用驗證器應用程式",
+      use_key: "使用安全金鑰",
+      settings_title: "驗證器應用程式",
+      settings_desc: "使用手機上驗證器應用程式產生的六位數驗證碼登入。新增應用程式後，登入網頁信箱時會在輸入密碼後要求輸入驗證碼。",
+      none: "尚未新增驗證器應用程式。",
+      add: "新增驗證器應用程式",
+      setup_intro: "使用驗證器應用程式掃描此 QR 碼，或在應用程式中輸入設定金鑰。然後輸入應用程式顯示的 6 位數驗證碼並儲存。",
+      setup_key_label: "設定金鑰",
+      setup_expired: "設定時間過長。請重新開始。",
+      exists: "此帳戶已有驗證器應用程式。",
+      add_failed: "無法新增驗證器應用程式。請再試一次。",
+      confirm_remove: "要移除驗證器應用程式嗎？",
+      remove_password_label: "輸入密碼以移除驗證器應用程式",
+      remove_failed: "無法移除驗證器應用程式。請再試一次。",
+      needs_readding: "此驗證器應用程式已無法用於登入。請將其移除後重新新增。",
+      cannot_replace: "目前無法使用或更換此驗證器應用程式。請在移除前聯絡管理員。",
+      no_method: "這裡沒有可用的第二種驗證方式。請聯絡管理員以取得登入協助。",
+      qr_label: "驗證器應用程式的 QR 碼"
     }
   },
   print: {

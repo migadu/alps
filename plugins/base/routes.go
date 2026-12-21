@@ -2069,7 +2069,7 @@ func handleLogin(ctx *alps.Context) error {
 				"user", username,
 				"ip", ctx.ClientIP(),
 				"session", s.ID())
-			return ctx.JSON(http.StatusOK, map[string]interface{}{"requires_2fa": true})
+			return ctx.JSON(http.StatusOK, secondFactorAwaited(ctx, s))
 		}
 
 		// No 2FA - proceed with normal login
@@ -5571,6 +5571,9 @@ func handleSwitchAccount(ctx *alps.Context) error {
 			"ip", ctx.ClientIP(),
 			"session", newSession.ID())
 
+		// Worked out before the old session goes.
+		awaited := secondFactorAwaited(ctx, newSession)
+
 		// Close the old session
 		ctx.Session.CloseWithReason("switched")
 
@@ -5578,7 +5581,7 @@ func handleSwitchAccount(ctx *alps.Context) error {
 		ctx.SetSession(nil)
 
 		// Don't set the session cookie yet - will be set after 2FA verification
-		return ctx.JSON(http.StatusOK, map[string]interface{}{"requires_2fa": true})
+		return ctx.JSON(http.StatusOK, awaited)
 	}
 
 	// No 2FA (or trusted linked account) - complete the switch immediately

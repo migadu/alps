@@ -782,6 +782,33 @@ export const fr = {
       codes_intro: 'Chacun de ces codes vous connecte une fois lorsque votre clé de sécurité n\'est pas à portée de main. Conservez-les en lieu sûr : ils ne seront plus affichés.',
       create_failed: 'Impossible de créer de nouveaux codes de récupération. Veuillez réessayer.',
       done: 'Terminé'
+    },
+    totp: {
+      title: "Code d'authentification",
+      instruction: "Saisissez le code à 6 chiffres de votre application d'authentification.",
+      code_label: "Code d'authentification",
+      wrong_code: "Ce code est incorrect ou a déjà été utilisé. Attendez le code suivant et réessayez.",
+      code_required: "Saisissez le code de votre application d'authentification.",
+      not_usable: "Votre application d'authentification ne peut pas être utilisée pour vous connecter ici. Utilisez plutôt un code de récupération ou une clé de sécurité.",
+      unavailable: "Les applications d'authentification ne sont pas disponibles sur cette installation.",
+      use_app: "Utiliser une application d'authentification",
+      use_key: "Utiliser une clé de sécurité",
+      settings_title: "Application d'authentification",
+      settings_desc: "Connectez-vous avec un code à six chiffres fourni par une application d'authentification sur votre téléphone. Une fois l'application ajoutée, la connexion au webmail demande un code après votre mot de passe.",
+      none: "Aucune application d'authentification ajoutée.",
+      add: "Ajouter une application d'authentification",
+      setup_intro: "Scannez ce code QR avec votre application d'authentification, ou saisissez-y la clé de configuration. Saisissez ensuite le code à 6 chiffres affiché par l'application et enregistrez.",
+      setup_key_label: "Clé de configuration",
+      setup_expired: "La configuration a pris trop de temps. Veuillez recommencer.",
+      exists: "Ce compte a déjà une application d'authentification.",
+      add_failed: "L'application d'authentification n'a pas pu être ajoutée. Veuillez réessayer.",
+      confirm_remove: "Supprimer l'application d'authentification ?",
+      remove_password_label: "Saisissez votre mot de passe pour supprimer l'application d'authentification",
+      remove_failed: "L'application d'authentification n'a pas pu être supprimée. Veuillez réessayer.",
+      needs_readding: "Cette application d'authentification ne peut plus être utilisée pour vous connecter. Supprimez-la puis ajoutez-la de nouveau.",
+      cannot_replace: "Vous ne pouvez pas utiliser ni remplacer cette application d’authentification pour le moment. Contactez votre administrateur avant de la supprimer.",
+      no_method: "Aucun second facteur n’est disponible ici. Contactez votre administrateur pour obtenir de l’aide pour vous connecter.",
+      qr_label: "Code QR pour votre application d'authentification"
     }
   }
 };

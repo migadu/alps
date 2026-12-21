@@ -782,6 +782,33 @@ export const es = {
       codes_intro: 'Cada uno de estos códigos te permite iniciar sesión una vez cuando no tienes a mano tu clave de seguridad. Guárdalos en un lugar seguro: no se volverán a mostrar.',
       create_failed: 'No se pudieron crear códigos de recuperación nuevos. Inténtalo de nuevo.',
       done: 'Listo'
+    },
+    totp: {
+      title: "Código de autenticación",
+      instruction: "Introduce el código de 6 dígitos de tu aplicación de autenticación.",
+      code_label: "Código de autenticación",
+      wrong_code: "Ese código no es correcto o ya se ha utilizado. Espera al siguiente código e inténtalo de nuevo.",
+      code_required: "Introduce el código de tu aplicación de autenticación.",
+      not_usable: "Tu aplicación de autenticación no se puede usar para iniciar sesión aquí. Usa en su lugar un código de recuperación o una clave de seguridad.",
+      unavailable: "Las aplicaciones de autenticación no están disponibles en esta instalación.",
+      use_app: "Usar una aplicación de autenticación",
+      use_key: "Usar una clave de seguridad",
+      settings_title: "Aplicación de autenticación",
+      settings_desc: "Inicia sesión con un código de seis dígitos de una aplicación de autenticación en tu teléfono. Una vez añadida la aplicación, al iniciar sesión en el webmail se pide un código después de la contraseña.",
+      none: "No se ha añadido ninguna aplicación de autenticación.",
+      add: "Añadir aplicación de autenticación",
+      setup_intro: "Escanea este código QR con tu aplicación de autenticación o escribe en ella la clave de configuración. Después introduce el código de 6 dígitos que muestra la aplicación y guarda.",
+      setup_key_label: "Clave de configuración",
+      setup_expired: "La configuración ha tardado demasiado. Empieza de nuevo.",
+      exists: "Esta cuenta ya tiene una aplicación de autenticación.",
+      add_failed: "No se pudo añadir la aplicación de autenticación. Inténtalo de nuevo.",
+      confirm_remove: "¿Eliminar la aplicación de autenticación?",
+      remove_password_label: "Introduce tu contraseña para eliminar la aplicación de autenticación",
+      remove_failed: "No se pudo eliminar la aplicación de autenticación. Inténtalo de nuevo.",
+      needs_readding: "Esta aplicación de autenticación ya no se puede utilizar para iniciar sesión. Elimínala y añádela de nuevo.",
+      cannot_replace: "Ahora no puedes usar ni sustituir esta aplicación de autenticación. Contacta con tu administrador antes de eliminarla.",
+      no_method: "Aquí no hay ningún segundo factor disponible. Contacta con tu administrador para que te ayude a iniciar sesión.",
+      qr_label: "Código QR para tu aplicación de autenticación"
     }
   }
 };

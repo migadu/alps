@@ -282,6 +282,33 @@ export const pt = {
       codes_intro: 'Cada um destes códigos inicia a sessão uma vez quando não tiver a chave de segurança à mão. Guarde-os num local seguro: não voltam a ser mostrados.',
       create_failed: 'Não foi possível criar novos códigos de recuperação. Tente novamente.',
       done: 'Concluído'
+    },
+    totp: {
+      title: "Código de autenticação",
+      instruction: "Introduza o código de 6 dígitos da sua aplicação de autenticação.",
+      code_label: "Código de autenticação",
+      wrong_code: "Esse código não está correto ou já foi utilizado. Aguarde pelo código seguinte e tente novamente.",
+      code_required: "Introduza o código da sua aplicação de autenticação.",
+      not_usable: "A sua aplicação de autenticação não pode ser utilizada para iniciar sessão aqui. Utilize antes um código de recuperação ou uma chave de segurança.",
+      unavailable: "As aplicações de autenticação não estão disponíveis nesta instalação.",
+      use_app: "Utilizar uma aplicação de autenticação",
+      use_key: "Utilizar uma chave de segurança",
+      settings_title: "Aplicação de autenticação",
+      settings_desc: "Inicie sessão com um código de seis dígitos de uma aplicação de autenticação no seu telemóvel. Depois de adicionar a aplicação, o início de sessão no webmail pede um código a seguir à palavra-passe.",
+      none: "Nenhuma aplicação de autenticação adicionada.",
+      add: "Adicionar aplicação de autenticação",
+      setup_intro: "Leia este código QR com a sua aplicação de autenticação ou escreva nela a chave de configuração. Depois introduza o código de 6 dígitos que a aplicação mostra e guarde.",
+      setup_key_label: "Chave de configuração",
+      setup_expired: "A configuração demorou demasiado tempo. Comece de novo.",
+      exists: "Esta conta já tem uma aplicação de autenticação.",
+      add_failed: "Não foi possível adicionar a aplicação de autenticação. Tente novamente.",
+      confirm_remove: "Remover a aplicação de autenticação?",
+      remove_password_label: "Introduza a sua palavra-passe para remover a aplicação de autenticação",
+      remove_failed: "Não foi possível remover a aplicação de autenticação. Tente novamente.",
+      needs_readding: "Esta aplicação de autenticação já não pode ser utilizada para iniciar sessão. Remova-a e adicione-a de novo.",
+      cannot_replace: "De momento, não pode utilizar nem substituir esta aplicação de autenticação. Contacte o administrador antes de a remover.",
+      no_method: "Não está disponível nenhum segundo fator aqui. Contacte o administrador para obter ajuda para iniciar sessão.",
+      qr_label: "Código QR para a sua aplicação de autenticação"
     }
   },
   print: {
