@@ -533,29 +533,34 @@ export class AlpsFloatingComposer extends LitElement {
   }
 
   private _toggleMinimize() {
+    if (this.instance.isSending) return;
+    const restoring = !!this.instance.minimized;
     this.composeStore.updateComposer(this.instance.id, {
       minimized: !this.instance.minimized,
       expanded: false
     });
+    if (restoring) {
+      this.composeStore.bringComposerToFront(this.instance.id);
+      void this.updateComplete.then(() => {
+        if (this.isConnected) this.composer?.focusEditor?.(true);
+      });
+    }
   }
 
   private _wasActiveOnMousedown = false;
 
   private _handleHeaderClick() {
+    if (this.instance.isSending) return;
     this.composeStore.bringComposerToFront(this.instance.id);
     if (this.instance.minimized) {
       this.composeStore.updateComposer(this.instance.id, { minimized: false });
-      setTimeout(() => {
-        if (this.isConnected && this.composer && (this.composer as any).focusEditor) {
-          (this.composer as any).focusEditor(true);
-        }
-      }, 100);
+      void this.updateComplete.then(() => {
+        if (this.isConnected) this.composer?.focusEditor?.(true);
+      });
     } else if (!this._wasActiveOnMousedown) {
-      setTimeout(() => {
-        if (this.isConnected && this.composer && (this.composer as any).focusEditor) {
-          (this.composer as any).focusEditor(true);
-        }
-      }, 100);
+      void this.updateComplete.then(() => {
+        if (this.isConnected) this.composer?.focusEditor?.(true);
+      });
     }
   }
 
@@ -571,6 +576,7 @@ export class AlpsFloatingComposer extends LitElement {
   }
 
   private _toggleExpand() {
+    if (this.instance.isSending) return;
     this.composeStore.updateComposer(this.instance.id, {
       expanded: !this._isExpanded,
       minimized: false
@@ -647,6 +653,7 @@ export class AlpsFloatingComposer extends LitElement {
   }
 
   private async _handleCloseClick() {
+    if (this.instance.isSending) return;
     if (this._focusIncompleteSender()) return;
     this._takeTypedRecipients();
     const hasUploading = (this.instance.attachments || []).some(a => a.uploading);
@@ -1186,7 +1193,11 @@ export class AlpsFloatingComposer extends LitElement {
   }
 
   private _focusIncompleteSender() {
-    if (!incompleteSender(this.composeStore.getComposer(this.instance.id) ?? this.instance)) return false;
+    const current = this.composeStore.getComposer(this.instance.id) ?? this.instance;
+    if (!incompleteSender(current)) return false;
+    if (current.minimized) {
+      this.composeStore.updateComposer(this.instance.id, { minimized: false });
+    }
     this.showSenderError = true;
     this._focusSender();
     return true;
@@ -1885,10 +1896,14 @@ export class AlpsFloatingComposer extends LitElement {
     const gap = 16;
     const composerWidth = 470;
 
+    const isMobile = this.windowWidth <= 768;
+    const expanded = !isMobile && this._isExpanded;
+    const minimized = !isMobile && !!this.instance.minimized;
+
     let rightOffset: number;
     let bottomOffset: number;
 
-    if (this.instance.minimized) {
+    if (minimized) {
       rightOffset = 24;
       bottomOffset = 24 + (this.minimizedIndex * 40); // 40px is minimized height
     } else {
@@ -1896,95 +1911,55 @@ export class AlpsFloatingComposer extends LitElement {
       rightOffset = 24 + reservedSpace + (this.openIndex * (composerWidth + gap));
       bottomOffset = 0;
 
-      const requiredWidth = 24 + reservedSpace + (this.totalOpen * composerWidth);
+      const requiredWidth = 48 + reservedSpace + (this.totalOpen * composerWidth) + (Math.max(0, this.totalOpen - 1) * gap);
       if (requiredWidth > this.windowWidth && this.totalOpen > 1) {
         const availableWidth = this.windowWidth - composerWidth - 48 - reservedSpace;
         const overlapGap = availableWidth > 0 ? availableWidth / (this.totalOpen - 1) : 32;
         rightOffset = 24 + reservedSpace + (this.openIndex * Math.min(overlapGap, composerWidth));
       }
+      rightOffset = Math.min(rightOffset, Math.max(0, this.windowWidth - composerWidth - 24));
     }
 
     // The window grows by the attachment tray's height, up to what the viewport
     // allows: docked, it stops 160px short of the top, which leaves the app
-    // header and a strip of the page in view. Expanded, the window takes the
-    // viewport but for 24px on every side, whatever the tray holds.
+    // header and a strip of the page in view, and never taller than the
+    // viewport itself. Expanded, the window takes the viewport but for 24px on
+    // every side via CSS viewport units, whatever the tray holds.
     const dockedBase = 500;
-    const dockedHeight = Math.min(dockedBase + this.trayHeight, Math.max(dockedBase, this.windowHeight - bottomOffset - 160));
-    const expandedWidth = this.windowWidth - 48;
-    const expandedHeight = this.windowHeight - 48;
+    const preferredDockedHeight = Math.min(dockedBase + this.trayHeight, Math.max(dockedBase, this.windowHeight - bottomOffset - 160));
+    const dockedHeight = Math.min(preferredDockedHeight, Math.max(0, this.windowHeight - bottomOffset));
 
-    let topPx, leftPx, widthPx, heightPx;
-    const isMobile = this.windowWidth <= 768;
     // rightOffset is the distance from the dock's inline end, which is the
     // window's left edge in a right-to-left interface: the whole row of
     // composers, minimized ones too, docks there instead.
     const rtl = getComputedStyle(this).direction === 'rtl';
     const dockedLeft = (width: number) => rtl ? rightOffset : this.windowWidth - rightOffset - width;
-    const expanded = this._isExpanded;
 
-    if (this.showDiscardConfirm) {
-      // Temporarily boost z-index so the modal overlay covers the app header (z-index: 20000)
-      this.style.zIndex = '30000';
-      if (isMobile) {
-        widthPx = this.windowWidth;
-        heightPx = this.windowHeight;
-        leftPx = 0;
-        topPx = 0;
-        this.removeAttribute('expanded');
-      } else if (expanded) {
-        widthPx = expandedWidth;
-        heightPx = expandedHeight;
-        leftPx = (this.windowWidth - widthPx) / 2;
-        topPx = (this.windowHeight - heightPx) / 2;
-        this.setAttribute('expanded', '');
-      } else {
-        widthPx = this.instance.minimized ? minimizeWidth : composerWidth;
-        heightPx = this.instance.minimized ? 40 : dockedHeight;
-        leftPx = dockedLeft(widthPx);
-        topPx = this.windowHeight - bottomOffset - heightPx;
-        this.removeAttribute('expanded');
-      }
-    } else if (isMobile) {
-      widthPx = this.windowWidth;
-      heightPx = this.windowHeight;
-      leftPx = 0;
-      topPx = 0;
-      this.style.zIndex = '30000';
-      this.removeAttribute('expanded');
-    } else if (expanded) {
-      widthPx = expandedWidth;
-      heightPx = expandedHeight;
-      leftPx = (this.windowWidth - widthPx) / 2;
-      topPx = (this.windowHeight - heightPx) / 2;
-
-      this.style.zIndex = '30000';
-      this.setAttribute('expanded', '');
-    } else {
-      widthPx = this.instance.minimized ? minimizeWidth : composerWidth;
-      heightPx = this.instance.minimized ? 40 : dockedHeight;
-      leftPx = dockedLeft(widthPx);
-      topPx = this.windowHeight - bottomOffset - heightPx;
-
-      this.style.zIndex = `${this.instance.zIndex || 1000}`;
-      this.removeAttribute('expanded');
-    }
+    // Boost z-index for the discard modal overlay, mobile full-screen, or
+    // expanded mode so the composer covers the app header (z-index: 20000).
+    this.style.zIndex = (this.showDiscardConfirm || isMobile || expanded) ? '30000' : `${this.instance.zIndex || 1000}`;
+    this.toggleAttribute('expanded', expanded);
+    this.toggleAttribute('minimized', minimized);
 
     if (isMobile) {
       this.style.width = '100%';
       this.style.height = '100dvh';
       this.style.left = '0';
       this.style.top = '0';
+    } else if (expanded) {
+      this.style.width = 'calc(100% - 48px)';
+      this.style.height = 'calc(100dvh - 48px)';
+      this.style.left = '24px';
+      this.style.top = '24px';
     } else {
+      const widthPx = minimized ? minimizeWidth : composerWidth;
+      const heightPx = minimized ? 40 : dockedHeight;
+      const leftPx = dockedLeft(widthPx);
+      const topPx = Math.max(0, this.windowHeight - bottomOffset - heightPx);
       this.style.width = `${widthPx}px`;
       this.style.height = `${heightPx}px`;
       this.style.left = `${leftPx}px`;
       this.style.top = `${topPx}px`;
-    }
-
-    if (this.instance.minimized) {
-      this.setAttribute('minimized', '');
-    } else {
-      this.removeAttribute('minimized');
     }
 
     return html`
@@ -2030,17 +2005,20 @@ export class AlpsFloatingComposer extends LitElement {
             ${this.isSaving ? html`<span class="saving-indicator">${this.i18nStore?.t('floatingComposer.saving')}</span>` : (this.instance.draftUid && !this.instance.dirty) ? html`<span class="saving-indicator">${this.i18nStore?.t('floatingComposer.autosaved')}</span>` : ''}
             <alps-icon-btn 
               class="minimize-btn"
+              ?disabled=${this.instance.isSending}
               title="${this.instance.minimized ? this.i18nStore?.t('floatingComposer.restore') : this.i18nStore?.t('floatingComposer.minimize')}" 
               icon="${this.instance.minimized ? 'caretUp' : 'composerMinimize'}"
               @click=${(e: Event) => { e.stopPropagation(); this._toggleMinimize(); }}>
             </alps-icon-btn>
             <alps-icon-btn 
               class="expand-btn"
+              ?disabled=${this.instance.isSending}
               title="${expanded ? this.i18nStore?.t('floatingComposer.restore') : this.i18nStore?.t('floatingComposer.expand')}" 
               icon="${expanded ? 'arrowsInSimple' : 'arrowsOutSimple'}"
               @click=${(e: Event) => { e.stopPropagation(); this._toggleExpand(); }}>
             </alps-icon-btn>
             <alps-icon-btn 
+              ?disabled=${this.instance.isSending}
               title="${this.i18nStore?.t('floatingComposer.saveAndClose')}" 
               icon="x"
               @click=${(e: Event) => { e.stopPropagation(); this._handleCloseClick(); }}>

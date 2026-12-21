@@ -576,8 +576,15 @@ export class ComposeStore extends EventTarget {
       const existing = this.state.activeComposers.find(c => c.draftUid === initialData.draftUid);
       if (existing) {
         this.bringComposerToFront(existing.id);
-        if (existing.minimized) {
-          this.updateComposer(existing.id, { minimized: false });
+        if (!existing.isSending) {
+          for (const other of this.state.activeComposers) {
+            if (other.id !== existing.id && other.expanded && !other.minimized) {
+              this.updateComposer(other.id, { expanded: false });
+            }
+          }
+          if (existing.minimized) {
+            this.updateComposer(existing.id, { minimized: false });
+          }
         }
         return;
       }
@@ -586,8 +593,11 @@ export class ComposeStore extends EventTarget {
     const isMobile = window.innerWidth <= 768;
 
     if (isMobile && this.state.activeComposers.length >= 1) {
-      const existingId = this.state.activeComposers[0].id;
-      this.bringComposerToFront(existingId);
+      const existing = this.state.activeComposers[0];
+      this.bringComposerToFront(existing.id);
+      if (existing.minimized && !existing.isSending) {
+        this.updateComposer(existing.id, { minimized: false });
+      }
       return;
     }
 
@@ -634,6 +644,10 @@ export class ComposeStore extends EventTarget {
       }
     }
 
+    const existing = this.rankComposers(this.state.activeComposers).map(c =>
+      c.expanded && !c.minimized ? { ...c, expanded: false } : c
+    );
+
     const newComposer: ComposerInstance = {
       id,
       minimized: false,
@@ -642,7 +656,7 @@ export class ComposeStore extends EventTarget {
       subject: '',
       format: initialData?.format || defaultFormat,
 
-      zIndex: 1000 + this.state.activeComposers.length,
+      zIndex: 1000 + existing.length,
       ...initialData,
       attachments,
       to: filterAddresses(initialData?.to) || [],
@@ -656,7 +670,7 @@ export class ComposeStore extends EventTarget {
 
     this.state = {
       ...this.state,
-      activeComposers: [...this.state.activeComposers, newComposer]
+      activeComposers: [...existing, newComposer]
     };
     this.saveDrafts();
     this.notify();
@@ -676,7 +690,9 @@ export class ComposeStore extends EventTarget {
     if (updates.bcc) updates.bcc = filterAddresses(updates.bcc);
 
     const composers = this.state.activeComposers.map(c => {
-      if (c.id !== id) return c;
+      if (c.id !== id) {
+        return updates.expanded === true && c.expanded && !c.minimized ? { ...c, expanded: false } : c;
+      }
       
       let isDirtyUpdate = false;
       if ('from' in updates && (updates.from || '') !== (c.from || '')) isDirtyUpdate = true;
@@ -931,14 +947,28 @@ export class ComposeStore extends EventTarget {
     return formData;
   }
 
-  bringComposerToFront(id: string) {
-    let maxZ = 1000;
-    this.state.activeComposers.forEach(c => {
-      if (c.zIndex && c.zIndex > maxZ) maxZ = c.zIndex;
+  private rankComposers(composers: ComposerInstance[], topId?: string): ComposerInstance[] {
+    const order = [...composers].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
+    const orderedIds = topId ? [...order.filter(c => c.id !== topId), ...order.filter(c => c.id === topId)] : order;
+    const zById = new Map(orderedIds.map((c, index) => [c.id, 1000 + index]));
+    return composers.map(c => {
+      const zIndex = zById.get(c.id)!;
+      return c.zIndex === zIndex ? c : { ...c, zIndex };
     });
+  }
 
-    this.updateComposer(id, { zIndex: maxZ + 1 });
-    // updateComposer already handles debouncedSaveDrafts and notify
+  bringComposerToFront(id: string) {
+    const target = this.getComposer(id);
+    if (!target) return;
+    const topZ = 1000 + this.state.activeComposers.length - 1;
+    const targetZ = target.zIndex ?? 0;
+    const alreadyOnTop = targetZ >= 1000 && targetZ <= topZ &&
+      this.state.activeComposers.every(c => c.id === id || (c.zIndex ?? 0) < targetZ);
+    if (alreadyOnTop) return;
+
+    this.state = { ...this.state, activeComposers: this.rankComposers(this.state.activeComposers, id) };
+    this.debouncedSaveDrafts();
+    this.notify();
   }
 }
 
