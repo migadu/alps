@@ -323,7 +323,7 @@ export const nl: TranslationDictionary = {
         sent: 'Verzonden',
         archive: 'Archief',
         spam: 'Spam',
-        junk: 'Rommel',
+        junk: 'Ongewenst',
         trash: 'Prullenbak',
         allFolders: 'Alle mappen',
         title: 'Mappen',
