@@ -507,6 +507,17 @@ export class AlpsWebauthnSettings extends LitElement {
         this.totpCodeError = '';
     }
 
+    private _focusTotpCode() {
+        void this.updateComplete.then(async () => {
+            if (!this.isConnected) return;
+            const field = this.renderRoot.querySelector<LitElement>('.totp-code');
+            if (!field) return;
+            await field.updateComplete;
+            if (!this.isConnected) return;
+            field.focus();
+        });
+    }
+
     /**
      * Saves the authenticator app, with the code it shows: the server adds
      * the app only once that code is right. A wrong code stays in the dialog,
@@ -518,12 +529,12 @@ export class AlpsWebauthnSettings extends LitElement {
         const code = this.totpCode.trim();
         if (!code) {
             this.totpCodeError = this.t('webauthn.totp.code_required');
-            this.renderRoot.querySelector<HTMLElement>('.totp-code')?.focus();
+            this._focusTotpCode();
             return;
         }
         if (!/^\d{6}$/.test(code.replace(/\s/g, ''))) {
             this.totpCodeError = this.t('webauthn.totp.instruction');
-            this.renderRoot.querySelector<HTMLElement>('.totp-code')?.focus();
+            this._focusTotpCode();
             return;
         }
         this.totpBusy = true;
@@ -552,7 +563,7 @@ export class AlpsWebauthnSettings extends LitElement {
             if (body?.error === 'wrong_code' || body?.error === 'code_required') {
                 this.totpCodeError = refusal;
                 if (body?.error === 'wrong_code') this.totpCode = '';
-                this.renderRoot.querySelector<HTMLElement>('.totp-code')?.focus();
+                this._focusTotpCode();
                 return;
             }
             // Nothing a new code would mend: the dialog closes on what is said.

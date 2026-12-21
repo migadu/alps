@@ -261,6 +261,11 @@ describe('adding the authenticator app', () => {
     expect(setupDialog(el)).toBeDefined();
     expect(codeField(el).errorMessage).toBe('webauthn.totp.wrong_code');
     expect(codeField(el).value).toBe('');
+    await waitFor(
+      () => !shadow<HTMLInputElement>(codeField(el), 'input').disabled
+        && codeField(el).shadowRoot?.activeElement === shadow(codeField(el), 'input'),
+      'the code field to be focused',
+    );
     expect(errorDialog(el)).toBeUndefined();
 
     // Typing again clears what was said.
