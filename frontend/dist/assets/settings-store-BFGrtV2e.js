@@ -1,4 +1,4 @@
-import{n as e,o as t}from"./signature-BUSXipZW.js";import{S as n,v as r,w as i}from"./lit-DtMl9kg-.js";import{C as a,J as o,x as s}from"./alps-button-D6J2zPls.js";function c(e){return document.querySelector(`meta[name="${e}"]`)?.content||null}var l=()=>c(`alps-default-theme`),u=[`migadu`];function ee(){let e=c(`alps-logo-builtin`);return e&&u.includes(e)?e:`edelweiss`}var te=()=>c(`alps-logo`);function ne(){let e=te();return e?n`<img class="logo" src=${e} alt="">`:s(ee())}var re=i`
+import{n as e,o as t}from"./signature-1g6Z71sf.js";import{S as n,v as r,w as i}from"./lit-DtMl9kg-.js";import{C as a,J as o,x as s}from"./alps-button-CbxXANkT.js";function c(e){return document.querySelector(`meta[name="${e}"]`)?.content||null}var l=()=>c(`alps-default-theme`),u=[`migadu`];function ee(){let e=c(`alps-logo-builtin`);return e&&u.includes(e)?e:`edelweiss`}var te=()=>c(`alps-logo`);function ne(){let e=te();return e?n`<img class="logo" src=${e} alt="">`:s(ee())}var re=i`
   img.logo {
     object-fit: contain;
   }
