@@ -9,6 +9,8 @@ import (
 	"github.com/migadu/alps/provider"
 	"net/http"
 	"net/url"
+	"path"
+	"strings"
 	"sync"
 	"time"
 
@@ -217,18 +219,44 @@ func (p *plugin) clientWithAddressBooks(ctx context.Context, session *alps.Sessi
 }
 
 // queryAddressBooks runs one query in each address book and returns the
-// objects of all of them, book by book. A book that fails fails the query:
-// a list missing a book's contacts would read as those contacts being gone.
-func queryAddressBooks(ctx context.Context, c *carddav.Client, books []carddav.AddressBook, query *carddav.AddressBookQuery) ([]carddav.AddressObject, error) {
-	var all []carddav.AddressObject
+// objects of all that answered, book by book, with the names of the books
+// that did not. One book that cannot be read, a shared one whose owner's
+// storage is away, does not hide the contacts of the others; the caller says
+// which are missing, so that their contacts do not read as gone. With no book
+// readable, or the request itself over, there is nothing to show and the
+// failure is returned.
+func (p *plugin) queryAddressBooks(ctx context.Context, c *carddav.Client, books []carddav.AddressBook, query *carddav.AddressBookQuery) (objects []carddav.AddressObject, unreadable []string, err error) {
+	var first error
 	for _, book := range books {
 		aos, err := c.QueryAddressBook(ctx, book.Path, query)
 		if err != nil {
-			return nil, err
+			if ctx.Err() != nil {
+				return nil, nil, err
+			}
+			if first == nil {
+				first = err
+			}
+			if p.srv != nil {
+				p.srv.Logger().Printf("carddav: address book %q could not be read: %v", book.Path, err)
+			}
+			unreadable = append(unreadable, addressBookName(book))
+			continue
 		}
-		all = append(all, aos...)
+		objects = append(objects, aos...)
 	}
-	return all, nil
+	if len(unreadable) == len(books) {
+		return nil, nil, first
+	}
+	return objects, unreadable, nil
+}
+
+// addressBookName is what a user would know an address book by: the name the
+// server gives it, or the last part of its path when it gives none.
+func addressBookName(book carddav.AddressBook) string {
+	if name := strings.TrimSpace(book.Name); name != "" {
+		return name
+	}
+	return path.Base(book.Path)
 }
 
 // forgetHomeSet drops a connection's cached home set after listing from it failed,

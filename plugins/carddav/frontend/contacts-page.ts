@@ -603,6 +603,8 @@ export class ContactsPage extends LitElement {
    * an empty search box.
    */
   @state() private listError = '';
+  /** The address books the last list was read without, by name. */
+  @state() private unreadableBooks: string[] = [];
 
   async fetchContacts() {
     const epoch = ++this.readEpoch;
@@ -633,6 +635,7 @@ export class ContactsPage extends LitElement {
       const merge = (cards: any[]) => cards.map(c => changed.get(c.path) ?? c);
       const contacts = merge(data.contacts || []);
       this.contacts = contacts;
+      this.unreadableBooks = data.unreadable_address_books || [];
       this.loadedQuery = query;
       this.lastLoadedAt = Date.now();
       if (!query) this.wholeBook = this.contacts;
@@ -2013,6 +2016,7 @@ export class ContactsPage extends LitElement {
         <div class="main-view">
           <div class="contact-list-pane" style="--list-width: ${this.listWidth}px">
             ${this.listError ? html`<alps-banner variant=${this.listError === 'contacts.notConfigured' ? 'info' : 'error'} role="status">${this.i18nStore?.t(this.listError)}</alps-banner>` : ''}
+            ${!this.listError && this.unreadableBooks.length ? html`<alps-banner variant="warning" role="status">${this.i18nStore?.t('contacts.addressBooksUnreadable', { names: this.unreadableBooks.join(', ') })}</alps-banner>` : ''}
             <alps-contacts-list
               .contacts=${this.contacts}
               .selectedCategory=${this.selectedCategory}

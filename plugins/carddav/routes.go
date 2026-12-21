@@ -722,7 +722,7 @@ func registerRoutes(p *plugin) {
 			}
 		}
 
-		aos, err := queryAddressBooks(ctx.Request.Context(), c, addressBooks, &query)
+		aos, unreadable, err := p.queryAddressBooks(ctx.Request.Context(), c, addressBooks, &query)
 		if err != nil {
 			return fmt.Errorf("failed to query CardDAV addresses: %v", err)
 		}
@@ -734,10 +734,15 @@ func registerRoutes(p *plugin) {
 			contacts = append(contacts, contact)
 		}
 
-		return ctx.JSON(http.StatusOK, map[string]interface{}{
+		listing := map[string]interface{}{
 			"contacts": contacts,
 			"query":    queryText,
-		})
+		}
+		if len(unreadable) > 0 {
+			// The list is short of these books' contacts, and the page says so.
+			listing["unreadable_address_books"] = unreadable
+		}
+		return ctx.JSON(http.StatusOK, listing)
 	})
 
 	p.addRoute(http.MethodGet, "/contacts/group-suggestions", p.contactGroupSuggestions)
@@ -885,7 +890,7 @@ func registerRoutes(p *plugin) {
 					},
 				},
 			}
-			if aos, err := queryAddressBooks(ctx.Request.Context(), c, addressBooks, &query); err == nil {
+			if aos, _, err := p.queryAddressBooks(ctx.Request.Context(), c, addressBooks, &query); err == nil {
 				for _, existingAo := range aos {
 					for _, existingEmailField := range existingAo.Card[vcard.FieldEmail] {
 						for _, candidate := range candidateEmails {

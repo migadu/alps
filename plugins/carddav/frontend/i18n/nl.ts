@@ -2,6 +2,7 @@ export default {
     contacts: {
         listLoadFailed: 'Contacten konden niet worden geladen. Controleer je verbinding en probeer het opnieuw.',
         notConfigured: 'Contacten is niet ingesteld voor dit account.',
+        addressBooksUnreadable: 'Sommige contacten worden niet getoond. Adresboeken die niet konden worden gelezen: {names}',
         deleteFailed: {
             one: '{count} van {total} contacten kon niet worden verwijderd.',
             other: '{count} van {total} contacten konden niet worden verwijderd.'

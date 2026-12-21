@@ -132,12 +132,27 @@ func (p *plugin) contactGroupSuggestions(ctx *alps.Context) error {
 	if err != nil {
 		return err
 	}
+	// A book that cannot be read is left out, as the contact list leaves it
+	// out; with none readable the request fails.
+	var failed int
+	var failure error
 	for _, book := range books {
 		found, err := groupSuggestionsIn(ctx, client, book.Path, query)
 		if err != nil {
-			return err
+			if ctx.Request.Context().Err() != nil {
+				return err
+			}
+			if failure == nil {
+				failure = err
+			}
+			failed++
+			p.srv.Logger().Printf("carddav: address book %q could not be read: %v", book.Path, err)
+			continue
 		}
 		groups = append(groups, found...)
+	}
+	if failed == len(books) {
+		return failure
 	}
 	sort.SliceStable(groups, func(i, j int) bool { return groups[i].Name < groups[j].Name })
 	return ctx.JSON(http.StatusOK, groups)

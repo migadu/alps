@@ -2,6 +2,7 @@ export default {
   contacts: {
       listLoadFailed: "Contacts could not be loaded. Check your connection and try again.",
       notConfigured: "Contacts is not configured for this account.",
+      addressBooksUnreadable: "Some contacts are not shown. Address books that could not be read: {names}",
     deleteFailed: {
       one: '{count} of {total} contacts could not be deleted.',
       other: '{count} of {total} contacts could not be deleted.'
