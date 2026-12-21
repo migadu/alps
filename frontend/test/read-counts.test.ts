@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageOperations } from '../src/services/message-operations';
 import { messageSync } from '../src/services/message-sync';
+import { foregroundSettled } from '../src/utils/fetch-utils';
 
 const SEEN = '\\Seen';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -48,8 +49,16 @@ beforeEach(() => {
       const held = heldCheck;
       heldCheck = null;
       await held;
-      const answer = counts[decodeURIComponent(status[1])];
-      return json(answer ?? {}, answer ? 200 : 404);
+      const first = decodeURIComponent(status[1]);
+      const answer = counts[first];
+      if (!answer) return json({}, 404);
+      const withNames = new URL(url, 'http://localhost').searchParams.getAll('with');
+      if (withNames.length === 0) return json(answer);
+      const withMap: Record<string, { total: number; unseen: number }> = {};
+      for (const name of withNames) {
+        if (counts[name]) withMap[name] = counts[name];
+      }
+      return json({ ...answer, with: withMap });
     }
     return json({
       Messages: [], Total: 0,
@@ -148,6 +157,8 @@ describe('the counts', () => {
 
   it('are asked for when a gesture\'s writes are done, once for each folder', async () => {
     await landed('INBOX');
+    counts.INBOX = { total: 3, unseen: 0 };
+    counts.Archive = { total: 5, unseen: 3 };
     await messageSync.afterWrites(async () => {
       await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
       await messageOperations.setFlag('Archive', ['2'], [SEEN], 'add');
@@ -156,6 +167,75 @@ describe('the counts', () => {
       expect(statusChecks()).toEqual([]);
     });
     await settle();
-    expect(statusChecks().sort()).toEqual(['/mailboxes/Archive/status', '/mailboxes/INBOX/status']);
+    expect(statusChecks()).toEqual(['/mailboxes/INBOX/status?with=Archive']);
+    expect(told).toEqual([
+      { type: 'inbox-counts', counts: { total: 3, unseen: 0, uidnext: undefined, uidvalidity: undefined, highestmodseq: undefined }, announce: true },
+      { type: 'folder-counts', mailbox: 'Archive', counts: { total: 5, unseen: 3, uidnext: undefined, uidvalidity: undefined, highestmodseq: undefined }, announce: true },
+    ]);
+  });
+
+  it('are asked for with low priority in the background', async () => {
+    await landed('INBOX');
+    let answer!: () => void;
+    heldCheck = new Promise<void>((resolve) => { answer = resolve; });
+    counts.INBOX = { total: 3, unseen: 1 };
+    await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
+    await settle();
+    const statusCall = fetchMock.mock.calls.find((c) => String(c[0]).includes('/status'));
+    expect(statusCall).toBeDefined();
+    expect(statusCall![1]).toMatchObject({ priority: 'low' });
+    await expect(foregroundSettled()).resolves.toBeUndefined();
+    answer();
+    await settle();
+    expect(told).toHaveLength(1);
+  });
+
+  it('wait until an active gesture ends even when an earlier check finishes mid-gesture', async () => {
+    await landed('INBOX');
+    let answer!: () => void;
+    heldCheck = new Promise<void>((resolve) => { answer = resolve; });
+    counts.INBOX = { total: 3, unseen: 1 };
+    await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
+    await settle();
+    expect(statusChecks()).toHaveLength(1);
+
+    await messageSync.afterWrites(async () => {
+      await messageOperations.setFlag('INBOX', ['8'], [SEEN], 'add');
+      counts.INBOX = { total: 3, unseen: 0 };
+      answer();
+      await settle();
+      expect(statusChecks()).toHaveLength(1);
+    });
+    await settle();
+    expect(statusChecks()).toHaveLength(2);
+    expect(told.at(-1)).toMatchObject({ type: 'inbox-counts', counts: { total: 3, unseen: 0 } });
+  });
+
+  it('are discarded after sign-out or account switch while a check is in flight', async () => {
+    for (const event of ['session-cleared', 'user-logged-in'] as const) {
+      await landed('INBOX');
+      let answer!: () => void;
+      heldCheck = new Promise<void>((resolve) => { answer = resolve; });
+      counts.INBOX = { total: 3, unseen: 1 };
+      await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
+      await settle();
+      expect(statusChecks()).toHaveLength(1);
+      window.dispatchEvent(new CustomEvent(event));
+      answer();
+      await settle();
+      expect(told).toEqual([]);
+      fetchMock.mockClear();
+      counts = { INBOX: { total: 3, unseen: 2 }, Archive: { total: 5, unseen: 4 } };
+    }
+  });
+
+  it('are asked for when \\Seen is spelled in another case', async () => {
+    await landed('INBOX');
+    counts.INBOX = { total: 3, unseen: 1 };
+    await messageOperations.setFlag('INBOX', ['7'], ['\\seen'], 'add');
+    await settle();
+    expect(statusChecks()).toEqual(['/mailboxes/INBOX/status']);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ type: 'inbox-counts', counts: { total: 3, unseen: 1 } });
   });
 });

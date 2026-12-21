@@ -227,6 +227,7 @@ export class MessageSyncService extends EventTarget {
       this.newsPending = false;
       this.newsOf.clear();
       this.unreadOf.clear();
+      this.unreadGeneration++;
       this.heard = null;
       this.forgetListings();
       this.latestMailboxes = null;
@@ -242,6 +243,7 @@ export class MessageSyncService extends EventTarget {
       this.newsPending = false;
       this.newsOf.clear();
       this.unreadOf.clear();
+      this.unreadGeneration++;
       this.heard = null;
       this.forgetListings();
       this.latestMailboxes = null;
@@ -794,6 +796,7 @@ export class MessageSyncService extends EventTarget {
   /** The folders whose unread count a write changed, not yet asked about. */
   private unreadOf = new Set<string>();
   private unreadCheck: Promise<void> | null = null;
+  private unreadGeneration = 0;
 
   /**
    * A write changed which of a folder's messages are unread: one opened, or
@@ -811,7 +814,7 @@ export class MessageSyncService extends EventTarget {
    *
    * Writes made while a check is out have one more check made after it, not
    * one each, and those of one gesture (see {@link afterWrites}) are asked
-   * about when it is done.
+   * about together when it is done.
    */
   unreadChanged(mailbox: string) {
     this.unreadOf.add(mailbox.toUpperCase() === FOLDER_INBOX ? FOLDER_INBOX : mailbox);
@@ -819,11 +822,15 @@ export class MessageSyncService extends EventTarget {
   }
 
   private takeUnread() {
-    if (this.unreadCheck || this.unreadOf.size === 0) return;
+    if (this.writing > 0 || this.unreadCheck || this.unreadOf.size === 0) return;
     const folders = [...this.unreadOf];
     this.unreadOf.clear();
+    const generation = this.unreadGeneration;
+    const heard = this.heard;
     this.unreadCheck = (async () => {
-      for (const mailbox of folders) await this.checkCounts(mailbox);
+      const counts = await this.askStatuses(folders, { priority: 'low', background: true });
+      if (generation !== this.unreadGeneration) return;
+      for (const mailbox of folders) this.applyCounts(mailbox, counts.get(mailbox) ?? null, heard);
     })().catch((err) => {
       Logger.error('Failed to read the counts after a write', err);
     }).finally(() => {
@@ -1009,9 +1016,13 @@ export class MessageSyncService extends EventTarget {
    * changed hands: the answer is let go of then.
    */
   private async checkCounts(mailbox: string): Promise<void> {
-    const inbox = mailbox === FOLDER_INBOX;
     const heard = this.heard;
     const counts = await this.askCounts(mailbox).catch(() => null);
+    this.applyCounts(mailbox, counts, heard);
+  }
+
+  private applyCounts(mailbox: string, counts: Counts | null, heard: typeof this.heard): void {
+    const inbox = mailbox === FOLDER_INBOX;
     if (!counts || this.heard !== heard) return;
     const named = (mb: any) => {
       const name = String(mb?.Name ?? mb?.Mailbox);
@@ -1218,13 +1229,16 @@ export class MessageSyncService extends EventTarget {
    * folder's are the answer, and the others' come under `with`. Null for a
    * folder it does not say.
    */
-  private async askStatuses(names: string[]): Promise<Map<string, Counts | null>> {
+  private async askStatuses(
+    names: string[],
+    { priority, background = false }: { priority?: RequestPriority; background?: boolean } = {},
+  ): Promise<Map<string, Counts | null>> {
     const unique = [...new Set(names)];
     const counts = new Map<string, Counts | null>(unique.map((name) => [name, null]));
     const url = statusURL(unique);
     if (!url) return counts;
     const [first, ...others] = unique;
-    const response = await fetchWithTimeout(url);
+    const response = await fetchWithTimeout(url, priority ? { priority } : {}, undefined, { background });
     if (!response.ok) return counts;
     const body = await response.json().catch(() => null);
     counts.set(first, checkedCounts(body));
@@ -1234,7 +1248,12 @@ export class MessageSyncService extends EventTarget {
 
   /** A folder's counts as the server reads them now; null when it does not say. */
   private async askCounts(mailbox: string): Promise<Counts | null> {
-    const response = await fetchWithTimeout(`/mailboxes/${encodeMailboxPath(mailbox)}/status`);
+    const response = await fetchWithTimeout(
+      `/mailboxes/${encodeMailboxPath(mailbox)}/status`,
+      { priority: 'low' },
+      undefined,
+      { background: true },
+    );
     if (!response.ok) return null;
     const body = await response.json().catch(() => null);
     if (typeof body?.total !== 'number' || typeof body?.unseen !== 'number') return null;
