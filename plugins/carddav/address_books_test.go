@@ -1,0 +1,158 @@
+package alpscarddav
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/emersion/go-vcard"
+)
+
+// sharedBook is a second address book in the same home set as testBook.
+const sharedBook = "/ada/contacts/shared/"
+
+func person(uid, name, email string) vcard.Card {
+	card := vcard.Card{}
+	card.SetValue(vcard.FieldVersion, "4.0")
+	card.SetValue(vcard.FieldUID, uid)
+	card.SetValue(vcard.FieldFormattedName, name)
+	card.SetValue(vcard.FieldEmail, email)
+	return card
+}
+
+// twoBooks is an account with Grace in its first address book and Alan in a
+// second one.
+func twoBooks(t *testing.T) *harness {
+	t.Helper()
+	h := newHarness(t)
+	h.dav.more = []string{sharedBook}
+	h.dav.save(testBook+"grace.vcf", grace("+1 555 0100"))
+	h.dav.save(sharedBook+"alan.vcf", person("urn:uuid:alan", "Alan Turing", "alan@example.com"))
+	return h
+}
+
+func listedPaths(h *harness, query string) []string {
+	h.t.Helper()
+	r := h.do("GET", "/contacts"+query, nil)
+	h.expect(r, http.StatusOK)
+	var list struct{ Contacts []ContactData }
+	h.decode(r, &list)
+	var paths []string
+	for _, c := range list.Contacts {
+		paths = append(paths, c.Path)
+	}
+	return paths
+}
+
+// The contact list read the first address book the server listed and no
+// other, so a contact kept in a second book was never shown or suggested.
+func TestContactsOfEveryAddressBookAreListed(t *testing.T) {
+	h := twoBooks(t)
+	got := strings.Join(listedPaths(h, ""), " ")
+	if want := testBook + "grace.vcf " + sharedBook + "alan.vcf"; got != want {
+		t.Fatalf("listed %q, want %q", got, want)
+	}
+	got = strings.Join(listedPaths(h, "?query=alan"), " ")
+	if want := sharedBook + "alan.vcf"; got != want {
+		t.Fatalf("the search found %q, want %q", got, want)
+	}
+}
+
+// A contact is saved, filed and deleted in the address book it is in.
+func TestAContactInAnotherAddressBookIsChangedThere(t *testing.T) {
+	h := twoBooks(t)
+	alan := sharedBook + "alan.vcf"
+
+	opened := h.opened(alan)
+	r := h.do("POST", "/contacts/"+pathParam(alan)+"/edit", map[string]any{
+		"name": "Alan M. Turing", "email": "alan@example.com", "etag": opened.ETag,
+	})
+	h.expect(r, http.StatusOK)
+	var saved struct{ Path string }
+	h.decode(r, &saved)
+	if saved.Path != alan {
+		t.Fatalf("saved at %q, want %q", saved.Path, alan)
+	}
+	if got := valueOf(h.dav.get(t, alan).Card, vcard.FieldFormattedName); got != "Alan M. Turing" {
+		t.Fatalf("stored name %q", got)
+	}
+
+	h.expect(h.do("POST", "/contacts/"+pathParam(alan)+"/categories", map[string]any{"categories": []string{"Work"}}), http.StatusOK)
+	if got := valueOf(h.dav.get(t, alan).Card, vcard.FieldCategories); got != "Work" {
+		t.Fatalf("stored categories %q", got)
+	}
+
+	h.expect(h.do("DELETE", "/contacts/"+pathParam(alan), nil), http.StatusOK)
+	if got := strings.Join(listedPaths(h, ""), " "); got != testBook+"grace.vcf" {
+		t.Fatalf("after the delete the list is %q", got)
+	}
+}
+
+// A new contact goes to the first address book, and a recipient whose address
+// any of the account's books already holds is left alone.
+func TestANewContactGoesToTheFirstAddressBook(t *testing.T) {
+	h := twoBooks(t)
+
+	r := h.do("POST", "/contacts/create", map[string]any{"name": "Alan", "email": "ALAN@example.com"})
+	h.expect(r, http.StatusOK)
+	var known struct{ Path string }
+	h.decode(r, &known)
+	if want := sharedBook + "alan.vcf"; known.Path != want {
+		t.Fatalf("a known recipient was saved at %q, want the card at %q left alone", known.Path, want)
+	}
+
+	r = h.do("POST", "/contacts/create", map[string]any{"name": "Edsger Dijkstra", "email": "edsger@example.com"})
+	h.expect(r, http.StatusOK)
+	var created struct{ Path string }
+	h.decode(r, &created)
+	if !strings.HasPrefix(created.Path, testBook) {
+		t.Fatalf("created at %q, want a card in %q", created.Path, testBook)
+	}
+}
+
+// A path is taken only inside one of the account's address books, and never
+// as a book itself.
+func TestOnlyPathsInsideAnAddressBookAreChanged(t *testing.T) {
+	h := twoBooks(t)
+	for _, p := range []string{
+		sharedBook,
+		testHome + "elsewhere/alan.vcf",
+		sharedBook + "../elsewhere/alan.vcf",
+		"/ada/contacts/shared-backup/alan.vcf",
+	} {
+		if r := h.do("DELETE", "/contacts/"+pathParam(p), nil); r.status != http.StatusForbidden {
+			t.Errorf("DELETE of %q answered %d, want 403: %s", p, r.status, r.body)
+		}
+		r := h.do("POST", "/contacts/"+pathParam(p)+"/categories", map[string]any{"categories": []string{"Work"}})
+		if r.status != http.StatusForbidden {
+			t.Errorf("filing %q answered %d, want 403: %s", p, r.status, r.body)
+		}
+	}
+	if len(listedPaths(h, "")) != 2 {
+		t.Fatal("a refused request changed the address books")
+	}
+}
+
+// A group is suggested from whichever address book holds it, and its members
+// are the cards of that book.
+func TestGroupsOfEveryAddressBookAreSuggested(t *testing.T) {
+	h := twoBooks(t)
+	group := vcard.Card{}
+	group.SetValue(vcard.FieldVersion, "4.0")
+	group.SetValue(vcard.FieldUID, "urn:uuid:codebreakers")
+	group.SetValue(vcard.FieldFormattedName, "Codebreakers")
+	group.SetValue(vcard.FieldKind, "group")
+	group[vcard.FieldMember] = []*vcard.Field{{Value: "urn:uuid:alan"}}
+	h.dav.save(sharedBook+"codebreakers.vcf", group)
+
+	r := h.do("GET", "/contacts/group-suggestions?query=code", nil)
+	h.expect(r, http.StatusOK)
+	var groups []struct {
+		Name    string
+		Members []struct{ Name, Address string }
+	}
+	h.decode(r, &groups)
+	if len(groups) != 1 || groups[0].Name != "Codebreakers" || len(groups[0].Members) != 1 || groups[0].Members[0].Address != "alan@example.com" {
+		t.Fatalf("group suggestions = %+v", groups)
+	}
+}

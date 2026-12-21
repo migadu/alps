@@ -43,7 +43,9 @@ const (
 // new ETag, and a PUT carrying If-Match is refused with 412 unless it names
 // the stored version.
 type memBooks struct {
-	empty   bool
+	empty bool
+	// more are the address books the home set lists after testBook.
+	more    []string
 	mu      sync.Mutex
 	version int
 	objects map[string]carddav.AddressObject
@@ -64,11 +66,19 @@ func (b *memBooks) ListAddressBooks(context.Context) ([]carddav.AddressBook, err
 	if b.empty {
 		return []carddav.AddressBook{}, nil
 	}
-	return []carddav.AddressBook{{
+	books := []carddav.AddressBook{{
 		Path:                 testBook,
 		Name:                 "Contacts",
 		SupportedAddressData: []carddav.AddressDataType{{ContentType: vcard.MIMEType, Version: "4.0"}},
-	}}, nil
+	}}
+	for _, p := range b.more {
+		books = append(books, carddav.AddressBook{
+			Path:                 p,
+			Name:                 path.Base(p),
+			SupportedAddressData: []carddav.AddressDataType{{ContentType: vcard.MIMEType, Version: "4.0"}},
+		})
+	}
+	return books, nil
 }
 
 func (b *memBooks) GetAddressBook(ctx context.Context, p string) (*carddav.AddressBook, error) {
