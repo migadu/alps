@@ -226,6 +226,7 @@ export class MessageSyncService extends EventTarget {
       this.listed = false;
       this.newsPending = false;
       this.newsOf.clear();
+      this.unreadOf.clear();
       this.heard = null;
       this.forgetListings();
       this.latestMailboxes = null;
@@ -240,6 +241,7 @@ export class MessageSyncService extends EventTarget {
       this.listed = false;
       this.newsPending = false;
       this.newsOf.clear();
+      this.unreadOf.clear();
       this.heard = null;
       this.forgetListings();
       this.latestMailboxes = null;
@@ -785,7 +787,49 @@ export class MessageSyncService extends EventTarget {
         this.refreshAsked = false;
         this.sync({ refresh });
       }
+      if (this.writing === 0) this.takeUnread();
     }
+  }
+
+  /** The folders whose unread count a write changed, not yet asked about. */
+  private unreadOf = new Set<string>();
+  private unreadCheck: Promise<void> | null = null;
+
+  /**
+   * A write changed which of a folder's messages are unread: one opened, or
+   * marked read or unread. The folder's counts are asked for, and the sidebar
+   * shows them (`inbox-counts`, `folder-counts`), as it does on pushed news of
+   * a folder not on screen (see {@link checkCounts}).
+   *
+   * The count stood as it was until the next poll, minutes later, beside a
+   * row already shown as read.
+   *
+   * The counts alone, also for the folder on screen: its rows are painted by
+   * whoever made the write, and the listing is not read again for them. Asked
+   * of the server and not worked out here, where a conversation's messages
+   * lie in several folders and not every one of them is listed.
+   *
+   * Writes made while a check is out have one more check made after it, not
+   * one each, and those of one gesture (see {@link afterWrites}) are asked
+   * about when it is done.
+   */
+  unreadChanged(mailbox: string) {
+    this.unreadOf.add(mailbox.toUpperCase() === FOLDER_INBOX ? FOLDER_INBOX : mailbox);
+    if (this.writing === 0) this.takeUnread();
+  }
+
+  private takeUnread() {
+    if (this.unreadCheck || this.unreadOf.size === 0) return;
+    const folders = [...this.unreadOf];
+    this.unreadOf.clear();
+    this.unreadCheck = (async () => {
+      for (const mailbox of folders) await this.checkCounts(mailbox);
+    })().catch((err) => {
+      Logger.error('Failed to read the counts after a write', err);
+    }).finally(() => {
+      this.unreadCheck = null;
+      this.takeUnread();
+    });
   }
 
   /**

@@ -142,6 +142,11 @@ export class MessageOperationsService {
     } catch (err) {
       Logger.error('Failed to set flag', err);
       return { ok: false, reason: 'failed', applied };
+    } finally {
+      // The sidebar's unread count follows what was written, the part of a
+      // refused write that was made too. `set` replaces every flag, \Seen
+      // among them.
+      if (applied > 0 && (action === 'set' || flags.includes(FLAG_SEEN))) messageSync.unreadChanged(mailbox);
     }
   }
 
