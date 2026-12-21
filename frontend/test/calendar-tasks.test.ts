@@ -201,6 +201,21 @@ describe('the calendar page', () => {
         expect(el.openTask).toBeUndefined();
     });
 
+    it('completes a task from Agenda without opening the panel and refreshes the list', async () => {
+        const { el, fetchTasks } = await calendarPage([rent]);
+        const complete = vi.spyOn(tasksService, 'completeTask').mockResolvedValue({ ...rent, status: 'completed' });
+        el.viewMode = 'agenda';
+        el.currentDate = new Date(2026, 8, 15);
+        await el.updateComplete;
+        const list = shadow<El>(el, 'calendar-list-view');
+        await list.updateComplete;
+        fetchTasks.mockResolvedValue({ tasks: [], calendars: [], failedCalendars: 0 });
+        shadow(list, 'alps-round-checkbox').click();
+        await vi.waitFor(() => expect(list.events).toHaveLength(0));
+        expect(complete).toHaveBeenCalledWith(rent.path, true, 'en');
+        expect(el.openTask).toBeUndefined();
+    });
+
     it('ticks off a task from its panel, shows it done there, then reads the calendar again', async () => {
         const { el, events, fetchTasks } = await calendarPage();
         const complete = vi.spyOn(tasksService, 'completeTask').mockResolvedValue({ ...rent, status: 'completed' });
@@ -261,20 +276,43 @@ describe('a task chip', () => {
             const tasks = chips.filter(c => c.classList.contains('task'));
             expect(chips).toHaveLength(2);
             expect(tasks).toHaveLength(1);
-            expect(tasks[0].querySelector('svg')).not.toBeNull();
+            expect(tasks[0].querySelector('svg') ?? tasks[0].querySelector('calendar-event-state')?.shadowRoot?.querySelector('svg')).toBeTruthy();
             // Outlined in its list's colour, on the page's background.
             expect(paintOf(tasks[0], 'border')).toBe('1px solid #16a34a');
             expect(paintOf(tasks[0], 'background-color')).toBe('#ffffff');
         }
     });
 
-    it('marks completed tasks with a completed badge and list-view completed class', async () => {
-        const [doneChip] = taskChips([task('done', { due: '2026-09-15T00:00:00Z', allDay: true, status: 'completed' })], { includeCompleted: true });
-        const list = await mount<El>('calendar-list-view', { i18nStore, events: [{ ...doneChip, color: '#16a34a' }] });
-        const item = shadow(list, '.event-item');
-        expect(item.classList.contains('completed')).toBe(true);
-        const state = shadow<El>(list, 'calendar-event-state');
-        await state.updateComplete;
-        expect(shadow(state, '.glyph').classList.contains('completed')).toBe(true);
+    const [doneChip] = taskChips([task('done', { due: chip.start, allDay: true, status: 'completed' })], { includeCompleted: true });
+
+    it('uses the same SVG check for open and completed tasks in Month and the time grids', async () => {
+        const events = [chip, doneChip];
+        const month = await mount<El>('calendar-month-view', { i18nStore, date: new Date(2026, 8, 1), events });
+        const grid = await mount<El>('calendar-time-grid', { i18nStore, days: [new Date(2026, 8, 15)], events });
+
+        for (const view of [month, grid]) {
+            const checks = shadowAll(view, '.event-chip.task').map(item => {
+                const use = item.querySelector('svg use') ?? item.querySelector('calendar-event-state')?.shadowRoot?.querySelector('svg use');
+                return use?.getAttribute('href')?.split('#').pop();
+            });
+            expect(checks).toEqual(['check', 'check']);
+            expect(shadowAll(view, '.event-chip.task.completed')).toHaveLength(1);
+        }
+    });
+
+    it('offers a separate checkbox to complete or reopen each writable task in Agenda', async () => {
+        const locked = { ...chip, task: { ...chip.task!, readOnly: true } };
+        const list = await mount<El>('calendar-list-view', { i18nStore, events: [chip, doneChip, locked] });
+        const opened = record(list, 'open-task');
+        const toggles = record<CustomEvent>(list, 'toggle-complete');
+        const boxes = shadowAll<El>(list, 'alps-round-checkbox');
+        expect(boxes.map(box => box.checked)).toEqual([false, true, false]);
+        expect(shadowAll(list, '.event-item.completed')).toHaveLength(1);
+        for (const box of boxes) {
+            expect(box.closest('button')).toBeNull();
+            shadow(box, 'button').click();
+        }
+        expect(toggles.map(e => e.detail)).toEqual([{ task: chip.task, done: true }, { task: doneChip.task, done: false }]);
+        expect(opened).toHaveLength(0);
     });
 });
