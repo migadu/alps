@@ -29,10 +29,11 @@ import (
 //
 // It is written after secondFactorNoticeAfter refused codes for the mailbox
 // within secondFactorNoticeWindow, on this node, whether they came in one
-// sign-in or in several, and when a code is turned away by the rate limit. An
-// account gets one in secondFactorNoticeEvery at most: the time of the last
-// is kept in the account's store, for every node, and in this node's memory,
-// for a store that forgets.
+// sign-in or in several, and when a code is turned away because the mailbox's
+// refused codes reached their limit. An account gets one in
+// secondFactorNoticeEvery at most: the time of the last is kept in the
+// account's store, for every node, and in this node's memory, for a store
+// that forgets.
 const (
 	secondFactorNoticeAfter  = 3
 	secondFactorNoticeWindow = time.Hour
@@ -102,12 +103,15 @@ func secondFactorGiven(ctx *alps.Context, session *alps.Session) {
 
 // codeRefused counts a code refused for the pending sign-in's mailbox, and
 // tells the owner once there have been enough. limited says the code was
-// turned away by the rate limit, which is reason enough by itself. It never
-// fails: the answer to the code is the same whether or not the owner could be
-// told.
+// turned away by a rate limit, unread. That is reason enough by itself when
+// the limit is the one on the mailbox's refused codes, which the nodes count
+// together, and none when other sign-ins reached it: the code may have been
+// right. It never fails: the answer to the code is the same whether or not
+// the owner could be told.
 func codeRefused(ctx *alps.Context, session *alps.Session, limited bool) {
 	who := refusedCodesKey(ctx, session)
 	now := secondFactorNoticeNow()
+	enough := limited && ctx.Server.RateLimiter.SecondFactorCodesLimited(session)
 
 	refusedCodes.Lock()
 	forgetOldRefusals(now)
@@ -120,10 +124,10 @@ func codeRefused(ctx *alps.Context, session *alps.Session, limited bool) {
 	}
 	refusedCodes.counts[who] = count
 	told, wasTold := refusedCodes.told[who]
-	due := (limited || count.n >= secondFactorNoticeAfter) && !(wasTold && now.Sub(told) < secondFactorNoticeEvery)
+	due := (enough || count.n >= secondFactorNoticeAfter) && !(wasTold && now.Sub(told) < secondFactorNoticeEvery)
 	if due {
 		// Taken before the message is written, so that two codes refused at
-		// once write one. Given back below if it cannot be written.
+		// once write one. Put right below if this one writes none.
 		refusedCodes.told[who] = now
 	}
 	refusedCodes.Unlock()
@@ -131,7 +135,7 @@ func codeRefused(ctx *alps.Context, session *alps.Session, limited bool) {
 		return
 	}
 
-	written, err := tellOwnerOfRefusedCodes(ctx, session, now)
+	toldAt, err := tellOwnerOfRefusedCodes(ctx, session, now)
 	if err != nil {
 		// Not told: the next refused code tries again.
 		refusedCodes.Lock()
@@ -144,22 +148,27 @@ func codeRefused(ctx *alps.Context, session *alps.Session, limited bool) {
 		ctx.Server.Logger().Errorf("second factor: the notice of refused codes could not be stored for %s: %v", session.Username(), err)
 		return
 	}
-	if written {
-		ctx.Server.Logger().Slog().Info("refused codes notice stored",
-			"user", session.Username(),
-			"ip", ctx.ClientIP(),
-			"session", session.ID())
+	if !toldAt.Equal(now) {
+		// Another node told the owner. The day runs from then.
+		refusedCodes.Lock()
+		refusedCodes.told[who] = toldAt
+		refusedCodes.Unlock()
+		return
 	}
+	ctx.Server.Logger().Slog().Info("refused codes notice stored",
+		"user", session.Username(),
+		"ip", ctx.ClientIP(),
+		"session", session.ID())
 }
 
 // tellOwnerOfRefusedCodes stores the message in the account's INBOX, unless
 // the account's store says it was told within the day, on any node. It
-// reports whether it stored one.
-func tellOwnerOfRefusedCodes(ctx *alps.Context, session *alps.Session, now time.Time) (bool, error) {
+// returns when the owner was told: now, or the time in the store.
+func tellOwnerOfRefusedCodes(ctx *alps.Context, session *alps.Session, now time.Time) (time.Time, error) {
 	store := session.Store()
 	var last secondFactorNoticeRecord
 	if err := provider.GetFresh(store, secondFactorNoticeKey, &last); err == nil && !last.At.IsZero() && now.Sub(last.At) < secondFactorNoticeEvery {
-		return false, nil
+		return last.At, nil
 	}
 
 	lang := ""
@@ -179,14 +188,14 @@ func tellOwnerOfRefusedCodes(ctx *alps.Context, session *alps.Session, now time.
 		return err
 	})
 	if err != nil {
-		return false, err
+		return time.Time{}, err
 	}
 	// The message is in the mailbox. A time that cannot be kept costs at
 	// most another message from another node.
 	if err := store.Put(secondFactorNoticeKey, secondFactorNoticeRecord{At: now.UTC()}); err != nil {
 		ctx.Server.Logger().Errorf("second factor: the time of the notice could not be kept for %s: %v", session.Username(), err)
 	}
-	return true, nil
+	return now, nil
 }
 
 type refusedCodesFacts struct {
@@ -200,11 +209,12 @@ type refusedCodesFacts struct {
 // of its own, and a reply to this one goes nowhere else.
 func refusedCodesMessage(words noticeWords, facts refusedCodesFacts) []byte {
 	// What the browser said of itself is the visitor's to choose: kept to
-	// one line of ordinary length.
+	// one line of ordinary length, and to whole characters.
 	agent := strings.Join(strings.Fields(facts.agent), " ")
 	if len(agent) > 200 {
 		agent = agent[:200]
 	}
+	agent = strings.ToValidUTF8(agent, "")
 
 	var text strings.Builder
 	fmt.Fprintf(&text, words.lead+"\r\n\r\n", facts.address)
