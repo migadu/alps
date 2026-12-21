@@ -58,7 +58,7 @@ ALPS keeps sessions, and everything tied to them, in the memory of the process. 
 
 - **Every session**, with its mail connections and its cache ([SESSIONS.md](SESSIONS.md)). A browser comes back without the password only when `[server] login_key` is set and unchanged, and the browser still sends its `alps_session` cookie and a valid `alps_login_token` (one written at most 30 days earlier). ALPS then opens a new session from the token on the browser's first request (see [Session Restoration](SESSIONS.md#session-restoration)). Without `login_key`, every user signs in again after a restart.
 - **Uploaded attachments** not yet sent or saved in a draft. The composer's next save or send is refused with 409 `missing_attachments`, and the composer lists the files to add again ([ATTACHMENTS.md](ATTACHMENTS.md)).
-- **Sign-ins waiting for a security key or recovery code**, and security-key enrolments in progress. They have to start over ([WEBAUTHN.md](WEBAUTHN.md)).
+- **Sign-ins waiting for a security key, an authenticator code or a recovery code**, and enrolments of a security key or an authenticator app in progress. They have to start over ([WEBAUTHN.md](WEBAUTHN.md)).
 - **Open event streams** (`/events`, with `push_new_mail`).
 - **Rate-limit counts and lockouts** ([RATELIMIT.md](RATELIMIT.md#where-the-state-lives)).
 - **In-memory caches**: the CalDAV and CardDAV home sets and CalDAV's scheduling details for each connection ([CDAV.md](CDAV.md#home-set-caching)), and the `multi` provider's autodiscovery answers.

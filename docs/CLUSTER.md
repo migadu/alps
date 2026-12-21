@@ -25,7 +25,7 @@ The cluster carries nothing else:
 
 - Sessions, uploaded attachments and event streams stay on the node that holds them (see [Node-Local State](#5-node-local-state-and-session-affinity)).
 - Certificates are not sent over the cluster, and no message goes out when a certificate is issued or renewed. The nodes share certificates through S3.
-- Changes to an account's security keys and recovery codes stay consistent through IMAP METADATA, not through the cluster (see [WEBAUTHN_COORDINATION.md](WEBAUTHN_COORDINATION.md)). With `[cluster]` enabled, recovery codes are offered only when the account's store is IMAP METADATA (see [WEBAUTHN.md](WEBAUTHN.md)).
+- Changes to an account's security keys, authenticator app and recovery codes stay consistent through IMAP METADATA, not through the cluster (see [WEBAUTHN_COORDINATION.md](WEBAUTHN_COORDINATION.md)). With `[cluster]` enabled, recovery codes and the authenticator app are offered only when the account's store is IMAP METADATA (see [WEBAUTHN.md](WEBAUTHN.md)).
 
 Several nodes can also run without `[cluster]`. Each one then acts as a standalone instance. It counts rate limits on its own, its sessions learn of a key enrolled on another node only from their own periodic read, and with Let's Encrypt it runs its own warm passes and renewals. A node uses a certificate it finds in a shared S3 store, but nothing stops several nodes from requesting the same certificate at about the same time. Several nodes that use Let's Encrypt therefore need `[cluster]`.
 

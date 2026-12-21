@@ -103,7 +103,7 @@ The multi provider routes a master user's login by the mailbox's domain. A mailb
 ---
 
 ## 2. Rate Limiting (`[server.rate_limit]`)
-Limits how often passwords and recovery codes can be tried. The limits apply to sign-in and to every other check of an account's password or recovery code: the current password asked for by a password change and by changes to the second factor, recovery-code sign-ins, and the password given when linking another account. Each node counts on its own unless `[cluster]` is enabled. See [RATELIMIT.md](RATELIMIT.md) for what counts as an attempt and how lockouts work.
+Limits how often passwords, authenticator codes and recovery codes can be tried. The limits apply to sign-in and to every other check of an account's password or code: the current password asked for by a password change and by changes to the second factor, sign-ins with an authenticator app's code or a recovery code, and the password given when linking another account. Each node counts on its own unless `[cluster]` is enabled. See [RATELIMIT.md](RATELIMIT.md) for what counts as an attempt and how lockouts work.
 
 | Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
@@ -152,14 +152,14 @@ What is logged about users, whatever `access` says:
 | :--- | :--- | :--- |
 | `sign-in` | info | `user`, `ip`, `session`, `2fa`, `remember`, `restored`, `agent` |
 | `sign-in awaits second factor` | info | `user`, `ip`, `session` |
-| `sign-in failed` | warn | `user`, `ip`, `reason` (`bad credentials`, `rate limited`, `connection limit`, `second factor refused`, `recovery code refused`, `error`), plus `agent`, `detail`, `session` or `error`. With `bad credentials`, `error` says why the login was refused, such as the mail server's answer or, under `multi`, `no mail provider configured for domain ...`; the password is never logged |
+| `sign-in failed` | warn | `user`, `ip`, `reason` (`bad credentials`, `rate limited`, `connection limit`, `second factor refused`, `authenticator code refused`, `recovery code refused`, `error`), plus `agent`, `detail`, `session` or `error`. With `bad credentials`, `error` says why the login was refused, such as the mail server's answer or, under `multi`, `no mail provider configured for domain ...`; the password is never logged |
 | `session restored` | info | `user`, `ip`, `session` — a browser signed back in with its login token, e.g. after a restart |
 | `session not restored` | warn | `user`, `ip`, `error` — a login token could not restore a session because the mail server failed (not because the password was refused) |
 | `account switch` | info | `user`, `to`, `ip`, `session` (the new one), `2fa_trusted` |
 | `account switch awaits second factor` | info | `user`, `to`, `ip`, `session` (the new one) |
 | `session ended` | info | `user`, `session`, `duration`, `reason` (`sign-out`, `idle`, `max-age`, `switched`, `evicted`, `auth-error`, `mail-server-unavailable`) |
 
-A `sign-in` completed with a second factor also carries `factor` (`security key` or `recovery code`, the latter with `recovery_codes_left`).
+A `sign-in` completed with a second factor also carries `factor` (`security key`, `authenticator app` or `recovery code`, the last with `recovery_codes_left`).
 
 `session` is a short hash of the session token, which ties a session's lines together; the token itself is never logged. `ip` is the client address used by the rate limiter, including addresses received through [configured proxies](RATELIMIT.md#client-addresses-behind-a-proxy).
 

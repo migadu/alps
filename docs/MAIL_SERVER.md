@@ -52,13 +52,13 @@ A server that refuses the certificate, or requires one when none is configured, 
 
 ## 2. METADATA: Where ALPS Keeps Its Records
 
-ALPS has no database. It keeps an account's settings (identities among them), linked accounts, security keys and recovery codes, GPG keyring and own CalDAV and CardDAV connections on the IMAP server as server METADATA (RFC 5464). These are entries on mailbox `""`, all under `/private/vendor/alps/`. ALPS uses this store when the server lists `METADATA` or `METADATA-SERVER`. [ARCHITECTURE.md](ARCHITECTURE.md#4-stateless-persistence-imap-metadata) lists the entries and what each one holds.
+ALPS has no database. It keeps an account's settings (identities among them), linked accounts, security keys, authenticator app and recovery codes, GPG keyring and own CalDAV and CardDAV connections on the IMAP server as server METADATA (RFC 5464). These are entries on mailbox `""`, all under `/private/vendor/alps/`. ALPS uses this store when the server lists `METADATA` or `METADATA-SERVER`. [ARCHITECTURE.md](ARCHITECTURE.md#4-stateless-persistence-imap-metadata) lists the entries and what each one holds.
 
 ALPS does not check for METADATA at startup. On a server without it, ALPS still starts and signs users in, but each IMAP connection gets a store of its own, in memory:
 
 - Settings (identities included), linked accounts and security keys last only as long as that one connection. A reconnect or a new sign-in starts empty again, and the session's background connection does not see them.
 - ALPS logs this once per process: `alps/provider: IMAP server doesn't support the METADATA extension, using transient store instead`.
-- Two-factor sign-in with security keys needs METADATA, since a key added without it is not kept. In a cluster, recovery codes also need the METADATA store. See [WEBAUTHN.md](WEBAUTHN.md#storage-mechanism) and [WEBAUTHN_COORDINATION.md](WEBAUTHN_COORDINATION.md), which also say how ALPS lists the versioned entries.
+- Two-factor sign-in, with security keys or an authenticator app, needs METADATA, since a key or an app added without it is not kept. In a cluster, recovery codes and the authenticator app also need the METADATA store. See [WEBAUTHN.md](WEBAUTHN.md#storage-mechanism) and [WEBAUTHN_COORDINATION.md](WEBAUTHN_COORDINATION.md), which also say how ALPS lists the versioned entries.
 
 Use a server without METADATA only for trying ALPS out.
 

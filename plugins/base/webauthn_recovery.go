@@ -18,7 +18,8 @@ import (
 // given the second factor, so it can add a new key and remove the old one.
 // Without them only the operator could help, by removing the account's record.
 //
-// The first key comes with ten, shown once in the answer that adds it; new
+// The first key, or the authenticator app when it comes first, comes with
+// ten, shown once in the answer that adds it; new
 // ones replace them when asked for (handleRecoveryCodes). The record keeps
 // each as its SHA-256 alone. A code is fifty random bits, and is tried only
 // against the login limits, so a plain hash is enough to keep it from being
@@ -137,8 +138,8 @@ type recoveryCodesRequest struct {
 
 // handleRecoveryCodes replaces the account's recovery codes with new ones,
 // and answers with them, once. It is as strong a change as removing a key,
-// and takes as much: the account must have a key, the session must have
-// given it, and the account's password must be given again (see
+// and takes as much: the account must have a second factor, the session
+// must have given it, and the account's password must be given again (see
 // confirmCurrentPassword).
 //
 // The refusals carry stable codes for the page, besides the password's:
@@ -163,7 +164,7 @@ func handleRecoveryCodes(ctx *alps.Context) error {
 			ctx.Server.Logger().Errorf("WebAuthn recovery codes: failed to load credentials for user %s: %v", ctx.Session.Username(), err)
 			return ctx.JSON(http.StatusServiceUnavailable, map[string]string{"error": "keys_unavailable"})
 		}
-		if len(creds.Credentials) == 0 {
+		if creds.factors() == 0 {
 			return ctx.JSON(http.StatusConflict, map[string]string{"error": "no_security_key"})
 		}
 		// Checked before the password, so that a session without the second
@@ -245,7 +246,7 @@ func handleVerifyRecovery(ctx *alps.Context) error {
 			ctx.Server.Logger().Errorf("WebAuthn recovery: failed to load credentials for user %s: %v", username, err)
 			return ctx.JSON(http.StatusServiceUnavailable, map[string]string{"error": "keys_unavailable"})
 		}
-		if !creds.Enabled || len(creds.Credentials) == 0 {
+		if !creds.Enabled || creds.factors() == 0 {
 			return alps.NewHTTPError(http.StatusBadRequest, "2FA not enabled")
 		}
 

@@ -26,6 +26,43 @@ type UserCredentials struct {
 	// webauthn_recovery.go). The codes themselves are shown once and kept
 	// nowhere.
 	RecoveryCodes []string `json:"recovery_codes,omitempty"`
+	// The account's authenticator app, when it has one (see totp.go).
+	TOTP *TOTPInfo `json:"totp,omitempty"`
+}
+
+// TOTPInfo is the account's authenticator app: the secret the two share, and
+// the step of the last code taken, so that no code is taken twice.
+type TOTPInfo struct {
+	Secret   string `json:"secret"`
+	AddedAt  string `json:"added_at"`
+	LastStep int64  `json:"last_step,omitempty"`
+}
+
+// hasTOTP reports whether the account has an authenticator app.
+func (c *UserCredentials) hasTOTP() bool {
+	return c.TOTP != nil && c.TOTP.Secret != ""
+}
+
+// factors is how many second factors the account has: its security keys, and
+// its authenticator app. Signing in asks for one of them when there is any.
+func (c *UserCredentials) factors() int {
+	n := len(c.Credentials)
+	if c.hasTOTP() {
+		n++
+	}
+	return n
+}
+
+// noFactorLeft is called when a factor was removed: without any left the
+// second factor is off, and with it the trust that waived it for linked
+// accounts, which must not come back with the next factor.
+func (c *UserCredentials) noFactorLeft() bool {
+	if c.factors() > 0 {
+		return false
+	}
+	c.Enabled = false
+	c.setTrust(false)
+	return true
 }
 
 // setTrust turns trust in linked accounts on or off, and marks trust turned
@@ -84,9 +121,9 @@ func (u *webauthnUser) WebAuthnCredentials() []webauthn.Credential {
 //
 // Trust in linked accounts is read as off unless it counts (see
 // alps.TrustCounts), whatever the record says, so the settings show it off and
-// the next save drops it. A record without a key trusts no linked account:
-// such a record could be written before, and enrolling a first key into it
-// carried the trust over. Nor does trust turned on before it took a key, the
+// the next save drops it. A record without a second factor trusts no linked
+// account: such a record could be written before, and enrolling a first key
+// into it carried the trust over. Nor does trust turned on before it took a key, the
 // second factor and the password, which such a record does not mark.
 func loadCredentials(session *alps.Session) (*UserCredentials, error) {
 	return readCredentials(session.ReadWebAuthn)
@@ -99,17 +136,18 @@ func readCredentials(read func(interface{}) error) (*UserCredentials, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	if !alps.TrustCounts(creds.TrustLinkedAccounts, creds.TrustLinkedAccountsVersion, len(creds.Credentials)) {
+	if !alps.TrustCounts(creds.TrustLinkedAccounts, creds.TrustLinkedAccountsVersion, creds.factors()) {
 		creds.setTrust(false)
 	}
 	return &creds, nil
 }
 
 // saveCredentials stores the account's WebAuthn record, or removes it when
-// there is no key left in it. Trust in linked accounts waives a second factor,
-// so it means nothing without one and is not kept on its own.
+// there is no key and no authenticator app left in it. Trust in linked
+// accounts waives a second factor, so it means nothing without one and is not
+// kept on its own, and nor are the recovery codes.
 func saveCredentials(write func(interface{}) error, creds *UserCredentials) error {
-	if creds == nil || len(creds.Credentials) == 0 {
+	if creds == nil || creds.factors() == 0 {
 		return write(nil)
 	}
 	return write(creds)
