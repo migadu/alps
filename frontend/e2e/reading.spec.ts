@@ -344,6 +344,33 @@ test("opening an unread message marks it read", async ({ page }) => {
   await expect(page.locator("alps-message-reader").getByRole("button", { name: "Mark as unread" })).toBeVisible();
 });
 
+test("the Inbox's unread count follows a message opened, and one marked unread again", async ({ page }) => {
+  const subject = `Counted ${Date.now()}`;
+  await deliver({
+    subject,
+    raw: rfc822(subject, ["Content-Type: text/plain; charset=utf-8"], "Newly arrived."),
+  });
+
+  await login(page);
+  await expect(row(page, subject)).toHaveClass(/\bunread\b/);
+  // No badge is a count of none. Other tests leave unread mail of their own
+  // in the Inbox, so the count is read, not assumed.
+  const badge = page.locator('alps-folder-list .folder-item[title="Inbox"] .folder-badge');
+  const unread = async () => ((await badge.count()) ? Number(await badge.textContent()) : 0);
+  const before = await unread();
+  expect(before).toBeGreaterThan(0);
+
+  // Well inside the five minutes to the next poll, which would bring the
+  // count whatever the page did.
+  await openMessage(page, subject);
+  await expect(row(page, subject)).not.toHaveClass(/\bunread\b/);
+  await expect.poll(unread).toBe(before - 1);
+
+  await page.locator("alps-message-reader").getByRole("button", { name: "Mark as unread", exact: true }).click();
+  await expect(row(page, subject)).toHaveClass(/\bunread\b/);
+  await expect.poll(unread).toBe(before);
+});
+
 for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
   test(`marking a message unread keeps it open at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);

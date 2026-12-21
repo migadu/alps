@@ -1,0 +1,161 @@
+/**
+ * The sidebar's unread count after a message is read or marked unread.
+ *
+ * The write changes how many of the folder's messages are unread, and the
+ * count beside the folder's name follows it then, not at the next poll: the
+ * folder's counts are asked for once the write is made, and given to the page
+ * as pushed news of the folder is (`inbox-counts`, `folder-counts`).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { messageOperations } from '../src/services/message-operations';
+import { messageSync } from '../src/services/message-sync';
+
+const SEEN = '\\Seen';
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+let fetchMock: ReturnType<typeof vi.fn>;
+/** What the server answers a flag write with. */
+let write: () => Response | Promise<Response>;
+/** The counts the server answers a status check with, by folder. */
+let counts: Record<string, { total: number; unseen: number }>;
+/** Holds the next status check back until it is called. */
+let heldCheck: Promise<void> | null;
+let told: any[];
+const onCounts = (e: Event) => told.push({ type: e.type, ...(e as CustomEvent).detail });
+
+const urls = () => fetchMock.mock.calls.map((c) => String(c[0]));
+const statusChecks = () => urls().filter((url) => url.includes('/status'));
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+/** The page has a folder's listing on screen, read at the counts held now. */
+async function landed(mailbox = 'INBOX') {
+  const pending = messageSync.fetch(mailbox, 0, '');
+  await vi.advanceTimersByTimeAsync(500);
+  await pending;
+  fetchMock.mockClear();
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  write = () => json({ ok: 'true', count: 1 });
+  counts = { INBOX: { total: 3, unseen: 2 }, Archive: { total: 5, unseen: 4 } };
+  told = [];
+  heldCheck = null;
+  fetchMock = vi.fn(async (url: string) => {
+    if (url.endsWith('/messages/flag')) return write();
+    const status = /^\/mailboxes\/([^/?]+)\/status/.exec(url);
+    if (status) {
+      const held = heldCheck;
+      heldCheck = null;
+      await held;
+      const answer = counts[decodeURIComponent(status[1])];
+      return json(answer ?? {}, answer ? 200 : 404);
+    }
+    return json({
+      Messages: [], Total: 0,
+      Mailboxes: Object.entries(counts).map(([Name, c]) => ({ Name, Total: c.total, Unseen: c.unseen })),
+    });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  messageSync.addEventListener('inbox-counts', onCounts);
+  messageSync.addEventListener('folder-counts', onCounts);
+});
+
+afterEach(() => {
+  messageSync.removeEventListener('inbox-counts', onCounts);
+  messageSync.removeEventListener('folder-counts', onCounts);
+  messageSync.stop();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  window.dispatchEvent(new CustomEvent('user-logged-in'));
+});
+
+describe('a message read', () => {
+  it('in the Inbox on screen gives the page the Inbox\'s counts as they are now', async () => {
+    await landed('INBOX');
+    counts.INBOX = { total: 3, unseen: 1 };
+    expect(await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add')).toEqual({ ok: true, applied: 1 });
+    await settle();
+    expect(statusChecks()).toEqual(['/mailboxes/INBOX/status']);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ type: 'inbox-counts', counts: { total: 3, unseen: 1 } });
+  });
+
+  it('in another folder gives the page that folder\'s counts', async () => {
+    await landed('Archive');
+    counts.Archive = { total: 5, unseen: 3 };
+    await messageOperations.setFlag('Archive', ['7'], [SEEN], 'add');
+    await settle();
+    expect(statusChecks()).toEqual(['/mailboxes/Archive/status']);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ type: 'folder-counts', mailbox: 'Archive', counts: { total: 5, unseen: 3 } });
+  });
+
+  it('reads the listing on screen no further: the row is already painted', async () => {
+    await landed('INBOX');
+    counts.INBOX = { total: 3, unseen: 1 };
+    await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
+    await settle();
+    expect(urls()).toEqual(['/mailboxes/INBOX/messages/flag', '/mailboxes/INBOX/status']);
+  });
+});
+
+describe('a message marked unread', () => {
+  it('gives the page the folder\'s counts too', async () => {
+    await landed('INBOX');
+    counts.INBOX = { total: 3, unseen: 3 };
+    await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'remove');
+    await settle();
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ type: 'inbox-counts', counts: { total: 3, unseen: 3 } });
+  });
+});
+
+describe('the counts', () => {
+  it('are not asked for after a write that leaves what is unread alone', async () => {
+    await landed('INBOX');
+    await messageOperations.setFlag('INBOX', ['7'], ['\\Flagged'], 'add');
+    await settle();
+    expect(statusChecks()).toEqual([]);
+  });
+
+  it('are not asked for after a write the server refused', async () => {
+    await landed('INBOX');
+    write = () => json({ error: 'server_error' }, 500);
+    await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
+    await settle();
+    expect(statusChecks()).toEqual([]);
+  });
+
+  it('are asked for once more after writes made while a check was out, not once for each', async () => {
+    await landed('INBOX');
+    let answer!: () => void;
+    heldCheck = new Promise<void>((resolve) => { answer = resolve; });
+    counts.INBOX = { total: 3, unseen: 1 };
+    await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
+    await messageOperations.setFlag('INBOX', ['8'], [SEEN], 'add');
+    await messageOperations.setFlag('INBOX', ['9'], [SEEN], 'add');
+    await settle();
+    expect(statusChecks()).toHaveLength(1);
+    counts.INBOX = { total: 3, unseen: 0 };
+    answer();
+    await settle();
+    expect(statusChecks()).toHaveLength(2);
+    expect(told.at(-1)).toMatchObject({ type: 'inbox-counts', counts: { total: 3, unseen: 0 } });
+  });
+
+  it('are asked for when a gesture\'s writes are done, once for each folder', async () => {
+    await landed('INBOX');
+    await messageSync.afterWrites(async () => {
+      await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
+      await messageOperations.setFlag('Archive', ['2'], [SEEN], 'add');
+      await messageOperations.setFlag('INBOX', ['8'], [SEEN], 'add');
+      await settle();
+      expect(statusChecks()).toEqual([]);
+    });
+    await settle();
+    expect(statusChecks().sort()).toEqual(['/mailboxes/Archive/status', '/mailboxes/INBOX/status']);
+  });
+});
