@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/migadu/alps"
 )
@@ -166,6 +167,39 @@ func TestHTTP_ACodeHeldByTheRateLimitTellsTheOwner(t *testing.T) {
 	s.expectNotices(1, "after another")
 }
 
+// A limit that other sign-ins reached says nothing of this mailbox's codes: an
+// owner whose first code, the right one, is held by it is not told that codes
+// were refused.
+func TestHTTP_ALimitOfOtherSignInsDoesNotTellTheOwner(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		limit func(*alps.RateLimitConfig)
+		reach func(*testServer)
+	}{
+		{"the address's", func(c *alps.RateLimitConfig) { c.IPRequestsPerMinute = 2 }, func(*testServer) {}},
+		{"the login's, by refused passwords", func(c *alps.RateLimitConfig) { c.UsernameFailsPerQuarter = 2 }, func(s *testServer) {
+			for i := 0; i < 2; i++ {
+				s.expect(s.do("POST", "/session", map[string]string{"username": testUser, "password": "wrong"}), http.StatusUnauthorized)
+			}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			totp := withTOTPClock(t)
+			withNoticeClock(t)
+			s, _ := newLimitedServer(t, func(o *alps.Options) { tt.limit(o.RateLimitConfig) })
+			s.withWebAuthn()
+			s.login()
+			secret, _ := s.enrolTOTP(totp)
+
+			b := s.atTheKey()
+			tt.reach(s)
+			totp.nextCode()
+			expectError(t, b.giveTOTP(totp.appCode(t, secret, 0)), http.StatusTooManyRequests, "rate_limited")
+			s.expectNotices(0, "after a right code held by a limit")
+		})
+	}
+}
+
 // One message a day is the account's, not a node's: a node that has told no
 // one finds in the account's store that the owner was told, and adds nothing.
 func TestHTTP_AnotherNodeDoesNotTellTheOwnerAgainThatDay(t *testing.T) {
@@ -202,6 +236,39 @@ func TestHTTP_AnotherNodeDoesNotTellTheOwnerAgainThatDay(t *testing.T) {
 		expectError(t, b.giveTOTP(wrong), http.StatusBadRequest, "wrong_code")
 	}
 	s.expectNotices(2, "the next day")
+}
+
+// A node that finds in the store that the owner was told goes by that time,
+// not by when it looked: the owner is told again a day after the last message.
+func TestHTTP_ANodeCountsTheDayFromTheLastNotice(t *testing.T) {
+	totp := withTOTPClock(t)
+	clock := withNoticeClock(t)
+	s := newTestServer(t)
+	s.withWebAuthn()
+	s.login()
+	secret, _ := s.enrolTOTP(totp)
+	wrong := totp.appCode(t, secret, 7)
+	refuseThree := func() {
+		b := s.atTheKey()
+		for i := 0; i < 3; i++ {
+			expectError(t, b.giveTOTP(wrong), http.StatusBadRequest, "wrong_code")
+		}
+	}
+
+	refuseThree()
+	s.expectNotices(1, "after three refused codes")
+
+	refusedCodes.Lock()
+	clear(refusedCodes.counts)
+	clear(refusedCodes.told)
+	refusedCodes.Unlock()
+	clock.now = clock.now.Add(23 * time.Hour)
+	refuseThree()
+	s.expectNotices(1, "on another node, 23 hours after the notice")
+
+	clock.now = clock.now.Add(2 * time.Hour)
+	refuseThree()
+	s.expectNotices(2, "on that node, 25 hours after the notice")
 }
 
 // The message is in the language the account chose in settings.
@@ -277,6 +344,22 @@ func TestTheNoticeOfRefusedCodesIsAReadableMessage(t *testing.T) {
 	for _, line := range strings.Split(string(raw), "\r\n") {
 		if len(line) > 200 {
 			t.Errorf("a line of %d bytes in the message as stored", len(line))
+		}
+	}
+}
+
+// What the browser said of itself is cut between characters, and bytes that
+// are no character are left out: the message says it is UTF-8.
+func TestTheNoticeOfRefusedCodesIsValidUTF8(t *testing.T) {
+	for _, agent := range []string{strings.Repeat("x", 199) + "é", "Mozilla\xff/5.0"} {
+		raw := string(refusedCodesMessage(noticeWordsFor("en"), refusedCodesFacts{address: "ada@example.test", agent: agent}))
+		_, body, _ := strings.Cut(raw, "\r\n\r\n")
+		text, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(body, "\r\n", ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !utf8.Valid(text) {
+			t.Errorf("the text is not UTF-8 for the browser %q", agent)
 		}
 	}
 }
