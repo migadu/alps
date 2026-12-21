@@ -1906,11 +1906,12 @@ export class AlpsFloatingComposer extends LitElement {
 
     // The window grows by the attachment tray's height, up to what the viewport
     // allows: docked, it stops 160px short of the top, which leaves the app
-    // header and a strip of the page in view; expanded, 24px from both edges.
+    // header and a strip of the page in view. Expanded, the window takes the
+    // viewport but for 24px on every side, whatever the tray holds.
     const dockedBase = 500;
     const dockedHeight = Math.min(dockedBase + this.trayHeight, Math.max(dockedBase, this.windowHeight - bottomOffset - 160));
-    const expandedBase = this.windowHeight * 0.8;
-    const expandedHeight = Math.min(expandedBase + this.trayHeight, Math.max(expandedBase, this.windowHeight - 48));
+    const expandedWidth = this.windowWidth - 48;
+    const expandedHeight = this.windowHeight - 48;
 
     let topPx, leftPx, widthPx, heightPx;
     const isMobile = this.windowWidth <= 768;
@@ -1931,7 +1932,7 @@ export class AlpsFloatingComposer extends LitElement {
         topPx = 0;
         this.removeAttribute('expanded');
       } else if (expanded) {
-        widthPx = Math.min(this.windowWidth * 0.85, 800);
+        widthPx = expandedWidth;
         heightPx = expandedHeight;
         leftPx = (this.windowWidth - widthPx) / 2;
         topPx = (this.windowHeight - heightPx) / 2;
@@ -1951,7 +1952,7 @@ export class AlpsFloatingComposer extends LitElement {
       this.style.zIndex = '30000';
       this.removeAttribute('expanded');
     } else if (expanded) {
-      widthPx = Math.min(this.windowWidth * 0.85, 800);
+      widthPx = expandedWidth;
       heightPx = expandedHeight;
       leftPx = (this.windowWidth - widthPx) / 2;
       topPx = (this.windowHeight - heightPx) / 2;
