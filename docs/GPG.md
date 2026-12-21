@@ -154,16 +154,27 @@ Your account's own address, the one you signed in as, is not looked up, because 
 
 ## 6. Reading Encrypted Mail
 
+### PGP/MIME
+
+For a top-level `multipart/encrypted` message with an `application/pgp-encrypted` control part, the reader fetches the second part and decrypts it in the browser. It accepts both ASCII armor and binary OpenPGP data. The reader decodes the enclosed MIME body, using your preferred view when both plain text and HTML are available. Plain text keeps literal markup. HTML passes through the reader's sanitizer with remote content blocked.
+
+Use the download buttons below the encryption notice to save individual decrypted files. The message's original encrypted parts remain available in the attachment list. The reader keeps the decrypted body and files out of its session cache and out of automatic reply and forward quotes.
+
+### Inline PGP
+
 Before the reader shows a message body, the plugin looks for `-----BEGIN PGP MESSAGE-----` in it. If it finds one, it takes the text from there to the first `-----END PGP MESSAGE-----` after it; without such a line, the body is shown as it is, with no banner. It reads that block as an OpenPGP message, and only a block that reads leads it to unlock your private key and decrypt the block. The decrypted text replaces the block, and the message is then shown as HTML. Text around the block is kept.
 
 - Decrypted text that contains `<html`, `<body`, `<p>`, `<div` or `<br` is shown as HTML. Any other text is HTML-escaped, with its line breaks kept.
 - Either way, the result then goes through the reader's HTML sanitizer, as any HTML message does.
+
+### Decryption status
+
 - An info banner says *The content of this message was end-to-end encrypted with GPG.*
 - If decryption fails, the encrypted text stays as it is, under an error banner that names the cause: *This encrypted message could not be read. It may be damaged.* for a block that does not read, *No private GPG key is stored. Import or generate one in Settings.*, *Could not read your GPG keys. Please try again.*, *Decryption was cancelled.* for a cancelled prompt, *This message was not encrypted to your stored GPG key.* when none of the keys the message names is yours, and *Could not decrypt this message with your GPG key.* for any other failure.
 
 ALPS does not check the signature of a message it decrypts. The banner says only that the content was encrypted, not who sent it.
 
-Only the message reader decrypts. The print view shows the armored block.
+Only the message reader decrypts. The print view uses the original message.
 
 ---
 
@@ -184,4 +195,4 @@ The plugin's backend is the `/gpg/keys` routes. Everything else is in its fronte
 | Settings tab `gpg` | The **GPG Keys** tab, the `alps-gpg-settings` component, fetched the first time the tab is shown. |
 | `composer:toolbar` | Returns the lock button, which turns `encryptGpg` on or off for the composer window. |
 | `composer:presend` | Returns the `FormData` unchanged while `encryptGpg` is off; otherwise the `FormData` with the encrypted body, or `false` to cancel the send. It reports its own errors in an alert, a cancelled passphrase prompt aside, and returns `false`, rather than rejecting. |
-| `reader:content` | For a body with a PGP block: on success, returns the body with the first block decrypted, sets `payload.isHtml = true` and pushes the info banner onto `payload.banners`; on failure, returns the body unchanged and pushes the error banner. |
+| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Sets `payload.isHtml = true` and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. |

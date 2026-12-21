@@ -277,6 +277,13 @@ export class AlpsThreadCard extends LitElement {
       color: var(--text-primary);
     }
 
+    .gpg-downloads {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 12px;
+    }
+
     .reader-content-wrapper {
       position: relative;
     }

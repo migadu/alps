@@ -62,3 +62,106 @@ describe('GPG reader failures', () => {
     expect(await result).toContain('gpg.passphraseCancelled');
   });
 });
+
+const envelope = {
+  Subtype: 'ENCRYPTED',
+  Extended: { Params: { protocol: 'application/pgp-encrypted' } },
+  Children: [
+    { Type: 'APPLICATION', Subtype: 'PGP-ENCRYPTED' },
+    { Type: 'application', Subtype: 'octet-stream' },
+  ],
+};
+
+function mimePayload(structure: any = envelope) {
+  return { content: '', mailbox: 'INBOX', message: { UID: '7', BodyStructure: structure }, isHtml: false, i18nStore, banners: [] };
+}
+
+describe('PGP/MIME', () => {
+  it.each([
+    ['html', '<b>HTML version</b>'],
+    ['text', 'plain version'],
+  ])('reads binary ciphertext and decodes the %s alternative', async (preferredView, expected) => {
+    const bytes = new Uint8Array([0xc1, 0, 255]);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/mailboxes/INBOX/messages/7/raw?part=2'
+      ? new Response(bytes) : new Response('{"encrypted_private_key":"key"}')));
+    const entity = [
+      'Content-Type: multipart/alternative; boundary=body', '',
+      '--body', 'Content-Type: text/plain', '', 'plain version',
+      '--body', 'Content-Type: text/html', '', '<b>HTML version</b>', '--body--', '',
+    ].join('\r\n');
+    pgp.decrypt.mockResolvedValue({ data: new TextEncoder().encode(entity) });
+    const payload = { ...mimePayload(), preferredView };
+    expect((await handleReaderContent(payload)).trim()).toBe(expected);
+    expect(payload.isHtml).toBe(true);
+    expect(pgp.readMessage).toHaveBeenCalledWith({ binaryMessage: bytes });
+  });
+
+  it('does not open an ordinary attachment or another encryption protocol', async () => {
+    for (const structure of [
+      { ...envelope, Subtype: 'mixed' },
+      { ...envelope, Extended: { Params: { protocol: 'application/other' } } },
+      { ...envelope, Extended: { Params: { PROTOCOL: 'application/other' } } },
+      { ...envelope, Children: envelope.Children.slice(1) },
+    ]) {
+      expect(await handleReaderContent(mimePayload(structure))).toBe('');
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('matches an uppercase PROTOCOL parameter', async () => {
+    const bytes = new Uint8Array([0xc1, 0, 255]);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/mailboxes/INBOX/messages/7/raw?part=2'
+      ? new Response(bytes) : new Response('{"encrypted_private_key":"key"}')));
+    pgp.decrypt.mockResolvedValue({ data: new TextEncoder().encode('Content-Type: text/plain\r\n\r\nhello') });
+    const payload = mimePayload({ ...envelope, Extended: { Params: { PROTOCOL: 'APPLICATION/PGP-ENCRYPTED' } } });
+    expect(await handleReaderContent(payload)).toBe('hello<br/>');
+    expect(payload.isHtml).toBe(true);
+  });
+
+  it('wraps decrypted attachment download buttons in a flex container', async () => {
+    const bytes = new Uint8Array([0xc1, 0, 255]);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/mailboxes/INBOX/messages/7/raw?part=2'
+      ? new Response(bytes) : new Response('{"encrypted_private_key":"key"}')));
+    const entity = [
+      'Content-Type: multipart/mixed; boundary=mix', '',
+      '--mix', 'Content-Type: text/plain', '', 'Body text',
+      '--mix', 'Content-Type: application/octet-stream', 'Content-Disposition: attachment; filename="a.txt"', '', 'one',
+      '--mix', 'Content-Type: application/octet-stream', 'Content-Disposition: attachment; filename="b.txt"', '', 'two',
+      '--mix--', '',
+    ].join('\r\n');
+    pgp.decrypt.mockResolvedValue({ data: new TextEncoder().encode(entity) });
+    const payload = mimePayload();
+    await handleReaderContent(payload);
+    const el = document.createElement('div');
+    render(payload.banners, el);
+    const wrapper = el.querySelector('.gpg-downloads');
+    expect(wrapper).not.toBeNull();
+    expect([...wrapper!.querySelectorAll('alps-button')].map(b => b.textContent?.trim())).toEqual(['a.txt', 'b.txt']);
+  });
+
+  it('discards decrypted output if the session ends while decrypting', async () => {
+    const bytes = new Uint8Array([0xc1, 0, 255]);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/mailboxes/INBOX/messages/7/raw?part=2'
+      ? new Response(bytes) : new Response('{"encrypted_private_key":"key"}')));
+    let resolveDecrypt!: (value: { data: Uint8Array }) => void;
+    pgp.decrypt.mockReturnValue(new Promise<{ data: Uint8Array }>((resolve) => { resolveDecrypt = resolve; }));
+    const payload = mimePayload();
+    const pending = handleReaderContent(payload);
+    await waitFor(() => pgp.decrypt.mock.calls.length === 1, 'decrypt to start');
+    window.dispatchEvent(new CustomEvent('session-cleared'));
+    resolveDecrypt({ data: new TextEncoder().encode('Content-Type: text/plain\r\n\r\nsecret') });
+    expect(await pending).toBe('');
+    expect(payload.banners).toEqual([]);
+    expect(payload.isHtml).toBe(false);
+  });
+
+  it('reports a part that cannot be read without requesting the private key', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+    const payload = mimePayload();
+    expect(await handleReaderContent(payload)).toBe('');
+    const el = document.createElement('div');
+    render(payload.banners, el);
+    expect(el.textContent).toContain('gpg.messageUnreadable');
+    expect(pgp.readPrivateKey).not.toHaveBeenCalled();
+  });
+});

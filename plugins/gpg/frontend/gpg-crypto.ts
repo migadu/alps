@@ -1,5 +1,8 @@
-import { html } from 'lit';
+import { html, type TemplateResult } from 'lit';
 import { contactsService } from '../../carddav/frontend/contacts-service';
+import { parseMimeEntity } from '../../../frontend/src/utils/email-parser';
+import { attachmentPartUrl } from '../../../frontend/src/utils/attachment-url';
+import { escapeHtml } from '../../../frontend/src/utils/html-sanitizer';
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
@@ -51,6 +54,7 @@ let cachedPrivateKey: any = null;
 // Moves when the key is forgotten or the session ends. A read or unlock
 // already underway must not restore the key that was just discarded.
 let keyEpoch = 0;
+let sessionEpoch = 0;
 
 // clearCachedPrivateKey forgets the in-memory decrypted key (used by "purge"
 // and lock actions). Also drops any legacy value persisted by older versions.
@@ -67,6 +71,7 @@ export function clearCachedPrivateKey(): void {
 // the previous user's key and encrypted to it as well, and their reader
 // decrypted with it. Their own key is asked for, and unlocked, afresh.
 window.addEventListener('session-cleared', () => {
+    sessionEpoch++;
     clearCachedPrivateKey();
 });
 
@@ -273,75 +278,134 @@ export async function handlePresend(payload: any) {
     }
 }
 
-export async function handleReaderContent(payload: any) {
-    if (typeof payload.content === 'string' && payload.content.includes('-----BEGIN PGP MESSAGE-----')) {
-        try {
-            // @ts-ignore
-            const openpgp = await import('openpgp');
-            
-            // Extract the PGP block
-            const blockStart = payload.content.indexOf('-----BEGIN PGP MESSAGE-----');
-            const end = payload.content.indexOf('-----END PGP MESSAGE-----', blockStart);
-            if (end === -1) return payload.content;
-            const blockEnd = end + '-----END PGP MESSAGE-----'.length;
-            
-            if (blockStart === -1 || blockEnd <= blockStart) return payload.content;
+const armorStart = '-----BEGIN PGP MESSAGE-----';
+const armorEnd = '-----END PGP MESSAGE-----';
 
-            const armoredBlock = payload.content.substring(blockStart, blockEnd);
+function inlineBlock(content: string) {
+    const start = content.indexOf(armorStart);
+    if (start < 0) return;
+    const end = content.indexOf(armorEnd, start);
+    if (end < 0) return;
+    return { start, end: end + armorEnd.length };
+}
 
-            let message;
-            try {
-                message = await openpgp.readMessage({ armoredMessage: armoredBlock });
-            } catch (error) {
-                console.error('Unreadable GPG message:', error);
-                throw new GPGFailure('gpg.messageUnreadable');
-            }
-            const privateKey = await getPrivateKey(openpgp, payload.i18nStore);
-            const recipients: string[] = message.getEncryptionKeyIDs?.().map((id: any) => id.toHex()) ?? [];
-            const ownKeys: string[] = privateKey.getKeyIDs?.().map((id: any) => id.toHex()) ?? [];
-            if (recipients.length && ownKeys.length && !recipients.some(id => /^0+$/.test(id) || ownKeys.includes(id))) {
-                throw new GPGFailure('gpg.noMatchingKey');
-            }
-            
-            const { data: decrypted } = await openpgp.decrypt({
-                message,
-                decryptionKeys: privateKey,
-                format: 'utf8'
-            });
-
-            let decryptedHtml = String(decrypted);
-            // If the decrypted content is plain text, convert newlines to <br/>
-            const isDecryptedHtml = decryptedHtml.includes('<html') || decryptedHtml.includes('<body') || decryptedHtml.includes('<p>') || decryptedHtml.includes('<div') || decryptedHtml.includes('<br');
-            if (!isDecryptedHtml) {
-                // simple sanitize of plain text to avoid XSS before injecting into our HTML wrap
-                decryptedHtml = decryptedHtml.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
-            }
-
-            // Replace the encrypted block with the decrypted text
-            const replaced = payload.content.substring(0, blockStart) + decryptedHtml + payload.content.substring(blockEnd);
-            
-            // Add a banner to the UI
-            payload.banners = payload.banners || [];
-            payload.banners.push(html`
-              <alps-banner variant="info" icon="lock">
-                <span>${payload.i18nStore?.t('gpg.decryptedSuccess')}</span>
-              </alps-banner>
-            `);
-
-            payload.isHtml = true; // Upgrade the payload rendering to HTML
-            return replaced;
-        } catch (e: any) {
-            console.error('Decryption failed:', e);
-            
-            payload.banners = payload.banners || [];
-            payload.banners.push(html`
-              <alps-banner variant="error" icon="lock">
-                <span>${payload.i18nStore?.t(e instanceof GPGFailure ? e.translationKey : 'gpg.decryptionFailed')}</span>
-              </alps-banner>
-            `);
-
-            return payload.content;
-        }
+function paramOf(params: Record<string, unknown> | undefined, name: string): string | undefined {
+    if (!params || typeof params !== 'object') return undefined;
+    const target = name.toLowerCase();
+    for (const [key, value] of Object.entries(params)) {
+        if (key.toLowerCase() === target && typeof value === 'string') return value;
     }
-    return payload.content;
+    return undefined;
+}
+
+// RFC 3156 puts the version in part 1 and the encrypted MIME entity in
+// part 2. A filename alone does not identify a PGP/MIME message.
+function isPgpMime(structure: any): boolean {
+    const parts = structure?.Children;
+    const protocol = paramOf(structure?.Extended?.Params, 'protocol');
+    return structure?.Subtype?.toLowerCase() === 'encrypted'
+        && (!protocol || protocol.toLowerCase() === 'application/pgp-encrypted')
+        && Array.isArray(parts) && parts.length === 2
+        && parts[0]?.Type?.toLowerCase() === 'application' && parts[0]?.Subtype?.toLowerCase() === 'pgp-encrypted'
+        && parts[1]?.Type?.toLowerCase() === 'application' && parts[1]?.Subtype?.toLowerCase() === 'octet-stream';
+}
+
+async function readCiphertext(mailbox: string, uid: string) {
+    const url = attachmentPartUrl(mailbox, uid, { Path: [2] });
+    if (!url) throw new GPGFailure('gpg.messageUnreadable');
+    const response = await fetchWithTimeout(url);
+    if (!response.ok) throw new GPGFailure('gpg.messageUnreadable');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const decoder = new TextDecoder();
+    if (decoder.decode(bytes.subarray(0, 128)).trimStart().startsWith(armorStart)) {
+        return { armoredMessage: decoder.decode(bytes).trim() };
+    }
+    return { binaryMessage: bytes };
+}
+
+function downloadPart(name: string, content: ArrayBuffer | Uint8Array | string) {
+    const data = content instanceof Uint8Array ? new Uint8Array(content) : content;
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }));
+    const link = document.createElement('a');
+    link.download = name;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function mimeBody(bytes: Uint8Array, payload: any) {
+    const entity = await parseMimeEntity(bytes);
+    const downloads = entity.attachments.map(part => {
+        const name = part.filename || payload.i18nStore?.t('messageReader.unknownAttachment');
+        return html`<alps-button icon="downloadSimple" title=${payload.i18nStore?.t('attachment.download')}
+            @click=${() => downloadPart(name, part.content)}><bdi>${name}</bdi></alps-button>`;
+    });
+    const body = entity.html && (payload.preferredView !== 'text' || !entity.text)
+        ? entity.html : escapeHtml(entity.text ?? '').replace(/\r?\n/g, '<br/>');
+    return { body, downloads };
+}
+
+export async function handleReaderContent(payload: any) {
+    const content = payload.content;
+    if (typeof content !== 'string') return content;
+    const inline = inlineBlock(content);
+    if (!inline && !isPgpMime(payload.message?.BodyStructure)) return content;
+
+    const epoch = keyEpoch;
+    const session = sessionEpoch;
+    payload.banners ??= [];
+    try {
+        // @ts-ignore
+        const openpgp = await import('openpgp');
+        let message;
+        try {
+            if (epoch !== keyEpoch) return content;
+            const input = inline
+                ? { armoredMessage: content.slice(inline.start, inline.end) }
+                : await readCiphertext(payload.mailbox, payload.message.UID);
+            message = await openpgp.readMessage(input);
+        } catch {
+            throw new GPGFailure('gpg.messageUnreadable');
+        }
+        if (epoch !== keyEpoch) return content;
+        const privateKey = await getPrivateKey(openpgp, payload.i18nStore);
+        if (session !== sessionEpoch) return content;
+        const recipients: string[] = message.getEncryptionKeyIDs?.().map((id: any) => id.toHex()) ?? [];
+        const ownKeys: string[] = privateKey.getKeyIDs?.().map((id: any) => id.toHex()) ?? [];
+        if (recipients.length && ownKeys.length && !recipients.some(id => /^0+$/.test(id) || ownKeys.includes(id))) {
+            throw new GPGFailure('gpg.noMatchingKey');
+        }
+
+        const { data } = await openpgp.decrypt({
+            message, decryptionKeys: privateKey, format: inline ? 'utf8' : 'binary',
+        });
+        if (session !== sessionEpoch) return content;
+        let body: string;
+        let downloads: TemplateResult[] = [];
+        if (inline) {
+            const text = String(data);
+            const isHtml = /<html|<body|<p>|<div|<br/.test(text);
+            const replacement = isHtml ? text : escapeHtml(text).replace(/\n/g, '<br/>');
+            body = content.slice(0, inline.start) + replacement + content.slice(inline.end);
+        } else {
+            ({ body, downloads } = await mimeBody(data, payload));
+            if (session !== sessionEpoch) return content;
+        }
+        payload.banners.push(html`
+          <alps-banner variant="info" icon="lock">
+            <span>${payload.i18nStore?.t('gpg.decryptedSuccess')}</span>
+          </alps-banner>
+          ${downloads.length ? html`<div class="gpg-downloads">${downloads}</div>` : ''}
+        `);
+        payload.isHtml = true;
+        return body;
+    } catch (e) {
+        console.error('Decryption failed:', e);
+        payload.banners.push(html`
+          <alps-banner variant="error" icon="lock">
+            <span>${payload.i18nStore?.t(e instanceof GPGFailure ? e.translationKey : 'gpg.decryptionFailed')}</span>
+          </alps-banner>
+        `);
+        return content;
+    }
 }

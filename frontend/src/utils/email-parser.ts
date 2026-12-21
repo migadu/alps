@@ -1,6 +1,10 @@
 import PostalMime from 'postal-mime';
 import type { Address } from 'postal-mime';
 
+export function parseMimeEntity(bytes: Uint8Array) {
+  return PostalMime.parse(bytes);
+}
+
 /** One mailbox of an address header, as written. */
 export interface HeaderMailbox {
   name: string;
