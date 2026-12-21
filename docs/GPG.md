@@ -135,7 +135,7 @@ A cancelled passphrase prompt stops the send without a message. Any other error 
 
 ### Finding Recipient Keys
 
-For each recipient, the plugin takes the bare address (`bob@example.com` from `Bob <bob@example.com>`) and searches the contacts with `GET /contacts?query=<address>`. That is a CardDAV text search on the cards' `FN` or `EMAIL` in the first address book the server lists, the only one ALPS uses (see [CDAV.md](CDAV.md#address-books-and-calendars)). Its results include every card whose name or addresses contain the address.
+For each recipient, the plugin takes the bare address (`bob@example.com` from `Bob <bob@example.com>`) and searches the contacts with `GET /contacts?query=<address>`. That is a CardDAV text search on the cards' `FN` or `EMAIL` in every address book the server lists (see [CDAV.md](CDAV.md#address-books-and-calendars)). Its results include every card whose name or addresses contain the address.
 
 From the results, the plugin takes the first card that both has a public key and lists the recipient's address among its email addresses. The address must equal one of the card's addresses, compared bare and without regard to case, so a card for `superbob@example.com` does not qualify for `bob@example.com`.
 

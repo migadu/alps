@@ -2,6 +2,7 @@ export default {
   contacts: {
       listLoadFailed: "Kontak tidak dapat dimuat. Periksa koneksi Anda dan coba lagi.",
       notConfigured: "Kontak belum dikonfigurasi untuk akun ini.",
+      addressBooksUnreadable: "Beberapa kontak tidak ditampilkan. Buku alamat yang tidak dapat dibaca: {names}",
     deleteFailed: {
       other: '{count} dari {total} kontak tidak dapat dihapus.'
     },

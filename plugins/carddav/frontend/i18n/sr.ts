@@ -2,6 +2,7 @@ export default {
   contacts: {
       listLoadFailed: "Nije moguće učitati kontakte. Proverite vezu i pokušajte ponovo.",
       notConfigured: "Kontakti nisu podešeni za ovaj nalog.",
+      addressBooksUnreadable: "Neki kontakti nisu prikazani. Adresari koji nisu mogli da se pročitaju: {names}",
     deleteFailed: {
       one: 'Nije bilo moguće obrisati {count} kontakt od ukupno {total}.',
       few: 'Nije bilo moguće obrisati {count} kontakta od ukupno {total}.',

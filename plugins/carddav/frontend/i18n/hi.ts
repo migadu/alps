@@ -2,6 +2,7 @@ export default {
   contacts: {
       listLoadFailed: "संपर्क लोड नहीं हो सके। अपना कनेक्शन जाँचें और फिर से प्रयास करें।",
       notConfigured: "इस खाते के लिए संपर्क कॉन्फ़िगर नहीं किए गए हैं।",
+      addressBooksUnreadable: "कुछ संपर्क नहीं दिखाए गए हैं। जो पता पुस्तिकाएँ पढ़ी नहीं जा सकीं: {names}",
     deleteFailed: {
       one: '{total} में से {count} संपर्क हटाया नहीं जा सका।',
       other: '{total} में से {count} संपर्क हटाए नहीं जा सके।'

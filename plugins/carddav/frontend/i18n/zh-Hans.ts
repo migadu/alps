@@ -2,6 +2,7 @@ export default {
   contacts: {
       listLoadFailed: "无法加载联系人。请检查连接后重试。",
       notConfigured: "此账户尚未配置联系人。",
+      addressBooksUnreadable: "部分联系人未显示。无法读取的通讯录：{names}",
     deleteFailed: {
       other: '{total} 个联系人中有 {count} 个无法删除。'
     },
