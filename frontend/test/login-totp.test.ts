@@ -11,7 +11,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as webauthnUtils from '../src/utils/webauthn-utils';
-import { cleanup, mount } from './helpers/dom';
+import { cleanup, flush, mount } from './helpers/dom';
 import '../src/pages/login-totp-page';
 import '../src/pages/login-webauthn-page';
 import type { LoginTotpPage } from '../src/pages/login-totp-page';
@@ -158,6 +158,23 @@ describe('the page that asks for the authenticator app\'s code', () => {
     expect(el.statusMessage).toBe('webauthn.totp.code_required');
   });
 
+  it('checks all six digits before either manual submission', async () => {
+    const el = await codePage();
+    for (const incomplete of ['123', '12345x', '1234567']) {
+      await type(el, incomplete);
+      await submit(el);
+      expect(posted).toEqual([]);
+      expect(el.statusMessage).toBe('webauthn.totp.instruction');
+      expect(field(el).value).toBe(incomplete);
+      el.shadowRoot!.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await settle(el);
+      expect(posted).toEqual([]);
+    }
+    await type(el, '012 345');
+    await settle(el);
+    expect(posted).toEqual([{ path: '/webauthn/verify/totp', code: '012 345' }]);
+  });
+
   it('tells a throttle, an outage and a dropped connection apart from a wrong code', async () => {
     const el = await codePage();
     for (const [verdict, said] of [
@@ -252,6 +269,38 @@ describe('the other ways in, beside the app\'s code', () => {
     expect(window.location.hash).toBe('#/login/totp');
   });
 
+  it('shows help and a way back when no sign-in method is available', async () => {
+    options = () => answer(200, { totpAvailable: false, recoveryCodesAvailable: false });
+    const el = await codePage();
+    expect(field(el)).toBeNull();
+    expect(el.shadowRoot!.textContent).toContain('webauthn.totp.no_method');
+    expect(buttons(el)).toEqual(['← webauthn.back_to_login']);
+    button(el, 'webauthn.back_to_login')!.click();
+    expect(window.location.hash).toBe('#/login');
+  });
+
+  it('returns to the app if recovery becomes unavailable after it was offered', async () => {
+    verdicts['/webauthn/verify/recovery'] = () => answer(503, { error: 'recovery_unavailable' });
+    const el = await codePage();
+    button(el, 'webauthn.use_recovery_code')!.click();
+    await el.updateComplete;
+    await type(el, 'abcde-fghjk');
+    await submit(el);
+    expect(card(el).title).toBe('webauthn.totp.title');
+    expect(field(el).value).toBe('');
+    expect(button(el, 'webauthn.use_recovery_code')).toBeUndefined();
+  });
+
+  it('honours recovery availability when the app becomes unavailable during sign-in', async () => {
+    options = () => answer(200, { totpAvailable: true, recoveryCodesAvailable: false });
+    verdicts['/webauthn/verify/totp'] = () => answer(503, { error: 'totp_unavailable' });
+    const el = await codePage();
+    await type(el, '123456');
+    await settle(el);
+    expect(field(el)).toBeNull();
+    expect(el.shadowRoot!.textContent).toContain('webauthn.totp.no_method');
+  });
+
   it('turns to the key\'s page when the app\'s code is not taken and there is a key', async () => {
     options = () => answer(200, { publicKey: { challenge: 'c' }, totpAvailable: false, recoveryCodesAvailable: true });
     await codePage();
@@ -327,6 +376,28 @@ describe('the security key\'s page, for an account with an authenticator app', (
     await vi.waitFor(() => expect(el.statusMessage).toBe('webauthn.errors.cancelled'), { timeout: 2000 });
     await el.updateComplete;
     expect(button(el, 'webauthn.totp.use_app')).toBeUndefined();
+  });
+
+  it('keeps the chosen recovery form when options arrive late without WebAuthn', async () => {
+    vi.spyOn(webauthnUtils, 'isWebAuthnSupported').mockReturnValue(false);
+    let release!: (response: Response) => void;
+    options = () => new Promise<Response>(resolve => { release = resolve; });
+    const el = keyPage();
+    await el.updateComplete;
+    button(el, 'webauthn.use_recovery_code')!.click();
+    await el.updateComplete;
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('#recovery-code')!;
+    input.value = 'abcde';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+
+    release(answer(200, { publicKey: {}, totpAvailable: true, recoveryCodesAvailable: true }));
+    await flush();
+    expect(window.location.hash).toBe('#/login/webauthn');
+    expect(input.value).toBe('abcde');
+    expect(button(el, 'webauthn.recovery.use_key')).toBeUndefined();
+    button(el, 'webauthn.totp.use_app')!.click();
+    await el.updateComplete;
+    expect(window.location.hash).toBe('#/login/totp');
   });
 
   it('leads to the code\'s page in a browser that cannot use a key', async () => {

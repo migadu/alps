@@ -190,6 +190,30 @@ describe('adding the authenticator app', () => {
     expect(group(el, 'webauthn.trust_linked')).not.toBeNull();
   });
 
+  it('shows the one-time codes while the settings refresh is still pending', async () => {
+    let refresh!: (response: Response) => void;
+    answers['/settings/2fa/totp/finish'] = () => {
+      fetchMock.mockImplementationOnce(() => new Promise<Response>(resolve => { refresh = resolve; }));
+      return json(200, { success: true, recovery_codes: CODES });
+    };
+    const el = await pane();
+    await beginApp(el);
+    await typeCode(el, '123456');
+    await save(el);
+    expect(calls('/settings/2fa')).toHaveLength(2);
+    const codes = dialog(el, 'webauthn.recovery.codes_title');
+    expect(codes).toBeDefined();
+    expect([...codes!.querySelectorAll('li')].map(li => li.textContent?.trim())).toEqual(CODES);
+
+    refresh(json(200, { totpEnabled: true, credentialCount: 0, credentials: [] }));
+    await waitFor(() => !el.loading, 'the settings refresh');
+    expect(dialog(el, 'webauthn.recovery.codes_title')).toBe(codes);
+    button(codes!, 'webauthn.recovery.done')!.click();
+    await el.updateComplete;
+    expect(dialog(el, 'webauthn.recovery.codes_title')).toBeUndefined();
+    expect(shadowAll(el, '.totp-row')).toHaveLength(1);
+  });
+
   it('saves on Enter in the code field', async () => {
     answers['/settings/2fa/totp/finish'] = () => { app = { addedAt: '2026-12-21T10:00:00Z' }; return json(200, { success: true }); };
     const el = await pane();
@@ -364,6 +388,17 @@ describe('an app that can no longer be used', () => {
     const notice = totp.querySelector('alps-banner')!;
     expect(notice.getAttribute('variant')).toBe('warning');
     expect(notice.textContent).toContain('webauthn.totp.needs_readding');
+    expect(totp.querySelector('alps-icon-btn[icon="trash"]')).not.toBeNull();
+  });
+
+  it('warns that the app cannot be replaced while enrollment is unavailable', async () => {
+    app = { addedAt: '2026-12-01T10:00:00Z', unreadable: true };
+    available = false;
+    const el = await pane();
+    const totp = group(el, 'webauthn.totp.settings_title')!;
+    expect(totp.textContent).not.toContain('webauthn.totp.needs_readding');
+    expect(totp.querySelector('alps-banner')!.textContent).toContain('webauthn.totp.cannot_replace');
+    expect(button(totp, 'webauthn.totp.add')).toBeUndefined();
     expect(totp.querySelector('alps-icon-btn[icon="trash"]')).not.toBeNull();
   });
 
