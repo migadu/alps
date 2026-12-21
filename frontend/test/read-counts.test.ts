@@ -48,17 +48,18 @@ beforeEach(() => {
     if (status) {
       const held = heldCheck;
       heldCheck = null;
-      await held;
       const first = decodeURIComponent(status[1]);
       const answer = counts[first];
       if (!answer) return json({}, 404);
       const withNames = new URL(url, 'http://localhost').searchParams.getAll('with');
-      if (withNames.length === 0) return json(answer);
       const withMap: Record<string, { total: number; unseen: number }> = {};
       for (const name of withNames) {
         if (counts[name]) withMap[name] = counts[name];
       }
-      return json({ ...answer, with: withMap });
+      // Delay delivery after taking the snapshot, so responses can arrive out of order.
+      const response = json(withNames.length ? { ...answer, with: withMap } : answer);
+      await held;
+      return response;
     }
     return json({
       Messages: [], Total: 0,
@@ -237,5 +238,74 @@ describe('the counts', () => {
     expect(statusChecks()).toEqual(['/mailboxes/INBOX/status']);
     expect(told).toHaveLength(1);
     expect(told[0]).toMatchObject({ type: 'inbox-counts', counts: { total: 3, unseen: 1 } });
+  });
+});
+
+describe('the order of sidebar counts', () => {
+  it('accepts a post-write count across a folder switch started before the write', async () => {
+    await landed();
+    const navigation = messageSync.fetch('Archive', 0);
+    await settle();
+    let release!: () => void;
+    heldCheck = new Promise<void>((resolve) => { release = resolve; });
+    counts.INBOX = { total: 3, unseen: 1 };
+    await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
+    await vi.advanceTimersByTimeAsync(500);
+    await navigation;
+    release();
+    await settle();
+    expect(told).toMatchObject([{ type: 'inbox-counts', counts: { unseen: 1 } }]);
+  });
+
+  it('keeps a newer count if the earlier listing arrives last', async () => {
+    await landed();
+    const listing = vi.fn();
+    messageSync.addEventListener('sync-success', listing, { once: true });
+    const navigation = messageSync.fetch('Archive', 0);
+    await settle();
+    counts.INBOX = { total: 3, unseen: 1 };
+    await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
+    await settle();
+    expect(told).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(500);
+    await navigation;
+    const folders = listing.mock.calls[0][0].detail.data.Mailboxes;
+    expect(folders).toContainEqual({ Name: 'INBOX', Total: 3, Unseen: 1 });
+  });
+
+  it('keeps an arrival that overtook a post-write check, including the other folder in the batch', async () => {
+    await landed('Archive');
+    let release!: () => void;
+    heldCheck = new Promise<void>((resolve) => { release = resolve; });
+    counts.INBOX = { total: 3, unseen: 1 };
+    counts.Archive = { total: 5, unseen: 3 };
+    await messageSync.afterWrites(async () => {
+      await messageOperations.setFlag('INBOX', ['7'], [SEEN], 'add');
+      await messageOperations.setFlag('Archive', ['2'], [SEEN], 'add');
+    });
+    counts.INBOX = { total: 4, unseen: 2 };
+    messageSync.inboxChanged();
+    await settle();
+    expect(told).toHaveLength(1);
+    release();
+    await settle();
+    expect(told).toMatchObject([
+      { type: 'inbox-counts', counts: { total: 4, unseen: 2 } },
+      { type: 'folder-counts', mailbox: 'Archive', counts: { unseen: 3 } },
+    ]);
+  });
+
+  it('ignores a late push check that predates a write to the same folder', async () => {
+    await landed();
+    let release!: () => void;
+    heldCheck = new Promise<void>((resolve) => { release = resolve; });
+    messageSync.folderChanged('Archive');
+    await settle();
+    counts.Archive = { total: 5, unseen: 3 };
+    await messageOperations.setFlag('Archive', ['2'], [SEEN], 'add');
+    await settle();
+    release();
+    await settle();
+    expect(told).toMatchObject([{ type: 'folder-counts', mailbox: 'Archive', counts: { unseen: 3 } }]);
   });
 });
