@@ -3,6 +3,7 @@ package alpscarddav
 import (
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/emersion/go-vcard"
@@ -153,6 +154,91 @@ func TestGroupsOfEveryAddressBookAreSuggested(t *testing.T) {
 	}
 	h.decode(r, &groups)
 	if len(groups) != 1 || groups[0].Name != "Codebreakers" || len(groups[0].Members) != 1 || groups[0].Members[0].Address != "alan@example.com" {
+		t.Fatalf("group suggestions = %+v", groups)
+	}
+}
+
+// sharedBookFails stands in front of the CardDAV server as one whose second
+// address book cannot be queried, and whose first cannot either once all is
+// set.
+func sharedBookFails(all *atomic.Bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == "REPORT" && (strings.HasPrefix(r.URL.Path, sharedBook) || all.Load()) {
+				http.Error(w, "storage offline", http.StatusInternalServerError)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// One address book that cannot be read took the whole list with it. The
+// contacts of the others are listed, with the names of the books left out.
+func TestAnUnreadableAddressBookLeavesTheOthersListed(t *testing.T) {
+	var all atomic.Bool
+	h := newHarnessWrapping(t, sharedBookFails(&all))
+	h.dav.more = []string{sharedBook}
+	h.dav.save(testBook+"grace.vcf", grace("+1 555 0100"))
+	h.dav.save(sharedBook+"alan.vcf", person("urn:uuid:alan", "Alan Turing", "alan@example.com"))
+
+	r := h.do("GET", "/contacts", nil)
+	h.expect(r, http.StatusOK)
+	var list struct {
+		Contacts   []ContactData
+		Unreadable []string `json:"unreadable_address_books"`
+	}
+	h.decode(r, &list)
+	if len(list.Contacts) != 1 || list.Contacts[0].Path != testBook+"grace.vcf" {
+		t.Fatalf("listed %+v, want Grace alone", list.Contacts)
+	}
+	if strings.Join(list.Unreadable, " ") != "shared" {
+		t.Fatalf("unreadable address books %q, want the shared one named", list.Unreadable)
+	}
+
+	// A recipient the readable book holds is still left alone.
+	r = h.do("POST", "/contacts/create", map[string]any{"name": "Grace", "email": "grace@example.com"})
+	h.expect(r, http.StatusOK)
+	var known struct{ Path string }
+	h.decode(r, &known)
+	if known.Path != testBook+"grace.vcf" {
+		t.Fatalf("a known recipient was saved at %q", known.Path)
+	}
+
+	// With no book readable there is no list to show.
+	all.Store(true)
+	h.expect(h.do("GET", "/contacts", nil), http.StatusInternalServerError)
+}
+
+// A list every book answered names no unreadable book.
+func TestAReadableAccountNamesNoUnreadableAddressBook(t *testing.T) {
+	h := twoBooks(t)
+	r := h.do("GET", "/contacts", nil)
+	h.expect(r, http.StatusOK)
+	if strings.Contains(string(r.body), "unreadable_address_books") {
+		t.Fatalf("the list names unreadable address books: %s", r.body)
+	}
+}
+
+// Groups are suggested from the books that can be read.
+func TestGroupsAreSuggestedBesideAnUnreadableAddressBook(t *testing.T) {
+	var all atomic.Bool
+	h := newHarnessWrapping(t, sharedBookFails(&all))
+	h.dav.more = []string{sharedBook}
+	h.dav.save(testBook+"grace.vcf", grace("+1 555 0100"))
+	group := vcard.Card{}
+	group.SetValue(vcard.FieldVersion, "4.0")
+	group.SetValue(vcard.FieldUID, "urn:uuid:navy")
+	group.SetValue(vcard.FieldFormattedName, "Navy")
+	group.SetValue(vcard.FieldKind, "group")
+	group[vcard.FieldMember] = []*vcard.Field{{Value: "urn:uuid:grace"}}
+	h.dav.save(testBook+"navy.vcf", group)
+
+	r := h.do("GET", "/contacts/group-suggestions?query=navy", nil)
+	h.expect(r, http.StatusOK)
+	var groups []struct{ Name string }
+	h.decode(r, &groups)
+	if len(groups) != 1 || groups[0].Name != "Navy" {
 		t.Fatalf("group suggestions = %+v", groups)
 	}
 }
