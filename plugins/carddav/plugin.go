@@ -167,7 +167,10 @@ func (p *plugin) httpClient(ctx *alps.Context) *http.Client {
 	return p.requestConnection(ctx).client
 }
 
-func (p *plugin) clientWithAddressBook(ctx context.Context, session *alps.Session) (*carddav.Client, *carddav.AddressBook, error) {
+// clientWithAddressBooks returns every address book in the account's home
+// set, in the server's order, and never an empty list. New contacts go to the
+// first; the rest are read, and their contacts changed where they are.
+func (p *plugin) clientWithAddressBooks(ctx context.Context, session *alps.Session) (*carddav.Client, []carddav.AddressBook, error) {
 	conn, err := p.connection(ctx, session)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create CardDAV client: %w", err)
@@ -210,7 +213,22 @@ func (p *plugin) clientWithAddressBook(ctx context.Context, session *alps.Sessio
 	if len(addressBooks) == 0 {
 		return nil, nil, errNoAddressBook
 	}
-	return c, &addressBooks[0], nil
+	return c, addressBooks, nil
+}
+
+// queryAddressBooks runs one query in each address book and returns the
+// objects of all of them, book by book. A book that fails fails the query:
+// a list missing a book's contacts would read as those contacts being gone.
+func queryAddressBooks(ctx context.Context, c *carddav.Client, books []carddav.AddressBook, query *carddav.AddressBookQuery) ([]carddav.AddressObject, error) {
+	var all []carddav.AddressObject
+	for _, book := range books {
+		aos, err := c.QueryAddressBook(ctx, book.Path, query)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, aos...)
+	}
+	return all, nil
 }
 
 // forgetHomeSet drops a connection's cached home set after listing from it failed,

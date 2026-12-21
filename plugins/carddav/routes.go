@@ -687,7 +687,7 @@ func registerRoutes(p *plugin) {
 	p.addRoute(http.MethodGet, "/contacts", func(ctx *alps.Context) error {
 		queryText := ctx.QueryParam("query")
 
-		c, addressBook, err := p.clientWithAddressBook(ctx.Request.Context(), ctx.Session)
+		c, addressBooks, err := p.clientWithAddressBooks(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			if errors.Is(err, errNoAddressBook) {
 				return ctx.JSON(http.StatusOK, map[string]interface{}{"contacts": []ContactData{}, "query": queryText})
@@ -722,7 +722,7 @@ func registerRoutes(p *plugin) {
 			}
 		}
 
-		aos, err := c.QueryAddressBook(ctx.Request.Context(), addressBook.Path, &query)
+		aos, err := queryAddressBooks(ctx.Request.Context(), c, addressBooks, &query)
 		if err != nil {
 			return fmt.Errorf("failed to query CardDAV addresses: %v", err)
 		}
@@ -747,7 +747,7 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 
-		c, _, err := p.clientWithAddressBook(ctx.Request.Context(), ctx.Session)
+		c, _, err := p.clientWithAddressBooks(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
@@ -834,21 +834,20 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 
-		c, addressBook, err := p.clientWithAddressBook(ctx.Request.Context(), ctx.Session)
+		c, addressBooks, err := p.clientWithAddressBooks(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
+		// A new contact goes to the first address book. An edit stays in the
+		// book that holds the card.
+		addressBook := &addressBooks[0]
 
 		// An edit addresses an existing object, and the object it addresses is
 		// then written back through PutAddressObject. Unconstrained, that writes
-		// a vCard over whatever the path names — including an object in another
-		// collection the DAV server lets this user touch.
+		// a vCard over whatever the path names — including an object in a
+		// collection that is not one of the account's address books.
 		if addressObjectPath != "" {
-			collection := ""
-			if addressBook != nil {
-				collection = addressBook.Path
-			}
-			addressObjectPath, err = requireObjectPath(addressObjectPath, collection)
+			addressObjectPath, addressBook, err = requireObjectPathIn(addressObjectPath, addressBooks)
 			if err != nil {
 				return err
 			}
@@ -886,7 +885,7 @@ func registerRoutes(p *plugin) {
 					},
 				},
 			}
-			if aos, err := c.QueryAddressBook(ctx.Request.Context(), addressBook.Path, &query); err == nil {
+			if aos, err := queryAddressBooks(ctx.Request.Context(), c, addressBooks, &query); err == nil {
 				for _, existingAo := range aos {
 					for _, existingEmailField := range existingAo.Card[vcard.FieldEmail] {
 						for _, candidate := range candidateEmails {
@@ -1210,15 +1209,11 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 
-		c, addressBook, err := p.clientWithAddressBook(ctx.Request.Context(), ctx.Session)
+		c, addressBooks, err := p.clientWithAddressBooks(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
-		collection := ""
-		if addressBook != nil {
-			collection = addressBook.Path
-		}
-		objectPath, err := requireObjectPath(rawPath, collection)
+		objectPath, _, err := requireObjectPathIn(rawPath, addressBooks)
 		if err != nil {
 			return err
 		}
@@ -1247,20 +1242,16 @@ func registerRoutes(p *plugin) {
 			return err
 		}
 
-		// clientWithAddressBook rather than client: the guard below needs the
-		// collection this object must live in, and a DELETE takes children
+		// clientWithAddressBooks rather than client: the guard below needs the
+		// collections this object may live in, and a DELETE takes children
 		// with it, so an unconstrained path turns "delete one contact" into
 		// "delete the address book".
-		_, addressBook, err := p.clientWithAddressBook(ctx.Request.Context(), ctx.Session)
+		_, addressBooks, err := p.clientWithAddressBooks(ctx.Request.Context(), ctx.Session)
 		if err != nil {
 			return err
 		}
 
-		collection := ""
-		if addressBook != nil {
-			collection = addressBook.Path
-		}
-		path, err := requireObjectPath(rawPath, collection)
+		path, _, err := requireObjectPathIn(rawPath, addressBooks)
 		if err != nil {
 			return err
 		}

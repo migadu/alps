@@ -125,16 +125,31 @@ func (p *plugin) contactGroupSuggestions(ctx *alps.Context) error {
 	if query == "" {
 		return ctx.JSON(http.StatusOK, groups)
 	}
-	client, book, err := p.clientWithAddressBook(ctx.Request.Context(), ctx.Session)
+	client, books, err := p.clientWithAddressBooks(ctx.Request.Context(), ctx.Session)
 	if errors.Is(err, errNoAddressBook) {
 		return ctx.JSON(http.StatusOK, groups)
 	}
 	if err != nil {
 		return err
 	}
+	for _, book := range books {
+		found, err := groupSuggestionsIn(ctx, client, book.Path, query)
+		if err != nil {
+			return err
+		}
+		groups = append(groups, found...)
+	}
+	sort.SliceStable(groups, func(i, j int) bool { return groups[i].Name < groups[j].Name })
+	return ctx.JSON(http.StatusOK, groups)
+}
+
+// groupSuggestionsIn returns one address book's groups that match query, each
+// with its members. A member is looked up among the cards of the same book.
+func groupSuggestionsIn(ctx *alps.Context, client *carddav.Client, book, query string) ([]contactGroupSuggestion, error) {
+	var groups []contactGroupSuggestion
 	// Resolve references from this address book's objects. No member URI
 	// initiates a separate request.
-	cards, err := client.QueryAddressBook(ctx.Request.Context(), book.Path, &carddav.AddressBookQuery{
+	cards, err := client.QueryAddressBook(ctx.Request.Context(), book, &carddav.AddressBookQuery{
 		FilterTest: carddav.FilterAllOf,
 		DataRequest: carddav.AddressDataRequest{Props: []string{
 			vcard.FieldUID, vcard.FieldFormattedName, vcard.FieldEmail, vcard.FieldKind, vcard.FieldMember,
@@ -142,7 +157,7 @@ func (p *plugin) contactGroupSuggestions(ctx *alps.Context) error {
 		}},
 	})
 	if err != nil {
-		return fmt.Errorf("query address book group members: %w", err)
+		return nil, fmt.Errorf("query address book group members: %w", err)
 	}
 	byUID := make(map[string]int, len(cards))
 	for i, object := range cards {
@@ -170,6 +185,5 @@ func (p *plugin) contactGroupSuggestions(ctx *alps.Context) error {
 			groups = append(groups, contactGroupSuggestion{Name: name, Members: members})
 		}
 	}
-	sort.SliceStable(groups, func(i, j int) bool { return groups[i].Name < groups[j].Name })
-	return ctx.JSON(http.StatusOK, groups)
+	return groups, nil
 }

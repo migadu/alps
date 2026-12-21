@@ -31,7 +31,7 @@ func TestEmptyAddressBookHomeIsListedEmptyAndWritesConflict(t *testing.T) {
 }
 func TestUnconfiguredCardDAVHasAStableStatus(t *testing.T) {
 	p := &plugin{}
-	_, _, err := p.clientWithAddressBook(context.Background(), nil)
+	_, _, err := p.clientWithAddressBooks(context.Background(), nil)
 	var status *alps.HTTPError
 	if !errors.As(err, &status) || status.Code != http.StatusConflict || status.Message != "carddav_not_configured" {
 		t.Fatalf("unconfigured: %v", err)

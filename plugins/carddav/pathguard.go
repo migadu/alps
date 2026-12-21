@@ -1,11 +1,13 @@
 package alpscarddav
 
 import (
+	"errors"
 	"net/http"
 	"path"
 	"strings"
 
 	"github.com/migadu/alps"
+	"github.com/migadu/go-webdav/carddav"
 )
 
 // requireObjectPath checks that a client-supplied DAV path names an OBJECT
@@ -44,4 +46,28 @@ func requireObjectPath(raw, collection string) (string, error) {
 		return "", alps.NewHTTPError(http.StatusForbidden, "path is outside the address book")
 	}
 	return cleaned, nil
+}
+
+// requireObjectPathIn is requireObjectPath for an account with several
+// address books: the path must name an object inside one of them. It returns
+// the path cleaned and the book that holds it.
+func requireObjectPathIn(raw string, books []carddav.AddressBook) (string, *carddav.AddressBook, error) {
+	if len(books) == 0 {
+		_, err := requireObjectPath(raw, "")
+		return "", nil, err
+	}
+	var refusal error
+	for i := range books {
+		cleaned, err := requireObjectPath(raw, books[i].Path)
+		if err == nil {
+			return cleaned, &books[i], nil
+		}
+		// Keep the refusal that says most: a missing path or an unresolved
+		// book before "outside the address book".
+		var status *alps.HTTPError
+		if refusal == nil || (errors.As(err, &status) && status.Code != http.StatusForbidden) {
+			refusal = err
+		}
+	}
+	return "", nil, refusal
 }
