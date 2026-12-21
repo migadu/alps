@@ -36,7 +36,7 @@ Mail shortcuts do not act while typing in a field or composing text with an inpu
 | Key | Action |
 | --- | --- |
 | `d`, `w`, `m`, `y`, `a` | Open Day, Week, Month, Year, or Agenda |
-| `t` | Open Today in Day view |
+| `t` | Go to today in the current view |
 | `c` | Create an event |
 | `/` | Focus calendar search |
 | `ArrowLeft` / `ArrowRight` | Move to the previous or next period when focus is outside calendar controls |
