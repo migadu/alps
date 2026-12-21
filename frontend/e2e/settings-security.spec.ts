@@ -16,6 +16,7 @@
 // shares one account with one password (`fixtures.USER`), and changing it would
 // break `signIn` for every later spec.
 
+import { createHmac } from "node:crypto";
 import type { Browser, Locator, Page } from "@playwright/test";
 import { allowConsoleErrors, createAccount, deleteAccount, expect, signInAs, test, toast } from "./fixtures";
 
@@ -102,7 +103,11 @@ test("the WebAuthn pane opens as state, not as a form", async ({ page }) => {
   // vacuously: a locator that reached nothing at all (a renamed pane, a shadow
   // root it no longer pierces) would satisfy every `toHaveCount(0)` here.
   await expect(action(pane, "Add Security Key")).toBeEnabled();
-  await expect(pane.getByRole("button")).toHaveCount(1);
+  // The other second factor, at rest in the same way: where it stands, and
+  // its verb.
+  await expect(pane).toContainText("No authenticator app added.");
+  await expect(action(pane, "Add Authenticator App")).toBeEnabled();
+  await expect(pane.getByRole("button")).toHaveCount(2);
 
   // THE RULE. Not one input until the user says what they came to do: no name
   // prompt, no dialog, no confirmation, and — with no key registered — not the
@@ -552,4 +557,114 @@ test.describe("with a security key", () => {
     await page.waitForURL(/#\/mailbox/, { timeout: 15_000 });
     expect(finishes).toHaveLength(1);
   });
+});
+
+/**
+ * The code an authenticator app shows for `secret` (RFC 6238: HMAC-SHA-1, six
+ * digits, a 30 second step), `stepsAway` steps from now. Worked out here as an
+ * app works it out, from nothing but the setup key the dialog shows.
+ */
+function appCode(secret: string, stepsAway = 0): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const letter of secret.replace(/\s+/g, "").toUpperCase()) {
+    const value = alphabet.indexOf(letter);
+    if (value < 0) throw new Error(`not a setup key: ${secret}`);
+    bits += value.toString(2).padStart(5, "0");
+  }
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + stepsAway));
+  const mac = createHmac("sha1", key).update(counter).digest();
+  const at = mac[mac.length - 1] & 0x0f;
+  return String((mac.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+test("an authenticator app is added in settings, asked for on a page of its own, and removed", async ({
+  page,
+  browser,
+}) => {
+  const address = await freshAccount(page, "app");
+  await page.goto("/#/settings/webauthn");
+  const pane = page.locator("alps-webauthn-settings");
+
+  // The verb opens the setup: a QR code to scan, and the same key in letters.
+  await action(pane, "Add Authenticator App").click();
+  const setup = pane.locator("ui-modal").filter({ hasText: "Setup key" });
+  await expect(setup.locator(".qr svg path")).toHaveAttribute("d", /M/);
+  const secret = ((await setup.locator(".setup-key code").textContent()) ?? "").replace(/\s+/g, "");
+  expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+
+  // Saved with the code of the step BEFORE this one, which the server takes for
+  // a slow clock. A code works once and none older than the last one used works
+  // again, so this leaves the current step's code good for the sign-in below
+  // without waiting half a minute for the next.
+  const saved = page.waitForResponse((r) => new URL(r.url()).pathname === "/settings/2fa/totp/finish");
+  await setup.locator("alps-input.totp-code input").fill(appCode(secret, -1));
+  await action(setup, "Save").click();
+  expect((await saved).status()).toBe(200);
+  await expect(setup).toHaveCount(0);
+
+  // The first second factor comes with the recovery codes, shown once.
+  const codes = pane.locator("ui-modal").filter({ hasText: "Save Your Recovery Codes" });
+  await expect(codes.locator("li").first()).toBeVisible();
+  await action(codes, "Done").click();
+  await expect(codes).toHaveCount(0);
+  const row = pane.locator(".totp-row");
+  await expect(row).toContainText("Authenticator App");
+  await expect(action(pane, "Add Authenticator App")).toHaveCount(0);
+
+  // A browser that has never seen the account: the password is no longer
+  // enough, and what comes next is the code's own page.
+  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  try {
+    const elsewhere = await context.newPage();
+    // A wrong code is a 400 the page HANDLES; Chromium logs every non-2xx
+    // response as a console error.
+    const errors: string[] = [];
+    elsewhere.on("console", (m) => {
+      if (m.type() === "error" && !/status of 400/.test(m.text())) errors.push(m.text());
+    });
+    await elsewhere.goto("/#/login");
+    await elsewhere.locator("login-page #username").fill(address);
+    await elsewhere.locator("login-page #password").fill(PASSWORD);
+    await elsewhere.locator("login-page button[type=submit]").click();
+    await expect(elsewhere).toHaveURL(/#\/login\/totp$/);
+    const codePage = elsewhere.locator("login-totp-page");
+    const code = codePage.locator("#second-factor-code");
+    await expect(code).toBeFocused();
+    // The mailbox is not behind the page.
+    expect((await elsewhere.request.get("/mailboxes/INBOX/status")).ok()).toBe(false);
+
+    // Six digits send themselves. A code the app would not show now is
+    // refused, the page says so, and the field is ready for another.
+    const near = [-1, 0, 1, 2].map((away) => appCode(secret, away));
+    const wrong = ["000000", "111111", "222222", "333333", "444444"].find((c) => !near.includes(c))!;
+    const refused = elsewhere.waitForResponse((r) => new URL(r.url()).pathname === "/webauthn/verify/totp");
+    await code.fill(wrong);
+    expect((await refused).status()).toBe(400);
+    await expect(codePage.locator("alps-banner")).toContainText("That code is not right");
+    await expect(elsewhere).toHaveURL(/#\/login\/totp$/);
+
+    // The code the app shows opens the mailbox.
+    await code.fill(appCode(secret));
+    await elsewhere.waitForURL(/#\/mailbox/, { timeout: 15_000 });
+    expect((await elsewhere.request.get("/mailboxes/INBOX/status")).ok()).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+
+  // Removing the app asks for the password, and it was the only second factor:
+  // the password alone signs in again.
+  await action(row, "Remove").click();
+  const prompt = pane.locator("ui-prompt");
+  await expect(prompt.locator("h3")).toHaveText("Remove the authenticator app?");
+  await prompt.locator('input[type="password"]').fill(PASSWORD);
+  const removed = page.waitForResponse((r) => new URL(r.url()).pathname === "/settings/2fa/totp/delete");
+  await action(prompt, "Remove").click();
+  expect((await removed).status()).toBe(200);
+  await expect(prompt).toHaveCount(0);
+  await expect(pane).toContainText("No authenticator app added.");
+  expect(await signInStatus(browser, address, PASSWORD)).toBe(200);
 });

@@ -1,0 +1,337 @@
+/**
+ * The page a sign-in waits on for a code: the six digits of the account's
+ * authenticator app, or a recovery code in their place.
+ *
+ * The password page asks for no code. It leads to the security key's page,
+ * which leads here for an account that has an app and no key, and offers
+ * this page for one that has both.
+ *
+ * The pages are handed a dictionary that answers each key with itself, so
+ * the assertions name the keys.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as webauthnUtils from '../src/utils/webauthn-utils';
+import '../src/pages/login-totp-page';
+import '../src/pages/login-webauthn-page';
+import type { LoginTotpPage } from '../src/pages/login-totp-page';
+
+// Private reactive fields are intentional test hooks; retain public API types.
+type Page = Pick<LoginTotpPage, keyof LoginTotpPage> & Record<string, any>;
+
+const answer = (status: number, body: unknown) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => body,
+}) as any;
+
+/** What the server says the sign-in can be answered with. */
+let options: () => any;
+/** What the server answers each code with, by the path it was posted to. */
+let verdicts: Record<string, () => any>;
+/** The codes posted, with the path each went to, in order. */
+let posted: { path: string; code: unknown }[];
+const mounted: HTMLElement[] = [];
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+  window.location.hash = '#/login/totp';
+  posted = [];
+  options = () => answer(200, { totpAvailable: true, recoveryCodesAvailable: true });
+  verdicts = {
+    '/webauthn/verify/totp': () => answer(200, { success: true, username: 'ada@example.com' }),
+    '/webauthn/verify/recovery': () => answer(200, { success: true, username: 'ada@example.com', recovery_codes_left: 9 }),
+  };
+  vi.spyOn(webauthnUtils, 'isWebAuthnSupported').mockReturnValue(true);
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any, init?: RequestInit) => {
+    const path = String(url);
+    if (path === '/webauthn/verify/begin') return options();
+    if (verdicts[path]) {
+      posted.push({ path, code: JSON.parse(String(init?.body)).code });
+      return verdicts[path]();
+    }
+    return answer(404, {});
+  });
+});
+
+afterEach(() => {
+  for (const el of mounted.splice(0)) el.remove();
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+});
+
+const i18nStore = { t: (k: string) => k, addEventListener() {}, removeEventListener() {} };
+
+/** The page, once the server has said what the sign-in can be answered with. */
+async function codePage(): Promise<Page> {
+  const el = document.createElement('login-totp-page') as Page;
+  el.i18nStore = i18nStore;
+  document.body.appendChild(el);
+  mounted.push(el);
+  await vi.waitFor(() => expect((globalThis.fetch as any).mock.calls.length).toBeGreaterThan(0));
+  await new Promise((r) => setTimeout(r, 0));
+  await el.updateComplete;
+  return el;
+}
+
+const buttons = (el: HTMLElement) => [...el.shadowRoot!.querySelectorAll('alps-button')].map((b) => b.textContent!.trim());
+const button = (el: HTMLElement, label: string) =>
+  [...el.shadowRoot!.querySelectorAll('alps-button')].find((b) => b.textContent?.includes(label)) as HTMLElement | undefined;
+const field = (el: Page) => el.shadowRoot!.querySelector('#second-factor-code') as HTMLInputElement;
+const card = (el: Page) => el.shadowRoot!.querySelector('alps-auth-card') as HTMLElement & { title: string; subtitle: string };
+
+async function type(el: Page, code: string) {
+  field(el).value = code;
+  field(el).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  await el.updateComplete;
+}
+
+async function settle(el: Page) {
+  await vi.waitFor(() => expect(el.codeBusy).toBe(false));
+  await el.updateComplete;
+}
+
+async function submit(el: Page) {
+  button(el, 'login.signIn')!.click();
+  await settle(el);
+}
+
+describe('the page that asks for the authenticator app\'s code', () => {
+  it('asks for the six digits, in a field a browser can fill', async () => {
+    const el = await codePage();
+    expect(card(el).title).toBe('webauthn.totp.title');
+    expect(card(el).subtitle).toBe('webauthn.totp.instruction');
+    expect(field(el).getAttribute('autocomplete')).toBe('one-time-code');
+    expect(field(el).getAttribute('inputmode')).toBe('numeric');
+    expect(el.shadowRoot!.querySelector('label[for="second-factor-code"]')!.textContent).toBe('webauthn.totp.code_label');
+  });
+
+  it('signs in with the code, without a click, once its six digits are typed', async () => {
+    const el = await codePage();
+    const signedIn = vi.fn();
+    window.addEventListener('user-logged-in', signedIn);
+    try {
+      await type(el, '12345');
+      expect(posted).toEqual([]);
+      await type(el, '123456');
+      await settle(el);
+      expect(posted).toEqual([{ path: '/webauthn/verify/totp', code: '123456' }]);
+      expect(el.statusMessage).toBe('webauthn.success');
+      expect(field(el).disabled).toBe(true);
+      await vi.waitFor(() => expect(signedIn).toHaveBeenCalled(), { timeout: 2000 });
+      expect(signedIn.mock.calls[0][0].detail).toEqual({ username: 'ada@example.com' });
+      expect(window.location.hash).toBe('#/mailbox/INBOX');
+    } finally {
+      window.removeEventListener('user-logged-in', signedIn);
+    }
+  });
+
+  it('takes a code typed with the space an app shows', async () => {
+    const el = await codePage();
+    await type(el, '123 456');
+    await settle(el);
+    expect(posted).toEqual([{ path: '/webauthn/verify/totp', code: '123 456' }]);
+  });
+
+  it('says a refused code is wrong or used, and is ready for the next one', async () => {
+    verdicts['/webauthn/verify/totp'] = () => answer(400, { error: 'wrong_code' });
+    const el = await codePage();
+    await type(el, '123456');
+    await settle(el);
+    expect(el.statusMessage).toBe('webauthn.totp.wrong_code');
+    expect(el.statusType).toBe('error');
+    expect(field(el).value).toBe('');
+    expect(el.isSuccess).toBe(false);
+    expect(window.location.hash).toBe('#/login/totp');
+
+    verdicts['/webauthn/verify/totp'] = () => answer(200, { success: true, username: 'ada@example.com' });
+    await type(el, '654321');
+    await settle(el);
+    expect(el.isSuccess).toBe(true);
+  });
+
+  it('asks for a code when none was typed', async () => {
+    const el = await codePage();
+    await submit(el);
+    expect(posted).toEqual([]);
+    expect(el.statusMessage).toBe('webauthn.totp.code_required');
+  });
+
+  it('tells a throttle, an outage and a dropped connection apart from a wrong code', async () => {
+    const el = await codePage();
+    for (const [verdict, said] of [
+      [() => answer(429, { error: 'rate_limited', retry_after: 900 }), 'webauthn.errors.rate_limited'],
+      [() => answer(503, { error: 'keys_unavailable' }), 'login.serviceUnavailable'],
+      [() => { throw new TypeError('Failed to fetch'); }, 'login.networkError'],
+    ] as const) {
+      verdicts['/webauthn/verify/totp'] = verdict as () => any;
+      await type(el, '123456');
+      await settle(el);
+      expect(el.statusMessage).toBe(said);
+      expect(el.statusType).toBe('error');
+      await type(el, '');
+    }
+  });
+
+  it('goes back to the password when the sign-in that waited is gone', async () => {
+    verdicts['/webauthn/verify/totp'] = () => answer(401, {});
+    const el = await codePage();
+    await type(el, '123456');
+    await settle(el);
+    expect(window.location.hash).toBe('#/login');
+    expect(sessionStorage.getItem('alps-login-notice')).toBe('secondFactorExpired');
+  });
+
+  it('goes back to the password at once when no sign-in is waiting', async () => {
+    options = () => answer(401, {});
+    await codePage();
+    expect(window.location.hash).toBe('#/login');
+    expect(sessionStorage.getItem('alps-login-notice')).toBe('secondFactorExpired');
+  });
+});
+
+describe('the other ways in, beside the app\'s code', () => {
+  it('offers a recovery code, and signs in with one', async () => {
+    const el = await codePage();
+    expect(buttons(el)).toEqual(['login.signIn', 'webauthn.use_recovery_code', '← webauthn.back_to_login']);
+
+    button(el, 'webauthn.use_recovery_code')!.click();
+    await el.updateComplete;
+    expect(card(el).title).toBe('webauthn.recovery.title');
+    expect(card(el).subtitle).toBe('webauthn.recovery.instruction');
+    expect(field(el).getAttribute('inputmode')).toBe('text');
+    expect(buttons(el)).toEqual(['login.signIn', 'webauthn.totp.use_app', '← webauthn.back_to_login']);
+
+    // Six digits are no recovery code: nothing is sent until Sign In.
+    await type(el, '123456');
+    expect(posted).toEqual([]);
+    await type(el, 'abcde-fghjk');
+    await submit(el);
+    expect(posted).toEqual([{ path: '/webauthn/verify/recovery', code: 'abcde-fghjk' }]);
+    expect(el.isSuccess).toBe(true);
+  });
+
+  it('says a refused recovery code in its own words', async () => {
+    verdicts['/webauthn/verify/recovery'] = () => answer(400, { error: 'wrong_code' });
+    const el = await codePage();
+    button(el, 'webauthn.use_recovery_code')!.click();
+    await el.updateComplete;
+    await type(el, 'zzzzz-zzzzz');
+    await submit(el);
+    expect(el.statusMessage).toBe('webauthn.recovery.wrong_code');
+  });
+
+  it('does not offer a recovery code where there are none to give', async () => {
+    options = () => answer(200, { totpAvailable: true, recoveryCodesAvailable: false });
+    const el = await codePage();
+    expect(buttons(el)).toEqual(['login.signIn', '← webauthn.back_to_login']);
+  });
+
+  it('offers the security key to an account that has one, on the key\'s own page', async () => {
+    options = () => answer(200, { publicKey: { challenge: 'c' }, totpAvailable: true, recoveryCodesAvailable: true });
+    const el = await codePage();
+    expect(buttons(el)).toEqual(['login.signIn', 'webauthn.totp.use_key', 'webauthn.use_recovery_code', '← webauthn.back_to_login']);
+    button(el, 'webauthn.totp.use_key')!.click();
+    expect(window.location.hash).toBe('#/login/webauthn');
+  });
+
+  it('does not offer a key the browser cannot use', async () => {
+    vi.spyOn(webauthnUtils, 'isWebAuthnSupported').mockReturnValue(false);
+    options = () => answer(200, { publicKey: { challenge: 'c' }, totpAvailable: true, recoveryCodesAvailable: true });
+    const el = await codePage();
+    expect(button(el, 'webauthn.totp.use_key')).toBeUndefined();
+  });
+
+  it('turns to a recovery code when the app\'s code is not taken here', async () => {
+    options = () => answer(200, { totpAvailable: false, recoveryCodesAvailable: true });
+    const el = await codePage();
+    expect(el.statusMessage).toBe('webauthn.totp.not_usable');
+    expect(card(el).title).toBe('webauthn.recovery.title');
+    expect(button(el, 'webauthn.totp.use_app')).toBeUndefined();
+    expect(window.location.hash).toBe('#/login/totp');
+  });
+
+  it('turns to the key\'s page when the app\'s code is not taken and there is a key', async () => {
+    options = () => answer(200, { publicKey: { challenge: 'c' }, totpAvailable: false, recoveryCodesAvailable: true });
+    await codePage();
+    expect(window.location.hash).toBe('#/login/webauthn');
+  });
+
+  it('turns to a recovery code when the server says so only once a code is given', async () => {
+    verdicts['/webauthn/verify/totp'] = () => answer(409, { error: 'totp_unreadable' });
+    const el = await codePage();
+    await type(el, '123456');
+    await settle(el);
+    expect(el.statusMessage).toBe('webauthn.totp.not_usable');
+    expect(card(el).title).toBe('webauthn.recovery.title');
+    expect(button(el, 'webauthn.totp.use_app')).toBeUndefined();
+  });
+
+  it('still asks for the app\'s code when the server could not say what else there is', async () => {
+    options = () => answer(503, { error: 'security keys unavailable' });
+    const el = await codePage();
+    expect(card(el).title).toBe('webauthn.totp.title');
+    expect(buttons(el)).toEqual(['login.signIn', '← webauthn.back_to_login']);
+    await type(el, '123456');
+    await settle(el);
+    expect(el.isSuccess).toBe(true);
+  });
+});
+
+describe('the security key\'s page, for an account with an authenticator app', () => {
+  let key: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    window.location.hash = '#/login/webauthn';
+    key = vi.spyOn(webauthnUtils, 'authenticateCredential')
+      .mockRejectedValue(new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'));
+  });
+
+  function keyPage(): HTMLElement & Record<string, any> {
+    const el = document.createElement('login-webauthn-page') as HTMLElement & Record<string, any>;
+    el.i18nStore = i18nStore;
+    document.body.appendChild(el);
+    mounted.push(el);
+    return el;
+  }
+
+  it('leads to the code\'s page when the account has an app and no key', async () => {
+    keyPage();
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/login/totp'), { timeout: 2000 });
+    expect(key).not.toHaveBeenCalled();
+  });
+
+  it('leads there too when the account has neither a key nor an app whose code is taken', async () => {
+    options = () => answer(200, { totpAvailable: false, recoveryCodesAvailable: true });
+    keyPage();
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/login/totp'), { timeout: 2000 });
+  });
+
+  it('asks for the key, and offers the app, when the account has both', async () => {
+    options = () => answer(200, { publicKey: { challenge: 'c' }, totpAvailable: true, recoveryCodesAvailable: true });
+    const el = keyPage();
+    await vi.waitFor(() => expect(el.statusMessage).toBe('webauthn.errors.cancelled'), { timeout: 2000 });
+    expect(key).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe('#/login/webauthn');
+    await el.updateComplete;
+    expect(buttons(el)).toEqual(['webauthn.verify_btn', 'webauthn.totp.use_app', 'webauthn.use_recovery_code', '← webauthn.back_to_login']);
+
+    button(el, 'webauthn.totp.use_app')!.click();
+    expect(window.location.hash).toBe('#/login/totp');
+  });
+
+  it('does not offer an app to an account without one', async () => {
+    options = () => answer(200, { publicKey: { challenge: 'c' }, totpAvailable: false, recoveryCodesAvailable: true });
+    const el = keyPage();
+    await vi.waitFor(() => expect(el.statusMessage).toBe('webauthn.errors.cancelled'), { timeout: 2000 });
+    await el.updateComplete;
+    expect(button(el, 'webauthn.totp.use_app')).toBeUndefined();
+  });
+
+  it('leads to the code\'s page in a browser that cannot use a key', async () => {
+    vi.spyOn(webauthnUtils, 'isWebAuthnSupported').mockReturnValue(false);
+    options = () => answer(200, { publicKey: { challenge: 'c' }, totpAvailable: true, recoveryCodesAvailable: true });
+    keyPage();
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/login/totp'), { timeout: 2000 });
+  });
+});

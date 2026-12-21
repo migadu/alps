@@ -289,6 +289,31 @@ export const tr = {
       codes_intro: 'Bu kodların her biri, güvenlik anahtarınız yanınızda olmadığında oturumunuzu bir kez açar. Onları güvenli bir yerde saklayın: tekrar gösterilmeyecekler.',
       create_failed: 'Yeni kurtarma kodları oluşturulamadı. Lütfen tekrar deneyin.',
       done: 'Tamam'
+    },
+    totp: {
+      title: "Doğrulama Kodu",
+      instruction: "Kimlik doğrulama uygulamanızdaki 6 haneli kodu girin.",
+      code_label: "Doğrulama kodu",
+      wrong_code: "Bu kod doğru değil veya daha önce kullanılmış. Bir sonraki kodu bekleyip yeniden deneyin.",
+      code_required: "Kimlik doğrulama uygulamanızdaki kodu girin.",
+      not_usable: "Kimlik doğrulama uygulamanız burada oturum açmak için kullanılamıyor. Bunun yerine bir kurtarma kodu veya güvenlik anahtarı kullanın.",
+      unavailable: "Kimlik doğrulama uygulamaları bu kurulumda kullanılamıyor.",
+      use_app: "Kimlik doğrulama uygulaması kullan",
+      use_key: "Güvenlik anahtarı kullan",
+      settings_title: "Kimlik Doğrulama Uygulaması",
+      settings_desc: "Telefonunuzdaki bir kimlik doğrulama uygulamasından alınan altı haneli kodla oturum açın. Uygulamayı ekledikten sonra webmail'de oturum açarken parolanızdan sonra bir kod istenir.",
+      none: "Kimlik doğrulama uygulaması eklenmedi.",
+      add: "Kimlik Doğrulama Uygulaması Ekle",
+      setup_intro: "Bu QR kodunu kimlik doğrulama uygulamanızla tarayın veya kurulum anahtarını uygulamaya yazın. Ardından uygulamanın gösterdiği 6 haneli kodu girip kaydedin.",
+      setup_key_label: "Kurulum anahtarı",
+      setup_expired: "Kurulum çok uzun sürdü. Lütfen yeniden başlayın.",
+      exists: "Bu hesabın zaten bir kimlik doğrulama uygulaması var.",
+      add_failed: "Kimlik doğrulama uygulaması eklenemedi. Lütfen yeniden deneyin.",
+      confirm_remove: "Kimlik doğrulama uygulaması kaldırılsın mı?",
+      remove_password_label: "Kimlik doğrulama uygulamasını kaldırmak için parolanızı girin",
+      remove_failed: "Kimlik doğrulama uygulaması kaldırılamadı. Lütfen yeniden deneyin.",
+      needs_readding: "Bu kimlik doğrulama uygulaması artık oturum açmak için kullanılamıyor. Kaldırıp yeniden ekleyin.",
+      qr_label: "Kimlik doğrulama uygulamanız için QR kodu"
     }
   },
   print: {

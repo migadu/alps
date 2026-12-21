@@ -444,6 +444,9 @@ const LATIN_IN_CYRILLIC = new Set([
   'q', 'u', 'i', 'z', 'Delete', 'Enter', 'Esc',
   // A product, by its own name.
   'YubiKey',
+  // The square code a phone's camera reads, named in Latin letters in
+  // Cyrillic text too.
+  'QR',
 ]);
 const LATIN_RUN = /[\p{Script=Latin}\d@._:/+-]+/gu;
 

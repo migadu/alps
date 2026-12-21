@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, svg } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { consume } from '@lit/context';
@@ -13,6 +13,8 @@ import './alps-button';
 import './ui-prompt';
 import './ui-modal';
 import './alps-loader';
+import './alps-input';
+import './alps-banner';
 import { checkboxStyles } from '../utils/checkbox-styles';
 
 interface CredentialDisplay {
@@ -28,7 +30,25 @@ interface WebAuthnSettingsData {
     trustLinkedAccounts: boolean;
     recoveryCodesLeft?: number;
     recoveryCodesAvailable?: boolean;
+    /** The authenticator app: whether the account has one, since when,
+     * whether this installation takes one, and whether the one it has can
+     * still be used. */
+    totpEnabled?: boolean;
+    totpAddedAt?: string;
+    totpAvailable?: boolean;
+    totpUnreadable?: boolean;
 }
+
+/** An authenticator app being added: what the app needs, before any of it is
+ * saved. `qr` is the code's dark squares as one path, in a square of `size`. */
+interface TotpSetup {
+    secret: string;
+    uri: string;
+    qr: { size: number; path: string } | null;
+}
+
+/** The secret in groups of four, as apps show it and as it is typed. */
+const grouped = (secret: string) => secret.replace(/(.{4})(?=.)/g, '$1 ');
 
 @customElement('alps-webauthn-settings')
 export class AlpsWebauthnSettings extends LitElement {
@@ -62,6 +82,16 @@ export class AlpsWebauthnSettings extends LitElement {
     @state() private codesBusy = false;
     /** The new-codes prompt's field errors, assigned as removeErrors is. */
     @state() private codesErrors: Record<string, string> = {};
+    /** The authenticator app being added, while its dialog is open. */
+    @state() private totpSetup: TotpSetup | null = null;
+    @state() private totpStarting = false;
+    @state() private totpCode = '';
+    @state() private totpCodeError = '';
+    @state() private totpBusy = false;
+    @state() private showTotpRemove = false;
+    @state() private totpRemoveBusy = false;
+    /** The app's removal prompt's field errors, assigned as removeErrors is. */
+    @state() private totpRemoveErrors: Record<string, string> = {};
 
     static styles = [checkboxStyles, css`
         :host { display: block; }
@@ -117,6 +147,46 @@ export class AlpsWebauthnSettings extends LitElement {
             gap: 8px 32px;
             font-family: var(--font-mono, ui-monospace, monospace);
             font-size: 15px;
+        }
+        .totp-notice { margin-bottom: 8px; }
+        .setup-intro { margin: 0 0 16px; }
+        /* Dark on light whatever the theme: a camera reads it, not a person. */
+        .qr {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+        .qr svg {
+            width: 184px;
+            height: 184px;
+            padding: 12px;
+            box-sizing: border-box;
+            border-radius: var(--radius-lg, 8px);
+            background: var(--qr-light, #fff);
+            fill: var(--qr-dark, #000);
+        }
+        .setup-key {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 16px;
+            padding: 8px 12px;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-lg, 8px);
+        }
+        .setup-key code {
+            display: block;
+            font-family: var(--font-mono, ui-monospace, monospace);
+            font-size: 14px;
+            overflow-wrap: anywhere;
+            user-select: all;
+        }
+        .field-label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 500;
         }
         .empty-state {
             color: var(--text-muted);
@@ -301,6 +371,12 @@ export class AlpsWebauthnSettings extends LitElement {
         return this.i18nStore?.t(key) ?? key;
     }
 
+    /** The account has a second factor, a key or an authenticator app: what
+     * the recovery codes and the trust in linked accounts stand beside. */
+    private get hasFactor(): boolean {
+        return (this.data?.credentialCount ?? 0) > 0 || !!this.data?.totpEnabled;
+    }
+
     /**
      * Removing a key takes the account's password, which the server checks: a
      * browser left signed in must not be enough to strip the second factor.
@@ -358,6 +434,257 @@ export class AlpsWebauthnSettings extends LitElement {
         // otherwise sends the user to retype one that works.
         if (status >= 500) return this.t('webauthn.errors.remove_unavailable');
         return this.t('webauthn.errors.remove_failed');
+    }
+
+    /** The words for a refused change to the authenticator app, by the
+     * server's stable code. `fallback` names what was being done. */
+    private totpRefusal(status: number, code: unknown, fallback: string): string {
+        switch (code) {
+            case 'wrong_password': return this.t('webauthn.errors.wrong_password');
+            case 'password_required': return this.t('webauthn.errors.password_required');
+            case 'two_factor_required': return this.t('webauthn.errors.two_factor_required');
+            case 'totp_exists': return this.t('webauthn.totp.exists');
+            case 'totp_unavailable': return this.t('webauthn.totp.unavailable');
+            case 'no_setup': return this.t('webauthn.totp.setup_expired');
+            case 'wrong_code': return this.t('webauthn.totp.wrong_code');
+            case 'code_required': return this.t('webauthn.totp.code_required');
+        }
+        if (status === 429) return this.t('webauthn.errors.rate_limited');
+        return this.t(fallback);
+    }
+
+    /**
+     * Begins an authenticator app: the server makes the secret and keeps it
+     * with the session, and the dialog shows it, as a QR code and as written.
+     * Nothing is saved until the app's code is given (see saveTotp).
+     *
+     * The QR code is drawn here from the address the server gave. Its
+     * library is fetched when the dialog is first opened, and a dialog
+     * without it still shows the key to type.
+     */
+    private async startTotp() {
+        if (this.totpStarting) return;
+        this.totpStarting = true;
+        this.error = '';
+        try {
+            const res = await fetchWithTimeout('/settings/2fa/totp/begin', { method: 'POST' });
+            if (res.status === 401) return;
+            const body = await res.json().catch(() => null);
+            if (!res.ok || typeof body?.secret !== 'string' || typeof body?.uri !== 'string') {
+                this.error = this.totpRefusal(res.status, body?.error, 'webauthn.totp.add_failed');
+                if (body?.error === 'totp_exists') this.fetchData();
+                return;
+            }
+            let qr: TotpSetup['qr'] = null;
+            try {
+                const { encode } = await import('uqr');
+                const { size, data } = encode(body.uri, { ecc: 'M', border: 0 });
+                let path = '';
+                data.forEach((row, y) => row.forEach((dark, x) => {
+                    if (dark) path += `M${x} ${y}h1v1h-1z`;
+                }));
+                qr = { size, path };
+            } catch (e) {
+                console.error('The QR code could not be drawn', e);
+            }
+            this.totpCode = '';
+            this.totpCodeError = '';
+            this.totpSetup = { secret: body.secret, uri: body.uri, qr };
+        } catch {
+            this.error = this.t('webauthn.totp.add_failed');
+        } finally {
+            this.totpStarting = false;
+        }
+    }
+
+    private cancelTotp() {
+        if (this.totpBusy) return;
+        this.totpSetup = null;
+        this.totpCode = '';
+        this.totpCodeError = '';
+    }
+
+    /**
+     * Saves the authenticator app, with the code it shows: the server adds
+     * the app only once that code is right. A wrong code stays in the dialog,
+     * under the field. A first second factor comes with the recovery codes,
+     * in this answer alone.
+     */
+    private async saveTotp() {
+        if (!this.totpSetup || this.totpBusy) return;
+        const code = this.totpCode.trim();
+        if (!code) {
+            this.totpCodeError = this.t('webauthn.totp.code_required');
+            return;
+        }
+        this.totpBusy = true;
+        this.totpCodeError = '';
+        try {
+            const res = await fetchWithTimeout('/settings/2fa/totp/finish', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code }),
+            });
+            if (res.status === 401) {
+                this.totpSetup = null;
+                return;
+            }
+            const body = await res.json().catch(() => null);
+            if (res.ok && body?.success) {
+                this.totpSetup = null;
+                this.totpCode = '';
+                if (Array.isArray(body.recovery_codes) && body.recovery_codes.length) this.shownCodes = body.recovery_codes;
+                this.fetchData();
+                return;
+            }
+            const refusal = this.totpRefusal(res.status, body?.error, 'webauthn.totp.add_failed');
+            if (body?.error === 'wrong_code' || body?.error === 'code_required') {
+                this.totpCodeError = refusal;
+                return;
+            }
+            // Nothing a new code would mend: the dialog closes on what is said.
+            this.totpSetup = null;
+            this.error = refusal;
+            if (body?.error === 'totp_exists') this.fetchData();
+        } catch {
+            this.totpCodeError = this.t('webauthn.totp.add_failed');
+        } finally {
+            this.totpBusy = false;
+        }
+    }
+
+    private async copyTotpKey() {
+        try {
+            await navigator.clipboard.writeText(this.totpSetup?.secret ?? '');
+            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.t('originalMessage.copied'), timeout: 3000 } }));
+        } catch {
+            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.t('originalMessage.copyFailed'), type: 'error', timeout: 3000 } }));
+        }
+    }
+
+    private askToRemoveTotp() {
+        this.error = '';
+        this.totpRemoveErrors = {};
+        this.showTotpRemove = true;
+    }
+
+    /**
+     * Removing the app takes the account's password, as removing a key does.
+     * A refusal stays in the prompt, under the field; only success closes it.
+     */
+    private async removeTotp(e: CustomEvent) {
+        if (this.totpRemoveBusy) return;
+        const password = typeof e.detail?.password === 'string' ? e.detail.password : '';
+        if (!password) {
+            this.totpRemoveErrors = { password: this.t('webauthn.errors.password_required') };
+            return;
+        }
+        this.totpRemoveBusy = true;
+        try {
+            const res = await fetchWithTimeout('/settings/2fa/totp/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ current_password: password }),
+            });
+            // An app already gone, removed from another tab, is what was asked.
+            if (res.ok || res.status === 404) {
+                this.showTotpRemove = false;
+                this.fetchData();
+                return;
+            }
+            if (res.status === 401) {
+                this.showTotpRemove = false;
+                return;
+            }
+            const code = await res.json().then((body) => body?.error, () => undefined);
+            this.totpRemoveErrors = { password: this.totpRefusal(res.status, code, 'webauthn.totp.remove_failed') };
+        } catch {
+            this.totpRemoveErrors = { password: this.t('webauthn.totp.remove_failed') };
+        } finally {
+            this.totpRemoveBusy = false;
+        }
+    }
+
+    /**
+     * The dialog that adds the app. Save and Cancel are its only ways out
+     * while a code is being checked; Cancel saves nothing.
+     */
+    private renderTotpSetup() {
+        const setup = this.totpSetup!;
+        return html`
+            <ui-modal
+                heading=${this.t('webauthn.totp.add')}
+                .dismissible=${!this.totpBusy}
+                .bodyDescribes=${true}
+                @cancel=${this.cancelTotp}>
+                <p class="setup-intro">${this.t('webauthn.totp.setup_intro')}</p>
+                ${setup.qr ? html`
+                    <div class="qr" role="img" aria-label=${this.t('webauthn.totp.qr_label')}>
+                        <svg viewBox="0 0 ${setup.qr.size} ${setup.qr.size}" shape-rendering="crispEdges">
+                            ${svg`<path d=${setup.qr.path}></path>`}
+                        </svg>
+                    </div>
+                ` : ''}
+                <div class="setup-key">
+                    <div>
+                        <div class="row-meta">${this.t('webauthn.totp.setup_key_label')}</div>
+                        <code dir="ltr">${grouped(setup.secret)}</code>
+                    </div>
+                    <alps-icon-btn icon="copy" @click=${this.copyTotpKey} title=${this.t('originalMessage.copyClipboard')}></alps-icon-btn>
+                </div>
+                <!-- A form, so that Enter in the field saves: alps-input submits
+                     the form it is in, and leaves an input method its own Enter. -->
+                <form @submit=${(e: Event) => { e.preventDefault(); this.saveTotp(); }}>
+                    <label class="field-label" @click=${() => this.renderRoot.querySelector<HTMLElement>('.totp-code')?.focus()}>${this.t('webauthn.totp.code_label')}</label>
+                    <alps-input
+                        class="totp-code"
+                        inputId="totp-code"
+                        label=${this.t('webauthn.totp.code_label')}
+                        input-dir="ltr"
+                        input-mode="numeric"
+                        autocomplete="one-time-code"
+                        autofocus
+                        .value=${this.totpCode}
+                        .errorMessage=${this.totpCodeError || undefined}
+                        @input=${(e: Event) => { this.totpCode = (e.target as HTMLInputElement).value; this.totpCodeError = ''; }}
+                    ></alps-input>
+                </form>
+                <div slot="actions">
+                    <alps-button variant="text" ?disabled=${this.totpBusy} @click=${this.cancelTotp}>${this.t('general.cancel')}</alps-button>
+                    <alps-button variant="normal" ?disabled=${this.totpBusy} ?spinning=${this.totpBusy} @click=${this.saveTotp}>${this.t('general.save')}</alps-button>
+                </div>
+            </ui-modal>
+        `;
+    }
+
+    /** The authenticator app's group: the app the account has, or the way to
+     * add one, or a word on why there is none to add. */
+    private renderTotp() {
+        const data = this.data;
+        return html`
+            <alps-setting-group label=${this.t('webauthn.totp.settings_title')} description=${this.t('webauthn.totp.settings_desc')}>
+                ${data?.totpEnabled ? html`
+                    ${data.totpUnreadable ? html`
+                        <alps-banner boxed class="totp-notice" variant="warning">${this.t('webauthn.totp.needs_readding')}</alps-banner>
+                    ` : ''}
+                    <div class="setting-row totp-row">
+                        <div class="row-main">
+                            <div class="icon-container">${renderIcon('password')}</div>
+                            <strong>${this.t('webauthn.totp.settings_title')}</strong>
+                        </div>
+                        <div class="row-end">
+                            ${data.totpAddedAt ? html`<div class="row-meta">${this.t('webauthn.settings.added')} ${new Date(data.totpAddedAt).toLocaleString()}</div>` : ''}
+                            <alps-icon-btn icon="trash" @click=${this.askToRemoveTotp} title=${this.t('webauthn.settings.remove_btn')}></alps-icon-btn>
+                        </div>
+                    </div>
+                ` : data?.totpAvailable === false ? html`<p>${this.t('webauthn.totp.unavailable')}</p>` : html`
+                    <div class="empty-state">${this.t('webauthn.totp.none')}</div>
+                    <alps-button class="add-totp" variant="normal" @click=${this.startTotp} ?disabled=${this.totpStarting} ?spinning=${this.totpStarting}>
+                        ${this.t('webauthn.totp.add')}
+                    </alps-button>
+                `}
+            </alps-setting-group>
+        `;
     }
 
     private askForNewCodes() {
@@ -541,6 +868,31 @@ export class AlpsWebauthnSettings extends LitElement {
 
             ${this.shownCodes ? this.renderCodes() : ''}
 
+            ${this.totpSetup ? this.renderTotpSetup() : ''}
+
+            ${this.showTotpRemove ? html`
+                <ui-prompt
+                    heading="${this.t('webauthn.totp.confirm_remove')}"
+                    confirmText="${this.t('webauthn.settings.remove_btn')}"
+                    cancelText="${this.t('general.cancel')}"
+                    .isDanger=${true}
+                    .busy=${this.totpRemoveBusy}
+                    .errors=${this.totpRemoveErrors}
+                    .fields=${[
+                    {
+                        id: 'password',
+                        type: 'password',
+                        label: this.t('webauthn.totp.remove_password_label'),
+                        autocomplete: 'current-password',
+                        autofocus: true,
+                        validate: (value: string) => (value ? null : this.t('webauthn.errors.password_required')),
+                    }
+                ]}
+                    @submit=${this.removeTotp}
+                    @cancel=${() => { if (!this.totpRemoveBusy) this.showTotpRemove = false; }}
+                ></ui-prompt>
+            ` : ''}
+
             ${this.showCodesPrompt ? html`
                 <ui-prompt
                     heading="${this.t('webauthn.recovery.create')}"
@@ -589,7 +941,9 @@ export class AlpsWebauthnSettings extends LitElement {
                 </div>
             </alps-setting-group>
 
-            ${(this.data?.credentialCount ?? 0) > 0 ? html`
+            ${this.renderTotp()}
+
+            ${this.hasFactor ? html`
                 <alps-setting-group label="${this.t('webauthn.recovery.title')}" description="${this.t('webauthn.recovery.desc')}">
                     ${this.data?.recoveryCodesAvailable === false ? html`<p>${this.t('webauthn.recovery.unavailable')}</p>` : html`
                     <div class="setting-row">
@@ -607,7 +961,7 @@ export class AlpsWebauthnSettings extends LitElement {
                 </alps-setting-group>
             ` : ''}
 
-            ${(this.data?.credentialCount ?? 0) > 0 ? html`
+            ${this.hasFactor ? html`
                 <alps-setting-group label="${this.i18nStore?.t('webauthn.trust_linked')}" description="${this.i18nStore?.t('webauthn.trust_linked_desc')}">
                     <label class="check-label">
                         <input type="checkbox" .checked=${live(!!this.data?.trustLinkedAccounts)} ?disabled=${this.trustBusy} @change=${this.handleTrustToggle}>

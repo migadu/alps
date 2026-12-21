@@ -289,6 +289,31 @@ export const ptBR = {
       codes_intro: 'Cada um destes códigos faz o login uma vez quando sua chave de segurança não estiver à mão. Guarde-os em um lugar seguro: eles não serão mostrados de novo.',
       create_failed: 'Não foi possível criar novos códigos de recuperação. Tente novamente.',
       done: 'Concluído'
+    },
+    totp: {
+      title: "Código de autenticação",
+      instruction: "Digite o código de 6 dígitos do seu aplicativo autenticador.",
+      code_label: "Código de autenticação",
+      wrong_code: "Esse código não está correto ou já foi usado. Aguarde o próximo código e tente novamente.",
+      code_required: "Digite o código do seu aplicativo autenticador.",
+      not_usable: "Seu aplicativo autenticador não pode ser usado para entrar aqui. Use um código de recuperação ou uma chave de segurança.",
+      unavailable: "Aplicativos autenticadores não estão disponíveis nesta instalação.",
+      use_app: "Usar um aplicativo autenticador",
+      use_key: "Usar uma chave de segurança",
+      settings_title: "Aplicativo autenticador",
+      settings_desc: "Entre com um código de seis dígitos de um aplicativo autenticador no seu celular. Depois de adicionar o aplicativo, o login no webmail pede um código após a senha.",
+      none: "Nenhum aplicativo autenticador adicionado.",
+      add: "Adicionar aplicativo autenticador",
+      setup_intro: "Escaneie este código QR com seu aplicativo autenticador ou digite nele a chave de configuração. Depois digite o código de 6 dígitos que o aplicativo mostra e salve.",
+      setup_key_label: "Chave de configuração",
+      setup_expired: "A configuração demorou demais. Comece novamente.",
+      exists: "Esta conta já tem um aplicativo autenticador.",
+      add_failed: "Não foi possível adicionar o aplicativo autenticador. Tente novamente.",
+      confirm_remove: "Remover o aplicativo autenticador?",
+      remove_password_label: "Digite sua senha para remover o aplicativo autenticador",
+      remove_failed: "Não foi possível remover o aplicativo autenticador. Tente novamente.",
+      needs_readding: "Este aplicativo autenticador não pode mais ser usado para entrar. Remova-o e adicione-o novamente.",
+      qr_label: "Código QR para seu aplicativo autenticador"
     }
   },
   print: {

@@ -14,6 +14,7 @@ import '../pages/mailbox-page';
 import '../pages/original-message-page';
 import '../pages/print-page';
 import '../pages/login-webauthn-page';
+import '../pages/login-totp-page';
 
 // Compose imports
 import { provide } from '@lit/context';
@@ -70,7 +71,7 @@ const ARRIVAL_HOLD_MS = 1000;
  * the screens before a session, the pages opened in a tab of their own, and
  * Settings itself. A history entry naming one of them draws the mailbox.
  */
-const NEVER_BENEATH = new Set(['/login', '/login/webauthn', '/settings', '/settings/*', '/original', '/print']);
+const NEVER_BENEATH = new Set(['/login', '/login/webauthn', '/login/totp', '/settings', '/settings/*', '/original', '/print']);
 
 /** The route path of a hash: no `#`, no query, `/` for none. */
 function routePath(hash: string): string {
@@ -863,6 +864,7 @@ export class AppRoot extends LitElement {
       '/original': () => html`<original-message-page></original-message-page>`,
       '/print': () => html`<print-page></print-page>`,
       '/login/webauthn': () => html`<login-webauthn-page></login-webauthn-page>`,
+      '/login/totp': () => html`<login-totp-page></login-totp-page>`,
     };
 
     registry.getRoutes().forEach(route => {

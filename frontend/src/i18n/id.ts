@@ -287,6 +287,31 @@ export const id = {
       codes_intro: 'Setiap kode ini memasukkan Anda sekali saat kunci keamanan Anda tidak ada di dekat Anda. Simpan di tempat yang aman: kode ini tidak akan ditampilkan lagi.',
       create_failed: 'Kode pemulihan baru tidak dapat dibuat. Silakan coba lagi.',
       done: 'Selesai'
+    },
+    totp: {
+      title: "Kode Autentikator",
+      instruction: "Masukkan kode 6 digit dari aplikasi autentikator Anda.",
+      code_label: "Kode autentikator",
+      wrong_code: "Kode itu tidak benar atau sudah pernah dipakai. Tunggu kode berikutnya lalu coba lagi.",
+      code_required: "Masukkan kode dari aplikasi autentikator Anda.",
+      not_usable: "Aplikasi autentikator Anda tidak dapat dipakai untuk masuk di sini. Gunakan kode pemulihan atau kunci keamanan.",
+      unavailable: "Aplikasi autentikator tidak tersedia pada instalasi ini.",
+      use_app: "Gunakan aplikasi autentikator",
+      use_key: "Gunakan kunci keamanan",
+      settings_title: "Aplikasi Autentikator",
+      settings_desc: "Masuk dengan kode enam digit dari aplikasi autentikator di ponsel Anda. Setelah aplikasi ditambahkan, masuk ke webmail akan meminta kode setelah sandi Anda.",
+      none: "Belum ada aplikasi autentikator yang ditambahkan.",
+      add: "Tambah Aplikasi Autentikator",
+      setup_intro: "Pindai kode QR ini dengan aplikasi autentikator Anda, atau ketik kunci penyiapan ke dalamnya. Lalu masukkan kode 6 digit yang ditampilkan aplikasi dan simpan.",
+      setup_key_label: "Kunci penyiapan",
+      setup_expired: "Penyiapan terlalu lama. Silakan mulai lagi.",
+      exists: "Akun ini sudah memiliki aplikasi autentikator.",
+      add_failed: "Aplikasi autentikator tidak dapat ditambahkan. Silakan coba lagi.",
+      confirm_remove: "Hapus aplikasi autentikator?",
+      remove_password_label: "Masukkan sandi Anda untuk menghapus aplikasi autentikator",
+      remove_failed: "Aplikasi autentikator tidak dapat dihapus. Silakan coba lagi.",
+      needs_readding: "Aplikasi autentikator ini tidak dapat lagi dipakai untuk masuk. Hapus lalu tambahkan lagi.",
+      qr_label: "Kode QR untuk aplikasi autentikator Anda"
     }
   },
   print: {

@@ -289,6 +289,31 @@ export const zhHans: TranslationDictionary = {
       codes_intro: '安全密钥不在手边时，这些恢复码每个都可以登录一次。请将它们保存在安全的地方：它们不会再次显示。',
       create_failed: '无法创建新恢复码。请重试。',
       done: '完成'
+    },
+    totp: {
+      title: "验证码",
+      instruction: "请输入身份验证器应用中的 6 位验证码。",
+      code_label: "验证码",
+      wrong_code: "验证码不正确，或已被使用。请等待下一个验证码后重试。",
+      code_required: "请输入身份验证器应用中的验证码。",
+      not_usable: "此处无法使用您的身份验证器应用登录。请改用恢复码或安全密钥。",
+      unavailable: "此安装不支持身份验证器应用。",
+      use_app: "使用身份验证器应用",
+      use_key: "使用安全密钥",
+      settings_title: "身份验证器应用",
+      settings_desc: "使用手机上身份验证器应用生成的六位验证码登录。添加应用后，登录网页邮箱时会在输入密码后要求输入验证码。",
+      none: "尚未添加身份验证器应用。",
+      add: "添加身份验证器应用",
+      setup_intro: "使用身份验证器应用扫描此二维码，或在应用中输入设置密钥。然后输入应用显示的 6 位验证码并保存。",
+      setup_key_label: "设置密钥",
+      setup_expired: "设置用时过长。请重新开始。",
+      exists: "此账户已有身份验证器应用。",
+      add_failed: "无法添加身份验证器应用。请重试。",
+      confirm_remove: "要移除身份验证器应用吗？",
+      remove_password_label: "输入密码以移除身份验证器应用",
+      remove_failed: "无法移除身份验证器应用。请重试。",
+      needs_readding: "此身份验证器应用已无法用于登录。请将其移除后重新添加。",
+      qr_label: "身份验证器应用的二维码"
     }
   },
   print: {

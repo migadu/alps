@@ -802,6 +802,31 @@ export const sr = {
       codes_intro: 'Svaki od ovih kodova vas jednom prijavljuje kada bezbednosni ključ nije pri ruci. Čuvajte ih na sigurnom mestu: više neće biti prikazani.',
       create_failed: 'Novi kodovi za oporavak nisu mogli da budu napravljeni. Pokušajte ponovo.',
       done: 'Gotovo'
+    },
+    totp: {
+      title: "Kod iz aplikacije",
+      instruction: "Unesite šestocifreni kod iz aplikacije za autentifikaciju.",
+      code_label: "Kod iz aplikacije",
+      wrong_code: "Taj kod nije ispravan ili je već iskorišćen. Sačekajte sledeći kod i pokušajte ponovo.",
+      code_required: "Unesite kod iz aplikacije za autentifikaciju.",
+      not_usable: "Vaša aplikacija za autentifikaciju ovde ne može da se koristi za prijavu. Koristite kod za oporavak ili bezbednosni ključ.",
+      unavailable: "Aplikacije za autentifikaciju nisu dostupne na ovoj instalaciji.",
+      use_app: "Koristi aplikaciju za autentifikaciju",
+      use_key: "Koristi bezbednosni ključ",
+      settings_title: "Aplikacija za autentifikaciju",
+      settings_desc: "Prijavite se šestocifrenim kodom iz aplikacije za autentifikaciju na telefonu. Kada dodate aplikaciju, prijava na veb-poštu posle lozinke traži kod.",
+      none: "Nije dodata aplikacija za autentifikaciju.",
+      add: "Dodaj aplikaciju za autentifikaciju",
+      setup_intro: "Skenirajte ovaj QR kod aplikacijom za autentifikaciju ili u nju ukucajte ključ za podešavanje. Zatim unesite šestocifreni kod koji aplikacija prikazuje i sačuvajte.",
+      setup_key_label: "Ključ za podešavanje",
+      setup_expired: "Podešavanje je trajalo predugo. Počnite ponovo.",
+      exists: "Ovaj nalog već ima aplikaciju za autentifikaciju.",
+      add_failed: "Aplikaciju za autentifikaciju nije moguće dodati. Pokušajte ponovo.",
+      confirm_remove: "Ukloniti aplikaciju za autentifikaciju?",
+      remove_password_label: "Unesite lozinku da biste uklonili aplikaciju za autentifikaciju",
+      remove_failed: "Aplikaciju za autentifikaciju nije moguće ukloniti. Pokušajte ponovo.",
+      needs_readding: "Ova aplikacija za autentifikaciju više ne može da se koristi za prijavu. Uklonite je i dodajte ponovo.",
+      qr_label: "QR kod za aplikaciju za autentifikaciju"
     }
   }
 };

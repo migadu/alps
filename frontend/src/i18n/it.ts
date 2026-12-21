@@ -782,6 +782,31 @@ export const it = {
       codes_intro: 'Ognuno di questi codici ti fa accedere una volta quando la chiave di sicurezza non è a portata di mano. Conservali in un luogo sicuro: non verranno mostrati di nuovo.',
       create_failed: 'Non è stato possibile creare nuovi codici di recupero. Riprova.',
       done: 'Fatto'
+    },
+    totp: {
+      title: "Codice di autenticazione",
+      instruction: "Inserisci il codice a 6 cifre della tua app di autenticazione.",
+      code_label: "Codice di autenticazione",
+      wrong_code: "Questo codice non è corretto oppure è già stato usato. Attendi il codice successivo e riprova.",
+      code_required: "Inserisci il codice della tua app di autenticazione.",
+      not_usable: "La tua app di autenticazione non può essere usata per accedere qui. Usa invece un codice di recupero o una chiave di sicurezza.",
+      unavailable: "Le app di autenticazione non sono disponibili in questa installazione.",
+      use_app: "Usa un'app di autenticazione",
+      use_key: "Usa una chiave di sicurezza",
+      settings_title: "App di autenticazione",
+      settings_desc: "Accedi con un codice a sei cifre di un'app di autenticazione sul tuo telefono. Dopo aver aggiunto l'app, l'accesso alla webmail richiede un codice dopo la password.",
+      none: "Nessuna app di autenticazione aggiunta.",
+      add: "Aggiungi app di autenticazione",
+      setup_intro: "Scansiona questo codice QR con la tua app di autenticazione, oppure digita la chiave di configurazione nell'app. Poi inserisci il codice a 6 cifre mostrato dall'app e salva.",
+      setup_key_label: "Chiave di configurazione",
+      setup_expired: "La configurazione ha richiesto troppo tempo. Ricomincia.",
+      exists: "Questo account ha già un'app di autenticazione.",
+      add_failed: "Impossibile aggiungere l'app di autenticazione. Riprova.",
+      confirm_remove: "Rimuovere l'app di autenticazione?",
+      remove_password_label: "Inserisci la password per rimuovere l'app di autenticazione",
+      remove_failed: "Impossibile rimuovere l'app di autenticazione. Riprova.",
+      needs_readding: "Questa app di autenticazione non può più essere usata per accedere. Rimuovila e aggiungila di nuovo.",
+      qr_label: "Codice QR per la tua app di autenticazione"
     }
   }
 };

@@ -95,6 +95,10 @@ An account can have one authenticator app beside its security keys, or without a
 
 Both are refused as adding a key is on an account that has a second factor the session has not passed (`403 two_factor_required`). They also answer `409 totp_exists` when the account has an app already, readable or not, `503 totp_unavailable` where the app is not available (see below) and `503 keys_unavailable` when the record cannot be read or saved. Finish answers `400 code_required`, `400 wrong_code`, and `400 no_setup` when no secret is waiting or it waited too long.
 
+**In the interface.** Settings > 2FA / WebAuthn has an "Authenticator App" group. "Add Authenticator App" shows the secret as a QR code and as a setup key to type, and saves once the app's code is entered. The app is then listed there, with a button that removes it after asking for the password.
+
+At sign-in the code has a page of its own, `#/login/totp`, shown after the password; the sign-in form has no field for it. An account whose only second factor is the app is taken there directly. One that also has a security key is asked for the key first, and "Use an authenticator app" on the key's page leads to the code. The code's page sends the code once its six digits are in. It offers "Use a recovery code", and "Use a security key" when the account has one. A browser without WebAuthn is taken to the code's page too, for an account that has an app.
+
 **Signing in**: `POST /webauthn/verify/totp` (`{"code": "..."}`), with the pending sign-in's cookie, as the key's own answer goes. An accepted code answers `success` and the `username`, and the session is issued as after a key.
 
 - A code is read with or without the space some apps show in its middle. The code before the current one and the code after it are accepted too, for a clock that is a little off.
@@ -149,7 +153,7 @@ So that a switch does not have to ask again, ALPS has a **"Trust Linked Accounts
 
 ### How Trust Linked Accounts Works
 
-Trust is turned on in Settings > 2FA / WebAuthn. Once the account has a security key, a "Trust Linked Accounts" group appears there. Tick "Allow switching to this account without 2FA" and confirm with the account's password. This tells ALPS that a switch into this account may skip its 2FA prompt under the conditions below.
+Trust is turned on in Settings > 2FA / WebAuthn. Once the account has a security key or an authenticator app, a "Trust Linked Accounts" group appears there. Tick "Allow switching to this account without 2FA" and confirm with the account's password. This tells ALPS that a switch into this account may skip its 2FA prompt under the conditions below.
 
 The prompt is skipped only if **both** of the following conditions are met:
 1. The **target** account has `trust_linked_accounts = true`, turned on under the rules below (`trust_linked_accounts_version` is set).

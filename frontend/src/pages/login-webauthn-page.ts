@@ -3,42 +3,13 @@ import { customElement, state } from 'lit/decorators.js';
 import { authenticateCredential, InvalidOptionsError, isWebAuthnSupported } from '../utils/webauthn-utils';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
-import { setLoginNotice } from '../utils/login-notice';
+import { CODE_PAGE, completeSignIn, forgetPendingSignIn, isOutage, post } from '../utils/second-factor';
 import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
 
 
 import '../components/alps-auth-card';
 import '../components/alps-banner';
-
-/** A POST's answer, with its body read as JSON: `null` when it was not JSON,
- * as from a proxy's error page. */
-interface Answer {
-  ok: boolean;
-  status: number;
-  body: any;
-}
-
-/** Null when there was no answer at all: offline, or a dropped connection. */
-async function post(url: string, init: RequestInit = {}): Promise<Answer | null> {
-  let response: Response;
-  try {
-    response = await fetch(url, { ...init, method: 'POST' });
-  } catch {
-    return null;
-  }
-  let body: any = null;
-  try {
-    body = await response.json();
-  } catch {
-    body = null;
-  }
-  return { ok: response.ok, status: response.status, body };
-}
-
-/** The server, or a proxy in front of it, could not answer: not a verdict on
- * the key. */
-const isOutage = (answer: Answer) => answer.status >= 500 || (answer.ok && answer.body === null);
 
 @customElement('login-webauthn-page')
 export class LoginWebAuthnPage extends LitElement {
@@ -110,6 +81,11 @@ export class LoginWebAuthnPage extends LitElement {
   @state()
   private recoveryCodesAvailable = true;
 
+  /** The account has an authenticator app too, whose code is asked for on a
+   * page of its own. */
+  @state()
+  private totpAvailable = false;
+
   @state()
   private code = '';
 
@@ -134,6 +110,7 @@ export class LoginWebAuthnPage extends LitElement {
     if (!isWebAuthnSupported()) {
       this.statusMessage = this.i18nStore?.t('webauthn.not_supported');
       this.statusType = 'error';
+      this._learnOtherWays();
     } else {
       // Auto-trigger the WebAuthn prompt shortly after DOM mounts
       this._autoVerify = setTimeout(() => {
@@ -170,12 +147,32 @@ export class LoginWebAuthnPage extends LitElement {
    * a word on why.
    */
   private _backToPassword() {
-    try {
-      sessionStorage.removeItem('pending_2fa_username');
-      sessionStorage.removeItem('pending_2fa_is_switch');
-    } catch {}
-    setLoginNotice('secondFactorExpired');
+    forgetPendingSignIn();
     this._backToLogin();
+  }
+
+  /**
+   * The account's authenticator app is asked for its code on a page of its
+   * own. The ceremony under way is cancelled, as leaving the page cancels it.
+   */
+  private _useApp() {
+    this._cancelVerification();
+    window.location.hash = CODE_PAGE;
+  }
+
+  /**
+   * A browser without WebAuthn runs no ceremony, so nothing has asked the
+   * server what else the sign-in can be answered with. An account that has
+   * an authenticator app is sent to its page: the key cannot be used here.
+   */
+  private async _learnOtherWays() {
+    const begin = await post('/webauthn/verify/begin');
+    if (!this.isConnected) return;
+    if (begin?.status === 401) return this._backToPassword();
+    if (!begin?.ok || !begin.body) return;
+    this.recoveryCodesAvailable = begin.body.recoveryCodesAvailable !== false;
+    this.totpAvailable = begin.body.totpAvailable === true;
+    if (this.totpAvailable) this._useApp();
   }
 
   /**
@@ -220,6 +217,13 @@ export class LoginWebAuthnPage extends LitElement {
 
       const credentialRequestOptions = begin.body;
       this.recoveryCodesAvailable = begin.body?.recoveryCodesAvailable !== false;
+      this.totpAvailable = begin.body?.totpAvailable === true;
+
+      // No challenge for a key, from a server that says whether a code is
+      // taken: the account has an authenticator app and no key, or none that
+      // can be asked for on this site. The page for the code is the way in,
+      // and says so itself when the app's code is not taken either.
+      if (typeof begin.body?.totpAvailable === 'boolean' && !credentialRequestOptions?.publicKey) return this._useApp();
 
       if (!credentialRequestOptions || !credentialRequestOptions.publicKey) {
         throw new Error(this.i18nStore?.t('webauthn.errors.invalid_options'));
@@ -281,38 +285,7 @@ export class LoginWebAuthnPage extends LitElement {
     this.statusMessage = this.i18nStore?.t('webauthn.success');
     this.statusType = 'success';
     this.isSuccess = true;
-
-    let isSwitch = false;
-    try {
-      isSwitch = sessionStorage.getItem('pending_2fa_is_switch') === '1';
-      sessionStorage.removeItem('pending_2fa_is_switch');
-    } catch {}
-
-    let username = result.username;
-    if (!username) {
-      try {
-        username = sessionStorage.getItem('pending_2fa_username') || '';
-        sessionStorage.removeItem('pending_2fa_username');
-      } catch {}
-    } else {
-      try {
-        sessionStorage.removeItem('pending_2fa_username');
-      } catch {}
-    }
-
-    // Complete the login flow
-    this._completeLogin = setTimeout(() => {
-      if (!current()) return;
-      window.dispatchEvent(new CustomEvent('user-logged-in', {
-        detail: { username }
-      }));
-      window.location.hash = '/mailbox/INBOX';
-      if (isSwitch && typeof window.location.reload === 'function') {
-        try {
-          window.location.reload();
-        } catch {}
-      }
-    }, 500);
+    this._completeLogin = completeSignIn(result, current);
   }
 
   /**
@@ -440,9 +413,19 @@ export class LoginWebAuthnPage extends LitElement {
             ${this.isLoading ? (this.i18nStore?.t('webauthn.verifying_btn')) : (this.i18nStore?.t('webauthn.verify_btn'))}
           </alps-button>
 
-          <!-- The way in when the key is not at hand. Offered while a
+          <!-- The ways in when the key is not at hand. Offered while a
                ceremony runs too: the browser's prompt may wait for a key
                that never comes. -->
+          ${this.totpAvailable ? html`
+          <alps-button
+            variant="text"
+            full-width
+            @click=${this._useApp}
+            ?disabled=${this.isSuccess}
+          >
+            ${this.i18nStore?.t('webauthn.totp.use_app')}
+          </alps-button>
+          ` : ''}
           ${this.recoveryCodesAvailable ? html`
           <alps-button
             variant="text"

@@ -784,6 +784,31 @@ export const de: TranslationDictionary = {
       codes_intro: 'Jeder dieser Codes meldet Sie einmal an, wenn Ihr Sicherheitsschlüssel nicht zur Hand ist. Bewahren Sie sie sicher auf: Sie werden nicht noch einmal angezeigt.',
       create_failed: 'Neue Wiederherstellungscodes konnten nicht erstellt werden. Bitte versuchen Sie es erneut.',
       done: 'Fertig'
+    },
+    totp: {
+      title: "Authenticator-Code",
+      instruction: "Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.",
+      code_label: "Authenticator-Code",
+      wrong_code: "Dieser Code stimmt nicht oder wurde bereits verwendet. Warten Sie auf den nächsten Code und versuchen Sie es erneut.",
+      code_required: "Geben Sie den Code aus Ihrer Authenticator-App ein.",
+      not_usable: "Ihre Authenticator-App kann hier nicht zur Anmeldung verwendet werden. Verwenden Sie stattdessen einen Wiederherstellungscode oder einen Sicherheitsschlüssel.",
+      unavailable: "Authenticator-Apps sind in dieser Installation nicht verfügbar.",
+      use_app: "Authenticator-App verwenden",
+      use_key: "Sicherheitsschlüssel verwenden",
+      settings_title: "Authenticator-App",
+      settings_desc: "Melden Sie sich mit einem sechsstelligen Code aus einer Authenticator-App auf Ihrem Telefon an. Sobald Sie die App hinzugefügt haben, wird bei der Anmeldung im Webmail nach Ihrem Passwort ein Code verlangt.",
+      none: "Keine Authenticator-App hinzugefügt.",
+      add: "Authenticator-App hinzufügen",
+      setup_intro: "Scannen Sie diesen QR-Code mit Ihrer Authenticator-App oder geben Sie den Einrichtungsschlüssel dort ein. Geben Sie dann den 6-stelligen Code ein, den die App anzeigt, und speichern Sie.",
+      setup_key_label: "Einrichtungsschlüssel",
+      setup_expired: "Die Einrichtung hat zu lange gedauert. Bitte beginnen Sie erneut.",
+      exists: "Dieses Konto hat bereits eine Authenticator-App.",
+      add_failed: "Die Authenticator-App konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
+      confirm_remove: "Authenticator-App entfernen?",
+      remove_password_label: "Geben Sie Ihr Passwort ein, um die Authenticator-App zu entfernen",
+      remove_failed: "Die Authenticator-App konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
+      needs_readding: "Diese Authenticator-App kann nicht mehr zur Anmeldung verwendet werden. Entfernen Sie sie und fügen Sie sie erneut hinzu.",
+      qr_label: "QR-Code für Ihre Authenticator-App"
     }
   }
 };
