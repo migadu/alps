@@ -98,7 +98,7 @@ With the separator, ALPS tells the mailbox from the master user's name, and the 
 | :--- | :--- | :--- | :--- |
 | `master_user_separator` | String | None | The separator between the mailbox and the master user's name, such as `"@"` or `"*"`. It is looked for after a quoted local part. An `"@"` is looked for after the mailbox's own `@`. A login without it is the user's own. Unset, every login is the user's own. |
 
-The multi provider routes a master user's login by the mailbox's domain. A mailbox without a domain is completed with `default_domain`, as a bare login is. The session limits, the login rate limits and the sign-in token still go by the login as given.
+The multi provider routes a master user's login by the mailbox's domain. A mailbox without a domain is completed with `default_domain`, as a bare login is. The session limits, the usual login rate limits and the sign-in token still go by the login as given. The [separate limit on second-factor codes](RATELIMIT.md#3-username-based-rate-limits) follows the mailbox address.
 
 ---
 

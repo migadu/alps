@@ -368,13 +368,26 @@ func handleVerifyTOTP(ctx *alps.Context) error {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "code_required"})
 	}
 
+	// An existing app still requires recovery when the login key is
+	// removed. A read suffices here since no code can be consumed.
+	if ctx.Server.Options.LoginKey == nil {
+		creds, err := loadCredentials(session)
+		if err != nil {
+			ctx.Server.Logger().Errorf("Authenticator app: failed to load credentials for user %s: %v", session.Username(), err)
+			return ctx.JSON(http.StatusServiceUnavailable, map[string]string{"error": "keys_unavailable"})
+		}
+		if creds.Enabled && creds.hasTOTP() {
+			return ctx.JSON(http.StatusConflict, map[string]string{"error": "totp_unreadable"})
+		}
+		return totpUnavailable(ctx)
+	}
 	if !totpAvailable(ctx, session) {
 		return totpUnavailable(ctx)
 	}
 
 	return session.WithWebAuthnRecord(func(record *alps.WebAuthnRecord) error {
 		username := session.Username()
-		if allowed, _, retryAfter := ctx.Server.RateLimiter.CheckSecondFactorAllowed(ctx.Request, username); !allowed {
+		if allowed, _, retryAfter := ctx.Server.RateLimiter.CheckSecondFactorAllowed(ctx.Request, session); !allowed {
 			ctx.Server.Logger().Printf("Authenticator app: code rate limited for %s", username)
 			seconds := ctx.RetryAfter(retryAfter)
 			return ctx.JSON(http.StatusTooManyRequests, map[string]interface{}{
@@ -400,7 +413,7 @@ func handleVerifyTOTP(ctx *alps.Context) error {
 
 		step, ok := matchTOTP(secret, req.Code, totpNow())
 		ok = ok && step > creds.TOTP.LastStep
-		ctx.Server.RateLimiter.RecordSecondFactorAttempt(ctx.Request, username, ok)
+		ctx.Server.RateLimiter.RecordSecondFactorAttempt(ctx.Request, session, ok)
 		if !ok {
 			ctx.Server.Logger().Slog().Warn("sign-in failed",
 				"user", username,

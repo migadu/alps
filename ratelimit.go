@@ -77,6 +77,9 @@ type RateLimitEvent struct {
 	Username  string    `json:"username,omitempty"`
 	Success   bool      `json:"success"`
 	Timestamp time.Time `json:"timestamp"`
+	// SecondFactorAccount names the mailbox for a code attempt. The login
+	// and code counters travel together under the same event ID.
+	SecondFactorAccount string `json:"second_factor_account,omitempty"`
 	// Errored marks an attempt that ended in an error, not in an answer to
 	// its credentials: see RecordLoginError. Sent with Success false and no
 	// Username, so a node from before it counts a failure for the address
@@ -328,117 +331,93 @@ func (rl *RateLimiter) checkUserAllowed(key, name string, now time.Time) (bool, 
 	return true, "", 0
 }
 
-// secondFactorUser is the name an account's refused second-factor codes are
-// counted under, beside the account's own. No sign-in form sends it as a
-// name that a mail server would let in.
-//
-// The codes of a second factor, an authenticator app's and the recovery
-// codes, are tried by someone who has already given the account's password.
-// Counted under the account's name alone, their failures would end with the
-// next correct password, which that someone can give as often as they like.
-// So they are counted here as well, where only a second factor that was
-// given ends them.
-func secondFactorUser(username string) string {
-	return "\x00second factor\x00" + username
+// Login limits use the name given at sign-in. The separate count of refused
+// codes follows the mailbox, just like the lock on its WebAuthn record.
+// A successful password check clears only the login count.
+func secondFactorUser(address string) string {
+	return "\x00second factor\x00" + strings.ToLower(address)
 }
 
-// CheckSecondFactorAllowed checks whether a code may be tried as the second
-// factor of username's sign-in: whatever stops a sign-in stops it, and so do
-// the account's refused codes (see secondFactorUser).
-func (rl *RateLimiter) CheckSecondFactorAllowed(r *http.Request, username string) (bool, string, time.Duration) {
+// CheckSecondFactorAllowed applies both the login limits and the mailbox's
+// limit on refused authenticator and recovery codes.
+func (rl *RateLimiter) CheckSecondFactorAllowed(r *http.Request, session *Session) (bool, string, time.Duration) {
 	if rl == nil {
 		return true, "", 0
 	}
-	if allowed, reason, retryAfter := rl.CheckLoginAllowed(r, username); !allowed {
+	if allowed, reason, retryAfter := rl.CheckLoginAllowed(r, session.Username()); !allowed {
 		return allowed, reason, retryAfter
 	}
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
-	return rl.checkUserAllowed(secondFactorUser(username), username, time.Now())
+	return rl.checkUserAllowed(secondFactorUser(session.Address()), session.Username(), time.Now())
 }
 
-// RecordSecondFactorAttempt records a code tried as the second factor of
-// username's sign-in. It counts as a sign-in attempt does, a refused code
-// against the login limits as a wrong password. A refused code is counted
-// among the account's refused codes too, and an accepted one ends them.
-func (rl *RateLimiter) RecordSecondFactorAttempt(r *http.Request, username string, success bool) {
-	if rl == nil {
-		return
-	}
-	rl.RecordLoginAttempt(r, username, success)
-
-	key := secondFactorUser(username)
-	now := time.Now()
-	rl.mu.Lock()
-	if success {
-		if userEntry, exists := rl.userMap[key]; exists {
-			userEntry.timestamps = nil
-			userEntry.lockedUntil = time.Time{}
-		}
-	} else {
-		userEntry := rl.getOrCreateEntry(rl.userMap, key)
-		userEntry.timestamps = append(userEntry.timestamps, now)
-	}
-	rl.mu.Unlock()
-
-	// Without an address: the attempt above has told the other nodes of it.
-	rl.broadcast(RateLimitEvent{
-		Username:  key,
-		Success:   success,
-		Timestamp: now,
-	})
+// RecordSecondFactorAttempt records one attempt against both sets of limits.
+func (rl *RateLimiter) RecordSecondFactorAttempt(r *http.Request, session *Session, success bool) {
+	rl.recordLoginAttempt(r, session.Username(), session.Address(), success)
 }
 
-// RecordLoginAttempt records a login attempt (successful or failed)
+// RecordLoginAttempt records a login attempt (successful or failed).
 func (rl *RateLimiter) RecordLoginAttempt(r *http.Request, username string, success bool) {
+	rl.recordLoginAttempt(r, username, "", success)
+}
+
+func (rl *RateLimiter) recordLoginAttempt(r *http.Request, username, secondFactorAccount string, success bool) {
 	if rl == nil {
 		return
 	}
 
 	ip := getClientIP(r, rl.config.TrustedProxies)
 	now := time.Now()
+	event := RateLimitEvent{
+		IP:                  ip,
+		Username:            username,
+		SecondFactorAccount: secondFactorAccount,
+		Success:             success,
+		Timestamp:           now,
+	}
 
 	rl.mu.Lock()
-
-	// Always record global attempt
 	rl.globalTS = append(rl.globalTS, now)
-
-	// Always record IP attempt
 	ipEntry := rl.getOrCreateEntry(rl.ipMap, ip)
 	ipEntry.timestamps = append(ipEntry.timestamps, now)
-	if !success {
+	if success {
+		ipEntry.failures = nil
+	} else {
 		ipEntry.failures = append(ipEntry.failures, now)
 	}
 	rl.logger.Debugf("Rate limit: Recorded login attempt for IP=%s, success=%v, total_attempts=%d", ip, success, len(ipEntry.timestamps))
-
-	// Only record failed attempts for username rate limiting
-	if !success && username != "" {
-		userEntry := rl.getOrCreateEntry(rl.userMap, username)
-		userEntry.timestamps = append(userEntry.timestamps, now)
-	}
-
-	// A success clears the IP's failure run too, matching what has always
-	// happened for the username just below: the point of the hourly rule is to
-	// stop a guessing run, and a correct password ends one.
-	if success {
-		ipEntry.failures = nil
-	}
-
-	// If login succeeded, clear the username's failed attempts
-	if success && username != "" {
-		if userEntry, exists := rl.userMap[username]; exists {
-			userEntry.timestamps = nil
-			userEntry.lockedUntil = time.Time{}
-		}
-	}
+	rl.recordAccountResult(event, now)
 	rl.mu.Unlock()
 
-	rl.broadcast(RateLimitEvent{
-		IP:        ip,
-		Username:  username,
-		Success:   success,
-		Timestamp: now,
-	})
+	rl.broadcast(event)
+}
+
+// recordAccountResult applies the same account limits on the originating
+// node and its peers. The caller holds the lock and supplies the local time
+// of the attempt, clamped for events received from another node.
+func (rl *RateLimiter) recordAccountResult(event RateLimitEvent, at time.Time) {
+	if event.Errored {
+		return
+	}
+	if event.Username != "" {
+		rl.recordUserResult(event.Username, event.Success, at)
+	}
+	if event.SecondFactorAccount != "" {
+		rl.recordUserResult(secondFactorUser(event.SecondFactorAccount), event.Success, at)
+	}
+}
+
+func (rl *RateLimiter) recordUserResult(key string, success bool, at time.Time) {
+	if success {
+		if entry := rl.userMap[key]; entry != nil {
+			entry.timestamps = nil
+			entry.lockedUntil = time.Time{}
+		}
+		return
+	}
+	entry := rl.getOrCreateEntry(rl.userMap, key)
+	entry.timestamps = append(entry.timestamps, at)
 }
 
 // RecordLoginError records a login attempt that ended in an error rather than
@@ -546,17 +525,7 @@ func (rl *RateLimiter) HandleClusterMessage(data []byte) {
 		}
 	}
 
-	// Record or clear username attempt
-	if event.Username != "" && !event.Errored {
-		userEntry := rl.getOrCreateEntry(rl.userMap, event.Username)
-		if event.Success {
-			// If login succeeded on another node, clear failures locally too
-			userEntry.timestamps = nil
-			userEntry.lockedUntil = time.Time{}
-		} else {
-			userEntry.timestamps = append(userEntry.timestamps, ts)
-		}
-	}
+	rl.recordAccountResult(event, ts)
 }
 
 // getOrCreateEntry gets or creates an entry in the map

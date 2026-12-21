@@ -78,10 +78,8 @@ func handleSetupPage(ctx *alps.Context) error {
 	}
 	if creds.hasTOTP() {
 		data.TOTPAddedAt = creds.TOTP.AddedAt
-		if data.TOTPAvailable {
-			_, err := openTOTPSecret(ctx.Session, creds.TOTP.SecretEnc)
-			data.TOTPUnreadable = err != nil
-		}
+		_, err := openTOTPSecret(ctx.Session, creds.TOTP.SecretEnc)
+		data.TOTPUnreadable = err != nil
 	}
 
 	return ctx.JSON(http.StatusOK, data)

@@ -233,7 +233,7 @@ func handleVerifyRecovery(ctx *alps.Context) error {
 
 	return session.WithWebAuthnRecord(func(record *alps.WebAuthnRecord) error {
 		username := session.Username()
-		if allowed, _, retryAfter := ctx.Server.RateLimiter.CheckSecondFactorAllowed(ctx.Request, username); !allowed {
+		if allowed, _, retryAfter := ctx.Server.RateLimiter.CheckSecondFactorAllowed(ctx.Request, session); !allowed {
 			ctx.Server.Logger().Printf("WebAuthn: recovery code rate limited for %s", username)
 			seconds := ctx.RetryAfter(retryAfter)
 			return ctx.JSON(http.StatusTooManyRequests, map[string]interface{}{
@@ -252,7 +252,7 @@ func handleVerifyRecovery(ctx *alps.Context) error {
 		}
 
 		taken := creds.takeRecoveryCode(req.Code)
-		ctx.Server.RateLimiter.RecordSecondFactorAttempt(ctx.Request, username, taken)
+		ctx.Server.RateLimiter.RecordSecondFactorAttempt(ctx.Request, session, taken)
 		if !taken {
 			ctx.Server.Logger().Slog().Warn("sign-in failed",
 				"user", username,

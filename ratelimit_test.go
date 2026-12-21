@@ -1011,8 +1011,8 @@ func TestRateLimiter_CloseIsIdempotent(t *testing.T) {
 	rl.Close()
 }
 
-// Each code has one global and IP charge on every node. Its result also
-// updates both account counters, even when the event is delivered twice.
+// Each code counts once globally and once for its IP on every node.
+// Both account counters follow the result, even on repeated delivery.
 func TestRateLimiter_OneClusterAttemptPerCode(t *testing.T) {
 	bus := &mockBroadcaster{}
 	source := NewRateLimiter(DefaultRateLimitConfig(), &mockLogger{}, bus)
@@ -1020,24 +1020,36 @@ func TestRateLimiter_OneClusterAttemptPerCode(t *testing.T) {
 	peer := NewRateLimiter(DefaultRateLimitConfig(), &mockLogger{}, nil)
 	defer peer.Close()
 	req := httptest.NewRequest("POST", "/", nil)
-	const username = "ada@example.com"
-	for i, success := range []bool{false, true} {
-		source.RecordSecondFactorAttempt(req, username, success)
-		for _, msg := range bus.messages {
-			peer.HandleClusterMessage(msg)
-			peer.HandleClusterMessage(msg)
+	session := &Session{username: "ada", address: "Ada@EXAMPLE.COM"}
+
+	check := func(name string, rl *RateLimiter, attempts, failures int) {
+		t.Helper()
+		rl.mu.RLock()
+		defer rl.mu.RUnlock()
+		if got := len(rl.globalTS); got != attempts {
+			t.Errorf("%s counted %d global attempts, want %d", name, got, attempts)
 		}
-		bus.messages = nil
-		for name, rl := range map[string]*RateLimiter{"source": source, "peer": peer} {
-			rl.mu.RLock()
-			global := len(rl.globalTS)
-			ip := len(rl.ipMap[getClientIP(req, nil)].timestamps)
-			user := len(rl.userMap[username].timestamps)
-			codes := len(rl.userMap[secondFactorUser(username)].timestamps)
-			rl.mu.RUnlock()
-			if global != i+1 || ip != i+1 || user != 1-i || codes != 1-i {
-				t.Errorf("%s after %d attempts: global=%d IP=%d account failures=%d code failures=%d", name, i+1, global, ip, user, codes)
+		if ip := rl.ipMap[getClientIP(req, nil)]; ip == nil || len(ip.timestamps) != attempts {
+			t.Errorf("%s IP entry = %+v, want %d attempts", name, ip, attempts)
+		}
+		for _, key := range []string{session.Username(), secondFactorUser("ada@example.com")} {
+			if entry := rl.userMap[key]; entry == nil || len(entry.timestamps) != failures {
+				t.Errorf("%s entry for %q = %+v, want %d failures", name, key, entry, failures)
 			}
 		}
+	}
+	for _, step := range []struct {
+		success            bool
+		attempts, failures int
+	}{{false, 1, 1}, {true, 2, 0}} {
+		source.RecordSecondFactorAttempt(req, session, step.success)
+		if len(bus.messages) != 1 {
+			t.Fatalf("one code produced %d cluster events, want one", len(bus.messages))
+		}
+		peer.HandleClusterMessage(bus.messages[0])
+		peer.HandleClusterMessage(bus.messages[0])
+		bus.messages = nil
+		check("source", source, step.attempts, step.failures)
+		check("peer", peer, step.attempts, step.failures)
 	}
 }

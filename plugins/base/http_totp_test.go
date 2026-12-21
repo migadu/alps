@@ -1057,7 +1057,8 @@ func TestHTTP_CodeLimitsFollowTheMailbox(t *testing.T) {
 				o.RateLimitConfig.UsernameFailsPerQuarter = 2
 			})
 			passwd := filepath.Join(filepath.Dir(s.dir), "passwd")
-			if err := os.WriteFile(passwd, []byte(testUser+":{PLAIN}"+testPassword+"\n"+login+":{PLAIN}"+testPassword+"\n"), 0600); err != nil {
+			entry := ":{PLAIN}" + testPassword + "\n"
+			if err := os.WriteFile(passwd, []byte(testUser+entry+login+entry), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			s.withWebAuthn()
