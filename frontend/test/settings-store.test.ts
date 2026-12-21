@@ -74,11 +74,13 @@ describe('signing in', () => {
     const changed = record('alps-active-user-changed');
     serve({
       'GET /session': () => json(200, { Username: USER }),
-      'GET /settings': () => json(200, { MaxAttachmentMiB: 20, Settings: { signature: 'Ada', language: 'de', messages_per_page: 25 } }),
+      'GET /settings': () => json(200, { MaxAttachmentMiB: 20, MaxIdentities: 40, Settings: { signature: 'Ada', language: 'de', messages_per_page: 25 } }),
     });
     const store = new SettingsStore();
+    // Until the server says how many identities an account may keep, thirty.
+    expect(store.getState().maxIdentities).toBe(30);
     await vi.waitFor(() => expect(store.getState().signature).toBe('Ada'));
-    expect(store.getState()).toMatchObject({ loginUsername: USER, language: 'de', messagesPerPage: 25, maxAttachmentMiB: 20 });
+    expect(store.getState()).toMatchObject({ loginUsername: USER, language: 'de', messagesPerPage: 25, maxAttachmentMiB: 20, maxIdentities: 40 });
     expect(activeUsername()).toBe(USER);
     expect(JSON.parse(localStorage.getItem(`alps_settings_${USER}`)!).signature).toBe('Ada');
     expect(changed).toHaveLength(1);

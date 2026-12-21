@@ -235,7 +235,7 @@ The account's own address is the login when it contains an `@`. Under `multi`, a
 
 **Identities** are the other addresses a user sends from, such as aliases. They are listed under Settings > Identity > Sending addresses, and are kept as the `identities` list in the account's `base.settings` record (section 2), not in an entry of their own. Each settings save checks them:
 
-- at most 20 identities.
+- at most `max_identities` identities (`[server]`, default 30, see [CONFIGURATION.md](CONFIGURATION.md#131-identity-limit)). An account that already has more, as after the limit was lowered, may save as many as it has, and no more.
 - a name of at most 256 characters. An empty name means the account's display name is used.
 - an address of at most 254 characters, written as one bare address, with no display name and no angle brackets.
 - not the account's own address, and no address twice (compared in any case).

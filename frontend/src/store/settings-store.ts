@@ -3,7 +3,7 @@ import { createContext } from '@lit/context';
 import { THEME_BUNDLES, themeFamily } from './themes';
 import { setIconSet } from '../utils/ui';
 import { Logger } from '../utils/logger';
-import { identitiesFrom, type Identity } from '../utils/identities';
+import { DEFAULT_MAX_IDENTITIES, identitiesFrom, type Identity } from '../utils/identities';
 
 /**
  * Where the signed-in username is recorded for code that needs it before, or
@@ -117,6 +117,8 @@ export interface SettingsState {
    */
   loginAddress?: string;
   maxAttachmentMiB: number;
+  /** How many identities the account may keep (the server's max_identities). */
+  maxIdentities: number;
   enableThreading: boolean;
   themeIframeContent: boolean;
   /** Pictures beside senders. A sender's verification is drawn either way. */
@@ -189,6 +191,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   sortOrder: 'desc',
   messageSortCriteria: 'date',
   maxAttachmentMiB: 32,
+  maxIdentities: DEFAULT_MAX_IDENTITIES,
   customMailboxOrder: [],
   calendarOrder: [],
   unsubscribedFolders: [],
@@ -810,6 +813,9 @@ export class SettingsStore extends EventTarget {
         
         if (data.MaxAttachmentMiB !== undefined) {
           updates.maxAttachmentMiB = data.MaxAttachmentMiB;
+        }
+        if (Number.isInteger(data.MaxIdentities) && data.MaxIdentities > 0) {
+          updates.maxIdentities = data.MaxIdentities;
         }
 
         updates.allowCustomFrom = data.AllowCustomFrom === true;

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/migadu/alps"
 	"github.com/migadu/alps/provider"
 )
 
@@ -96,11 +97,12 @@ func TestSettingsCheckUnsubscribedFolders(t *testing.T) {
 	}
 }
 
-// The identities are held to their caps and to one bare address each, none of
+// The identities are held to the limit given and to their caps and to one bare address each, none of
 // them twice, whatever the case it is written in; a list within them passes,
 // an empty one included.
 func TestSettingsCheckIdentities(t *testing.T) {
-	many := make([]Identity, maxIdentities+1)
+	const limit = 20
+	many := make([]Identity, limit+1)
 	for i := range many {
 		many[i] = Identity{Address: fmt.Sprintf("alias%d@example.com", i)}
 	}
@@ -112,7 +114,7 @@ func TestSettingsCheckIdentities(t *testing.T) {
 		{"none", nil, true},
 		{"an empty list", []Identity{}, true},
 		{"a few", []Identity{{Name: "Ada at work", Address: "ada@work.example"}, {Address: "a.lovelace+lists@example.com"}}, true},
-		{"as many as allowed", many[:maxIdentities], true},
+		{"as many as allowed", many[:limit], true},
 		{"one too many", many, false},
 		{"a name at its cap", []Identity{{Name: strings.Repeat("Ä", maxIdentityNameRunes), Address: "ada@work.example"}}, true},
 		{"a name over its cap", []Identity{{Name: strings.Repeat("Ä", maxIdentityNameRunes+1), Address: "ada@work.example"}}, false},
@@ -127,18 +129,38 @@ func TestSettingsCheckIdentities(t *testing.T) {
 		{"an address over its cap", []Identity{{Address: strings.Repeat("a", 64) + "@" + strings.Repeat("b", maxIdentityAddressRunes-65+1) + ".x"}}, false},
 	}
 	for _, tc := range cases {
+		if err := checkIdentities(tc.identities, limit, ""); (err == nil) != tc.ok {
+			t.Errorf("%s: checkIdentities() = %v, want ok %v", tc.what, err, tc.ok)
+		}
+		// A record is held to the same, but for how many it holds.
+		if tc.what == "one too many" {
+			continue
+		}
 		s := &Settings{MessagesPerPage: 50, Identities: tc.identities}
 		if err := s.check(); (err == nil) != tc.ok {
 			t.Errorf("%s: check() = %v, want ok %v", tc.what, err, tc.ok)
 		}
 	}
 
+	// A record holds as many as the limit can be set to, whatever it is set
+	// to now, and no more.
+	most := make([]Identity, alps.MaxIdentitiesCeiling+1)
+	for i := range most {
+		most[i] = Identity{Address: fmt.Sprintf("alias%d@example.com", i)}
+	}
+	if err := (&Settings{MessagesPerPage: 50, Identities: most[:alps.MaxIdentitiesCeiling]}).check(); err != nil {
+		t.Errorf("a record with as many as the limit can be: %v", err)
+	}
+	if err := (&Settings{MessagesPerPage: 50, Identities: most}).check(); err == nil {
+		t.Error("a record with more than the limit can be was taken")
+	}
+
 	// The account's own address is no other identity, in any case.
 	own := []Identity{{Address: "Ada@Example.com"}}
-	if err := checkIdentities(own, "ada@example.com"); err == nil {
+	if err := checkIdentities(own, limit, "ada@example.com"); err == nil {
 		t.Error("the account's own address was taken for another identity")
 	}
-	if err := checkIdentities(own, "bob@example.com"); err != nil {
+	if err := checkIdentities(own, limit, "bob@example.com"); err != nil {
 		t.Errorf("another account's: %v", err)
 	}
 }

@@ -431,6 +431,27 @@ func (o *Options) CacheMaxPartBytes() int64 {
 	return int64(o.CacheMaxPartKiB) << 10
 }
 
+// The most sending addresses an account keeps beside its own unless
+// max_identities says otherwise, and the most it can be set to. They are kept
+// in the settings record, which is one METADATA entry.
+const (
+	DefaultMaxIdentities = 30
+	MaxIdentitiesCeiling = 100
+)
+
+// IdentityLimit is the most sending addresses an account may keep beside its
+// own: MaxIdentities, the default when that is not set, and never more than
+// MaxIdentitiesCeiling.
+func (o *Options) IdentityLimit() int {
+	switch {
+	case o == nil || o.MaxIdentities <= 0:
+		return DefaultMaxIdentities
+	case o.MaxIdentities > MaxIdentitiesCeiling:
+		return MaxIdentitiesCeiling
+	}
+	return o.MaxIdentities
+}
+
 type Options struct {
 	SMTP     SMTPOptions // SMTP configuration
 	Debug    bool
@@ -462,6 +483,7 @@ type Options struct {
 	MaxAttachmentMiB        int                     // Max attachment size per composer in MiB
 	MaxSessionAttachmentMiB int                     // Max attachment size per session in MiB
 	MaxGlobalAttachmentMiB  int                     // Max global attachment size in MiB
+	MaxIdentities           int                     // Most sending addresses an account may keep beside its own; 0 means DefaultMaxIdentities. See IdentityLimit
 	RateLimitConfig         *RateLimitConfig        // Rate limiting config, nil = use defaults
 	RateLimitEnabled        bool                    // If false, rate limiting is disabled
 	AccessLog               bool                    // If true, every request is logged at info level: who, from where, how answered
