@@ -57,6 +57,13 @@ Caps the number of concurrent sessions, which bounds the memory the sessions hol
 
 0 or a negative value means the default, so none of these limits can be turned off. See [ATTACHMENTS.md](ATTACHMENTS.md) for how they are enforced.
 
+### 1.3.1 Identity Limit
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `max_identities` | Integer | `30` | Most sending addresses (identities) an account may keep beside its own, in Settings > Identity. At most `100`: ALPS does not start with a higher value. |
+
+0 or a negative value means the default. The identities are kept in the account's `base.settings` record, one METADATA entry on the mail server, so a higher limit lets that entry grow: check what your mail server allows an entry before raising it. Lowering the limit removes nothing: an account that has more keeps them, can still edit and remove them, and adds none until it is under the limit. See [From addresses and identities](MAIL_SERVER.md#8-from-addresses-and-identities).
+
 ### 1.4 Pushing new mail
 `push_new_mail` is off by default, because of what it costs and what it asks of the network in front of ALPS:
 

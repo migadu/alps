@@ -4,7 +4,7 @@ import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { ownAddress, settingsContext, SettingsStore } from '../store/settings-store';
 import {
-  identityAddress, identityProblem, MAX_IDENTITIES, MAX_IDENTITY_NAME, type Identity, type IdentityProblem,
+  identityAddress, identityProblem, DEFAULT_MAX_IDENTITIES, MAX_IDENTITY_NAME, type Identity, type IdentityProblem,
 } from '../utils/identities';
 import { isolatedMailbox } from '../utils/bidi';
 import { isComposingKey } from '../utils/active-element';
@@ -28,7 +28,8 @@ type Editing = number | 'new';
  *
  * What the form takes is what the server takes (checkIdentities): one bare
  * address, its domain written in A-label form, not the account's own address
- * and not one already in the list, and no more than twenty in all. A setting
+ * and not one already in the list, and no more than the server allows
+ * (`maxIdentities`, its max_identities) in all. A setting
  * the server refused would stay on screen here, saved nowhere.
  */
 @customElement('alps-identities-settings')
@@ -258,7 +259,8 @@ export class AlpsIdentitiesSettings extends LitElement implements UnsavedChanges
   render() {
     const identities = this.identities;
     const accountName = this.settingsStore?.getState().name?.trim() ?? '';
-    const full = identities.length >= MAX_IDENTITIES;
+    const limit = this.settingsStore?.getState().maxIdentities ?? DEFAULT_MAX_IDENTITIES;
+    const full = identities.length >= limit;
     return html`
       <alps-setting-group label=${this.t('settings.identity.identities')} description=${this.t('settings.identity.identitiesDesc')}>
         ${identities.length > 0 ? html`
@@ -289,7 +291,7 @@ export class AlpsIdentitiesSettings extends LitElement implements UnsavedChanges
             ${this.t('settings.identity.addIdentity')}
           </alps-button>
         `}
-        ${full ? html`<div class="note">${this.t('settings.identity.identitiesFull', { count: MAX_IDENTITIES })}</div>` : nothing}
+        ${full ? html`<div class="note">${this.t('settings.identity.identitiesFull', { count: limit })}</div>` : nothing}
       </alps-setting-group>
     `;
   }

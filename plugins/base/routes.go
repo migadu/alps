@@ -4723,11 +4723,11 @@ type Identity struct {
 	Address string `json:"address"`
 }
 
-// The most identities the settings hold, and the longest name and address
-// each may have, in characters. The record is one METADATA entry, which
-// servers cap, and the composer lists every identity in its From menu.
+// The longest name and address an identity may have, in characters. How many
+// identities the settings hold is the server's to set (max_identities,
+// Options.IdentityLimit): the record is one METADATA entry, which servers
+// cap, and the composer lists every identity in its From menu.
 const (
-	maxIdentities           = 20
 	maxIdentityNameRunes    = 256
 	maxIdentityAddressRunes = 254
 )
@@ -4743,11 +4743,12 @@ func validSenderAddress(address string) bool {
 }
 
 // checkIdentities holds the identities to their caps, and to one bare address
-// each, none of them twice. `own` is the account's address, which is never an
-// identity of its own; empty where it is not known, as when a record is read.
-func checkIdentities(identities []Identity, own string) error {
-	if len(identities) > maxIdentities {
-		return fmt.Errorf("identities: at most %d, not %d", maxIdentities, len(identities))
+// each, none of them twice. `limit` is how many there may be. `own` is the
+// account's address, which is never an identity of its own; empty where it is
+// not known, as when a record is read.
+func checkIdentities(identities []Identity, limit int, own string) error {
+	if len(identities) > limit {
+		return fmt.Errorf("identities: at most %d, not %d", limit, len(identities))
 	}
 	seen := make(map[string]bool, len(identities))
 	for _, id := range identities {
@@ -4901,10 +4902,23 @@ func (s *Settings) check() error {
 	if err := checkHiddenCalendars(s.UI.HiddenCalendars); err != nil {
 		return err
 	}
-	if err := checkIdentities(s.Identities, ""); err != nil {
+	// A record is held to the most the limit can be set to, not to what it
+	// is set to now: one saved under a higher limit still reads, and still
+	// takes a change to any other setting. The limit in force is checked
+	// where the list is written (identityLimitFor).
+	if err := checkIdentities(s.Identities, alps.MaxIdentitiesCeiling, ""); err != nil {
 		return err
 	}
 	return nil
+}
+
+// identityLimitFor is how many identities a save may leave an account that
+// has `kept` of them: the server's limit, or what the account already has
+// where that is more, as after the limit was lowered. Such an account can
+// still edit and remove its identities, and adds none until it is under the
+// limit again.
+func identityLimitFor(options *alps.Options, kept int) int {
+	return max(options.IdentityLimit(), kept)
 }
 
 // validAfterRemove reports whether value is one of the after_remove choices,
@@ -5185,8 +5199,9 @@ func handleSettings(ctx *alps.Context) error {
 			// record from before the account's address was known still takes
 			// a change to any other setting.
 			if req.Identities != nil {
+				limit := identityLimitFor(ctx.Server.Options, len(settings.Identities))
 				settings.Identities = *req.Identities
-				if err := checkIdentities(settings.Identities, ctx.Session.Address()); err != nil {
+				if err := checkIdentities(settings.Identities, limit, ctx.Session.Address()); err != nil {
 					return alps.NewHTTPError(http.StatusBadRequest, err)
 				}
 			}
@@ -5377,6 +5392,7 @@ func handleSettings(ctx *alps.Context) error {
 		"Mailboxes":            mailboxes,
 		"AutoLogout":           settings.AutoLogout,
 		"MaxAttachmentMiB":     maxAttachmentMiB,
+		"MaxIdentities":        ctx.Server.Options.IdentityLimit(),
 		"AllowCustomFrom":      ctx.Server.Options.SMTP.AllowCustomFrom,
 		"HasThreadCapability":  hasThreadCapability,
 		"HasESearchCapability": hasESearchCapability,

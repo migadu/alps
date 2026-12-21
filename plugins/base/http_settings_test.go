@@ -769,6 +769,90 @@ func TestHTTP_SettingsKeepTheOtherIdentities(t *testing.T) {
 	}
 }
 
+// How many identities an account may keep is the server's max_identities,
+// thirty unless it is set, and the settings say which. An account that has
+// more than the limit, as after it was lowered, keeps them, can change and
+// remove them and still saves its other settings, and adds none.
+func TestHTTP_SettingsHoldIdentitiesToTheConfiguredLimit(t *testing.T) {
+	aliases := func(n int) []Identity {
+		list := make([]Identity, n)
+		for i := range list {
+			list[i] = Identity{Address: fmt.Sprintf("alias%d@work.example", i)}
+		}
+		return list
+	}
+	serverWith := func(limit int) *testServer {
+		s := newTestServerWithOptions(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) { o.MaxIdentities = limit })
+		s.login()
+		return s
+	}
+	save := func(s *testServer, identities []Identity) response {
+		t.Helper()
+		return s.do("PUT", "/settings", map[string]any{"identities": identities})
+	}
+	read := func(s *testServer) (limit int, identities []Identity) {
+		t.Helper()
+		var got struct {
+			MaxIdentities int
+			Settings      struct {
+				Identities []Identity `json:"identities"`
+			}
+		}
+		r := s.do("GET", "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		return got.MaxIdentities, got.Settings.Identities
+	}
+
+	for _, tc := range []struct {
+		what       string
+		configured int
+		limit      int
+	}{
+		{"not set", 0, 30},
+		{"lowered", 3, 3},
+		{"raised", 40, 40},
+	} {
+		t.Run(tc.what, func(t *testing.T) {
+			s := serverWith(tc.configured)
+			if limit, _ := read(s); limit != tc.limit {
+				t.Errorf("the settings give a limit of %d, want %d", limit, tc.limit)
+			}
+			if r := save(s, aliases(tc.limit+1)); r.status != http.StatusBadRequest {
+				t.Errorf("one over the limit: status %d, want 400: %s", r.status, r.body)
+			}
+			s.expect(save(s, aliases(tc.limit)), http.StatusOK)
+			if _, kept := read(s); len(kept) != tc.limit {
+				t.Errorf("kept %d identities, want %d", len(kept), tc.limit)
+			}
+		})
+	}
+
+	t.Run("an account over a lowered limit", func(t *testing.T) {
+		s := serverWith(0)
+		s.expect(save(s, aliases(5)), http.StatusOK)
+		s.server.Options.MaxIdentities = 3
+
+		if limit, kept := read(s); limit != 3 || len(kept) != 5 {
+			t.Fatalf("limit %d with %d identities kept, want 3 with 5", limit, len(kept))
+		}
+		s.expect(s.do("PUT", "/settings", map[string]any{"signature": "Ada"}), http.StatusOK)
+		if r := save(s, aliases(6)); r.status != http.StatusBadRequest {
+			t.Errorf("a sixth: status %d, want 400: %s", r.status, r.body)
+		}
+		renamed := aliases(5)
+		renamed[0].Name = "Ada at work"
+		s.expect(save(s, renamed), http.StatusOK)
+		s.expect(save(s, aliases(4)), http.StatusOK)
+		if r := save(s, aliases(5)); r.status != http.StatusBadRequest {
+			t.Errorf("back to five: status %d, want 400: %s", r.status, r.body)
+		}
+		if _, kept := read(s); len(kept) != 4 {
+			t.Errorf("kept %d identities, want 4", len(kept))
+		}
+	})
+}
+
 func TestHTTP_SettingsPersistCalendarDisplayZone(t *testing.T) {
 	s := newTestServer(t)
 	s.login()

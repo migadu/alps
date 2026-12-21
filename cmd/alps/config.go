@@ -130,6 +130,7 @@ type ServerConfig struct {
 	MaxAttachmentMiB        int             `toml:"max_attachment_mib"`         // Max attachment size per composer in MiB (default: 32)
 	MaxSessionAttachmentMiB int             `toml:"max_session_attachment_mib"` // Max attachment size per session in MiB (default: 128)
 	MaxGlobalAttachmentMiB  int             `toml:"max_global_attachment_mib"`  // Max global attachment size in MiB (default: 1024)
+	MaxIdentities           int             `toml:"max_identities"`             // Most sending addresses an account may keep beside its own (default: 30, also for 0 or less; at most 100)
 	RateLimit               RateLimitConfig `toml:"rate_limit"`                 // Rate limiting configuration
 	ReadTimeoutSec          int             `toml:"read_timeout_sec"`           // HTTP read timeout in seconds (default: 10)
 	WriteTimeoutSec         int             `toml:"write_timeout_sec"`          // HTTP write timeout in seconds (default: 60)
@@ -555,6 +556,16 @@ func (c *Config) ToOptions() (alps.Options, error) {
 	}
 	if c.Server.MaxGlobalAttachmentMiB > 0 {
 		options.MaxGlobalAttachmentMiB = c.Server.MaxGlobalAttachmentMiB
+	}
+
+	// 0 or less keeps the default, as for the attachment limits. The
+	// identities are in the settings record, one METADATA entry, so the
+	// limit has a ceiling.
+	if c.Server.MaxIdentities > alps.MaxIdentitiesCeiling {
+		return options, fmt.Errorf("[server] max_identities is %d: it can be at most %d", c.Server.MaxIdentities, alps.MaxIdentitiesCeiling)
+	}
+	if c.Server.MaxIdentities > 0 {
+		options.MaxIdentities = c.Server.MaxIdentities
 	}
 
 	// Set timeout config

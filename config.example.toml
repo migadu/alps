@@ -302,6 +302,13 @@ max_sessions_per_user = 10
 # attachments across all sessions, other users' included, are dropped first.
 # max_global_attachment_mib = 1024
 
+# Most sending addresses (identities) an account may keep beside its own, in
+# Settings > Identity (default: 30, also for 0 or less; at most 100)
+# They are kept in the account's settings record on the mail server, one
+# METADATA entry, so a higher limit lets that entry grow. An account that has
+# more than a lowered limit keeps them, and adds none until it is under it.
+# max_identities = 30
+
 # Rate Limiting Configuration
 # Limits how often passwords and recovery codes can be tried. These limits
 # apply to sign-ins and to every other check of an account's password or

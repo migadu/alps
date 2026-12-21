@@ -14,9 +14,11 @@ export interface Identity {
   address: string;
 }
 
-/** The server's caps (plugins/base, checkIdentities): how many there may be,
- * and how long a name and an address may be, in characters. */
-export const MAX_IDENTITIES = 20;
+/** The server's caps (plugins/base, checkIdentities): how long a name and an
+ * address may be, in characters. How many identities there may be is the
+ * server's max_identities, which the settings carry as `maxIdentities`; this
+ * is its default, for until they are read. */
+export const DEFAULT_MAX_IDENTITIES = 30;
 export const MAX_IDENTITY_NAME = 256;
 export const MAX_IDENTITY_ADDRESS = 254;
 

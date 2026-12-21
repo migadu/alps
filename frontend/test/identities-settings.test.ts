@@ -4,8 +4,8 @@
  * The other addresses the user sends from, added, edited and removed in
  * place. Each change is applied as it is saved, and what the form takes is
  * only what the server takes: one bare address, its domain in A-label form,
- * neither the account's own address nor one already listed, and twenty at
- * most. A refusal from the server would leave the entry on screen and saved
+ * neither the account's own address nor one already listed, and as many as
+ * the server allows at most. A refusal from the server would leave the entry on screen and saved
  * nowhere, so the form refuses first, and says why.
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -18,16 +18,19 @@ import { cleanup, click, mount, shadow, shadowAll, text } from './helpers/dom';
 type El = HTMLElement & Record<string, any>;
 
 const i18nStore = Object.assign(new EventTarget(), {
-  t: (key: string, params?: Record<string, unknown>) => (params?.address ? `${key} ${params.address}` : key),
+  t: (key: string, params?: Record<string, unknown>) => {
+    const param = params?.address ?? params?.count;
+    return param === undefined ? key : `${key} ${param}`;
+  },
   getLanguage: () => 'en',
   getIntlLanguage: () => 'en',
 });
 
 /** A store whose updates are applied and recorded, as the real one applies them. */
-function settingsStore(identities: Identity[] = [], name = 'Ada Lovelace') {
+function settingsStore(identities: Identity[] = [], name = 'Ada Lovelace', maxIdentities?: number) {
   const updates: Record<string, unknown>[] = [];
   const store = Object.assign(new EventTarget(), {
-    state: { ...new SettingsStore().getState(), loginUsername: 'ada@example.com', name, identities },
+    state: { ...new SettingsStore().getState(), loginUsername: 'ada@example.com', name, identities, ...(maxIdentities ? { maxIdentities } : {}) },
     getState: () => store.state,
     updateSettings: (patch: Record<string, unknown>) => {
       updates.push(patch);
@@ -39,8 +42,11 @@ function settingsStore(identities: Identity[] = [], name = 'Ada Lovelace') {
   return store;
 }
 
-const list = (identities: Identity[] = [], name?: string) =>
-  mount<El>('alps-identities-settings', { settingsStore: settingsStore(identities, name), i18nStore });
+const list = (identities: Identity[] = [], name?: string, maxIdentities?: number) =>
+  mount<El>('alps-identities-settings', { settingsStore: settingsStore(identities, name, maxIdentities), i18nStore });
+
+const aliases = (count: number): Identity[] =>
+  Array.from({ length: count }, (_, i) => ({ name: '', address: `alias${i}@work.example` }));
 
 /** Types into one of the form's fields, as alps-input reports it. */
 function type(el: El, which: 'name' | 'address', value: string) {
@@ -127,11 +133,31 @@ describe('adding an address', () => {
     expect(el.settingsStore.updates).toEqual([{ identities: [{ name: '', address: 'ada@work.example' }] }]);
   });
 
-  it('is not offered past twenty, and says so', async () => {
-    const full = Array.from({ length: 20 }, (_, i) => ({ name: '', address: `alias${i}@work.example` }));
-    const el = await list(full);
+  it('is not offered past thirty until the server says how many, and says so', async () => {
+    const el = await list(aliases(30));
     expect(button(shadow(el, 'alps-button.add')).disabled).toBe(true);
-    expect(text(el, '.note')).toBe('settings.identity.identitiesFull');
+    expect(text(el, '.note')).toBe('settings.identity.identitiesFull 30');
+    const under = await list(aliases(29));
+    expect(button(shadow(under, 'alps-button.add')).disabled).toBe(false);
+    expect(under.shadowRoot!.querySelector('.note')).toBeNull();
+  });
+
+  it('is offered up to the limit the server sets', async () => {
+    const raised = await list(aliases(30), undefined, 40);
+    expect(button(shadow(raised, 'alps-button.add')).disabled).toBe(false);
+    expect(raised.shadowRoot!.querySelector('.note')).toBeNull();
+
+    const lowered = await list(aliases(3), undefined, 3);
+    expect(button(shadow(lowered, 'alps-button.add')).disabled).toBe(true);
+    expect(text(lowered, '.note')).toBe('settings.identity.identitiesFull 3');
+  });
+
+  it('keeps what an account has over a lowered limit, to edit and remove', async () => {
+    const el = await list(aliases(5), undefined, 3);
+    expect(shadowAll(el, 'li.identity')).toHaveLength(5);
+    expect(button(shadow(el, 'alps-button.add')).disabled).toBe(true);
+    expect(button(shadowAll(el, 'alps-icon-btn.edit')[0]).disabled).toBe(false);
+    expect(button(shadowAll(el, 'alps-icon-btn.remove')[0]).disabled).toBe(false);
   });
 });
 
