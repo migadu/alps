@@ -928,6 +928,13 @@ export class MessageReader extends LitElement {
       color: var(--text-muted);
     }
 
+    .gpg-downloads {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 12px;
+    }
+
     .reader-content-wrapper {
       flex: 1;
       min-height: 0;
@@ -1990,7 +1997,7 @@ export class MessageReader extends LitElement {
           if (!current()) return;
           content = read.RawText ?? '';
           for (const res of hookResults) {
-            if (res && typeof res === 'string') content = res;
+            if (typeof res === 'string') content = res;
           }
           activeBanners = payload.banners || [];
           if (payload.isHtml) {

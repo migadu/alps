@@ -54,6 +54,7 @@ let cachedPrivateKey: any = null;
 // Moves when the key is forgotten or the session ends. A read or unlock
 // already underway must not restore the key that was just discarded.
 let keyEpoch = 0;
+let sessionEpoch = 0;
 
 // clearCachedPrivateKey forgets the in-memory decrypted key (used by "purge"
 // and lock actions). Also drops any legacy value persisted by older versions.
@@ -70,6 +71,7 @@ export function clearCachedPrivateKey(): void {
 // the previous user's key and encrypted to it as well, and their reader
 // decrypted with it. Their own key is asked for, and unlocked, afresh.
 window.addEventListener('session-cleared', () => {
+    sessionEpoch++;
     clearCachedPrivateKey();
 });
 
@@ -287,11 +289,20 @@ function inlineBlock(content: string) {
     return { start, end: end + armorEnd.length };
 }
 
+function paramOf(params: Record<string, unknown> | undefined, name: string): string | undefined {
+    if (!params || typeof params !== 'object') return undefined;
+    const target = name.toLowerCase();
+    for (const [key, value] of Object.entries(params)) {
+        if (key.toLowerCase() === target && typeof value === 'string') return value;
+    }
+    return undefined;
+}
+
 // RFC 3156 puts the version in part 1 and the encrypted MIME entity in
 // part 2. A filename alone does not identify a PGP/MIME message.
 function isPgpMime(structure: any): boolean {
     const parts = structure?.Children;
-    const protocol = structure?.Extended?.Params?.protocol;
+    const protocol = paramOf(structure?.Extended?.Params, 'protocol');
     return structure?.Subtype?.toLowerCase() === 'encrypted'
         && (!protocol || protocol.toLowerCase() === 'application/pgp-encrypted')
         && Array.isArray(parts) && parts.length === 2
@@ -341,6 +352,7 @@ export async function handleReaderContent(payload: any) {
     if (!inline && !isPgpMime(payload.message?.BodyStructure)) return content;
 
     const epoch = keyEpoch;
+    const session = sessionEpoch;
     payload.banners ??= [];
     try {
         // @ts-ignore
@@ -357,6 +369,7 @@ export async function handleReaderContent(payload: any) {
         }
         if (epoch !== keyEpoch) return content;
         const privateKey = await getPrivateKey(openpgp, payload.i18nStore);
+        if (session !== sessionEpoch) return content;
         const recipients: string[] = message.getEncryptionKeyIDs?.().map((id: any) => id.toHex()) ?? [];
         const ownKeys: string[] = privateKey.getKeyIDs?.().map((id: any) => id.toHex()) ?? [];
         if (recipients.length && ownKeys.length && !recipients.some(id => /^0+$/.test(id) || ownKeys.includes(id))) {
@@ -366,6 +379,7 @@ export async function handleReaderContent(payload: any) {
         const { data } = await openpgp.decrypt({
             message, decryptionKeys: privateKey, format: inline ? 'utf8' : 'binary',
         });
+        if (session !== sessionEpoch) return content;
         let body: string;
         let downloads: TemplateResult[] = [];
         if (inline) {
@@ -375,12 +389,13 @@ export async function handleReaderContent(payload: any) {
             body = content.slice(0, inline.start) + replacement + content.slice(inline.end);
         } else {
             ({ body, downloads } = await mimeBody(data, payload));
+            if (session !== sessionEpoch) return content;
         }
         payload.banners.push(html`
           <alps-banner variant="info" icon="lock">
             <span>${payload.i18nStore?.t('gpg.decryptedSuccess')}</span>
           </alps-banner>
-          ${downloads}
+          ${downloads.length ? html`<div class="gpg-downloads">${downloads}</div>` : ''}
         `);
         payload.isHtml = true;
         return body;
