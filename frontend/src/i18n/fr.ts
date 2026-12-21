@@ -200,6 +200,7 @@ export const fr = {
   linkedAccounts: {
     relinkRequired: "Supprimez ce compte associé dans les paramètres, puis associez-le à nouveau avec son mot de passe actuel.",
     accountNotFound: "Ce compte n’est plus associé. Actualisez la liste des comptes.",
+    switchSending: "Attendez la fin de l’envoi ou annulez-le avant de changer de compte.",
     switchUnavailable: "L’autre compte est temporairement indisponible. Réessayez plus tard.",
     description: 'Connectez un autre compte pour basculer rapidement entre eux sans vous déconnecter.',
     noAccounts: 'Aucun compte lié.',
@@ -385,6 +386,7 @@ export const fr = {
       one: '{count} pièce jointe doit être jointe à nouveau : le serveur n’a plus le fichier envoyé.',
       other: '{count} pièces jointes doivent être jointes à nouveau : le serveur n’a plus les fichiers envoyés.'
     },
+    accountChanged: "Le compte a changé. Rien n’a été envoyé ni enregistré sur le serveur. Revenez au compte d’origine pour continuer.",
     sending: 'Envoi du message en cours...',
     undo: 'Annuler',
     sendError: 'Échec de l\'envoi du message : {error}',

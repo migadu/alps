@@ -174,6 +174,7 @@ func TestHTTP_ASendGivenUpOnBeforeItGoesIsNotSent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-Alps-Account", testUser)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Origin", s.url)
 	stall.armed.Store(true) // the attachment's part, read from the draft
@@ -253,6 +254,7 @@ func TestHTTP_ASendGivenUpOnBeforeItsRetryIsNotSent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-Alps-Account", testUser)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Origin", s.url)
 	finished := make(chan error, 1)

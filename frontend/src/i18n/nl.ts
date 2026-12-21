@@ -208,6 +208,7 @@ export const nl: TranslationDictionary = {
     linkedAccounts: {
         relinkRequired: 'Verwijder dit gekoppelde account in de instellingen en koppel het vervolgens opnieuw met het huidige wachtwoord.',
         accountNotFound: 'Dit account is niet langer gekoppeld. Vernieuw de accountlijst.',
+        switchSending: "Wacht tot het bericht is verzonden of maak de verzending ongedaan voordat je van account wisselt.",
         switchUnavailable: 'Het andere account is tijdelijk niet beschikbaar. Probeer het later nog eens.',
         description: 'Koppel nog een account om snel tussen beide te kunnen wisselen zonder uit te loggen.',
         noAccounts: 'Er zijn geen gekoppelde accounts.',
@@ -495,6 +496,7 @@ export const nl: TranslationDictionary = {
             one: '{count} bijlage moet opnieuw worden toegevoegd: de server heeft het geüploade bestand niet meer.',
             other: 'Er moeten {count} bijlagen opnieuw worden toegevoegd: de server heeft de geüploade bestanden niet meer.',
         },
+        accountChanged: "Het account is gewijzigd. Er is niets verzonden of op de server opgeslagen. Ga terug naar het oorspronkelijke account om verder te gaan.",
         sending: 'Het bericht wordt verzonden …',
         undo: 'Ongedaan maken',
         sendError: 'Het verzenden van het bericht is mislukt: {error}',

@@ -202,6 +202,7 @@ export const de: TranslationDictionary = {
   linkedAccounts: {
     relinkRequired: "Entfernen Sie dieses verknüpfte Konto in den Einstellungen und verknüpfen Sie es erneut mit dem aktuellen Passwort.",
     accountNotFound: "Dieses Konto ist nicht mehr verknüpft. Aktualisieren Sie die Kontoliste.",
+    switchSending: "Warten Sie, bis die Nachricht gesendet wurde, oder brechen Sie den Versand ab, bevor Sie das Konto wechseln.",
     switchUnavailable: "Das andere Konto ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut.",
     description: 'Verknüpfen Sie ein weiteres Konto, um schnell zwischen ihnen zu wechseln, ohne sich abzumelden.',
     noAccounts: 'Keine verknüpften Konten.',
@@ -387,6 +388,7 @@ export const de: TranslationDictionary = {
       one: '{count} Anhang muss erneut angehängt werden: Der Server hat die hochgeladene Datei nicht mehr.',
       other: '{count} Anhänge müssen erneut angehängt werden: Der Server hat die hochgeladenen Dateien nicht mehr.'
     },
+    accountChanged: "Das Konto wurde gewechselt. Es wurde nichts gesendet oder auf dem Server gespeichert. Wechseln Sie zum ursprünglichen Konto zurück, um fortzufahren.",
     sending: 'Nachricht wird gesendet...',
     undo: 'Rückgängig',
     sendError: 'Nachricht konnte nicht gesendet werden: {error}',

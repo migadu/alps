@@ -201,6 +201,7 @@ export const sr = {
   linkedAccounts: {
     relinkRequired: "Uklonite ovaj povezani nalog u podešavanjima, zatim ga ponovo povežite sa trenutnom lozinkom.",
     accountNotFound: "Ovaj nalog više nije povezan. Osvežite listu naloga.",
+    switchSending: "Sačekajte da se poruka pošalje ili poništite slanje pre promene naloga.",
     switchUnavailable: "Drugi nalog je privremeno nedostupan. Pokušajte kasnije.",
     description: 'Povežite drugi nalog da biste brzo prelazili između njih bez odjavljivanja.',
     noAccounts: 'Nema povezanih naloga.',
@@ -396,6 +397,7 @@ export const sr = {
       few: '{count} priloga treba ponovo priložiti: server ih više nema.',
       other: '{count} priloga treba ponovo priložiti: server ih više nema.'
     },
+    accountChanged: "Nalog je promenjen. Ništa nije poslato niti sačuvano na serveru. Vratite se na prvobitni nalog da biste nastavili.",
     sending: 'Slanje poruke...',
     undo: 'Opozovi',
     sendError: 'Greška pri slanju poruke: {error}',

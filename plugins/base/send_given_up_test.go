@@ -86,6 +86,7 @@ func TestHTTP_ASendGivenUpOnIsStillFiled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-Alps-Account", testUser)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Origin", s.url)
 	gaveUp := make(chan struct{})

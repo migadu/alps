@@ -12,6 +12,8 @@ import './alps-storage-usage';
 import './alps-loader';
 import type { AlpsStorageUsage, StorageChange } from './alps-storage-usage';
 import { renderIcon } from '../utils/ui';
+import { composeContext, type ComposeStore } from '../store/compose-store';
+import { anyEditKept } from '../utils/kept-edits';
 import { MessageCache } from '../utils/message-cache';
 import { registry } from '../plugin-registry';
 import { changeTab } from '../utils/routes';
@@ -187,6 +189,9 @@ export class UserProfileMenu extends LitElement {
   @consume({ context: settingsContext })
   settingsStore!: SettingsStore;
 
+  @consume({ context: composeContext })
+  private composeStore?: ComposeStore;
+
   @consume({ context: linkedAccountsContext })
   linkedAccountsStore!: LinkedAccountsStore;
 
@@ -276,6 +281,24 @@ export class UserProfileMenu extends LitElement {
   private async _handleSwitchAccount(username: string) {
     this._closePopup();
     
+    const drafts = this.composeStore;
+    if (drafts?.switchingAccount) return;
+    // Resolve anything that could cancel the reload before changing the session.
+    if (drafts?.getState().activeComposers.some(c => c.isSending)) {
+      window.dispatchEvent(new CustomEvent('show-toast', {
+        detail: { i18nKey: 'linkedAccounts.switchSending', type: 'warning' }
+      }));
+      return;
+    }
+    if (anyEditKept() && !window.confirm(this.i18nStore.t('settings.unsavedMessage'))) return;
+    if (drafts && !drafts.persistNow()) {
+      window.dispatchEvent(new CustomEvent('show-toast', {
+        detail: { i18nKey: 'composer.draftSaveFailedKeepOpen', type: 'error' }
+      }));
+      return;
+    }
+    if (drafts) drafts.switchingAccount = true;
+
     // Create fade-in overlay
     const overlayContainer = document.createElement('div');
     document.body.appendChild(overlayContainer);
@@ -313,53 +336,36 @@ export class UserProfileMenu extends LitElement {
 
     try {
       const response = await this.linkedAccountsStore.switchAccount(username);
+      // A new session has already replaced this one, even when it still
+      // needs a second factor. Retire the old windows and outstanding reads
+      // but keep the new cookies and the old account's local drafts.
+      drafts?.clearAllComposers();
+      clearSessionSettings(false);
+      MessageCache.clear();
+      sessionStorage.clear();
       if (response.requires_2fa) {
-         // The same teardown the non-2FA branch does below, and for the same
-         // reason: the switch has already left this account behind.
-         //
-         // It was missing here, so the MORE security-conscious path was the
-         // leaky one. sessionStorage still held the previous account's cached
-         // message bodies, keyed only by mailbox and UID — and `INBOX` plus UID
-         // 1 exists in every account, so after the second factor completed, the
-         // new account's inbox could render the old account's message. The
-         // per-user settings pointer likewise still named the old account, so
-         // the compose store would restore THEIR drafts.
-         //
-         // Through MessageCache as well as wholesale: this page stays up through
-         // the second factor, and a body the old account's reader is still
-         // waiting on must not be written back for the new one to open.
-         clearSessionSettings(false);
-         MessageCache.clear();
-         sessionStorage.clear();
-         try {
-           sessionStorage.setItem('pending_2fa_username', username);
-           sessionStorage.setItem('pending_2fa_is_switch', '1');
-         } catch {}
-         window.location.hash = secondFactorPage(response);
-         // Remove overlay so webauthn page is visible
-         if (overlayDiv) overlayDiv.style.opacity = '0';
-         setTimeout(() => overlayContainer.remove(), 300);
+        try {
+          sessionStorage.setItem('pending_2fa_username', username);
+          sessionStorage.setItem('pending_2fa_is_switch', '1');
+        } catch {}
+        window.location.hash = secondFactorPage(response);
       } else {
-         // Keep the auth detection cookies: the switch response already installed a
-         // valid session for the new account. Clearing them would make the reloaded
-         // SPA think it is logged out and redirect to the login page.
-         clearSessionSettings(false);
-         sessionStorage.clear();
-         window.location.reload();
+        window.location.reload();
       }
     } catch (e: any) {
-      if (overlayDiv) overlayDiv.style.opacity = '0';
-      setTimeout(() => overlayContainer.remove(), 300);
-      
       window.dispatchEvent(new CustomEvent('show-toast', {
         detail: {
           message: this.i18nStore?.t(e.code === 'relink_required' ? 'linkedAccounts.relinkRequired'
             : e.code === 'account_not_found' ? 'linkedAccounts.accountNotFound'
-            : e.code === 'service_unavailable' ? 'linkedAccounts.switchUnavailable' : 'linkedAccounts.switchError'),
+            : e.code === 'service_unavailable' || e.name === 'AbortError' || e instanceof TypeError ? 'linkedAccounts.switchUnavailable' : 'linkedAccounts.switchError'),
           type: 'error',
           duration: 5000
         }
       }));
+    } finally {
+      if (drafts) drafts.switchingAccount = false;
+      overlayDiv.style.opacity = '0';
+      setTimeout(() => overlayContainer.remove(), 300);
     }
   }
 

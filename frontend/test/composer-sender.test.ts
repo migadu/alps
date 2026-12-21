@@ -297,7 +297,7 @@ describe('the From row', () => {
 describe('the server\'s refusal of a sender', () => {
   it('is a SenderNotAllowedError', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'nope', code: 'sender_not_allowed' }), { status: 403 })));
-    await expect(messageOperations.sendDraft(new FormData())).rejects.toBeInstanceOf(SenderNotAllowedError);
+    await expect(messageOperations.sendDraft(new FormData(), 'ada@example.com')).rejects.toBeInstanceOf(SenderNotAllowedError);
   });
 });
 

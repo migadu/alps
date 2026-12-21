@@ -200,6 +200,7 @@ export const es = {
   linkedAccounts: {
     relinkRequired: "Elimina esta cuenta vinculada en los ajustes y vuelve a vincularla con su contraseña actual.",
     accountNotFound: "Esta cuenta ya no está vinculada. Actualiza la lista de cuentas.",
+    switchSending: "Espera a que se envíe el mensaje o deshaz el envío antes de cambiar de cuenta.",
     switchUnavailable: "La otra cuenta no está disponible temporalmente. Inténtalo más tarde.",
     description: 'Conecta otra cuenta para cambiar rápidamente entre ellas sin cerrar sesión.',
     noAccounts: 'No hay cuentas vinculadas.',
@@ -385,6 +386,7 @@ export const es = {
       one: 'Hay que volver a adjuntar {count} archivo: el servidor ya no conserva lo que se subió.',
       other: 'Hay que volver a adjuntar {count} archivos: el servidor ya no conserva lo que se subió.'
     },
+    accountChanged: "La cuenta ha cambiado. No se ha enviado ni guardado nada en el servidor. Vuelve a la cuenta original para continuar.",
     sending: 'Enviando mensaje...',
     undo: 'Deshacer',
     sendError: 'Error al enviar el mensaje: {error}',

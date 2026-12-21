@@ -70,7 +70,7 @@ func TestHTTP_AMasterLoginSendsFromTheMailbox(t *testing.T) {
 
 	for _, from := range []string{"", "ada@example.com"} {
 		form := url.Values{"to": {"charles@remote.test"}, "subject": {"Notes"}, "text": {"See you."}, "from": {from}}
-		s.expect(s.do("POST", "/messages", form), http.StatusOK)
+		s.expect(s.do("POST", "/messages", form, "X-Alps-Account", login), http.StatusOK)
 		rec.mu.Lock()
 		data, envelopeFrom := rec.data, rec.from
 		rec.mu.Unlock()

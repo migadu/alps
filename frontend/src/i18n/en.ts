@@ -206,6 +206,7 @@ export const en = {
   linkedAccounts: {
     relinkRequired: "Remove this linked account in Settings, then link it again with its current password.",
     accountNotFound: "This account is no longer linked. Refresh the account list.",
+    switchSending: "Wait for the message to finish sending or undo the send before switching accounts.",
     switchUnavailable: "The other account is temporarily unavailable. Please try again later.",
     description: 'Connect another account to quickly switch between them without logging out.',
     noAccounts: 'No linked accounts.',
@@ -490,6 +491,7 @@ export const en = {
       one: '{count} attachment has to be added again: the server no longer has its upload.',
       other: '{count} attachments have to be added again: the server no longer has their uploads.'
     },
+    accountChanged: "The account changed. Nothing was sent or saved to the server. Return to the original account to continue.",
     sending: 'Message is being sent...',
     undo: 'Undo',
     sendError: 'Failed to send message: {error}',
