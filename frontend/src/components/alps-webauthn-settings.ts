@@ -664,8 +664,10 @@ export class AlpsWebauthnSettings extends LitElement {
         return html`
             <alps-setting-group label=${this.t('webauthn.totp.settings_title')} description=${this.t('webauthn.totp.settings_desc')}>
                 ${data?.totpEnabled ? html`
-                    ${data.totpUnreadable ? html`
-                        <alps-banner boxed class="totp-notice" variant="warning">${this.t('webauthn.totp.needs_readding')}</alps-banner>
+                    ${data.totpAvailable === false || data.totpUnreadable ? html`
+                        <alps-banner boxed class="totp-notice" variant="warning">
+                            ${this.t(data.totpAvailable === false ? 'webauthn.totp.cannot_replace' : 'webauthn.totp.needs_readding')}
+                        </alps-banner>
                     ` : ''}
                     <div class="setting-row totp-row">
                         <div class="row-main">
@@ -785,7 +787,8 @@ export class AlpsWebauthnSettings extends LitElement {
     }
 
     render() {
-        if (this.loading) return html`<alps-loader full-height .text=${this.i18nStore?.t('settings.loading') ?? ''}></alps-loader>`;
+        // Keep the one-time codes visible throughout the settings refresh.
+        if (this.loading && !this.shownCodes) return html`<alps-loader full-height .text=${this.i18nStore?.t('settings.loading') ?? ''}></alps-loader>`;
 
         return html`
             ${this.showNamePrompt ? html`
@@ -827,7 +830,7 @@ export class AlpsWebauthnSettings extends LitElement {
                 ></ui-prompt>
             ` : ''}
 
-            ${this.error ? html`
+            ${this.error && !this.shownCodes ? html`
                 <ui-modal 
                     heading="${this.i18nStore?.t('general.error') || 'Error'}" 
                     .isDanger=${true} 

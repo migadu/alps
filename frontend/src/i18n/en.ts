@@ -313,6 +313,8 @@ export const en = {
       remove_password_label: "Enter your password to remove the authenticator app",
       remove_failed: "The authenticator app could not be removed. Please try again.",
       needs_readding: "This authenticator app can no longer be used to sign in. Remove it and add it again.",
+      cannot_replace: "You can’t use or replace this authenticator app right now. Contact your administrator before removing it.",
+      no_method: "No second factor is available here. Contact your administrator for help signing in.",
       qr_label: "QR code for your authenticator app"
     }
   },

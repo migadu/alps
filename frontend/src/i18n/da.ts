@@ -315,6 +315,8 @@ export const da: TranslationDictionary = {
       remove_password_label: "Indtast din adgangskode for at fjerne godkendelsesappen",
       remove_failed: "Godkendelsesappen kunne ikke fjernes. Prøv igen.",
       needs_readding: "Denne godkendelsesapp kan ikke længere bruges til at logge ind. Fjern den, og tilføj den igen.",
+      cannot_replace: "Du kan ikke bruge eller udskifte denne godkendelsesapp lige nu. Kontakt din administrator, før du fjerner den.",
+      no_method: "Der er ingen anden faktor tilgængelig her. Kontakt din administrator for at få hjælp til at logge ind.",
       qr_label: "QR-kode til din godkendelsesapp"
     }
   },

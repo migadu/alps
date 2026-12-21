@@ -313,6 +313,8 @@ export const ptBR = {
       remove_password_label: "Digite sua senha para remover o aplicativo autenticador",
       remove_failed: "Não foi possível remover o aplicativo autenticador. Tente novamente.",
       needs_readding: "Este aplicativo autenticador não pode mais ser usado para entrar. Remova-o e adicione-o novamente.",
+      cannot_replace: "No momento, você não pode usar nem substituir este aplicativo autenticador. Entre em contato com o administrador antes de removê-lo.",
+      no_method: "Nenhum segundo fator está disponível aqui. Entre em contato com o administrador para obter ajuda para entrar.",
       qr_label: "Código QR para seu aplicativo autenticador"
     }
   },

@@ -313,6 +313,8 @@ export const tr = {
       remove_password_label: "Kimlik doğrulama uygulamasını kaldırmak için parolanızı girin",
       remove_failed: "Kimlik doğrulama uygulaması kaldırılamadı. Lütfen yeniden deneyin.",
       needs_readding: "Bu kimlik doğrulama uygulaması artık oturum açmak için kullanılamıyor. Kaldırıp yeniden ekleyin.",
+      cannot_replace: "Şu anda bu kimlik doğrulama uygulamasını kullanamaz veya değiştiremezsiniz. Kaldırmadan önce yöneticinizle iletişime geçin.",
+      no_method: "Burada kullanılabilir bir ikinci faktör yok. Oturum açma konusunda yardım için yöneticinizle iletişime geçin.",
       qr_label: "Kimlik doğrulama uygulamanız için QR kodu"
     }
   },

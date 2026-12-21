@@ -97,7 +97,11 @@ Both are refused as adding a key is on an account that has a second factor the s
 
 **In the interface.** Settings > 2FA / WebAuthn has an "Authenticator App" group. "Add Authenticator App" shows the secret as a QR code and as a setup key to type, and saves once the app's code is entered. The app is then listed there, with a button that removes it after asking for the password.
 
-At sign-in the code has a page of its own, `#/login/totp`, shown after the password; the sign-in form has no field for it. An account whose only second factor is the app is taken there directly, without the key's page being shown first. One that also has a security key is asked for the key first, and "Use an authenticator app" on the key's page leads to the code. The code's page sends the code once its six digits are in. It offers "Use a recovery code", and "Use a security key" when the account has one. A browser without WebAuthn is taken to the code's page too, for an account that has an app.
+When adding the app turns on two-factor authentication, the recovery codes appear immediately and stay visible while settings refresh. If the server can no longer read the app's secret, settings recommends adding it again only when enrollment is available. When enrollment is unavailable, settings asks the user to contact the administrator before removing the app.
+
+At sign-in the code has a page of its own, `#/login/totp`, shown after the password. An account whose only second factor is the app goes there directly. An account that also has a security key is asked for the key first, and "Use an authenticator app" leads to the code. The page sends the code automatically once all six digits are in. Pressing Enter or clicking "Sign in" requires the same six digits. Spaces are allowed.
+
+The page offers a recovery code or a security key when available. If the account has an app, a browser without WebAuthn goes to the app's page unless the user has already chosen to use an available recovery code. In that case the recovery field keeps what the user typed and offers a switch to the app. If no second factor can be used, the page directs the user to the administrator and offers a way back to sign-in.
 
 **Signing in**: `POST /webauthn/verify/totp` (`{"code": "..."}`), with the pending sign-in's cookie, as the key's own answer goes. An accepted code answers `success` and the `username`, and the session is issued as after a key.
 

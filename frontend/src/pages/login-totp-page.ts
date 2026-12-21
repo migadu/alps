@@ -14,7 +14,9 @@ import '../components/alps-button';
 /** What the code typed is: the authenticator app's, or a recovery code. */
 type Mode = 'app' | 'recovery';
 
-const CODE_DIGITS = 6;
+function isAppCode(code: string) {
+  return /^\d{6}$/.test(code.replace(/\s/g, ''));
+}
 
 /** What each kind of code is told when it is missing or refused. */
 const WORDS: Record<Mode, { required: string; wrong: string }> = {
@@ -160,31 +162,30 @@ export class LoginTotpPage extends LitElement {
    *
    * An app whose code is not taken, as after the server's key changed, leaves
    * the other ways in: the key's own page when there is a key, a recovery
-   * code otherwise.
+   * code when available.
    */
   private async _learnOptions() {
     const asking = new AbortController();
     this._options = asking;
     const begin = await post('/webauthn/verify/begin', { signal: asking.signal });
-    if (!this.isConnected || this._options !== asking || asking.signal.aborted) return;
+    if (!this.isConnected || this.isSuccess || this._options !== asking || asking.signal.aborted) return;
     if (begin === null || isOutage(begin)) return;
     if (begin.status === 401) return this._backToPassword();
     if (!begin.ok) return this._backToLogin();
 
     this.keyAvailable = !!begin.body?.publicKey && isWebAuthnSupported();
     this.recoveryCodesAvailable = begin.body?.recoveryCodesAvailable !== false;
-    this.appAvailable = begin.body?.totpAvailable === true;
-    if (!this.appAvailable) this._appNotUsable();
+    if (!this.appAvailable || begin.body?.totpAvailable !== true) this._appNotUsable();
   }
 
   /** The app's code is not taken here: on to what is. */
   private _appNotUsable() {
     this.appAvailable = false;
     if (this.keyAvailable) return this._useKey();
-    this.mode = 'recovery';
     this.code = '';
-    this._say('webauthn.totp.not_usable', 'error');
-    this._focusCode();
+    if (!this.recoveryCodesAvailable) return;
+    this._switchTo('recovery');
+    this._say('webauthn.totp.not_usable');
   }
 
   private _useKey() {
@@ -208,7 +209,7 @@ export class LoginTotpPage extends LitElement {
     this.code = (e.target as HTMLInputElement).value;
     // The app's code is complete at six digits, typed or filled in by the
     // browser: it is given without a further click.
-    if (this.mode === 'app' && this.code.replace(/\s/g, '').length === CODE_DIGITS && /^[\d\s]+$/.test(this.code)) {
+    if (this.mode === 'app' && isAppCode(this.code)) {
       this._submitCode();
     }
   }
@@ -225,6 +226,7 @@ export class LoginTotpPage extends LitElement {
     const words = WORDS[mode];
     const code = this.code.trim();
     if (!code) return this._say(words.required);
+    if (mode === 'app' && !isAppCode(code)) return this._say('webauthn.totp.instruction');
 
     this.codeBusy = true;
     this._say('webauthn.verifying', 'info');
@@ -239,7 +241,11 @@ export class LoginTotpPage extends LitElement {
       if (answer.status === 429) return this._say('webauthn.errors.rate_limited');
       const refusal = answer.body?.error;
       if (refusal === 'totp_unreadable' || refusal === 'totp_unavailable' || refusal === 'no_totp') return this._appNotUsable();
-      if (refusal === 'recovery_unavailable') return this._say('webauthn.recovery.unavailable');
+      if (refusal === 'recovery_unavailable') {
+        this.recoveryCodesAvailable = false;
+        if (this.appAvailable) return this._switchTo('app');
+        return this._appNotUsable();
+      }
       if (isOutage(answer)) return this._say('login.serviceUnavailable');
       if (answer.ok && answer.body?.success) {
         this._say('webauthn.success', 'success');
@@ -260,6 +266,21 @@ export class LoginTotpPage extends LitElement {
   render() {
     const app = this.mode === 'app';
     const t = (key: string) => this.i18nStore?.t(key);
+    const back = html`
+      <alps-button variant="text" full-width @click=${this._backToLogin}>
+        ← ${t('webauthn.back_to_login')}
+      </alps-button>
+    `;
+    if (!this.appAvailable && !this.recoveryCodesAvailable && !this.keyAvailable) {
+      return html`
+        <alps-auth-card icon="password" title="${t('login.signIn')}">
+          <alps-banner boxed class="status" variant="error">
+            <span>${t('webauthn.totp.no_method')}</span>
+          </alps-banner>
+          ${back}
+        </alps-auth-card>
+      `;
+    }
     return html`
       <alps-auth-card
         icon="password"
@@ -319,9 +340,7 @@ export class LoginTotpPage extends LitElement {
           </alps-button>
         ` : ''}
 
-        <alps-button variant="text" full-width @click=${this._backToLogin}>
-          ← ${t('webauthn.back_to_login')}
-        </alps-button>
+        ${back}
       </alps-auth-card>
     `;
   }

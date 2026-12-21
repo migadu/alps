@@ -806,6 +806,8 @@ export const fr = {
       remove_password_label: "Saisissez votre mot de passe pour supprimer l'application d'authentification",
       remove_failed: "L'application d'authentification n'a pas pu être supprimée. Veuillez réessayer.",
       needs_readding: "Cette application d'authentification ne peut plus être utilisée pour vous connecter. Supprimez-la puis ajoutez-la de nouveau.",
+      cannot_replace: "Vous ne pouvez pas utiliser ni remplacer cette application d’authentification pour le moment. Contactez votre administrateur avant de la supprimer.",
+      no_method: "Aucun second facteur n’est disponible ici. Contactez votre administrateur pour obtenir de l’aide pour vous connecter.",
       qr_label: "Code QR pour votre application d'authentification"
     }
   }

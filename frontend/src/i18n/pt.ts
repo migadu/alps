@@ -306,6 +306,8 @@ export const pt = {
       remove_password_label: "Introduza a sua palavra-passe para remover a aplicação de autenticação",
       remove_failed: "Não foi possível remover a aplicação de autenticação. Tente novamente.",
       needs_readding: "Esta aplicação de autenticação já não pode ser utilizada para iniciar sessão. Remova-a e adicione-a de novo.",
+      cannot_replace: "De momento, não pode utilizar nem substituir esta aplicação de autenticação. Contacte o administrador antes de a remover.",
+      no_method: "Não está disponível nenhum segundo fator aqui. Contacte o administrador para obter ajuda para iniciar sessão.",
       qr_label: "Código QR para a sua aplicação de autenticação"
     }
   },

@@ -806,6 +806,8 @@ export const it = {
       remove_password_label: "Inserisci la password per rimuovere l'app di autenticazione",
       remove_failed: "Impossibile rimuovere l'app di autenticazione. Riprova.",
       needs_readding: "Questa app di autenticazione non può più essere usata per accedere. Rimuovila e aggiungila di nuovo.",
+      cannot_replace: "Al momento non puoi usare né sostituire questa app di autenticazione. Contatta l’amministratore prima di rimuoverla.",
+      no_method: "Qui non è disponibile alcun secondo fattore. Contatta l’amministratore per ricevere assistenza con l’accesso.",
       qr_label: "Codice QR per la tua app di autenticazione"
     }
   }

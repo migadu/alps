@@ -311,6 +311,8 @@ export const zhHant = {
       remove_password_label: "輸入密碼以移除驗證器應用程式",
       remove_failed: "無法移除驗證器應用程式。請再試一次。",
       needs_readding: "此驗證器應用程式已無法用於登入。請將其移除後重新新增。",
+      cannot_replace: "目前無法使用或更換此驗證器應用程式。請在移除前聯絡管理員。",
+      no_method: "這裡沒有可用的第二種驗證方式。請聯絡管理員以取得登入協助。",
       qr_label: "驗證器應用程式的 QR 碼"
     }
   },

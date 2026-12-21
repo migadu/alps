@@ -808,6 +808,8 @@ export const de: TranslationDictionary = {
       remove_password_label: "Geben Sie Ihr Passwort ein, um die Authenticator-App zu entfernen",
       remove_failed: "Die Authenticator-App konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
       needs_readding: "Diese Authenticator-App kann nicht mehr zur Anmeldung verwendet werden. Entfernen Sie sie und fügen Sie sie erneut hinzu.",
+      cannot_replace: "Sie können diese Authenticator-App derzeit weder verwenden noch ersetzen. Wenden Sie sich an Ihre Administration, bevor Sie die App entfernen.",
+      no_method: "Hier ist kein zweiter Faktor verfügbar. Wenden Sie sich an Ihre Administration, um Hilfe bei der Anmeldung zu erhalten.",
       qr_label: "QR-Code für Ihre Authenticator-App"
     }
   }

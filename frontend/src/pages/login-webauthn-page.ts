@@ -167,12 +167,14 @@ export class LoginWebAuthnPage extends LitElement {
    */
   private async _learnOtherWays() {
     const begin = await post('/webauthn/verify/begin');
-    if (!this.isConnected) return;
+    if (!this.isConnected || this.isSuccess) return;
     if (begin?.status === 401) return this._backToPassword();
     if (!begin?.ok || !begin.body) return;
     this.recoveryCodesAvailable = begin.body.recoveryCodesAvailable !== false;
     this.totpAvailable = begin.body.totpAvailable === true;
-    if (this.totpAvailable) this._useApp();
+    // A recovery code may already be on its way or partly typed.
+    if (this.codeBusy || (this.usingCode && this.recoveryCodesAvailable)) return;
+    if (this.totpAvailable || !this.recoveryCodesAvailable) this._useApp();
   }
 
   /**
@@ -336,7 +338,13 @@ export class LoginWebAuthnPage extends LitElement {
       if (answer === null) return this._codeError('login.networkError');
       if (answer.status === 401) return this._backToPassword();
       if (answer.status === 429) return this._codeError('webauthn.errors.rate_limited');
-      if (answer.body?.error === 'recovery_unavailable') return this._codeError('webauthn.recovery.unavailable');
+      if (answer.body?.error === 'recovery_unavailable') {
+        this.recoveryCodesAvailable = false;
+        if (!isWebAuthnSupported()) return this._useApp();
+        this.usingCode = false;
+        this.code = '';
+        return this._codeError('webauthn.recovery.unavailable');
+      }
       if (isOutage(answer)) return this._codeError('webauthn.errors.unavailable');
       if (answer.ok && answer.body?.success) return this._signedIn(answer.body, () => this.isConnected);
       this._codeError(answer.body?.error === 'code_required' ? 'webauthn.recovery.code_required' : 'webauthn.recovery.wrong_code');
@@ -377,14 +385,11 @@ export class LoginWebAuthnPage extends LitElement {
         ${this.i18nStore?.t('login.signIn')}
       </alps-button>
 
-      <alps-button
-        variant="text"
-        full-width
-        @click=${this._useKey}
-        ?disabled=${this.codeBusy || this.isSuccess}
-      >
-        ${this.i18nStore?.t('webauthn.recovery.use_key')}
-      </alps-button>
+      ${isWebAuthnSupported() ? html`
+        <alps-button variant="text" full-width @click=${this._useKey} ?disabled=${this.codeBusy || this.isSuccess}>
+          ${this.i18nStore?.t('webauthn.recovery.use_key')}
+        </alps-button>
+      ` : ''}
     `;
   }
 
@@ -412,21 +417,20 @@ export class LoginWebAuthnPage extends LitElement {
           >
             ${this.isLoading ? (this.i18nStore?.t('webauthn.verifying_btn')) : (this.i18nStore?.t('webauthn.verify_btn'))}
           </alps-button>
+        `}
 
-          <!-- The ways in when the key is not at hand. Offered while a
-               ceremony runs too: the browser's prompt may wait for a key
-               that never comes. -->
-          ${this.totpAvailable ? html`
+        <!-- Keep the alternatives available while the browser waits for a key. -->
+        ${this.totpAvailable ? html`
           <alps-button
             variant="text"
             full-width
             @click=${this._useApp}
-            ?disabled=${this.isSuccess}
+            ?disabled=${this.codeBusy || this.isSuccess}
           >
             ${this.i18nStore?.t('webauthn.totp.use_app')}
           </alps-button>
-          ` : ''}
-          ${this.recoveryCodesAvailable ? html`
+        ` : ''}
+        ${!this.usingCode && this.recoveryCodesAvailable ? html`
           <alps-button
             variant="text"
             full-width
@@ -435,9 +439,8 @@ export class LoginWebAuthnPage extends LitElement {
           >
             ${this.i18nStore?.t('webauthn.use_recovery_code')}
           </alps-button>
-          ` : ''}
-        `}
-        
+        ` : ''}
+
         <alps-button 
           variant="text"
           full-width

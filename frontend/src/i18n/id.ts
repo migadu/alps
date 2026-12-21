@@ -311,6 +311,8 @@ export const id = {
       remove_password_label: "Masukkan sandi Anda untuk menghapus aplikasi autentikator",
       remove_failed: "Aplikasi autentikator tidak dapat dihapus. Silakan coba lagi.",
       needs_readding: "Aplikasi autentikator ini tidak dapat lagi dipakai untuk masuk. Hapus lalu tambahkan lagi.",
+      cannot_replace: "Saat ini Anda tidak dapat menggunakan atau mengganti aplikasi autentikator ini. Hubungi administrator sebelum menghapusnya.",
+      no_method: "Tidak ada faktor kedua yang tersedia di sini. Hubungi administrator untuk mendapatkan bantuan masuk.",
       qr_label: "Kode QR untuk aplikasi autentikator Anda"
     }
   },

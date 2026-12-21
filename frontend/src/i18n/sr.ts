@@ -826,6 +826,8 @@ export const sr = {
       remove_password_label: "Unesite lozinku da biste uklonili aplikaciju za autentifikaciju",
       remove_failed: "Aplikaciju za autentifikaciju nije moguće ukloniti. Pokušajte ponovo.",
       needs_readding: "Ova aplikacija za autentifikaciju više ne može da se koristi za prijavu. Uklonite je i dodajte ponovo.",
+      cannot_replace: "Trenutno ne možete da koristite ni da zamenite ovu aplikaciju za autentifikaciju. Obratite se administratoru pre nego što je uklonite.",
+      no_method: "Ovde nije dostupan nijedan drugi faktor. Obratite se administratoru za pomoć pri prijavljivanju.",
       qr_label: "QR kod za aplikaciju za autentifikaciju"
     }
   }

@@ -315,6 +315,8 @@ export const nl: TranslationDictionary = {
             remove_password_label: "Voer je wachtwoord in om de authenticator-app te verwijderen",
             remove_failed: "De authenticator-app kon niet worden verwijderd. Probeer het opnieuw.",
             needs_readding: "Deze authenticator-app kan niet meer worden gebruikt om in te loggen. Verwijder de app en voeg hem opnieuw toe.",
+            cannot_replace: "Je kunt deze authenticator-app nu niet gebruiken of vervangen. Neem contact op met je beheerder voordat je de app verwijdert.",
+            no_method: "Er is hier geen tweede factor beschikbaar. Neem contact op met je beheerder voor hulp bij het inloggen.",
             qr_label: "QR-code voor je authenticator-app"
         },
     },

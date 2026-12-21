@@ -313,6 +313,8 @@ export const zhHans: TranslationDictionary = {
       remove_password_label: "输入密码以移除身份验证器应用",
       remove_failed: "无法移除身份验证器应用。请重试。",
       needs_readding: "此身份验证器应用已无法用于登录。请将其移除后重新添加。",
+      cannot_replace: "目前无法使用或更换此身份验证器应用。请在移除前联系管理员。",
+      no_method: "此处没有可用的第二重验证方式。请联系管理员获取登录帮助。",
       qr_label: "身份验证器应用的二维码"
     }
   },
