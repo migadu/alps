@@ -379,7 +379,10 @@ export class MailboxPage extends LitElement {
       --sidebar-width: ${SIDEBAR_WIDTH_COLLAPSED}px;
     }
 
-    .app-container.collapsed .message-list-pane {
+    /* A collapsed sidebar draws no edge: the main view beside it does, across
+       every layout (vertical, horizontal and full, list or reader). */
+    .app-container.collapsed .main-view {
+      position: relative;
       box-shadow: var(--edge-shadow-color, rgba(95, 95, 95, 0.1)) calc(-4px * var(--ui-inline-direction, 1)) 0 var(--edge-shadow-blur, 4px) -2px;
       z-index: 25;
       border-inline-start: var(--pane-border-width, 1px) solid var(--border-color);
