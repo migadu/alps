@@ -1964,8 +1964,11 @@ export class MessageReader extends LitElement {
         onRemoteResourceBlocked: () => { hasRemoteResources = true; }
       });
 
-      if (read.Part && !bodyFailed) {
-        mimeType = read.Part.MIMEType || read.Part.MimeType || 'text/plain';
+      // An encrypted multipart has no readable outer body. Give its structure
+      // to the enabled reader plugins without caching or quoting their output.
+      const encrypted = !read.Part && message.BodyStructure?.Subtype?.toLowerCase() === 'encrypted';
+      if ((read.Part || encrypted) && !bodyFailed) {
+        mimeType = read.Part?.MIMEType || read.Part?.MimeType || 'text/plain';
         if (read.RawHtml !== undefined) {
           // Recomputed for THIS body: the sanitizer below is what raises it.
           hasRemoteResources = false;
@@ -1978,22 +1981,28 @@ export class MessageReader extends LitElement {
           }
           activeBanners = payload.banners || [];
           content = sanitize(rawMessageHtml);
-        } else if (read.RawText !== undefined) {
+        } else if (read.RawText !== undefined || encrypted) {
           // Plain text has nothing remote to load. Kept from an HTML pass, the
           // flag offered "Load remote content" over the text.
           hasRemoteResources = false;
-          const payload: any = { content: read.RawText, isHtml: false, message, mailbox, banners: [], i18nStore: this.i18nStore };
+          const payload: any = { content: read.RawText ?? '', isHtml: false, message, mailbox, preferredView, banners: [], i18nStore: this.i18nStore };
           const hookResults = await registry.invokeHookAsync('reader:content', payload);
           if (!current()) return;
-          content = read.RawText;
+          content = read.RawText ?? '';
           for (const res of hookResults) {
             if (res && typeof res === 'string') content = res;
           }
           activeBanners = payload.banners || [];
           if (payload.isHtml) {
             mimeType = 'text/html';
-            hasHtml = true;
-            content = sanitize(content);
+            if (encrypted) {
+              // Keep decrypted mail in the sandbox. Remote requests cannot
+              // be enabled for this body, even for a trusted sender.
+              content = sanitizeMessageHTML(content, { mailbox, messageUid: message.UID, allowRemoteResources: false });
+            } else {
+              hasHtml = true;
+              content = sanitize(content);
+            }
           }
         }
       }

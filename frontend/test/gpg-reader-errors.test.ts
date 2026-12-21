@@ -77,7 +77,10 @@ function mimePayload(structure = envelope) {
 }
 
 describe('PGP/MIME', () => {
-  it('reads binary ciphertext and decodes the HTML alternative', async () => {
+  it.each([
+    ['html', '<b>HTML version</b>'],
+    ['text', 'plain version'],
+  ])('reads binary ciphertext and decodes the %s alternative', async (preferredView, expected) => {
     const bytes = new Uint8Array([0xc1, 0, 255]);
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/mailboxes/INBOX/messages/7/raw?part=2'
       ? new Response(bytes) : new Response('{"encrypted_private_key":"key"}')));
@@ -87,8 +90,8 @@ describe('PGP/MIME', () => {
       '--body', 'Content-Type: text/html', '', '<b>HTML version</b>', '--body--', '',
     ].join('\r\n');
     pgp.decrypt.mockResolvedValue({ data: new TextEncoder().encode(entity) });
-    const payload = mimePayload();
-    expect(await handleReaderContent(payload)).toContain('<b>HTML version</b>');
+    const payload = { ...mimePayload(), preferredView };
+    expect((await handleReaderContent(payload)).trim()).toBe(expected);
     expect(payload.isHtml).toBe(true);
     expect(pgp.readMessage).toHaveBeenCalledWith({ binaryMessage: bytes });
   });
