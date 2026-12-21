@@ -247,7 +247,7 @@ export class AlpsFloatingComposer extends LitElement {
 
   private _scheduleAutoSave() {
     this._clearAutoSave();
-    if (this.discarding || this.accountChanged) return;
+    if (this.discarding || this.accountChanged || this.composeStore?.switchingAccount) return;
     this.autoSaveTimer = window.setTimeout(() => {
       this._saveDraft();
     }, 3000); // 3 seconds auto-save
@@ -269,7 +269,7 @@ export class AlpsFloatingComposer extends LitElement {
 
   private _saveDraft(): Promise<boolean | StoredDraft> {
     // A save is already in flight; a second one now would race it.
-    if (this.savingPromise) return Promise.resolve(false);
+    if (this.savingPromise || this.composeStore?.switchingAccount) return Promise.resolve(false);
     this.draftSizeRefused = false;
     const running = this._saveDraftWithoutGoneUploads().finally(() => {
       if (this.savingPromise === running) this.savingPromise = null;
