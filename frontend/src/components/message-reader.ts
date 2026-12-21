@@ -34,6 +34,7 @@ import { Logger } from '../utils/logger';
 import { mailboxOf, messageKey } from '../utils/message-key';
 import { registry } from '../plugin-registry';
 import { messageOperations, type FlagResult } from '../services/message-operations';
+import { messageSync } from '../services/message-sync';
 import { applyThemeToIframe as sharedApplyTheme, setupIframeSizing as sharedSetupSizing, htmlToPlainText } from '../utils/reader-utils';
 import { renderLinkedText } from '../utils/linkify';
 import { interceptMailtoClicks, openMailtoFromClick } from '../utils/mailto';
@@ -1354,27 +1355,29 @@ export class MessageReader extends LitElement {
     };
 
     let refused = false;
-    await Promise.all([...byMailbox].map(async ([mailbox, uids]) => {
-      for (const uid of uids) this.readSuppressed.delete(messageKey(mailbox, uid));
-      paint(mailbox, uids, 'add');
-      let result: FlagResult = { ok: false };
-      try {
-        result = await messageOperations.setFlag(mailbox, uids, [FLAG_SEEN], 'add');
-      } catch (err) {
-        Logger.error('Failed to mark conversation messages read', err);
-      }
-      // A response from a previous opening still rolls its own flags back,
-      // but must not suppress this opening's attempts or failure notice.
-      if (!result.ok && generation === this.readGeneration) {
-        for (const uid of uids) {
-          this.readSuppressed.add(messageKey(mailbox, uid));
+    await messageSync.afterWrites(async () => {
+      await Promise.all([...byMailbox].map(async ([mailbox, uids]) => {
+        for (const uid of uids) this.readSuppressed.delete(messageKey(mailbox, uid));
+        paint(mailbox, uids, 'add');
+        let result: FlagResult = { ok: false };
+        try {
+          result = await messageOperations.setFlag(mailbox, uids, [FLAG_SEEN], 'add');
+        } catch (err) {
+          Logger.error('Failed to mark conversation messages read', err);
         }
-      }
-      if (result.ok) return;
-      paint(mailbox, uids, 'remove');
-      // A session that ended is said by the sign-in screen it goes to.
-      if (result.reason !== 'auth') refused = true;
-    }));
+        // A response from a previous opening still rolls its own flags back,
+        // but must not suppress this opening's attempts or failure notice.
+        if (!result.ok && generation === this.readGeneration) {
+          for (const uid of uids) {
+            this.readSuppressed.add(messageKey(mailbox, uid));
+          }
+        }
+        if (result.ok) return;
+        paint(mailbox, uids, 'remove');
+        // A session that ended is said by the sign-in screen it goes to.
+        if (result.reason !== 'auth') refused = true;
+      }));
+    });
     if (refused) this.sayReadRefused(byHand, generation);
   }
 

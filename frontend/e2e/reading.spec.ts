@@ -344,6 +344,76 @@ test("opening an unread message marks it read", async ({ page }) => {
   await expect(page.locator("alps-message-reader").getByRole("button", { name: "Mark as unread" })).toBeVisible();
 });
 
+test("the Inbox's unread count follows a message opened, and one marked unread again", async ({ page }) => {
+  const subject = `Counted ${Date.now()}`;
+  await deliver({
+    subject,
+    raw: rfc822(subject, ["Content-Type: text/plain; charset=utf-8"], "Newly arrived."),
+  });
+
+  await login(page);
+  await expect(row(page, subject)).toHaveClass(/\bunread\b/);
+  // No badge is a count of none. Other tests leave unread mail of their own
+  // in the Inbox, so the count is read, not assumed.
+  const badge = page.locator('alps-folder-list .folder-item[title="Inbox"] .folder-badge');
+  const unread = async () => ((await badge.count()) ? Number(await badge.textContent()) : 0);
+  const before = await unread();
+  expect(before).toBeGreaterThan(0);
+
+  // Well inside the five minutes to the next poll, which would bring the
+  // count whatever the page did.
+  await openMessage(page, subject);
+  await expect(row(page, subject)).not.toHaveClass(/\bunread\b/);
+  await expect.poll(unread).toBe(before - 1);
+
+  await page.locator("alps-message-reader").getByRole("button", { name: "Mark as unread", exact: true }).click();
+  await expect(row(page, subject)).toHaveClass(/\bunread\b/);
+  await expect.poll(unread).toBe(before);
+});
+
+test("the Inbox unread count follows a read that finishes during a switch to Drafts", async ({ page }) => {
+  // Only the answer to the write should update the badge in this test.
+  await page.addInitScript(() => { Object.defineProperty(window, "EventSource", { value: undefined }); });
+  const subject = `Read while leaving ${Date.now()}`;
+  const draft = `Destination ${Date.now()}`;
+  await deliver({ subject, raw: rfc822(subject, ["Content-Type: text/plain"], "New mail.") });
+  await appendMessage(rfc822(draft, ["Content-Type: text/plain"], "Draft."), "Drafts");
+  await login(page);
+  await expect(row(page, subject)).toHaveClass(/\bunread\b/);
+  const badge = page.locator('alps-folder-list .folder-item[title="Inbox"] .folder-badge');
+  const before = Number(await badge.textContent());
+  expect(before).toBeGreaterThan(0);
+
+  // Let Drafts read the old counts, then send the write. Deliver the Drafts
+  // listing while the newer Inbox status is still on its way.
+  let sendWrite!: () => void;
+  const write = new Promise<void>((resolve) => { sendWrite = resolve; });
+  let sendStatus!: () => void;
+  const status = new Promise<void>((resolve) => { sendStatus = resolve; });
+  const checking = page.waitForRequest("**/mailboxes/INBOX/status");
+  await page.route("**/mailboxes/INBOX/messages/flag", async (route) => {
+    await write;
+    await route.continue();
+  });
+  await page.route("**/mailboxes/INBOX/status", async (route) => {
+    await status;
+    await route.continue();
+  });
+  await page.route("**/mailboxes/Drafts?*", async (route) => {
+    const response = await route.fetch();
+    sendWrite();
+    await checking;
+    await route.fulfill({ response });
+  });
+  const marking = page.waitForRequest("**/mailboxes/INBOX/messages/flag");
+  await openMessage(page, subject);
+  await marking;
+  await page.locator('alps-folder-list .folder-item[title="Drafts"]').click();
+  await expect(row(page, draft)).toBeVisible();
+  sendStatus();
+  await expect.poll(async () => (await badge.count()) ? Number(await badge.textContent()) : 0).toBe(before - 1);
+});
+
 for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
   test(`marking a message unread keeps it open at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);

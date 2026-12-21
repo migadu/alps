@@ -26,6 +26,8 @@ beforeEach(() => {
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
   sync = vi.spyOn(messageSync, 'sync').mockImplementation(() => {});
+  // What a read write asks of the sidebar's counts is read-counts.test.ts's.
+  vi.spyOn(messageSync, 'unreadChanged').mockImplementation(() => {});
   authErrors = [];
   window.addEventListener('auth-error', onAuth);
   vi.spyOn(console, 'error').mockImplementation(() => {});
