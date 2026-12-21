@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../src/components/user-profile-menu';
+import { LinkedAccountsStore } from '../src/store/linked-accounts-store';
 import { MessageCache } from '../src/utils/message-cache';
 
 afterEach(() => {
@@ -40,5 +41,31 @@ describe('a switch that asks for a second factor', () => {
 
     expect(window.location.hash).toBe('#/login/totp');
     expect(sessionStorage.getItem('pending_2fa_is_switch')).toBe('1');
+  });
+});
+
+describe('while the switch is pending', () => {
+  it('allows a single switch and releases the composer and overlay on timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const menu = document.createElement('user-profile-menu') as HTMLElement & Record<string, any>;
+      const drafts = { switchingAccount: false, getState: () => ({ activeComposers: [] }), persistNow: () => true };
+      menu.composeStore = drafts;
+      menu.i18nStore = { t: (key: string) => key };
+      menu.linkedAccountsStore = new LinkedAccountsStore();
+      const request = vi.spyOn(window, 'fetch').mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      }));
+      const switching = menu._handleSwitchAccount('grace@example.com');
+      expect(drafts.switchingAccount).toBe(true);
+      const repeated = menu._handleSwitchAccount('grace@example.com');
+      await vi.advanceTimersByTimeAsync(30000);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(drafts.switchingAccount).toBe(false);
+      expect(document.querySelector('#switch-account-overlay')).toBeNull();
+      await Promise.all([switching, repeated]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

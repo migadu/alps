@@ -1,4 +1,5 @@
 import { createContext } from '@lit/context';
+import { fetchWithTimeout } from '../utils/fetch-utils';
 import { Logger } from '../utils/logger';
 
 export interface LinkedAccount {
@@ -116,7 +117,7 @@ export class LinkedAccountsStore extends EventTarget {
         const formData = new URLSearchParams();
         formData.append('username', username);
 
-        const response = await fetch('/accounts/switch', {
+        const response = await fetchWithTimeout('/accounts/switch', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: formData.toString()

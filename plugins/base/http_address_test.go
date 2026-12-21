@@ -75,7 +75,7 @@ func TestHTTP_ABareLoginSendsFromItsAddress(t *testing.T) {
 	s.expect(s.do("PUT", "/settings", map[string]any{"from": "Ada Lovelace"}), http.StatusOK)
 
 	form := url.Values{"to": {"charles@remote.test"}, "subject": {"Notes"}, "text": {"See you."}}
-	s.expect(s.do("POST", "/messages", form), http.StatusOK)
+	s.expect(s.do("POST", "/messages", form, "X-Alps-Account", "ada"), http.StatusOK)
 	rec.mu.Lock()
 	data, envelopeFrom := rec.data, rec.from
 	rec.mu.Unlock()
@@ -87,7 +87,7 @@ func TestHTTP_ABareLoginSendsFromItsAddress(t *testing.T) {
 	}
 
 	form.Set("save_as_draft", "1")
-	s.expect(s.do("POST", "/messages", form), http.StatusOK)
+	s.expect(s.do("POST", "/messages", form, "X-Alps-Account", "ada"), http.StatusOK)
 }
 
 // The browser is told the address beside the login, in the session and in

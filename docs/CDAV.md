@@ -302,7 +302,7 @@ The CalDAV server, not ALPS, sends the notifications to the endpoint the browser
 
 An IP address is refused. The list is built in and cannot be configured. The CalDAV server receives the endpoint with its host name in lower case and without `:443`. When the endpoint is refused, live updates are unavailable for that browser and polling continues. [Apple: sending web push notifications](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers), [Microsoft: WNS firewall configuration](https://learn.microsoft.com/en-us/windows/apps/design/shell/tiles-and-notifications/firewall-allowlist-config)
 
-Day and Week open near the current time when they include today. Refreshing the same dates keeps the current scroll position.
+**Today** returns to the current date in the selected view. Day and Week open near the current time when they include today. Refreshing the same dates keeps the current scroll position.
 
 ### Editing Contacts
 

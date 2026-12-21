@@ -3048,6 +3048,15 @@ var inlineImageTypes = map[string]bool{
 }
 
 func handleComposeNew(ctx *alps.Context) error {
+	// The composer belongs to a login, independently of its From address.
+	// Check it before taking uploads, reading draft UIDs or doing mail work.
+	account, err := url.PathUnescape(ctx.Request.Header.Get("X-Alps-Account"))
+	if err != nil || account == "" || account != ctx.Session.Username() {
+		return ctx.JSON(http.StatusConflict, map[string]string{
+			"code": "account_changed", "error": "Account changed. Reopen the original account to continue.",
+		})
+	}
+
 	// Before the first FormValue, which is what triggers parsing.
 	ctx.Request.Body = ctx.MaxBytesReader(maxComposeBodyBytes)
 

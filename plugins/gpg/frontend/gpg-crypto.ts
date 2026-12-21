@@ -184,7 +184,7 @@ export async function handlePresend(payload: any) {
         // switch between, not alternate sending identities for one session.
         // A bare login is not the full address resolved by the server. Match
         // its address with the same case normalization as other self checks.
-        const ownEmail = ownAddress(readUserSettings()).trim().toLowerCase();
+        const ownEmail = ownAddress(readUserSettings(composer?.composeStore?.account)).trim().toLowerCase();
 
         for (const email of recipients) {
             // The address of a pill like `Name <email@host.com>` is in its LAST

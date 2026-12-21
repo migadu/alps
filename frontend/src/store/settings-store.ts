@@ -454,15 +454,7 @@ export class SettingsStore extends EventTarget {
 
     if (knownUsername) {
       this.state.loginUsername = knownUsername;
-      try {
-        const previous = localStorage.getItem(ACTIVE_USER_KEY);
-        localStorage.setItem(ACTIVE_USER_KEY, knownUsername);
-        if (previous !== knownUsername) {
-          window.dispatchEvent(new CustomEvent('alps-active-user-changed'));
-        }
-      } catch (e) {
-        Logger.error('Failed to record the active user', e);
-      }
+      rememberActiveUser(knownUsername);
       const userSettings = this.loadSettings(knownUsername);
       this.state = { ...this.state, ...userSettings, loginUsername: knownUsername };
       this.adoptUnsaved(knownUsername);
@@ -491,15 +483,7 @@ export class SettingsStore extends EventTarget {
           const address: string | undefined = data.Address || undefined;
           if (username) {
             this.state.loginUsername = username;
-            try {
-              const previous = localStorage.getItem(ACTIVE_USER_KEY);
-              localStorage.setItem(ACTIVE_USER_KEY, username);
-              if (previous !== username) {
-                window.dispatchEvent(new CustomEvent('alps-active-user-changed'));
-              }
-            } catch (e) {
-              Logger.error('Failed to record the active user', e);
-            }
+            rememberActiveUser(username);
             const userSettings = this.loadSettings(username);
             this.state = { ...this.state, ...userSettings, loginUsername: username, loginAddress: address };
             this.adoptUnsaved(username);
@@ -668,20 +652,7 @@ export class SettingsStore extends EventTarget {
       }
       // Save full settings to user-specific key
       localStorage.setItem(`alps_settings_${username}`, JSON.stringify(this.state));
-      // And the pointer that lets `readUserSettings` find this record.
-      try {
-        const previous = localStorage.getItem(ACTIVE_USER_KEY);
-        localStorage.setItem(ACTIVE_USER_KEY, username);
-        if (previous !== username) {
-          // Announced, because the identity is only known once `/settings` has
-          // answered — which is AFTER `user-logged-in` fires. Anything keyed on
-          // the signed-in user has to learn it here or not at all; see
-          // compose-store's adoptSession.
-          window.dispatchEvent(new CustomEvent('alps-active-user-changed'));
-        }
-      } catch (e) {
-        Logger.error('Failed to record the active user', e);
-      }
+      rememberActiveUser(username);
     }
     
     // Always save a minimized public dictionary (theme/language only) to global key for pre-login UI
@@ -1246,6 +1217,18 @@ export class SettingsStore extends EventTarget {
 
 export const settingsContext = createContext<SettingsStore>('settings-store');
 
+// The login belongs to this tab's session. Pass it directly to the
+// composer even if storage is full or another tab changes the pointer.
+function rememberActiveUser(username: string) {
+  try {
+    if (localStorage.getItem(ACTIVE_USER_KEY) === username) return;
+    localStorage.setItem(ACTIVE_USER_KEY, username);
+  } catch (e) {
+    Logger.error('Failed to record the active user', e);
+  }
+  window.dispatchEvent(new CustomEvent('alps-active-user-changed', { detail: { username } }));
+}
+
 export function activeUsername(): string | null {
   try {
     return localStorage.getItem(ACTIVE_USER_KEY);
@@ -1276,7 +1259,7 @@ export function ownAddress(state: Partial<Pick<SettingsState, 'loginAddress' | '
  * Reads the per-user record first and falls back to the global one, which is
  * still the right answer before anyone has signed in.
  */
-export function readUserSettings(): Partial<SettingsState> {
+export function readUserSettings(username = activeUsername()): Partial<SettingsState> {
   const global = (() => {
     try {
       const raw = localStorage.getItem('alps_settings');
@@ -1286,7 +1269,6 @@ export function readUserSettings(): Partial<SettingsState> {
     }
   })();
 
-  const username = activeUsername();
   if (!username) return global;
 
   try {

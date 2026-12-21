@@ -155,6 +155,10 @@ A password change through the password plugin re-encrypts this account's new pas
 
 To switch accounts, open the account menu in the header and choose a username under **Switch account**. If the link has a display name, the username appears below it so that accounts with the same name can be told apart. Each account's avatar colour follows its username.
 
+While a message is sending in this tab, wait for it to finish or choose **Undo**, then select the other account again. ALPS checks this before asking the server to switch. If the tab has an unsaved contact or task, it asks before leaving the edit. A switch that fails or times out releases the loading screen.
+
+All tabs in the same browser profile share the session cookie. Each composer keeps the login that owns its drafts. If a different account is signed in when a send or draft save reaches the server, ALPS refuses it and keeps the message open. Return to the original account to continue. A locally saved message reopens as an unsent draft and needs an explicit **Send**.
+
 Because a session holds the mail connection of one account, a switch opens a new session:
 
 1. The frontend requests an account switch via `POST /accounts/switch` with the target username.

@@ -200,6 +200,7 @@ export const it = {
   linkedAccounts: {
     relinkRequired: "Rimuovi questo account collegato nelle impostazioni, poi collegalo di nuovo con la password attuale.",
     accountNotFound: "Questo account non è più collegato. Aggiorna l’elenco degli account.",
+    switchSending: "Attendi la fine dell’invio del messaggio o annulla l’invio prima di cambiare account.",
     switchUnavailable: "L’altro account è temporaneamente indisponibile. Riprova più tardi.",
     description: 'Collega un altro account per passare rapidamente da uno all\'altro senza disconnettersi.',
     noAccounts: 'Nessun account collegato.',
@@ -385,6 +386,7 @@ export const it = {
       one: '{count} allegato va aggiunto di nuovo: il server non ha più il file caricato.',
       other: '{count} allegati vanno aggiunti di nuovo: il server non ha più i file caricati.'
     },
+    accountChanged: "L’account è cambiato. Non è stato inviato né salvato nulla sul server. Torna all’account originale per continuare.",
     sending: 'Invio messaggio in corso...',
     undo: 'Annulla',
     sendError: 'Errore durante l\'invio del messaggio: {error}',

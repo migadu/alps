@@ -208,6 +208,7 @@ export const da: TranslationDictionary = {
   linkedAccounts: {
     relinkRequired: "Fjern denne tilknyttede konto i indstillingerne, og tilknyt den igen med dens nuværende adgangskode.",
     accountNotFound: "Denne konto er ikke længere tilknyttet. Opdater kontolisten.",
+    switchSending: "Vent, til beskeden er sendt, eller fortryd afsendelsen, før du skifter konto.",
     switchUnavailable: "Den anden konto er midlertidigt utilgængelig. Prøv igen senere.",
     description: 'Tilknyt en anden konto for hurtigt at skifte mellem dem uden at logge ud.',
     noAccounts: 'Ingen tilknyttede konti.',
@@ -492,6 +493,7 @@ export const da: TranslationDictionary = {
       one: '{count} vedhæftet fil skal vedhæftes igen: serveren har ikke længere uploaden.',
       other: '{count} vedhæftede filer skal vedhæftes igen: serveren har ikke længere uploadene.'
     },
+    accountChanged: "Kontoen er ændret. Intet blev sendt eller gemt på serveren. Gå tilbage til den oprindelige konto for at fortsætte.",
     sending: 'Beskeden sendes...',
     undo: 'Fortryd',
     sendError: 'Kunne ikke sende besked: {error}',

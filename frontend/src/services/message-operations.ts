@@ -40,6 +40,19 @@ async function readErrorBody(res: Response): Promise<Record<string, any>> {
   }
 }
 
+/** The session no longer belongs to the composer. No mail work was done. */
+export class ComposeAccountChangedError extends Error {}
+
+function postMessageForm(form: FormData, account: string | null) {
+  // Keep the login out of the MIME fields and independent of a presend
+  // hook that builds a replacement form. Header values must be ASCII.
+  return fetchWithTimeout('/messages', {
+    method: 'POST',
+    headers: { 'X-Alps-Account': encodeURIComponent(account ?? '') },
+    body: form,
+  });
+}
+
 /** A complete message refused by the server's delivery or draft size limit. */
 export class MessageTooLargeError extends Error {
   constructor() {
@@ -414,12 +427,9 @@ export class MessageOperationsService {
    * {@link MissingUploadsError} for one refused over uploads the server no
    * longer holds, which the caller can save again without them.
    */
-  async saveDraft(formData: FormData): Promise<{ uid: string; mailbox: string; size?: number; attachments?: any[]; bcc?: string[]; structure?: unknown } | null> {
+  async saveDraft(formData: FormData, account: string | null): Promise<{ uid: string; mailbox: string; size?: number; attachments?: any[]; bcc?: string[]; structure?: unknown } | null> {
     try {
-      const res = await fetchWithTimeout('/messages', {
-        method: 'POST',
-        body: formData
-      });
+      const res = await postMessageForm(formData, account);
       if (res.status === 401) {
         window.dispatchEvent(new CustomEvent('auth-error'));
         return null;
@@ -439,13 +449,14 @@ export class MessageOperationsService {
         };
       }
       const body = await readErrorBody(res);
+      if (res.status === 409 && body.code === 'account_changed') throw new ComposeAccountChangedError();
       if (messageSizeRefused(res, body)) throw new MessageTooLargeError();
       const missing = missingUploads(res, body);
       if (missing) throw missing;
       Logger.error('Failed to save draft:', res.status, body);
       return null;
     } catch (err) {
-      if (err instanceof MissingUploadsError || err instanceof MessageTooLargeError) throw err;
+      if (err instanceof ComposeAccountChangedError || err instanceof MissingUploadsError || err instanceof MessageTooLargeError) throw err;
       Logger.error('Failed to save draft:', err);
       return null;
     }
@@ -454,12 +465,9 @@ export class MessageOperationsService {
   /**
    * Sends a composer instance message.
    */
-  async sendDraft(formData: FormData): Promise<boolean | { sent: true; warning: string; draftRemoved: boolean }> {
+  async sendDraft(formData: FormData, account: string | null): Promise<boolean | { sent: true; warning: string; draftRemoved: boolean }> {
     try {
-      const res = await fetchWithTimeout('/messages', {
-        method: 'POST',
-        body: formData
-      });
+      const res = await postMessageForm(formData, account);
       if (res.status === 401) {
         window.dispatchEvent(new CustomEvent('auth-error'));
         return false;
@@ -483,11 +491,12 @@ export class MessageOperationsService {
       // that the catch below rethrew, so the user was shown "Unexpected token
       // '<'" in place of whatever actually went wrong.
       const body = await readErrorBody(res);
+      if (res.status === 409 && body.code === 'account_changed') throw new ComposeAccountChangedError();
       if (messageSizeRefused(res, body)) throw new MessageTooLargeError();
       if (res.status === 403 && body.code === 'sender_not_allowed') throw new SenderNotAllowedError(body.error || 'sender not allowed');
       throw missingUploads(res, body) || new Error(body.error || `Failed to send message (${res.status})`);
     } catch (err: any) {
-      Logger.error('Failed to send message:', err);
+      if (!(err instanceof ComposeAccountChangedError)) Logger.error('Failed to send message:', err);
       throw err;
     }
   }

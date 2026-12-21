@@ -207,6 +207,7 @@ export const zhHans: TranslationDictionary = {
   linkedAccounts: {
     relinkRequired: "请在设置中移除此关联账户，然后使用当前密码重新关联。",
     accountNotFound: "此账户已解除关联。请刷新账户列表。",
+    switchSending: "请等待邮件发送完毕或撤销发送后再切换账户。",
     switchUnavailable: "另一个账户暂时不可用。请稍后重试。",
     description: '关联另一个账户，以便在多个账户间快速切换，而无需退出登录。',
     noAccounts: '没有关联的账户。',
@@ -480,6 +481,7 @@ export const zhHans: TranslationDictionary = {
     attachmentsGone: {
       other: '有 {count} 个附件需要重新添加：服务器已丢失为这些附件上传的文件。'
     },
+    accountChanged: "账户已切换。邮件未发送，也未保存到服务器。请切回原账户以继续。",
     sending: '正在发送邮件 ...',
     undo: '撤销',
     sendError: '邮件发送失败: {error}',

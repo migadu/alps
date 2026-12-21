@@ -2004,6 +2004,7 @@ export class CalendarPage extends LitElement {
             this.parseHash(hash);
             this.setViewMode(view);
         } else if (e.key === 't') {
+            this.parseHash(hash);
             this.goToToday();
         } else if (e.key === 'c' && this.canCreateEvent) {
             this.openNewItem();
@@ -2394,15 +2395,8 @@ export class CalendarPage extends LitElement {
         return this.currentDate;
     }
 
-    /**
-     * The Today button: today's own day, in Day view.
-     *
-     * Today in the view already on screen only moved a month or a year to the
-     * period holding today, where today is one cell among many and still has
-     * to be found; the button is asked for a day.
-     */
     private goToToday() {
-        this.navigate('day', this.displayZone.date(new Date()));
+        this.navigate(this.viewMode, this.displayZone.date(new Date()));
     }
 
     /**

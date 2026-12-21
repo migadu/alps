@@ -205,6 +205,7 @@ export const zhHant = {
   linkedAccounts: {
     relinkRequired: "請在設定中移除此連結帳戶，然後使用目前的密碼重新連結。",
     accountNotFound: "此帳戶已解除連結。請重新整理帳戶清單。",
+    switchSending: "請等候郵件傳送完畢或復原傳送後再切換帳號。",
     switchUnavailable: "另一個帳戶暫時無法使用。請稍後再試。",
     description: '連結其他帳號，即可在帳號之間快速切換，無須登出。',
     noAccounts: '沒有已連結的帳號。',
@@ -478,6 +479,7 @@ export const zhHant = {
     attachmentsGone: {
       other: '有 {count} 個附件需要重新新增：伺服器上已沒有其上傳的檔案。'
     },
+    accountChanged: "帳號已切換。郵件未傳送，也未儲存至伺服器。請切回原帳號以繼續。",
     sending: '正在傳送郵件…',
     undo: '復原',
     sendError: '傳送郵件失敗：{error}',
