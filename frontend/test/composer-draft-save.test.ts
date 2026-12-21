@@ -1380,3 +1380,20 @@ describe('a message refused for its size', () => {
     expect(store.getComposer(id)?.closing).not.toBe(true);
   });
 });
+
+describe('the account that owns a draft', () => {
+  it.each(['autosave', 'sign-out'])('uses the tab’s login for %s even when another tab changes storage', async mode => {
+    const account = 'adá+work@example.com';
+    localStorage.setItem('alps_active_user', account);
+    const { store, instance } = composerIn({ dirty: true });
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
+    localStorage.setItem('alps_active_user', 'other@example.com');
+    const fetch = vi.fn(async () => Response.json({ draft_uid: '8', draft_mailbox: 'Drafts' }));
+    vi.stubGlobal('fetch', fetch);
+    if (mode === 'autosave') await el._saveDraft();
+    else await store.saveAllDirtyDrafts();
+    expect(fetch).toHaveBeenCalledWith('/messages', expect.objectContaining({
+      headers: { 'X-Alps-Account': encodeURIComponent(account) },
+    }));
+  });
+});
