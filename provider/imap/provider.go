@@ -2327,7 +2327,15 @@ func (p *IMAPProvider) MarkAnswered(mailbox string, id provider.MessageID) error
 }
 
 // AppendMessage appends a message to a mailbox and returns the UID
+//
+// With no mailbox named, the message is filed by type (Sent, Drafts, ...):
+// it is the user's own, and stored seen. A message stored into a mailbox the
+// caller names is stored as it is, unseen, as a delivery would be, and as the
+// maildir provider stores it.
 func (p *IMAPProvider) AppendMessage(mailbox string, msg provider.OutgoingMessageWriter, mboxType provider.MailboxType) (*provider.Mailbox, provider.MessageID, uint32, error) {
+	if mailbox != "" {
+		return p.appendToNamed(mailbox, msg)
+	}
 	mbox, remembered, err := p.findMailboxByType(mboxType)
 	if err != nil {
 		return nil, nil, 0, fmt.Errorf("%w: %w", provider.ErrAppendNotStarted, err)
@@ -2389,6 +2397,34 @@ func (p *IMAPProvider) AppendMessage(mailbox string, msg provider.OutgoingMessag
 	}
 
 	return mbox, uid, size, nil
+}
+
+// appendToNamed stores msg in the mailbox of that name, without flags.
+func (p *IMAPProvider) appendToNamed(name string, msg provider.OutgoingMessageWriter) (*provider.Mailbox, provider.MessageID, uint32, error) {
+	var buf bytes.Buffer
+	if _, err := msg.WriteTo(&buf); err != nil {
+		return nil, nil, 0, fmt.Errorf("%w: %w", provider.ErrAppendNotStarted, err)
+	}
+	select {
+	case <-p.client.Closed():
+		return nil, nil, 0, fmt.Errorf("%w: %w", provider.ErrAppendNotStarted, net.ErrClosed)
+	default:
+	}
+	uidNext, err := p.uidNextWithoutUIDPlus(name)
+	if err != nil {
+		return nil, nil, 0, fmt.Errorf("%w: %w", provider.ErrAppendNotStarted, err)
+	}
+	appendData, err := p.appendTo(name, buf.Bytes(), &imap.AppendOptions{})
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	var uid provider.MessageID
+	if appendData != nil && appendData.UID != 0 {
+		uid = IMAPUID(appendData.UID)
+	} else if uidNext != 0 {
+		uid = p.storedUID(name, uidNext, buf.Bytes())
+	}
+	return &provider.Mailbox{Name: name}, uid, uint32(buf.Len()), nil
 }
 
 // uidNextWithoutUIDPlus reads the UID mailbox gives the next message stored
