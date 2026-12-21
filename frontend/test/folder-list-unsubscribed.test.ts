@@ -274,6 +274,17 @@ describe('renaming and deleting here', () => {
     expect(store.state.unsubscribedFolders).toEqual(['Older']);
   });
 
+  it('deletes an empty folder behind More without a second prompt', async () => {
+    const guarded = vi.spyOn(mailboxOperations, 'deleteMailboxIfEmpty').mockResolvedValue('deleted');
+    const store = settings(['Old', 'Older']);
+    const el = await sidebar([...SPECIAL, off('Old'), off('Older')], store);
+    await click(moreRow(el)!, el);
+    await click(menuItem(el, 'Old', 'folderList.delete'), el);
+    expect(guarded).toHaveBeenCalledWith('Old');
+    expect(el.shadowRoot!.querySelector('ui-confirm')).toBeNull();
+    expect(store.state.unsubscribedFolders).toEqual(['Older']);
+  });
+
   it('a delete drops them', async () => {
     vi.spyOn(mailboxOperations, 'deleteMailbox').mockResolvedValue(true);
     const store = settings(['Trash/Old', 'Trash/Old/2019', 'Older']);

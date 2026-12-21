@@ -153,6 +153,10 @@ Without a Sent folder, a send is answered as sent, with a warning that no copy w
 
 Mark the special folders with special-use attributes on the server: a folder that carries one is found by it, whatever its name.
 
+**Deleting a folder.** In the sidebar, Delete immediately removes a personal folder with no messages or subfolders. A folder with mail or subfolders gets a Move to Trash prompt and can be restored with Undo. Inside Trash and in other people's namespaces, Delete still asks for confirmation before permanent deletion.
+
+ALPS checks for subfolders with `LIST` and asks for the total message count with `STATUS` immediately before `DELETE`. IMAP has no conditional `DELETE`, so a message delivered between those two commands can still be lost.
+
 ---
 
 ## 5. When the Server Says `[LIMIT]`

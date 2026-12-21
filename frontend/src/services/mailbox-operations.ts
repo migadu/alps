@@ -165,6 +165,29 @@ export class MailboxOperationsService {
     }
   }
 
+  // Point the poll at the Inbox before syncing if the open folder is gone.
+  private deleted(name: string) {
+    messageSync.mailboxDeleted(name);
+    messageSync.sync();
+  }
+
+  async deleteMailboxIfEmpty(name: string): Promise<'deleted' | 'kept' | 'failed'> {
+    try {
+      const res = await fetchWithTimeout(`/mailboxes/${encodeMailboxPath(name)}/delete-if-empty`, {
+        method: 'POST'
+      });
+      if (!res.ok) return 'failed';
+      const { deleted } = await res.json();
+      if (deleted === false) return 'kept';
+      if (deleted !== true) return 'failed';
+      this.deleted(name);
+      return 'deleted';
+    } catch (err) {
+      Logger.error('Failed to delete empty mailbox', err);
+      return 'failed';
+    }
+  }
+
   async deleteMailbox(name: string): Promise<boolean> {
     try {
       const res = await fetchWithTimeout(`/mailboxes/${encodeMailboxPath(name)}`, {
@@ -172,15 +195,7 @@ export class MailboxOperationsService {
       });
 
       const outcome = await this.classify(res, 'delete mailbox');
-      if (outcome === 'ok') {
-        // A full sync, unlike create and rename: deleting the folder on screen
-        // sends the view to the Inbox, so there IS a page of mail to read —
-        // a different folder's. `mailboxDeleted` points the service at it
-        // first, so that the sync asks for the Inbox and not for the mailbox
-        // the server has just dropped.
-        messageSync.mailboxDeleted(name);
-        messageSync.sync();
-      }
+      if (outcome === 'ok') this.deleted(name);
       return outcome === 'ok';
     } catch (err) {
       Logger.error('Failed to delete mailbox', err);

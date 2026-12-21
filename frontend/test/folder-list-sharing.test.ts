@@ -165,13 +165,16 @@ describe('a folder menu, by the rights on the folder', () => {
   });
 
   it('deletes a shared folder outright rather than moving it into the user\'s own Trash', async () => {
+    const guarded = vi.spyOn(mailboxOperations, 'deleteMailboxIfEmpty').mockResolvedValue('kept');
     const el = await sidebar([...SPECIAL, shared('Shared/Team', 'lrswipkxtea'), own('Work')]);
     const deleteOf = (caption: string) => Array.from(row(el, caption).querySelectorAll<HTMLButtonElement>('.dropdown-item')).find(b => b.textContent!.includes('folderList.delete'))!;
     await click(deleteOf('Team'), el);
     expect(el.shadowRoot!.querySelector('ui-confirm')!.getAttribute('heading')).toBe('folderList.deleteFolder');
+    expect(guarded).not.toHaveBeenCalled();
     el.showDeleteConfirm = false;
     await el.updateComplete;
     await click(deleteOf('Work'), el);
+    expect(guarded).toHaveBeenCalledWith('Work');
     expect(el.shadowRoot!.querySelector('ui-confirm')!.getAttribute('heading')).toBe('folderList.moveToTrash');
   });
 });
