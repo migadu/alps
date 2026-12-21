@@ -205,6 +205,7 @@ export const id = {
   linkedAccounts: {
     relinkRequired: "Hapus akun tertaut ini di pengaturan, lalu tautkan kembali dengan kata sandi saat ini.",
     accountNotFound: "Akun ini tidak lagi tertaut. Segarkan daftar akun.",
+    switchSending: "Tunggu hingga pesan selesai dikirim atau batalkan pengiriman sebelum beralih akun.",
     switchUnavailable: "Akun lain sementara tidak tersedia. Coba lagi nanti.",
     description: 'Hubungkan akun lain untuk beralih di antara akun dengan cepat tanpa keluar.',
     noAccounts: 'Tidak ada akun tertaut.',
@@ -478,6 +479,7 @@ export const id = {
     attachmentsGone: {
       other: '{count} lampiran harus ditambahkan lagi: unggahannya sudah tidak ada di server.'
     },
+    accountChanged: "Akun telah berubah. Tidak ada yang dikirim atau disimpan di server. Kembali ke akun semula untuk melanjutkan.",
     sending: 'Pesan sedang dikirim...',
     undo: 'Urungkan',
     sendError: 'Gagal mengirim pesan: {error}',

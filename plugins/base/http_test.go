@@ -197,6 +197,9 @@ func (s *testServer) do(method, path string, body any, headers ...string) respon
 	if method != http.MethodGet {
 		req.Header.Set("Origin", s.url)
 	}
+	if method == http.MethodPost && path == "/messages" {
+		req.Header.Set("X-Alps-Account", testUser)
+	}
 	for i := 0; i+1 < len(headers); i += 2 {
 		req.Header.Set(headers[i], headers[i+1])
 	}

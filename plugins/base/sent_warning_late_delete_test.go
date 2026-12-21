@@ -72,6 +72,7 @@ func TestHTTP_LateSentDraftDeletionForgetsRecachedParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-Alps-Account", testUser)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	done := make(chan response, 1)
 	go func() {

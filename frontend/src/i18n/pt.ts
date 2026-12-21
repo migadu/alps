@@ -199,6 +199,7 @@ export const pt = {
   linkedAccounts: {
     relinkRequired: "Remova esta conta associada nas definições e volte a associá-la com a palavra-passe atual.",
     accountNotFound: "Esta conta já não está associada. Atualize a lista de contas.",
+    switchSending: "Aguarde o fim do envio da mensagem ou anule o envio antes de mudar de conta.",
     switchUnavailable: "A outra conta está temporariamente indisponível. Tente novamente mais tarde.",
     description: 'Associe outra conta para alternar rapidamente entre elas sem precisar de terminar sessão.',
     noAccounts: 'Nenhuma conta associada.',
@@ -483,6 +484,7 @@ export const pt = {
       one: 'É preciso anexar novamente {count} ficheiro: o servidor já não tem o que foi carregado.',
       other: 'É preciso anexar novamente {count} ficheiros: o servidor já não tem o que foi carregado.'
     },
+    accountChanged: "A conta mudou. Nada foi enviado ou guardado no servidor. Volte à conta original para continuar.",
     sending: 'A mensagem está a ser enviada...',
     undo: 'Desfazer',
     sendError: 'Falha ao enviar mensagem: {error}',

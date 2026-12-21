@@ -205,6 +205,7 @@ export const ko = {
   linkedAccounts: {
     relinkRequired: "설정에서 이 연결된 계정을 제거한 다음 현재 비밀번호로 다시 연결하세요.",
     accountNotFound: "이 계정은 더 이상 연결되어 있지 않습니다. 계정 목록을 새로고침하세요.",
+    switchSending: "계정을 전환하기 전에 메시지 전송이 완료될 때까지 기다리거나 전송을 취소하세요.",
     switchUnavailable: "다른 계정을 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.",
     description: '다른 계정을 연결하면 로그아웃하지 않고 계정 간에 빠르게 전환할 수 있습니다.',
     noAccounts: '연결된 계정이 없습니다.',
@@ -478,6 +479,7 @@ export const ko = {
     attachmentsGone: {
       other: '첨부파일 {count}개를 다시 추가해야 합니다. 업로드된 파일이 서버에 더 이상 없습니다.'
     },
+    accountChanged: "계정이 변경되었습니다. 메시지를 보내거나 서버에 저장하지 않았습니다. 계속하려면 원래 계정으로 돌아가세요.",
     sending: '메일을 보내는 중…',
     undo: '실행 취소',
     sendError: '메일을 보내지 못했습니다: {error}',

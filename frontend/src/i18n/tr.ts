@@ -206,6 +206,7 @@ export const tr = {
   linkedAccounts: {
     relinkRequired: "Ayarlarda bu bağlı hesabı kaldırın, ardından güncel parolasıyla yeniden bağlayın.",
     accountNotFound: "Bu hesap artık bağlı değil. Hesap listesini yenileyin.",
+    switchSending: "Hesap değiştirmeden önce iletinin gönderilmesini bekleyin veya gönderimi geri alın.",
     switchUnavailable: "Diğer hesap geçici olarak kullanılamıyor. Daha sonra tekrar deneyin.",
     description: 'Oturumu kapatmadan hesaplar arasında hızlıca geçiş yapmak için başka bir hesap bağlayın.',
     noAccounts: 'Bağlı hesap yok.',
@@ -490,6 +491,7 @@ export const tr = {
       one: '{count} ekin yeniden eklenmesi gerekiyor: yüklenen dosya artık sunucuda yok.',
       other: '{count} ekin yeniden eklenmesi gerekiyor: yüklenen dosyalar artık sunucuda yok.'
     },
+    accountChanged: "Hesap değişti. Hiçbir şey gönderilmedi veya sunucuya kaydedilmedi. Devam etmek için önceki hesaba dönün.",
     sending: 'İleti gönderiliyor...',
     undo: 'Geri al',
     sendError: 'İleti gönderilemedi: {error}',

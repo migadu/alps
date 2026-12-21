@@ -300,7 +300,7 @@ func TestHTTP_OpeningAMessageDoesNotWaitForBackgroundWork(t *testing.T) {
 		{name: "a check for new mail", kind: "status", method: "GET", path: "/mailboxes/INBOX/status"},
 		{name: "a batch of verdicts", kind: "fetch", method: "GET", path: "/mailboxes/INBOX/verdicts?uids=2"},
 		{name: "the search of Sent for a conversation", kind: "search", method: "GET", path: "/mailboxes/INBOX/messages/1/thread"},
-		{name: "a draft save", kind: "append", method: "POST", path: "/messages", body: draft},
+		{name: "a draft save", kind: "append", method: "POST", path: "/messages", body: draft, headers: []string{"X-Alps-Account", testUser}},
 		{name: "a body read in the background", kind: "fetch", method: "GET", path: "/mailboxes/INBOX/messages/2?view=text",
 			headers: []string{"X-Alps-Background", "1"}},
 		{name: "a part read in the background", kind: "fetch", method: "GET", path: "/mailboxes/INBOX/messages/2/raw?part=1",

@@ -206,6 +206,7 @@ export const ptBR = {
   linkedAccounts: {
     relinkRequired: "Remova esta conta vinculada nas configurações e vincule-a novamente com a senha atual.",
     accountNotFound: "Esta conta não está mais vinculada. Atualize a lista de contas.",
+    switchSending: "Aguarde o envio da mensagem ou desfaça o envio antes de trocar de conta.",
     switchUnavailable: "A outra conta está temporariamente indisponível. Tente novamente mais tarde.",
     description: 'Conecte outra conta para alternar entre elas rapidamente, sem sair.',
     noAccounts: 'Nenhuma conta vinculada.',
@@ -500,6 +501,7 @@ export const ptBR = {
       many: '{count} anexos precisam ser adicionados novamente: os arquivos enviados não estão mais no servidor.',
       other: '{count} anexos precisam ser adicionados novamente: os arquivos enviados não estão mais no servidor.'
     },
+    accountChanged: "A conta mudou. Nada foi enviado ou salvo no servidor. Volte à conta original para continuar.",
     sending: 'A mensagem está sendo enviada...',
     undo: 'Desfazer',
     sendError: 'Falha ao enviar mensagem: {error}',

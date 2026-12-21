@@ -179,6 +179,7 @@ func TestHTTP_AnUploadIsTheRequestsUntilItEnds(t *testing.T) {
 	sent := make(chan int, 1)
 	go func() {
 		req, _ := http.NewRequest("POST", s.url+"/messages", strings.NewReader(send.Encode()))
+		req.Header.Set("X-Alps-Account", testUser)
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("Origin", s.url)
 		res, err := s.client.Do(req)

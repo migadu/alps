@@ -176,7 +176,7 @@ describe('saving and sending', () => {
   it('reads the saved draft\'s location back', async () => {
     fetchMock.mockResolvedValue(json(200, { draft_uid: '7', draft_mailbox: 'Drafts', draft_size: 12, attachments: [] }));
     const form = new FormData();
-    expect(await ops.saveDraft(form)).toEqual({ uid: '7', mailbox: 'Drafts', size: 12, attachments: [] });
+    expect(await ops.saveDraft(form, 'ada@example.com')).toEqual({ uid: '7', mailbox: 'Drafts', size: 12, attachments: [] });
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', body: form });
   });
 
@@ -186,39 +186,39 @@ describe('saving and sending', () => {
       { Name: 'Chloé', Address: 'chloe@example.com' },
       { Name: '', Address: '"a;b"@example.com' },
     ] }));
-    expect(await ops.saveDraft(new FormData())).toMatchObject({
+    expect(await ops.saveDraft(new FormData(), 'ada@example.com')).toMatchObject({
       bcc: ['"Hopper, Grace" <grace@example.com>', 'Chloé <chloe@example.com>', '"a;b"@example.com'],
     });
     fetchMock.mockResolvedValueOnce(json(200, { draft_uid: '8', draft_mailbox: 'Drafts', draft_bcc: [] }));
-    expect(await ops.saveDraft(new FormData())).toMatchObject({ bcc: [] });
+    expect(await ops.saveDraft(new FormData(), 'ada@example.com')).toMatchObject({ bcc: [] });
   });
 
   it("reads the saved draft's structure back, which a composer shows its quote's images from", async () => {
     const structure = { Children: [{ Type: 'text', Subtype: 'html' }, { ID: '<chart@remote.test>' }] };
     fetchMock.mockResolvedValueOnce(json(200, { draft_uid: '7', draft_mailbox: 'Drafts', draft_structure: structure }));
-    expect(await ops.saveDraft(new FormData())).toMatchObject({ uid: '7', structure });
+    expect(await ops.saveDraft(new FormData(), 'ada@example.com')).toMatchObject({ uid: '7', structure });
   });
 
   it('answers null for a draft that was not saved, for whatever reason', async () => {
     fetchMock.mockResolvedValueOnce(json(401)).mockResolvedValueOnce(json(500, {})).mockRejectedValueOnce(new TypeError('offline'));
-    expect(await ops.saveDraft(new FormData())).toBeNull();
-    expect(await ops.saveDraft(new FormData())).toBeNull();
-    expect(await ops.saveDraft(new FormData())).toBeNull();
+    expect(await ops.saveDraft(new FormData(), 'ada@example.com')).toBeNull();
+    expect(await ops.saveDraft(new FormData(), 'ada@example.com')).toBeNull();
+    expect(await ops.saveDraft(new FormData(), 'ada@example.com')).toBeNull();
   });
 
   it('names the uploads the server no longer holds, so a save or a send can go again without them', async () => {
     const refusal = () => json(409, { error: 'unable to retrieve message attachment u1', missing_attachments: ['u1'] });
     fetchMock.mockResolvedValueOnce(refusal()).mockResolvedValueOnce(refusal());
-    await expect(ops.saveDraft(new FormData())).rejects.toMatchObject({ name: 'MissingUploadsError', uuids: ['u1'] });
-    await expect(ops.sendDraft(new FormData())).rejects.toBeInstanceOf(MissingUploadsError);
+    await expect(ops.saveDraft(new FormData(), 'ada@example.com')).rejects.toMatchObject({ name: 'MissingUploadsError', uuids: ['u1'] });
+    await expect(ops.sendDraft(new FormData(), 'ada@example.com')).rejects.toBeInstanceOf(MissingUploadsError);
     // A 409 that names none is an ordinary refusal.
     fetchMock.mockResolvedValueOnce(json(409, { error: 'conflict' }));
-    expect(await ops.saveDraft(new FormData())).toBeNull();
+    expect(await ops.saveDraft(new FormData(), 'ada@example.com')).toBeNull();
   });
 
   it('re-reads the list after a send', async () => {
     fetchMock.mockResolvedValue(json(200, {}));
-    expect(await ops.sendDraft(new FormData())).toBe(true);
+    expect(await ops.sendDraft(new FormData(), 'ada@example.com')).toBe(true);
     expect(sync).toHaveBeenCalledTimes(1);
   });
 
@@ -228,7 +228,7 @@ describe('saving and sending', () => {
     window.addEventListener('show-toast', receive);
     try {
       fetchMock.mockResolvedValue(json(200, { ok: true, warning: 'not_filed_in_sent' }));
-      expect(await ops.sendDraft(new FormData())).toMatchObject({ sent: true, warning: 'not_filed_in_sent', draftRemoved: true });
+      expect(await ops.sendDraft(new FormData(), 'ada@example.com')).toMatchObject({ sent: true, warning: 'not_filed_in_sent', draftRemoved: true });
       expect(notices).toHaveLength(1);
       expect(notices[0].detail).toMatchObject({ i18nKey: 'composer.sentNotFiled', duration: 0 });
     } finally { window.removeEventListener('show-toast', receive); }
@@ -236,14 +236,14 @@ describe('saving and sending', () => {
 
   it('answers false for an expired session instead of throwing', async () => {
     fetchMock.mockResolvedValue(json(401));
-    expect(await ops.sendDraft(new FormData())).toBe(false);
+    expect(await ops.sendDraft(new FormData(), 'ada@example.com')).toBe(false);
   });
 
   it('throws the server\'s own reason, and a status when the body is not JSON', async () => {
     fetchMock.mockResolvedValueOnce(json(500, { error: '550 5.1.1 recipient rejected' }));
-    await expect(ops.sendDraft(new FormData())).rejects.toThrow('550 5.1.1 recipient rejected');
+    await expect(ops.sendDraft(new FormData(), 'ada@example.com')).rejects.toThrow('550 5.1.1 recipient rejected');
     fetchMock.mockResolvedValueOnce(htmlPage(502));
-    await expect(ops.sendDraft(new FormData())).rejects.toThrow('Failed to send message (502)');
+    await expect(ops.sendDraft(new FormData(), 'ada@example.com')).rejects.toThrow('Failed to send message (502)');
   });
 });
 
@@ -256,7 +256,7 @@ describe('message size refusals', () => {
       json(500, { code: 'message_too_large' }),
     ]) {
       fetchMock.mockResolvedValueOnce(response);
-      const request = operation === 'save' ? ops.saveDraft(new FormData()) : ops.sendDraft(new FormData());
+      const request = operation === 'save' ? ops.saveDraft(new FormData(), 'ada@example.com') : ops.sendDraft(new FormData(), 'ada@example.com');
       await expect(request).rejects.toMatchObject({ name: 'MessageTooLargeError' });
     }
     expect(sync).not.toHaveBeenCalled();

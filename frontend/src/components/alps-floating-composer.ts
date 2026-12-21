@@ -9,7 +9,7 @@ import {
 } from '../store/compose-store';
 import type { ComposerInstance, ComposeStore } from '../store/compose-store';
 import { handleAttachClick, abortUpload, deleteAttachment, uploadFiles, clipboardImages, imageTypes } from '../utils/attachment-utils';
-import { messageOperations, MessageTooLargeError, MissingUploadsError, SenderNotAllowedError } from '../services/message-operations';
+import { ComposeAccountChangedError, messageOperations, MessageTooLargeError, MissingUploadsError, SenderNotAllowedError } from '../services/message-operations';
 import { ownAddress, readUserSettings } from '../store/settings-store';
 import './alps-address-input.js';
 import type { AlpsAddressInput } from './alps-address-input.js';
@@ -232,9 +232,22 @@ export class AlpsFloatingComposer extends LitElement {
     }
   }
 
+  private accountChanged = false;
+
+  private _accountChanged() {
+    // A refused save leaves the draft dirty. Pause automatic retries until
+    // the user returns to the original account and reopens the draft.
+    this.accountChanged = true;
+    this._clearAutoSave();
+    this.composeStore.persistNow();
+    window.dispatchEvent(new CustomEvent('show-toast', {
+      detail: { i18nKey: 'composer.accountChanged', type: 'error', duration: 0 }
+    }));
+  }
+
   private _scheduleAutoSave() {
     this._clearAutoSave();
-    if (this.discarding) return;
+    if (this.discarding || this.accountChanged) return;
     this.autoSaveTimer = window.setTimeout(() => {
       this._saveDraft();
     }, 3000); // 3 seconds auto-save
@@ -279,6 +292,10 @@ export class AlpsFloatingComposer extends LitElement {
       try {
         return await this._doSaveDraft();
       } catch (error) {
+        if (error instanceof ComposeAccountChangedError) {
+          this._accountChanged();
+          return false;
+        }
         if (error instanceof MessageTooLargeError) {
           this.draftSizeRefused = true;
           this._toastMessageTooLarge();
@@ -380,7 +397,8 @@ export class AlpsFloatingComposer extends LitElement {
       // Not known again until this save is answered: one that fails or times
       // out may still have been stored by the server, under a new UID.
       this.storedDraft = null;
-      const result = await messageOperations.saveDraft(formData);
+      const result = await messageOperations.saveDraft(formData, this.composeStore.account);
+      if (result) this.accountChanged = false;
 
       // A save can finish after sign-out/account switching, or after its
       // window left. Its old mailbox/UID must not renumber another account's
@@ -479,7 +497,7 @@ export class AlpsFloatingComposer extends LitElement {
     // only theme and layout values, so `bccMyself`, `loginUsername` and
     // `replyTo` were all undefined here and both settings were inert.
     {
-      const parsed = readUserSettings();
+      const parsed = readUserSettings(this.composeStore.account);
       // The address, not the login: a bare login in Bcc stopped every send.
       const self = ownAddress(parsed);
       // Compared as addresses: a pill can hold `"Me" <me@…>` or another case, and
@@ -500,7 +518,7 @@ export class AlpsFloatingComposer extends LitElement {
     const text = currentInstance.text || '';
     const subject = (currentInstance.subject || '').trim();
 
-    appendSenderFields(formData, currentInstance, readUserSettings());
+    appendSenderFields(formData, currentInstance, readUserSettings(this.composeStore.account));
     formData.append('to', recipientField(to));
     formData.append('cc', recipientField(cc));
     formData.append('bcc', recipientField(bcc));
@@ -604,7 +622,7 @@ export class AlpsFloatingComposer extends LitElement {
     // Take the window back out of its closing state, or it stays on screen
     // with no way to complete the gesture.
     this.composeStore.updateComposer(this.instance.id, { closing: false } as any);
-    if (this.draftSizeRefused) return;
+    if (this.draftSizeRefused || this.accountChanged) return;
     window.dispatchEvent(new CustomEvent('show-toast', {
       detail: {
         message: this.i18nStore?.t('composer.draftSaveFailedKeepOpen')
@@ -682,7 +700,7 @@ export class AlpsFloatingComposer extends LitElement {
     if (current.dirty) {
       const saved = await this._saveDraft();
       if (!saved) {
-        if (this.draftSizeRefused) return;
+        if (this.draftSizeRefused || this.accountChanged) return;
         window.dispatchEvent(new CustomEvent('show-toast', {
           detail: {
             message: this.i18nStore?.t('composer.draftSaveFailedKeepOpen')
@@ -966,6 +984,8 @@ export class AlpsFloatingComposer extends LitElement {
   };
 
   private async _handleSend() {
+    if (this.composeStore.switchingAccount) return;
+    const account = this.composeStore.account;
     // Captured once: the window may be gone, and its property with it, by the
     // time the countdown ends.
     const id = this.instance.id;
@@ -1110,7 +1130,7 @@ export class AlpsFloatingComposer extends LitElement {
       // contact for a message that never went out) and closed the window. The
       // message itself is kept by compose-store on expiry; this must not act as
       // though it was sent.
-      const sent = await messageOperations.sendDraft(finalFormData);
+      const sent = await messageOperations.sendDraft(finalFormData, account);
       if (!sent) {
         this.composeStore.updateComposer(id, { isSending: false });
         return;
@@ -1146,10 +1166,14 @@ export class AlpsFloatingComposer extends LitElement {
         this._markUploadsGone(id, err.uuids);
         return;
       }
-      Logger.error('Failed to send message:', err);
       // Bring back the composer window if it was minimized or hidden
       this.composeStore.updateComposer(id, { isSending: false, minimized: false, expanded: false });
       this._bringToFront();
+      if (err instanceof ComposeAccountChangedError) {
+        this._accountChanged();
+        return;
+      }
+      Logger.error('Failed to send message:', err);
       if (err instanceof MessageTooLargeError) {
         this._toastMessageTooLarge();
         return;
@@ -1171,7 +1195,9 @@ export class AlpsFloatingComposer extends LitElement {
   }
 
   private _senderSettings() {
-    return this.settingsStore?.getState?.() ?? readUserSettings();
+    const settings = this.settingsStore?.getState?.();
+    const account = this.composeStore?.account;
+    return settings && (!account || settings.loginUsername === account) ? settings : readUserSettings(account);
   }
 
   private previousSender?: Pick<ComposerInstance, 'from' | 'customFrom'>;

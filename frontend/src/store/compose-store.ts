@@ -357,6 +357,13 @@ export class ComposeStore extends EventTarget {
    * somewhere shared. */
   private username: string | null = null;
 
+  /** This tab's drafts belong to this login even if another tab changes storage. */
+  get account(): string | null {
+    return this.username;
+  }
+
+  switchingAccount = false;
+
   /**
    * Set when a sign-out goes ahead past a failed flush (see
    * {@link DraftFlushError.keepRecoveryCopy}), and consumed by the very next
@@ -415,10 +422,12 @@ export class ComposeStore extends EventTarget {
    * must not inherit the first's windows, which is the whole point of the
    * scoping.
    */
-  private adoptSession = () => {
-    const username = activeUsername();
+  private adoptSession = (event?: Event) => {
+    const username = (event as CustomEvent | undefined)?.detail?.username ?? activeUsername();
     if (username === this.username) return;
 
+    // Settle any pending write under its original key before adopting a new login.
+    if (this.username) this.flushOnPageHide();
     const carried = this.username === null ? this.state.activeComposers : [];
     this.username = username;
     const restored = username ? this.loadDrafts(username) : [];
@@ -612,7 +621,7 @@ export class ComposeStore extends EventTarget {
     // could never find these: that key holds only the seven theme/layout values
     // the settings store calls `globalSettings`, so `composeFormat` and
     // `signature` were both always undefined and both settings were inert.
-    const userSettings = readUserSettings();
+    const userSettings = readUserSettings(this.username);
     if (userSettings.composeFormat === 'text') {
       defaultFormat = 'text';
     }
@@ -748,7 +757,7 @@ export class ComposeStore extends EventTarget {
   /**
    * Takes the composer windows off the screen, preserving their disk copy.
    *
-   * The only caller is `login-page`'s connectedCallback, which runs every time
+   * Called on account switch and by `login-page`'s connectedCallback every time
    * the login screen mounts — including on an ordinary boot redirect, when
    * `app-root` finds no auth cookie and sends the browser to `#/login`. That
    * redirect dispatches no `session-cleared`, so this store still knows whose
@@ -841,7 +850,7 @@ export class ComposeStore extends EventTarget {
         try {
           let saved: Awaited<ReturnType<typeof messageOperations.saveDraft>>;
           try {
-            saved = await messageOperations.saveDraft(this.draftForm(composer));
+            saved = await messageOperations.saveDraft(this.draftForm(composer), username);
           } catch (error) {
             if (!(error instanceof MissingUploadsError)) throw error;
             // Kept open, listing those files as ones to add again, so the
@@ -922,7 +931,7 @@ export class ComposeStore extends EventTarget {
     // `loginUsername` and `replyTo` all live in the per-user record, never
     // in `alps_settings`, so "BCC myself" and a custom Reply-To silently
     // did nothing on every message sent.
-    const sendSettings = readUserSettings();
+    const sendSettings = readUserSettings(this.username);
     // The address, not the login: see ownAddress.
     const self = ownAddress(sendSettings);
     if (sendSettings.bccMyself && self && !bcc.some(addr => bareAddress(addr) === bareAddress(self))) {
