@@ -171,9 +171,11 @@ export class MessageSyncService extends EventTarget {
    */
   private listings = new Map<string, MailboxData>();
   private latestMailboxes: any[] | null = null;
-  /** Orders folder lists across both the standalone refresh and message listings. */
+  /** Orders listings, folder refreshes and status checks by when they were sent. */
   private mailboxReadId = 0;
   private appliedMailboxReadId = 0;
+  /** Counts read more recently than the last folder list, by folder. */
+  private newerCounts = new Map<string, { readId: number; counts: Counts }>();
   /**
    * The version the server named `latestMailboxes` by, sent back with each
    * listing so that it leaves out a folder list that is still that one; null
@@ -226,8 +228,6 @@ export class MessageSyncService extends EventTarget {
       this.listed = false;
       this.newsPending = false;
       this.newsOf.clear();
-      this.unreadOf.clear();
-      this.unreadGeneration++;
       this.heard = null;
       this.forgetListings();
       this.latestMailboxes = null;
@@ -242,8 +242,6 @@ export class MessageSyncService extends EventTarget {
       this.listed = false;
       this.newsPending = false;
       this.newsOf.clear();
-      this.unreadOf.clear();
-      this.unreadGeneration++;
       this.heard = null;
       this.forgetListings();
       this.latestMailboxes = null;
@@ -384,6 +382,20 @@ export class MessageSyncService extends EventTarget {
       delete data.MailboxesUnlisted;
       return false;
     }
+    this.appliedMailboxReadId = readId;
+    for (const [name, status] of this.newerCounts) {
+      if (status.readId <= readId) this.newerCounts.delete(name);
+    }
+    // A write or push may have updated just one folder while this list
+    // was in flight. Keep that count and take the rest of the list.
+    if (data.Mailboxes && this.newerCounts.size) {
+      data.Mailboxes = data.Mailboxes.map((mb) => {
+        const status = this.newerCounts.get(countKey(String(mb?.Name ?? mb?.Mailbox)));
+        if (!status) return mb;
+        delete data.MailboxesVersion;
+        return { ...mb, Total: status.counts.total, Unseen: status.counts.unseen };
+      });
+    }
     if (data.Mailboxes) {
       this.latestMailboxes = data.Mailboxes;
       this.latestMailboxesVersion = data.MailboxesVersion ?? null;
@@ -392,9 +404,7 @@ export class MessageSyncService extends EventTarget {
         && data.MailboxesVersion === this.latestMailboxesVersion) {
       this.withHeldMailboxes(data);
     }
-    if (!data.Mailboxes) return false;
-    this.appliedMailboxReadId = readId;
-    return true;
+    return !!data.Mailboxes;
   }
 
   /** Drops the kept listings, or those of the mailboxes `which` names. */
@@ -621,6 +631,10 @@ export class MessageSyncService extends EventTarget {
   }
 
   private resetPollSession() {
+    // Retire every outstanding sidebar read from the previous session.
+    this.appliedMailboxReadId = ++this.mailboxReadId;
+    this.newerCounts.clear();
+    this.unreadOf.clear();
     const minutes = this.pollMinutes;
     this.stop();
     this.sessionEpoch = newPollToken();
@@ -796,7 +810,6 @@ export class MessageSyncService extends EventTarget {
   /** The folders whose unread count a write changed, not yet asked about. */
   private unreadOf = new Set<string>();
   private unreadCheck: Promise<void> | null = null;
-  private unreadGeneration = 0;
 
   /**
    * A write changed which of a folder's messages are unread: one opened, or
@@ -817,7 +830,7 @@ export class MessageSyncService extends EventTarget {
    * about together when it is done.
    */
   unreadChanged(mailbox: string) {
-    this.unreadOf.add(mailbox.toUpperCase() === FOLDER_INBOX ? FOLDER_INBOX : mailbox);
+    this.unreadOf.add(countKey(mailbox));
     if (this.writing === 0) this.takeUnread();
   }
 
@@ -825,12 +838,10 @@ export class MessageSyncService extends EventTarget {
     if (this.writing > 0 || this.unreadCheck || this.unreadOf.size === 0) return;
     const folders = [...this.unreadOf];
     this.unreadOf.clear();
-    const generation = this.unreadGeneration;
-    const heard = this.heard;
+    const readId = ++this.mailboxReadId;
     this.unreadCheck = (async () => {
       const counts = await this.askStatuses(folders, { priority: 'low', background: true });
-      if (generation !== this.unreadGeneration) return;
-      for (const mailbox of folders) this.applyCounts(mailbox, counts.get(mailbox) ?? null, heard);
+      for (const mailbox of folders) this.applyCounts(mailbox, counts.get(mailbox) ?? null, readId);
     })().catch((err) => {
       Logger.error('Failed to read the counts after a write', err);
     }).finally(() => {
@@ -1011,23 +1022,22 @@ export class MessageSyncService extends EventTarget {
    * Asks for a folder's counts alone, for the sidebar, on news of a folder
    * that is not on screen, and tells the page of those that moved.
    *
-   * No ticket: the view's own reads are not taken over. A listing that lands
-   * meanwhile carries counts read after these, and the session may have
-   * changed hands: the answer is let go of then.
+   * Shares the sidebar's request order with writes and folder lists.
    */
   private async checkCounts(mailbox: string): Promise<void> {
-    const heard = this.heard;
+    const readId = ++this.mailboxReadId;
     const counts = await this.askCounts(mailbox).catch(() => null);
-    this.applyCounts(mailbox, counts, heard);
+    this.applyCounts(mailbox, counts, readId);
   }
 
-  private applyCounts(mailbox: string, counts: Counts | null, heard: typeof this.heard): void {
+  private applyCounts(mailbox: string, counts: Counts | null, readId: number): void {
+    if (!counts || readId < this.appliedMailboxReadId || readId < (this.newerCounts.get(mailbox)?.readId ?? 0)) return;
+    // Even an unchanged answer supersedes older requests for this folder.
+    // Other folders in an older batch can still have fresh counts.
+    this.newerCounts.set(mailbox, { readId, counts });
     const inbox = mailbox === FOLDER_INBOX;
-    if (!counts || this.heard !== heard) return;
-    const named = (mb: any) => {
-      const name = String(mb?.Name ?? mb?.Mailbox);
-      return inbox ? name.toUpperCase() === FOLDER_INBOX : name === mailbox;
-    };
+    const heard = this.heard;
+    const named = (mb: any) => countKey(String(mb?.Name ?? mb?.Mailbox)) === mailbox;
     if (inbox) {
       if (heard && sameCounts(counts, heard.inbox)) return;
       if (heard) heard.inbox = counts;
@@ -1196,7 +1206,7 @@ export class MessageSyncService extends EventTarget {
     }
     this.heard = {
       view: this.viewKey(mailbox, page, query),
-      inbox: countsOf(data.Inbox),
+      inbox: this.newerCounts.get(FOLDER_INBOX)?.counts ?? countsOf(data.Inbox),
       mailbox: countsOf(data.Mailbox),
       read: now,
       at: now,
@@ -1436,6 +1446,10 @@ export class MessageSyncService extends EventTarget {
 /** Also available on an HTTP deployment where randomUUID is not exposed. */
 function newPollToken(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}-${Math.random()}`;
+}
+
+function countKey(mailbox: string): string {
+  return mailbox.toUpperCase() === FOLDER_INBOX ? FOLDER_INBOX : mailbox;
 }
 
 function countsOf(status: MailboxData['Mailbox']): Counts | null {
