@@ -1010,3 +1010,34 @@ func TestRateLimiter_CloseIsIdempotent(t *testing.T) {
 	}()
 	rl.Close()
 }
+
+// Each code has one global and IP charge on every node. Its result also
+// updates both account counters, even when the event is delivered twice.
+func TestRateLimiter_OneClusterAttemptPerCode(t *testing.T) {
+	bus := &mockBroadcaster{}
+	source := NewRateLimiter(DefaultRateLimitConfig(), &mockLogger{}, bus)
+	defer source.Close()
+	peer := NewRateLimiter(DefaultRateLimitConfig(), &mockLogger{}, nil)
+	defer peer.Close()
+	req := httptest.NewRequest("POST", "/", nil)
+	const username = "ada@example.com"
+	for i, success := range []bool{false, true} {
+		source.RecordSecondFactorAttempt(req, username, success)
+		for _, msg := range bus.messages {
+			peer.HandleClusterMessage(msg)
+			peer.HandleClusterMessage(msg)
+		}
+		bus.messages = nil
+		for name, rl := range map[string]*RateLimiter{"source": source, "peer": peer} {
+			rl.mu.RLock()
+			global := len(rl.globalTS)
+			ip := len(rl.ipMap[getClientIP(req, nil)].timestamps)
+			user := len(rl.userMap[username].timestamps)
+			codes := len(rl.userMap[secondFactorUser(username)].timestamps)
+			rl.mu.RUnlock()
+			if global != i+1 || ip != i+1 || user != 1-i || codes != 1-i {
+				t.Errorf("%s after %d attempts: global=%d IP=%d account failures=%d code failures=%d", name, i+1, global, ip, user, codes)
+			}
+		}
+	}
+}

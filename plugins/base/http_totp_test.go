@@ -16,6 +16,7 @@ import (
 
 	"github.com/migadu/alps"
 	"github.com/migadu/alps/provider"
+	"github.com/migadu/alps/provider/multi"
 )
 
 // These tests are about the authenticator app: a second factor beside the
@@ -1043,4 +1044,60 @@ func TestHTTP_AddingAFactorVouchesForNoOtherAccountsLoginToken(t *testing.T) {
 			s.expect(s.do("GET", "/mailboxes/INBOX", nil), http.StatusUnauthorized)
 		})
 	}
+}
+
+// All logins for the same mailbox share one allowance for authenticator
+// and recovery codes. The maildir uses %u and accepts each name below.
+func TestHTTP_CodeLimitsFollowTheMailbox(t *testing.T) {
+	for _, login := range []string{"ada@EXAMPLE.COM", "ada"} {
+		t.Run(login, func(t *testing.T) {
+			clock := withTOTPClock(t)
+			s, _ := newLimitedServer(t, func(o *alps.Options) {
+				o.Provider = &multi.Options{DefaultDomain: "example.com", Default: o.Provider}
+				o.RateLimitConfig.UsernameFailsPerQuarter = 2
+			})
+			passwd := filepath.Join(filepath.Dir(s.dir), "passwd")
+			if err := os.WriteFile(passwd, []byte(testUser+":{PLAIN}"+testPassword+"\n"+login+":{PLAIN}"+testPassword+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			s.withWebAuthn()
+			s.login()
+			secret, codes := s.enrolTOTP(clock)
+
+			b := s.anotherBrowser()
+			b.expect(b.do("POST", "/session", map[string]string{"username": login, "password": testPassword}), http.StatusOK)
+			expectError(t, b.giveTOTP("invalid"), http.StatusBadRequest, "wrong_code")
+			c := s.atTheKey()
+			expectError(t, c.giveRecoveryCode("invalid"), http.StatusBadRequest, "wrong_code")
+
+			expectError(t, c.giveTOTP(clock.appCode(t, secret, 0)), http.StatusTooManyRequests, "rate_limited")
+			expectError(t, b.giveRecoveryCode(codes[0]), http.StatusTooManyRequests, "rate_limited")
+		})
+	}
+}
+
+// Removing login_key leaves the existing app enrolled. A recovery code
+// still signs in, and the settings explain why the app needs replacing.
+func TestHTTP_AnEnrolledAppIsUnreadableWithoutTheLoginKey(t *testing.T) {
+	clock := withTOTPClock(t)
+	s := newTestServer(t)
+	s.withWebAuthn()
+	s.login()
+	secret, codes := s.enrolTOTP(clock)
+	changed := newTestServerWithOptions(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) {
+		o.Provider = s.server.Options.Provider
+		o.LoginKey = nil
+	})
+	changed.withWebAuthn()
+	b := changed.atTheKey()
+	r := b.giveTOTP(clock.appCode(t, secret, 0))
+	b.expect(b.do("GET", "/mailboxes/INBOX", nil), http.StatusUnauthorized)
+	b.expect(b.giveRecoveryCode(codes[0]), http.StatusOK)
+	if page := b.webAuthnSettings(); !page.TOTPEnabled || page.TOTPAvailable || !page.TOTPUnreadable {
+		t.Errorf("settings = %+v, want an enrolled, unreadable app and enrollment unavailable", page)
+	}
+	expectError(t, r, http.StatusConflict, "totp_unreadable")
+	b.expect(b.removeTOTP(testPassword), http.StatusOK)
+	r, _ = b.beginTOTP()
+	expectError(t, r, http.StatusServiceUnavailable, "totp_unavailable")
 }
