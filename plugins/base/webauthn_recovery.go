@@ -201,7 +201,8 @@ type recoveryCodeRequest struct {
 //
 // Unlike a key's signature, a code can be guessed, so each try counts against
 // the login limits for the account and the address it comes from, as a
-// password does. The code is spent before the session is let in: a record
+// password does, and among the account's refused codes, which the password
+// does not end (see RateLimiter.CheckSecondFactorAllowed). The code is spent before the session is let in: a record
 // that cannot be saved refuses the sign-in, rather than leave the code usable
 // again.
 //
@@ -232,7 +233,7 @@ func handleVerifyRecovery(ctx *alps.Context) error {
 
 	return session.WithWebAuthnRecord(func(record *alps.WebAuthnRecord) error {
 		username := session.Username()
-		if allowed, _, retryAfter := ctx.Server.RateLimiter.CheckLoginAllowed(ctx.Request, username); !allowed {
+		if allowed, _, retryAfter := ctx.Server.RateLimiter.CheckSecondFactorAllowed(ctx.Request, username); !allowed {
 			ctx.Server.Logger().Printf("WebAuthn: recovery code rate limited for %s", username)
 			seconds := ctx.RetryAfter(retryAfter)
 			return ctx.JSON(http.StatusTooManyRequests, map[string]interface{}{
@@ -251,7 +252,7 @@ func handleVerifyRecovery(ctx *alps.Context) error {
 		}
 
 		taken := creds.takeRecoveryCode(req.Code)
-		ctx.Server.RateLimiter.RecordLoginAttempt(ctx.Request, username, taken)
+		ctx.Server.RateLimiter.RecordSecondFactorAttempt(ctx.Request, username, taken)
 		if !taken {
 			ctx.Server.Logger().Slog().Warn("sign-in failed",
 				"user", username,

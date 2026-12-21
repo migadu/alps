@@ -288,36 +288,105 @@ func (rl *RateLimiter) CheckLoginAllowed(r *http.Request, username string) (bool
 
 	// Check 3: Username-based rate limiting (if username provided)
 	if username != "" {
-		userEntry := rl.getOrCreateEntry(rl.userMap, username)
+		return rl.checkUserAllowed(username, username, now)
+	}
 
-		// Check if username is locked out
-		if now.Before(userEntry.lockedUntil) {
-			retryAfter := userEntry.lockedUntil.Sub(now)
-			return false, "Account temporarily locked due to too many failed login attempts", retryAfter
+	return true, "", 0
+}
+
+// checkUserAllowed is the account's part of the check: the failures counted
+// under key, for the account named name in the log. The caller holds the lock.
+func (rl *RateLimiter) checkUserAllowed(key, name string, now time.Time) (bool, string, time.Duration) {
+	userEntry := rl.getOrCreateEntry(rl.userMap, key)
+
+	// Check if username is locked out
+	if now.Before(userEntry.lockedUntil) {
+		retryAfter := userEntry.lockedUntil.Sub(now)
+		return false, "Account temporarily locked due to too many failed login attempts", retryAfter
+	}
+
+	// Check per-15-minute limit
+	if rl.config.UsernameFailsPerQuarter > 0 {
+		recentQuarter := filterTimestamps(userEntry.timestamps, now.Add(-15*time.Minute))
+		if len(recentQuarter) >= rl.config.UsernameFailsPerQuarter {
+			return false, "Too many failed login attempts for this account", 15 * time.Minute
 		}
+	}
 
-		// Check per-15-minute limit
-		if rl.config.UsernameFailsPerQuarter > 0 {
-			recentQuarter := filterTimestamps(userEntry.timestamps, now.Add(-15*time.Minute))
-			if len(recentQuarter) >= rl.config.UsernameFailsPerQuarter {
-				return false, "Too many failed login attempts for this account", 15 * time.Minute
-			}
-		}
-
-		// Check per-hour limit
-		if rl.config.UsernameFailsPerHour > 0 {
-			recentHour := filterTimestamps(userEntry.timestamps, now.Add(-1*time.Hour))
-			if len(recentHour) >= rl.config.UsernameFailsPerHour {
-				// Lock out account for configured duration
-				userEntry.lockedUntil = now.Add(rl.config.LockoutDuration)
-				userEntry.timestamps = nil
-				rl.logger.Printf("Username %s locked out for %v after %d failed attempts in 1 hour", username, rl.config.LockoutDuration, len(recentHour))
-				return false, "Account temporarily locked due to too many failed login attempts", rl.config.LockoutDuration
-			}
+	// Check per-hour limit
+	if rl.config.UsernameFailsPerHour > 0 {
+		recentHour := filterTimestamps(userEntry.timestamps, now.Add(-1*time.Hour))
+		if len(recentHour) >= rl.config.UsernameFailsPerHour {
+			// Lock out account for configured duration
+			userEntry.lockedUntil = now.Add(rl.config.LockoutDuration)
+			userEntry.timestamps = nil
+			rl.logger.Printf("Username %s locked out for %v after %d failed attempts in 1 hour", name, rl.config.LockoutDuration, len(recentHour))
+			return false, "Account temporarily locked due to too many failed login attempts", rl.config.LockoutDuration
 		}
 	}
 
 	return true, "", 0
+}
+
+// secondFactorUser is the name an account's refused second-factor codes are
+// counted under, beside the account's own. No sign-in form sends it as a
+// name that a mail server would let in.
+//
+// The codes of a second factor, an authenticator app's and the recovery
+// codes, are tried by someone who has already given the account's password.
+// Counted under the account's name alone, their failures would end with the
+// next correct password, which that someone can give as often as they like.
+// So they are counted here as well, where only a second factor that was
+// given ends them.
+func secondFactorUser(username string) string {
+	return "\x00second factor\x00" + username
+}
+
+// CheckSecondFactorAllowed checks whether a code may be tried as the second
+// factor of username's sign-in: whatever stops a sign-in stops it, and so do
+// the account's refused codes (see secondFactorUser).
+func (rl *RateLimiter) CheckSecondFactorAllowed(r *http.Request, username string) (bool, string, time.Duration) {
+	if rl == nil {
+		return true, "", 0
+	}
+	if allowed, reason, retryAfter := rl.CheckLoginAllowed(r, username); !allowed {
+		return allowed, reason, retryAfter
+	}
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	return rl.checkUserAllowed(secondFactorUser(username), username, time.Now())
+}
+
+// RecordSecondFactorAttempt records a code tried as the second factor of
+// username's sign-in. It counts as a sign-in attempt does, a refused code
+// against the login limits as a wrong password. A refused code is counted
+// among the account's refused codes too, and an accepted one ends them.
+func (rl *RateLimiter) RecordSecondFactorAttempt(r *http.Request, username string, success bool) {
+	if rl == nil {
+		return
+	}
+	rl.RecordLoginAttempt(r, username, success)
+
+	key := secondFactorUser(username)
+	now := time.Now()
+	rl.mu.Lock()
+	if success {
+		if userEntry, exists := rl.userMap[key]; exists {
+			userEntry.timestamps = nil
+			userEntry.lockedUntil = time.Time{}
+		}
+	} else {
+		userEntry := rl.getOrCreateEntry(rl.userMap, key)
+		userEntry.timestamps = append(userEntry.timestamps, now)
+	}
+	rl.mu.Unlock()
+
+	// Without an address: the attempt above has told the other nodes of it.
+	rl.broadcast(RateLimitEvent{
+		Username:  key,
+		Success:   success,
+		Timestamp: now,
+	})
 }
 
 // RecordLoginAttempt records a login attempt (successful or failed)

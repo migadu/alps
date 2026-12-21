@@ -14,6 +14,14 @@ type SharedStore interface {
 	List(prefix string) (map[string]json.RawMessage, error)
 }
 
+// EphemeralStore marks a store that forgets what it holds when its connection
+// closes, such as the one that stands in for IMAP METADATA on a server
+// without it. What must outlast the session is not entrusted to one.
+type EphemeralStore interface {
+	Store
+	Ephemeral()
+}
+
 // UncachedStore avoids retaining one cache entry for every short-lived version
 // name. Versioned records are read through List, never through this cache.
 type UncachedStore interface {

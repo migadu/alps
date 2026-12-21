@@ -1260,6 +1260,22 @@ func (ss *sessionStore) put(key string, v interface{}, run func(context.Context,
 	})
 }
 
+// StoreKeepsRecords reports whether what is saved in the account's store is
+// still there for the account's next session. It is not on an IMAP server
+// without METADATA (see provider.EphemeralStore).
+func (s *Session) StoreKeepsRecords() (bool, error) {
+	keeps := false
+	err := s.DoMailWithContext(context.Background(), func(p provider.MailProvider) error {
+		store, err := p.GetStore()
+		if err == nil {
+			_, ephemeral := store.(provider.EphemeralStore)
+			keeps = !ephemeral
+		}
+		return err
+	})
+	return keeps, err
+}
+
 func (s *Session) SharedWebAuthnAvailable() (bool, error) {
 	available := false
 	err := s.DoMailWithContext(context.Background(), func(p provider.MailProvider) error {

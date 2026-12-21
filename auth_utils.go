@@ -49,7 +49,7 @@ func (s *Session) webAuthnEnabled() (bool, error) {
 	enabled, _ := data["enabled"].(bool)
 	credentials, _ := data["credentials"].([]interface{})
 	totp, _ := data["totp"].(map[string]interface{})
-	secret, _ := totp["secret"].(string)
+	secret, _ := totp["secret_enc"].(string)
 	return enabled && (len(credentials) > 0 || secret != ""), nil
 }
 
@@ -84,7 +84,7 @@ func (s *Session) TrustsLinkedAccounts() (bool, error) {
 		Trust       bool              `json:"trust_linked_accounts"`
 		Version     int               `json:"trust_linked_accounts_version"`
 		TOTP        struct {
-			Secret string `json:"secret"`
+			Secret string `json:"secret_enc"`
 		} `json:"totp"`
 	}
 	if err := s.ReadWebAuthn(&data); errors.Is(err, provider.ErrNoStoreEntry) {

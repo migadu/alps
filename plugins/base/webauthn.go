@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -36,9 +37,12 @@ type WebAuthnSettingsData struct {
 	RecoveryCodesAvailable bool `json:"recoveryCodesAvailable"`
 	// The account's authenticator app: whether it has one, since when, and
 	// whether this installation takes one at all (see totpAvailable).
-	TOTPEnabled   bool   `json:"totpEnabled"`
-	TOTPAddedAt   string `json:"totpAddedAt,omitempty"`
-	TOTPAvailable bool   `json:"totpAvailable"`
+	// An app whose secret this server cannot read, after a change of
+	// login_key, is unreadable: it takes no code until it is added again.
+	TOTPEnabled    bool   `json:"totpEnabled"`
+	TOTPAddedAt    string `json:"totpAddedAt,omitempty"`
+	TOTPAvailable  bool   `json:"totpAvailable"`
+	TOTPUnreadable bool   `json:"totpUnreadable"`
 }
 
 // handleSetupPage shows the WebAuthn enrollment page
@@ -74,6 +78,10 @@ func handleSetupPage(ctx *alps.Context) error {
 	}
 	if creds.hasTOTP() {
 		data.TOTPAddedAt = creds.TOTP.AddedAt
+		if data.TOTPAvailable {
+			_, err := openTOTPSecret(ctx.Session, creds.TOTP.SecretEnc)
+			data.TOTPUnreadable = err != nil
+		}
 	}
 
 	return ctx.JSON(http.StatusOK, data)
@@ -294,11 +302,7 @@ func handleSetupFinish(ctx *alps.Context) error {
 		// before the account had one, and is asked for it before it goes on.
 		ctx.Server.Sessions.RequireSecondFactor(ctx.Session.Username())
 
-		// Update the login token so the session restoration knows 2FA is verified
-		tokenUser, tokenPass, _, isPersistent := ctx.GetLoginToken()
-		if tokenUser != "" && tokenPass != "" {
-			ctx.SetLoginToken(tokenUser, tokenPass, true, isPersistent)
-		}
+		vouchInLoginToken(ctx)
 
 		answer := map[string]interface{}{"success": true}
 		if codes != nil {
@@ -307,6 +311,25 @@ func handleSetupFinish(ctx *alps.Context) error {
 		ctx.Response.Header().Set("Content-Type", "application/json")
 		return json.NewEncoder(ctx.Response).Encode(answer)
 	})
+}
+
+// vouchInLoginToken has the browser's login token say that the second factor
+// was given, after this session enrolled one, so that a session restored from
+// the token is not asked for it again.
+//
+// Only a token that is this session's own is marked: for its account, and
+// with its password. The token is a cookie of its own beside the session's,
+// and a token for another account says nothing about that account's second
+// factor, whatever this session has just shown about its own.
+func vouchInLoginToken(ctx *alps.Context) {
+	tokenUser, tokenPass, _, persistent := ctx.GetLoginToken()
+	if tokenUser == "" || tokenPass == "" {
+		return
+	}
+	if !strings.EqualFold(tokenUser, ctx.Session.Username()) || !ctx.Session.CheckPassword(tokenPass) {
+		return
+	}
+	ctx.SetLoginToken(tokenUser, tokenPass, true, persistent)
 }
 
 // deleteCredentialRequest is the body of a security key removal.
@@ -483,6 +506,10 @@ func handleVerifyBegin(ctx *alps.Context) error {
 	others := verifyOptions{
 		RecoveryCodesAvailable: recoveryCodesAvailable(ctx, session),
 		TOTPAvailable:          creds.hasTOTP() && totpAvailable(ctx, session),
+	}
+	if others.TOTPAvailable {
+		_, err := openTOTPSecret(session, creds.TOTP.SecretEnc)
+		others.TOTPAvailable = err == nil
 	}
 	if len(creds.Credentials) == 0 {
 		return ctx.JSON(http.StatusOK, others)

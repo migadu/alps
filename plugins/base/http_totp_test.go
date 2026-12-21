@@ -11,9 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fernet/fernet-go"
 	"github.com/go-webauthn/webauthn/webauthn"
 
 	"github.com/migadu/alps"
+	"github.com/migadu/alps/provider"
 )
 
 // These tests are about the authenticator app: a second factor beside the
@@ -552,7 +554,11 @@ func TestHTTP_RemovingTheAppTakesTheSecondFactor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.putWebAuthn(map[string]any{"enabled": true, "credentials": []any{}, "totp": map[string]any{"secret": secret, "added_at": "2026-01-02T03:04:05Z"}})
+	sealed, err := sealTOTPSecret(s.signedInSession(), secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.putWebAuthn(map[string]any{"enabled": true, "credentials": []any{}, "totp": map[string]any{"secret_enc": sealed, "added_at": "2026-01-02T03:04:05Z"}})
 
 	expectError(t, s.removeTOTP("wrong"), http.StatusForbidden, "two_factor_required")
 	expectError(t, s.removeTOTP(testPassword), http.StatusForbidden, "two_factor_required")
@@ -627,9 +633,9 @@ func TestHTTP_AnAppAloneIsASecondFactor(t *testing.T) {
 	}
 }
 
-// The record keeps the secret and the step of the last code taken, and no
-// code.
-func TestHTTP_TheRecordKeepsTheAppsSecretAndLastStep(t *testing.T) {
+// The record keeps the secret encrypted, and the step of the last code taken.
+// Neither the secret nor a code can be read from it.
+func TestHTTP_TheRecordKeepsTheAppsSecretEncrypted(t *testing.T) {
 	clock := withTOTPClock(t)
 	s := newTestServer(t)
 	s.withWebAuthn()
@@ -639,8 +645,16 @@ func TestHTTP_TheRecordKeepsTheAppsSecretAndLastStep(t *testing.T) {
 
 	record, _ := s.storedWebAuthn()
 	app, _ := record["totp"].(map[string]any)
-	if app["secret"] != secret || app["last_step"] != float64(added) || app["added_at"] == "" {
-		t.Fatalf("the app is stored as %v, want the secret and step %d", app, added)
+	sealed, _ := app["secret_enc"].(string)
+	if sealed == "" || app["last_step"] != float64(added) || app["added_at"] == "" {
+		t.Fatalf("the app is stored as %v, want the encrypted secret and step %d", app, added)
+	}
+	stored, _ := json.Marshal(record)
+	if strings.Contains(string(stored), secret) {
+		t.Fatalf("the record keeps the secret as it is: %s", stored)
+	}
+	if opened, err := openTOTPSecret(s.signedInSession(), sealed); err != nil || opened != secret {
+		t.Errorf("the stored secret opens as %q (%v), want the app's", opened, err)
 	}
 	if record["enabled"] != true {
 		t.Errorf("the second factor is not on: %v", record)
@@ -771,5 +785,262 @@ func TestHTTP_TheAuthenticatorAppIsLogged(t *testing.T) {
 		if strings.Contains(string(log), strings.Trim(string(raw), `"`)) {
 			t.Errorf("%q reached the log", kept)
 		}
+	}
+}
+
+// The secret is encrypted with the server's login_key, so without one there
+// is no authenticator app: none is added, and the settings say so. Keys are
+// as they were.
+func TestHTTP_AnAuthenticatorAppTakesALoginKey(t *testing.T) {
+	s := newTestServerWithOptions(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) { o.LoginKey = nil })
+	s.withWebAuthn()
+	s.login()
+	if s.webAuthnSettings().TOTPAvailable {
+		t.Error("the settings offer an app")
+	}
+	r, _ := s.beginTOTP()
+	expectError(t, r, http.StatusServiceUnavailable, "totp_unavailable")
+	expectError(t, s.finishTOTP("123456"), http.StatusServiceUnavailable, "totp_unavailable")
+	s.firstKeyCodes(newSoftKey(t), "laptop")
+}
+
+// withAnotherLoginKey is a server for the same accounts whose login_key is
+// not the one s has, as after the key was changed.
+func (s *testServer) withAnotherLoginKey() *testServer {
+	s.t.Helper()
+	var key fernet.Key
+	if err := key.Generate(); err != nil {
+		s.t.Fatal(err)
+	}
+	other := newTestServerWithOptions(s.t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) {
+		o.Provider = s.server.Options.Provider
+		o.LoginKey = &key
+	})
+	other.withWebAuthn()
+	return other
+}
+
+// After the login_key changes, the app's secret cannot be read. The account
+// still asks for its second factor, and is not let in on the password alone:
+// no code is taken, and none counts as a wrong one. A recovery code signs in,
+// and the app is removed and added again.
+func TestHTTP_AnAppFromBeforeTheLoginKeyChangedTakesNoCode(t *testing.T) {
+	clock := withTOTPClock(t)
+	s := newTestServer(t)
+	s.withWebAuthn()
+	s.login()
+	secret, codes := s.enrolTOTP(clock)
+
+	changed := s.withAnotherLoginKey()
+	b := changed.atTheKey()
+	begin := b.do("POST", "/webauthn/verify/begin", nil)
+	b.expect(begin, http.StatusOK)
+	var options map[string]any
+	begin.json(t, &options)
+	if options["totpAvailable"] != false || options["recoveryCodesAvailable"] != true {
+		t.Errorf("the second factor begins with %s, want a recovery code alone", begin.body)
+	}
+	for range 3 {
+		expectError(t, b.giveTOTP(clock.appCode(t, secret, 0)), http.StatusConflict, "totp_unreadable")
+	}
+	b.expect(b.do("GET", "/mailboxes/INBOX", nil), http.StatusUnauthorized)
+
+	b.expect(b.giveRecoveryCode(codes[0]), http.StatusOK)
+	b.mailbox("INBOX")
+	if page := b.webAuthnSettings(); !page.Enabled || !page.TOTPEnabled || !page.TOTPUnreadable {
+		t.Errorf("the settings say %+v, want an app that cannot be read", page)
+	}
+	r, _ := b.beginTOTP()
+	expectError(t, r, http.StatusConflict, "totp_exists")
+	b.expect(b.removeTOTP(testPassword), http.StatusOK)
+	again, _ := b.enrolTOTP(clock)
+	if page := b.webAuthnSettings(); !page.TOTPEnabled || page.TOTPUnreadable {
+		t.Errorf("after the app is added again the settings say %+v", page)
+	}
+	c := changed.atTheKey()
+	c.expect(c.giveTOTP(clock.appCode(t, again, 0)), http.StatusOK)
+}
+
+// A secret says whose it is. One copied into another account's record, where
+// that account's password is enough to write it, is not taken there.
+func TestHTTP_AnAppsSecretIsNotTakenFromAnotherAccountsRecord(t *testing.T) {
+	clock := withTOTPClock(t)
+	s := newTestServer(t)
+	s.withWebAuthn()
+	bob := s.addBob()
+	s.login()
+	secret, _ := s.enrolTOTP(clock)
+	record, _ := s.storedWebAuthn()
+	if err := bob.Put("webauthn", map[string]any{"enabled": true, "credentials": []any{}, "totp": record["totp"]}); err != nil {
+		t.Fatal(err)
+	}
+
+	b := s.anotherBrowser()
+	r := b.do("POST", "/session", map[string]string{"username": bobUser, "password": bobPassword})
+	b.expect(r, http.StatusOK)
+	var got map[string]any
+	r.json(t, &got)
+	if got["requires_2fa"] != true {
+		t.Fatalf("signing in answered %v, want requires_2fa", got)
+	}
+	expectError(t, b.giveTOTP(clock.appCode(t, secret, 0)), http.StatusConflict, "totp_unreadable")
+	b.expect(b.do("GET", "/mailboxes/INBOX", nil), http.StatusUnauthorized)
+}
+
+// forgetfulProvider is a mail server without METADATA: what is saved in its
+// store is gone with the connection.
+type forgetfulProvider struct {
+	provider.MailProvider
+}
+
+type forgetfulStore struct{ provider.Store }
+
+func (forgetfulStore) Ephemeral() {}
+
+func (p forgetfulProvider) GetStore() (provider.Store, error) {
+	store, err := p.MailProvider.GetStore()
+	return forgetfulStore{store}, err
+}
+
+// Where the account's store keeps nothing past the session, no app is added:
+// it would be gone at the next sign-in, with its owner none the wiser.
+func TestHTTP_NoAppIsAddedWhereItWouldNotBeKept(t *testing.T) {
+	s := newTestServerWrapping(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(p provider.MailProvider) provider.MailProvider { return forgetfulProvider{p} })
+	s.withWebAuthn()
+	s.login()
+	if s.webAuthnSettings().TOTPAvailable {
+		t.Error("the settings offer an app")
+	}
+	r, _ := s.beginTOTP()
+	expectError(t, r, http.StatusServiceUnavailable, "totp_unavailable")
+	expectError(t, s.finishTOTP("123456"), http.StatusServiceUnavailable, "totp_unavailable")
+	if _, kept := s.storedWebAuthn(); kept {
+		t.Fatal("a record was written")
+	}
+}
+
+// The password does not buy more tries at the second factor. Refused codes
+// are counted for the account until a second factor is given: signing in
+// again with the password, as whoever is guessing can, does not end them.
+func TestHTTP_ThePasswordDoesNotEndTheRefusedCodes(t *testing.T) {
+	for name, wrong := range map[string]func(b *testServer) response{
+		"authenticator code": func(b *testServer) response { return b.giveTOTP("000000") },
+		"recovery code":      func(b *testServer) response { return b.giveRecoveryCode("zzzzz-zzzzz") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			clock := withTOTPClock(t)
+			s, config := newLimitedServer(t, nil)
+			s.t = t
+			s.withWebAuthn()
+			s.login()
+			secret, codes := s.enrolTOTP(clock)
+			if clock.appCode(t, secret, 0) == "000000" {
+				clock.nextCode()
+			}
+
+			for i := 0; i < config.UsernameFailsPerQuarter; i++ {
+				// A correct password each time, which ends the account's run of
+				// wrong passwords, and used to end its run of refused codes.
+				b := s.atTheKey()
+				expectError(t, wrong(b), http.StatusBadRequest, "wrong_code")
+			}
+			b := s.atTheKey()
+			expectError(t, b.giveTOTP(clock.appCode(t, secret, 0)), http.StatusTooManyRequests, "rate_limited")
+			expectError(t, b.giveRecoveryCode(codes[0]), http.StatusTooManyRequests, "rate_limited")
+			b.expect(b.do("GET", "/mailboxes/INBOX", nil), http.StatusUnauthorized)
+		})
+	}
+}
+
+// A second factor that is given ends the account's refused codes, as a
+// correct password ends its wrong ones: the owner who mistyped is not held
+// to them afterwards.
+func TestHTTP_ASecondFactorGivenEndsTheRefusedCodes(t *testing.T) {
+	clock := withTOTPClock(t)
+	s, config := newLimitedServer(t, nil)
+	s.withWebAuthn()
+	s.login()
+	secret, _ := s.enrolTOTP(clock)
+	if clock.appCode(t, secret, 0) == "000000" {
+		clock.nextCode()
+	}
+
+	for round := 0; round < 2; round++ {
+		b := s.atTheKey()
+		for i := 0; i < config.UsernameFailsPerQuarter-1; i++ {
+			expectError(t, b.giveTOTP("000000"), http.StatusBadRequest, "wrong_code")
+		}
+		b.expect(b.giveTOTP(clock.appCode(t, secret, 0)), http.StatusOK)
+		clock.nextCode()
+	}
+}
+
+// loginToken is the login token this browser holds.
+func (s *testServer) loginToken() *http.Cookie {
+	s.t.Helper()
+	u, err := url.Parse(s.url)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	for _, c := range s.client.Jar.Cookies(u) {
+		if c.Name == "alps_login_token" {
+			return &http.Cookie{Name: c.Name, Value: c.Value, Path: "/"}
+		}
+	}
+	s.t.Fatal("this browser has no login token")
+	return nil
+}
+
+// Adding a second factor has the browser's login token say that it was given,
+// so that the session restored from it is not asked again.
+func TestHTTP_AddingAFactorVouchesInTheSessionsOwnLoginToken(t *testing.T) {
+	clock := withTOTPClock(t)
+	s := newTestServer(t)
+	s.withWebAuthn()
+	s.login()
+	s.enrolTOTP(clock)
+
+	s.forgetSession()
+	s.mailbox("INBOX")
+	if !s.signedInSession().IsAuthenticated2FA() {
+		t.Error("the restored session has not given the second factor")
+	}
+}
+
+// It says so only in a token that is the session's own. A token for another
+// account, held beside this session, says nothing more about that account's
+// second factor after this account adds one of its own.
+func TestHTTP_AddingAFactorVouchesForNoOtherAccountsLoginToken(t *testing.T) {
+	for name, add := range map[string]func(s *testServer, clock *totpClock){
+		"authenticator app": func(s *testServer, clock *totpClock) { s.enrolTOTP(clock) },
+		"security key":      func(s *testServer, clock *totpClock) { s.enrolKey(newSoftKey(s.t), "laptop") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			clock := withTOTPClock(t)
+			s := newTestServer(t)
+			s.t = t
+			s.withWebAuthn()
+			bob := s.addBob()
+
+			// Bob's token, from a sign-in that gave no second factor.
+			b := s.anotherBrowser()
+			b.expect(b.do("POST", "/session", map[string]string{"username": bobUser, "password": bobPassword}), http.StatusOK)
+			token := b.loginToken()
+			if err := bob.Put("webauthn", webAuthnRecord(false, "bob's key")); err != nil {
+				t.Fatal(err)
+			}
+
+			s.login()
+			u, _ := url.Parse(s.url)
+			s.client.Jar.SetCookies(u, []*http.Cookie{token})
+			add(s, clock)
+
+			// The token is still Bob's, and still does not open his mail.
+			if held := s.loginToken(); held.Value != token.Value {
+				t.Error("the other account's token was rewritten")
+			}
+			s.forgetSession()
+			s.expect(s.do("GET", "/mailboxes/INBOX", nil), http.StatusUnauthorized)
+		})
 	}
 }

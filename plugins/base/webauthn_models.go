@@ -30,17 +30,20 @@ type UserCredentials struct {
 	TOTP *TOTPInfo `json:"totp,omitempty"`
 }
 
-// TOTPInfo is the account's authenticator app: the secret the two share, and
-// the step of the last code taken, so that no code is taken twice.
+// TOTPInfo is the account's authenticator app: the secret the two share,
+// encrypted (see sealTOTPSecret), and the step of the last code taken, so
+// that no code is taken twice.
 type TOTPInfo struct {
-	Secret   string `json:"secret"`
-	AddedAt  string `json:"added_at"`
-	LastStep int64  `json:"last_step,omitempty"`
+	SecretEnc string `json:"secret_enc"`
+	AddedAt   string `json:"added_at"`
+	LastStep  int64  `json:"last_step,omitempty"`
 }
 
-// hasTOTP reports whether the account has an authenticator app.
+// hasTOTP reports whether the account has an authenticator app. One whose
+// secret this server cannot read is still one: the sign-in asks for a second
+// factor all the same, and another factor has to give it.
 func (c *UserCredentials) hasTOTP() bool {
-	return c.TOTP != nil && c.TOTP.Secret != ""
+	return c.TOTP != nil && c.TOTP.SecretEnc != ""
 }
 
 // factors is how many second factors the account has: its security keys, and

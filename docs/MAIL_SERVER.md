@@ -58,7 +58,7 @@ ALPS does not check for METADATA at startup. On a server without it, ALPS still 
 
 - Settings (identities included), linked accounts and security keys last only as long as that one connection. A reconnect or a new sign-in starts empty again, and the session's background connection does not see them.
 - ALPS logs this once per process: `alps/provider: IMAP server doesn't support the METADATA extension, using transient store instead`.
-- Two-factor sign-in, with security keys or an authenticator app, needs METADATA, since a key or an app added without it is not kept. In a cluster, recovery codes and the authenticator app also need the METADATA store. See [WEBAUTHN.md](WEBAUTHN.md#storage-mechanism) and [WEBAUTHN_COORDINATION.md](WEBAUTHN_COORDINATION.md), which also say how ALPS lists the versioned entries.
+- Two-factor sign-in, with security keys or an authenticator app, needs METADATA, since a key or an app added without it is not kept. An authenticator app is not offered without it. In a cluster, recovery codes and the authenticator app also need the METADATA store. See [WEBAUTHN.md](WEBAUTHN.md#storage-mechanism) and [WEBAUTHN_COORDINATION.md](WEBAUTHN_COORDINATION.md), which also say how ALPS lists the versioned entries.
 
 Use a server without METADATA only for trying ALPS out.
 

@@ -1,6 +1,7 @@
 package alpsbase
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -16,9 +17,12 @@ import (
 // does. An account has at most one, beside any number of keys, and either
 // answers the sign-in.
 //
-// The secret is kept in the account's WebAuthn record, as it is: a code can
-// only be checked against the secret itself. Whoever can read the account's
-// record can make its codes, which is said in docs/WEBAUTHN.md.
+// A code can only be checked against the secret itself, so the account's
+// WebAuthn record keeps the secret, where it keeps only the public half of a
+// key. It keeps it encrypted with the server's login_key, as the passwords of
+// linked accounts and of DAV connections are kept (see sealTOTPSecret), so
+// that reading the account's record is not enough to make its codes. Without
+// a login_key there is no authenticator app.
 //
 // A code can be guessed, as a key's signature cannot, so each try counts
 // against the login limits, as a recovery code does. And it can be overheard,
@@ -42,11 +46,71 @@ type totpSetup struct {
 }
 
 // totpAvailable reports whether this installation takes an authenticator app.
-// A code is taken once, which the record must say on every node at once: that
-// takes what spending a recovery code takes, so the two are available
-// together (see recoveryCodesAvailable).
+// It takes a login_key, to keep the secret encrypted. And a code is taken
+// once, which the record must say on every node at once: that takes what
+// spending a recovery code takes (see recoveryCodesAvailable).
+//
+// Nor is there one where the account's store keeps nothing past the session,
+// an IMAP server without METADATA: the app would be added, and gone at the
+// next sign-in, with its owner none the wiser.
 func totpAvailable(ctx *alps.Context, pending ...*alps.Session) bool {
+	session := ctx.Session
+	if len(pending) != 0 {
+		session = pending[0]
+	}
+	if session == nil || ctx.Server.Options.LoginKey == nil {
+		return false
+	}
+	if keeps, err := session.StoreKeepsRecords(); err != nil || !keeps {
+		return false
+	}
 	return recoveryCodesAvailable(ctx, pending...)
+}
+
+// totpSecretPayload is what is encrypted for an app's secret. The record
+// around the ciphertext is writable by the mail account, so the ciphertext
+// says itself whose secret it is and what for: one copied from another
+// account's record, or from another kind of entry, is not taken.
+type totpSecretPayload struct {
+	Version int    `json:"version"`
+	Owner   string `json:"owner"`
+	Use     string `json:"use"`
+	Secret  string `json:"secret"`
+}
+
+const totpSecretUse = "totp"
+
+// totpOwner names the account an app's secret belongs to: its address, which
+// is the same however the account signed in.
+func totpOwner(session *alps.Session) string {
+	return strings.ToLower(session.Address())
+}
+
+// sealTOTPSecret encrypts an app's secret for the account's record.
+func sealTOTPSecret(session *alps.Session, secret string) (string, error) {
+	payload, err := json.Marshal(totpSecretPayload{Version: 1, Owner: totpOwner(session), Use: totpSecretUse, Secret: secret})
+	if err != nil {
+		return "", err
+	}
+	return session.EncryptPassword(string(payload))
+}
+
+// openTOTPSecret reads an app's secret from the account's record. It fails
+// for one encrypted with another login_key, and for one that is not this
+// account's.
+func openTOTPSecret(session *alps.Session, sealed string) (string, error) {
+	plaintext, err := session.DecryptPassword(sealed)
+	if err != nil {
+		return "", err
+	}
+	var payload totpSecretPayload
+	if err := json.Unmarshal([]byte(plaintext), &payload); err != nil {
+		return "", errors.New("invalid saved authenticator secret")
+	}
+	if payload.Version != 1 || payload.Owner != totpOwner(session) || payload.Use != totpSecretUse || payload.Secret == "" {
+		return "", errors.New("saved authenticator secret is not this account's")
+	}
+	return payload.Secret, nil
 }
 
 func totpUnavailable(ctx *alps.Context) error {
@@ -168,10 +232,14 @@ func handleTOTPFinish(ctx *alps.Context) error {
 			}
 			creds.RecoveryCodes = hashes
 		}
+		sealed, err := sealTOTPSecret(ctx.Session, setup.secret)
+		if err != nil {
+			return err
+		}
 		creds.TOTP = &TOTPInfo{
-			Secret:   setup.secret,
-			AddedAt:  now.Format(time.RFC3339),
-			LastStep: step,
+			SecretEnc: sealed,
+			AddedAt:   now.Format(time.RFC3339),
+			LastStep:  step,
 		}
 		creds.Enabled = true
 
@@ -189,10 +257,7 @@ func handleTOTPFinish(ctx *alps.Context) error {
 		// login token says that it was given.
 		ctx.Session.SetAuthenticated2FA(true)
 		ctx.Server.Sessions.RequireSecondFactor(ctx.Session.Username())
-		tokenUser, tokenPass, _, isPersistent := ctx.GetLoginToken()
-		if tokenUser != "" && tokenPass != "" {
-			ctx.SetLoginToken(tokenUser, tokenPass, true, isPersistent)
-		}
+		vouchInLoginToken(ctx)
 
 		answer := map[string]interface{}{"success": true}
 		if codes != nil {
@@ -213,7 +278,8 @@ type totpDeleteRequest struct {
 // either, the second factor is off, and the record is removed.
 //
 // The refusals carry the codes a key's removal does, and no_totp (404) for an
-// account without an app.
+// account without an app. An app whose secret cannot be read is removed as
+// any other.
 func handleTOTPDelete(ctx *alps.Context) error {
 	if ctx.Session == nil {
 		return alps.NewHTTPError(http.StatusUnauthorized, "not logged in")
@@ -269,14 +335,21 @@ func logTOTPChange(ctx *alps.Context, msg string, keys int) {
 // authenticator app's code.
 //
 // Each try counts against the login limits for the account and the address it
-// comes from, as a password does. A code is taken once: the step it belongs
+// comes from, as a password does, and among the account's refused codes,
+// which the password does not end (see RateLimiter.CheckSecondFactorAllowed).
+// A code is taken once: the step it belongs
 // to is saved before the session is let in, and a record that cannot be saved
 // refuses the sign-in, rather than leave the code good for another.
 //
 // The refusals carry stable codes the page translates: code_required (400),
 // wrong_code (400, for a code already taken too), no_totp (400, for an
-// account without an app), rate_limited (429), totp_unavailable (503) and
-// keys_unavailable (503). A 401 says the pending sign-in itself is gone.
+// account without an app), totp_unreadable (409), rate_limited (429),
+// totp_unavailable (503) and keys_unavailable (503). A 401 says the pending
+// sign-in itself is gone.
+//
+// An app is unreadable when its secret was encrypted with another login_key
+// than the server has now. No code can be checked then, and none counts as a
+// wrong one: a key or a recovery code signs in, and the app is added again.
 func handleVerifyTOTP(ctx *alps.Context) error {
 	pendingCookie, err := ctx.Cookie("alps_2fa_pending")
 	if err != nil || pendingCookie == nil {
@@ -301,7 +374,7 @@ func handleVerifyTOTP(ctx *alps.Context) error {
 
 	return session.WithWebAuthnRecord(func(record *alps.WebAuthnRecord) error {
 		username := session.Username()
-		if allowed, _, retryAfter := ctx.Server.RateLimiter.CheckLoginAllowed(ctx.Request, username); !allowed {
+		if allowed, _, retryAfter := ctx.Server.RateLimiter.CheckSecondFactorAllowed(ctx.Request, username); !allowed {
 			ctx.Server.Logger().Printf("Authenticator app: code rate limited for %s", username)
 			seconds := ctx.RetryAfter(retryAfter)
 			return ctx.JSON(http.StatusTooManyRequests, map[string]interface{}{
@@ -319,9 +392,15 @@ func handleVerifyTOTP(ctx *alps.Context) error {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "no_totp"})
 		}
 
-		step, ok := matchTOTP(creds.TOTP.Secret, req.Code, totpNow())
+		secret, err := openTOTPSecret(session, creds.TOTP.SecretEnc)
+		if err != nil {
+			ctx.Server.Logger().Errorf("Authenticator app: the secret of %s cannot be read: %v", username, err)
+			return ctx.JSON(http.StatusConflict, map[string]string{"error": "totp_unreadable"})
+		}
+
+		step, ok := matchTOTP(secret, req.Code, totpNow())
 		ok = ok && step > creds.TOTP.LastStep
-		ctx.Server.RateLimiter.RecordLoginAttempt(ctx.Request, username, ok)
+		ctx.Server.RateLimiter.RecordSecondFactorAttempt(ctx.Request, username, ok)
 		if !ok {
 			ctx.Server.Logger().Slog().Warn("sign-in failed",
 				"user", username,
