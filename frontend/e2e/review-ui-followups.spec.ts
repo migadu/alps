@@ -66,17 +66,22 @@ for (const forcedColors of ['none', 'active'] as const) {
     await page.emulateMedia({ forcedColors });
     await page.locator('alps-folder-list alps-create-button').click();
     const composer = page.locator('alps-floating-composer');
-    await composer.locator('alps-address-input input').first().focus();
-    expect(await outline(composer.locator('.field-row').first())).toMatchObject({ style: 'solid', width: 2 });
-    await composer.getByPlaceholder('Subject').focus();
-    expect(await outline(composer.locator('.field-row').last())).toMatchObject({ style: 'solid', width: 2 });
+    const to = composer.locator('.field-row').filter({ has: page.locator('.field-label', { hasText: /^To$/ }) });
+    for (const [row, field] of [
+      [composer.locator('.sender-row'), composer.getByRole('combobox', { name: 'From', exact: true })],
+      [to, to.locator('alps-address-input input')],
+      [composer.locator('.subject-row'), composer.getByPlaceholder('Subject')],
+    ]) {
+      await field.focus();
+      expect(await outline(row)).toMatchObject({ style: 'solid', width: 2 });
+    }
     await composer.locator('.ProseMirror').focus();
     expect(await outline(composer.locator('alps-message-composer .editor-container'))).toMatchObject({ style: 'solid', width: 2 });
   });
 }
 
 for (const language of ['de', 'hi', 'ko', 'ar']) {
-  test(`translated recipient labels share space without overlap in ${language}`, async ({ page }) => {
+  test(`translated From and recipient labels share space without overlap in ${language}`, async ({ page }) => {
     await login(page);
     expect((await page.request.put('/settings', { data: { language } })).ok()).toBe(true);
     await page.reload();
@@ -88,7 +93,8 @@ for (const language of ['de', 'hi', 'ko', 'ar']) {
       await composer.locator('.cc-bcc-toggles span').first().click();
     }
     const labels = composer.locator('.field-label');
-    await expect(labels).toHaveCount(3);
+    // From, To, Cc and Bcc.
+    await expect(labels).toHaveCount(4);
     const widths = await labels.evaluateAll(els => els.map(el => el.getBoundingClientRect().width));
     expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
     for (const label of await labels.all()) {
