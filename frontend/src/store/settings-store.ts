@@ -348,6 +348,23 @@ function readUnsaved(username: string): Map<ServerKey, Unsaved> {
 
 export class SettingsStore extends EventTarget {
   private state: SettingsState;
+  // The shell waits for this account's first settings response only when
+  // the deployment enables domain configuration.
+  ready: Promise<void> = Promise.resolve();
+  branding: { name?: string; logo?: string; favicon?: string; support_url?: string; accent_color?: string } = {};
+
+  private setBranding(value: typeof this.branding = {}) {
+    this.branding = value;
+    document.querySelector('link[data-domain-icon]')?.remove();
+    if (value.favicon) {
+      const icon = document.createElement('link');
+      icon.rel = 'icon';
+      icon.dataset.domainIcon = '';
+      icon.href = value.favicon;
+      document.head.append(icon);
+    }
+  }
+
   private initialFetchCompleted = false;
   /** The last read of the server record failed, so saving stays blocked until a
    * read succeeds; see _saveBackendSettings. */
@@ -399,6 +416,7 @@ export class SettingsStore extends EventTarget {
 
     window.addEventListener('session-cleared', () => {
       this.beginEpoch();
+      this.setBranding();
       this.announcedUser = null;
       this.initialFetchCompleted = false;
       this.settingsReadFailed = false;
@@ -416,7 +434,8 @@ export class SettingsStore extends EventTarget {
       this.beginEpoch();
       this.cancelRetry();
       this.failures = 0;
-      this.initializeSession(username);
+      this.setBranding();
+      this.ready = this.initializeSession(username);
     });
 
     // The push service found push turned off since the settings were read
@@ -435,7 +454,7 @@ export class SettingsStore extends EventTarget {
 
     window.addEventListener('pagehide', this.flushSignature);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
-    this.initializeSession();
+    this.ready = this.initializeSession();
   }
 
   private handleVisibilityChange = () => {
@@ -814,6 +833,7 @@ export class SettingsStore extends EventTarget {
         }
 
         if (data && data.Settings) {
+          this.setBranding(data.Branding);
           const s = data.Settings;
           updates.calendarOrder = Array.isArray(s.ui?.calendarOrder)
             ? s.ui.calendarOrder.filter((path: unknown): path is string => typeof path === 'string')
@@ -823,10 +843,10 @@ export class SettingsStore extends EventTarget {
             const ui = s.ui;
             // Only update theme if backend has a non-default value or local storage doesn't have one
             // This prevents the backend's default "auto" from overriding user's local preference
-            if (ui.themeMode && (ui.themeMode !== 'auto' || !this.state.themeMode || this.state.themeMode === 'auto')) {
+            if (ui.themeMode && (data.DomainDefaults || ui.themeMode !== 'auto' || !this.state.themeMode || this.state.themeMode === 'auto')) {
               updates.themeMode = ui.themeMode as ThemeMode;
             }
-            if (ui.colorFamily && (ui.colorFamily !== 'default' || !this.state.colorFamily || this.state.colorFamily === 'default')) {
+            if (ui.colorFamily && (data.DomainDefaults || ui.colorFamily !== 'default' || !this.state.colorFamily || this.state.colorFamily === 'default')) {
               updates.colorFamily = ui.colorFamily;
             }
             if (ui.layoutMode) updates.layoutMode = ui.layoutMode as LayoutMode;
@@ -886,7 +906,7 @@ export class SettingsStore extends EventTarget {
           // shows its own language, and so does every other browser the
           // account signs in on: there is nothing to save, and the account
           // stays `auto`.
-          if (!s.language && this.state.language && this.state.language !== 'auto') {
+          if (!data.DomainDefaults && !s.language && this.state.language && this.state.language !== 'auto') {
             needLanguage = true;
           }
 
@@ -1208,6 +1228,7 @@ export class SettingsStore extends EventTarget {
       const root = document.documentElement.style;
       for (const name of this.themeProperties) root.removeProperty(name);
       const values = { ...theme.colors, ...theme.tokens };
+      if (this.branding.accent_color) values['accent-color'] = this.branding.accent_color;
       this.themeProperties = Object.keys(values).map(key => `--${key}`);
       for (const [key, value] of Object.entries(values)) {
         root.setProperty(`--${key}`, value);

@@ -51,6 +51,7 @@ type Config struct {
 	provider    *ProviderConfig
 	SMTP        SMTPConfig              `toml:"smtp"`
 	WebAuthn    WebAuthnConfig          `toml:"webauthn"`
+	Domain      alps.DomainOptions      `toml:"domain"`
 	Branding    BrandingConfig          `toml:"branding"`
 	Cluster     ClusterConfig           `toml:"cluster"`
 	Plugin      map[string]PluginConfig `toml:"plugin"`
@@ -457,6 +458,11 @@ func (c *Config) ToOptions() (alps.Options, error) {
 	if err != nil {
 		return options, err
 	}
+	if err := c.Domain.Validate(); err != nil {
+		return options, newConfigError("domain", "%v", err)
+	}
+	options.Domain = c.Domain
+	branding.WaitForDomain = c.Domain.DefaultsEndpoint != "" || c.Domain.BrandingEndpoint != ""
 	options.Branding = branding
 
 	if c.provider == nil {

@@ -487,6 +487,14 @@ level = "info"
 # only http://localhost:1323 and http://localhost:5173 are allowed.
 # origins = ["https://webmail.example.com", "https://mail.example.com"]
 
+[domain]
+# Optional HTTPS GET endpoints. ALPS adds ?domain=example.org after login.
+# Only accounts without base.settings request defaults. Branding is independent.
+# Both endpoints are disabled by default. Timeout applies to each request.
+# defaults_endpoint = "https://config.example.org/defaults"
+# branding_endpoint = "https://config.example.org/branding"
+# timeout = "2s"
+
 [branding]
 # What a deployment changes about how the webmail looks. Left out, it looks
 # as it ships.
