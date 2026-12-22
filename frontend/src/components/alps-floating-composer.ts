@@ -247,9 +247,13 @@ export class AlpsFloatingComposer extends LitElement {
 
   private _scheduleAutoSave() {
     this._clearAutoSave();
-    if (this.discarding || this.accountChanged || this.composeStore?.switchingAccount) return;
+    if (this.discarding || this.accountChanged) return;
     this.autoSaveTimer = window.setTimeout(() => {
-      this._saveDraft();
+      // Nothing is saved during an account switch. One that fails leaves this
+      // window open with its draft unsaved, so the save waits for the outcome.
+      // One that goes through takes the window, and this timer with it.
+      if (this.composeStore?.switchingAccount) this._scheduleAutoSave();
+      else this._saveDraft();
     }, 3000); // 3 seconds auto-save
   }
 
