@@ -1429,6 +1429,60 @@ it('skips draft saves while an account switch is in progress', async () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
+describe('an autosave that comes due while an account switch is in progress', () => {
+  async function dirtyComposer() {
+    localStorage.setItem('alps_active_user', 'ada');
+    const saveDraft = vi.spyOn(messageOperations, 'saveDraft').mockResolvedValue({ uid: '8', mailbox: 'Drafts' });
+    const { store, instance, id } = composerIn({ dirty: true });
+    vi.useFakeTimers();
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
+    // As app-root does: each change in the store reaches the window.
+    store.addEventListener('change', () => {
+      const latest = store.getComposer(id);
+      if (latest) el.instance = latest;
+      else el.remove();
+    });
+    return { store, id, el, saveDraft };
+  }
+
+  it('waits for the switch, and saves the draft once the switch has failed', async () => {
+    const { store, id, saveDraft } = await dirtyComposer();
+    store.switchingAccount = true;
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(saveDraft).not.toHaveBeenCalled();
+
+    store.switchingAccount = false;
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+    expect(store.getComposer(id)?.dirty).toBe(false);
+  });
+
+  it('saves what was changed during the switch once the switch has failed', async () => {
+    const { store, id, saveDraft } = await dirtyComposer();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+
+    store.switchingAccount = true;
+    store.updateComposer(id, { subject: 'Engines and looms' });
+    await vi.advanceTimersByTimeAsync(1000);
+    store.switchingAccount = false;
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(saveDraft).toHaveBeenCalledTimes(2);
+    expect(sentForm(1).get('subject')).toBe('Engines and looms');
+  });
+
+  it('is dropped when the switch goes through', async () => {
+    const { store, el, saveDraft } = await dirtyComposer();
+    store.switchingAccount = true;
+    await vi.advanceTimersByTimeAsync(4000);
+    store.clearAllComposers({ forgetAccount: true });
+    store.switchingAccount = false;
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(el.isConnected).toBe(false);
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+});
+
 it('announces the active user again after session-cleared even if localStorage already names it', async () => {
   const fetch = vi.fn(async (url: string) => {
     if (url === '/session') return Response.json({ Username: 'bob@example.com' });
