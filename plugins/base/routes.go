@@ -5059,17 +5059,17 @@ func parseWeekStartOption(val interface{}) int {
 
 // Only the settings API inherits domain preferences. Other reads, including
 // those during sign-in, must not start a lookup before authentication ends.
-func accountSettings(ctx *alps.Context, store provider.Store, get func(string, interface{}) error) (*Settings, bool, error) {
+func accountSettings(ctx *alps.Context, store provider.Store, get func(string, interface{}) error, defaults func() alps.DomainDefaults) (*Settings, bool, error) {
 	missing := false
 	settings, err := settingsFrom(ctx, store, func(key string, out interface{}) error {
 		err := get(key, out)
 		missing = errors.Is(err, provider.ErrNoStoreEntry)
 		return err
 	})
-	if err != nil || !missing || ctx.Server.Options.Domain.DefaultsEndpoint == "" {
+	if err != nil || !missing || defaults == nil {
 		return settings, false, err
 	}
-	d := ctx.Session.DomainDefaults(ctx.Request.Context(), ctx.Server.Options.Domain)
+	d := defaults()
 	if d.Theme != "" {
 		settings.UI.ColorFamily = d.Theme
 	}
@@ -5085,9 +5085,13 @@ func accountSettings(ctx *alps.Context, store provider.Store, get func(string, i
 
 func handleSettings(ctx *alps.Context) error {
 	store := ctx.Session.Store()
+	var defaults func() alps.DomainDefaults
+	if opts := ctx.Server.Options.Domain; opts.DefaultsEndpoint != "" {
+		defaults = func() alps.DomainDefaults { return ctx.Session.DomainDefaults(ctx.Request.Context(), opts) }
+	}
 	settings, inherited, err := accountSettings(ctx, store, func(key string, out interface{}) error {
 		return provider.GetFresh(store, key, out)
-	})
+	}, defaults)
 	if err != nil {
 		return fmt.Errorf("failed to load settings: %w", err)
 	}
