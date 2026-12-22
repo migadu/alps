@@ -1049,7 +1049,7 @@ describe('month overflow', () => {
     window.location.hash = '';
   });
 
-  it('opens agenda at the overflow day when +N more is clicked', async () => {
+  it('keeps the month when +N more is clicked, and reaches agenda from the day\'s list', async () => {
     const store = Object.assign(new EventTarget(), {
       recordRead: true,
       state: { sidebarCollapsed: false, hiddenCalendars: [] as string[], weekStart: 1, checkMailInterval: 0, calendarDefaultView: 'month' },
@@ -1080,6 +1080,11 @@ describe('month overflow', () => {
     const more = month.shadowRoot.querySelector('button.more-events') as HTMLButtonElement | null;
     expect(more).not.toBeNull();
     more!.click();
+    await month.updateComplete;
+    expect(window.location.hash).toBe('#/calendar/month/2026-09');
+    expect(month.shadowRoot.querySelectorAll('.day-popover .event-chip')).toHaveLength(5);
+
+    (month.shadowRoot.querySelector('.day-popover-date') as HTMLButtonElement).click();
     expect(window.location.hash).toBe('#/calendar/agenda/2026-09-16');
   });
 });
