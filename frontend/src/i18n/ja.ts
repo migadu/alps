@@ -555,6 +555,8 @@ export const ja = {
   },
   messageReader: {
     moreOptions: 'その他のオプション',
+    expandAll: 'すべてのメールを展開',
+    collapseAll: 'すべてのメールを折りたたむ',
     tags: 'タグ',
     removeAllTags: 'すべてのタグを外す',
     removeTag: 'タグを外す',

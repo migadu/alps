@@ -471,6 +471,8 @@ export const de: TranslationDictionary = {
   },
   messageReader: {
     moreOptions: 'Weitere Optionen',
+    expandAll: 'Alle Nachrichten aufklappen',
+    collapseAll: 'Alle Nachrichten zuklappen',
     tags: 'Schlagwörter',
     removeAllTags: 'Alle Schlagwörter entfernen',
     removeTag: 'Schlagwort entfernen',

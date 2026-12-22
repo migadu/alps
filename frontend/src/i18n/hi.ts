@@ -567,6 +567,8 @@ export const hi = {
   },
   messageReader: {
     moreOptions: 'और विकल्प',
+    expandAll: 'सभी संदेश फैलाएँ',
+    collapseAll: 'सभी संदेश समेटें',
     tags: 'टैग',
     removeAllTags: 'सभी टैग हटाएँ',
     removeTag: 'टैग हटाएँ',

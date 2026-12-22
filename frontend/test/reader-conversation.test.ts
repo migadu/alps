@@ -67,6 +67,10 @@ beforeEach(() => {
     if (u.startsWith('/mailboxes/INBOX/messages/7?')) {
       return json({ Message: inboxMessage, Part: { Path: [1], MIMEType: 'text/plain' }, HasText: true, Attachments: [] });
     }
+    if (u.startsWith('/mailboxes/Sent/messages/7/raw')) return new Response('the reply', { status: 200 });
+    if (u.startsWith('/mailboxes/Sent/messages/7?')) {
+      return json({ Message: sentReply, Part: { Path: [1], MIMEType: 'text/plain' }, HasText: true, Attachments: [] });
+    }
     if (u.endsWith('/messages/flag')) return json({ ok: true });
     return new Response('{}', { status: 404 });
   }));
@@ -146,6 +150,52 @@ describe('the conversation of an opened message', () => {
     await flush();
     expect(cards(el)[0].item.message.Flags).toContain('\\Flagged');
     expect(cards(el)[1].item.message.Flags).not.toContain('\\Flagged');
+  });
+});
+
+describe('the button that opens every message of a conversation', () => {
+  const button = (el: El) => shadowAll<El>(el, '.thread-header-grouped alps-icon-btn.expand-all')[0];
+
+  it('expands the cards that were collapsed and reads their bodies', async () => {
+    const el = await openInbox();
+    expect(cards(el).map(c => c.item.expanded)).toEqual([true, false]);
+    expect(button(el).title).toBe('messageReader.expandAll');
+
+    button(el).click();
+    await waitFor(() => !!cards(el)[1].item.content, 'the body of the reply');
+
+    expect(cards(el).map(c => c.item.expanded)).toEqual([true, true]);
+    expect(cards(el)[1].item.loading).toBe(false);
+    expect(requests.some(r => r.url.startsWith('/mailboxes/Sent/messages/7?'))).toBe(true);
+    expect(button(el).title).toBe('messageReader.collapseAll');
+  });
+
+  it('collapses every card once all are open, and opens them again without another read', async () => {
+    const el = await openInbox();
+    button(el).click();
+    await waitFor(() => !!cards(el)[1].item.content, 'the body of the reply');
+
+    button(el).click();
+    await flush();
+    expect(cards(el).map(c => c.item.expanded)).toEqual([false, false]);
+    expect(button(el).title).toBe('messageReader.expandAll');
+
+    const reads = requests.length;
+    button(el).click();
+    await flush();
+    expect(cards(el).map(c => c.item.expanded)).toEqual([true, true]);
+    expect(requests).toHaveLength(reads);
+  });
+
+  it('offers to expand again when one card is closed by hand', async () => {
+    const el = await openInbox();
+    button(el).click();
+    await waitFor(() => !!cards(el)[1].item.content, 'the body of the reply');
+
+    const first = cards(el)[0];
+    first.dispatchEvent(new CustomEvent('toggle-expansion', { detail: { item: first.item } }));
+    await flush();
+    expect(button(el).title).toBe('messageReader.expandAll');
   });
 });
 

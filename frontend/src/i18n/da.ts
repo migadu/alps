@@ -569,6 +569,8 @@ export const da: TranslationDictionary = {
   },
   messageReader: {
     moreOptions: 'Flere muligheder',
+    expandAll: 'Udvid alle beskeder',
+    collapseAll: 'Skjul alle beskeder',
     tags: 'Mærker',
     removeAllTags: 'Fjern alle mærker',
     removeTag: 'Fjern mærke',

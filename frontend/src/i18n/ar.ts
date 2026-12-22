@@ -615,6 +615,8 @@ export const ar = {
   },
   messageReader: {
     moreOptions: 'المزيد من الخيارات',
+    expandAll: 'توسيع كل الرسائل',
+    collapseAll: 'طي كل الرسائل',
     tags: 'الوسوم',
     removeAllTags: 'إزالة كل الوسوم',
     removeTag: 'إزالة الوسم',

@@ -469,6 +469,8 @@ export const es = {
   },
   messageReader: {
     moreOptions: 'Más opciones',
+    expandAll: 'Expandir todos los mensajes',
+    collapseAll: 'Contraer todos los mensajes',
     tags: 'Etiquetas',
     removeAllTags: 'Eliminar todas las etiquetas',
     removeTag: 'Eliminar etiqueta',

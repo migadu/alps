@@ -567,6 +567,8 @@ export const tr = {
   },
   messageReader: {
     moreOptions: 'Diğer seçenekler',
+    expandAll: 'Tüm iletileri genişlet',
+    collapseAll: 'Tüm iletileri daralt',
     tags: 'Etiketler',
     removeAllTags: 'Tüm etiketleri kaldır',
     removeTag: 'Etiketi kaldır',

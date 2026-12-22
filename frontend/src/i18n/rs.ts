@@ -480,6 +480,8 @@ export const rs = {
   },
   messageReader: {
     moreOptions: 'Више опција',
+    expandAll: 'Прошири све поруке',
+    collapseAll: 'Скупи све поруке',
     tags: 'Ознаке',
     removeAllTags: 'Уклони све ознаке',
     removeTag: 'Уклони ознаку',

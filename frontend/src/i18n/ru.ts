@@ -591,6 +591,8 @@ export const ru = {
   },
   messageReader: {
     moreOptions: 'Другие действия',
+    expandAll: 'Развернуть все письма',
+    collapseAll: 'Свернуть все письма',
     tags: 'Метки',
     removeAllTags: 'Снять все метки',
     removeTag: 'Снять метку',
