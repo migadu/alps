@@ -378,52 +378,58 @@ Optional, and used only with `endpoint`. Each entry is `<field sent> = "<interna
 
 ---
 
-### Domain configuration (`[domain]`)
+## Domain Configuration (`[domain]`)
 
-Both `defaults_endpoint` and `branding_endpoint` are optional HTTPS URLs, disabled
-by default. `timeout` is a positive Go duration, default `"2s"` per request.
-The authenticated settings API requests each configured URL at most once per
-server session, adding the lower-case domain of the account address as a query
-parameter. For example, `GET /defaults?domain=example.org`. The mailbox name
-and login credentials stay on the server. Accounts without a domain skip both.
-ALPS shows a loader during the initial settings read. The mailbox opens as
-soon as the read finishes, even if the browser still has changes to save.
-The login page keeps the deployment branding.
+Optional per-domain defaults and branding loaded from external HTTPS services after sign-in. Both endpoints are disabled by default.
 
-Return a JSON object (HTTP 200, at most 16 KiB). All fields are optional.
-Errors, redirects, invalid JSON and missing responses leave local values in
-place. When both endpoints are configured, the defaults and branding requests
-run concurrently, each bounded by `timeout`.
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `defaults_endpoint` | String | Disabled | Absolute `https://` URL returning default preferences for accounts without a saved `base.settings` entry. Must have a hostname and no credentials or fragment. |
+| `branding_endpoint` | String | Disabled | Absolute `https://` URL returning per-domain branding applied while signed in. Must have a hostname and no credentials or fragment. |
+| `timeout` | String | `"2s"` | Positive Go duration (for example `"2s"`, `"500ms"`) bounding each endpoint request. |
 
-**Defaults** are requested only when the store reports no `base.settings`
-entry. Even an empty saved object skips the lookup. A store error does not
-count as absence. Reading defaults never creates a record. The first settings
-save includes the inherited values and subsequent sessions use the saved record.
-Inherited preferences stay with the account. They do not change the theme or
-language of the sign-in page or another account in this browser.
+An invalid endpoint URL or non-positive `timeout` stops startup.
+
+### Request and response format
+
+- **Request**: After sign-in, the authenticated settings API requests each configured endpoint at most once per server session using `GET <endpoint>?domain=<lowercase-domain>` with `Accept: application/json`. Any existing query parameters on the configured URL are preserved. For example, `GET /defaults?domain=example.org`. The mailbox local-part and login credentials are never sent. Accounts without `@domain` skip both lookups.
+- **Concurrency and cancellation**: When both endpoints are configured, the defaults and branding requests run concurrently, each bounded by `timeout`. Lookups are detached from browser disconnect cancellation so a cancelled initial request cannot poison the session's cached result.
+- **Response**: Return HTTP `200 OK` with a JSON object body of at most 16 KiB (`16384` bytes). Redirects are not followed. All fields in the JSON object are optional; omitted or invalid fields leave the corresponding values unchanged.
+- **Error handling**: HTTP `404` and `204` are ignored quietly (logged at `debug`). Other non-200 statuses (including blocked 3xx redirects), transport errors, timeouts, bodies over 16 KiB, and invalid JSON leave local values in place and log a `warn` line naming only the domain (never the mailbox name).
+- **Initial load**: When either endpoint is configured, ALPS shows a loader during the initial settings read and opens the mailbox as soon as the read finishes, even if the browser still has changes to save. The sign-in page always keeps the deployment `[branding]`.
+
+### Defaults (`defaults_endpoint`)
+
+Defaults are requested only when the store reports no `base.settings` entry. Even an empty saved object skips the lookup, and a store read error does not count as absence. Reading defaults never creates a record. The first settings save includes the inherited values, and subsequent sessions use the saved record. Inherited preferences stay with the account and do not change the theme or language of the sign-in page or another account in the same browser.
 
 ```json
 {"theme":"nord","mode":"dark","signature":"Regards,\nExample","language":"it"}
 ```
 
-Use a built-in theme or `default`, a mode of `light`, `dark` or `auto`
-(`system` also means `auto`), a plain text signature of up to 2,048 characters
-and an [ALPS language code](LOCALIZATION.md) or `auto`. Omitted and invalid
-values leave the corresponding preferences alone. An explicit `default` theme
-or `auto` mode overrides the browser's choice.
+| Field | Type | Accepted values |
+| :--- | :--- | :--- |
+| `theme` | String | Built-in theme (`"alps"`, `"migadu"`, `"nord"`, `"ocean"`, or `"pixel"`) or `"default"`. An explicit `"default"` overrides the browser's choice with the deployment default theme. Unknown values are ignored. |
+| `mode` | String | `"light"`, `"dark"`, or `"auto"` (`"system"` is accepted as an alias for `"auto"`). An explicit `"auto"` overrides the browser's choice. Unknown values are ignored. |
+| `language` | String | An [ALPS language code](LOCALIZATION.md) or `"auto"`. Unknown codes (including underscore variants such as `en_US`) are ignored. |
+| `signature` | String | Plain-text signature of up to 2,048 Unicode characters (runes). Longer values are ignored so saving settings is never blocked. |
 
-**Branding** is independent of saved preferences and never written to the store.
+### Branding (`branding_endpoint`)
+
+Branding is independent of saved preferences, is never written to the store, and is cleared immediately on sign-out and account switching (including switches awaiting a second factor).
 
 ```json
 {"name":"Example Mail","logo":"https://example.org/logo.png","favicon":"https://example.org/icon.png","support_url":"https://example.org/help","accent_color":"#1565C0"}
 ```
 
-The desktop header shows the name as a tooltip and links the logo to support.
-Use absolute HTTPS URLs. The browser loads images on the webmail origin
-directly. ALPS fetches other logos and favicons through its authenticated
-[resource proxy](OPERATIONS.md#the-remote-content-proxy), so they must be
-publicly reachable from the server. The accent colour accepts six hexadecimal
-digits after `#`.
+| Field | Type | Accepted values |
+| :--- | :--- | :--- |
+| `name` | String | Display name shown as the desktop header logo tooltip and used as the accessible link label when `support_url` is set. |
+| `logo` | String | Absolute `https://` URL (no credentials, fragment, backslashes, or control characters). Loaded directly when same-origin with webmail, or through ALPS's authenticated [resource proxy](OPERATIONS.md#the-remote-content-proxy) when cross-origin (must be publicly reachable from the server). Falls back to the deployment logo if loading fails. |
+| `favicon` | String | Absolute `https://` URL with the same validation and origin/proxy rules as `logo`. Applied as `<link rel="icon">` while signed in and removed on sign-out or account switch. |
+| `support_url` | String | Absolute `https://` URL with the same validation rules. Wraps the desktop header logo in an external link (`target="_blank" rel="noopener noreferrer"`). |
+| `accent_color` | String | Six hexadecimal digits after `#` (`#RRGGBB`, case-insensitive). Updates the accent color, primary fills, hover states, and light tints across themes, with automatic contrasting text on primary buttons. |
+
+---
 
 ## 10. Branding (`[branding]`)
 What a deployment changes about how ALPS looks. Without this section ALPS looks as it ships: the Alps theme and the edelweiss as its logo. These settings reach the browser inside the page itself, so the sign-in page is drawn branded from its first paint.
@@ -445,7 +451,7 @@ Everything else is set in the configuration file. These variables are read as we
 | `CLUSTER_SECRET_KEY` | When set, used in place of `[cluster] secret_key`. |
 | `TMPDIR` | The temp directory when `[server] temp_dir` is unset. `temp_dir` sets it for the process. |
 | The AWS SDK's own variables | Read by the S3 client of `[tls.letsencrypt.s3]`, through the AWS default configuration, for the credentials and region the file does not set. |
-| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | Go's standard proxy settings. They apply to the HTTP requests ALPS makes to the CalDAV and CardDAV servers, the password plugin's `endpoint`, Let's Encrypt and S3. ALPS's own fetches of remote content for messages (`GET /proxy`) and of BIMI logos never go through a proxy, nor do the requests to CalDAV and CardDAV servers that users enter in Settings while `dav_allow_private_servers` is off. IMAP, SMTP and ManageSieve connect directly. |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | Go's standard proxy settings. They apply to the HTTP requests ALPS makes to the CalDAV and CardDAV servers, the `[domain]` endpoints, the password plugin's `endpoint`, Let's Encrypt and S3. ALPS's own fetches of remote content for messages (`GET /proxy`) and of BIMI logos never go through a proxy, nor do the requests to CalDAV and CardDAV servers that users enter in Settings while `dav_allow_private_servers` is off. IMAP, SMTP and ManageSieve connect directly. |
 | `SSL_CERT_FILE`, `SSL_CERT_DIR` | On Linux and the BSDs, Go reads the trusted CA certificates from these when they are set. They apply to the TLS connections ALPS opens to the IMAP, SMTP, ManageSieve, CalDAV and CardDAV servers. IMAP, SMTP and ManageSieve always verify the server's certificate, so a server with a private CA needs that CA in the host's trust store. |
 
 The password plugin's `command` gets none of these: it runs with `PATH` as its only environment variable.

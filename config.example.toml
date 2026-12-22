@@ -488,11 +488,31 @@ level = "info"
 # origins = ["https://webmail.example.com", "https://mail.example.com"]
 
 [domain]
-# Optional HTTPS GET endpoints. ALPS adds ?domain=example.org after login.
-# Only accounts without base.settings request defaults. Branding is independent.
-# Both endpoints are disabled by default. Timeout applies to each request.
+# Optional per-domain defaults and branding loaded after sign-in.
+# Both endpoints are disabled by default and must be absolute HTTPS URLs with
+# a hostname and no credentials or fragment. When configured, ALPS sends at most
+# one GET request per endpoint per server session with ?domain=<lowercase-domain>
+# appended (preserving any existing query parameters) and Accept: application/json.
+# When both endpoints are set, they run concurrently. Mailbox names and
+# credentials are never sent, and accounts without a domain skip both. The
+# sign-in page always keeps the deployment [branding].
+#
+# Each endpoint must return HTTP 200 OK with a JSON object of at most 16 KiB.
+# Redirects are not followed. Errors, 404/204, or invalid responses leave local
+# values in place. See docs/CONFIGURATION.md (Domain Configuration) for full
+# response schemas and field validation rules.
+
+# Defaults endpoint (optional, default: disabled)
+# Queried only when the account has no saved base.settings record.
+# Optional JSON fields: theme, mode, language, signature.
 # defaults_endpoint = "https://config.example.org/defaults"
+
+# Branding endpoint (optional, default: disabled)
+# Independent of saved preferences and never written to the store.
+# Optional JSON fields: name, logo, favicon, support_url, accent_color.
 # branding_endpoint = "https://config.example.org/branding"
+
+# Request timeout per endpoint as a positive Go duration (default: "2s")
 # timeout = "2s"
 
 [branding]
