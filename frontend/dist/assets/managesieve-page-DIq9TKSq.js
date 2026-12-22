@@ -1,4 +1,4 @@
-import{S as e,T as t,d as n,f as r,h as i,i as a,u as o,y as s}from"./lit-B0-dox5c.js";import{a as c,t as l,x as u}from"./alps-button-t9JuLKnM.js";import{i as d,n as f,r as p,s as m,t as h}from"./unsaved-sNvJdlp7.js";import{v as g}from"./index--BZZWcMI.js";import"./alps-input-DcZ163Rx.js";import"./ui-confirm-B6OnIbQ6.js";var _=class extends s{constructor(...e){super(...e),this.isDirty=!1,this.script=``,this.stored=``,this.isValidating=!1,this.isSaving=!1}get hasUnsavedChanges(){return this.script!==this.stored||this.isSaving}static{this.styles=t`
+import{S as e,T as t,d as n,f as r,h as i,i as a,u as o,y as s}from"./lit-B0-dox5c.js";import{a as c,t as l,x as u}from"./alps-button-t9JuLKnM.js";import{i as d,n as f,r as p,s as m,t as h}from"./unsaved-DEODdbeW.js";import{v as g}from"./index-GA5899oV.js";import"./alps-input-DcZ163Rx.js";import"./ui-confirm-B6OnIbQ6.js";var _=class extends s{constructor(...e){super(...e),this.isDirty=!1,this.script=``,this.stored=``,this.isValidating=!1,this.isSaving=!1}get hasUnsavedChanges(){return this.script!==this.stored||this.isSaving}static{this.styles=t`
 		.editor-container {
 			display: flex;
 			flex-direction: column;
