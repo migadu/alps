@@ -165,3 +165,36 @@ describe('a user menu entry chosen on its own page', () => {
     expect(window.location.hash).toBe('#/contacts');
   });
 });
+
+describe('domain branding in desktop header', () => {
+  it('omits title without a name, clears inner img alt inside support link, and falls back on image error', async () => {
+    const settingsStore = Object.assign(new EventTarget(), {
+      branding: {
+        logo: 'https://example.org/logo.png',
+        support_url: 'https://example.org/help',
+      } as { name?: string; logo?: string; support_url?: string },
+    });
+    const el = await on('#/', 'app-header', { settingsStore });
+    const wrapper = el.shadowRoot!.querySelector('.logo')!;
+    expect(wrapper.hasAttribute('title')).toBe(false);
+
+    const link = wrapper.querySelector('a')!;
+    expect(link.getAttribute('aria-label')).toBe('https://example.org/help');
+    const img = link.querySelector('img.logo')!;
+    expect(img.getAttribute('alt')).toBe('');
+
+    img.dispatchEvent(new Event('error'));
+    await flush();
+    expect(wrapper.querySelector('img.logo')).toBeNull();
+    expect(wrapper.querySelector('svg')).not.toBeNull();
+
+    // Changing the logo URL resets the failure state.
+    settingsStore.branding = { name: 'Example Mail', logo: 'https://example.org/logo-2.png' };
+    settingsStore.dispatchEvent(new Event('change'));
+    await flush();
+    expect(wrapper.getAttribute('title')).toBe('Example Mail');
+    const nextImg = wrapper.querySelector('img.logo')!;
+    expect(nextImg).not.toBeNull();
+    expect(nextImg.getAttribute('alt')).toBe('Example Mail');
+  });
+});

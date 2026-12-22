@@ -392,7 +392,8 @@ The login page keeps the deployment branding.
 
 Return a JSON object (HTTP 200, at most 16 KiB). All fields are optional.
 Errors, redirects, invalid JSON and missing responses leave local values in
-place. The two requests run in sequence and can each take the full timeout.
+place. When both endpoints are configured, the defaults and branding requests
+run concurrently, each bounded by `timeout`.
 
 **Defaults** are requested only when the store reports no `base.settings`
 entry. Even an empty saved object skips the lookup. A store error does not

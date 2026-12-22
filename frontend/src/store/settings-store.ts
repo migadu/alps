@@ -367,6 +367,12 @@ export class SettingsStore extends EventTarget {
     }
   }
 
+  clearBranding() {
+    this.setBranding();
+    this.applyTheme();
+    this.notify();
+  }
+
   private initialFetchCompleted = false;
   /** The last read of the server record failed, so saving stays blocked until a
    * read succeeds; see _saveBackendSettings. */
@@ -1236,8 +1242,19 @@ export class SettingsStore extends EventTarget {
       // next leaves out would otherwise stay, a Migadu font in Nord.
       const root = document.documentElement.style;
       for (const name of this.themeProperties) root.removeProperty(name);
-      const values = { ...theme.colors, ...theme.tokens };
-      if (this.branding.accent_color) values['accent-color'] = this.branding.accent_color;
+      const values: Record<string, string> = { ...theme.colors, ...theme.tokens };
+      if (this.branding.accent_color) {
+        const accent = this.branding.accent_color;
+        values['accent-color'] = accent;
+        values['accent-fill'] = accent;
+        values['accent-hover'] = isDark
+          ? `color-mix(in oklab, ${accent}, white 18%)`
+          : `color-mix(in oklab, ${accent}, black 14%)`;
+        values['accent-fill-hover'] = values['accent-hover'];
+        values['accent-light'] = isDark
+          ? `color-mix(in oklab, ${accent} 24%, ${theme.colors['bg-primary']})`
+          : `color-mix(in oklab, ${accent} 14%, ${theme.colors['bg-primary']})`;
+      }
       this.themeProperties = Object.keys(values).map(key => `--${key}`);
       for (const [key, value] of Object.entries(values)) {
         root.setProperty(`--${key}`, value);
@@ -1326,6 +1343,7 @@ export function readUserSettings(username = activeUsername()): Partial<SettingsS
 // here would make the reloaded SPA believe it is logged out and bounce to #/login.
 export function clearSessionSettings(clearAuthCookies: boolean = true) {
   sessionClearSeq++;
+  document.querySelector('link[data-domain-icon]')?.remove();
   const stored = localStorage.getItem('alps_settings');
   if (stored) {
     try {

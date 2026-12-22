@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'lit';
 import { SettingsStore, activeUsername, clearSessionSettings, readUserSettings } from '../src/store/settings-store';
+import { domainImage } from '../src/utils/branding';
 import { renderIcon, setIconSet } from '../src/utils/ui';
 
 const USER = 'ada@example.com';
@@ -88,6 +89,54 @@ describe('signing in', () => {
     window.dispatchEvent(new CustomEvent('session-cleared'));
     expect(store.branding).toEqual({});
     expect(document.querySelector('link[data-domain-icon]')).toBeNull();
+  });
+
+  it('overrides full accent token family with oklab mixes and clears branding on teardown', async () => {
+    signedIn();
+    serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, {
+        DomainDefaults: { theme: true, mode: true },
+        Branding: { name: 'Example', favicon: 'https://example.com/icon.png', accent_color: '#1565C0' },
+        Settings: { ui: { themeMode: 'light', colorFamily: 'migadu' } },
+      }),
+    });
+    const store = new SettingsStore();
+    await store.ready;
+    const root = document.documentElement.style;
+    expect(root.getPropertyValue('--accent-color')).toBe('#1565C0');
+    expect(root.getPropertyValue('--accent-fill')).toBe('#1565C0');
+    expect(root.getPropertyValue('--accent-hover')).toContain('color-mix(in oklab, #1565C0');
+    expect(root.getPropertyValue('--accent-hover')).not.toContain('oklch');
+    expect(root.getPropertyValue('--accent-fill-hover')).toBe(root.getPropertyValue('--accent-hover'));
+    expect(root.getPropertyValue('--accent-light')).toContain('color-mix(in oklab, #1565C0');
+
+    await store.updateSettings({ themeMode: 'dark' });
+    expect(root.getPropertyValue('--accent-color')).toBe('#1565C0');
+    expect(root.getPropertyValue('--accent-fill')).toBe('#1565C0');
+    expect(root.getPropertyValue('--accent-hover')).toContain('white 18%');
+
+    store.clearBranding();
+    expect(store.branding).toEqual({});
+    expect(document.querySelector('link[data-domain-icon]')).toBeNull();
+    expect(root.getPropertyValue('--accent-fill')).not.toBe('#1565C0');
+    expect(root.getPropertyValue('--accent-color')).not.toBe('#1565C0');
+
+    const icon = document.createElement('link');
+    icon.rel = 'icon';
+    icon.dataset.domainIcon = '';
+    document.head.append(icon);
+    clearSessionSettings(false);
+    expect(document.querySelector('link[data-domain-icon]')).toBeNull();
+  });
+
+  it('normalizes same-origin URLs in domainImage', () => {
+    const loc = new URL(window.location.href);
+    const defaultPort = loc.protocol === 'https:' ? '443' : '80';
+    const upperSameOrigin = `${loc.protocol}//${loc.hostname.toUpperCase()}${loc.port ? `:${loc.port}` : `:${defaultPort}`}/assets/logo.png`;
+    expect(domainImage(upperSameOrigin)).toBe(upperSameOrigin);
+    expect(domainImage('https://cdn.example.org/logo.png')).toBe('/proxy?url=https%3A%2F%2Fcdn.example.org%2Flogo.png');
+    expect(domainImage('not a url')).toBe('/proxy?url=not%20a%20url');
   });
 
   it('keeps domain preferences out of sign-in and the next account, even after another edit', async () => {

@@ -27,6 +27,7 @@ import (
 	"github.com/emersion/go-message/mail"
 	"github.com/emersion/go-message/textproto"
 	"github.com/migadu/alps"
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
 	"github.com/migadu/go-smtp"
@@ -5099,8 +5100,19 @@ func accountSettings(ctx *alps.Context, store provider.Store, get func(string, i
 
 func handleSettings(ctx *alps.Context) error {
 	store := ctx.Session.Store()
+	opts := ctx.Server.Options.Domain
+	var brandingCh chan alps.DomainBranding
+	if ctx.Request.Method != http.MethodPut && opts.BrandingEndpoint != "" {
+		brandingCh = make(chan alps.DomainBranding, 1)
+		reqCtx := ctx.Request.Context()
+		safego.Go("domain branding lookup", safego.Log(ctx.Server.Logger().Slog()), func() {
+			var b alps.DomainBranding
+			defer func() { brandingCh <- b }()
+			b = ctx.Session.DomainBranding(reqCtx, opts)
+		})
+	}
 	var defaults func() alps.DomainDefaults
-	if opts := ctx.Server.Options.Domain; opts.DefaultsEndpoint != "" {
+	if opts.DefaultsEndpoint != "" {
 		defaults = func() alps.DomainDefaults { return ctx.Session.DomainDefaults(ctx.Request.Context(), opts) }
 	}
 	settings, inherited, err := accountSettings(ctx, store, func(key string, out interface{}) error {
@@ -5447,10 +5459,15 @@ func handleSettings(ctx *alps.Context) error {
 
 	maxAttachmentMiB := float64(ctx.Session.AttachmentSizeLimit()) / (1 << 20)
 
+	var branding alps.DomainBranding
+	if brandingCh != nil {
+		branding = <-brandingCh
+	}
+
 	return ctx.JSON(http.StatusOK, map[string]interface{}{
 		"Settings":             settings,
 		"DomainDefaults":       inherited,
-		"Branding":             ctx.Session.DomainBranding(ctx.Request.Context(), ctx.Server.Options.Domain),
+		"Branding":             branding,
 		"Mailboxes":            mailboxes,
 		"AutoLogout":           settings.AutoLogout,
 		"MaxAttachmentMiB":     maxAttachmentMiB,

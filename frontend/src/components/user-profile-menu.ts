@@ -342,6 +342,7 @@ export class UserProfileMenu extends LitElement {
       // but keep the new cookies and the old account's local drafts.
       drafts?.clearAllComposers({ forgetAccount: true });
       clearSessionSettings(false);
+      this.settingsStore?.clearBranding();
       MessageCache.clear();
       sessionStorage.clear();
       if (response.requires_2fa) {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/migadu/alps"
 	"github.com/migadu/alps/provider"
@@ -95,5 +96,53 @@ func TestHTTP_DomainSettings(t *testing.T) {
 				t.Fatalf("got %d domain requests, want one", calls.Load())
 			}
 		})
+	}
+}
+
+func TestHTTP_DomainSettingsConcurrent(t *testing.T) {
+	bothArrived := make(chan struct{})
+	var arrived atomic.Int32
+	arrive := func() bool {
+		if arrived.Add(1) == 2 {
+			close(bothArrived)
+		}
+		select {
+		case <-bothArrived:
+			return true
+		case <-time.After(1500 * time.Millisecond):
+			return false
+		}
+	}
+
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !arrive() {
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return
+		}
+		switch r.URL.Path {
+		case "/defaults":
+			fmt.Fprint(w, `{"theme":"nord"}`)
+		case "/branding":
+			fmt.Fprint(w, `{"name":"Concurrent"}`)
+		}
+	}))
+	defer endpoint.Close()
+
+	s := newTestServerWithOptions(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) {
+		o.Domain.DefaultsEndpoint = endpoint.URL + "/defaults"
+		o.Domain.BrandingEndpoint = endpoint.URL + "/branding"
+		o.Domain.Timeout = "2s"
+	})
+	s.login()
+
+	var data struct {
+		DomainDefaults map[string]bool
+		Branding       alps.DomainBranding
+	}
+	r := s.do("GET", "/settings", nil)
+	s.expect(r, http.StatusOK)
+	r.json(t, &data)
+	if !data.DomainDefaults["theme"] || data.Branding.Name != "Concurrent" {
+		t.Fatalf("expected concurrent defaults and branding, got defaults=%v branding=%+v", data.DomainDefaults, data.Branding)
 	}
 }
