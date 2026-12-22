@@ -1072,6 +1072,19 @@ export class MessageReader extends LitElement {
       gap: 8px;
       padding: 0 16px 24px;
     }
+
+    /* On a phone the cards run nearly edge to edge: the margin around them
+       was width the messages did not have. */
+    @media (max-width: 768px) {
+      .thread-container {
+        gap: 12px;
+        padding-inline: 8px;
+      }
+
+      .conversation-reply {
+        padding-inline: 8px;
+      }
+    }
   `];
 
   /**

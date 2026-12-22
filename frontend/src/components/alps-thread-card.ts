@@ -385,6 +385,13 @@ export class AlpsThreadCard extends LitElement {
       .thread-card.expanded .thread-card-date {
         display: none;
       }
+      /* A phone has no width to give away: the card keeps its frame, and
+         what is inside it stands closer to it. */
+      .thread-card-header,
+      .thread-card .reader-meta,
+      .reader-text-wrapper {
+        padding-inline: 12px;
+      }
       .mobile-only {
         display: flex;
       }

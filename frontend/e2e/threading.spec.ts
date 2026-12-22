@@ -480,6 +480,24 @@ test("each message in a conversation can be expanded and read", async ({ page })
   await expect(bodyOf(cards(page).nth(0))).toContainText(chain.texts[0]);
 });
 
+test("on a phone a conversation's cards take the width of the screen", async ({ page }) => {
+  const chain = await deliverChain();
+  await page.setViewportSize({ width: 390, height: 800 });
+
+  await login(page);
+  await openRow(rows(page, chain.subject));
+  await expect(cards(page)).toHaveCount(3);
+  await expect(bodyOf(cards(page).nth(0))).toContainText(chain.texts[0]);
+
+  // The card, and the text inside it, measured from the edges of the screen.
+  const inset = (locator: Locator) => locator.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return Math.round(Math.max(box.left, window.innerWidth - box.right));
+  });
+  await expect.poll(() => inset(cards(page).nth(0))).toBeLessThanOrEqual(8);
+  await expect.poll(() => inset(bodyOf(cards(page).nth(0)))).toBeLessThanOrEqual(24);
+});
+
 test("opening a member the list never listed still shows the whole conversation", async ({ page }) => {
   const chain = await deliverChain();
 
