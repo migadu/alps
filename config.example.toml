@@ -504,7 +504,10 @@ level = "info"
 
 # Defaults endpoint (optional, default: disabled)
 # Queried only when the account has no saved base.settings record.
-# Optional JSON fields: theme, mode, language, signature.
+# Optional JSON fields: theme, mode, language, signature, auto_logout,
+# hour_format, date_format, week_start, calendar_display_zone,
+# show_remote_content, compose_format, preferred_view, layout, density,
+# enable_threading, calendar_event_duration.
 # defaults_endpoint = "https://config.example.org/defaults"
 
 # Branding endpoint (optional, default: disabled)

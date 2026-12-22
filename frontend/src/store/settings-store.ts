@@ -698,9 +698,9 @@ export class SettingsStore extends EventTarget {
       themeMode: choices.themeMode ?? browser.themeMode,
       colorFamily: choices.colorFamily ?? browser.colorFamily,
       language: choices.language ?? browser.language,
-      layoutMode: this.state.layoutMode,
-      densityMode: this.state.densityMode,
-      enableThreading: this.state.enableThreading,
+      layoutMode: choices.layoutMode ?? browser.layoutMode,
+      densityMode: choices.densityMode ?? browser.densityMode,
+      enableThreading: choices.enableThreading ?? browser.enableThreading,
       themeIframeContent: this.state.themeIframeContent,
       showSenderAvatars: this.state.showSenderAvatars,
       keyboardShortcuts: this.state.keyboardShortcuts
@@ -870,7 +870,9 @@ export class SettingsStore extends EventTarget {
             if (ui.layoutMode) updates.layoutMode = ui.layoutMode as LayoutMode;
             if (ui.densityMode) updates.densityMode = ui.densityMode as DensityMode;
             if (ui.sidebarCollapsed !== undefined) updates.sidebarCollapsed = ui.sidebarCollapsed;
-            if (ui.enableThreading !== undefined) updates.enableThreading = ui.enableThreading;
+            if (ui.enableThreading !== undefined && data.HasThreadCapability !== false) {
+              updates.enableThreading = ui.enableThreading;
+            }
             if (ui.themeIframeContent !== undefined) updates.themeIframeContent = ui.themeIframeContent;
             if (ui.showSenderAvatars !== undefined) updates.showSenderAvatars = ui.showSenderAvatars;
             if (ui.keyboardShortcuts !== undefined) updates.keyboardShortcuts = ui.keyboardShortcuts;

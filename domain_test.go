@@ -171,3 +171,83 @@ func TestDomainLookupLogging(t *testing.T) {
 		})
 	}
 }
+
+func TestDomainDefaultsExtendedValidation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/valid":
+			fmt.Fprint(w, `{
+				"auto_logout": 60,
+				"hour_format": "24",
+				"date_format": "YYYY-MM-DD",
+				"week_start": 0,
+				"calendar_display_zone": "Europe/Zurich",
+				"show_remote_content": "ask",
+				"compose_format": "text",
+				"preferred_view": "html",
+				"layout": "horizontal",
+				"density": "loose",
+				"enable_threading": false,
+				"calendar_event_duration": 30
+			}`)
+		case "/invalid":
+			fmt.Fprint(w, `{
+				"theme": "nord",
+				"auto_logout": -5,
+				"hour_format": "48",
+				"date_format": "DD/MM/YYYY",
+				"week_start": 2,
+				"calendar_display_zone": "Local",
+				"show_remote_content": "maybe",
+				"compose_format": "markdown",
+				"preferred_view": "rtf",
+				"layout": "grid",
+				"density": "tiny",
+				"enable_threading": true,
+				"calendar_event_duration": 1441
+			}`)
+		case "/unknown-zone":
+			fmt.Fprint(w, `{"auto_logout": 525601, "calendar_display_zone": "Mars/Olympus", "calendar_event_duration": 0}`)
+		}
+	}))
+	defer server.Close()
+
+	ctx := context.Background()
+	valid := (&Session{address: "user@example.org"}).DomainDefaults(ctx, DomainOptions{DefaultsEndpoint: server.URL + "/valid"})
+	if valid.AutoLogout == nil || *valid.AutoLogout != 60 ||
+		valid.HourFormat != "24" ||
+		valid.DateFormat != "YYYY-MM-DD" ||
+		valid.WeekStart == nil || *valid.WeekStart != 0 ||
+		valid.CalendarDisplayZone != "Europe/Zurich" ||
+		valid.ShowRemoteContent != "ask" ||
+		valid.ComposeFormat != "text" ||
+		valid.PreferredView != "html" ||
+		valid.Layout != "horizontal" ||
+		valid.Density != "loose" ||
+		valid.EnableThreading == nil || *valid.EnableThreading != false ||
+		valid.CalendarEventDuration == nil || *valid.CalendarEventDuration != 30 {
+		t.Fatalf("valid extended defaults = %+v", valid)
+	}
+
+	invalid := (&Session{address: "user@example.org"}).DomainDefaults(ctx, DomainOptions{DefaultsEndpoint: server.URL + "/invalid"})
+	if invalid.Theme != "nord" ||
+		invalid.AutoLogout != nil ||
+		invalid.HourFormat != "" ||
+		invalid.DateFormat != "" ||
+		invalid.WeekStart != nil ||
+		invalid.CalendarDisplayZone != "" ||
+		invalid.ShowRemoteContent != "" ||
+		invalid.ComposeFormat != "" ||
+		invalid.PreferredView != "" ||
+		invalid.Layout != "" ||
+		invalid.Density != "" ||
+		invalid.EnableThreading == nil || !*invalid.EnableThreading ||
+		invalid.CalendarEventDuration != nil {
+		t.Fatalf("invalid extended defaults not cleared cleanly = %+v", invalid)
+	}
+
+	unknown := (&Session{address: "user@example.org"}).DomainDefaults(ctx, DomainOptions{DefaultsEndpoint: server.URL + "/unknown-zone"})
+	if unknown.AutoLogout != nil || unknown.CalendarDisplayZone != "" || unknown.CalendarEventDuration != nil {
+		t.Fatalf("out-of-range/unknown fields accepted = %+v", unknown)
+	}
+}

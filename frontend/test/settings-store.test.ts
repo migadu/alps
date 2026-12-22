@@ -166,6 +166,66 @@ describe('signing in', () => {
     expect(calls.filter(c => c.key === 'PUT /settings').map(c => c.body)).toEqual([{ messages_per_page: 25 }]);
   });
 
+  it('applies extended domain defaults, respects missing thread capability, and keeps workspace prefs scoped to the account', async () => {
+    signedIn();
+    serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, {
+        HasThreadCapability: false,
+        DomainDefaults: {
+          auto_logout: true,
+          hour_format: true,
+          date_format: true,
+          week_start: true,
+          calendar_display_zone: true,
+          show_remote_content: true,
+          compose_format: true,
+          preferred_view: true,
+          layout: true,
+          density: true,
+          enable_threading: true,
+          calendar_event_duration: true,
+        },
+        Settings: {
+          auto_logout: 60,
+          hour_format: '24',
+          date_format: 'YYYY-MM-DD',
+          week_start: 0,
+          calendar_display_zone: 'Europe/Zurich',
+          show_remote_content: 'always',
+          compose_format: 'text',
+          preferred_view: 'text',
+          calendar_event_duration: 30,
+          ui: {
+            layoutMode: 'full',
+            densityMode: 'loose',
+            enableThreading: true,
+          },
+        },
+      }),
+    });
+    const store = new SettingsStore();
+    await store.ready;
+    expect(store.getState()).toMatchObject({
+      autoLogout: 60,
+      hourFormat: '24',
+      dateFormat: 'YYYY-MM-DD',
+      weekStart: 0,
+      calendarDisplayZone: 'Europe/Zurich',
+      showRemoteContent: 'always',
+      composeFormat: 'text',
+      preferredView: 'text',
+      layoutMode: 'full',
+      densityMode: 'loose',
+      enableThreading: false,
+      calendarEventDuration: 30,
+    });
+    const global = JSON.parse(localStorage.getItem('alps_settings') || '{}');
+    expect(global.layoutMode).toBeUndefined();
+    expect(global.densityMode).toBeUndefined();
+    expect(global.enableThreading).toBeUndefined();
+  });
+
   it.each([
     { fields: {}, family: 'nord', mode: 'dark' },
     { fields: { signature: true }, family: 'nord', mode: 'dark' },

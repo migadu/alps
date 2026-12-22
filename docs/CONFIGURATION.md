@@ -403,7 +403,24 @@ An invalid endpoint URL or non-positive `timeout` stops startup.
 Defaults are requested only when the store reports no `base.settings` entry. Even an empty saved object skips the lookup, and a store read error does not count as absence. Reading defaults never creates a record. The first settings save includes the inherited values, and subsequent sessions use the saved record. Inherited preferences stay with the account and do not change the theme or language of the sign-in page or another account in the same browser.
 
 ```json
-{"theme":"nord","mode":"dark","signature":"Regards,\nExample","language":"it"}
+{
+  "theme": "nord",
+  "mode": "dark",
+  "signature": "Regards,\nExample",
+  "language": "it",
+  "auto_logout": 60,
+  "hour_format": "24",
+  "date_format": "YYYY-MM-DD",
+  "week_start": 1,
+  "calendar_display_zone": "Europe/Zurich",
+  "show_remote_content": "ask",
+  "compose_format": "html",
+  "preferred_view": "html",
+  "layout": "vertical",
+  "density": "compact",
+  "enable_threading": true,
+  "calendar_event_duration": 30
+}
 ```
 
 | Field | Type | Accepted values |
@@ -412,6 +429,18 @@ Defaults are requested only when the store reports no `base.settings` entry. Eve
 | `mode` | String | `"light"`, `"dark"`, or `"auto"` (`"system"` is accepted as an alias for `"auto"`). An explicit `"auto"` overrides the browser's choice. Unknown values are ignored. |
 | `language` | String | An [ALPS language code](LOCALIZATION.md) or `"auto"`. Unknown codes (including underscore variants such as `en_US`) are ignored. |
 | `signature` | String | Plain-text signature of up to 2,048 Unicode characters (runes). Longer values are ignored so saving settings is never blocked. |
+| `auto_logout` | Integer | Idle timeout in whole minutes, `0` (`"Never"`) to `525600` (1 year). Capped by `[server] max_session_minutes` when set, and applied immediately to the active server session. Out-of-range values are ignored. |
+| `hour_format` | String | `"12"`, `"24"`, or `"auto"`. Unknown values are ignored. |
+| `date_format` | String | `"auto"`, `"YYYY-MM-DD"`, `"MM/DD/YYYY"`, or `"DD.MM.YYYY"`. Unknown values are ignored. |
+| `week_start` | Integer | `0` (Sunday) or `1` (Monday). Other values are ignored. |
+| `calendar_display_zone` | String | Named IANA time zone (up to 64 characters, e.g. `"Europe/Zurich"`; `"Local"` is rejected). Unknown zones are ignored. |
+| `show_remote_content` | String | `"ask"` or `"always"`. Unknown values are ignored. |
+| `compose_format` | String | `"html"` or `"text"`. Unknown values are ignored. |
+| `preferred_view` | String | `"html"` or `"text"`. Unknown values are ignored. |
+| `layout` | String | `"vertical"`, `"horizontal"`, or `"full"`. Unknown values are ignored. |
+| `density` | String | `"loose"`, `"normal"`, `"compact"`, or `"ultra-compact"`. Unknown values are ignored. |
+| `enable_threading` | Boolean | `true` or `false`. Clamped to `false` when the IMAP server does not advertise `THREAD`. |
+| `calendar_event_duration` | Integer | Default duration for new timed calendar events in whole minutes, `1` to `1440`. Out-of-range values are ignored. |
 
 ### Branding (`branding_endpoint`)
 

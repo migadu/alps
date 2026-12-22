@@ -5095,6 +5095,57 @@ func accountSettings(ctx *alps.Context, store provider.Store, get func(string, i
 		settings.Signature = d.Signature
 		inherited["signature"] = true
 	}
+	if d.AutoLogout != nil {
+		v := *d.AutoLogout
+		settings.AutoLogout = &v
+		inherited["auto_logout"] = true
+	}
+	if d.HourFormat != "" {
+		settings.HourFormat = d.HourFormat
+		inherited["hour_format"] = true
+	}
+	if d.DateFormat != "" {
+		settings.DateFormat = d.DateFormat
+		inherited["date_format"] = true
+	}
+	if d.WeekStart != nil {
+		v := *d.WeekStart
+		settings.WeekStart = &v
+		inherited["week_start"] = true
+	}
+	if d.CalendarDisplayZone != "" {
+		settings.CalendarDisplayZone = d.CalendarDisplayZone
+		inherited["calendar_display_zone"] = true
+	}
+	if d.ShowRemoteContent != "" {
+		settings.ShowRemoteContent = d.ShowRemoteContent
+		inherited["show_remote_content"] = true
+	}
+	if d.ComposeFormat != "" {
+		settings.ComposeFormat = d.ComposeFormat
+		inherited["compose_format"] = true
+	}
+	if d.PreferredView != "" {
+		settings.PreferredView = d.PreferredView
+		inherited["preferred_view"] = true
+	}
+	if d.Layout != "" {
+		settings.UI.LayoutMode = d.Layout
+		inherited["layout"] = true
+	}
+	if d.Density != "" {
+		settings.UI.DensityMode = d.Density
+		inherited["density"] = true
+	}
+	if d.EnableThreading != nil {
+		v := *d.EnableThreading
+		settings.UI.EnableThreading = &v
+		inherited["enable_threading"] = true
+	}
+	if d.CalendarEventDuration != nil {
+		settings.CalendarEventDuration = *d.CalendarEventDuration
+		inherited["calendar_event_duration"] = true
+	}
 	return settings, inherited, nil
 }
 
@@ -5120,6 +5171,20 @@ func handleSettings(ctx *alps.Context) error {
 	}, defaults)
 	if err != nil {
 		return fmt.Errorf("failed to load settings: %w", err)
+	}
+
+	if inherited["auto_logout"] && settings.AutoLogout != nil && ctx.Server != nil && ctx.Server.Sessions != nil {
+		dur := ctx.Server.Sessions.CalculateSessionDurationForVal(settings.AutoLogout)
+		if *settings.AutoLogout == 0 {
+			if capMin := int(dur / time.Minute); dur < 8760*time.Hour && capMin > 0 {
+				settings.AutoLogout = &capMin
+			}
+		} else if capMin := int(dur / time.Minute); capMin < *settings.AutoLogout {
+			settings.AutoLogout = &capMin
+		}
+		if ctx.Request.Method != http.MethodPut && ctx.Session != nil {
+			ctx.Session.UpdateDuration(dur)
+		}
 	}
 
 	if ctx.Request.Method == http.MethodPut {
@@ -5433,7 +5498,10 @@ func handleSettings(ctx *alps.Context) error {
 		return err
 	}
 
-	if settings.UI.EnableThreading == nil {
+	if !hasThreadCapability {
+		f := false
+		settings.UI.EnableThreading = &f
+	} else if settings.UI.EnableThreading == nil {
 		settings.UI.EnableThreading = &hasThreadCapability
 	}
 

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	_ "time/tzdata" // Calendar display zones accept named IANA zones without system tzdata.
 )
 
 // DomainOptions names two independent services. Neither receives a mailbox address.
@@ -44,10 +45,22 @@ func secureURL(u *url.URL) bool {
 }
 
 type DomainDefaults struct {
-	Theme     string `json:"theme"`
-	Mode      string `json:"mode"`
-	Language  string `json:"language"`
-	Signature string `json:"signature"`
+	Theme                 string `json:"theme"`
+	Mode                  string `json:"mode"`
+	Language              string `json:"language"`
+	Signature             string `json:"signature"`
+	AutoLogout            *int   `json:"auto_logout,omitempty"`
+	HourFormat            string `json:"hour_format,omitempty"`
+	DateFormat            string `json:"date_format,omitempty"`
+	WeekStart             *int   `json:"week_start,omitempty"`
+	CalendarDisplayZone   string `json:"calendar_display_zone,omitempty"`
+	ShowRemoteContent     string `json:"show_remote_content,omitempty"`
+	ComposeFormat         string `json:"compose_format,omitempty"`
+	PreferredView         string `json:"preferred_view,omitempty"`
+	Layout                string `json:"layout,omitempty"`
+	Density               string `json:"density,omitempty"`
+	EnableThreading       *bool  `json:"enable_threading,omitempty"`
+	CalendarEventDuration *int   `json:"calendar_event_duration,omitempty"`
 }
 
 type DomainBranding struct {
@@ -99,6 +112,57 @@ func (s *Session) DomainDefaults(ctx context.Context, opts DomainOptions) Domain
 		case "light", "dark", "auto":
 		default:
 			d.Mode = ""
+		}
+		if d.AutoLogout != nil && (*d.AutoLogout < 0 || *d.AutoLogout > 525600) {
+			d.AutoLogout = nil
+		}
+		switch d.HourFormat {
+		case "12", "24", "auto":
+		default:
+			d.HourFormat = ""
+		}
+		switch d.DateFormat {
+		case "auto", "YYYY-MM-DD", "MM/DD/YYYY", "DD.MM.YYYY":
+		default:
+			d.DateFormat = ""
+		}
+		if d.WeekStart != nil && *d.WeekStart != 0 && *d.WeekStart != 1 {
+			d.WeekStart = nil
+		}
+		if d.CalendarDisplayZone != "" {
+			if len(d.CalendarDisplayZone) > 64 || d.CalendarDisplayZone == "Local" {
+				d.CalendarDisplayZone = ""
+			} else if _, err := time.LoadLocation(d.CalendarDisplayZone); err != nil {
+				d.CalendarDisplayZone = ""
+			}
+		}
+		switch d.ShowRemoteContent {
+		case "ask", "always":
+		default:
+			d.ShowRemoteContent = ""
+		}
+		switch d.ComposeFormat {
+		case "html", "text":
+		default:
+			d.ComposeFormat = ""
+		}
+		switch d.PreferredView {
+		case "html", "text":
+		default:
+			d.PreferredView = ""
+		}
+		switch d.Layout {
+		case "vertical", "horizontal", "full":
+		default:
+			d.Layout = ""
+		}
+		switch d.Density {
+		case "loose", "normal", "compact", "ultra-compact":
+		default:
+			d.Density = ""
+		}
+		if d.CalendarEventDuration != nil && (*d.CalendarEventDuration < 1 || *d.CalendarEventDuration > 1440) {
+			d.CalendarEventDuration = nil
 		}
 		s.domain.defaults = d
 	})

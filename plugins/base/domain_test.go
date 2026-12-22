@@ -146,3 +146,127 @@ func TestHTTP_DomainSettingsConcurrent(t *testing.T) {
 		t.Fatalf("expected concurrent defaults and branding, got defaults=%v branding=%+v", data.DomainDefaults, data.Branding)
 	}
 }
+
+func TestAccountSettingsExtendedDefaults(t *testing.T) {
+	autoLogout := 45
+	weekStart := 0
+	threading := false
+	duration := 30
+	s, inherited, err := accountSettings(nil, noSettings{}, noSettings{}.Get, func() alps.DomainDefaults {
+		return alps.DomainDefaults{
+			AutoLogout:            &autoLogout,
+			HourFormat:            "24",
+			DateFormat:            "YYYY-MM-DD",
+			WeekStart:             &weekStart,
+			CalendarDisplayZone:   "Europe/Zurich",
+			ShowRemoteContent:     "always",
+			ComposeFormat:         "text",
+			PreferredView:         "text",
+			Layout:                "horizontal",
+			Density:               "loose",
+			EnableThreading:       &threading,
+			CalendarEventDuration: &duration,
+		}
+	})
+	if err != nil {
+		t.Fatalf("accountSettings error: %v", err)
+	}
+	if len(inherited) != 12 {
+		t.Fatalf("got %d inherited keys (%v), want 12", len(inherited), inherited)
+	}
+	if s.AutoLogout == nil || *s.AutoLogout != 45 ||
+		s.HourFormat != "24" ||
+		s.DateFormat != "YYYY-MM-DD" ||
+		s.WeekStart == nil || *s.WeekStart != 0 ||
+		s.CalendarDisplayZone != "Europe/Zurich" ||
+		s.ShowRemoteContent != "always" ||
+		s.ComposeFormat != "text" ||
+		s.PreferredView != "text" ||
+		s.UI.LayoutMode != "horizontal" ||
+		s.UI.DensityMode != "loose" ||
+		s.UI.EnableThreading == nil || *s.UI.EnableThreading != false ||
+		s.CalendarEventDuration != 30 {
+		t.Fatalf("unexpected settings = %+v (ui=%+v)", s, s.UI)
+	}
+}
+
+func TestHTTP_DomainSettingsExtendedDefaults(t *testing.T) {
+	var calls atomic.Int32
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		fmt.Fprint(w, `{
+			"auto_logout": 120,
+			"hour_format": "24",
+			"date_format": "DD.MM.YYYY",
+			"week_start": 0,
+			"calendar_display_zone": "Europe/Zurich",
+			"show_remote_content": "always",
+			"compose_format": "text",
+			"preferred_view": "text",
+			"layout": "full",
+			"density": "loose",
+			"enable_threading": true,
+			"calendar_event_duration": 30
+		}`)
+	}))
+	defer endpoint.Close()
+
+	s := newTestServerWithOptions(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) {
+		o.Domain.DefaultsEndpoint = endpoint.URL
+		o.MaxSessionDuration = 60 * time.Minute
+	})
+	s.login()
+
+	var data struct {
+		Settings       Settings
+		DomainDefaults map[string]bool
+		AutoLogout     *int
+	}
+	r := s.do("GET", "/settings", nil)
+	s.expect(r, http.StatusOK)
+	r.json(t, &data)
+
+	// auto_logout 120 is capped to MaxSessionDuration (60 minutes).
+	if data.Settings.AutoLogout == nil || *data.Settings.AutoLogout != 60 || data.AutoLogout == nil || *data.AutoLogout != 60 {
+		t.Fatalf("auto_logout not capped to 60: settings=%v top=%v", data.Settings.AutoLogout, data.AutoLogout)
+	}
+	if data.Settings.HourFormat != "24" ||
+		data.Settings.DateFormat != "DD.MM.YYYY" ||
+		data.Settings.WeekStart == nil || *data.Settings.WeekStart != 0 ||
+		data.Settings.CalendarDisplayZone != "Europe/Zurich" ||
+		data.Settings.ShowRemoteContent != "always" ||
+		data.Settings.ComposeFormat != "text" ||
+		data.Settings.PreferredView != "text" ||
+		data.Settings.UI.LayoutMode != "full" ||
+		data.Settings.UI.DensityMode != "loose" ||
+		data.Settings.CalendarEventDuration != 30 {
+		t.Fatalf("extended settings mismatch: %+v (ui=%+v)", data.Settings, data.Settings.UI)
+	}
+	// Fake provider lacks THREAD, so enable_threading must be clamped to false.
+	if data.Settings.UI.EnableThreading == nil || *data.Settings.UI.EnableThreading {
+		t.Fatalf("expected enable_threading clamped to false without THREAD capability, got %v", data.Settings.UI.EnableThreading)
+	}
+
+	// Saving another setting persists the inherited defaults and skips future lookups.
+	s.expect(s.do("PUT", "/settings", map[string]int{"messages_per_page": 25}), http.StatusOK)
+	var after struct {
+		Settings       Settings
+		DomainDefaults map[string]bool
+	}
+	r2 := s.do("GET", "/settings", nil)
+	s.expect(r2, http.StatusOK)
+	r2.json(t, &after)
+	if after.DomainDefaults != nil {
+		t.Fatalf("expected nil DomainDefaults after save, got %#v", after.DomainDefaults)
+	}
+	if after.Settings.AutoLogout == nil || *after.Settings.AutoLogout != 60 ||
+		after.Settings.HourFormat != "24" ||
+		after.Settings.WeekStart == nil || *after.Settings.WeekStart != 0 ||
+		after.Settings.CalendarDisplayZone != "Europe/Zurich" ||
+		after.Settings.CalendarEventDuration != 30 {
+		t.Fatalf("inherited defaults did not persist after PUT: %+v", after.Settings)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("got %d domain requests, want 1", calls.Load())
+	}
+}
