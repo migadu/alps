@@ -74,7 +74,7 @@ describe('signing in', () => {
     const calls = serve({
       'GET /session': () => json(200, { Username: USER }),
       'GET /settings': () => json(200, {
-        DomainDefaults: true,
+        DomainDefaults: { theme: true, mode: true, language: true, signature: true },
         Branding: { name: 'Example', favicon: 'https://example.com/icon.png', accent_color: '#1565C0' },
         Settings: { signature: 'Regards', language: 'it', ui: { themeMode: 'dark', colorFamily: 'nord' } },
       }),
@@ -88,6 +88,56 @@ describe('signing in', () => {
     window.dispatchEvent(new CustomEvent('session-cleared'));
     expect(store.branding).toEqual({});
     expect(document.querySelector('link[data-domain-icon]')).toBeNull();
+  });
+
+  it('keeps domain preferences out of sign-in and the next account, even after another edit', async () => {
+    signedIn();
+    let username = USER;
+    const calls = serve({
+      'GET /session': () => json(200, { Username: username }),
+      'GET /settings': () => json(200, username === USER ? {
+        DomainDefaults: { theme: true, mode: true, language: true },
+        Settings: { language: 'it', ui: { themeMode: 'dark', colorFamily: 'pixel' } },
+      } : { Settings: { ui: { themeMode: 'auto', colorFamily: 'default' } } }),
+      'PUT /settings': () => json(200, {}),
+    });
+    const store = new SettingsStore();
+    await store.ready;
+    await store.updateSettings({ messagesPerPage: 25 });
+    expect(readUserSettings(USER)).toMatchObject({ language: 'it', colorFamily: 'pixel', themeMode: 'dark' });
+    clearSessionSettings();
+    window.dispatchEvent(new CustomEvent('session-cleared'));
+    const original = { language: 'auto', themeMode: 'auto', colorFamily: 'default' };
+    expect(store.getState()).toMatchObject(original);
+    username = 'grace@example.org';
+    signedIn();
+    const next = new SettingsStore();
+    await next.ready;
+    expect(next.getState()).toMatchObject(original);
+    expect(calls.filter(c => c.key === 'PUT /settings').map(c => c.body)).toEqual([{ messages_per_page: 25 }]);
+  });
+
+  it.each([
+    { fields: {}, family: 'nord', mode: 'dark' },
+    { fields: { signature: true }, family: 'nord', mode: 'dark' },
+    { fields: { theme: true }, family: 'default', mode: 'dark' },
+    { fields: { mode: true }, family: 'nord', mode: 'auto' },
+  ])('overrides browser choices only for supplied fields $fields', async ({ fields, family, mode }) => {
+    signedIn();
+    const browser = { colorFamily: 'nord', themeMode: 'dark', language: 'fr' };
+    localStorage.setItem('alps_settings', JSON.stringify(browser));
+    const calls = serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, {
+        DomainDefaults: fields,
+        Settings: { ui: { themeMode: 'auto', colorFamily: 'default' }, signature: 'signature' in fields ? 'Hi' : '' },
+      }),
+    });
+    const store = new SettingsStore();
+    await store.ready;
+    expect(store.getState()).toMatchObject({ themeMode: mode, colorFamily: family, language: 'fr' });
+    expect(readUserSettings(null)).toMatchObject(browser);
+    expect(calls.map(c => c.key)).toEqual(['GET /session', 'GET /settings']);
   });
 
   it('reads the account\'s record and applies it, remembering whose it is', async () => {
