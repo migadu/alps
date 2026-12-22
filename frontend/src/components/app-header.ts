@@ -8,7 +8,7 @@ import { getMailboxLabel } from '../utils/ui';
 import { isComposingKey } from '../utils/active-element';
 import { changeTab, matchesTabRoute } from '../utils/routes';
 import { pageHash } from '../utils/settings-history';
-import { logoStyles, renderLogo } from '../utils/branding';
+import { domainImage, logoStyles, renderLogo } from '../utils/branding';
 import './alps-header';
 import './alps-input';
 import './alps-icon-btn';
@@ -181,7 +181,7 @@ export class AppHeader extends LitElement {
   render() {
     const brand = this.settingsStore?.branding;
     const logo = brand?.logo
-      ? html`<img class="logo" src=${brand.logo} alt=${brand.name ?? ''} referrerpolicy="no-referrer">`
+      ? html`<img class="logo" src=${domainImage(brand.logo)} alt=${brand.name ?? ''} referrerpolicy="no-referrer">`
       : renderLogo();
     return html`
       <alps-header 

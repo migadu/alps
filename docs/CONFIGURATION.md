@@ -386,8 +386,9 @@ The authenticated settings API requests each configured URL at most once per
 server session, adding the lower-case domain of the account address as a query
 parameter. For example, `GET /defaults?domain=example.org`. The mailbox name
 and login credentials stay on the server. Accounts without a domain skip both.
-The mailbox waits for the initial settings request. The login page still uses
-the deployment branding.
+ALPS shows a loader during the initial settings read. The mailbox opens as
+soon as the read finishes, even if the browser still has changes to save.
+The login page keeps the deployment branding.
 
 Return a JSON object (HTTP 200, at most 16 KiB). All fields are optional.
 Errors, redirects, invalid JSON and missing responses leave local values in
@@ -397,13 +398,18 @@ place. The two requests run in sequence and can each take the full timeout.
 entry. Even an empty saved object skips the lookup. A store error does not
 count as absence. Reading defaults never creates a record. The first settings
 save includes the inherited values and subsequent sessions use the saved record.
+Inherited preferences stay with the account. They do not change the theme or
+language of the sign-in page or another account in this browser.
 
 ```json
-{"theme":"nord","mode":"dark","signature":"Regards,\\nExample","language":"it"}
+{"theme":"nord","mode":"dark","signature":"Regards,\nExample","language":"it"}
 ```
 
 Use a built-in theme or `default`, a mode of `light`, `dark` or `auto`
-(`system` also means `auto`), a plain text signature and an ALPS language code.
+(`system` also means `auto`), a plain text signature of up to 2,048 characters
+and an [ALPS language code](LOCALIZATION.md) or `auto`. Omitted and invalid
+values leave the corresponding preferences alone. An explicit `default` theme
+or `auto` mode overrides the browser's choice.
 
 **Branding** is independent of saved preferences and never written to the store.
 
@@ -412,8 +418,11 @@ Use a built-in theme or `default`, a mode of `light`, `dark` or `auto`
 ```
 
 The desktop header shows the name as a tooltip and links the logo to support.
-Use trusted HTTPS assets since the browser requests them directly. The accent
-colour accepts six hexadecimal digits after `#`.
+Use absolute HTTPS URLs. The browser loads images on the webmail origin
+directly. ALPS fetches other logos and favicons through its authenticated
+[resource proxy](OPERATIONS.md#the-remote-content-proxy), so they must be
+publicly reachable from the server. The accent colour accepts six hexadecimal
+digits after `#`.
 
 ## 10. Branding (`[branding]`)
 What a deployment changes about how ALPS looks. Without this section ALPS looks as it ships: the Alps theme and the edelweiss as its logo. These settings reach the browser inside the page itself, so the sign-in page is drawn branded from its first paint.

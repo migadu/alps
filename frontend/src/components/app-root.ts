@@ -1,12 +1,14 @@
 import { ModalPortal } from '../utils/modal-portal';
 import { html, css, LitElement, nothing } from 'lit';
 import { renderIcon } from '../utils/ui';
+import { domainConfigured } from '../utils/branding';
 import { customElement, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { Router } from '../router';
 import { loadComponent, PLUGIN_LOAD_FAILED_EVENT, prefetchPages, registry, resetComponentLoadFailures } from '../plugin-registry';
 import './alps-page-load-error';
+import './alps-loader';
 
 // Import pages
 import '../pages/login-page';
@@ -325,7 +327,7 @@ export class AppRoot extends LitElement {
   @state() private pendingDomain?: Promise<void>;
 
   private waitForDomain() {
-    if (!document.querySelector('meta[name="alps-domain"]')) return;
+    if (!domainConfigured()) return;
     const pending = this.settingsStore.ready;
     this.pendingDomain = pending;
     const finish = () => {
@@ -1313,7 +1315,9 @@ export class AppRoot extends LitElement {
   };
 
   render() {
-    if (this.pendingDomain) return nothing;
+    if (this.pendingDomain) {
+      return html`<alps-loader full-height .text=${this.i18nStore.t('settings.loading')}></alps-loader>`;
+    }
     const totalOpen = this.activeComposers.filter(c => !c.minimized).length;
     const totalMinimized = this.activeComposers.filter(c => c.minimized).length;
     let openIndex = 0;

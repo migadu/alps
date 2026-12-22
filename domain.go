@@ -65,6 +65,13 @@ type domainState struct {
 	branding     DomainBranding
 }
 
+// The interface's dictionary names, checked against frontend/src/i18n in
+// TestDomainLanguages. A syntactically valid language tag alone is not enough.
+var domainLanguages = []string{
+	"ar", "da", "de", "en", "es", "fr", "hi", "id", "it", "ja",
+	"ko", "nl", "pt", "pt-BR", "rs", "ru", "sr", "tr", "zh-Hans", "zh-Hant",
+}
+
 var domainAccent = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func (s *Session) DomainDefaults(ctx context.Context, opts DomainOptions) DomainDefaults {
@@ -75,6 +82,9 @@ func (s *Session) DomainDefaults(ctx context.Context, opts DomainOptions) Domain
 		}
 		if !slices.Contains(Themes, d.Theme) && d.Theme != "default" {
 			d.Theme = ""
+		}
+		if d.Language != "auto" && !slices.Contains(domainLanguages, d.Language) {
+			d.Language = ""
 		}
 		switch d.Mode {
 		case "system":

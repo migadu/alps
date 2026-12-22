@@ -305,18 +305,19 @@ ALPS connects to the services it is configured for, and two features fetch from 
 | The ManageSieve server | With the `managesieve` plugin, for each filter and auto-reply request | ManageSieve, 15-second connect timeout ([FILTERS.md](FILTERS.md)) |
 | The CalDAV and CardDAV servers | With the `caldav` and `carddav` plugins: one `OPTIONS` request to each global `server` at startup, then as the user works | HTTP or HTTPS ([CDAV.md](CDAV.md)) |
 | The CalDAV and CardDAV servers users enter in Settings | When a user saves a connection, then as the user works | HTTPS, at public addresses only; with `dav_allow_private_servers`, also HTTP and any address ([CDAV.md](CDAV.md#personal-servers)) |
+| The optional domain defaults and branding endpoints | After sign-in, at most once each per session | HTTPS, 2-second timeout per request by default ([configuration](CONFIGURATION.md#domain-configuration-domain)) |
 | The password-change endpoint | With `[plugin.password]` and an `endpoint`, for each change | HTTP or HTTPS, 15-second timeout ([PASSWORD_CHANGE.md](PASSWORD_CHANGE.md)) |
 | Let's Encrypt | With `provider = "letsencrypt"`: `https://acme-v02.api.letsencrypt.org/directory`, or `directory_url` | HTTPS ([TLS.md](TLS.md)) |
 | S3 | With `storage_provider = "s3"`: the S3 `endpoint`, or AWS S3 when none is set | HTTPS, or HTTP for an `http://` endpoint |
 | The other ALPS nodes | With `[cluster]`: each peer's gossip port (default 7946) | TCP and UDP ([CLUSTER.md](CLUSTER.md)) |
 | DNS | Every host name above, and the TXT and SRV lookups listed [below](#dns-lookups) | DNS |
-| Any public web host | Remote content through `/proxy`, and BIMI logos | HTTP and HTTPS, on any port a URL names |
+| Any public web host | Remote content and external domain branding images through `/proxy`, and BIMI logos | HTTP and HTTPS, on any port a URL names |
 
 Inbound traffic is covered in [TLS.md](TLS.md): the HTTPS listener, the ACME challenges, the settings for a reverse proxy in front of ALPS, and health checks (see [Uploads, the Event Stream and Caching](TLS.md#uploads-the-event-stream-and-caching)).
 
 ### The Remote-Content Proxy
 
-`GET /proxy?url=<absolute http or https URL>` fetches a resource for the message view. Only signed-in sessions can use it.
+`GET /proxy?url=<absolute http or https URL>` fetches a resource for the message view or a domain logo or favicon hosted on another origin. Only signed-in sessions can use it.
 
 The web app sends a message's remote images, CSS `url()` references, fonts and `srcset` candidates through the proxy, and only when remote content is allowed for that message. Each user chooses under Settings > Reading & Composing > Show Remote Content: **Always ask** (the default) or **Always load**. With Always ask, remote resources stay blocked until the user clicks **Load remote content** for the message. No configuration key turns the proxy off for everyone.
 
@@ -356,7 +357,7 @@ The CalDAV server, not ALPS, connects to the Web Push endpoint a browser registe
 
 The proxy and the BIMI fetch use no HTTP proxy: `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` are ignored for them. Nor do the requests to the CalDAV and CardDAV servers users enter in Settings, while `dav_allow_private_servers` is off. They resolve names through the host's resolver and connect directly. A host whose outbound web traffic has to pass an HTTP proxy cannot load remote content or BIMI logos, nor reach such servers. It needs direct outbound HTTP and HTTPS, and DNS.
 
-The other HTTP clients (CalDAV and CardDAV for the administrator's servers, and for the users' own when `dav_allow_private_servers` is on, the startup `OPTIONS` checks, the password endpoint, ACME and S3) use Go's standard proxy settings, so `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` do apply to them. IMAP, SMTP, ManageSieve and gossip are direct TCP connections (and UDP for gossip), which no HTTP proxy carries.
+The other HTTP clients (CalDAV and CardDAV for the administrator's servers, and for the users' own when `dav_allow_private_servers` is on, the startup `OPTIONS` checks, the domain configuration and password endpoints, ACME and S3) use Go's standard proxy settings, so `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` do apply to them. IMAP, SMTP, ManageSieve and gossip are direct TCP connections (and UDP for gossip), which no HTTP proxy carries.
 
 ### DNS Lookups
 

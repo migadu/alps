@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -44,5 +47,22 @@ func TestDomainLookups(t *testing.T) {
 	opts.DefaultsEndpoint = server.URL
 	if got := (&Session{username: "other@example.org"}).DomainDefaults(ctx, opts); got != (DomainDefaults{}) {
 		t.Fatalf("accepted malformed defaults: %+v", got)
+	}
+}
+
+func TestDomainLanguages(t *testing.T) {
+	entries, err := os.ReadDir("frontend/src/i18n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var codes []string
+	for _, e := range entries {
+		if code, ok := strings.CutSuffix(e.Name(), ".ts"); ok {
+			codes = append(codes, code)
+		}
+	}
+	slices.Sort(codes)
+	if !slices.Equal(codes, domainLanguages) {
+		t.Fatalf("domain languages %v, want %v", domainLanguages, codes)
 	}
 }

@@ -5061,7 +5061,12 @@ func parseWeekStartOption(val interface{}) int {
 
 // Only the settings API inherits domain preferences. Other reads, including
 // those during sign-in, must not start a lookup before authentication ends.
-func accountSettings(ctx *alps.Context, store provider.Store, get func(string, interface{}) error, defaults func() alps.DomainDefaults) (*Settings, bool, error) {
+//
+// The map names the fields supplied by the domain. Even an empty map tells
+// the browser to leave a missing record alone: auto-saving a language after
+// a failed lookup would prevent the next session from trying again. A nil
+// map means an existing record or a deployment without domain defaults.
+func accountSettings(ctx *alps.Context, store provider.Store, get func(string, interface{}) error, defaults func() alps.DomainDefaults) (*Settings, map[string]bool, error) {
 	missing := false
 	settings, err := settingsFrom(ctx, store, func(key string, out interface{}) error {
 		err := get(key, out)
@@ -5069,22 +5074,27 @@ func accountSettings(ctx *alps.Context, store provider.Store, get func(string, i
 		return err
 	})
 	if err != nil || !missing || defaults == nil {
-		return settings, false, err
+		return settings, nil, err
 	}
+	inherited := make(map[string]bool)
 	d := defaults()
 	if d.Theme != "" {
 		settings.UI.ColorFamily = d.Theme
+		inherited["theme"] = true
 	}
 	if d.Mode != "" {
 		settings.UI.ThemeMode = d.Mode
+		inherited["mode"] = true
 	}
 	if d.Language != "" {
 		settings.Language = d.Language
+		inherited["language"] = true
 	}
-	if utf8.RuneCountInString(d.Signature) <= maxSignatureRunes {
+	if d.Signature != "" && utf8.RuneCountInString(d.Signature) <= maxSignatureRunes {
 		settings.Signature = d.Signature
+		inherited["signature"] = true
 	}
-	return settings, true, nil
+	return settings, inherited, nil
 }
 
 func handleSettings(ctx *alps.Context) error {
@@ -5709,10 +5719,8 @@ func handleProxy(ctx *alps.Context) error {
 		ctx.Response.Header().Set("Content-Length", strconv.Itoa(size))
 	}
 
-	// The upstream body is untrusted. Proxied content is only ever consumed as a
-	// subresource (img/link/font) from inside the sandboxed message iframe, so
-	// prevent it from being rendered as an active document if fetched directly:
-	// SVGs with inline scripts must not execute in this origin.
+	// The message frame and domain branding use these as subresources.
+	// Keep the upstream body sandboxed even when opened as a document.
 	ctx.Response.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	ctx.Response.Header().Set("X-Content-Type-Options", "nosniff")
 	ctx.Response.Header().Set("Content-Disposition", "attachment")

@@ -1,6 +1,6 @@
 # Localization and RTL in ALPS
 
-The ALPS web interface is translated in the browser. It ships dictionaries for 20 languages. Each user picks one in Settings > Localization, or leaves the setting on Auto and gets the language their browser prefers. Arabic is written right to left, and the layout mirrors for it. The server has no language setting of its own.
+The ALPS web interface is translated in the browser. It ships dictionaries for 20 languages. Each user picks one in Settings > Localization, or leaves the setting on Auto and gets the language their browser prefers. Arabic is written right to left, and the layout mirrors for it. A deployment can also supply a [domain default](CONFIGURATION.md#domain-configuration-domain) after sign-in for an account with no saved settings.
 
 This page is for contributors who add or change translations, and for operators who want to know where a user's language comes from.
 

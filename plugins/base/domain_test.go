@@ -25,12 +25,12 @@ func TestAccountSettingsPresence(t *testing.T) {
 		get := func(string, interface{}) error { return result }
 		s, inherited, err := accountSettings(nil, noSettings{}, get, defaults)
 		if result != provider.ErrNoStoreEntry {
-			if calls != 0 || inherited || err != result {
+			if calls != 0 || inherited != nil || err != result {
 				t.Fatalf("read %v: %d calls, inherited %v, error %v", result, calls, inherited, err)
 			}
 			continue
 		}
-		if err != nil || !inherited || calls != 1 || s.UI.ColorFamily != "nord" || s.UI.ThemeMode != "dark" ||
+		if err != nil || len(inherited) != 4 || calls != 1 || s.UI.ColorFamily != "nord" || s.UI.ThemeMode != "dark" ||
 			s.Language != "it" || s.Signature != "Regards" || s.MessagesPerPage != 50 {
 			t.Fatalf("missing record: %d calls, settings %+v, error %v", calls, s, err)
 		}
