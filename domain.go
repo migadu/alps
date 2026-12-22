@@ -65,7 +65,7 @@ type domainState struct {
 	branding     DomainBranding
 }
 
-var domainAccent = regexp.MustCompile(`^#[0-9a-fA-F]{6})
+var domainAccent = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func (s *Session) DomainDefaults(ctx context.Context, opts DomainOptions) DomainDefaults {
 	s.domain.defaultsOnce.Do(func() {

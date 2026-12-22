@@ -69,6 +69,27 @@ afterEach(() => {
 });
 
 describe('signing in', () => {
+  it('applies domain defaults without saving them and clears branding on sign-out', async () => {
+    signedIn();
+    const calls = serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, {
+        DomainDefaults: true,
+        Branding: { name: 'Example', favicon: 'https://example.com/icon.png', accent_color: '#1565C0' },
+        Settings: { signature: 'Regards', language: 'it', ui: { themeMode: 'dark', colorFamily: 'nord' } },
+      }),
+    });
+    const store = new SettingsStore();
+    await store.ready;
+    expect(store.getState()).toMatchObject({ signature: 'Regards', language: 'it', themeMode: 'dark', colorFamily: 'nord' });
+    expect(store.branding.name).toBe('Example');
+    expect(document.querySelector('link[data-domain-icon]')).not.toBeNull();
+    expect(calls.map(call => call.key)).toEqual(['GET /session', 'GET /settings']);
+    window.dispatchEvent(new CustomEvent('session-cleared'));
+    expect(store.branding).toEqual({});
+    expect(document.querySelector('link[data-domain-icon]')).toBeNull();
+  });
+
   it('reads the account\'s record and applies it, remembering whose it is', async () => {
     signedIn();
     const changed = record('alps-active-user-changed');
