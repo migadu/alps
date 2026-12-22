@@ -10,6 +10,18 @@ function meta(name: string): string | null {
   return document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content || null;
 }
 
+export const domainConfigured = () => !!document.querySelector('meta[name="alps-domain"]');
+
+/** Keep domain images on this origin under the shell's image policy. The
+ * authenticated resource proxy already bounds remote fetches and restricts
+ * them to public destinations. A deployment's own assets need no proxy. */
+export function domainImage(url: string): string {
+  try {
+    if (new URL(url).origin === window.location.origin) return url;
+  } catch {}
+  return `/proxy?url=${encodeURIComponent(url)}`;
+}
+
 /** The colour theme for anyone who has not picked one. */
 export const defaultTheme = () => meta('alps-default-theme');
 

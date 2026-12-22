@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'lit';
 import { SettingsStore, activeUsername, clearSessionSettings, readUserSettings } from '../src/store/settings-store';
+import { domainImage } from '../src/utils/branding';
 import { renderIcon, setIconSet } from '../src/utils/ui';
 
 const USER = 'ada@example.com';
@@ -69,6 +70,185 @@ afterEach(() => {
 });
 
 describe('signing in', () => {
+  it('applies domain defaults without saving them and clears branding on sign-out', async () => {
+    signedIn();
+    const calls = serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, {
+        DomainDefaults: { theme: true, mode: true, language: true, signature: true },
+        Branding: { name: 'Example', favicon: 'https://example.com/icon.png', accent_color: '#1565C0' },
+        Settings: { signature: 'Regards', language: 'it', ui: { themeMode: 'dark', colorFamily: 'nord' } },
+      }),
+    });
+    const store = new SettingsStore();
+    await store.ready;
+    expect(store.getState()).toMatchObject({ signature: 'Regards', language: 'it', themeMode: 'dark', colorFamily: 'nord' });
+    expect(store.branding.name).toBe('Example');
+    expect(document.querySelector('link[data-domain-icon]')).not.toBeNull();
+    expect(calls.map(call => call.key)).toEqual(['GET /session', 'GET /settings']);
+    window.dispatchEvent(new CustomEvent('session-cleared'));
+    expect(store.branding).toEqual({});
+    expect(document.querySelector('link[data-domain-icon]')).toBeNull();
+  });
+
+  it('overrides full accent token family with oklab mixes and clears branding on teardown', async () => {
+    signedIn();
+    serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, {
+        DomainDefaults: { theme: true, mode: true },
+        Branding: { name: 'Example', favicon: 'https://example.com/icon.png', accent_color: '#1565C0' },
+        Settings: { ui: { themeMode: 'light', colorFamily: 'migadu' } },
+      }),
+    });
+    const store = new SettingsStore();
+    await store.ready;
+    const root = document.documentElement.style;
+    expect(root.getPropertyValue('--accent-color')).toBe('#1565C0');
+    expect(root.getPropertyValue('--accent-fill')).toBe('#1565C0');
+    expect(root.getPropertyValue('--accent-hover')).toContain('color-mix(in oklab, #1565C0');
+    expect(root.getPropertyValue('--accent-hover')).not.toContain('oklch');
+    expect(root.getPropertyValue('--accent-fill-hover')).toBe(root.getPropertyValue('--accent-hover'));
+    expect(root.getPropertyValue('--accent-light')).toContain('color-mix(in oklab, #1565C0');
+
+    await store.updateSettings({ themeMode: 'dark' });
+    expect(root.getPropertyValue('--accent-color')).toBe('#1565C0');
+    expect(root.getPropertyValue('--accent-fill')).toBe('#1565C0');
+    expect(root.getPropertyValue('--accent-hover')).toContain('white 18%');
+
+    store.clearBranding();
+    expect(store.branding).toEqual({});
+    expect(document.querySelector('link[data-domain-icon]')).toBeNull();
+    expect(root.getPropertyValue('--accent-fill')).not.toBe('#1565C0');
+    expect(root.getPropertyValue('--accent-color')).not.toBe('#1565C0');
+
+    const icon = document.createElement('link');
+    icon.rel = 'icon';
+    icon.dataset.domainIcon = '';
+    document.head.append(icon);
+    clearSessionSettings(false);
+    expect(document.querySelector('link[data-domain-icon]')).toBeNull();
+  });
+
+  it('normalizes same-origin URLs in domainImage', () => {
+    const loc = new URL(window.location.href);
+    const defaultPort = loc.protocol === 'https:' ? '443' : '80';
+    const upperSameOrigin = `${loc.protocol}//${loc.hostname.toUpperCase()}${loc.port ? `:${loc.port}` : `:${defaultPort}`}/assets/logo.png`;
+    expect(domainImage(upperSameOrigin)).toBe(upperSameOrigin);
+    expect(domainImage('https://cdn.example.org/logo.png')).toBe('/proxy?url=https%3A%2F%2Fcdn.example.org%2Flogo.png');
+    expect(domainImage('not a url')).toBe('/proxy?url=not%20a%20url');
+  });
+
+  it('keeps domain preferences out of sign-in and the next account, even after another edit', async () => {
+    signedIn();
+    let username = USER;
+    const calls = serve({
+      'GET /session': () => json(200, { Username: username }),
+      'GET /settings': () => json(200, username === USER ? {
+        DomainDefaults: { theme: true, mode: true, language: true },
+        Settings: { language: 'it', ui: { themeMode: 'dark', colorFamily: 'pixel' } },
+      } : { Settings: { ui: { themeMode: 'auto', colorFamily: 'default' } } }),
+      'PUT /settings': () => json(200, {}),
+    });
+    const store = new SettingsStore();
+    await store.ready;
+    await store.updateSettings({ messagesPerPage: 25 });
+    expect(readUserSettings(USER)).toMatchObject({ language: 'it', colorFamily: 'pixel', themeMode: 'dark' });
+    clearSessionSettings();
+    window.dispatchEvent(new CustomEvent('session-cleared'));
+    const original = { language: 'auto', themeMode: 'auto', colorFamily: 'default' };
+    expect(store.getState()).toMatchObject(original);
+    username = 'grace@example.org';
+    signedIn();
+    const next = new SettingsStore();
+    await next.ready;
+    expect(next.getState()).toMatchObject(original);
+    expect(calls.filter(c => c.key === 'PUT /settings').map(c => c.body)).toEqual([{ messages_per_page: 25 }]);
+  });
+
+  it('applies extended domain defaults, respects missing thread capability, and keeps workspace prefs scoped to the account', async () => {
+    signedIn();
+    serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, {
+        HasThreadCapability: false,
+        DomainDefaults: {
+          auto_logout: true,
+          hour_format: true,
+          date_format: true,
+          week_start: true,
+          calendar_display_zone: true,
+          show_remote_content: true,
+          compose_format: true,
+          preferred_view: true,
+          layout: true,
+          density: true,
+          enable_threading: true,
+          calendar_event_duration: true,
+        },
+        Settings: {
+          auto_logout: 60,
+          hour_format: '24',
+          date_format: 'YYYY-MM-DD',
+          week_start: 0,
+          calendar_display_zone: 'Europe/Zurich',
+          show_remote_content: 'always',
+          compose_format: 'text',
+          preferred_view: 'text',
+          calendar_event_duration: 30,
+          ui: {
+            layoutMode: 'full',
+            densityMode: 'loose',
+            enableThreading: true,
+          },
+        },
+      }),
+    });
+    const store = new SettingsStore();
+    await store.ready;
+    expect(store.getState()).toMatchObject({
+      autoLogout: 60,
+      hourFormat: '24',
+      dateFormat: 'YYYY-MM-DD',
+      weekStart: 0,
+      calendarDisplayZone: 'Europe/Zurich',
+      showRemoteContent: 'always',
+      composeFormat: 'text',
+      preferredView: 'text',
+      layoutMode: 'full',
+      densityMode: 'loose',
+      enableThreading: false,
+      calendarEventDuration: 30,
+    });
+    const global = JSON.parse(localStorage.getItem('alps_settings') || '{}');
+    expect(global.layoutMode).toBeUndefined();
+    expect(global.densityMode).toBeUndefined();
+    expect(global.enableThreading).toBeUndefined();
+  });
+
+  it.each([
+    { fields: {}, family: 'nord', mode: 'dark' },
+    { fields: { signature: true }, family: 'nord', mode: 'dark' },
+    { fields: { theme: true }, family: 'default', mode: 'dark' },
+    { fields: { mode: true }, family: 'nord', mode: 'auto' },
+  ])('overrides browser choices only for supplied fields $fields', async ({ fields, family, mode }) => {
+    signedIn();
+    const browser = { colorFamily: 'nord', themeMode: 'dark', language: 'fr' };
+    localStorage.setItem('alps_settings', JSON.stringify(browser));
+    const calls = serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, {
+        DomainDefaults: fields,
+        Settings: { ui: { themeMode: 'auto', colorFamily: 'default' }, signature: 'signature' in fields ? 'Hi' : '' },
+      }),
+    });
+    const store = new SettingsStore();
+    await store.ready;
+    expect(store.getState()).toMatchObject({ themeMode: mode, colorFamily: family, language: 'fr' });
+    expect(readUserSettings(null)).toMatchObject(browser);
+    expect(calls.map(c => c.key)).toEqual(['GET /session', 'GET /settings']);
+  });
+
   it('reads the account\'s record and applies it, remembering whose it is', async () => {
     signedIn();
     const changed = record('alps-active-user-changed');

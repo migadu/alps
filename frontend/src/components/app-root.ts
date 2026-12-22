@@ -1,12 +1,14 @@
 import { ModalPortal } from '../utils/modal-portal';
 import { html, css, LitElement, nothing } from 'lit';
 import { renderIcon } from '../utils/ui';
+import { domainConfigured } from '../utils/branding';
 import { customElement, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { Router } from '../router';
 import { loadComponent, PLUGIN_LOAD_FAILED_EVENT, prefetchPages, registry, resetComponentLoadFailures } from '../plugin-registry';
 import './alps-page-load-error';
+import './alps-loader';
 
 // Import pages
 import '../pages/login-page';
@@ -295,6 +297,7 @@ export class AppRoot extends LitElement {
 
     // Fetch enabled plugins
     if (isLoggedIn) {
+      this.waitForDomain();
       this._fetchSessionData();
     }
   }
@@ -321,7 +324,20 @@ export class AppRoot extends LitElement {
     this.schedulePluginPagePrefetch();
   };
 
+  @state() private pendingDomain?: Promise<void>;
+
+  private waitForDomain() {
+    if (!domainConfigured()) return;
+    const pending = this.settingsStore.ready;
+    this.pendingDomain = pending;
+    const finish = () => {
+      if (this.pendingDomain === pending) this.pendingDomain = undefined;
+    };
+    pending.then(finish, finish);
+  }
+
   private _handleUserLoggedIn = () => {
+    this.waitForDomain();
     this._fetchSessionData();
   };
 
@@ -842,6 +858,7 @@ export class AppRoot extends LitElement {
   }
 
   private _handleSessionCleared = () => {
+    this.pendingDomain = undefined;
     this.shortcutsOpen = false;
     this.sessionDataGeneration++;
     clearTimeout(this.sessionDataRetry);
@@ -1298,6 +1315,9 @@ export class AppRoot extends LitElement {
   };
 
   render() {
+    if (this.pendingDomain) {
+      return html`<alps-loader full-height .text=${this.i18nStore.t('settings.loading')}></alps-loader>`;
+    }
     const totalOpen = this.activeComposers.filter(c => !c.minimized).length;
     const totalMinimized = this.activeComposers.filter(c => c.minimized).length;
     let openIndex = 0;

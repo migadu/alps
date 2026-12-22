@@ -2,6 +2,7 @@ import { signatureFrom, signatureText, type Signature } from '../utils/signature
 import { createContext } from '@lit/context';
 import { THEME_BUNDLES, themeFamily } from './themes';
 import { setIconSet } from '../utils/ui';
+import { domainConfigured, domainImage } from '../utils/branding';
 import { Logger } from '../utils/logger';
 import { DEFAULT_MAX_IDENTITIES, identitiesFrom, type Identity } from '../utils/identities';
 
@@ -348,6 +349,30 @@ function readUnsaved(username: string): Map<ServerKey, Unsaved> {
 
 export class SettingsStore extends EventTarget {
   private state: SettingsState;
+  private domainSettings = domainConfigured();
+  // The shell waits for this account's first settings response only when
+  // the deployment enables domain configuration.
+  ready: Promise<void> = Promise.resolve();
+  branding: { name?: string; logo?: string; favicon?: string; support_url?: string; accent_color?: string } = {};
+
+  private setBranding(value: typeof this.branding = {}) {
+    this.branding = value;
+    document.querySelector('link[data-domain-icon]')?.remove();
+    if (value.favicon) {
+      const icon = document.createElement('link');
+      icon.rel = 'icon';
+      icon.dataset.domainIcon = '';
+      icon.href = domainImage(value.favicon);
+      document.head.append(icon);
+    }
+  }
+
+  clearBranding() {
+    this.setBranding();
+    this.applyTheme();
+    this.notify();
+  }
+
   private initialFetchCompleted = false;
   /** The last read of the server record failed, so saving stays blocked until a
    * read succeeds; see _saveBackendSettings. */
@@ -399,6 +424,7 @@ export class SettingsStore extends EventTarget {
 
     window.addEventListener('session-cleared', () => {
       this.beginEpoch();
+      this.setBranding();
       this.announcedUser = null;
       this.initialFetchCompleted = false;
       this.settingsReadFailed = false;
@@ -416,7 +442,8 @@ export class SettingsStore extends EventTarget {
       this.beginEpoch();
       this.cancelRetry();
       this.failures = 0;
-      this.initializeSession(username);
+      this.setBranding();
+      this.ready = this.initializeSession(username);
     });
 
     // The push service found push turned off since the settings were read
@@ -435,7 +462,7 @@ export class SettingsStore extends EventTarget {
 
     window.addEventListener('pagehide', this.flushSignature);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
-    this.initializeSession();
+    this.ready = this.initializeSession();
   }
 
   private handleVisibilityChange = () => {
@@ -500,8 +527,12 @@ export class SettingsStore extends EventTarget {
       }
     }
 
-    // Now fetch backend settings (which will merge with the loaded user settings)
     await this._fetchBackendSettings();
+    // The shell can open once the read settles. An outstanding edit or a
+    // language save must not keep it waiting for a second round trip.
+    if (epoch === this.epoch && this.initialFetchCompleted && this.unsaved.size > 0) {
+      void this._saveBackendSettings();
+    }
   }
 
   /**
@@ -648,7 +679,7 @@ export class SettingsStore extends EventTarget {
     return mergedState;
   }
 
-  private saveSettings() {
+  private saveSettings(choices: Partial<SettingsState> = {}) {
     const username = this.state.loginUsername || activeUsername();
     if (username) {
       if (!this.state.loginUsername) {
@@ -659,14 +690,17 @@ export class SettingsStore extends EventTarget {
       this.rememberActiveUser(username);
     }
     
-    // Always save a minimized public dictionary (theme/language only) to global key for pre-login UI
+    // A domain's values belong to the account, including after the first
+    // save makes them indistinguishable from ordinary saved preferences.
+    // Only choices made here may change what sign-in and other accounts see.
+    const browser = this.domainSettings ? readUserSettings(null) : this.state;
     const globalSettings = {
-      themeMode: this.state.themeMode,
-      colorFamily: this.state.colorFamily,
-      language: this.state.language,
-      layoutMode: this.state.layoutMode,
-      densityMode: this.state.densityMode,
-      enableThreading: this.state.enableThreading,
+      themeMode: choices.themeMode ?? browser.themeMode,
+      colorFamily: choices.colorFamily ?? browser.colorFamily,
+      language: choices.language ?? browser.language,
+      layoutMode: choices.layoutMode ?? browser.layoutMode,
+      densityMode: choices.densityMode ?? browser.densityMode,
+      enableThreading: choices.enableThreading ?? browser.enableThreading,
       themeIframeContent: this.state.themeIframeContent,
       showSenderAvatars: this.state.showSenderAvatars,
       keyboardShortcuts: this.state.keyboardShortcuts
@@ -732,8 +766,8 @@ export class SettingsStore extends EventTarget {
       : this.state;
     this.state = { ...before, ...updates };
 
-    this.saveSettings();
-    
+    this.saveSettings(updates);
+
     if (updates.themeMode !== undefined || updates.colorFamily !== undefined) {
       this.applyTheme();
     }
@@ -814,6 +848,12 @@ export class SettingsStore extends EventTarget {
         }
 
         if (data && data.Settings) {
+          this.setBranding(data.Branding);
+          // null for a saved record or disabled defaults, {} when no field
+          // was supplied. Neither an omitted theme nor a failed request
+          // should override a browser choice with the server's fallback.
+          const inherited = data.DomainDefaults;
+          if (inherited) this.domainSettings = true;
           const s = data.Settings;
           updates.calendarOrder = Array.isArray(s.ui?.calendarOrder)
             ? s.ui.calendarOrder.filter((path: unknown): path is string => typeof path === 'string')
@@ -821,18 +861,18 @@ export class SettingsStore extends EventTarget {
           
           if (s.ui) {
             const ui = s.ui;
-            // Only update theme if backend has a non-default value or local storage doesn't have one
-            // This prevents the backend's default "auto" from overriding user's local preference
-            if (ui.themeMode && (ui.themeMode !== 'auto' || !this.state.themeMode || this.state.themeMode === 'auto')) {
+            if (ui.themeMode && (inherited?.mode || ui.themeMode !== 'auto' || !this.state.themeMode || this.state.themeMode === 'auto')) {
               updates.themeMode = ui.themeMode as ThemeMode;
             }
-            if (ui.colorFamily && (ui.colorFamily !== 'default' || !this.state.colorFamily || this.state.colorFamily === 'default')) {
+            if (ui.colorFamily && (inherited?.theme || ui.colorFamily !== 'default' || !this.state.colorFamily || this.state.colorFamily === 'default')) {
               updates.colorFamily = ui.colorFamily;
             }
             if (ui.layoutMode) updates.layoutMode = ui.layoutMode as LayoutMode;
             if (ui.densityMode) updates.densityMode = ui.densityMode as DensityMode;
             if (ui.sidebarCollapsed !== undefined) updates.sidebarCollapsed = ui.sidebarCollapsed;
-            if (ui.enableThreading !== undefined) updates.enableThreading = ui.enableThreading;
+            if (ui.enableThreading !== undefined && data.HasThreadCapability !== false) {
+              updates.enableThreading = ui.enableThreading;
+            }
             if (ui.themeIframeContent !== undefined) updates.themeIframeContent = ui.themeIframeContent;
             if (ui.showSenderAvatars !== undefined) updates.showSenderAvatars = ui.showSenderAvatars;
             if (ui.keyboardShortcuts !== undefined) updates.keyboardShortcuts = ui.keyboardShortcuts;
@@ -886,7 +926,7 @@ export class SettingsStore extends EventTarget {
           // shows its own language, and so does every other browser the
           // account signs in on: there is nothing to save, and the account
           // stays `auto`.
-          if (!s.language && this.state.language && this.state.language !== 'auto') {
+          if (!inherited && !s.language && this.state.language && this.state.language !== 'auto') {
             needLanguage = true;
           }
 
@@ -930,9 +970,6 @@ export class SettingsStore extends EventTarget {
       this.markUnsaved('language');
       this.storeUnsaved();
     }
-    if (readOk && this.unsaved.size > 0) {
-      await this._saveBackendSettings();
-    }
   }
 
   /**
@@ -960,24 +997,24 @@ export class SettingsStore extends EventTarget {
       // Nothing is sent before the record has been read: the read would put the
       // server's values over the ones on screen, and a server that could not
       // answer it will hardly take a write. If that read failed, a change is the
-      // moment to try it again; a successful re-read keeps the unsaved changes
-      // and saves them itself.
-      if (this.settingsReadFailed && !this.rereadInFlight) {
-        this.rereadInFlight = true;
-        try {
-          await this._fetchBackendSettings();
-        } finally {
-          this.rereadInFlight = false;
-        }
-        if (!this.initialFetchCompleted) {
-          if (this.unsaved.has('signature')) {
-            this.signatureStatus = 'failed';
-            this.dispatchEvent(new Event('signature-change'));
-          }
-          this.reportSaveFailure();
-        }
+      // moment to try it again. Only save what survives the fresh read.
+      if (!this.settingsReadFailed || this.rereadInFlight) return;
+      const epoch = this.epoch;
+      this.rereadInFlight = true;
+      try {
+        await this._fetchBackendSettings();
+      } finally {
+        this.rereadInFlight = false;
       }
-      return;
+      if (epoch !== this.epoch) return;
+      if (!this.initialFetchCompleted) {
+        if (this.unsaved.has('signature')) {
+          this.signatureStatus = 'failed';
+          this.dispatchEvent(new Event('signature-change'));
+        }
+        this.reportSaveFailure();
+        return;
+      }
     }
     if (this.saveInFlight) {
       this.savePending = true;
@@ -1207,7 +1244,19 @@ export class SettingsStore extends EventTarget {
       // next leaves out would otherwise stay, a Migadu font in Nord.
       const root = document.documentElement.style;
       for (const name of this.themeProperties) root.removeProperty(name);
-      const values = { ...theme.colors, ...theme.tokens };
+      const values: Record<string, string> = { ...theme.colors, ...theme.tokens };
+      if (this.branding.accent_color) {
+        const accent = this.branding.accent_color;
+        values['accent-color'] = accent;
+        values['accent-fill'] = accent;
+        values['accent-hover'] = isDark
+          ? `color-mix(in oklab, ${accent}, white 18%)`
+          : `color-mix(in oklab, ${accent}, black 14%)`;
+        values['accent-fill-hover'] = values['accent-hover'];
+        values['accent-light'] = isDark
+          ? `color-mix(in oklab, ${accent} 24%, ${theme.colors['bg-primary']})`
+          : `color-mix(in oklab, ${accent} 14%, ${theme.colors['bg-primary']})`;
+      }
       this.themeProperties = Object.keys(values).map(key => `--${key}`);
       for (const [key, value] of Object.entries(values)) {
         root.setProperty(`--${key}`, value);
@@ -1296,6 +1345,7 @@ export function readUserSettings(username = activeUsername()): Partial<SettingsS
 // here would make the reloaded SPA believe it is logged out and bounce to #/login.
 export function clearSessionSettings(clearAuthCookies: boolean = true) {
   sessionClearSeq++;
+  document.querySelector('link[data-domain-icon]')?.remove();
   const stored = localStorage.getItem('alps_settings');
   if (stored) {
     try {

@@ -27,6 +27,7 @@ import (
 	"github.com/emersion/go-message/mail"
 	"github.com/emersion/go-message/textproto"
 	"github.com/migadu/alps"
+	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
 	"github.com/migadu/go-smtp"
@@ -4887,11 +4888,13 @@ type noSettings struct{}
 func (noSettings) Get(string, interface{}) error { return provider.ErrNoStoreEntry }
 func (noSettings) Put(string, interface{}) error { return errors.New("no store") }
 
+const maxSignatureRunes = 2048
+
 func (s *Settings) check() error {
 	if s.MessagesPerPage <= 0 || s.MessagesPerPage > maxMessagesPerPage {
 		return fmt.Errorf("messages per page out of bounds: %v", s.MessagesPerPage)
 	}
-	if utf8.RuneCountInString(s.Signature) > 2048 {
+	if utf8.RuneCountInString(s.Signature) > maxSignatureRunes {
 		return fmt.Errorf("signature must be 2048 characters or fewer")
 	}
 	if len(s.SignatureHTML) > maxSignatureHTML {
@@ -5057,10 +5060,131 @@ func parseWeekStartOption(val interface{}) int {
 	return 1
 }
 
+// Only the settings API inherits domain preferences. Other reads, including
+// those during sign-in, must not start a lookup before authentication ends.
+//
+// The map names the fields supplied by the domain. Even an empty map tells
+// the browser to leave a missing record alone: auto-saving a language after
+// a failed lookup would prevent the next session from trying again. A nil
+// map means an existing record or a deployment without domain defaults.
+func accountSettings(ctx *alps.Context, store provider.Store, get func(string, interface{}) error, defaults func() alps.DomainDefaults) (*Settings, map[string]bool, error) {
+	missing := false
+	settings, err := settingsFrom(ctx, store, func(key string, out interface{}) error {
+		err := get(key, out)
+		missing = errors.Is(err, provider.ErrNoStoreEntry)
+		return err
+	})
+	if err != nil || !missing || defaults == nil {
+		return settings, nil, err
+	}
+	inherited := make(map[string]bool)
+	d := defaults()
+	if d.Theme != "" {
+		settings.UI.ColorFamily = d.Theme
+		inherited["theme"] = true
+	}
+	if d.Mode != "" {
+		settings.UI.ThemeMode = d.Mode
+		inherited["mode"] = true
+	}
+	if d.Language != "" {
+		settings.Language = d.Language
+		inherited["language"] = true
+	}
+	if d.Signature != "" && utf8.RuneCountInString(d.Signature) <= maxSignatureRunes {
+		settings.Signature = d.Signature
+		inherited["signature"] = true
+	}
+	if d.AutoLogout != nil {
+		v := *d.AutoLogout
+		settings.AutoLogout = &v
+		inherited["auto_logout"] = true
+	}
+	if d.HourFormat != "" {
+		settings.HourFormat = d.HourFormat
+		inherited["hour_format"] = true
+	}
+	if d.DateFormat != "" {
+		settings.DateFormat = d.DateFormat
+		inherited["date_format"] = true
+	}
+	if d.WeekStart != nil {
+		v := *d.WeekStart
+		settings.WeekStart = &v
+		inherited["week_start"] = true
+	}
+	if d.CalendarDisplayZone != "" {
+		settings.CalendarDisplayZone = d.CalendarDisplayZone
+		inherited["calendar_display_zone"] = true
+	}
+	if d.ShowRemoteContent != "" {
+		settings.ShowRemoteContent = d.ShowRemoteContent
+		inherited["show_remote_content"] = true
+	}
+	if d.ComposeFormat != "" {
+		settings.ComposeFormat = d.ComposeFormat
+		inherited["compose_format"] = true
+	}
+	if d.PreferredView != "" {
+		settings.PreferredView = d.PreferredView
+		inherited["preferred_view"] = true
+	}
+	if d.Layout != "" {
+		settings.UI.LayoutMode = d.Layout
+		inherited["layout"] = true
+	}
+	if d.Density != "" {
+		settings.UI.DensityMode = d.Density
+		inherited["density"] = true
+	}
+	if d.EnableThreading != nil {
+		v := *d.EnableThreading
+		settings.UI.EnableThreading = &v
+		inherited["enable_threading"] = true
+	}
+	if d.CalendarEventDuration != nil {
+		settings.CalendarEventDuration = *d.CalendarEventDuration
+		inherited["calendar_event_duration"] = true
+	}
+	return settings, inherited, nil
+}
+
 func handleSettings(ctx *alps.Context) error {
-	settings, err := readFreshSettings(ctx)
+	store := ctx.Session.Store()
+	opts := ctx.Server.Options.Domain
+	var brandingCh chan alps.DomainBranding
+	if ctx.Request.Method != http.MethodPut && opts.BrandingEndpoint != "" {
+		brandingCh = make(chan alps.DomainBranding, 1)
+		reqCtx := ctx.Request.Context()
+		safego.Go("domain branding lookup", safego.Log(ctx.Server.Logger().Slog()), func() {
+			var b alps.DomainBranding
+			defer func() { brandingCh <- b }()
+			b = ctx.Session.DomainBranding(reqCtx, opts)
+		})
+	}
+	var defaults func() alps.DomainDefaults
+	if opts.DefaultsEndpoint != "" {
+		defaults = func() alps.DomainDefaults { return ctx.Session.DomainDefaults(ctx.Request.Context(), opts) }
+	}
+	settings, inherited, err := accountSettings(ctx, store, func(key string, out interface{}) error {
+		return provider.GetFresh(store, key, out)
+	}, defaults)
 	if err != nil {
 		return fmt.Errorf("failed to load settings: %w", err)
+	}
+
+	if inherited["auto_logout"] && settings.AutoLogout != nil && ctx.Server != nil && ctx.Server.Sessions != nil {
+		dur := ctx.Server.Sessions.CalculateSessionDurationForVal(settings.AutoLogout)
+		if *settings.AutoLogout == 0 {
+			if capMin := int(dur / time.Minute); dur < 8760*time.Hour && capMin > 0 {
+				settings.AutoLogout = &capMin
+			}
+		} else if capMin := int(dur / time.Minute); capMin < *settings.AutoLogout {
+			settings.AutoLogout = &capMin
+		}
+		if ctx.Request.Method != http.MethodPut && ctx.Session != nil {
+			ctx.Session.UpdateDuration(dur)
+		}
 	}
 
 	if ctx.Request.Method == http.MethodPut {
@@ -5374,7 +5498,10 @@ func handleSettings(ctx *alps.Context) error {
 		return err
 	}
 
-	if settings.UI.EnableThreading == nil {
+	if !hasThreadCapability {
+		f := false
+		settings.UI.EnableThreading = &f
+	} else if settings.UI.EnableThreading == nil {
 		settings.UI.EnableThreading = &hasThreadCapability
 	}
 
@@ -5400,8 +5527,15 @@ func handleSettings(ctx *alps.Context) error {
 
 	maxAttachmentMiB := float64(ctx.Session.AttachmentSizeLimit()) / (1 << 20)
 
+	var branding alps.DomainBranding
+	if brandingCh != nil {
+		branding = <-brandingCh
+	}
+
 	return ctx.JSON(http.StatusOK, map[string]interface{}{
 		"Settings":             settings,
+		"DomainDefaults":       inherited,
+		"Branding":             branding,
 		"Mailboxes":            mailboxes,
 		"AutoLogout":           settings.AutoLogout,
 		"MaxAttachmentMiB":     maxAttachmentMiB,
@@ -5670,10 +5804,8 @@ func handleProxy(ctx *alps.Context) error {
 		ctx.Response.Header().Set("Content-Length", strconv.Itoa(size))
 	}
 
-	// The upstream body is untrusted. Proxied content is only ever consumed as a
-	// subresource (img/link/font) from inside the sandboxed message iframe, so
-	// prevent it from being rendered as an active document if fetched directly:
-	// SVGs with inline scripts must not execute in this origin.
+	// The message frame and domain branding use these as subresources.
+	// Keep the upstream body sandboxed even when opened as a document.
 	ctx.Response.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	ctx.Response.Header().Set("X-Content-Type-Options", "nosniff")
 	ctx.Response.Header().Set("Content-Disposition", "attachment")

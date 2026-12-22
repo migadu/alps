@@ -1,13 +1,14 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
+import { settingsContext, SettingsStore } from '../store/settings-store';
 import { registry } from '../plugin-registry';
 import { getMailboxLabel } from '../utils/ui';
 import { isComposingKey } from '../utils/active-element';
 import { changeTab, matchesTabRoute } from '../utils/routes';
 import { pageHash } from '../utils/settings-history';
-import { logoStyles, renderLogo } from '../utils/branding';
+import { domainImage, logoStyles, renderLogo } from '../utils/branding';
 import './alps-header';
 import './alps-input';
 import './alps-icon-btn';
@@ -28,6 +29,23 @@ export class AppHeader extends LitElement {
   @consume({ context: i18nContext })
   i18nStore!: I18nStore;
 
+  @consume({ context: settingsContext })
+  settingsStore?: SettingsStore;
+
+  @state()
+  private logoFailed = false;
+
+  private lastLogoUrl?: string;
+
+  willUpdate(changed: Map<PropertyKey, unknown>) {
+    super.willUpdate(changed);
+    const logoUrl = this.settingsStore?.branding?.logo;
+    if (logoUrl !== this.lastLogoUrl) {
+      this.lastLogoUrl = logoUrl;
+      this.logoFailed = false;
+    }
+  }
+
   focusSearch() {
     this.renderRoot.querySelector<HTMLElement>('alps-input[slot="center"]')?.focus();
   }
@@ -36,6 +54,7 @@ export class AppHeader extends LitElement {
     super.connectedCallback();
     this.updateComplete.then(() => {
       if (!this.isConnected) return;
+      this.settingsStore?.addEventListener('change', this._handleStoreChange);
       this.i18nStore?.addEventListener('change', this._handleStoreChange);
     });
     window.addEventListener('hashchange', this._handleHashChange);
@@ -45,6 +64,7 @@ export class AppHeader extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.settingsStore?.removeEventListener('change', this._handleStoreChange);
     this.i18nStore?.removeEventListener('change', this._handleStoreChange);
     window.removeEventListener('hashchange', this._handleHashChange);
     window.removeEventListener('plugins-updated', this._handleStoreChange as EventListener);
@@ -84,6 +104,18 @@ export class AppHeader extends LitElement {
       align-items: center;
       justify-content: center;
       width: 36px;
+    }
+
+    .logo a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-sm, 4px);
+    }
+
+    .logo a:focus-visible {
+      outline: 2px solid var(--accent-color, #005A9E);
+      outline-offset: 2px;
     }
 
     .logo svg,
@@ -173,6 +205,10 @@ export class AppHeader extends LitElement {
   }
 
   render() {
+    const brand = this.settingsStore?.branding;
+    const logo = brand?.logo && !this.logoFailed
+      ? html`<img class="logo" src=${domainImage(brand.logo)} alt=${brand.support_url ? '' : (brand.name ?? '')} referrerpolicy="no-referrer" @error=${() => { this.logoFailed = true; }}>`
+      : renderLogo();
     return html`
       <alps-header 
         .username=${this.username} 
@@ -183,8 +219,11 @@ export class AppHeader extends LitElement {
       >
         <div slot="left" class="header-left-slot">
           ${!this.isMobile ? html`
-            <div class="logo">
-              ${renderLogo()}
+            <div class="logo" title=${brand?.name || nothing}>
+              ${brand?.support_url
+                ? html`<a href=${brand.support_url} target="_blank" rel="noopener noreferrer"
+                    aria-label=${brand.name || brand.support_url}>${logo}</a>`
+                : logo}
             </div>
             <!-- Links, so Tab reaches them and a screen reader hears where
                  they go and which is the page on screen. -->

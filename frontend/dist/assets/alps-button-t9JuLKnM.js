@@ -164,6 +164,32 @@ import{n as e}from"./rolldown-runtime-XKyaHtl9.js";import{S as t,T as n,b as r,d
       }
     }
 
+    @supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
+      :host([variant="primary"]) button {
+        --wcag-y-threshold: 0.17913;
+        --y: max(0, sign(var(--wcag-y-threshold) - y));
+        color: color(from var(--accent-fill, #3b82f6) xyz calc(var(--y) * 0.9505) var(--y) calc(var(--y) * 1.089));
+      }
+
+      @media (hover: hover) {
+        :host([variant="primary"]) button:hover:not(:disabled) {
+          color: color(from var(--accent-fill-hover, #2563eb) xyz calc(var(--y) * 0.9505) var(--y) calc(var(--y) * 1.089));
+        }
+      }
+    }
+
+    @supports (color: contrast-color(red)) {
+      :host([variant="primary"]) button {
+        color: contrast-color(var(--accent-fill, #3b82f6));
+      }
+
+      @media (hover: hover) {
+        :host([variant="primary"]) button:hover:not(:disabled) {
+          color: contrast-color(var(--accent-fill-hover, #2563eb));
+        }
+      }
+    }
+
     /* Variant: Danger */
     :host([variant="danger"]) button {
       background-color: transparent;

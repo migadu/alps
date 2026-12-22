@@ -103,6 +103,7 @@ var (
 // The session's password is not available to plugins. Plugins should use the
 // session helpers to authenticate outgoing connections, for instance DoSMTP.
 type Session struct {
+	domain             domainState
 	manager            *SessionManager
 	messageSizeLocker  sync.Mutex
 	smtpSizeChecked    time.Time

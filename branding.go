@@ -14,6 +14,7 @@ import (
 // BrandingOptions is what a deployment changes about how alps looks. The zero
 // value is alps as it ships.
 type BrandingOptions struct {
+	WaitForDomain bool
 	// DefaultTheme is the colour theme for anyone who has not picked one.
 	// Empty means the Alps theme. A theme picked in Settings stays the user's.
 	DefaultTheme string
@@ -55,6 +56,9 @@ var IconFiles = []string{
 // configured theme from its first paint.
 func brandedShell(index []byte, b BrandingOptions) ([]byte, error) {
 	var meta bytes.Buffer
+	if b.WaitForDomain {
+		meta.WriteString("\n  <meta name=\"alps-domain\" content=\"enabled\" />")
+	}
 	if b.DefaultTheme != "" {
 		fmt.Fprintf(&meta, "\n  <meta name=\"alps-default-theme\" content=\"%s\" />", html.EscapeString(b.DefaultTheme))
 	}
