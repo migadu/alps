@@ -2,6 +2,7 @@ package alpsbase
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/migadu/alps"
@@ -28,5 +29,14 @@ func TestAccountSettingsPresence(t *testing.T) {
 			s.Language != "it" || s.Signature != "Regards" || s.MessagesPerPage != 50 {
 			t.Fatalf("missing record: %d calls, settings %+v, error %v", calls, s, err)
 		}
+	}
+}
+
+func TestLongDomainSignatureDoesNotPreventSaving(t *testing.T) {
+	s, _, err := accountSettings(nil, noSettings{}, noSettings{}.Get, func() alps.DomainDefaults {
+		return alps.DomainDefaults{Signature: strings.Repeat("a", maxSignatureRunes+1)}
+	})
+	if err != nil || s.Signature != "" || s.check() != nil {
+		t.Fatalf("invalid fallback settings %+v, error %v", s, err)
 	}
 }

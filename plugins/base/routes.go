@@ -4887,11 +4887,13 @@ type noSettings struct{}
 func (noSettings) Get(string, interface{}) error { return provider.ErrNoStoreEntry }
 func (noSettings) Put(string, interface{}) error { return errors.New("no store") }
 
+const maxSignatureRunes = 2048
+
 func (s *Settings) check() error {
 	if s.MessagesPerPage <= 0 || s.MessagesPerPage > maxMessagesPerPage {
 		return fmt.Errorf("messages per page out of bounds: %v", s.MessagesPerPage)
 	}
-	if utf8.RuneCountInString(s.Signature) > 2048 {
+	if utf8.RuneCountInString(s.Signature) > maxSignatureRunes {
 		return fmt.Errorf("signature must be 2048 characters or fewer")
 	}
 	if len(s.SignatureHTML) > maxSignatureHTML {
@@ -5079,7 +5081,9 @@ func accountSettings(ctx *alps.Context, store provider.Store, get func(string, i
 	if d.Language != "" {
 		settings.Language = d.Language
 	}
-	settings.Signature = d.Signature
+	if utf8.RuneCountInString(d.Signature) <= maxSignatureRunes {
+		settings.Signature = d.Signature
+	}
 	return settings, true, nil
 }
 
