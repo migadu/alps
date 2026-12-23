@@ -33,7 +33,7 @@ export interface SignatureTools {
 export function signatureTools(host: HTMLElement, { t, text, insertImage, insertFile, sourceOpen, empty, pending }: SignatureTools) {
   const tell = (event: string) => () => host.dispatchEvent(new Event(event));
   return html`
-    <div class="tools" @mousedown=${(e: Event) => { e.preventDefault(); }}>
+    <div class="tools" role="toolbar" aria-label=${t('settings.identity.signature')} @mousedown=${(e: Event) => { e.preventDefault(); }}>
       ${Object.entries(MARKS).map(([mark, icon]) => html`
         <alps-icon-btn icon=${icon} title=${t('messageComposer.' + mark)} ?disabled=${!text}
           ?active=${text?.isActive(mark)} .pressed=${!!text?.isActive(mark)} @click=${() => text?.toggleMark(mark)}></alps-icon-btn>
@@ -42,7 +42,7 @@ export function signatureTools(host: HTMLElement, { t, text, insertImage, insert
         ?active=${text?.isActive('link')} .expanded=${!!text?.linkOpen} @click=${() => text?.toggleLink()}></alps-icon-btn>
       <alps-icon-btn icon="image" title=${t('floatingComposer.insertImage')} ?disabled=${!insertImage || pending}
         @click=${() => insertImage && pickFiles(imageTypes.join(','), insertImage)}></alps-icon-btn>
-      <alps-icon-btn icon="fileText" title=${t('settings.identity.signatureInsertFile')}
+      <alps-icon-btn icon="fileText" title=${t('settings.identity.signatureInsertFile')} ?disabled=${pending}
         @click=${() => pickFiles(HTML_FILES, insertFile)}></alps-icon-btn>
       <alps-icon-btn class="source-toggle" icon="code" title=${t('settings.identity.signatureSource')}
         ?active=${sourceOpen} .pressed=${sourceOpen} @click=${tell('signature-source-toggle')}></alps-icon-btn>

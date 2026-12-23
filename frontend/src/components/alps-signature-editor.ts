@@ -102,18 +102,20 @@ export class AlpsSignatureEditor extends LitElement implements UnsavedChanges {
 
   private async removeSignature() {
     while (this.pendingEdit) await this.pendingEdit;
-    this.removed = this.oversizedSignature === undefined ? [this.value] : [this.value, this.oversizedSignature];
+    const previous = this.oversizedSignature === undefined ? [this.value] : [this.value, this.oversizedSignature];
     this.mode = 'formatted';
     this.imagesLeftOut = false;
     this.moveFocus = true;
     this.editSignature('');
+    this.removed = previous;
   }
 
   private undoRemove() {
+    const previous = this.removed;
+    this.removed = undefined;
     this.mode = 'formatted';
     this.moveFocus = true;
-    this.removed?.forEach(signature => this.editSignature(signature));
-    this.removed = undefined;
+    previous?.forEach(signature => this.editSignature(signature));
   }
 
   /** A paste or a file the rich text editor does not take in itself. */
@@ -137,6 +139,7 @@ export class AlpsSignatureEditor extends LitElement implements UnsavedChanges {
   }
 
   private editSignature(value: Signature) {
+    this.removed = undefined;
     // Let the user shorten an oversized paste in place, without ever
     // installing it in the composer or blocking other settings writes.
     this.oversizedSignature = signatureTooLong(value) ? value : undefined;
@@ -166,7 +169,7 @@ export class AlpsSignatureEditor extends LitElement implements UnsavedChanges {
     return rich ? html`
       <alps-rich-signature .value=${value} label=${label} .errorMessage=${error}
         @signature-input=${edit} @signature-source=${this.takeSource} @signature-source-toggle=${this.toggleSource}
-        @signature-blur=${this.flush}></alps-rich-signature>
+        @signature-remove=${this.removeSignature} @signature-blur=${this.flush}></alps-rich-signature>
     ` : html`
       <alps-html-signature .value=${value} label=${label} .errorMessage=${error} .sourceOpen=${this.sourceOpen}
         @signature-input=${edit} @signature-source-toggle=${this.toggleSource} @signature-remove=${this.removeSignature}

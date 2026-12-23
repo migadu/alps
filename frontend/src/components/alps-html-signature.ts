@@ -55,10 +55,13 @@ export class AlpsHtmlSignature extends LitElement {
 
   override focus() {
     if (!this.sourceOpen) return this.renderRoot.querySelector<HTMLElement>('.source-toggle')?.focus();
-    const textarea = this.renderRoot.querySelector('alps-textarea')!;
+    const textarea = this.renderRoot.querySelector('alps-textarea');
+    if (!textarea) return;
     void textarea.updateComplete.then(() => {
+      if (!this.isConnected) return;
       // Given its value, a textarea has the caret at the end, and scrolls there.
-      if (this.justOpened) this.area.setSelectionRange(0, 0);
+      const area = this.area;
+      if (this.justOpened && area) area.setSelectionRange(0, 0);
       this.justOpened = false;
       textarea.focus();
     });

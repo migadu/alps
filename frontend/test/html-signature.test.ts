@@ -169,7 +169,11 @@ describe('the signature editor', () => {
     const pressed = (editor: AlpsSignatureEditor) => button(editor, SOURCE).pressed;
 
     const simple = await open({ text: 'Ada', html: '<p>Ada</p>' });
-    await shadow<any>(simple, 'alps-rich-signature').updateComplete;
+    const rich = shadow<any>(simple, 'alps-rich-signature');
+    await rich.updateComplete;
+    const bar = shadow<HTMLElement>(rich, '.tools');
+    expect(bar.getAttribute('role')).toBe('toolbar');
+    expect(bar.getAttribute('aria-label')).toBeTruthy();
     expect(tools(simple).map(tool => tool.title)).toEqual(ALL);
     expect([off(simple), pressed(simple)]).toEqual([[], false]);
 
@@ -284,12 +288,36 @@ describe('the signature editor', () => {
     expect(view(editor)).toBe('shown');
     expect(undo()).toBeNull();
 
-    // A new signature is not one Undo may replace.
+    // A new signature is not one Undo may replace, even once cleared again.
     await press(editor, REMOVE);
     expect(undo()).not.toBeNull();
-    shadow<any>(editor, 'alps-rich-signature').editor.commands.insertContent('Grace');
+    const richEditor = shadow<any>(editor, 'alps-rich-signature').editor;
+    richEditor.commands.insertContent('Grace');
     await editor.updateComplete;
     expect(undo()).toBeNull();
+    richEditor.commands.clearContent(true);
+    await editor.updateComplete;
+    expect(undo()).toBeNull();
+  });
+
+  it('removes a rich text signature and puts it back with Undo', async () => {
+    const saved = { text: 'Ada', html: '<p><strong>Ada</strong></p>' };
+    const editor = await open(saved);
+    const edits = record<CustomEvent<Signature>>(editor, 'signature-input');
+    const rich = shadow<any>(editor, 'alps-rich-signature');
+    await rich.updateComplete;
+
+    await press(editor, REMOVE);
+    expect(edits.at(-1)!.detail).toBe('');
+    await vi.waitFor(() => expect(rich.shadowRoot!.activeElement).toBe(shadow(rich, '.ProseMirror')));
+    const undo = editor.shadowRoot!.querySelector<HTMLElement>('alps-banner alps-button');
+    expect(undo).not.toBeNull();
+
+    undo!.click();
+    await editor.updateComplete;
+    expect(edits.at(-1)!.detail).toEqual(saved);
+    expect(view(editor)).toBe('rich');
+    expect(editor.shadowRoot!.querySelector('alps-banner')).toBeNull();
   });
 
   it('removes a signature too long to be saved, and puts back what was shown and what was saved', async () => {
