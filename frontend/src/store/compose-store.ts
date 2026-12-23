@@ -84,7 +84,9 @@ function alternateSender(composer: ComposerInstance, settings: Partial<SettingsS
 export function appendSenderFields(formData: FormData, composer: ComposerInstance, settings: Partial<SettingsState>): void {
   const sender = alternateSender(composer, settings);
   if (sender) formData.append('from', sender);
-  if ((!sender || sender === standInSender(settings)?.address) && settings.replyTo) formData.append('reply_to', settings.replyTo);
+  if ((!sender || sameAddress(sender, standInSender(settings)?.address ?? '')) && settings.replyTo) {
+    formData.append('reply_to', settings.replyTo);
+  }
 }
 
 /**

@@ -365,6 +365,7 @@ describe('an account without an address', () => {
     const settings = { loginUsername: LOGIN, loginAddress: LOGIN, identities: IDENTITIES, replyTo: 'replies@example.com' };
     expect(posted({}, settings)).toEqual({ from: 'engines@work.example', reply_to: 'replies@example.com' });
     expect(posted({ from: 'gone@work.example' }, settings)).toEqual({ from: 'engines@work.example', reply_to: 'replies@example.com' });
+    expect(posted({ customFrom: 'ENGINES@work.example' }, settings)).toEqual({ from: 'ENGINES@work.example', reply_to: 'replies@example.com' });
     expect(posted({ from: 'ada@xn--bcher-kva.example' }, settings)).toEqual({ from: 'ada@xn--bcher-kva.example' });
   });
 
