@@ -235,8 +235,14 @@ export class AlpsCodeCells extends LitElement {
       return;
     }
     const kept = this._kept(input.value, input);
-    if (kept !== input.value) input.value = kept;
+    const changed = kept !== input.value;
+    if (changed) input.value = kept;
     this.typed = kept;
+    // Chrome and Firefox end composition after the last input event, so a
+    // consumer listening only to `input` would still hold what was dropped.
+    if (e.type === 'compositionend' && changed) {
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    }
   };
 
   /** What of `text` is the code: no spaces, digits alone in a field that

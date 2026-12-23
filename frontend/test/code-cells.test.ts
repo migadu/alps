@@ -113,6 +113,8 @@ describe('the boxes of a code', () => {
   it('leave an input method what it is composing', async () => {
     const { el, input } = await cells();
     input.setAttribute('inputmode', 'numeric');
+    const heard: string[] = [];
+    input.addEventListener('input', () => heard.push(input.value));
     input.value = '４９';
     input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, isComposing: true }));
     await el.updateComplete;
@@ -122,6 +124,7 @@ describe('the boxes of a code', () => {
     await el.updateComplete;
     expect(input.value).toBe('49');
     expect(shown(el)).toEqual(['4', '9', '', '', '', '']);
+    expect(heard).toEqual(['４９', '49']);
   });
 
   it('follow a value the page sets, which sends no event', async () => {
@@ -261,6 +264,18 @@ describe("the sign-in's code page", () => {
       expect(shown(boxes)).toEqual(['', '', '', '', '', '']);
     });
     expect(boxes.hasAttribute('invalid')).toBe(true);
+  });
+
+  it('sends the cleaned code once composition ends with trailing non-digits', async () => {
+    const posted: unknown[] = [];
+    const el = await page(posted);
+    const input = el.shadowRoot!.querySelector('input')!;
+    input.value = '493817x';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, isComposing: true }));
+    await el.updateComplete;
+    expect(posted).toEqual([]);
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(posted).toEqual(['493817']));
   });
 
   it('asks for a recovery code in a plain field: it is no six digits', async () => {
