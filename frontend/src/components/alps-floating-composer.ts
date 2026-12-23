@@ -96,6 +96,11 @@ export class AlpsFloatingComposer extends LitElement {
   private storedDraft: { uid: string; key: string } | null = null;
   /** Set once a discard is under way: no save may store the draft again. */
   private discarding = false;
+  /** Uploads already in flight when Save & close hid this window: each one
+   * that fails is listed as a file to add again, even after an earlier
+   * failure has already brought the window back. */
+  private closedUploads = new Set<string>();
+  private reopeningForUploadFailure = false;
   /** The undo window of a send, and how to end it as Undo does. */
   private undoSendTimer: number | null = null;
   private cancelUndoSend: (() => void) | null = null;
@@ -142,6 +147,7 @@ export class AlpsFloatingComposer extends LitElement {
     // gone. A sign-out takes it away, and the timer used to send the message
     // anyway, under whichever session was signed in by then.
     this._clearUndoSend();
+    this.closedUploads.clear();
   }
 
   /**
@@ -155,6 +161,9 @@ export class AlpsFloatingComposer extends LitElement {
     // hears how that save went, the server may hold a newer draft than the
     // one this window last stored, under a new UID.
     if (next?.isSaving && !this.isSaving) this.storedDraft = null;
+    if (this.instance.closing && !next?.closing && !this.reopeningForUploadFailure) {
+      this.closedUploads.clear();
+    }
     if (next && next !== this.instance) this.instance = next;
   };
 
@@ -366,7 +375,7 @@ export class AlpsFloatingComposer extends LitElement {
 
     // Check if we have anything to save
     const hasRecipient = (currentInstance.to?.length || 0) > 0 || (currentInstance.cc?.length || 0) > 0 || (currentInstance.bcc?.length || 0) > 0;
-    const hasAttachments = postedAttachments(currentInstance).some(a => !a.signatureImage);
+    const hasAttachments = postedAttachments(currentInstance).some(a => !a.signatureImage && (a.uuid || a.partPath));
     const textIsJustInitial = currentInstance.text?.trim() === currentInstance.initialText?.trim();
     const hasContent = !textIsJustInitial || (currentInstance.subject?.trim().length || 0) > 0 || hasAttachments;
     // Only for a message never stored. A stored draft emptied to blank is
@@ -679,8 +688,12 @@ export class AlpsFloatingComposer extends LitElement {
     if (this.instance.isSending) return;
     if (this._focusIncompleteSender()) return;
     this._takeTypedRecipients();
-    const hasUploading = (this.instance.attachments || []).some(a => a.uploading);
-    if (hasUploading) {
+    const uploading = (this.composeStore.getComposer(this.instance.id)?.attachments ?? this.instance.attachments ?? [])
+      .filter(a => a.uploading);
+    if (uploading.length > 0) {
+      for (const a of uploading) {
+        if (a._tempId && !a.inline) this.closedUploads.add(a._tempId);
+      }
       this.composeStore.updateComposer(this.instance.id, { closing: true } as any);
       return;
     }
@@ -1472,6 +1485,7 @@ export class AlpsFloatingComposer extends LitElement {
       },
       (tempId, uuids) => {
         // onComplete
+        this.closedUploads.delete(tempId);
         const composer = this.composeStore.getComposer(this.instance.id);
         const currentAttachments = composer?.attachments || [];
         const attachments = [...currentAttachments];
@@ -1503,44 +1517,64 @@ export class AlpsFloatingComposer extends LitElement {
       (tempId, err) => {
         // onError
         Logger.error('Failed to upload attachment:', err);
+        const fromClose = this.closedUploads.delete(tempId);
         const composer = this.composeStore.getComposer(this.instance.id);
         const currentAttachments = composer?.attachments || [];
-        const attachments = [...currentAttachments];
-        const idx = attachments.findIndex(a => a._tempId === tempId);
+        const idx = currentAttachments.findIndex(a => a._tempId === tempId);
+        let keptMissing = false;
         if (idx !== -1) {
-          // A file being added again is still one to add again.
-          const failed = attachments[idx];
+          const failed = currentAttachments[idx];
           const stillShown = !!failed.inline && !!composer
             && composer.format === 'html'
             && cidReferencesOf(composer.html || '').has(failed.contentId);
           if (stillShown) {
             // An inline upload may have held up Save & close. Leave the
             // window open with a visible reminder that the image is missing.
-            attachments[idx] = uploadGone(failed);
+            keptMissing = true;
+            const attachments = currentAttachments.with(idx, uploadGone(failed));
             this.composeStore.updateComposer(this.instance.id, recoverUploads(composer, attachments));
           } else {
-            if (failed._replaces) attachments[idx] = failed._replaces;
-            else attachments.splice(idx, 1);
+            // A file being added again is still one to add again. So is a
+            // file of a closed window, which the draft would be stored
+            // without, and nobody there to see it leave the tray.
+            const again = failed._replaces ?? ((fromClose || composer?.closing) && !failed.inline
+              ? { filename: failed.filename, size: failed.size, missing: true }
+              : null);
+            keptMissing = !!again;
+            const attachments = again
+              ? currentAttachments.with(idx, again)
+              : currentAttachments.toSpliced(idx, 1);
             this.composeStore.updateComposer(this.instance.id, { attachments });
           }
         }
 
         const latestComposer = this.composeStore.getComposer(this.instance.id);
-        const stillUploading = (latestComposer?.attachments || []).some(a => a.uploading);
-        if (latestComposer?.closing && !stillUploading) {
-          void this._finishDeferredClose();
-        } else if (!latestComposer?.closing) {
-          // A toast, not `alert()`. This file already raises toasts for every
-          // other failure, and a modal native dialog blocks the composer the
-          // user is still working in.
-          window.dispatchEvent(new CustomEvent('show-toast', {
-            detail: {
-              message: this.i18nStore?.t('floatingComposer.uploadFailed', { error: err.message || this.i18nStore?.t('floatingComposer.unknownError') }),
-              type: 'error',
-              duration: 6000
-            }
-          }));
+        if (latestComposer?.closing) {
+          const left = latestComposer.attachments || [];
+          if (!keptMissing) {
+            // An image since taken out of the text: the message lacks nothing.
+            if (!left.some(a => a.uploading)) void this._finishDeferredClose();
+            return;
+          }
+          // Back at once, with the file to add again, rather than when the
+          // last of the other uploads ends.
+          this.reopeningForUploadFailure = true;
+          try {
+            this.composeStore.updateComposer(this.instance.id, { closing: false, minimized: false });
+          } finally {
+            this.reopeningForUploadFailure = false;
+          }
         }
+        // A toast, not `alert()`. This file already raises toasts for every
+        // other failure, and a modal native dialog blocks the composer the
+        // user is still working in.
+        window.dispatchEvent(new CustomEvent('show-toast', {
+          detail: {
+            message: this.i18nStore?.t('floatingComposer.uploadFailed', { error: err.message || this.i18nStore?.t('floatingComposer.unknownError') }),
+            type: 'error',
+            duration: 6000
+          }
+        }));
       }
     ];
   }
@@ -1549,6 +1583,7 @@ export class AlpsFloatingComposer extends LitElement {
     const attachments = [...(this.instance.attachments || [])];
     const removed = attachments.splice(index, 1)[0];
     if (removed?._tempId) {
+      this.closedUploads.delete(removed._tempId);
       abortUpload(removed._tempId);
     } else if (removed?.uuid) {
       deleteAttachment(removed.uuid);
