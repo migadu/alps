@@ -4725,6 +4725,9 @@ type Settings struct {
 	// Identity
 	ReplyTo   string `json:"reply_to,omitempty"`
 	BccMyself bool   `json:"bcc_myself"`
+	// ReplyFromReceived starts a reply from the address of the user's the
+	// original was sent to even when Identities does not list it.
+	ReplyFromReceived bool `json:"reply_from_received,omitempty"`
 	// Identities are the other addresses the user sends from, beside the
 	// account's own, in the order the composer offers them.
 	Identities []Identity `json:"identities,omitempty"`
@@ -5243,9 +5246,10 @@ func handleSettings(ctx *alps.Context) error {
 				DesktopNotifications *bool `json:"desktop_notifications"`
 				SoundNotifications   *bool `json:"sound_notifications"`
 
-				ReplyTo    *string     `json:"reply_to"`
-				BccMyself  *bool       `json:"bcc_myself"`
-				Identities *[]Identity `json:"identities"`
+				ReplyTo           *string     `json:"reply_to"`
+				BccMyself         *bool       `json:"bcc_myself"`
+				ReplyFromReceived *bool       `json:"reply_from_received"`
+				Identities        *[]Identity `json:"identities"`
 
 				MarkReadTimeout   *int    `json:"mark_read_timeout"`
 				ShowRemoteContent *string `json:"show_remote_content"`
@@ -5368,6 +5372,9 @@ func handleSettings(ctx *alps.Context) error {
 			}
 			if req.BccMyself != nil {
 				settings.BccMyself = *req.BccMyself
+			}
+			if req.ReplyFromReceived != nil {
+				settings.ReplyFromReceived = *req.ReplyFromReceived
 			}
 			// An empty list is a list: the last identity removed. The
 			// account's own address is not one: the composer always offers

@@ -407,6 +407,36 @@ func TestHTTP_SettingsPersistComposeMaximized(t *testing.T) {
 	}
 }
 
+func TestHTTP_SettingsPersistReplyFromReceived(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+
+	saved := func() bool {
+		t.Helper()
+		var got struct {
+			Settings struct {
+				ReplyFromReceived bool `json:"reply_from_received"`
+			}
+		}
+		r := s.do(http.MethodGet, "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		return got.Settings.ReplyFromReceived
+	}
+	if saved() {
+		t.Fatal("reply_from_received before any write is on, want off")
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"reply_from_received": true}), http.StatusOK)
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"signature": "Ada"}), http.StatusOK)
+	if !saved() {
+		t.Fatal("reply_from_received after another write is off, want it kept on")
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"reply_from_received": false}), http.StatusOK)
+	if saved() {
+		t.Fatal("reply_from_received is on after it was turned off")
+	}
+}
+
 func TestHTTP_SettingsKeepAndClearTheDefaultEventCalendar(t *testing.T) {
 	s := newTestServer(t)
 	s.login()

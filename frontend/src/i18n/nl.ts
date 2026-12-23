@@ -113,6 +113,8 @@ export const nl: TranslationDictionary = {
             replyTo: 'Antwoordadres',
             replyToDesc: 'Optioneel: geef een ander adres op voor antwoorden.',
             bccMyself: 'Zet mezelf altijd in BCC bij uitgaande e-mails',
+            replyFromReceived: 'Antwoorden vanaf het adres waarnaar een bericht is gestuurd',
+            replyFromReceivedDesc: 'Een antwoord begint al vanaf een opgeslagen adres als het bericht daarnaartoe is gestuurd. Deze optie voegt adressen toe die je niet hebt opgeslagen, op dezelfde domeinen als je eigen adressen. Je e-mailserver moet toestaan dat je vanaf die adressen e-mails verstuurt.',
             identities: 'Verzendadressen',
             identitiesDesc: 'Andere adressen van waaruit je e-mails verstuurt, zoals een alias. Elk adres wordt onder zijn eigen naam verzonden, of onder je weergavenaam als het geen eigen naam heeft. Je e-mailserver moet toestaan dat je vanaf elk van deze adressen e-mails verstuurt.',
             addIdentity: 'Adres toevoegen',

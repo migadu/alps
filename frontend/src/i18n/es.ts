@@ -105,6 +105,8 @@ export const es = {
       replyTo: 'Dirección de respuesta (Reply-To)',
       replyToDesc: 'Opcional: especifica una dirección diferente para las respuestas.',
       bccMyself: 'Añadirme siempre en CCO en el correo saliente',
+      replyFromReceived: 'Responder desde la dirección a la que se envió el mensaje',
+      replyFromReceivedDesc: 'Una respuesta ya parte de una dirección guardada cuando el mensaje se envió a ella. Esta opción añade las direcciones que no has guardado, en los mismos dominios que las tuyas. Tu servidor de correo debe permitirte enviar desde ellas.',
       identities: 'Direcciones de envío',
       identitiesDesc: 'Otras direcciones desde las que envías, como un alias. Cada una se envía con su propio nombre o, si no tiene, con tu nombre para mostrar. Tu servidor de correo debe permitirte enviar desde cada una.',
       addIdentity: 'Añadir dirección',

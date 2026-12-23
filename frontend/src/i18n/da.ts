@@ -113,6 +113,8 @@ export const da: TranslationDictionary = {
       replyTo: 'Svar-til-adresse',
       replyToDesc: 'Valgfrit: angiv en anden adresse til svar.',
       bccMyself: 'Sæt altid mig selv på BCC ved udgående mail',
+      replyFromReceived: 'Svar fra den adresse, beskeden blev sendt til',
+      replyFromReceivedDesc: 'Et svar starter allerede fra en gemt adresse, når beskeden blev sendt til den. Dette tilføjer adresser, du ikke har gemt, på de samme domæner som dine. Din mailserver skal tillade, at du sender fra dem.',
       identities: 'Afsenderadresser',
       identitiesDesc: 'Andre adresser, du sender fra, f.eks. et alias. Hver sendes under sit eget navn eller, hvis den ikke har et, under dit visningsnavn. Din mailserver skal tillade, at du sender fra hver af dem.',
       addIdentity: 'Tilføj adresse',

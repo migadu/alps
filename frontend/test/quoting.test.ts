@@ -425,6 +425,24 @@ describe('generateQuote', () => {
       expect(q.to).toEqual(['Ada Lovelace <ada@remote.test>']);
     });
 
+    it('are matched with the domain in either spelling', () => {
+      const q = quote('replyAll', { To: [{ Mailbox: 'me', Host: 'bücher.example' }], Cc: [] }, ['me@xn--bcher-kva.example']);
+      expect(q.to).toEqual(['Ada Lovelace <ada@remote.test>']);
+    });
+
+    it('ignore incomplete envelope entries without mailbox or host', () => {
+      const incomplete = { Name: 'Undisclosed', Mailbox: '', Host: '' };
+      expect(formatAddrs([incomplete, { Name: 'Ada', Mailbox: 'ada', Host: 'remote.test' }]))
+        .toEqual(['Ada <ada@remote.test>']);
+      const q = quote('replyAll', {
+        From: [incomplete, { Name: 'Ada', Mailbox: 'ada', Host: 'remote.test' }],
+        To: [incomplete, { Mailbox: 'grace', Host: 'remote.test' }],
+        Cc: [{ Mailbox: 'mary', Host: '' }],
+      });
+      expect(q.to).toEqual(['Ada <ada@remote.test>', 'grace@remote.test']);
+      expect(q.cc).toEqual([]);
+    });
+
     it('turn a reply to my own message into one to its recipients', () => {
       const sent = { From: [{ Name: 'Me', Mailbox: 'me', Host: 'example.test' }], To: [{ Mailbox: 'grace', Host: 'remote.test' }] };
       expect(quote('reply', sent).to).toEqual(['grace@remote.test']);

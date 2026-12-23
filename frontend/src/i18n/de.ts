@@ -107,6 +107,8 @@ export const de: TranslationDictionary = {
       replyTo: 'Antwortadresse',
       replyToDesc: 'Optional: Geben Sie eine andere Adresse für Antworten an.',
       bccMyself: 'Mich selbst immer in BCC setzen (ausgehende E-Mails)',
+      replyFromReceived: 'Von der Adresse antworten, an die eine Nachricht gesendet wurde',
+      replyFromReceivedDesc: 'Eine Antwort beginnt bereits mit einer gespeicherten Adresse, wenn die Nachricht an diese gesendet wurde. Diese Option gilt zusätzlich für nicht gespeicherte Adressen auf denselben Domains wie Ihre Adressen. Ihr Mailserver muss Ihnen erlauben, von ihnen zu senden.',
       identities: 'Absenderadressen',
       identitiesDesc: 'Weitere Adressen, von denen Sie senden, etwa ein Alias. Jede wird unter ihrem eigenen Namen gesendet oder, wenn sie keinen hat, unter Ihrem Anzeigenamen. Ihr Mailserver muss Ihnen erlauben, von jeder dieser Adressen zu senden.',
       addIdentity: 'Adresse hinzufügen',

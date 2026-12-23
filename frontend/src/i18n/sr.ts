@@ -105,6 +105,8 @@ export const sr = {
       replyTo: 'Adresa za odgovor',
       replyToDesc: 'Opciono: navedite drugu adresu za odgovore.',
       bccMyself: 'Uvek dodaj mene u Bcc za odlaznu poštu',
+      replyFromReceived: 'Odgovaraj sa adrese na koju je poruka poslata',
+      replyFromReceivedDesc: 'Odgovor već polazi sa sačuvane adrese kada je poruka poslata na nju. Ova opcija dodaje adrese koje niste sačuvali, na istim domenima kao vaše. Vaš server pošte mora da vam dozvoli slanje sa njih.',
       identities: 'Adrese za slanje',
       identitiesDesc: 'Druge adrese sa kojih šaljete, na primer alijas. Svaka se šalje pod svojim imenom ili, ako ga nema, pod vašim imenom za prikaz. Vaš server pošte mora da vam dozvoli slanje sa svake od njih.',
       addIdentity: 'Dodaj adresu',

@@ -105,6 +105,8 @@ export const it = {
       replyTo: 'Indirizzo Rispondi a',
       replyToDesc: 'Opzionale: specifica un indirizzo diverso per le risposte.',
       bccMyself: 'Aggiungimi sempre in Ccn nella posta in uscita',
+      replyFromReceived: "Rispondi dall'indirizzo a cui è stato inviato il messaggio",
+      replyFromReceivedDesc: "Una risposta parte già da un indirizzo salvato quando il messaggio è stato inviato a quell'indirizzo. Questa opzione aggiunge gli indirizzi che non hai salvato, sugli stessi domini dei tuoi. Il tuo server di posta deve consentirti di inviare da questi indirizzi.",
       identities: 'Indirizzi di invio',
       identitiesDesc: 'Altri indirizzi da cui invii, come un alias. Ognuno parte con il proprio nome o, se non ne ha uno, con il tuo nome visualizzato. Il tuo server di posta deve consentirti di inviare da ciascuno di essi.',
       addIdentity: 'Aggiungi indirizzo',

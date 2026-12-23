@@ -111,6 +111,8 @@ export const zhHant = {
       replyTo: '回覆位址',
       replyToDesc: '可選：指定其他位址接收回覆。',
       bccMyself: '傳送郵件時一律密件副本給自己',
+      replyFromReceived: '使用收到郵件的地址回覆',
+      replyFromReceivedDesc: '如果郵件寄到已儲存的地址，回覆原本就會使用該地址。此選項還包含與您的地址同網域但未儲存的地址。您的郵件伺服器必須允許您從這些地址寄信。',
       identities: '寄件地址',
       identitiesDesc: '您用來寄信的其他地址，例如別名。每個地址會以其自己的名稱寄出；若未設定名稱，則使用您的顯示名稱。您的郵件伺服器必須允許您從這些地址寄信。',
       addIdentity: '新增地址',

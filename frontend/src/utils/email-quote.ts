@@ -3,6 +3,7 @@ import { escapeHtml, sanitizeQuotedHTML } from './html-sanitizer';
 import { createDOMDirectionResolver } from './content-direction';
 import { stripBidiControls } from './bidi';
 import { displayAddress, writtenAddress } from './address-display';
+import { addressKey } from './identities';
 
 /**
  * Marks the element that holds a quoted original. The composer keeps what is
@@ -13,18 +14,20 @@ export const QUOTE_ATTRIBUTE = 'data-alps-quote';
 /** An envelope's addresses as recipient pills, each name quoted where it needs to be. */
 export function formatAddrs(addrs: any[]): string[] {
   if (!addrs) return [];
-  return addrs.map(a => writtenAddress(a.Name, `${a.Mailbox}@${a.Host}`));
+  return addrs
+    .filter(a => a?.Mailbox && a?.Host)
+    .map(a => writtenAddress(a.Name, `${a.Mailbox}@${a.Host}`));
 }
 
-/** An envelope address as `mailbox@host`, lower-cased, for comparing. */
-const addressKey = (a: any): string => `${a?.Mailbox ?? ''}@${a?.Host ?? ''}`.toLowerCase();
+/** An envelope address in the one spelling addresses are compared in. */
+const envelopeKey = (a: any): string => addressKey(`${a?.Mailbox ?? ''}@${a?.Host ?? ''}`);
 
-/** A setting's address as `mailbox@host`, lower-cased: `"Me" <me@x>` and `ME@x` are one. */
+/** A setting's address in that spelling: `"Me" <me@x>` and `ME@x` are one. */
 const bareKey = (addr: string): string => {
   const trimmed = addr.trim();
   const open = trimmed.lastIndexOf('<');
   const bare = trimmed.endsWith('>') && open !== -1 ? trimmed.slice(open + 1, -1) : trimmed;
-  return bare.trim().toLowerCase();
+  return addressKey(bare);
 };
 
 /**
@@ -60,7 +63,8 @@ export function generateQuote(
     const taken = new Set<string>();
     // Each address once, and never one of the user's own.
     const others = (addrs: any[] | undefined): any[] => (addrs || []).filter(a => {
-      const key = addressKey(a);
+      if (!a?.Mailbox || !a?.Host) return false;
+      const key = envelopeKey(a);
       if (mine.has(key) || taken.has(key)) return false;
       taken.add(key);
       return true;
