@@ -76,4 +76,13 @@ describe("a conversation card's frame", () => {
     settingsStore.dispatchEvent(new Event('change'));
     expect(readerUtils.applyThemeToIframe).not.toHaveBeenCalled();
   });
+
+  it('keeps the recipients block transparent so an unread card tint runs through it', async () => {
+    const styles = (customElements.get('alps-thread-card') as unknown as { elementStyles: { cssText: string }[] }).elementStyles
+      .map(s => s.cssText)
+      .join('\n');
+    const rule = styles.match(/\.thread-card\s+\.reader-meta\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/background\s*:\s*transparent\s*;/);
+    expect(rule).not.toContain('--bg-primary');
+  });
 });
