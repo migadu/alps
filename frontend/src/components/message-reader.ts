@@ -1059,9 +1059,24 @@ export class MessageReader extends LitElement {
       padding: 16px;
     }
 
+    /* The subject, and at its end the button that opens every message. */
     .reader-header.thread-header-grouped {
-      border-bottom: none;
-      padding-bottom: 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      border-block-end: none;
+      padding-block-end: 0;
+    }
+
+    .thread-header-grouped .reader-subject {
+      flex: 1;
+      min-inline-size: 0;
+    }
+
+    .thread-header-grouped .expand-all {
+      flex: none;
+      /* The button is taller than the subject's first line: centred on it. */
+      margin-block-start: -4px;
     }
 
     /* Lined up with the cards above it, and wrapping rather than shrinking:
@@ -2049,6 +2064,8 @@ export class MessageReader extends LitElement {
       // alone: the newer read does both when it lands.
       if (current()) {
         item.loading = false;
+        const live = this.threadItems.find(i => this.itemKey(i) === key);
+        if (live) item.expanded = live.expanded;
         if (this.isConnected && !this._deferPropertySync && this.isOpenItem(item)) this.showOpenItem(item);
         this.updateThreadItemReference(item);
       }
@@ -2064,6 +2081,46 @@ export class MessageReader extends LitElement {
       this.updateThreadItemReference(item);
       await this.fetchItemBody(item);
     }
+  }
+
+  /** Whether every message of the conversation is open: the header's button
+   * then closes them all, and otherwise opens the rest. */
+  private get allExpanded(): boolean {
+    return this.threadItems.every(item => !item.message || item.expanded);
+  }
+
+  /**
+   * Opens every message of the conversation, or closes them all.
+   *
+   * A long conversation was read one click per message. The bodies are read
+   * one at a time (see queueItemBody): asked for together, a long thread put
+   * whatever the user did next behind every one of them. The unread among
+   * them are marked read as an expanded card is (see syncReadTimers).
+   */
+  private toggleAllExpansion() {
+    const expand = !this.allExpanded;
+    const dropped = new Set<string>();
+    if (!expand) {
+      for (const item of this.prefetchQueue) {
+        const key = this.itemKey(item);
+        if (!this.bodyLoads.has(key)) dropped.add(key);
+      }
+      this.prefetchQueue = [];
+    }
+    // A changed card is a new object: that is what its element draws from.
+    this.threadItems = this.threadItems.map(item => {
+      if (!item.message || item.expanded === expand) return item;
+      const changed = { ...item, expanded: expand };
+      if (!expand && dropped.has(this.itemKey(changed))) {
+        changed.loading = false;
+      }
+      if (expand && !changed.content && !changed.loading) {
+        changed.loading = true;
+        changed.loadFailed = false;
+        this.queueItemBody(changed);
+      }
+      return changed;
+    });
   }
 
   /**
@@ -2935,6 +2992,10 @@ export class MessageReader extends LitElement {
               ` : ''}
               <bdi>${msg.Envelope?.Subject || (this.i18nStore?.t('messageList.noSubject'))}</bdi>
             </div>
+            <alps-icon-btn class="expand-all"
+              icon=${this.allExpanded ? 'caretDoubleUp' : 'caretDoubleDown'}
+              title=${this.i18nStore?.t(this.allExpanded ? 'messageReader.collapseAll' : 'messageReader.expandAll')}
+              @click=${this.toggleAllExpansion}></alps-icon-btn>
           </div>
           <div class="thread-container">
             ${repeat(this.threadItems, item => this.itemKey(item), item => this.renderThreadCard(item))}

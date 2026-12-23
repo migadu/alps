@@ -480,6 +480,42 @@ test("each message in a conversation can be expanded and read", async ({ page })
   await expect(bodyOf(cards(page).nth(0))).toContainText(chain.texts[0]);
 });
 
+test("one button expands every message of a conversation, and collapses them", async ({ page }) => {
+  const chain = await deliverChain();
+  // The writes that mark the chain read, counted so the reload below waits
+  // for the server to have them, not for the row to look read.
+  let marking = 0;
+  const isFlagWrite = (url: string) => url.endsWith("/messages/flag");
+  page.on("request", request => { if (isFlagWrite(request.url())) marking++; });
+  page.on("requestfinished", request => { if (isFlagWrite(request.url())) marking--; });
+  page.on("requestfailed", request => { if (isFlagWrite(request.url())) marking--; });
+
+  await login(page);
+  await openRow(rows(page, chain.subject));
+  await expect(cards(page)).toHaveCount(3);
+  // Unread, the chain opens expanded.
+  await expect(cardBodies(page)).toHaveCount(3);
+  const reader = page.locator("alps-message-reader");
+  await reader.getByRole("button", { name: "Collapse all messages" }).click();
+  await expect(cardBodies(page)).toHaveCount(0);
+
+  await reader.getByRole("button", { name: "Expand all messages" }).click();
+  await expect(cardBodies(page)).toHaveText(chain.texts.map(text => new RegExp(text)));
+  await expect(reader.getByRole("button", { name: "Collapse all messages" })).toBeVisible();
+
+  // Opened again once read, only the opened message is expanded, and the
+  // button reads the others, each from the server.
+  await expect(rows(page, chain.subject)).not.toHaveClass(/\bunread\b/);
+  await expect.poll(() => marking).toBe(0);
+  await page.reload();
+  await expect(rows(page, chain.subject)).not.toHaveClass(/\bunread\b/);
+  await openRow(rows(page, chain.subject));
+  await expect(cards(page)).toHaveCount(3);
+  await expect(cardBodies(page)).toHaveCount(1);
+  await reader.getByRole("button", { name: "Expand all messages" }).click();
+  await expect(cardBodies(page)).toHaveText(chain.texts.map(text => new RegExp(text)));
+});
+
 test("opening a member the list never listed still shows the whole conversation", async ({ page }) => {
   const chain = await deliverChain();
 

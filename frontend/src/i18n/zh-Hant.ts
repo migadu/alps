@@ -555,6 +555,8 @@ export const zhHant = {
   },
   messageReader: {
     moreOptions: '更多選項',
+    expandAll: '展開所有郵件',
+    collapseAll: '摺疊所有郵件',
     tags: '標籤',
     removeAllTags: '移除所有標籤',
     removeTag: '移除標籤',

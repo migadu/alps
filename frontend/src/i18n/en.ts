@@ -567,6 +567,8 @@ export const en = {
   },
   messageReader: {
     moreOptions: 'More options',
+    expandAll: 'Expand all messages',
+    collapseAll: 'Collapse all messages',
     tags: 'Tags',
     removeAllTags: 'Remove all tags',
     removeTag: 'Remove tag',

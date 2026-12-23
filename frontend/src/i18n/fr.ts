@@ -469,6 +469,8 @@ export const fr = {
   },
   messageReader: {
     moreOptions: 'Plus d\u2019options',
+    expandAll: 'Développer tous les messages',
+    collapseAll: 'Réduire tous les messages',
     tags: 'Étiquettes',
     removeAllTags: 'Supprimer toutes les étiquettes',
     removeTag: 'Supprimer l\'étiquette',

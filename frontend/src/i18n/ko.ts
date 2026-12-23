@@ -555,6 +555,8 @@ export const ko = {
   },
   messageReader: {
     moreOptions: '옵션 더보기',
+    expandAll: '모든 메일 펼치기',
+    collapseAll: '모든 메일 접기',
     tags: '태그',
     removeAllTags: '모든 태그 제거',
     removeTag: '태그 제거',

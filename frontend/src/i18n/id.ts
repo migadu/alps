@@ -555,6 +555,8 @@ export const id = {
   },
   messageReader: {
     moreOptions: 'Opsi lainnya',
+    expandAll: 'Luaskan semua pesan',
+    collapseAll: 'Ciutkan semua pesan',
     tags: 'Tag',
     removeAllTags: 'Hapus semua tag',
     removeTag: 'Hapus tag',

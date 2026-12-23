@@ -572,6 +572,8 @@ export const nl: TranslationDictionary = {
     },
     messageReader: {
         moreOptions: 'Meer opties',
+        expandAll: 'Alle berichten uitvouwen',
+        collapseAll: 'Alle berichten samenvouwen',
         tags: 'Tags',
         removeAllTags: 'Verwijder alle tags',
         removeTag: 'Tag verwijderen',

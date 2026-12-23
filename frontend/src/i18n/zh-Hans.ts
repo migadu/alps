@@ -557,6 +557,8 @@ export const zhHans: TranslationDictionary = {
   },
   messageReader: {
     moreOptions: '更多选项',
+    expandAll: '展开全部邮件',
+    collapseAll: '收起全部邮件',
     tags: '标签',
     removeAllTags: '移除所有标签',
     removeTag: '移除标签',
