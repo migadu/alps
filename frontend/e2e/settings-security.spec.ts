@@ -661,6 +661,17 @@ test("an authenticator app is added in settings, asked for on a page of its own,
     await expect(boxes).toHaveText([wrong[0], wrong[1], wrong[2], "", "", ""]);
     await elsewhere.keyboard.press("Backspace");
     await expect(boxes).toHaveText([wrong[0], wrong[1], "", "", "", ""]);
+    // A paste that brings more than a code, over what was typed: the field
+    // keeps its digits alone, so Backspace takes the last box and nothing
+    // out of sight.
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await elsewhere.evaluate((text) => navigator.clipboard.writeText(text), `Code: ${wrong.slice(0, 2)} ${wrong[2]}, typed soon.\n`);
+    await elsewhere.keyboard.press("ControlOrMeta+A");
+    await elsewhere.keyboard.press("ControlOrMeta+V");
+    await expect(boxes).toHaveText([wrong[0], wrong[1], wrong[2], "", "", ""]);
+    await expect(code).toHaveValue(wrong.slice(0, 3));
+    await elsewhere.keyboard.press("Backspace");
+    await expect(boxes).toHaveText([wrong[0], wrong[1], "", "", "", ""]);
     const refused = elsewhere.waitForResponse((r) => new URL(r.url()).pathname === "/webauthn/verify/totp");
     await elsewhere.keyboard.type(wrong.slice(2));
     expect((await refused).status()).toBe(400);
@@ -672,7 +683,6 @@ test("an authenticator app is added in settings, asked for on a page of its own,
     // The code the app shows opens the mailbox. Pasted, as a code copied from
     // the app is: it lands whole, with the space the app shows in its middle.
     const right = appCode(secret);
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await elsewhere.evaluate((text) => navigator.clipboard.writeText(text), `${right.slice(0, 3)} ${right.slice(3)}`);
     await elsewhere.keyboard.press("ControlOrMeta+V");
     await elsewhere.waitForURL(/#\/mailbox/, { timeout: 15_000 });

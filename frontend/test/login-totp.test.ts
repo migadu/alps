@@ -159,11 +159,12 @@ describe('the page that asks for the authenticator app\'s code', () => {
     }
   });
 
-  it('takes a code typed with the space an app shows', async () => {
+  it('takes a code typed with the space an app shows, and gives its digits', async () => {
     const el = await codePage();
     await type(el, '123 456');
     await settle(el);
-    expect(posted).toEqual([{ path: '/webauthn/verify/totp', code: '123 456' }]);
+    expect(field(el).value).toBe('123456');
+    expect(posted).toEqual([{ path: '/webauthn/verify/totp', code: '123456' }]);
   });
 
   it('says a refused code is wrong or used, and is ready for the next one', async () => {
@@ -192,8 +193,9 @@ describe('the page that asks for the authenticator app\'s code', () => {
 
   it('checks all six digits before either manual submission', async () => {
     const el = await codePage();
-    for (const incomplete of ['123', '12345x', '1234567']) {
-      await type(el, incomplete);
+    // The field keeps the digits of what is typed or pasted, and no more.
+    for (const [typed, incomplete] of [['123', '123'], ['12345x', '12345'], ['12 3 4\n', '1234']]) {
+      await type(el, typed);
       await submit(el);
       expect(posted).toEqual([]);
       expect(el.statusMessage).toBe('webauthn.totp.instruction');
@@ -204,7 +206,7 @@ describe('the page that asks for the authenticator app\'s code', () => {
     }
     await type(el, '012 345');
     await settle(el);
-    expect(posted).toEqual([{ path: '/webauthn/verify/totp', code: '012 345' }]);
+    expect(posted).toEqual([{ path: '/webauthn/verify/totp', code: '012345' }]);
   });
 
   it('tells a throttle, an outage and a dropped connection apart from a wrong code', async () => {
