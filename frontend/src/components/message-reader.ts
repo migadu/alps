@@ -1064,8 +1064,8 @@ export class MessageReader extends LitElement {
       display: flex;
       align-items: flex-start;
       gap: 8px;
-      border-bottom: none;
-      padding-bottom: 0;
+      border-block-end: none;
+      padding-block-end: 0;
     }
 
     .thread-header-grouped .reader-subject {
@@ -2064,6 +2064,8 @@ export class MessageReader extends LitElement {
       // alone: the newer read does both when it lands.
       if (current()) {
         item.loading = false;
+        const live = this.threadItems.find(i => this.itemKey(i) === key);
+        if (live) item.expanded = live.expanded;
         if (this.isConnected && !this._deferPropertySync && this.isOpenItem(item)) this.showOpenItem(item);
         this.updateThreadItemReference(item);
       }
@@ -2097,12 +2099,24 @@ export class MessageReader extends LitElement {
    */
   private toggleAllExpansion() {
     const expand = !this.allExpanded;
+    const dropped = new Set<string>();
+    if (!expand) {
+      for (const item of this.prefetchQueue) {
+        const key = this.itemKey(item);
+        if (!this.bodyLoads.has(key)) dropped.add(key);
+      }
+      this.prefetchQueue = [];
+    }
     // A changed card is a new object: that is what its element draws from.
     this.threadItems = this.threadItems.map(item => {
       if (!item.message || item.expanded === expand) return item;
       const changed = { ...item, expanded: expand };
+      if (!expand && dropped.has(this.itemKey(changed))) {
+        changed.loading = false;
+      }
       if (expand && !changed.content && !changed.loading) {
         changed.loading = true;
+        changed.loadFailed = false;
         this.queueItemBody(changed);
       }
       return changed;

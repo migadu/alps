@@ -83,7 +83,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function openInbox(): Promise<El> {
+async function openInbox(cardCount = 2): Promise<El> {
   const el = await mount<El>('alps-message-reader', {
     settingsStore: settingsStore(),
     i18nStore,
@@ -93,7 +93,7 @@ async function openInbox(): Promise<El> {
     messages: [inboxMessage],
     message: inboxMessage,
   });
-  await waitFor(() => shadowAll(el, 'alps-thread-card').length === 2, 'the conversation cards');
+  await waitFor(() => shadowAll(el, 'alps-thread-card').length === cardCount, 'the conversation cards');
   return el;
 }
 
@@ -196,6 +196,111 @@ describe('the button that opens every message of a conversation', () => {
     first.dispatchEvent(new CustomEvent('toggle-expansion', { detail: { item: first.item } }));
     await flush();
     expect(button(el).title).toBe('messageReader.expandAll');
+  });
+
+  it('keeps every card collapsed when an in-flight body lands after collapsing all', async () => {
+    let answerSent!: () => void;
+    const sentGate = new Promise<void>(resolve => { answerSent = resolve; });
+    const baseFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (String(url).startsWith('/mailboxes/Sent/messages/7?')) await sentGate;
+      return baseFetch(url, init);
+    }));
+
+    const el = await openInbox();
+    button(el).click();
+    await waitFor(() => requests.some(r => r.url.startsWith('/mailboxes/Sent/messages/7?')) || !!cards(el)[1].item.loading, 'the reply read to start');
+    await flush();
+    expect(button(el).title).toBe('messageReader.collapseAll');
+
+    button(el).click();
+    await flush();
+    expect(cards(el).map(c => c.item.expanded)).toEqual([false, false]);
+
+    answerSent();
+    await waitFor(() => !!cards(el)[1].item.content, 'the body of the reply');
+    expect(cards(el).map(c => c.item.expanded)).toEqual([false, false]);
+    expect(cards(el)[1].item.loading).toBe(false);
+    expect(button(el).title).toBe('messageReader.expandAll');
+
+    const reads = requests.length;
+    button(el).click();
+    await flush();
+    expect(cards(el).map(c => c.item.expanded)).toEqual([true, true]);
+    expect(cards(el)[1].item.content).toBe('the reply');
+    expect(requests).toHaveLength(reads);
+  });
+
+  it('drops queued prefetch reads when collapsing all and clears their loading state', async () => {
+    const secondReply = {
+      UID: '8',
+      Mailbox: 'Sent',
+      Flags: ['\\Seen'],
+      Envelope: { ...envelope('Re: Engines', '2026-09-03T10:00:00Z', 'ada'), MessageID: 'reply2@example.com', InReplyTo: 'reply@example.com' },
+    };
+    let answerFirst!: () => void;
+    const firstGate = new Promise<void>(resolve => { answerFirst = resolve; });
+    const baseFetch = globalThis.fetch;
+    let secondReads = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+      const u = String(url);
+      if (u.startsWith('/mailboxes/INBOX/messages/7/thread')) return json({ Messages: [inboxMessage, sentReply, secondReply] });
+      if (u.startsWith('/mailboxes/Sent/messages/7?')) await firstGate;
+      if (u.startsWith('/mailboxes/Sent/messages/8/raw')) return new Response('the second reply', { status: 200 });
+      if (u.startsWith('/mailboxes/Sent/messages/8?')) {
+        secondReads++;
+        return json({ Message: secondReply, Part: { Path: [1], MIMEType: 'text/plain' }, HasText: true, Attachments: [] });
+      }
+      return baseFetch(url, init);
+    }));
+
+    const el = await openInbox(3);
+    button(el).click();
+    await waitFor(() => cards(el)[1].item.loading && cards(el)[2].item.loading, 'queued reads');
+
+    // Collapse before the second reply starts fetching.
+    button(el).click();
+    await flush();
+    expect(cards(el)[2].item.loading).toBe(false);
+
+    answerFirst();
+    await waitFor(() => !!cards(el)[1].item.content, 'the first reply');
+    await flush();
+    expect(secondReads).toBe(0);
+    expect(cards(el).map(c => c.item.expanded)).toEqual([false, false, false]);
+
+    // Expanding all again fetches the second reply cleanly.
+    button(el).click();
+    await waitFor(() => !!cards(el)[2].item.content, 'the second reply');
+    expect(secondReads).toBe(1);
+    expect(cards(el).map(c => c.item.expanded)).toEqual([true, true, true]);
+  });
+
+  it('retries a collapsed card whose earlier load failed when expanding all', async () => {
+    const baseFetch = globalThis.fetch;
+    let fail = true;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (String(url).startsWith('/mailboxes/Sent/messages/7?') && fail) {
+        return new Response('{}', { status: 500 });
+      }
+      return baseFetch(url, init);
+    }));
+
+    const el = await openInbox();
+    button(el).click();
+    await waitFor(() => !!cards(el)[1].item.loadFailed, 'the failed reply load');
+    expect(cards(el)[1].item.loading).toBe(false);
+
+    button(el).click();
+    await flush();
+    expect(cards(el).map(c => c.item.expanded)).toEqual([false, false]);
+
+    fail = false;
+    button(el).click();
+    await waitFor(() => !!cards(el)[1].item.content, 'the retried reply body');
+    expect(cards(el)[1].item.loadFailed).toBe(false);
+    expect(cards(el)[1].item.loading).toBe(false);
+    expect(cards(el).map(c => c.item.expanded)).toEqual([true, true]);
   });
 });
 
