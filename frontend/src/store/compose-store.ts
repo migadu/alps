@@ -4,7 +4,7 @@ import { activeUsername, ownAddress, readUserSettings, standInSender, type Setti
 import { abortUploads, deleteAttachment, inlinePartsOf, newAttachmentId } from '../utils/attachment-utils';
 import { Logger } from '../utils/logger';
 import { appendReplyFields } from '../utils/reply-context';
-import { signatureMarkup, signatureText } from '../utils/signature';
+import { cleanSignature, hostedImage, SIGNATURE_ATTRIBUTE, signatureHasLayout, signatureImage, signatureMarkup, signatureText } from '../utils/signature';
 import { cidReferencesOf, withoutCidReferences } from '../utils/html-sanitizer';
 import { DraftFlushError } from '../utils/draft-flush-error';
 import { canonicalRecipient } from '../utils/address-display';
@@ -661,7 +661,7 @@ export class ComposeStore extends EventTarget {
     const attachments = [...(initialData?.attachments ?? [])];
     if (signature && !initialData?.draftUid) {
       const text = signatureText(signature);
-      const markup = signatureMarkup(signature, src => {
+      const attach = (src: string) => {
         const contentId = newAttachmentId() + '@alps';
         attachments.push({
           inline: true, inserted: true, contentId, signatureCID: contentId, signatureImage: src,
@@ -669,8 +669,13 @@ export class ComposeStore extends EventTarget {
           size: atob(src.split(',')[1]).length,
         });
         return 'cid:' + contentId;
-      });
-      const sigHtml = `<div class="alps-signature">-- <br>${markup}</div>`;
+      };
+      // A signature with a layout is marked, for the composer to keep whole.
+      const whole = typeof signature !== 'string' && signatureHasLayout(signature.html);
+      const markup = whole
+        ? cleanSignature(signature.html, src => signatureImage(src) ? attach(src) : hostedImage(src) ? src : null)
+        : signatureMarkup(signature, attach);
+      const sigHtml = `<div class="alps-signature"${whole ? ` ${SIGNATURE_ATTRIBUTE}=""` : ''}>-- <br>${markup}</div>`;
       // An image-only signature has no separator in a text-only message.
       if (options.signature === 'below') {
         if (text) initialText += `\n\n-- \n${text}`;

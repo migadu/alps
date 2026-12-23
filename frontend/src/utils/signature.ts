@@ -1,4 +1,4 @@
-import { escapeHtml } from './html-sanitizer';
+import { escapeHtml, sanitizeQuotedHTML } from './html-sanitizer';
 
 /** One setting, including for conflict resolution. Existing plain signatures
  * stay strings and are never parsed as HTML. */
@@ -6,6 +6,10 @@ export type Signature = string | { text: string; html: string };
 
 export const signatureText = (signature: Signature) =>
   typeof signature === 'string' ? signature : signature.text;
+
+/** By content: one read back from the server is a new object each time. */
+export const sameSignature = (a: Signature, b: Signature) =>
+  signatureText(a) === signatureText(b) && (typeof a === 'string' ? '' : a.html) === (typeof b === 'string' ? '' : b.html);
 
 export function signatureFrom(record: { signature?: string; signature_html?: string }): Signature {
   const text = typeof record.signature === 'string' ? record.signature : '';
@@ -68,3 +72,87 @@ export function signatureMarkup(signature: Signature, imageSource: (src: string)
   }
   return Array.from(template.content.childNodes, render).join('') || plain;
 }
+
+/** Marks a signature the composer holds as one block, as QUOTE_ATTRIBUTE marks a quote. */
+export const SIGNATURE_ATTRIBUTE = 'data-alps-signature';
+
+/** An image the recipient's client loads from the web. */
+export const hostedImage = (src: string) => /^https?:\/\/\S/i.test(src);
+
+const RICH_ATTRIBUTES: Record<string, string[]> = {
+  p: [], br: [], strong: [], b: [], em: [], i: [], u: [], s: [], a: ['href'], img: ['src', 'alt', 'width'],
+};
+
+/**
+ * Whether the markup holds anything the rich text editor cannot: a table, a
+ * style, an image on the web. Such a signature is edited as its source, and
+ * the composer keeps it whole. Read off the markup rather than recorded beside
+ * it, so the account's record needs no field for it.
+ */
+export function signatureHasLayout(html: string): boolean {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return [...template.content.querySelectorAll('*')].some(el => {
+    const allowed = RICH_ATTRIBUTES[el.localName];
+    return !allowed || [...el.attributes].some(attr => !allowed.includes(attr.name))
+      || (el.localName === 'img' && !signatureImage(el.getAttribute('src') ?? ''));
+  });
+}
+
+/**
+ * The markup of a signature with its layout, without what runs or restyles the
+ * message around it: a quoted original is cleaned the same way. `image` gives
+ * the source each image goes out with, or null to leave the image out.
+ */
+export function cleanSignature(html: string, image: (src: string) => string | null): string {
+  const body = new DOMParser().parseFromString(sanitizeQuotedHTML(html), 'text/html').body;
+  for (const img of body.querySelectorAll('img')) {
+    img.removeAttribute('srcset');
+    const src = image((img.getAttribute('src') ?? '').trim());
+    if (src) img.setAttribute('src', src);
+    else img.remove();
+  }
+  // The composer reads its own marks back from a saved draft. Copied in with
+  // a signature, one would make a block of its own inside this one.
+  for (const el of body.querySelectorAll('*')) {
+    for (const { name } of [...el.attributes]) if (name.startsWith('data-alps-')) el.removeAttribute(name);
+  }
+  return body.innerHTML.trim();
+}
+
+const LINE_TAGS = new Set([
+  'p', 'div', 'table', 'tr', 'ul', 'ol', 'li', 'hr', 'pre', 'blockquote', 'center', 'address',
+  'section', 'article', 'header', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+]);
+
+/**
+ * A signature's text, line by line as it is laid out. A line break in the
+ * source is a space, and the cells of a row share a line unless one of them
+ * has several of its own.
+ */
+export function signatureTextOf(html: string): string {
+  const tidy = (text: string) => text.split('\n').map(line => line.replace(/[^\S\n]+/g, ' ').trim()).filter(Boolean).join('\n');
+  function read(node: Node): string {
+    if (node.nodeType === Node.TEXT_NODE) return (node.textContent ?? '').replace(/\s+/g, ' ');
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    const tag = (node as Element).localName;
+    if (tag === 'br') return '\n';
+    if (tag === 'tr') {
+      const cells = Array.from(node.childNodes, child => tidy(read(child))).filter(Boolean);
+      return '\n' + cells.join(cells.some(cell => cell.includes('\n')) ? '\n' : ' ') + '\n';
+    }
+    const inner = Array.from(node.childNodes, read).join('');
+    return LINE_TAGS.has(tag) ? '\n' + inner + '\n' : inner;
+  }
+  return tidy(read(new DOMParser().parseFromString(html, 'text/html').body));
+}
+
+/** The signature a cleaned source stands for: none when nothing in it shows. */
+export function signatureFromSource(html: string): Signature {
+  const text = signatureTextOf(html);
+  return text || /<(?:img|hr|svg)\b/i.test(html) ? { text, html } : '';
+}
+
+/** Text that is the source of a signature, as copied from a file or a signature generator. */
+export const looksLikeSource = (text: string) =>
+  /^\s*<(?:!--|(?:!doctype|html|head|meta|style|body|table|div|p|span|a|img|font|center|b|strong)\b[^>]*>)/i.test(text) && />\s*$/.test(text);

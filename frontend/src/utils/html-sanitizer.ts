@@ -9,6 +9,10 @@ export interface SanitizeOptions {
   allowRemoteResources: boolean;
   messageStructure?: any;
   onRemoteResourceBlocked?: () => void;
+  /** Part URLs the caller wrote into the markup itself, for the frame to load. */
+  partUrls?: string[];
+  /** Without the margin the reader gives a message, for a frame that lines up with the text around it. */
+  flush?: boolean;
 }
 
 /** A 1×1 transparent GIF: what a blocked remote image becomes, so layout does
@@ -689,6 +693,7 @@ export function sanitizeMessageHTML(rawHtml: string, options: SanitizeOptions): 
   // covers every part of this message and no other message's.
   const resourceSources = [
     ...(options.messageUid ? [new URL(partsPath, window.location.origin).href] : []),
+    ...(options.partUrls ?? []).map((url) => new URL(url.split('?')[0], window.location.origin).href),
     ...(options.allowRemoteResources ? [`${window.location.origin}/proxy`] : []),
     'data:', 'blob:', 'cid:',
   ].join(' ');
@@ -705,8 +710,8 @@ export function sanitizeMessageHTML(rawHtml: string, options: SanitizeOptions): 
   const phoneLayout = window.innerWidth <= 768;
   const style = doc.createElement('style');
   style.textContent = `
-    body { margin: 0; padding: 24px; box-sizing: border-box; font: 14px -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; overflow-x: auto; word-wrap: break-word; background-color: #ffffff; color: #000000; }
-    ${phoneLayout ? 'body { padding: 16px !important; }' : ''}
+    body { margin: 0; padding: ${options.flush ? 0 : 24}px; box-sizing: border-box; font: 14px -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; overflow-x: auto; word-wrap: break-word; background-color: #ffffff; color: #000000; }
+    ${phoneLayout && !options.flush ? 'body { padding: 16px !important; }' : ''}
     html:not(.x), body:not(.x) { height: auto !important; }
     p:first-child { margin-top: 0; }
     p:last-child { margin-bottom: 0; }

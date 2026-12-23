@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, eventOptions, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
-import { Editor, Node as TiptapNode } from '@tiptap/core';
+import { Editor, Node as TiptapNode, getHTMLFromFragment } from '@tiptap/core';
 import { inlineImageStyles, inlineImageView } from './inline-image-view';
 import StarterKit from '@tiptap/starter-kit';
 import { i18nContext, type I18nStore } from '../store/i18n-store';
@@ -10,7 +10,7 @@ import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
 import { clipboardImages, imageTypes } from '../utils/attachment-utils';
 import { maxLogoWidth, signaturePaste } from '../utils/signature-images';
-import { inlineImageWidth, signatureImage, signatureLink, signatureMarkup, type Signature } from '../utils/signature';
+import { inlineImageWidth, looksLikeSource, sameSignature, signatureImage, signatureLink, signatureMarkup, type Signature } from '../utils/signature';
 import './alps-button';
 import './alps-icon-btn';
 import './alps-input';
@@ -44,7 +44,9 @@ const Logo = TiptapNode.create<{ widthLabel: string }>({
 });
 
 /** Loaded only for a formatted signature. Pasted HTML goes through the same
- * restricted schema as typed text. */
+ * restricted schema as typed text. A paste that schema would take apart, a
+ * table, an image on the web or the source of either, is not put through it:
+ * it leaves as `signature-source`, for the editor of the source. */
 @customElement('alps-rich-signature')
 export class AlpsRichSignature extends LitElement {
   @consume({ context: i18nContext }) private i18n!: I18nStore;
@@ -120,7 +122,7 @@ export class AlpsRichSignature extends LitElement {
     } else {
       if (changed.has('label') || changed.has('errorMessage')) this.editor.setOptions({ editorProps: { attributes } });
       // The store echoes each input. Replacing that document loses the caret.
-      if (changed.has('value') && this.displayed !== this.value) {
+      if (changed.has('value') && !sameSignature(this.displayed ?? '', this.value)) {
         this.displayed = this.value;
         this.editor.commands.setContent(signatureMarkup(this.value), { emitUpdate: false, parseOptions: { preserveWhitespace: true } });
       }
@@ -131,11 +133,31 @@ export class AlpsRichSignature extends LitElement {
   private paste(e: ClipboardEvent) {
     const data = e.clipboardData;
     if (!data) return;
-    const paste = signaturePaste(data.getData('text/html'), clipboardImages(data));
-    if (!paste) return;
+    const text = data.getData('text/plain');
+    const source = looksLikeSource(text);
+    const markup = source ? text : data.getData('text/html');
+    const paste = signaturePaste(markup, source ? [] : clipboardImages(data));
+    if (!source && !paste.layout && !paste.scaled) return;
     e.preventDefault();
     e.stopPropagation();
-    this.insertLogo(paste);
+    if (source || paste.layout) this.openSource(paste.scaled ?? markup);
+    else if (paste.scaled) this.insertLogo(paste.scaled);
+  }
+
+  /** Hands over the whole signature, with the paste where the selection is. */
+  private openSource(paste: Promise<string> | string) {
+    this.track(async editor => {
+      const markup = await paste;
+      if (editor.isDestroyed) return;
+      const { doc, selection, schema } = editor.state;
+      const part = (from: number, to: number) => {
+        const cut = doc.cut(from, to);
+        return cut.textContent || cut.content.size > 2 ? getHTMLFromFragment(cut.content, schema) : '';
+      };
+      this.dispatchEvent(new CustomEvent('signature-source', {
+        detail: part(0, selection.from) + markup + part(selection.to, doc.content.size),
+      }));
+    });
   }
 
   private pickLogo() {
@@ -143,32 +165,34 @@ export class AlpsRichSignature extends LitElement {
     input.type = 'file';
     input.accept = imageTypes.join(',');
     input.onchange = () => {
-      const paste = signaturePaste('', Array.from(input.files ?? []));
-      if (paste) this.insertLogo(paste);
+      const { scaled } = signaturePaste('', Array.from(input.files ?? []));
+      if (scaled) this.insertLogo(scaled);
     };
     input.click();
   }
 
   private insertLogo(paste: Promise<string>) {
-    const pending = Promise.all([this.pendingImage, this.applyLogo(paste)]).then(() => {
-      if (this.pendingImage === pending) this.pendingImage = undefined;
-    });
-    this.pendingImage = pending;
-  }
-
-  private async applyLogo(paste: Promise<string>) {
-    const editor = this.editor;
-    try {
+    this.track(async editor => {
       const markup = await paste;
-      if (!editor || editor.isDestroyed) return;
+      if (editor.isDestroyed) return;
       editor.view.pasteHTML(markup);
       if (this.matches(':focus-within')) editor.view.focus();
-    } catch {
-      if (!editor || editor.isDestroyed) return;
+    });
+  }
+
+  /** Settings waits for the image before it closes or shows another editor. */
+  private track(work: (editor: Editor) => Promise<void>) {
+    const editor = this.editor;
+    if (!editor) return;
+    const pending = Promise.all([this.pendingImage, work(editor).catch(() => {
+      if (editor.isDestroyed) return;
       window.dispatchEvent(new CustomEvent('show-toast', {
         detail: { message: this.i18n.t('settings.identity.signatureImageFailed'), type: 'error' },
       }));
-    }
+    })]).then(() => {
+      if (this.pendingImage === pending) this.pendingImage = undefined;
+    });
+    this.pendingImage = pending;
   }
 
   private toggleLink() {

@@ -405,7 +405,7 @@ test('a rich signature round trips with a plain alternative and can be cleared',
     await openSettings(page, '#/settings/identity');
     const settings = page.locator('settings-window');
     await signatureField(page).fill('Ada\nEngines');
-    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await page.keyboard.press('ControlOrMeta+a');
@@ -417,7 +417,7 @@ test('a rich signature round trips with a plain alternative and can be cleared',
     await expect(editor.locator('strong').first()).toContainText('Ada');
     await settings.getByRole('radio', { name: 'Plain Text', exact: true }).click();
     await expect(signatureField(page)).toHaveValue('Ada\nEngines');
-    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text' }).click();
     await expect(editor.locator('strong').first()).toContainText('Ada');
     await editor.fill('');
     await closeButton(page).click();
@@ -466,7 +466,7 @@ test('typing in a rich signature keeps the caret, including after deleting the l
   try {
     await openSettings(page, '#/settings/identity');
     const settings = page.locator('settings-window');
-    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await page.keyboard.type('Contact');
@@ -496,7 +496,7 @@ test('pasting a formatted signature scales its embedded logo and preserves its p
   try {
     await openSettings(page, '#/settings/identity');
     const settings = page.locator('settings-window');
-    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await editor.evaluate(el => {
@@ -530,7 +530,7 @@ test('closing Settings while a pasted logo is decoding keeps the image', async (
   try {
     await openSettings(page, '#/settings/identity');
     const settings = page.locator('settings-window');
-    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await editor.evaluate(el => {
@@ -560,7 +560,7 @@ test('dragging the corner resizes only the selected signature image', async ({ p
   try {
     await openSettings(page, '#/settings/identity');
     const settings = page.locator('settings-window');
-    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await editor.evaluate(el => {
@@ -592,6 +592,66 @@ test('dragging the corner resizes only the selected signature image', async ({ p
     await page.reload();
     await expect(first).toHaveJSProperty('width', 80);
     await expect(second).toHaveJSProperty('width', width);
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+test('the source of a signature is edited, and opened from a file, with its images made to fit', async ({ page }) => {
+  await login(page);
+  try {
+    await openSettings(page, '#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('radio', { name: 'HTML', exact: true }).click();
+    const preview = settings.locator('iframe').contentFrame();
+    const leftOut = settings.locator('.left-out');
+
+    // Outlook's own encoding, a stylesheet, and an image beside the file.
+    const chooser = page.waitForEvent('filechooser');
+    await settings.getByRole('button', { name: 'Insert HTML File' }).click();
+    await (await chooser).setFiles({
+      name: 'signature.htm', mimeType: 'text/html',
+      buffer: Buffer.from('<html><head><meta http-equiv=Content-Type content="text/html; charset=windows-1252"><style>p{color:red}</style></head>'
+        + '<body><table><tr><td style="color:#0a7">Ren\xe9e</td><td><img src="signature_files/image001.png"></td></tr></table></body></html>', 'latin1'),
+    });
+    await expect(preview.locator('td').first()).toHaveText('Ren\u00e9e');
+    await expect(leftOut).toBeVisible();
+    await expect(signatureField(page)).not.toHaveValue(/style>/);
+    await expect(signatureField(page)).toHaveValue(/image001\.png/);
+
+    // The preview is as tall as what it shows. The text stays as it was typed
+    // once it is saved and the settings are read back, and so does the caret.
+    await expect.poll(async () => (await boxOf(settings.locator('iframe'))).height).toBeLessThan(100);
+    await signatureField(page).fill('<p onclick="x()">Ada</p>');
+    await expect.poll(async () => (await savedSignature(page)).signature_html).toBe('<p>Ada</p>');
+    await signatureField(page).evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(3, 3));
+    await page.keyboard.type('id="a" ');
+    await expect(signatureField(page)).toHaveValue('<p id="a" onclick="x()">Ada</p>');
+    await expect.poll(async () => (await savedSignature(page)).signature_html).toBe('<p id="a">Ada</p>');
+    await page.keyboard.type('class="b" ');
+    await expect(signatureField(page)).toHaveValue('<p id="a" class="b" onclick="x()">Ada</p>');
+
+    // An image in the source is scaled where it stands; a broken one is left out.
+    const image = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 300;
+      return canvas.toDataURL();
+    });
+    await signatureField(page).fill(`<div style="color:#0a7">Ada<img alt="Logo" src="${image}"><img alt="Broken" src="data:image/png;base64,AAAA"></div>`);
+    await expect(preview.locator('img[alt="Logo"]')).toHaveJSProperty('naturalWidth', 320);
+    await expect(preview.locator('img')).toHaveCount(1);
+    await expect(leftOut).toBeVisible();
+    await expect.poll(async () => (await savedSignature(page)).signature_html).toContain('alt="Logo"');
+    const saved = await savedSignature(page);
+    expect(saved.signature).toBe('Ada');
+    expect(saved.signature_html).not.toContain('Broken');
+
+    // Rich text shows what it can hold, and says what an edit there costs.
+    await settings.getByRole('radio', { name: 'Rich Text' }).click();
+    await expect(settings).toContainText('Editing here removes tables');
+    expect((await savedSignature(page)).signature_html).toBe(saved.signature_html);
   } finally {
     await page.goto('about:blank');
     await resetSettings();
