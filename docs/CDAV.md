@@ -408,7 +408,7 @@ A server that does not answer counts as not scheduling. The answer is cached per
 
 When you edit an upcoming meeting you organize, ALPS asks whether to email the guests if it handles scheduling. With server scheduling, the edit saves directly and the server decides which updates to send.
 
-The user's own addresses are their address (the sign-in address, or a bare sign-in name completed with the multi provider's `default_domain`) plus the principal's `calendar-user-address-set`. A user who signs in with a bare name organizes as that name completed with `default_domain`, or else as the first `calendar-user-address-set` entry.
+The user's own addresses are their address (the sign-in address, or a bare sign-in name completed with the `default_domain` of the imap or multi provider) plus the principal's `calendar-user-address-set`. A user who signs in with a bare name organizes as that name completed with `default_domain`, or else as the first `calendar-user-address-set` entry.
 
 A meeting's panel shows the guests' responses. Organizers also see the response beside each saved guest when editing the meeting.
 

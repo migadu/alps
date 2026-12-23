@@ -231,7 +231,7 @@ Drafts are saved the same way, with `APPEND` into Drafts, flagged `\Seen` and `\
 
 ## 8. From Addresses and Identities
 
-The account's own address is the login when it contains an `@`. Under `multi`, a bare login is completed with `default_domain`. Otherwise the login itself is the address. A message from it goes out under the display name in Settings > Identity.
+The account's own address is the login when it contains an `@`. Under `imap` and `multi`, a bare login is completed with `default_domain` when one is set ([CONFIGURATION.md](CONFIGURATION.md#providerimap)). Otherwise the login itself is the address. A message from it goes out under the display name in Settings > Identity.
 
 **Identities** are the other addresses a user sends from, such as aliases. They are listed under Settings > Identity > Sending addresses, and are kept as the `identities` list in the account's `base.settings` record (section 2), not in an entry of their own. Each settings save checks them:
 

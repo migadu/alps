@@ -66,16 +66,22 @@ func decodeBackend(meta *toml.MetaData, raw toml.Primitive, target any) error {
 	if err := meta.PrimitiveDecode(raw, target); err != nil {
 		return err
 	}
-	var pw struct {
-		Password any `toml:"password"`
+	var keys struct {
+		Password      any `toml:"password"`
+		DefaultDomain any `toml:"default_domain"`
 	}
-	if err := meta.PrimitiveDecode(raw, &pw); err != nil {
+	if err := meta.PrimitiveDecode(raw, &keys); err != nil {
 		return err
 	}
-	if pw.Password != nil {
-		if _, ok := pw.Password.(map[string]any); !ok {
+	if keys.Password != nil {
+		if _, ok := keys.Password.(map[string]any); !ok {
 			return fmt.Errorf("password must be a table")
 		}
+	}
+	// A key of [provider.imap] that a backend cannot take: the domain of a
+	// bare login chooses the backend, so it is settled before one is.
+	if keys.DefaultDomain != nil {
+		return fmt.Errorf("default_domain belongs in [provider.multi], not in a backend")
 	}
 	return nil
 }

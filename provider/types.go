@@ -553,8 +553,8 @@ type ServiceRoutingReporter interface {
 }
 
 // AddressResolver is implemented by provider Options that know the email
-// address of a login that is not one. The multi provider takes a bare user
-// name under its default_domain, and the address is the two together.
+// address of a login that is not one. The imap and multi providers take a bare
+// user name under their default_domain, and the address is the two together.
 type AddressResolver interface {
 	// AddressOf returns the address of a login with no "@" in it, or "" when
 	// the provider cannot tell.

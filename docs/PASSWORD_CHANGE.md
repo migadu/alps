@@ -88,7 +88,7 @@ The keys in the mapping represent the field names sent to the external API, and 
 * `old_password`: The current password provided by the user.
 * `new_password`: The new password provided by the user.
 
-This holds even when `provider.multi`'s `default_domain` completed the login to choose the backend: a user who signs in as `jdoe` gives `jdoe` as both `username` and `local`, and an empty `domain`.
+This holds even when the `default_domain` of `provider.imap` or `provider.multi` completed the login: a user who signs in as `jdoe` gives `jdoe` as both `username` and `local`, and an empty `domain`.
 
 Each mapping value must be exactly one of `username`, `local`, `domain`, `old_password` or `new_password`. A field with any other value is left out of the request without any message, so a mapping cannot send a constant. Nothing checks the mapping at startup.
 
