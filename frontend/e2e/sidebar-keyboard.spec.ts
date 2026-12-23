@@ -253,6 +253,9 @@ test("the collapsed sidebar is reached from the keyboard on every page, and a ch
       const row = entry.row(page);
       // The strip hides row labels and the mini-month until focus opens it.
       await expect(page.locator(`${entry.host} alps-sidebar-content[strip]`)).toBeAttached();
+      // The page before it stays on screen until this one has its data. Until
+      // it goes, there are two headers and two sidebars to find.
+      await expect(page.locator("app-header")).toHaveCount(1);
       // On Calendar and Tasks, Create stays disabled until the page's lists
       // have loaded, and Tab passes over a disabled button.
       await expect(create).toBeEnabled();
