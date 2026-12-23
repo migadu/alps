@@ -588,6 +588,53 @@ it('keeps a month day\'s open list through new events, and closes it when the mo
   }
 });
 
+it('keeps the newly opened day\'s list when the previous day\'s deferred close arrives', async () => {
+  inZone('UTC');
+  const dayA = Array.from({ length: 5 }, (_, i) => event({
+    uid: `a${i}`, summary: `Day A ${i + 1}`,
+    start: `2024-09-10T${String(9 + i).padStart(2, '0')}:00:00Z`, end: `2024-09-10T${String(9 + i).padStart(2, '0')}:30:00Z`,
+  }));
+  const dayB = Array.from({ length: 5 }, (_, i) => event({
+    uid: `b${i}`, summary: `Day B ${i + 1}`,
+    start: `2024-09-11T${String(9 + i).padStart(2, '0')}:00:00Z`, end: `2024-09-11T${String(9 + i).padStart(2, '0')}:30:00Z`,
+  }));
+  const month = await mount('calendar-month-view', { date: new Date(2024, 8, 10), events: [...dayA, ...dayB], i18nStore: i18n });
+  const popups = shadowAll<HTMLElement & { openState: boolean; updateComplete: Promise<unknown> }>(month, 'alps-popup.day-events');
+  const buttons = shadowAll<HTMLButtonElement>(month, 'button.more-events');
+  expect(popups).toHaveLength(2);
+
+  buttons[0].click();
+  await popups[0].updateComplete;
+  buttons[1].click();
+  await popups[1].updateComplete;
+  // Simulate the async light-dismiss popup-close from Day A arriving after Day B opened.
+  popups[0].dispatchEvent(new CustomEvent('popup-close', { bubbles: true, composed: true }));
+  await popups[1].updateComplete;
+
+  expect(shadow(month, '.day-popover').getAttribute('aria-label')).toContain('September 11, 2024');
+  expect(shadowAll(month, '.day-popover .event-chip')).toHaveLength(5);
+});
+
+it('clears the open day when its overflow shrinks to four or fewer events', async () => {
+  inZone('UTC');
+  const events = Array.from({ length: 5 }, (_, i) => event({
+    uid: `t${i}`, summary: `Timed ${i + 1}`,
+    start: `2024-09-10T${String(9 + i).padStart(2, '0')}:00:00Z`, end: `2024-09-10T${String(9 + i).padStart(2, '0')}:30:00Z`,
+  }));
+  const month = await mount('calendar-month-view', { date: new Date(2024, 8, 10), events, i18nStore: i18n });
+  const popup = shadow<HTMLElement & { openState: boolean; updateComplete: Promise<unknown> }>(month, 'alps-popup.day-events');
+  shadow<HTMLButtonElement>(month, 'button.more-events').click();
+  await popup.updateComplete;
+  expect(shadowAll(month, '.day-popover')).toHaveLength(1);
+
+  await update(month, { events: events.slice(0, 4) });
+  expect(shadowAll(month, '.day-popover')).toHaveLength(0);
+
+  await update(month, { events });
+  expect(shadowAll(month, 'button.more-events')).toHaveLength(1);
+  expect(shadowAll(month, '.day-popover')).toHaveLength(0);
+});
+
 it('shows day count triggers in compact month view and opens the day agenda', async () => {
   inZone('UTC');
   const day = new Date(2024, 8, 10);

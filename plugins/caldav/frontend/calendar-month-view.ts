@@ -133,6 +133,7 @@ export class CalendarMonthView extends LitElement {
         .day-popover-date {
             flex: 1;
             min-inline-size: 0;
+            min-block-size: 24px;
             padding: 4px;
             border: 0;
             border-radius: var(--radius-sm, 4px);
@@ -162,11 +163,13 @@ export class CalendarMonthView extends LitElement {
             padding-block: 0 4px;
             padding-inline: 8px;
             overflow-y: auto;
+            overscroll-behavior: contain;
         }
 
         .day-popover-list .event-chip {
             flex: none;
             box-sizing: border-box;
+            min-block-size: 24px;
         }
 
         /* The times line up at the far edge, down the list. */
@@ -420,6 +423,13 @@ export class CalendarMonthView extends LitElement {
         if (monthMoved || changed.has('weekStart') || changed.has('compact')) {
             this.closeDayPopovers();
             this.openDay = null;
+        } else if (this.openDay !== null && changed.has('events')) {
+            const day = new Date(this.openDay);
+            const count = this.getEventsForDate(day, true).length + this.getEventsForDate(day, false).length;
+            if (count <= 4) {
+                this.closeDayPopovers();
+                this.openDay = null;
+            }
         }
     }
 
@@ -460,7 +470,8 @@ export class CalendarMonthView extends LitElement {
         return html`
             <alps-popup class="day-events" align="start" position="bottom"
                 @click=${(event: Event) => event.stopPropagation()}
-                @popup-close=${() => { this.openDay = null; }}>
+                @popup-open=${() => { this.openDay = d.getTime(); }}
+                @popup-close=${() => { if (this.openDay === d.getTime()) this.openDay = null; }}>
                 <button type="button" slot="trigger" class="more-events" aria-haspopup="dialog"
                     @click=${() => this.fillDayPopover(d)}>
                     ${this.i18nStore?.t('calendar.moreEvents', { count: dayEvents.length - 4 })}
