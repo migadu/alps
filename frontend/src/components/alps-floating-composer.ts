@@ -613,12 +613,17 @@ export class AlpsFloatingComposer extends LitElement {
    */
   private async _finishDeferredClose() {
     await this.savingPromise?.catch(() => false);
+    if (!this.isConnected || !this.composeStore.getComposer(this.instance.id)) return;
     if (this._keepOpenForMissingUploads()) return;
     if (await this._saveDraft()) {
+      if (!this.isConnected || !this.composeStore.getComposer(this.instance.id)) return;
       if (this._keepOpenForMissingUploads(false)) return;
+      // Its draft was opened again meanwhile, and the window with it.
+      if (!this.composeStore.getComposer(this.instance.id)?.closing) return;
       this.composeStore.closeComposer(this.instance.id);
       return;
     }
+    if (!this.isConnected || !this.composeStore.getComposer(this.instance.id)) return;
     // Take the window back out of its closing state, or it stays on screen
     // with no way to complete the gesture.
     this.composeStore.updateComposer(this.instance.id, { closing: false } as any);

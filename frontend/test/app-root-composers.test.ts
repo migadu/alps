@@ -79,6 +79,30 @@ describe('composer windows', () => {
   });
 });
 
+describe('a window closing behind an upload', () => {
+  it('is left out of the row, which closes up where it was', async () => {
+    const root = await mount<El>('app-root');
+    const store = root.composeStore;
+    for (const subject of ['A', 'B', 'C']) store.openComposer({ subject });
+    await root.ensureComposerLoaded();
+    await waitFor(() => windows(root).length === 3, 'three windows');
+    const [a, b, c] = windows(root);
+    const places = () => [b, c].map(win => `${win.openIndex} of ${win.totalOpen}`);
+    expect(places()).toEqual(['1 of 3', '2 of 3']);
+
+    store.updateComposer(a.instance.id, { closing: true });
+    await root.updateComplete;
+    // Its element stays, for the upload and the save it still has to finish.
+    expect(windows(root)).toEqual([a, b, c]);
+    expect(places()).toEqual(['0 of 2', '1 of 2']);
+
+    // Back, as after a save that failed.
+    store.updateComposer(a.instance.id, { closing: false });
+    await root.updateComplete;
+    expect(places()).toEqual(['1 of 3', '2 of 3']);
+  });
+});
+
 describe('a fourth window', () => {
   const LIMIT = 'You can have three messages open at once. Close one to start another.';
   const toasts = (root: El) => root.toasts.map((t: { message: string }) => t.message);

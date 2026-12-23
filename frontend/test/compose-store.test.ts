@@ -454,9 +454,11 @@ describe('a fourth window', () => {
 
   it('brings no window forward that is being sent, or closing behind an upload', () => {
     const { store, focused, window, front } = threeOpen();
+    store.updateComposer(window('B').id, { closing: true });
+    store.openComposer({ subject: 'D' });
+    store.updateComposer(window('D').id, { isSending: true, minimized: true });
     store.updateComposer(window('C').id, { isSending: true, minimized: true });
     store.bringComposerToFront(window('B').id);
-    store.updateComposer(window('B').id, { closing: true });
     store.openComposer();
     expect(front()).toBe('A');
     expect(focused).toEqual(['A']);
@@ -494,6 +496,64 @@ describe('a fourth window', () => {
     store.openComposer({ draftUid: '7', subject: 'A' });
     expect(front()).toBe('A');
     expect(refused).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A window closed while one of its files uploads is hidden, and stays in the
+ * store until its draft is stored. It went on counting as an open one: a
+ * phone, which has one place, opened nothing until the upload ended (#1424).
+ */
+describe('a window closing behind an upload', () => {
+  const closing = (store: ComposeStore, subject: string) =>
+    store.updateComposer(composers(store).find(c => c.subject === subject)!.id, { closing: true });
+
+  it('leaves its place to the next one, on a phone', () => {
+    signIn('ada');
+    const width = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+    try {
+      const store = makeStore();
+      store.openComposer({ subject: 'A' });
+      closing(store, 'A');
+      store.openComposer({ subject: 'B' });
+      expect(composers(store).map(c => c.subject)).toEqual(['A', 'B']);
+      expect(composers(store)[0].closing).toBe(true);
+
+      // One place still: the one on screen is the one brought forward.
+      store.openComposer({ subject: 'C' });
+      expect(composers(store).map(c => c.subject)).toEqual(['A', 'B']);
+      expect(composers(store)[1].zIndex).toBeGreaterThan(composers(store)[0].zIndex!);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+    }
+  });
+
+  it('leaves its place to the next one, on a wide screen', () => {
+    signIn('ada');
+    const store = makeStore();
+    const refused = vi.fn();
+    store.addEventListener('composer-limit', refused);
+    for (const subject of ['A', 'B', 'C']) store.openComposer({ subject });
+    closing(store, 'B');
+    store.openComposer({ subject: 'D' });
+    expect(composers(store).map(c => c.subject)).toEqual(['A', 'B', 'C', 'D']);
+    expect(refused).not.toHaveBeenCalled();
+
+    store.openComposer({ subject: 'E' });
+    expect(composers(store)).toHaveLength(4);
+    expect(refused).toHaveBeenCalledTimes(1);
+  });
+
+  it('comes back when its draft is opened again', () => {
+    signIn('ada');
+    const store = makeStore();
+    store.openComposer({ draftUid: '7', subject: 'A' });
+    store.updateComposer(composers(store)[0].id, { minimized: true });
+    closing(store, 'A');
+    store.openComposer({ draftUid: '7', subject: 'A' });
+    expect(composers(store)).toHaveLength(1);
+    expect(composers(store)[0]).toMatchObject({ closing: false, minimized: false });
   });
 });
 

@@ -894,6 +894,55 @@ describe('an upload the server no longer holds', () => {
     expect(store.getComposer(id)).toMatchObject({ dirty: false, attachments: [{ missing: true }, { partPath: '2' }] });
   });
 
+  it.each(['before', 'while'])('drops a deferred close when its draft is opened again %s the file is saved', async (when) => {
+    let stored!: () => void;
+    const saveDraft = vi.spyOn(messageOperations, 'saveDraft').mockImplementation(() => new Promise(resolve => {
+      stored = () => resolve({ uid: '8', mailbox: 'Drafts', attachments: [storedPart('ledger.txt', '2', { uuid: 'u2' })] });
+    }));
+    const { store, instance, id } = composerIn({ draftUid: '7', draftMailbox: 'Drafts' });
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
+    const reopen = () => store.openComposer({ draftUid: '7', draftMailbox: 'Drafts' });
+
+    el._startUpload([file('ledger.txt')]);
+    await el._handleCloseClick();
+    expect(store.getComposer(id)?.closing).toBe(true);
+    if (when === 'before') reopen();
+    HeldUpload.all[0].finish('u2');
+    await waitFor(() => saveDraft.mock.calls.length === 1, 'the save');
+    if (when === 'while') reopen();
+    stored();
+    await waitFor(() => store.getComposer(id)?.draftUid !== '7', 'the save to land');
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(store.getComposer(id)).toMatchObject({ draftUid: '8', closing: false, attachments: [{ partPath: '2' }] });
+  });
+
+  it('skips the deferred-close error toast when a reopened draft is closed before a failed save settles', async () => {
+    let fail!: () => void;
+    const saveDraft = vi.spyOn(messageOperations, 'saveDraft').mockImplementation(() => new Promise(resolve => {
+      fail = () => resolve(null);
+    }));
+    const { store, instance, id } = composerIn({ draftUid: '7', draftMailbox: 'Drafts' });
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
+    const toasts = record<CustomEvent>(window, 'show-toast');
+
+    el._startUpload([file('ledger.txt')]);
+    await el._handleCloseClick();
+    expect(store.getComposer(id)?.closing).toBe(true);
+    HeldUpload.all[0].finish('u2');
+    await waitFor(() => saveDraft.mock.calls.length === 1, 'the save');
+    const saving = el.savingPromise;
+    store.openComposer({ draftUid: '7', draftMailbox: 'Drafts' });
+    store.closeComposer(id);
+    el.remove();
+    fail();
+    await saving;
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(store.getComposer(id)).toBeUndefined();
+    expect(toasts).toEqual([]);
+  });
+
   it('keeps a deferred close open when adding a missing file again fails', async () => {
     const saveDraft = vi.spyOn(messageOperations, 'saveDraft').mockResolvedValue({ uid: '8', mailbox: 'Drafts', attachments: [] });
     const { store, instance, id } = composerIn({ attachments: [{ filename: 'notes.txt', size: 16, missing: true }] });
