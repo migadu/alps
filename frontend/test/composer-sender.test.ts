@@ -294,6 +294,132 @@ describe('the From row', () => {
   });
 });
 
+/**
+ * The server knows no address for a login that is a bare user name: it says so
+ * by giving the login as the address. Every new message started from it, so
+ * the user had to pick a From address each time, a saved one too. The first
+ * saved address stands in for the account, and the first address sent from is
+ * saved.
+ */
+describe('an account without an address', () => {
+  const LOGIN = 'ada';
+  const TYPED = 'ada@example.com';
+
+  function signIn(state: Record<string, unknown> = {}) {
+    const all = {
+      loginUsername: LOGIN, loginAddress: LOGIN, name: 'Ada Lovelace', identities: [] as Identity[],
+      allowCustomFrom: true, maxAttachmentMiB: 32, ...state,
+    };
+    localStorage.setItem('alps_active_user', LOGIN);
+    localStorage.setItem(`alps_settings_${LOGIN}`, JSON.stringify(all));
+    return Object.assign(new EventTarget(), {
+      getState: () => all,
+      recordRead: true,
+      updateSettings: vi.fn(async (updates: Record<string, unknown>) => { Object.assign(all, updates); }),
+    });
+  }
+
+  async function open(composer: Partial<ComposerInstance>, settingsStore: ReturnType<typeof signIn>) {
+    const instance: ComposerInstance = { id: 'c1', to: ['charles@remote.test'], text: 'Hello', format: 'text', ...composer };
+    const composeStore = {
+      account: LOGIN,
+      getState: () => ({ activeComposers: [instance] }),
+      getComposer: (id: string) => (id === instance.id ? instance : undefined),
+      updateComposer: vi.fn((_id: string, updates: Partial<ComposerInstance>) => Object.assign(instance, updates)),
+      bringComposerToFront: vi.fn(),
+      closeComposer: vi.fn(),
+    };
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore, i18nStore, settingsStore });
+    return { el, composeStore };
+  }
+
+  async function menu(el: El) {
+    const field = shadow<El>(el, 'alps-select.sender-select');
+    await field.updateComplete;
+    const select = shadow<HTMLSelectElement>(field, 'select');
+    return { value: select.value, options: [...select.options].map((o) => o.value) };
+  }
+
+  async function send(el: El, composeStore: { closeComposer: ReturnType<typeof vi.fn> }) {
+    const toasts = record<CustomEvent>(window, 'show-toast');
+    await click(shadow(el, '.send-actions alps-button[variant="primary"]'), el);
+    await waitFor(() => toasts.length > 0, 'the undo toast');
+    toasts[0].detail.dismissFn();
+    await waitFor(() => composeStore.closeComposer.mock.calls.length > 0 || toasts.length > 1, 'the send to end');
+  }
+
+  const posted = (composer: Partial<ComposerInstance>, settings: Record<string, unknown>) => {
+    const form = new FormData();
+    appendSenderFields(form, { id: 'c', ...composer }, settings);
+    return Object.fromEntries(form.entries());
+  };
+
+  it('starts a message from the first saved address, and does not offer the login', async () => {
+    const { el } = await open({}, signIn({ identities: IDENTITIES }));
+    expect(await menu(el)).toEqual({
+      value: 'engines@work.example', options: ['engines@work.example', 'ada@xn--bcher-kva.example', ':custom:'],
+    });
+  });
+
+  it('sends and saves from that address, with the account\'s Reply-To, as from the account', () => {
+    const settings = { loginUsername: LOGIN, loginAddress: LOGIN, identities: IDENTITIES, replyTo: 'replies@example.com' };
+    expect(posted({}, settings)).toEqual({ from: 'engines@work.example', reply_to: 'replies@example.com' });
+    expect(posted({ from: 'gone@work.example' }, settings)).toEqual({ from: 'engines@work.example', reply_to: 'replies@example.com' });
+    expect(posted({ from: 'ada@xn--bcher-kva.example' }, settings)).toEqual({ from: 'ada@xn--bcher-kva.example' });
+  });
+
+  it('still shows the login while no address is saved', async () => {
+    const { el } = await open({}, signIn());
+    expect(await menu(el)).toEqual({ value: LOGIN, options: [LOGIN, ':custom:'] });
+    expect(posted({}, { loginUsername: LOGIN, loginAddress: LOGIN, identities: [] })).toEqual({});
+  });
+
+  it('is not taken for one before the server has given the address', () => {
+    // A bare login can stand for an address, which the first listing names.
+    expect(posted({}, { loginUsername: LOGIN, identities: IDENTITIES })).toEqual({});
+  });
+
+  it('saves the first address a message was sent from', async () => {
+    const sendDraft = vi.spyOn(messageOperations, 'sendDraft').mockResolvedValue(true);
+    const settingsStore = signIn();
+    const { el, composeStore } = await open({ customFrom: ' Ada@BÜCHER.example ' }, settingsStore);
+    await send(el, composeStore);
+    expect((sendDraft.mock.calls[0][0] as FormData).get('from')).toBe('Ada@xn--bcher-kva.example');
+    expect(settingsStore.updateSettings.mock.calls).toEqual([[{ identities: [{ name: '', address: 'Ada@xn--bcher-kva.example' }] }]]);
+  });
+
+  it('does not save an address nothing was sent from', async () => {
+    vi.spyOn(messageOperations, 'sendDraft').mockRejectedValue(new SenderNotAllowedError('refused'));
+    const settingsStore = signIn();
+    const { el, composeStore } = await open({ customFrom: TYPED }, settingsStore);
+    await send(el, composeStore);
+    expect(settingsStore.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ['an account that has an address', { loginAddress: 'ada@example.org' }, true],
+    ['an account whose address is not known yet', { loginAddress: undefined }, true],
+    ['an account that has saved one before', { identities: IDENTITIES }, true],
+    ['settings not read from the server yet', {}, false],
+    ['the settings of another account', { loginUsername: 'grace' }, true],
+  ])('leaves a one-off address out of the settings: %s', async (_, state, recordRead) => {
+    vi.spyOn(messageOperations, 'sendDraft').mockResolvedValue(true);
+    const settingsStore = signIn(state);
+    settingsStore.recordRead = recordRead;
+    const { el, composeStore } = await open({ customFrom: TYPED }, settingsStore);
+    await send(el, composeStore);
+    expect(composeStore.closeComposer).toHaveBeenCalled();
+    expect(settingsStore.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it('is offered once, as the account, when the saved address has become its own', async () => {
+    const { el } = await open({ from: TYPED }, signIn({ loginAddress: TYPED, identities: [{ name: '', address: TYPED }, ...IDENTITIES] }));
+    expect(await menu(el)).toEqual({
+      value: TYPED, options: [TYPED, 'engines@work.example', 'ada@xn--bcher-kva.example', ':custom:'],
+    });
+  });
+});
+
 describe('the server\'s refusal of a sender', () => {
   it('is a SenderNotAllowedError', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'nope', code: 'sender_not_allowed' }), { status: 403 })));
