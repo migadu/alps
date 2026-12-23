@@ -117,17 +117,19 @@ describe('the signature editor', () => {
     return shadow(whole, '.source').hidden ? 'shown' : 'source';
   }
 
-  /** The buttons of the editor shown, by the key of their name. */
+  type Tool = HTMLElement & { title: string; disabled: boolean; pressed?: boolean };
+  const tools = (editor: AlpsSignatureEditor) =>
+    [...shadow(editor, 'alps-rich-signature, alps-html-signature').shadowRoot!.querySelectorAll<Tool>('.tools alps-icon-btn')];
+  /** A button of the editor shown, by the key of its name. */
   const button = (editor: AlpsSignatureEditor, name: string) =>
-    [...shadow(editor, 'alps-rich-signature, alps-html-signature').shadowRoot!.querySelectorAll<HTMLElement & { title: string }>('.tools > *')]
-      .find(el => el.title === name || el.textContent!.trim() === name)!;
+    tools(editor).find(el => el.title === name)!;
   const press = async (editor: AlpsSignatureEditor, name: string) => {
     button(editor, name).click();
     await editor.updateComplete;
     await shadow<any>(editor, 'alps-rich-signature, alps-html-signature').updateComplete;
   };
   const SOURCE = 'settings.identity.signatureSource';
-  const REMOVE = 'messageComposer.remove';
+  const REMOVE = 'settings.identity.signatureRemove';
   const INSERT_FILE = 'settings.identity.signatureInsertFile';
 
   /** Answers the next file dialog with a file of this source. */
@@ -157,6 +159,47 @@ describe('the signature editor', () => {
     const editor = await open({ text: 'Ada', html: TABLE });
     expect(view(editor)).toBe('shown');
     expect(shadow(editor, 'alps-toggle').shadowRoot!.querySelectorAll('input[type=radio]')).toHaveLength(2);
+  });
+
+  it('has one toolbar over every editor, with the tools that do not apply turned off', async () => {
+    const TEXT = ['messageComposer.bold', 'messageComposer.italic', 'messageComposer.underline', 'floatingComposer.insertLink'];
+    const IMAGE = 'floatingComposer.insertImage';
+    const ALL = [...TEXT, IMAGE, INSERT_FILE, SOURCE, REMOVE];
+    const off = (editor: AlpsSignatureEditor) => tools(editor).filter(tool => tool.disabled).map(tool => tool.title);
+    const pressed = (editor: AlpsSignatureEditor) => button(editor, SOURCE).pressed;
+
+    const simple = await open({ text: 'Ada', html: '<p>Ada</p>' });
+    await shadow<any>(simple, 'alps-rich-signature').updateComplete;
+    expect(tools(simple).map(tool => tool.title)).toEqual(ALL);
+    expect([off(simple), pressed(simple)]).toEqual([[], false]);
+
+    const whole = await open({ text: 'Ada', html: TABLE });
+    await field(whole);
+    expect(tools(whole).map(tool => tool.title)).toEqual(ALL);
+    // No caret to put an image at.
+    expect([off(whole), pressed(whole)]).toEqual([[...TEXT, IMAGE], false]);
+
+    await press(whole, SOURCE);
+    expect(tools(whole).map(tool => tool.title)).toEqual(ALL);
+    expect([off(whole), pressed(whole)]).toEqual([TEXT, true]);
+
+    // Nothing left to remove.
+    await press(whole, REMOVE);
+    expect(view(whole)).toBe('source');
+    expect((await field(whole)).value).toBe('');
+    expect(off(whole)).toEqual([...TEXT, REMOVE]);
+    await press(whole, SOURCE);
+    expect(view(whole)).toBe('rich');
+    expect(off(whole)).toEqual([REMOVE]);
+  });
+
+  it('closes the source with the focus on its button, where the signature shown takes none', async () => {
+    const editor = await open({ text: 'Ada', html: TABLE });
+    await field(editor);
+    await press(editor, SOURCE);
+    await press(editor, SOURCE);
+    const whole = shadow<AlpsHtmlSignature>(editor, 'alps-html-signature');
+    await vi.waitFor(() => expect(whole.shadowRoot!.activeElement).toBe(button(editor, SOURCE)));
   });
 
   it('opens the source of any formatted signature, and closes it into the editor that holds the result', async () => {

@@ -3,15 +3,13 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, type I18nStore } from '../store/i18n-store';
 import { readUserSettings } from '../store/settings-store';
-import { imageTypes, pickFiles } from '../utils/attachment-utils';
 import { fieldStyles } from '../utils/field-styles';
 import { sanitizeMessageHTML } from '../utils/html-sanitizer';
 import { motionStyles } from '../utils/motion';
 import { setupIframeSizing } from '../utils/reader-utils';
 import { cleanSignature, hostedImage, sameSignature, signatureFromSource, signatureImage, signatureMarkup, signatureSize, type Signature } from '../utils/signature';
-import { embeddedImages, HTML_FILES, scaleEmbedded, signatureFile, signaturePaste } from '../utils/signature-images';
-import './alps-button';
-import './alps-loader';
+import { embeddedImages, scaleEmbedded, signatureFile, signaturePaste } from '../utils/signature-images';
+import { signatureTools, signatureToolsStyles } from './signature-tools';
 import './alps-textarea';
 
 /**
@@ -40,9 +38,8 @@ export class AlpsHtmlSignature extends LitElement {
   private previewTimer?: ReturnType<typeof setTimeout>;
   private justOpened = false;
 
-  static styles = [motionStyles, fieldStyles, css`
+  static styles = [motionStyles, fieldStyles, signatureToolsStyles, css`
     :host { display: block; min-inline-size: 0; --textarea-min-height: 160px; }
-    .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-end: 6px; }
     .note, .caption { margin-block: 6px 0; color: var(--text-muted); font-size: 13px; }
     .caption { margin-block-start: 12px; }
     .preview {
@@ -57,7 +54,7 @@ export class AlpsHtmlSignature extends LitElement {
   `];
 
   override focus() {
-    if (!this.sourceOpen) return this.renderRoot.querySelector<HTMLElement>('alps-button')?.focus();
+    if (!this.sourceOpen) return this.renderRoot.querySelector<HTMLElement>('.source-toggle')?.focus();
     const textarea = this.renderRoot.querySelector('alps-textarea')!;
     void textarea.updateComplete.then(() => {
       // Given its value, a textarea has the caret at the end, and scrolls there.
@@ -184,20 +181,14 @@ export class AlpsHtmlSignature extends LitElement {
   render() {
     const t = (key: string) => this.i18n.t(key);
     return html`
-      <div class="tools">
-        <alps-button icon="code" .pressed=${this.sourceOpen}
-          @click=${() => this.dispatchEvent(new Event('signature-source-toggle'))}>${t('settings.identity.signatureSource')}</alps-button>
-        <alps-button icon="fileText"
-          @click=${() => pickFiles(HTML_FILES, files => this.track(this.insertFile(files)))}>${t('settings.identity.signatureInsertFile')}</alps-button>
-        ${this.sourceOpen ? html`
-          <alps-button icon="image" ?disabled=${this.pendingImage}
-            @click=${() => pickFiles(imageTypes.join(','), files => this.track(this.insertImage(files)))}>${t('floatingComposer.insertImage')}</alps-button>
-        ` : html`
-          <alps-button icon="trash" variant="danger"
-            @click=${() => this.dispatchEvent(new Event('signature-remove'))}>${t('messageComposer.remove')}</alps-button>
-        `}
-        ${this.pendingImage ? html`<alps-loader .text=${t('settings.loading')}></alps-loader>` : nothing}
-      </div>
+      ${signatureTools(this, {
+        t,
+        insertImage: this.sourceOpen ? files => this.track(this.insertImage(files)) : undefined,
+        insertFile: files => this.track(this.insertFile(files)),
+        sourceOpen: this.sourceOpen,
+        empty: !this.source,
+        pending: !!this.pendingImage,
+      })}
       <div class="source" ?hidden=${!this.sourceOpen}>
         <alps-textarea code input-dir="ltr" label=${this.label} .value=${this.source} .errorMessage=${this.errorMessage}
           @input=${this.edited}

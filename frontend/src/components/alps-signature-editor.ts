@@ -152,8 +152,9 @@ export class AlpsSignatureEditor extends LitElement implements UnsavedChanges {
         @change=${this.flush}></alps-textarea>
     `;
     const rich = !this.sourceOpen && (typeof value === 'string' || !signatureHasLayout(value.html));
+    // The rich text comes with the other editor, which a press of a button puts in its place.
     const editor = rich
-      ? { component: 'alps-rich-signature', load: () => import('./alps-rich-signature') }
+      ? { component: 'alps-rich-signature', load: () => Promise.all([import('./alps-rich-signature'), import('./alps-html-signature')]) }
       : { component: 'alps-html-signature', load: () => import('./alps-html-signature') };
     if (!loadComponent(editor, () => this.requestUpdate())) return html`<alps-page-load-error></alps-page-load-error>`;
     const edit = (e: CustomEvent<Signature>) => {

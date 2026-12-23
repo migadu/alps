@@ -106,6 +106,7 @@ export const ja = {
       signatureHtmlDesc: '署名のソースコードを貼り付けてください。表、インラインスタイル、Web アドレスを持つ画像は保持されます。',
       signatureInsertFile: 'HTML ファイルを挿入',
       signatureImagesLeftOut: '一部の画像は含まれていません。画像には Web アドレスが必要です。または、ここでファイルから挿入してください。',
+      signatureRemove: '署名を削除',
       signatureRemoved: '署名を削除しました。',
       replyTo: '返信先アドレス',
       replyToDesc: '必要に応じて、別の返信先アドレスを指定できます。',

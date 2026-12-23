@@ -106,6 +106,7 @@ export const en = {
       signatureHtmlDesc: 'Paste the source of your signature. Tables, inline styles and images with a web address are kept.',
       signatureInsertFile: 'Insert HTML File',
       signatureImagesLeftOut: 'Some images are left out. An image needs a web address, or to be inserted here from a file.',
+      signatureRemove: 'Remove Signature',
       signatureRemoved: 'Signature removed.',
       replyTo: 'Reply-To Address',
       replyToDesc: 'Optional: specify a different address for replies.',

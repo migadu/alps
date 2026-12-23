@@ -106,6 +106,7 @@ export const ptBR = {
       signatureHtmlDesc: 'Cole o código-fonte da sua assinatura. Tabelas, estilos embutidos e imagens com endereço da web são mantidos.',
       signatureInsertFile: 'Inserir arquivo HTML',
       signatureImagesLeftOut: 'Algumas imagens foram omitidas. Uma imagem precisa ter um endereço da web ou ser inserida aqui a partir de um arquivo.',
+      signatureRemove: 'Remover assinatura',
       signatureRemoved: 'Assinatura removida.',
       replyTo: 'Endereço de Resposta',
       replyToDesc: 'Opcional: especifique um endereço diferente para respostas.',

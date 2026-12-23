@@ -106,6 +106,7 @@ export const ko = {
       signatureHtmlDesc: '서명의 소스 코드를 붙여 넣으세요. 표, 인라인 스타일, 웹 주소가 있는 이미지는 유지됩니다.',
       signatureInsertFile: 'HTML 파일 삽입',
       signatureImagesLeftOut: '일부 이미지가 제외되었습니다. 이미지에 웹 주소가 있거나 여기에서 파일로 삽입해야 합니다.',
+      signatureRemove: '서명 삭제',
       signatureRemoved: '서명을 삭제했습니다.',
       replyTo: '회신 주소',
       replyToDesc: '선택 사항: 회신을 받을 다른 주소를 지정합니다.',

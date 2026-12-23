@@ -627,7 +627,16 @@ test('a signature is inserted from a file and edited as its source, with its ima
     await expect(leftOut).toBeVisible();
     await expect(signatureField(page)).toBeHidden();
     await expect.poll(async () => (await savedSignature(page)).signature).toBe('Ren\u00e9e');
+    // One toolbar, whose tools are on where they apply.
+    const bold = settings.getByRole('button', { name: 'Bold', exact: true });
+    const insertImage = settings.getByRole('button', { name: 'Insert Image' });
+    await expect(source).toHaveAttribute('aria-pressed', 'false');
+    await expect(bold).toBeDisabled();
+    await expect(insertImage).toBeDisabled();
     await source.click();
+    await expect(source).toHaveAttribute('aria-pressed', 'true');
+    await expect(bold).toBeDisabled();
+    await expect(insertImage).toBeEnabled();
     await expect(signatureField(page)).toBeFocused();
     expect(await signatureField(page).evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe(0);
     await expect(signatureField(page)).toHaveValue(/^<table>.*Ren\u00e9e.*<\/table>$/s);
@@ -676,7 +685,7 @@ test('a signature is inserted from a file and edited as its source, with its ima
     expect((await savedSignature(page)).signature_html).toBe(saved.signature_html);
 
     // Removed, it leaves an empty rich text, and Undo puts it back as it was.
-    await settings.getByRole('button', { name: 'Remove', exact: true }).click();
+    await settings.getByRole('button', { name: 'Remove Signature' }).click();
     await expect(editor).toBeFocused();
     await expect.poll(async () => (await savedSignature(page)).signature).toBeUndefined();
     await settings.getByRole('button', { name: 'Undo' }).click();

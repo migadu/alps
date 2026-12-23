@@ -9,11 +9,11 @@ import { i18nContext, type I18nStore } from '../store/i18n-store';
 import { isComposingKey } from '../utils/active-element';
 import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
-import { clipboardImages, imageTypes, pickFiles } from '../utils/attachment-utils';
-import { embeddedImages, HTML_FILES, maxLogoWidth, scaleEmbedded, signatureFile, signaturePaste } from '../utils/signature-images';
+import { clipboardImages } from '../utils/attachment-utils';
+import { embeddedImages, maxLogoWidth, scaleEmbedded, signatureFile, signaturePaste } from '../utils/signature-images';
 import { inlineImageWidth, looksLikeSource, sameSignature, signatureImage, signatureLink, signatureMarkup, signatureSize, type Signature } from '../utils/signature';
+import { signatureTools, signatureToolsStyles } from './signature-tools';
 import './alps-button';
-import './alps-icon-btn';
 import './alps-input';
 
 const Logo = TiptapNode.create<{ widthLabel: string }>({
@@ -69,9 +69,9 @@ export class AlpsRichSignature extends LitElement {
   private editor?: Editor;
   private displayed?: Signature;
 
-  static styles = [motionStyles, fieldStyles, inlineImageStyles, css`
+  static styles = [motionStyles, fieldStyles, inlineImageStyles, signatureToolsStyles, css`
     :host { display: block; min-inline-size: 0; }
-    .tools, .link { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 6px; }
+    .link { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 6px; }
     alps-input { flex: 1 1 160px; min-inline-size: 0; }
     .ProseMirror {
       min-block-size: 100px;
@@ -169,11 +169,9 @@ export class AlpsRichSignature extends LitElement {
     });
   }
 
-  private pickLogo() {
-    pickFiles(imageTypes.join(','), files => {
-      const { scaled } = signaturePaste('', files, this.used);
-      if (scaled) this.insertLogo(scaled);
-    });
+  private insertImage(files: File[]) {
+    const { scaled } = signaturePaste('', files, this.used);
+    if (scaled) this.insertLogo(scaled);
   }
 
   /** A file's source, its images scaled. One that is no image is given a
@@ -234,22 +232,20 @@ export class AlpsRichSignature extends LitElement {
     const editor = this.editor;
     const t = (key: string) => this.i18n.t(key);
     return html`
-      <div class="tools" @mousedown=${(e: Event) => { e.preventDefault(); }}>
-        ${Object.entries({ bold: 'textB', italic: 'textItalic', underline: 'textUnderline' }).map(([mark, icon]) => html`
-          <alps-icon-btn icon=${icon}
-            title=${t('messageComposer.' + mark)} ?active=${editor?.isActive(mark)} .pressed=${!!editor?.isActive(mark)}
-            @click=${() => editor?.chain().focus().toggleMark(mark).run()}></alps-icon-btn>
-        `)}
-        <alps-icon-btn icon="linkSimple" title=${t('floatingComposer.insertLink')} ?active=${editor?.isActive('link')} .expanded=${this.link !== null}
-          @click=${this.toggleLink}></alps-icon-btn>
-        <alps-icon-btn icon="image" title=${t('floatingComposer.insertImage')} ?disabled=${this.pendingImage}
-          @click=${this.pickLogo}></alps-icon-btn>
-        <alps-icon-btn icon="fileText" title=${t('settings.identity.signatureInsertFile')}
-          @click=${() => pickFiles(HTML_FILES, ([file]) => this.openSource(this.readFile(file)))}></alps-icon-btn>
-        <alps-icon-btn icon="code" title=${t('settings.identity.signatureSource')}
-          @click=${() => this.dispatchEvent(new Event('signature-source-toggle'))}></alps-icon-btn>
-        ${this.pendingImage ? html`<alps-loader .text=${t('settings.loading')}></alps-loader>` : nothing}
-      </div>
+      ${signatureTools(this, {
+        t,
+        text: {
+          isActive: mark => !!editor?.isActive(mark),
+          toggleMark: mark => editor?.chain().focus().toggleMark(mark).run(),
+          linkOpen: this.link !== null,
+          toggleLink: () => this.toggleLink(),
+        },
+        insertImage: files => this.insertImage(files),
+        insertFile: ([file]) => this.openSource(this.readFile(file)),
+        sourceOpen: false,
+        empty: !editor || editor.isEmpty,
+        pending: !!this.pendingImage,
+      })}
       ${this.link === null ? nothing : html`
         <div class="link">
           <alps-input type="url" .value=${this.link} label=${t('floatingComposer.linkUrl')}

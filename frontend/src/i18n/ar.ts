@@ -106,6 +106,7 @@ export const ar = {
       signatureHtmlDesc: 'الصق الشيفرة المصدرية لتوقيعك. يُحتفظ بالجداول والأنماط المضمّنة والصور التي لها عنوان ويب.',
       signatureInsertFile: 'إدراج ملف HTML',
       signatureImagesLeftOut: 'لم تُضمَّن بعض الصور. يجب أن يكون للصورة عنوان ويب أو أن تُدرج هنا من ملف.',
+      signatureRemove: 'إزالة التوقيع',
       signatureRemoved: 'تمت إزالة التوقيع.',
       replyTo: 'عنوان الرد',
       replyToDesc: 'اختياري: حدّد عنوانًا آخر لاستقبال الردود.',

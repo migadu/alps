@@ -106,6 +106,7 @@ export const hi = {
       signatureHtmlDesc: 'अपने हस्ताक्षर का सोर्स कोड चिपकाएँ। टेबल, इनलाइन स्टाइल और वेब पते वाले चित्र बने रहते हैं।',
       signatureInsertFile: 'HTML फ़ाइल डालें',
       signatureImagesLeftOut: 'कुछ चित्र शामिल नहीं किए गए। चित्र का वेब पता होना चाहिए या उसे यहाँ फ़ाइल से डालना होगा।',
+      signatureRemove: 'हस्ताक्षर हटाएँ',
       signatureRemoved: 'हस्ताक्षर हटा दिया गया।',
       replyTo: 'उत्तर का पता',
       replyToDesc: 'वैकल्पिक: उत्तर के लिए अलग पता दें।',

@@ -100,6 +100,7 @@ export const sr = {
       signatureHtmlDesc: 'Nalepite izvorni kod svog potpisa. Tabele, ugrađeni stilovi i slike sa veb-adresom ostaju sačuvani.',
       signatureInsertFile: 'Umetni HTML datoteku',
       signatureImagesLeftOut: 'Neke slike su izostavljene. Slika mora da ima veb-adresu ili da se ovde umetne iz datoteke.',
+      signatureRemove: 'Ukloni potpis',
       signatureRemoved: 'Potpis je uklonjen.',
       replyTo: 'Adresa za odgovor',
       replyToDesc: 'Opciono: navedite drugu adresu za odgovore.',
