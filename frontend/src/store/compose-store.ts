@@ -1,6 +1,6 @@
 import { createContext } from '@lit/context';
 import { messageOperations, MissingUploadsError } from '../services/message-operations';
-import { activeUsername, ownAddress, readUserSettings, type SettingsState } from './settings-store';
+import { activeUsername, ownAddress, readUserSettings, standInSender, type SettingsState } from './settings-store';
 import { abortUploads, deleteAttachment, inlinePartsOf, newAttachmentId } from '../utils/attachment-utils';
 import { Logger } from '../utils/logger';
 import { appendReplyFields } from '../utils/reply-context';
@@ -63,7 +63,7 @@ export function incompleteSender(composer: ComposerInstance): boolean {
 /**
  * The address a message goes out from when that is not the account's own.
  * Removing a saved identity while the window is open switches the composer
- * back to the account.
+ * back to the account, or to the saved address that stands in for it.
  */
 function alternateSender(composer: ComposerInstance, settings: Partial<SettingsState>): string | undefined {
   // A one-off address belongs to the message, even if the server option
@@ -74,17 +74,17 @@ function alternateSender(composer: ComposerInstance, settings: Partial<SettingsS
     if (!address) throw new Error('Incomplete custom sender');
     return sameAddress(address, ownAddress(settings)) ? undefined : address;
   }
-  return findIdentity(settings.identities, composer.from)?.address;
+  return (findIdentity(settings.identities, composer.from) ?? standInSender(settings))?.address;
 }
 
 /**
- * The default sender is the account, with its own Reply-To. An alternate
- * sender gets replies directly.
+ * The default sender is the account, with its own Reply-To, or the saved
+ * address that stands in for it. An alternate sender gets replies directly.
  */
 export function appendSenderFields(formData: FormData, composer: ComposerInstance, settings: Partial<SettingsState>): void {
   const sender = alternateSender(composer, settings);
   if (sender) formData.append('from', sender);
-  else if (settings.replyTo) formData.append('reply_to', settings.replyTo);
+  if ((!sender || sender === standInSender(settings)?.address) && settings.replyTo) formData.append('reply_to', settings.replyTo);
 }
 
 /**
