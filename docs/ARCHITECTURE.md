@@ -198,11 +198,28 @@ There are no other plugin entries. ManageSieve keeps nothing in METADATA: its se
 
 ### Message signatures
 
-In **Settings → Identity**, the Plain Text and Rich Text (HTML) buttons show two views of one signature. Rich Text accepts typed and pasted formatting, including bold, italics, underline, links and line breaks. Paste a logo or choose **Insert Image**. The browser scales it to fit within 320 × 160 pixels and stores a PNG or JPEG inside the signature’s 16 KiB HTML allowance. Hover over a logo or select it, then drag the handle at its bottom-right corner to resize it. The same handle works in the message composer. Tab to it and use the arrow keys for precise adjustments. The width is saved in pixels and carried into drafts and outgoing HTML. Changing it preserves the aspect ratio and leaves the stored image data intact. Only images provided as files or embedded data are imported. The editor ignores remote image links and custom styles. Viewing the plain text preserves the formatting. Editing it replaces the formatted signature. Changes apply to new messages, replies and forwards. Existing drafts keep their original content.
+In **Settings → Identity**, the Plain Text, Rich Text and HTML buttons show three views of one signature. Until the user picks one, it opens in the simplest that holds all of it.
 
-`alps-signature-editor` owns the format switch, validation and save feedback. It loads `alps-rich-signature` on demand for formatted editing. Settings passes in the current value and save status, stores valid edits on `signature-input`, and flushes pending writes on `signature-blur`.
+- **Plain Text** edits the text alone. Viewing it preserves the formatting. Editing it replaces the formatted signature.
+- **Rich Text** accepts typed and pasted formatting: bold, italics, underline, links, line breaks and logos. Paste a logo or choose **Insert Image**. Hover over a logo or select it, then drag the handle at its bottom-right corner to resize it. The same handle works in the message composer. Tab to it and use the arrow keys for precise adjustments. The width is saved in pixels and carried into drafts and outgoing HTML. Changing it preserves the aspect ratio and leaves the stored image data intact.
+- **HTML** edits the source, with a preview below it. It keeps tables, inline styles and images with an `http` or `https` address. **Insert HTML File** adds the source from a file, read in the encoding the file names.
 
-The `base.settings` record stores `signature` (up to 2,048 Unicode code points) and optional `signature_html` (up to 16 KiB). A formatted edit sends both fields together. A plain edit sends only `signature`, which clears any previous HTML. An empty signature is omitted on read. The composer escapes plain signatures and rebuilds rich signatures from allowed inline elements and links before insertion. Each logo becomes an inline MIME part with a new Content-ID when a message is composed. The first save or send carries the image in `signature_images`. After a draft save the composer uses its stored part. Plain-text messages and signatures with the logo removed carry no image.
+Pasting a table, an image with a web address or HTML source into Rich Text opens the whole signature in HTML, with the paste where the caret was. Viewing such a signature in Rich Text shows what that editor can hold. Editing it there drops the rest.
+
+An image inserted from a file or embedded in the source is scaled to fit within 320 × 160 pixels and stored as a PNG or JPEG inside the signature’s 16 KiB HTML allowance. An image with a web address keeps it: recipients load it from there, and ALPS shows it through its own proxy. An image that is neither, such as one beside the file on the user's disk, is left out, and the editor says so.
+
+Changes apply to new messages, replies and forwards. Existing drafts keep their original content.
+
+`alps-signature-editor` owns the choice of view, validation and save feedback. It loads `alps-rich-signature` or `alps-html-signature` on demand. Settings passes in the current value and save status, stores valid edits on `signature-input`, and flushes pending writes on `signature-blur`.
+
+The `base.settings` record stores `signature` (up to 2,048 Unicode code points) and optional `signature_html` (up to 16 KiB). A formatted edit sends both fields together, the text of an HTML signature being read off its source. A plain edit sends only `signature`, which clears any previous HTML. An empty signature is omitted on read. Whether a signature needs the HTML view is read off its markup (`signatureHasLayout`), not recorded.
+
+The server does not read the markup. The browser cleans it, before it is stored and again before it enters a message:
+
+- The composer escapes a plain signature, and rebuilds a rich one from allowed inline elements and links.
+- An HTML signature is cleaned as a quoted original is. Scripts, event handlers, stylesheets and CSS that loads something are removed. The composer holds the result as one block, marked `data-alps-signature`, and shows it in a sandboxed frame. The block can be deleted but not edited in the message. The mark stays in the saved draft, so a reopened draft keeps the block whole.
+
+Each embedded logo becomes an inline MIME part with a new Content-ID when a message is composed. The first save or send carries the image in `signature_images`. After a draft save the composer uses its stored part. Plain-text messages and signatures with the logo removed carry no image.
 
 The browser records valid edits in per-account local storage as they are typed. It sends them after a half-second pause, on blur or when the page is hidden on navigation. On reload it compares the server value with both the last confirmed value and any preceding write still awaiting a response when the user edited again. A different value saved by another client takes precedence.
 

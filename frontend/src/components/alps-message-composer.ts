@@ -11,6 +11,7 @@ import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
 import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import type { NodeView } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle } from '@tiptap/extension-text-style';
@@ -37,7 +38,7 @@ import {
   getAuthoredDirection, getAuthoredStyle,
 } from '../utils/content-direction';
 import { inlineImageStyles, inlineImageView } from './inline-image-view';
-import { inlineImageWidth } from '../utils/signature';
+import { cleanSignature, hostedImage, inlineImageWidth, SIGNATURE_ATTRIBUTE, signatureTextOf } from '../utils/signature';
 import { motionStyles } from '../utils/motion';
 
 declare module '@tiptap/core' {
@@ -50,9 +51,9 @@ declare module '@tiptap/core' {
 }
 
 /**
- * Where a quote sits in editor.getHTML(): an empty placeholder that
- * serializeEditorHtml fills from the document, so the editor never serializes
- * the quote's markup itself. See QuotedMessage.
+ * Where a quote, or a signature kept whole, sits in editor.getHTML(): an empty
+ * placeholder that serializeEditorHtml fills from the document, so the editor
+ * never serializes the block's markup itself. See QuotedMessage.
  */
 const QUOTE_SLOT_ATTRIBUTE = 'data-alps-quote-slot';
 const QUOTE_SLOT = `<div ${QUOTE_SLOT_ATTRIBUTE}=""></div>`;
@@ -67,11 +68,28 @@ interface QuotedMessageOptions {
 }
 
 /**
- * The plain text of each quote, kept for the life of the node object. The
- * text/plain part is read on every edit, and a node the edit did not touch is
+ * The plain text of each block held whole, kept for the life of the node
+ * object. The text/plain part is read on every edit, and a node the edit did not touch is
  * the same object as before, so the original is converted once.
  */
 const plainTextOf = new WeakMap<ProseMirrorNode, string>();
+
+/** The text of a quote or a whole signature, its separator as mail programs look for it. */
+function heldText(node: ProseMirrorNode): string {
+  let text = plainTextOf.get(node);
+  if (text === undefined) {
+    text = node.type.name === SignatureBlock.name
+      // Images alone leave only the separator, which separates nothing.
+      ? signatureTextOf(node.attrs.html).replace(/^--(?:\n|$)/, (dashes) => (dashes === '--' ? '' : '-- \n'))
+      : htmlToPlainText(node.attrs.html);
+    plainTextOf.set(node, text);
+  }
+  return text;
+}
+
+/** A block the editor keeps as markup and does not look inside. */
+const isHeldWhole = (node: ProseMirrorNode) =>
+  node.type.name === QuotedMessage.name || node.type.name === SignatureBlock.name;
 
 /**
  * The list of discarded parts each quote was last found clear of. A node an
@@ -123,7 +141,7 @@ function clearDiscardedImages(state: EditorState, discarded: readonly string[]) 
       const from = tr.mapping.map(position);
       tr.delete(from, from + node.nodeSize);
     }
-    if (node.type.name !== QuotedMessage.name || clearedOf.get(node) === discarded) return;
+    if (!isHeldWhole(node) || clearedOf.get(node) === discarded) return;
     const html = withoutCidReferences(node.attrs.html, lost);
     if (html !== node.attrs.html) tr.setNodeMarkup(tr.mapping.map(position), undefined, { ...node.attrs, html });
     else clearedOf.set(node, discarded);
@@ -201,12 +219,7 @@ const QuotedMessage = TiptapNode.create<QuotedMessageOptions>({
   // The text/plain part of the message is editor.getText(), and a leaf node
   // contributes nothing to it without this.
   renderText({ node }) {
-    let text = plainTextOf.get(node);
-    if (text === undefined) {
-      text = htmlToPlainText(node.attrs.html);
-      plainTextOf.set(node, text);
-    }
-    return text;
+    return heldText(node);
   },
 
   addKeyboardShortcuts() {
@@ -245,8 +258,9 @@ const QuotedMessage = TiptapNode.create<QuotedMessageOptions>({
     // into: the placeholder renderHTML writes would paste as nothing. The
     // editor serializes a copy into a document with no browsing context, so
     // the quote's images load nothing here either.
+    const markupOf = (node: ProseMirrorNode) => inertElement(node.attrs.html);
     const clipboardSerializer = new DOMSerializer(
-      { ...base.nodes, [this.name]: (node) => inertElement(node.attrs.html) },
+      { ...base.nodes, [this.name]: markupOf, [SignatureBlock.name]: markupOf },
       base.marks,
     );
     return [
@@ -260,7 +274,7 @@ const QuotedMessage = TiptapNode.create<QuotedMessageOptions>({
           // the composer pasting it may hold none of them. Markup copied from
           // this editor is stripped too, so a cut quote pastes back as text the
           // schema keeps; a quote is moved whole by dragging it.
-          transformPastedHTML: unmarkQuotes,
+          transformPastedHTML: unmarkBlocks,
         },
         // A quote that comes back once a save has let its images go, as by
         // Undo after the quote was deleted, comes back without them: the
@@ -279,40 +293,85 @@ const QuotedMessage = TiptapNode.create<QuotedMessageOptions>({
 
   addNodeView() {
     const { themed, inlineImages } = this.options;
-    return ({ node }) => {
-      const dom = document.createElement('div');
-      dom.className = 'quoted-message';
-      dom.contentEditable = 'false';
+    return ({ node }) => blockFrame('quoted-message', themed(),
+      sanitizeMessageHTML(node.attrs.html, { ...inlineImages(), allowRemoteResources: false }));
+  },
+});
 
-      const srcdoc = sanitizeMessageHTML(node.attrs.html, { ...inlineImages(), allowRemoteResources: false });
-      const theme = themed();
-      // No scripts; same origin only so the frame can be sized to its content.
-      // Out of the tab order, frame and its links alike: Tab goes from the body
-      // to the send row, and a key pressed with focus inside the frame would
-      // reach neither the editor nor the composer's shortcuts.
-      render(html`<iframe
-        sandbox="allow-same-origin"
-        tabindex="-1"
-        .srcdoc=${srcdoc}
-        @load=${(e: Event) => {
-          const frame = e.target as HTMLIFrameElement;
-          setupIframeSizing(frame, theme);
-          fitQuoteWidth(frame, dom);
-        }}
-      ></iframe>`, dom);
+/** A block held whole, shown in a frame that is sized to its content. */
+function blockFrame(className: string, theme: boolean, srcdoc: string): NodeView {
+  const dom = document.createElement('div');
+  dom.className = `held-block ${className}`;
+  dom.contentEditable = 'false';
 
-      return {
-        dom,
-        ignoreMutation: () => true,
-        // The frame's observers watch its document and this block, and
-        // nothing else lets go of them: a quote deleted, or a composer closed,
-        // kept both alive and measuring.
-        destroy: () => {
-          const frame = dom.querySelector('iframe') as ObservedFrame | null;
-          frame?._ro?.disconnect();
-          frame?._widthRo?.disconnect();
+  // No scripts; same origin only so the frame can be sized to its content.
+  // Out of the tab order, frame and its links alike: Tab goes from the body
+  // to the send row, and a key pressed with focus inside the frame would
+  // reach neither the editor nor the composer's shortcuts.
+  render(html`<iframe
+    sandbox="allow-same-origin"
+    tabindex="-1"
+    .srcdoc=${srcdoc}
+    @load=${(e: Event) => {
+      const frame = e.target as HTMLIFrameElement;
+      setupIframeSizing(frame, theme);
+      fitQuoteWidth(frame, dom);
+    }}
+  ></iframe>`, dom);
+
+  return {
+    dom,
+    ignoreMutation: () => true,
+    // The frame's observers watch its document and this block, and
+    // nothing else lets go of them: a quote deleted, or a composer closed,
+    // kept both alive and measuring.
+    destroy: () => {
+      const frame = dom.querySelector('iframe') as ObservedFrame | null;
+      frame?._ro?.disconnect();
+      frame?._widthRo?.disconnect();
+    },
+  };
+}
+
+/**
+ * The user's signature when it has a layout: tables, styles, images on the
+ * web. The editor's schema would take it apart as it would a quote, so it is
+ * held the same way, beside which it inherits the quote's keys and copying.
+ *
+ * Unlike a quote's, its images are the user's own, so the ones on the web are
+ * shown, through the proxy. The embedded ones are parts of this message, found
+ * as any image in the body is.
+ */
+const SignatureBlock = QuotedMessage.extend<QuotedMessageOptions & { source: ImageSource }>({
+  name: 'signatureBlock',
+
+  parseHTML() {
+    return [
+      {
+        tag: `div[${SIGNATURE_ATTRIBUTE}]`,
+        getAttrs: (el) => {
+          const safe = cleanSignature(el.innerHTML, (src) => (hostedImage(src) || cidFromUrl(src) ? src : null));
+          return safe ? { html: `<div class="alps-signature" ${SIGNATURE_ATTRIBUTE}="">${safe}</div>` } : false;
         },
-      };
+      },
+    ];
+  },
+
+  // The quote's own plugin already covers both kinds of block.
+  addProseMirrorPlugins: () => [],
+
+  addNodeView() {
+    const { themed, source } = this.options;
+    return ({ node }) => {
+      const partUrls: string[] = [];
+      const markup = cleanSignature(node.attrs.html, (src) => {
+        const image = cidFromUrl(src) && source(cidFromUrl(src)!);
+        if (typeof image !== 'string') return hostedImage(src) ? src : null;
+        if (!image.startsWith('data:')) partUrls.push(image);
+        return image;
+      });
+      return blockFrame('signature-block', themed(),
+        sanitizeMessageHTML(markup, { mailbox: '', messageUid: '', allowRemoteResources: true, partUrls, flush: true }));
     };
   },
 });
@@ -358,19 +417,20 @@ function inertElement(markup: string): HTMLDivElement {
   return wrapper;
 }
 
-/** The markup with every quote mark removed, so its parse rule matches nothing. */
-function unmarkQuotes(markup: string): string {
-  if (!markup.includes(QUOTE_ATTRIBUTE) && !markup.includes(QUOTE_SLOT_ATTRIBUTE)) return markup;
+/** The markup with every mark of a block removed, so no parse rule takes it for one. */
+function unmarkBlocks(markup: string): string {
+  const marks = [QUOTE_ATTRIBUTE, SIGNATURE_ATTRIBUTE, QUOTE_SLOT_ATTRIBUTE];
+  if (!marks.some((mark) => markup.includes(mark))) return markup;
   const doc = new DOMParser().parseFromString(markup, 'text/html');
-  for (const el of Array.from(doc.querySelectorAll(`[${QUOTE_ATTRIBUTE}], [${QUOTE_SLOT_ATTRIBUTE}]`))) {
-    el.removeAttribute(QUOTE_ATTRIBUTE);
-    el.removeAttribute(QUOTE_SLOT_ATTRIBUTE);
+  for (const el of doc.querySelectorAll(marks.map((mark) => `[${mark}]`).join())) {
+    for (const mark of marks) el.removeAttribute(mark);
   }
   return doc.body.innerHTML;
 }
 
 /**
- * The editor's HTML with each quoted original written into its place.
+ * The editor's HTML with each quoted original, and a signature kept whole,
+ * written into its place.
  *
  * Whatever is saved or sent must come from here rather than editor.getHTML(),
  * which leaves an empty placeholder where each quote is. The quotes are read
@@ -406,7 +466,7 @@ function serializeEditorHtml(editor: Editor): string {
   if (!html.includes(QUOTE_SLOT)) return html;
   const quotes: string[] = [];
   editor.state.doc.descendants((node) => {
-    if (node.type.name === QuotedMessage.name) quotes.push(node.attrs.html);
+    if (isHeldWhole(node)) quotes.push(node.attrs.html);
     return true;
   });
   return html.split(QUOTE_SLOT).reduce((out, part, i) => out + (i ? quotes[i - 1] ?? '' : '') + part, '');
@@ -909,7 +969,7 @@ export class AlpsMessageComposer extends LitElement {
    */
   private _handleSettingsChange = () => {
     const themed = this._themed();
-    this.shadowRoot?.querySelectorAll<HTMLIFrameElement>('.quoted-message iframe').forEach((frame) => {
+    this.shadowRoot?.querySelectorAll<HTMLIFrameElement>('.held-block iframe').forEach((frame) => {
       applyThemeToIframe(frame, themed);
     });
   };
@@ -936,8 +996,9 @@ export class AlpsMessageComposer extends LitElement {
         const synced = this.syncedText;
         this.syncedText = null;
         const untouched = synced !== null && this.text === synced;
-        if (this.editor && !untouched && this._rewriteAboveQuote(synced)) {
-          // Rewritten above the quote, which stays one block: see _rewriteAboveQuote.
+        if (this.editor && !untouched && this._rewriteAroundBlocks(synced)) {
+          // Rewritten around the quote and the signature, which stay as they
+          // are: see _rewriteAroundBlocks.
         } else if (this.editor && !untouched && this.editor.getText() !== this.text) {
           this.editor.commands.setContent(contentFromHtml(this.editor.schema, paragraphsOf(this.text), true));
           this.htmlText = serializeEditorHtml(this.editor);
@@ -972,36 +1033,70 @@ export class AlpsMessageComposer extends LitElement {
   }
 
   /**
-   * Makes HTML of the text above a quote the editor holds as one block, and
-   * keeps the block, when the text from the quote's first line on is still
-   * the text the editor stood for: what was typed in plain text, a reply
-   * written above its quote, goes in as the text has it, and the quote, with
-   * its tables, fonts and images, is not made into `> ` paragraphs. False,
-   * changing nothing, when the editor holds no such block or its text was
-   * changed.
+   * Makes HTML of the text around the blocks the editor holds whole, and keeps
+   * each block whose own text is still in the message: what was typed in plain
+   * text, a reply written above its quote, goes in as the text has it, and the
+   * quote and the signature, with their tables, fonts and images, are not made
+   * into paragraphs. A block whose text was changed becomes the text it is
+   * now. False, changing nothing, when no block is left to keep.
    */
-  private _rewriteAboveQuote(synced: string | null): boolean {
+  private _rewriteAroundBlocks(synced: string | null): boolean {
     const editor = this.editor;
     if (!editor || !synced) return false;
-    let at = -1;
-    let quote: ProseMirrorNode | null = null;
-    editor.state.doc.forEach((node, offset) => {
-      if (!quote && node.type.name === QuotedMessage.name) {
-        quote = node;
-        at = offset;
+    /** Where `part` stands in `text` as lines of its own, from `from` on. */
+    const linesAt = (text: string, part: string, from: number) => {
+      for (let at = text.indexOf(part, from); at >= 0; at = text.indexOf(part, at + 1)) {
+        const end = at + part.length;
+        if ((!at || text[at - 1] === '\n') && (end === text.length || text[end] === '\n')) return at;
       }
+      return -1;
+    };
+
+    // Where each block's text starts and ends in the text the editor stood
+    // for. A signature reads the same there. A quote does not, its `> ` lines
+    // in one and a block in the other, so it is found by its first line and
+    // runs to the next block or the end.
+    const blocks: { at: number; size: number; start: number; end: number; quote: boolean }[] = [];
+    let from = 0;
+    editor.state.doc.forEach((node, at) => {
+      if (!isHeldWhole(node)) return;
+      const quote = node.type.name === QuotedMessage.name;
+      const text = quote ? heldText(node).split('\n').map(line => line.trim()).find(Boolean) : heldText(node);
+      const start = !text ? -1 : quote ? synced.indexOf(text, from) : linesAt(synced, text, from);
+      if (start < 0) return;
+      from = start + text!.length;
+      blocks.push({ at, size: node.nodeSize, start, end: from, quote });
     });
-    if (!quote) return false;
-    const header = htmlToPlainText((quote as ProseMirrorNode).attrs.html).split('\n').map(line => line.trim()).find(Boolean);
-    const from = header ? synced.indexOf(header) : -1;
-    if (from < 0) return false;
-    const quoted = synced.slice(from);
-    if (!this.text.endsWith(quoted)) return false;
-    const above = this.text.slice(0, this.text.length - quoted.length);
-    editor.chain()
-      .deleteRange({ from: 0, to: at })
-      .insertContentAt(0, contentFromHtml(editor.schema, paragraphsOf(above), true).content ?? [])
-      .run();
+    blocks.forEach((block, i) => {
+      if (block.quote) block.end = blocks[i + 1]?.start ?? synced.length;
+    });
+
+    // The gaps between the blocks that are kept, in the document, in the text
+    // the editor stood for, and in the text as it is now.
+    const gaps: { doc: [number, number]; was: string; now: string }[] = [];
+    let last = { doc: 0, synced: 0, text: 0 };
+    for (const { at, size, start, end, quote } of blocks) {
+      const part = synced.slice(start, end);
+      const found = !quote ? linesAt(this.text, part, last.text)
+        : end < synced.length ? this.text.indexOf(part, last.text)
+        : this.text.endsWith(part) && this.text.length - part.length >= last.text ? this.text.length - part.length : -1;
+      if (found < 0) continue;
+      gaps.push({ doc: [last.doc, at], was: synced.slice(last.synced, start), now: this.text.slice(last.text, found) });
+      last = { doc: at + size, synced: end, text: found + part.length };
+    }
+    if (!gaps.length) return false;
+    gaps.push({ doc: [last.doc, editor.state.doc.content.size], was: synced.slice(last.synced), now: this.text.slice(last.text) });
+
+    // From the last to the first, so the positions before stay as they are.
+    const chain = editor.chain();
+    for (const { doc: [start, end], was, now } of gaps.reverse()) {
+      if (was === now) continue;
+      if (start < end) chain.deleteRange({ from: start, to: end });
+      // The line break that ends the block before is not a line of the gap.
+      const text = start ? now.replace(/^\n/, '') : now;
+      if (text) chain.insertContentAt(start, contentFromHtml(editor.schema, paragraphsOf(text), true).content ?? []);
+    }
+    chain.run();
     return true;
   }
 
@@ -1032,6 +1127,10 @@ export class AlpsMessageComposer extends LitElement {
             messageStructure: this.quoteSource?.structure,
           }),
           discarded: () => this.discardedInlineIds,
+        }),
+        SignatureBlock.configure({
+          themed: () => this._themed(),
+          source: id => this.imageSource(id),
         }),
         BubbleMenu.configure({
           element: this.bubbleMenuRef.value,
@@ -1404,14 +1503,14 @@ export class AlpsMessageComposer extends LitElement {
       display: block;
     }
 
-    .editor-container .ProseMirror .quoted-message {
+    .editor-container .ProseMirror .held-block {
       margin: 0 0 1em 0;
       /* A quote wider than the composer scrolls here, not inside the frame,
          which takes no pointer events. See fitQuoteWidth. */
       overflow-x: auto;
     }
 
-    .editor-container .ProseMirror .quoted-message iframe {
+    .editor-container .ProseMirror .held-block iframe {
       display: block;
       min-width: 100%;
       border: none;
@@ -1419,7 +1518,13 @@ export class AlpsMessageComposer extends LitElement {
       pointer-events: none;
     }
 
-    .editor-container .ProseMirror .quoted-message.ProseMirror-selectednode {
+    /* Measured from nothing: a frame's document is never shorter than the
+       frame, and a signature is often shorter than a frame starts out. */
+    .editor-container .ProseMirror .signature-block iframe {
+      height: 1px;
+    }
+
+    .editor-container .ProseMirror .held-block.ProseMirror-selectednode {
       outline: 2px solid var(--accent-color);
     }
 

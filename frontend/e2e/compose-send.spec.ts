@@ -731,14 +731,13 @@ test('pasted rich signatures survive reload and reach both parts of a new messag
   try {
     await page.goto('/#/settings/identity');
     const settings = page.locator('settings-window');
-    await settings.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    await settings.getByRole('radio', { name: 'Rich Text' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await editor.evaluate(el => {
       const clipboardData = new DataTransfer();
       clipboardData.setData('text/plain', 'Ada\nEngines');
-      clipboardData.setData('text/html', '<p><b>Ada</b><br><a href="https://example.org/"><i><u>Engines</u></i></a>'
-        + '<img src="https://example.org/tracker"></p>');
+      clipboardData.setData('text/html', '<p><b>Ada</b><br><a href="https://example.org/"><i><u>Engines</u></i></a></p>');
       el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
     });
     await expect(editor.locator('strong')).toHaveText('Ada');
@@ -759,7 +758,6 @@ test('pasted rich signatures survive reload and reach both parts of a new messag
     expect(textPart(sent, 'plain')).toContain('-- \nAda\nEngines');
     expect(textPart(sent, 'html')).toContain('<strong>Ada</strong>');
     expect(textPart(sent, 'html')).toContain('href="https://example.org/"');
-    expect(textPart(sent, 'html')).not.toContain('tracker');
   } finally {
     await page.goto('about:blank');
     await resetSettings();
@@ -804,7 +802,7 @@ test('a resized signature logo survives settings, a saved draft and delivery as 
     const input = (await field.boundingBox())!;
     expect(Math.abs(box.x - input.x)).toBeLessThan(2);
     expect(box.y + box.height).toBeLessThanOrEqual(input.y);
-    await toggle.getByRole('radio', { name: 'Rich Text (HTML)' }).click();
+    await toggle.getByRole('radio', { name: 'Rich Text' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await editor.evaluate(async el => {
@@ -861,6 +859,93 @@ test('a resized signature logo survives settings, a saved draft and delivery as 
     expect(textPart(sent, 'html')).toMatch(/<img [^>]*width="360"/);
     expect(sent.data).toMatch(/multipart\/related/i);
     expect(sent.data).not.toMatch(/Content-Disposition: attachment|data:image|blob:|image-resize|role="slider"/i);
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+test('a signature with a table, styles and logos goes from the paste to the delivered message as it was', async ({ page }) => {
+  const proxied: string[] = [];
+  await page.route(url => url.hostname === 'logo.remote.test', route => {
+    throw new Error('fetched outside the proxy: ' + route.request().url());
+  });
+  await page.route(url => url.pathname === '/proxy', route => {
+    proxied.push(new URL(route.request().url()).searchParams.get('url') ?? '');
+    return route.fulfill({
+      status: 200, contentType: 'image/gif',
+      body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
+    });
+  });
+  await login(page);
+  try {
+    await page.goto('/#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('radio', { name: 'Rich Text' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    await editor.evaluate(el => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 300;
+      canvas.getContext('2d')!.fillRect(0, 0, 400, 300);
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', 'Ada');
+      clipboardData.setData('text/html', '<table style="border-collapse:collapse"><tbody><tr>'
+        + '<td style="padding-right:16px"><a href="https://example.org/"><img src="https://logo.remote.test/logo.png" width="60" height="20" alt="Web"></a></td>'
+        + `<td style="border-left:2px solid #00aa77"><b style="color:#00aa77">Ada</b><br>Engines<br><img src="${canvas.toDataURL()}" alt="Own"></td>`
+        + '</tr></tbody></table>');
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    const html = settings.getByRole('radio', { name: 'HTML', exact: true });
+    await expect(html).toBeChecked();
+    const preview = settings.locator('iframe').contentFrame();
+    await expect(preview.locator('td')).toHaveCount(2);
+    await expect(preview.locator('img[alt="Own"]')).toHaveJSProperty('naturalWidth', 320);
+    await expect(preview.locator('img[alt="Web"]')).toHaveJSProperty('naturalWidth', 1);
+    await expect(settings).toContainText('Autosaved');
+    await page.reload();
+    await expect(html).toBeChecked();
+    await expect(preview.locator('td')).toHaveCount(2);
+    await settings.locator('.close-btn').click();
+
+    const composer = await openComposer(page);
+    const frame = composer.locator('.signature-block iframe').contentFrame();
+    const [web, own] = [frame.locator('img[alt="Web"]'), frame.locator('img[alt="Own"]')];
+    await expect(own).toHaveJSProperty('naturalWidth', 320);
+    await expect(web).toHaveJSProperty('naturalWidth', 1);
+    await expect(frame.locator('td').nth(1)).toHaveCSS('border-left-width', '2px');
+    // The signature lines up with the text above it, and all of it shows.
+    const block = (await composer.locator('.signature-block').boundingBox())!;
+    const logo = (await own.boundingBox())!;
+    expect(logo.y + logo.height).toBeLessThanOrEqual(block.y + block.height + 1);
+    expect(block.height).toBeLessThan(logo.height + 80);
+
+    const subject = `Table signature ${Date.now()}`;
+    await addRecipient(composer, USER.address);
+    await composer.getByPlaceholder('Subject').fill(subject);
+    await composer.locator('alps-icon-btn[title="Save & close"]').click();
+    await expect(composer).toHaveCount(0);
+    await openFolder(page, 'Drafts');
+    await page.locator('alps-message-list .message-item').filter({ hasText: subject }).first().click();
+    await page.locator('alps-message-reader').getByRole('button', { name: 'Edit Draft' }).first().click();
+    // From the draft's own part now, no longer from the settings.
+    await expect(own).toHaveJSProperty('naturalWidth', 320);
+    await composer.locator('.ProseMirror').press('Home');
+    await page.keyboard.type('Hello');
+    await sendNow(page, composer);
+
+    const sent = await sentWithSubject(subject);
+    expect(textPart(sent, 'plain')).toContain('-- \nAda\nEngines');
+    const markup = textPart(sent, 'html');
+    expect(markup).toContain('Hello');
+    expect(markup).toContain('<td style="border-left:2px solid #00aa77">');
+    expect(markup).toContain('src="https://logo.remote.test/logo.png"');
+    const ids = [...sent.data.matchAll(/^Content-ID: <([^>]+)>/gim)];
+    expect(ids).toHaveLength(1);
+    expect(markup).toContain(`src="cid:${ids[0][1]}"`);
+    expect(sent.data).not.toMatch(/data:image|\/proxy\?/);
+    expect(new Set(proxied)).toEqual(new Set(['https://logo.remote.test/logo.png']));
   } finally {
     await page.goto('about:blank');
     await resetSettings();

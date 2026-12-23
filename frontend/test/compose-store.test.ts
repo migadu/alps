@@ -276,7 +276,7 @@ describe('opening a composer', () => {
     signIn('ada', { signature: {
       text: 'Ada\nEngines',
       html: '<strong onclick="go()">Ada</strong><br><a href="https://example.org">Engines</a>'
-        + '<img src="https://example.org/pixel"><script>bad()</script><a href="javascript:bad()">!</a>',
+        + '<script>bad()</script>',
     } });
     const store = makeStore();
     store.openComposer();
@@ -288,7 +288,7 @@ describe('opening a composer', () => {
 
   it('carries a signature logo inline until the first save, with no file in plain text or after removal', () => {
     const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
-    signIn('ada', { signature: { text: 'Ada', html: `Ada<img src="${src}" width="120" height="999" style="width:500px"><img src="data:image/svg+xml;base64,PHN2Zy8+">` } });
+    signIn('ada', { signature: { text: 'Ada', html: `Ada<img src="${src}" width="120">` } });
     const store = makeStore();
     store.openComposer({ attachments: [{ partPath: '2', filename: 'report.pdf' }] });
     const [c] = composers(store);
@@ -311,6 +311,26 @@ describe('opening a composer', () => {
     ]);
     expect(posted({ attachments }).has('signature_images')).toBe(false);
     expect(posted({ attachments }).get('inline_attachments')).toBe('1.2');
+  });
+
+  it('keeps the tables, styles and web images of a signature, without what runs', () => {
+    const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+    const cell = '<td style="padding:4px">Ada</td>';
+    signIn('ada', { signature: {
+      text: 'Ada',
+      html: `<table><tbody><tr onclick="bad()">${cell}<td><img src="https://example.org/logo.png"><img src="${src}">`
+        + '<img src="file:///logo.png"><a href="javascript:bad()">!</a></td></tr></tbody></table><script>bad()</script>',
+    } });
+    const store = makeStore();
+    store.openComposer();
+    const [c] = composers(store);
+    expect(c.text).toBe('\n\n-- \nAda\n');
+    expect(c.html).toContain('<div class="alps-signature" data-alps-signature="">-- <br><table>');
+    expect(c.html).toContain(cell);
+    expect(c.html).toContain('<img src="https://example.org/logo.png">');
+    expect(c.attachments).toHaveLength(1);
+    expect(c.html).toContain(`<img src="cid:${c.attachments![0].contentId}">`);
+    expect(c.html).not.toMatch(/bad|script|file:|data:/);
   });
 
   it('adds no signature to a draft being reopened, and reuses its window', () => {

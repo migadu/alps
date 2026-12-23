@@ -1,5 +1,5 @@
 import { imageTypes } from './attachment-utils';
-import { inlineImageWidth } from './signature';
+import { hostedImage, inlineImageWidth } from './signature';
 
 /** Keep the displayed logo within the same bounds as the stored image. */
 export function maxLogoWidth(width: number, height: number): number {
@@ -41,20 +41,54 @@ async function scaleLogo(source: File | string, budget: number) {
   }
 }
 
+const embedded = (src: string) => {
+  const header = src.slice(0, src.indexOf(',')).toLowerCase();
+  return imageTypes.some(type => header === 'data:' + type + ';base64');
+};
+
+/** Leave space for the rest of the signature inside its 16 KiB limit. */
+const imageBudget = (count: number, rest = 4096) => Math.floor(Math.max(2048, Math.min(12288, 16384 - rest)) / count);
+
+/** The images embedded in a signature's source, each as it is written there. */
+export function embeddedImages(html: string): string[] {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const sources = [...template.content.querySelectorAll('img')].map(img => img.getAttribute('src') ?? '');
+  return [...new Set(sources.filter(embedded))];
+}
+
+/** Each image of a source, scaled as a pasted logo is. One that is no image maps to null. */
+export async function scaleEmbedded(html: string, images: string[]): Promise<Map<string, string | null>> {
+  const rest = images.reduce((left, src) => left.split(src).join(''), html);
+  const budget = imageBudget(images.length, new TextEncoder().encode(rest).length);
+  const scaled = new Map<string, string | null>();
+  for (const src of images) scaled.set(src, await scaleLogo(src, budget).then(logo => logo.src, () => null));
+  return scaled;
+}
+
+export interface SignaturePaste {
+  /** Whether it holds a table or an image on the web, which only the source keeps. */
+  layout: boolean;
+  /** The markup, once its images are scaled; none when it came with no image to scale. */
+  scaled?: Promise<string>;
+}
+
 /** Clipboard data must be read before the paste handler returns. A browser
  * can supply the same image as a file and HTML. Replace the image in place
- * so a copied signature keeps its surrounding text and links. Never fetch
- * external images, including those the clipboard names without their bytes. */
-export function signaturePaste(html: string, files: File[]): Promise<string> | undefined {
+ * so a copied signature keeps its surrounding text and links. An image on the
+ * web keeps its address and is never fetched here; one the clipboard names
+ * without its bytes, as a path on the user's disk, is left out. */
+export function signaturePaste(html: string, files: File[]): SignaturePaste {
   const template = document.createElement('template');
   template.innerHTML = html;
   const images: [HTMLImageElement, File | string][] = [];
   const local = files.filter(file => imageTypes.includes(file.type));
+  let hosted = false;
   for (const img of template.content.querySelectorAll('img')) {
     const src = img.getAttribute('src') ?? '';
-    const header = src.slice(0, src.indexOf(',')).toLowerCase();
-    const source = local.shift() ?? (imageTypes.some(type => header === 'data:' + type + ';base64') ? src : null);
+    const source = local.shift() ?? (embedded(src) ? src : null);
     if (source) images.push([img, source]);
+    else if (hostedImage(src)) hosted = true;
     else img.remove();
   }
   for (const file of local) {
@@ -62,10 +96,10 @@ export function signaturePaste(html: string, files: File[]): Promise<string> | u
     template.content.append(img);
     images.push([img, file]);
   }
-  if (!images.length) return;
-  return (async () => {
-    // Leave space for the rest of the signature inside its 16 KiB limit.
-    const budget = Math.floor(12288 / images.length);
+  const layout = hosted || !!template.content.querySelector('table');
+  if (!images.length) return { layout };
+  return { layout, scaled: (async () => {
+    const budget = imageBudget(images.length);
     for (const [img, source] of images) {
       img.removeAttribute('srcset');
       const { src, maxWidth } = await scaleLogo(source, budget);
@@ -74,5 +108,5 @@ export function signaturePaste(html: string, files: File[]): Promise<string> | u
       if (width) img.width = Math.min(width, maxWidth);
     }
     return template.innerHTML;
-  })();
+  })() };
 }
