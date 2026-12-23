@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, eventOptions, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import {
-  appendAttachmentFields, appendSenderFields, bareAddress, composeContext,
+  appendAttachmentFields, appendSenderFields, bccRecipients, composeContext,
   discardedInlineAfterSave, draftContentKey, incompleteSender, keptAfterSave,
   postedAttachments, quoteSourceAfterSave, recoverUploads, releaseOmittedUploads,
   recipientField, reconcileSavedAttachments, uploadGone,
@@ -496,22 +496,10 @@ export class AlpsFloatingComposer extends LitElement {
 
   /** The Bcc the request stores, including the user's own address if enabled. */
   private _bccRecipients(currentInstance: ComposerInstance): string[] {
-    const bcc = [...(currentInstance.bcc || [])];
     // `readUserSettings`, not a hand-parse of `alps_settings`: that key holds
     // only theme and layout values, so `bccMyself`, `loginUsername` and
     // `replyTo` were all undefined here and both settings were inert.
-    {
-      const parsed = readUserSettings(this.composeStore.account);
-      // The address, not the login: a bare login in Bcc stopped every send.
-      const self = ownAddress(parsed);
-      // Compared as addresses: a pill can hold `"Me" <me@…>` or another case, and
-      // an exact string match added the sender to Bcc a second time.
-      const mine = self ? bareAddress(self) : '';
-      if (parsed.bccMyself && self && !bcc.some(addr => bareAddress(addr) === mine)) {
-        bcc.push(self);
-      }
-    }
-    return bcc;
+    return bccRecipients(currentInstance, readUserSettings(this.composeStore.account));
   }
 
   private _buildFormData(currentInstance: ComposerInstance, bcc = this._bccRecipients(currentInstance)): FormData {
