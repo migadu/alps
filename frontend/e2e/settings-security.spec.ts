@@ -600,8 +600,13 @@ test("an authenticator app is added in settings, asked for on a page of its own,
   // again, so this leaves the current step's code good for the sign-in below
   // without waiting half a minute for the next.
   const saved = page.waitForResponse((r) => new URL(r.url()).pathname === "/settings/2fa/totp/finish");
-  await setup.locator("alps-input.totp-code input").fill(appCode(secret, -1));
-  await action(setup, "Save").click();
+  // The dialog asks for the code as the sign-in does: six boxes over one field.
+  await expect(setup.locator("alps-code-cells .cell")).toHaveCount(6);
+  await setup.locator("input.totp-code").fill(appCode(secret, -1));
+  await expect(setup.locator("alps-code-cells .cell")).toHaveText(appCode(secret, -1).split(""));
+  await expect(setup.locator("alps-code-cells")).toHaveAttribute("focused", "");
+  // Enter in the field saves, as Save does.
+  await setup.locator("input.totp-code").press("Enter");
   expect((await saved).status()).toBe(200);
   await expect(setup).toHaveCount(0);
 

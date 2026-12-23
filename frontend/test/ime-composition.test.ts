@@ -81,6 +81,7 @@ describe('every handler that acts on Enter', () => {
   // handler belongs in one or the other.
   const TEXT_FIELDS = [
     'src/components/alps-address-input.ts',
+    'src/components/alps-code-cells.ts',
     'src/components/alps-floating-composer.ts',
     'src/components/alps-input.ts',
     'src/components/alps-message-composer.ts',

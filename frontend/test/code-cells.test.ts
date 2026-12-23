@@ -109,6 +109,29 @@ describe('the boxes of a code', () => {
     expect(el.hasAttribute('focused')).toBe(false);
   });
 
+  it("submit the input's form on Enter, and leave an input method its own Enter", async () => {
+    const form = document.createElement('form');
+    document.body.appendChild(form);
+    const el = document.createElement('alps-code-cells') as AlpsCodeCells;
+    const input = document.createElement('input');
+    el.appendChild(input);
+    form.appendChild(el);
+    await el.updateComplete;
+    let submits = 0;
+    form.addEventListener('submit', (e) => { e.preventDefault(); submits++; });
+    const press = (init: KeyboardEventInit = {}) =>
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true, ...init }));
+
+    press({ isComposing: true });
+    press({ keyCode: 229 });
+    expect(submits).toBe(0);
+    expect(press()).toBe(false);
+    expect(submits).toBe(1);
+    input.disabled = true;
+    press();
+    expect(submits).toBe(1);
+  });
+
   it('take another length, in one group when it has no middle', async () => {
     const { el } = await cells('', 5);
     const boxes = shadowAll(el, '.cell');

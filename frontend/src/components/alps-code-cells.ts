@@ -2,6 +2,7 @@ import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { fieldStyles } from '../utils/field-styles';
 import { motionStyles } from '../utils/motion';
+import { isComposingKey } from '../utils/active-element';
 
 /**
  * A code of a known length, drawn as one box per character, in two groups
@@ -143,6 +144,7 @@ export class AlpsCodeCells extends LitElement {
     this.addEventListener('click', this._caretToEnd);
     this.addEventListener('select', this._caretToEnd);
     this.addEventListener('keyup', this._caretToEnd);
+    this.addEventListener('keydown', this._enter);
   }
 
   disconnectedCallback() {
@@ -153,10 +155,18 @@ export class AlpsCodeCells extends LitElement {
     this.removeEventListener('click', this._caretToEnd);
     this.removeEventListener('select', this._caretToEnd);
     this.removeEventListener('keyup', this._caretToEnd);
+    this.removeEventListener('keydown', this._enter);
   }
 
   protected willUpdate(changed: Map<string, unknown>) {
     if (changed.has('value')) this.typed = null;
+  }
+
+  /** An input focused before its events were listened to, as one focused
+   * while a dialog opens can be, is seen here. */
+  protected updated() {
+    const has = !!this.input?.matches(':focus');
+    if (has !== this.focused) this.focused = has;
   }
 
   private get input(): HTMLInputElement | null {
@@ -174,6 +184,20 @@ export class AlpsCodeCells extends LitElement {
 
   private _heard = () => {
     this.typed = this.input?.value ?? null;
+  };
+
+  /**
+   * Enter gives the code: it submits the form the input is in, as alps-input
+   * submits its own, so no form here depends on what a browser does by
+   * itself for a form saved by an alps-button. The Enter that picks an input
+   * method's candidate is left to it.
+   */
+  private _enter = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || isComposingKey(e) || e.defaultPrevented) return;
+    const input = this.input;
+    if (!input || e.target !== input || input.disabled || !input.form) return;
+    e.preventDefault();
+    input.form.requestSubmit();
   };
 
   private _caretToEnd = () => {
