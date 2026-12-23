@@ -493,6 +493,7 @@ export const fr = {
     forward: 'Transférer',
     to: 'À :',
     cc: 'Cc :',
+    bcc: 'Cci :',
     date: 'Date :',
     undisclosed: 'Non divulgué',
     loadingMessage: 'Chargement du message...',

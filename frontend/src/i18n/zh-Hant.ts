@@ -578,6 +578,7 @@ export const zhHant = {
     forward: '轉寄',
     to: '收件者：',
     cc: '副本：',
+    bcc: '密件副本：',
     date: '日期：',
     undisclosed: '未公開',
     loadingMessage: '正在載入郵件…',

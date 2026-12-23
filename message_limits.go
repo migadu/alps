@@ -29,13 +29,21 @@ func (s *Session) KnownMessageSizeLimit() int64 {
 	defer s.messageSizeLocker.Unlock()
 	return s.knownMessageSizeLimitLocked()
 }
-func (s *Session) knownMessageSizeLimitLocked() int64 {
-	limit := int64(-1)
+
+// KnownAppendSizeLimit is the mail store's own part of KnownMessageSizeLimit,
+// for a copy that is stored and never submitted. Negative and zero mean the
+// same as there.
+func (s *Session) KnownAppendSizeLimit() int64 {
 	if value, ok := s.GetData("appendMessageLimit"); ok {
 		if saved, valid := value.(advertisedMessageLimit); valid && saved.known {
-			limit = saved.bytes
+			return saved.bytes
 		}
 	}
+	return -1
+}
+
+func (s *Session) knownMessageSizeLimitLocked() int64 {
+	limit := s.KnownAppendSizeLimit()
 	if s.smtpMessageLimit > 0 && (limit < 0 || s.smtpMessageLimit < limit) {
 		limit = s.smtpMessageLimit
 	}

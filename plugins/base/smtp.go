@@ -82,7 +82,7 @@ func (att *imapAttachment) Filename() string {
 }
 
 type OutgoingMessage struct {
-	From        string // empty only in a draft: see asDraft
+	From        string // empty only in a draft: see asStored
 	To          []string
 	Cc          []string
 	Bcc         []string
@@ -256,30 +256,31 @@ func replyHeaders(inReplyTo, references string) (string, []string) {
 	return parent, refs
 }
 
-// WriteTo writes the message as it is sent, and as its copy in Sent is
-// stored: without its Bcc, which the recipients must not see. The Bcc
-// recipients have it from the SMTP envelope (see sendMessage).
+// WriteTo writes the message as it is sent: without its Bcc, which the
+// recipients must not see. The Bcc recipients have it from the SMTP envelope
+// (see sendMessage).
 func (msg *OutgoingMessage) WriteTo(w io.Writer) (int64, error) {
 	return msg.write(w, false)
 }
 
-// asDraft is the message as Drafts stores it: with its Bcc. Stored without
-// it, a draft reopened from Drafts, on another device or after a reload,
-// had none, and was sent without the Bcc recipients the user had added.
+// asStored is the message as the user's own Drafts and Sent store it: with
+// its Bcc. Stored without it, a draft reopened from Drafts, on another device
+// or after a reload, had none, and was sent without the Bcc recipients the
+// user had added; and nothing in Sent said whom a message was blind-copied to.
 // A draft may have no From, where the account has no address to name there.
-func (msg *OutgoingMessage) asDraft() provider.OutgoingMessageWriter {
-	return draftMessage{msg}
+func (msg *OutgoingMessage) asStored() provider.OutgoingMessageWriter {
+	return storedMessage{msg}
 }
 
-type draftMessage struct{ msg *OutgoingMessage }
+type storedMessage struct{ msg *OutgoingMessage }
 
-func (d draftMessage) WriteTo(w io.Writer) (int64, error) {
-	return d.msg.write(w, true)
+func (s storedMessage) WriteTo(w io.Writer) (int64, error) {
+	return s.msg.write(w, true)
 }
 
-func (msg *OutgoingMessage) write(w io.Writer, draft bool) (int64, error) {
+func (msg *OutgoingMessage) write(w io.Writer, stored bool) (int64, error) {
 	var from []*mail.Address
-	if msg.From != "" || !draft {
+	if msg.From != "" || !stored {
 		fromAddr, err := mail.ParseAddress(msg.From)
 		if err != nil {
 			return 0, err
@@ -302,7 +303,7 @@ func (msg *OutgoingMessage) write(w io.Writer, draft bool) (int64, error) {
 	h.SetAddressList("From", from)
 	h.SetAddressList("To", to)
 	h.SetAddressList("Cc", cc)
-	if draft {
+	if stored {
 		bcc, err := prepareAddressList(msg.Bcc)
 		if err != nil {
 			return 0, err

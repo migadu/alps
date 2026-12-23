@@ -319,8 +319,8 @@ func markMessageAnsweredWithProvider(p provider.MailProvider, mailbox string, ui
 	return p.MarkAnswered(mailbox, uid)
 }
 
-// appendMessageWithProvider appends a message using the provider: a message
-// as sent (an *OutgoingMessage), or as Drafts stores it (see asDraft).
+// appendMessageWithProvider appends a message using the provider, as Drafts
+// and Sent store it (see asStored).
 func appendMessageWithProvider(p provider.MailProvider, msg provider.OutgoingMessageWriter, mboxType provider.MailboxType) (*MailboxInfo, provider.MessageID, uint32, error) {
 	mbox, uid, size, err := p.AppendMessage("", msg, mboxType)
 	if err != nil {

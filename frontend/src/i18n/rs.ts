@@ -505,6 +505,7 @@ export const rs = {
     forward: 'Проследи',
     to: 'За:',
     cc: 'Цц:',
+    bcc: 'Бцц:',
     date: 'Датум:',
     undisclosed: 'Скривено',
     loadingMessage: 'Учитавање поруке...',

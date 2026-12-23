@@ -596,6 +596,7 @@ export const nl: TranslationDictionary = {
         forward: 'Doorsturen',
         to: 'Aan:',
         cc: 'Cc:',
+        bcc: 'Bcc:',
         date: 'Datum:',
         undisclosed: 'Niet bekendgemaakt',
         loadingMessage: 'Bericht wordt geladen …',

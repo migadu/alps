@@ -493,6 +493,7 @@ export const it = {
     forward: 'Inoltra',
     to: 'A:',
     cc: 'Cc:',
+    bcc: 'Ccn:',
     date: 'Data:',
     undisclosed: 'Non divulgato',
     loadingMessage: 'Caricamento messaggio...',

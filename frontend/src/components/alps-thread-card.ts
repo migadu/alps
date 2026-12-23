@@ -229,7 +229,8 @@ export class AlpsThreadCard extends LitElement {
 
     .reader-recipients-label {
       color: var(--text-muted);
-      width: 48px;
+      min-width: 48px;
+      white-space: nowrap;
       flex-shrink: 0;
     }
 
@@ -518,6 +519,14 @@ export class AlpsThreadCard extends LitElement {
               <span class="reader-recipients-label">${this.i18nStore?.t('messageReader.cc')}</span>
               <div class="reader-recipients-list">
                 ${msg.Envelope.Cc.map((t: any) => t.Mailbox && t.Host ? html`<alps-recipient-pill name="${t.Name || ''}" address="${t.Mailbox}@${t.Host}"></alps-recipient-pill>` : '')}
+              </div>
+            </div>
+          ` : ''}
+          ${msg.Envelope?.Bcc && msg.Envelope.Bcc.length > 0 ? html`
+            <div class="reader-recipients">
+              <span class="reader-recipients-label">${this.i18nStore?.t('messageReader.bcc')}</span>
+              <div class="reader-recipients-list">
+                ${msg.Envelope.Bcc.map((t: any) => t.Mailbox && t.Host ? html`<alps-recipient-pill name="${t.Name || ''}" address="${t.Mailbox}@${t.Host}"></alps-recipient-pill>` : '')}
               </div>
             </div>
           ` : ''}

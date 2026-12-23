@@ -493,6 +493,7 @@ export const es = {
     forward: 'Reenviar',
     to: 'Para:',
     cc: 'Cc:',
+    bcc: 'Bcc:',
     date: 'Fecha:',
     undisclosed: 'Oculto',
     loadingMessage: 'Cargando mensaje...',

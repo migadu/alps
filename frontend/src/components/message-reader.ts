@@ -816,7 +816,8 @@ export class MessageReader extends LitElement {
       font-size: 14px;
       font-weight: 600;
       color: var(--text-color);
-      width: 40px;
+      min-width: 40px;
+      white-space: nowrap;
       text-align: end;
       margin-inline-end: 16px;
       line-height: 1.5;
@@ -3062,6 +3063,14 @@ export class MessageReader extends LitElement {
                   <span class="reader-recipients-label">${this.i18nStore?.t('messageReader.cc')}</span>
                   <div class="reader-recipients-list">
                     ${msg.Envelope.Cc.map((t: any) => t.Mailbox && t.Host ? html`<alps-recipient-pill name="${t.Name || ''}" address="${t.Mailbox}@${t.Host}"></alps-recipient-pill>` : '')}
+                  </div>
+                </div>
+              ` : ''}
+              ${msg.Envelope?.Bcc && msg.Envelope.Bcc.length > 0 ? html`
+                <div class="reader-recipients">
+                  <span class="reader-recipients-label">${this.i18nStore?.t('messageReader.bcc')}</span>
+                  <div class="reader-recipients-list">
+                    ${msg.Envelope.Bcc.map((t: any) => t.Mailbox && t.Host ? html`<alps-recipient-pill name="${t.Name || ''}" address="${t.Mailbox}@${t.Host}"></alps-recipient-pill>` : '')}
                   </div>
                 </div>
               ` : ''}

@@ -591,6 +591,7 @@ export const tr = {
     forward: 'Yönlendir',
     to: 'Kime:',
     cc: 'Bilgi:',
+    bcc: 'Gizli:',
     date: 'Tarih:',
     undisclosed: 'Belirtilmemiş',
     loadingMessage: 'İleti yükleniyor...',

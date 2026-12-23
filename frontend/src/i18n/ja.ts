@@ -578,6 +578,7 @@ export const ja = {
     forward: '転送',
     to: '宛先：',
     cc: 'Cc：',
+    bcc: 'Bcc：',
     date: '日時：',
     undisclosed: '非公開',
     loadingMessage: 'メールを読み込み中...',

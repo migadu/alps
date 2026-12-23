@@ -495,6 +495,7 @@ export const de: TranslationDictionary = {
     forward: 'Weiterleiten',
     to: 'An:',
     cc: 'Cc:',
+    bcc: 'Bcc:',
     date: 'Datum:',
     undisclosed: 'Verborgene Empfänger',
     loadingMessage: 'Nachricht wird geladen...',
