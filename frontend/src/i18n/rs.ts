@@ -125,6 +125,8 @@ export const rs = {
       preferredViewDesc: 'Како приказати поруке које имају и HTML и обичан текст.',
       showRemoteContent: 'Прикажи удаљени садржај',
       composeFormat: 'Формат за писање',
+      composeMaximized: 'Отварај нове поруке увећане',
+      composeMaximizedDesc: 'Нова порука, одговор или прослеђивање отвара се у прозору који испуњава екран. Не важи на телефонима.',
       html: 'HTML',
       plainText: 'Обичан текст',
       alwaysAsk: 'Увек питај',

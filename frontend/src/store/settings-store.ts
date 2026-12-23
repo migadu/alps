@@ -95,6 +95,8 @@ export interface SettingsState {
   markReadTimeout: number;
   showRemoteContent: 'always' | 'ask';
   composeFormat: 'html' | 'text';
+  /** A new message window opens maximized, where the screen has room for the choice. */
+  composeMaximized: boolean;
   undoTimeout: number;
   afterRemove: AfterRemove;
 
@@ -176,6 +178,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   markReadTimeout: 0,
   showRemoteContent: 'ask',
   composeFormat: 'html',
+  composeMaximized: false,
   undoTimeout: 0,
   afterRemove: 'next',
 
@@ -240,6 +243,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   markReadTimeout: { name: 'mark_read_timeout', value: s => Number(s.markReadTimeout) || 0 },
   showRemoteContent: { name: 'show_remote_content', value: s => s.showRemoteContent },
   composeFormat: { name: 'compose_format', value: s => s.composeFormat },
+  composeMaximized: { name: 'compose_maximized', value: s => Boolean(s.composeMaximized) },
   undoTimeout: { name: 'undo_timeout', value: s => Number(s.undoTimeout) || 0 },
   afterRemove: { name: 'after_remove', value: s => afterRemove(s.afterRemove) },
   language: { name: 'language', value: s => s.language },
@@ -904,6 +908,8 @@ export class SettingsStore extends EventTarget {
           if (s.mark_read_timeout !== undefined) updates.markReadTimeout = s.mark_read_timeout;
           if (s.show_remote_content !== undefined && s.show_remote_content !== "") updates.showRemoteContent = s.show_remote_content;
           if (s.compose_format !== undefined && s.compose_format !== "") updates.composeFormat = s.compose_format;
+          // Left out by the server when off, and off is what another browser may have just chosen.
+          updates.composeMaximized = Boolean(s.compose_maximized);
           if (s.undo_timeout !== undefined) updates.undoTimeout = s.undo_timeout;
           updates.afterRemove = afterRemove(s.after_remove);
           if (s.language !== undefined && s.language !== "") updates.language = s.language;

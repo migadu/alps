@@ -129,6 +129,8 @@ export const ko = {
       preferredViewDesc: 'HTML과 일반 텍스트가 모두 포함된 메일을 표시하는 방식입니다.',
       showRemoteContent: '외부 콘텐츠 표시',
       composeFormat: '작성 형식',
+      composeMaximized: '새 메일을 최대화하여 열기',
+      composeMaximizedDesc: '새 메일, 답장, 전달이 화면을 가득 채우는 창으로 열립니다. 휴대폰에서는 적용되지 않습니다.',
       html: 'HTML',
       plainText: '일반 텍스트',
       alwaysAsk: '항상 묻기',

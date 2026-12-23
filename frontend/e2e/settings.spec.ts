@@ -325,6 +325,39 @@ test("the theme mode applies at once and survives a reload", async ({ page }) =>
   await expect(setting(page, "Theme Mode")).toHaveValue("dark");
 });
 
+test("new messages open maximized once the user chooses that, and normal again when they do not", async ({ page }) => {
+  await openSettings(page, "/#/settings/reading");
+  const maximized = page.getByLabel("Open new messages maximized");
+  await expect(maximized).not.toBeChecked();
+
+  let saved = settingsSaved(page);
+  await maximized.check();
+  expect((await saved).request().postDataJSON()).toEqual({ compose_maximized: true });
+
+  // Read back from the account's record, not from this tab's memory.
+  await page.reload();
+  await expect(page.getByLabel("Open new messages maximized")).toBeChecked();
+  await page.goto("/#/mailbox/INBOX");
+  await page.locator("alps-folder-list alps-create-button").click();
+  const composer = page.locator("alps-floating-composer");
+  await expect(composer).toHaveAttribute("expanded", "");
+
+  // The window's own button still gives the normal size back.
+  await composer.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(composer).not.toHaveAttribute("expanded", "");
+  await composer.locator(".send-actions").getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(composer).toHaveCount(0);
+
+  await page.goto("/#/settings/reading");
+  saved = settingsSaved(page);
+  await page.getByLabel("Open new messages maximized").uncheck();
+  expect((await saved).request().postDataJSON()).toEqual({ compose_maximized: false });
+  await page.goto("/#/mailbox/INBOX");
+  await page.locator("alps-folder-list alps-create-button").click();
+  await expect(composer.locator(".window-frame")).toBeVisible();
+  await expect(composer).not.toHaveAttribute("expanded", "");
+});
+
 test("switching language re-renders the interface and survives a reload", async ({ page }) => {
   await openSettings(page, "/#/settings/localization");
 

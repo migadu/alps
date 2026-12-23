@@ -123,6 +123,8 @@ export const pt = {
       preferredViewDesc: 'Como mostrar as mensagens que têm tanto HTML como texto simples.',
       showRemoteContent: 'Mostrar conteúdo remoto',
       composeFormat: 'Formato de composição',
+      composeMaximized: 'Abrir novas mensagens maximizadas',
+      composeMaximizedDesc: 'Uma nova mensagem, resposta ou reencaminhamento abre numa janela que ocupa o ecrã inteiro. Não se aplica em telemóveis.',
       html: 'HTML',
       plainText: 'Texto simples',
       alwaysAsk: 'Perguntar sempre',

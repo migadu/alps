@@ -131,6 +131,8 @@ export const zhHans: TranslationDictionary = {
       preferredViewDesc: '如何显示既有 HTML 又有纯文本的消息。',
       showRemoteContent: '显示远程内容',
       composeFormat: '撰写格式',
+      composeMaximized: '以最大化窗口打开新邮件',
+      composeMaximizedDesc: '新邮件、回复或转发将在占满屏幕的窗口中打开。不适用于手机。',
       html: 'HTML',
       plainText: '纯文本',
       alwaysAsk: '始终询问',

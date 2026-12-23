@@ -130,6 +130,8 @@ export const ptBR = {
       preferredViewDesc: 'Como mostrar as mensagens que têm HTML e texto simples.',
       showRemoteContent: 'Mostrar Conteúdo Remoto',
       composeFormat: 'Formato de Composição',
+      composeMaximized: 'Abrir novas mensagens maximizadas',
+      composeMaximizedDesc: 'Uma nova mensagem, resposta ou encaminhamento abre em uma janela que ocupa a tela inteira. Não se aplica em celulares.',
       html: 'HTML',
       plainText: 'Texto Simples',
       alwaysAsk: 'Perguntar sempre',

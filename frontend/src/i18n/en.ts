@@ -130,6 +130,8 @@ export const en = {
       preferredViewDesc: 'How to display messages that have both HTML and Plain Text.',
       showRemoteContent: 'Show Remote Content',
       composeFormat: 'Compose Format',
+      composeMaximized: 'Open new messages maximized',
+      composeMaximizedDesc: 'A new message, reply or forward opens in a window that fills the screen. Does not apply on phones.',
       html: 'HTML',
       plainText: 'Plain Text',
       alwaysAsk: 'Always ask',

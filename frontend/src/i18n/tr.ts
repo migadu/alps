@@ -130,6 +130,8 @@ export const tr = {
       preferredViewDesc: 'Hem HTML hem de Düz Metin içeren iletilerin nasıl gösterileceği.',
       showRemoteContent: 'Uzak İçeriği Göster',
       composeFormat: 'Yazma Biçimi',
+      composeMaximized: 'Yeni iletileri büyütülmüş aç',
+      composeMaximizedDesc: 'Yeni ileti, yanıt veya iletme, ekranı dolduran bir pencerede açılır. Telefonlarda geçerli değildir.',
       html: 'HTML',
       plainText: 'Düz Metin',
       alwaysAsk: 'Her zaman sor',

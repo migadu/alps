@@ -693,7 +693,9 @@ export class ComposeStore extends EventTarget {
     const newComposer: ComposerInstance = {
       id,
       minimized: false,
-      expanded: false,
+      // The user's choice of how a window opens. A phone's composer fills the
+      // screen whatever this says, and would come back maximized on a wide one.
+      expanded: !isMobile && !!userSettings.composeMaximized,
       dirty: false,
       subject: '',
       format: initialData?.format || defaultFormat,

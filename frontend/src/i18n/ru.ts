@@ -132,6 +132,8 @@ export const ru = {
       preferredViewDesc: 'Как отображать письма, содержащие и HTML, и обычный текст.',
       showRemoteContent: 'Показывать внешнее содержимое',
       composeFormat: 'Формат создаваемых писем',
+      composeMaximized: 'Открывать новые письма развёрнутыми',
+      composeMaximizedDesc: 'Новое письмо, ответ или пересылка открывается в окне на весь экран. Не действует на телефонах.',
       html: 'HTML',
       plainText: 'Обычный текст',
       alwaysAsk: 'Всегда спрашивать',
