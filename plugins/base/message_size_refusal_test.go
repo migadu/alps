@@ -121,6 +121,15 @@ func TestHTTP_ASentCopyTooLargeWithItsBccIsRefusedBeforeSMTPDelivery(t *testing.
 	}
 }
 
+func TestHTTP_NonBccAppendLimitRefusesBeforeSMTPWithHigherSubmissionLimit(t *testing.T) {
+	address := listenLimitedSubmission(t, 16384)
+	server := newTestServerWrapping(t, address, alps.NewLogger(), func(p provider.MailProvider) provider.MailProvider { return limitedMailStore{p, 1024} })
+	server.login()
+	server.expect(server.do(http.MethodGet, "/session", nil), http.StatusOK)
+	form := url.Values{"to": {"b@example.test"}, "text": {strings.Repeat("body ", 500)}}
+	server.expect(server.do(http.MethodPost, "/messages", form), http.StatusRequestEntityTooLarge)
+}
+
 func TestMessageSizeRefusalDoesNotMislabelMailboxFull(t *testing.T) {
 	if messageSizeRefused(&smtp.SMTPError{Code: 552, EnhancedCode: smtp.EnhancedCode{5, 2, 2}, Message: "Mailbox full"}) {
 		t.Fatal("mailbox quota is not a message-size refusal")

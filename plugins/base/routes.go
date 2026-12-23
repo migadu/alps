@@ -3367,9 +3367,11 @@ func handleComposeNew(ctx *alps.Context) error {
 		encoded provider.OutgoingMessageWriter
 		maximum int64
 	}
-	checks := []sized{{msg, ctx.Session.KnownMessageSizeLimit()}, {msg.asStored(), ctx.Session.KnownAppendSizeLimit()}}
+	checks := []sized{{msg, ctx.Session.KnownMessageSizeLimit()}}
 	if saveAsDraft {
 		checks = []sized{{msg.asStored(), ctx.Session.KnownMessageSizeLimit()}}
+	} else if len(msg.Bcc) > 0 {
+		checks = append(checks, sized{msg.asStored(), ctx.Session.KnownAppendSizeLimit()})
 	}
 	for _, check := range checks {
 		if check.maximum < 0 {
