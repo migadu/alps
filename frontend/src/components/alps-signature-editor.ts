@@ -4,7 +4,7 @@ import { consume } from '@lit/context';
 import { loadComponent } from '../plugin-registry';
 import { i18nContext, type I18nStore } from '../store/i18n-store';
 import type { SettingsStore } from '../store/settings-store';
-import { cleanSignature, signatureFromSource, signatureHasLayout, signatureText, signatureTooLong, type Signature } from '../utils/signature';
+import { cleanSignature, hostedImage, signatureFromSource, signatureHasLayout, signatureImage, signatureText, signatureTooLong, type Signature } from '../utils/signature';
 import type { AlpsHtmlSignature } from './alps-html-signature';
 import type { AlpsRichSignature } from './alps-rich-signature';
 import type { UnsavedChanges } from './settings-window';
@@ -81,7 +81,7 @@ export class AlpsSignatureEditor extends LitElement implements UnsavedChanges {
   /** A paste the rich text editor cannot hold goes on in the source editor. */
   private openSource(e: CustomEvent<string>) {
     this.mode = 'html';
-    this.editSignature(signatureFromSource(cleanSignature(e.detail, src => src || null)));
+    this.editSignature(signatureFromSource(cleanSignature(e.detail, src => (signatureImage(src) || hostedImage(src) ? src : null))));
   }
 
   private editSignature(value: Signature) {

@@ -12,7 +12,7 @@ import '../src/components/alps-html-signature';
 import '../src/components/alps-message-composer';
 import '../src/components/alps-rich-signature';
 import '../src/components/alps-signature-editor';
-import type { AlpsHtmlSignature } from '../src/components/alps-html-signature';
+import { readHtmlFile, type AlpsHtmlSignature } from '../src/components/alps-html-signature';
 import type { AlpsMessageComposer } from '../src/components/alps-message-composer';
 import type { AlpsSignatureEditor } from '../src/components/alps-signature-editor';
 import { i18nContext, type I18nStore } from '../src/store/i18n-store';
@@ -63,6 +63,24 @@ describe('the markup of a signature', () => {
   it('is told apart from text by how it starts and ends', () => {
     for (const text of [TABLE, '<!DOCTYPE html>\n<html></html>', '<!-- mine --><p>Ada</p>\n']) expect(looksLikeSource(text), text).toBe(true);
     for (const text of ['Ada\nEngines', '<ada@example.test>', '<table> is a tag', 'a <b>c</b>']) expect(looksLikeSource(text), text).toBe(false);
+  });
+
+  it('decodes uploaded HTML files using BOM precedence and meta charset', async () => {
+    const fileOf = (bytes: number[]) => new File([new Uint8Array(bytes)], 'sig.htm', { type: 'text/html' });
+    // UTF-16BE BOM: "Aé"
+    expect(await readHtmlFile(fileOf([0xfe, 0xff, 0x00, 0x41, 0x00, 0xe9]))).toBe('Aé');
+    // UTF-16LE BOM: "Aé"
+    expect(await readHtmlFile(fileOf([0xff, 0xfe, 0x41, 0x00, 0xe9, 0x00]))).toBe('Aé');
+    // UTF-8 BOM overrides conflicting windows-1252 meta declaration.
+    const utf8WithConflict = new TextEncoder().encode('<meta charset="windows-1252"><p>Renée</p>');
+    expect(await readHtmlFile(fileOf([0xef, 0xbb, 0xbf, ...utf8WithConflict]))).toBe('<meta charset="windows-1252"><p>Renée</p>');
+    // Windows-1252 meta declaration without BOM.
+    const win1252 = [
+      ...new TextEncoder().encode('<meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><p>Ren'),
+      0xe9,
+      ...new TextEncoder().encode('e</p>'),
+    ];
+    expect(await readHtmlFile(fileOf(win1252))).toContain('Renée');
   });
 });
 
@@ -155,6 +173,28 @@ describe('the signature editor', () => {
     expect(doc.querySelector('img')!.getAttribute('src')).toBe('/proxy?url=' + encodeURIComponent('https://example.test/logo.png'));
     expect(doc.querySelectorAll('td')).toHaveLength(2);
   });
+
+  it('keeps only allowed image sources when pasting a table into rich text', async () => {
+    const editor = await open({ text: 'Regards', html: '<p>Regards</p>' });
+    const edits = record<CustomEvent<{ text: string; html: string }>>(editor, 'signature-input');
+    const rich = shadow<any>(editor, 'alps-rich-signature');
+    await rich.updateComplete;
+    rich.editor.commands.focus('end');
+
+    const pasted = '<table><tbody><tr><td>Ada'
+      + '<img src="https://example.test/logo.png">'
+      + '<img src="file:///logo.png">'
+      + '<img src="data:image/svg+xml;base64,PHN2Zy8+">'
+      + '</td></tr></tbody></table>';
+    expect(paste(editor, { 'text/html': pasted, 'text/plain': 'Ada' }).defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(edits).toHaveLength(1));
+    await editor.updateComplete;
+
+    expect(mode(editor)).toBe('html');
+    expect(edits[0].detail.html).toContain('https://example.test/logo.png');
+    expect(edits[0].detail.html).not.toContain('file:');
+    expect(edits[0].detail.html).not.toContain('svg+xml');
+  });
 });
 
 describe('a message with such a signature', () => {
@@ -222,5 +262,15 @@ describe('a message with such a signature', () => {
     composer.editor!.chain().insertContentAt(0, '<p>Hello</p>').run();
     expect(composer.messageHtml).toContain('data-alps-signature');
     expect(composer.messageHtml).not.toMatch(/onclick|file:/);
+  });
+
+  it('gives quoted message and signature iframes accessible titles', async () => {
+    const message = { Envelope: { Subject: 'x', Date: '2026-09-01T10:00:00Z', From: [{ Name: 'Grace', Mailbox: 'grace', Host: 'remote.test' }], To: [] } };
+    const { quotedHtml } = generateQuote('reply', message, 'cell', '<table><tbody><tr><td>cell</td></tr></tbody></table>', true);
+    const composer = await open({ htmlText: `<br><br>${SIGNATURE}${quotedHtml}` });
+    const sigFrame = shadow<HTMLIFrameElement>(composer, '.signature-block iframe');
+    const quoteFrame = shadow<HTMLIFrameElement>(composer, '.quoted-message iframe');
+    expect(sigFrame.title.trim().length).toBeGreaterThan(0);
+    expect(quoteFrame.title.trim().length).toBeGreaterThan(0);
   });
 });

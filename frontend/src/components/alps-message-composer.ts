@@ -65,6 +65,8 @@ interface QuotedMessageOptions {
   inlineImages: () => Pick<SanitizeOptions, 'mailbox' | 'messageUid' | 'messageStructure'>;
   /** The Content-IDs of the parts a save let go: see discardedInlineIds. */
   discarded: () => readonly string[];
+  /** Accessible title for the iframe containing the block. */
+  title: string;
 }
 
 /**
@@ -181,6 +183,7 @@ const QuotedMessage = TiptapNode.create<QuotedMessageOptions>({
       themed: () => true,
       inlineImages: () => ({ mailbox: '', messageUid: '' }),
       discarded: () => [],
+      title: 'Quote',
     };
   },
 
@@ -292,14 +295,14 @@ const QuotedMessage = TiptapNode.create<QuotedMessageOptions>({
   },
 
   addNodeView() {
-    const { themed, inlineImages } = this.options;
-    return ({ node }) => blockFrame('quoted-message', themed(),
+    const { themed, inlineImages, title } = this.options;
+    return ({ node }) => blockFrame('quoted-message', title, themed(),
       sanitizeMessageHTML(node.attrs.html, { ...inlineImages(), allowRemoteResources: false }));
   },
 });
 
 /** A block held whole, shown in a frame that is sized to its content. */
-function blockFrame(className: string, theme: boolean, srcdoc: string): NodeView {
+function blockFrame(className: string, title: string, theme: boolean, srcdoc: string): NodeView {
   const dom = document.createElement('div');
   dom.className = `held-block ${className}`;
   dom.contentEditable = 'false';
@@ -309,6 +312,7 @@ function blockFrame(className: string, theme: boolean, srcdoc: string): NodeView
   // to the send row, and a key pressed with focus inside the frame would
   // reach neither the editor nor the composer's shortcuts.
   render(html`<iframe
+    title=${title}
     sandbox="allow-same-origin"
     tabindex="-1"
     .srcdoc=${srcdoc}
@@ -361,7 +365,7 @@ const SignatureBlock = QuotedMessage.extend<QuotedMessageOptions & { source: Ima
   addProseMirrorPlugins: () => [],
 
   addNodeView() {
-    const { themed, source } = this.options;
+    const { themed, source, title } = this.options;
     return ({ node }) => {
       const partUrls: string[] = [];
       const markup = cleanSignature(node.attrs.html, (src) => {
@@ -370,7 +374,7 @@ const SignatureBlock = QuotedMessage.extend<QuotedMessageOptions & { source: Ima
         if (!image.startsWith('data:')) partUrls.push(image);
         return image;
       });
-      return blockFrame('signature-block', themed(),
+      return blockFrame('signature-block', title, themed(),
         sanitizeMessageHTML(markup, { mailbox: '', messageUid: '', allowRemoteResources: true, partUrls, flush: true }));
     };
   },
@@ -1127,10 +1131,12 @@ export class AlpsMessageComposer extends LitElement {
             messageStructure: this.quoteSource?.structure,
           }),
           discarded: () => this.discardedInlineIds,
+          title: this.i18nStore?.t('messageComposer.quote') || 'Quote',
         }),
         SignatureBlock.configure({
           themed: () => this._themed(),
           source: id => this.imageSource(id),
+          title: this.i18nStore?.t('settings.identity.signature') || 'Signature',
         }),
         BubbleMenu.configure({
           element: this.bubbleMenuRef.value,
@@ -1521,7 +1527,7 @@ export class AlpsMessageComposer extends LitElement {
     /* Measured from nothing: a frame's document is never shorter than the
        frame, and a signature is often shorter than a frame starts out. */
     .editor-container .ProseMirror .signature-block iframe {
-      height: 1px;
+      block-size: 1px;
     }
 
     .editor-container .ProseMirror .held-block.ProseMirror-selectednode {

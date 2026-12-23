@@ -7,20 +7,29 @@ import { imageTypes } from '../utils/attachment-utils';
 import { sanitizeMessageHTML } from '../utils/html-sanitizer';
 import { motionStyles } from '../utils/motion';
 import { setupIframeSizing } from '../utils/reader-utils';
-import { cleanSignature, hostedImage, sameSignature, signatureFromSource, signatureMarkup, type Signature } from '../utils/signature';
+import { cleanSignature, hostedImage, sameSignature, signatureFromSource, signatureImage, signatureMarkup, type Signature } from '../utils/signature';
 import { embeddedImages, scaleEmbedded, signaturePaste } from '../utils/signature-images';
 import './alps-button';
 import './alps-loader';
 import './alps-textarea';
 
-/** The text of an HTML file, in the encoding it names. Word and Outlook write
- * a signature in the encoding of the system they run on, or in UTF-16. */
-async function readHtmlFile(file: File): Promise<string> {
+/** The text of an HTML file, in the encoding its BOM or meta tag names. Word
+ * and Outlook write a signature in the encoding of the system they run on, or
+ * in UTF-16. */
+export async function readHtmlFile(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const named = /charset\s*=\s*["']?\s*([\w-]+)/i.exec(new TextDecoder('latin1').decode(bytes.subarray(0, 1024)))?.[1];
-  const charset = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : named ?? 'utf-8';
+  let charset: string | undefined;
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    charset = 'utf-8';
+  } else if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    charset = 'utf-16le';
+  } else if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    charset = 'utf-16be';
+  } else {
+    charset = /charset\s*=\s*["']?\s*([\w-]+)/i.exec(new TextDecoder('latin1').decode(bytes.subarray(0, 4096)))?.[1];
+  }
   try {
-    return new TextDecoder(charset).decode(bytes);
+    return new TextDecoder(charset ?? 'utf-8').decode(bytes);
   } catch {
     return new TextDecoder().decode(bytes);
   }
@@ -68,9 +77,18 @@ export class AlpsHtmlSignature extends LitElement {
     this.renderRoot.querySelector('alps-textarea')?.focus();
   }
 
+  private disconnectPreviewObserver() {
+    this.renderRoot.querySelector<HTMLIFrameElement & { _ro?: ResizeObserver }>('iframe')?._ro?.disconnect();
+  }
+
+  private setPreview(markup: string) {
+    if (!markup && this.preview) this.disconnectPreviewObserver();
+    this.preview = markup;
+  }
+
   disconnectedCallback() {
     clearTimeout(this.previewTimer);
-    this.renderRoot.querySelector<HTMLIFrameElement & { _ro?: ResizeObserver }>('iframe')?._ro?.disconnect();
+    this.disconnectPreviewObserver();
     super.disconnectedCallback();
   }
 
@@ -79,9 +97,9 @@ export class AlpsHtmlSignature extends LitElement {
     if (!changed.has('value') || (this.displayed !== undefined && sameSignature(this.value, this.displayed))) return;
     this.displayed = this.value;
     this.source = typeof this.value === 'string' ? signatureMarkup(this.value) : this.value.html;
-    this.images = new Set(embeddedImages(this.source));
+    this.images = new Set(embeddedImages(this.source).filter(signatureImage));
     clearTimeout(this.previewTimer);
-    this.preview = this.clean();
+    this.setPreview(this.clean());
   }
 
   private clean(): string {
@@ -98,7 +116,7 @@ export class AlpsHtmlSignature extends LitElement {
     const markup = this.clean();
     this.displayed = signatureFromSource(markup);
     clearTimeout(this.previewTimer);
-    this.previewTimer = setTimeout(() => { this.preview = markup; }, 300);
+    this.previewTimer = setTimeout(() => { this.setPreview(markup); }, 300);
     this.dispatchEvent(new CustomEvent('signature-input', { detail: this.displayed }));
   }
 
@@ -125,7 +143,9 @@ export class AlpsHtmlSignature extends LitElement {
   /** Puts each scaled image where the original is in the text, which may have
    * been edited meanwhile. The caret stays where it is. */
   private async scale(scaled: Promise<Map<string, string | null>>) {
-    for (const [src, logo] of await scaled) {
+    const results = await scaled;
+    if (!this.isConnected) return;
+    for (const [src, logo] of results) {
       if (!logo) continue;
       this.images.add(logo);
       const area = this.area;
@@ -156,15 +176,19 @@ export class AlpsHtmlSignature extends LitElement {
     // The head and the stylesheets go here, so the source shown is short
     // enough to read. An image it names on the user's disk stays in the text,
     // and the note below says it is left out.
-    this.insert(cleanSignature(await readHtmlFile(file), src => src || null));
+    const text = await readHtmlFile(file);
+    if (!this.isConnected) return;
+    this.insert(cleanSignature(text, src => src || null));
   };
 
   private insertImage = async (files: File[]) => {
     try {
       const markup = await signaturePaste('', files).scaled ?? '';
+      if (!this.isConnected) return;
       embeddedImages(markup).forEach(src => this.images.add(src));
       this.insert(markup);
     } catch {
+      if (!this.isConnected) return;
       window.dispatchEvent(new CustomEvent('show-toast', {
         detail: { message: this.i18n.t('settings.identity.signatureImageFailed'), type: 'error' },
       }));
