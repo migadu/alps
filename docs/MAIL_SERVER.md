@@ -253,4 +253,4 @@ The account's own address is the login when it contains an `@`. Under `imap` and
 **Reply-To and Bcc myself** are per-account settings in the same record:
 
 - `reply_to`: the composer adds the account's Reply-To only when sending from the account's own address. Replies to an identity or one-off address go back to that address. The server refuses a Reply-To that is not a valid address.
-- `bcc_myself`: the composer adds the account's own address to Bcc when sending or saving a draft, unless it is already there.
+- `bcc_myself`: the composer adds the account's own address to Bcc when sending or saving a draft, unless it is already there. When the account's address is only a bare user name, the copy goes to the identity or one-off address the message is sent from.

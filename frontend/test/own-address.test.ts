@@ -206,6 +206,53 @@ describe('BCC myself', () => {
   });
 });
 
+/**
+ * A bare login that nothing completes is no address. In Bcc it stopped every
+ * send, one from an address the user had picked too. The copy goes to that
+ * address, the only one known to be the user's.
+ */
+describe('BCC myself, for a login without an address', () => {
+  const PICKED = 'ada@example.org';
+  const senders: [string, Partial<ComposerInstance>, string][] = [
+    ['a saved identity', { from: PICKED }, PICKED],
+    ['a one-off address', { customFrom: 'ada.shop@example.org' }, 'ada.shop@example.org'],
+    ['an address that is in Bcc already', { from: PICKED, bcc: ['"Me" <ADA@example.org>'] }, '"Me" <ADA@example.org>'],
+    ['the account, which has none', {}, ''],
+  ];
+  const settings = { bccMyself: true, loginAddress: undefined as string | undefined, identities: [{ name: '', address: PICKED }] };
+
+  /** The Bcc a send posts, and the one a draft saved at sign-out posts. */
+  async function posted(composer: Partial<ComposerInstance>): Promise<unknown[]> {
+    const instance: ComposerInstance = { id: 'c1', to: ['grace@example.org'], subject: 'Engines', text: 'Notes', format: 'text', ...composer };
+    const composeStore = {
+      getState: () => ({ activeComposers: [instance] }),
+      getComposer: () => instance,
+      updateComposer: vi.fn(),
+      bringComposerToFront: vi.fn(),
+      closeComposer: vi.fn(),
+    };
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore, i18nStore });
+    const sent = el._buildFormData(instance) as FormData;
+
+    const store = new ComposeStore();
+    const saveDraft = vi.spyOn(messageOperations, 'saveDraft').mockResolvedValue({ uid: '1', mailbox: 'Drafts' });
+    store.openComposer({ subject: 'Engines', ...composer });
+    for (const c of store.getState().activeComposers) store.updateComposer(c.id, { dirty: true });
+    await store.saveAllDirtyDrafts();
+    return [sent.get('bcc'), (saveDraft.mock.calls[0][0] as FormData).get('bcc')];
+  }
+
+  it.each(senders)('sends the copy to the sender: %s', async (_, composer, bcc) => {
+    signIn(settings);
+    expect(await posted(composer)).toEqual([bcc, bcc]);
+  });
+
+  it('sends the copy to the account\'s own address when it has one, whatever the sender', async () => {
+    signIn({ ...settings, loginAddress: ADDRESS });
+    expect(await posted({ from: PICKED })).toEqual([ADDRESS, ADDRESS]);
+  });
+});
+
 describe('Reply All', () => {
   it('is not addressed to the user', async () => {
     const message = {

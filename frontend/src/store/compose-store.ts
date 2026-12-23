@@ -61,22 +61,48 @@ export function incompleteSender(composer: ComposerInstance): boolean {
 }
 
 /**
- * The default sender is the account, with its own Reply-To. An alternate
- * sender gets replies directly. Removing a saved identity while the window
- * is open switches the composer back to the account.
+ * The address a message goes out from when that is not the account's own.
+ * Removing a saved identity while the window is open switches the composer
+ * back to the account.
  */
-export function appendSenderFields(formData: FormData, composer: ComposerInstance, settings: Partial<SettingsState>): void {
+function alternateSender(composer: ComposerInstance, settings: Partial<SettingsState>): string | undefined {
   // A one-off address belongs to the message, even if the server option
   // changes while the window is open. Let the server refuse it in that case
   // rather than silently sending from the account.
-  let sender = findIdentity(settings.identities, composer.from)?.address;
   if (composer.customFrom !== undefined) {
     const address = identityAddress(composer.customFrom);
     if (!address) throw new Error('Incomplete custom sender');
-    sender = sameAddress(address, ownAddress(settings)) ? undefined : address;
+    return sameAddress(address, ownAddress(settings)) ? undefined : address;
   }
+  return findIdentity(settings.identities, composer.from)?.address;
+}
+
+/**
+ * The default sender is the account, with its own Reply-To. An alternate
+ * sender gets replies directly.
+ */
+export function appendSenderFields(formData: FormData, composer: ComposerInstance, settings: Partial<SettingsState>): void {
+  const sender = alternateSender(composer, settings);
   if (sender) formData.append('from', sender);
   else if (settings.replyTo) formData.append('reply_to', settings.replyTo);
+}
+
+/**
+ * The Bcc a send or a draft save posts: the composer's, and with "BCC myself"
+ * on, the user's own address, once. A login can be a bare user name that the
+ * server knows no address for (see ownAddress). In Bcc it stopped every send,
+ * so the copy then goes to the address the message is sent from, if one was
+ * picked.
+ */
+export function bccRecipients(composer: ComposerInstance, settings: Partial<SettingsState>): string[] {
+  const bcc = [...(composer.bcc || [])];
+  if (!settings.bccMyself) return bcc;
+  const own = ownAddress(settings);
+  const self = own.includes('@') ? own : alternateSender(composer, settings);
+  // Compared as addresses: a pill can hold `"Me" <me@…>` or another case, and
+  // an exact string match added the sender to Bcc a second time.
+  if (self && !bcc.some(addr => bareAddress(addr) === bareAddress(self))) bcc.push(self);
+  return bcc;
 }
 
 /**
@@ -927,22 +953,16 @@ export class ComposeStore extends EventTarget {
   /** A composer as the form a draft save posts. */
   private draftForm(composer: ComposerInstance): FormData {
     const formData = new FormData();
-    let bcc = [...(composer.bcc || [])];
     // Same correction as the composer defaults above: `bccMyself`,
     // `loginUsername` and `replyTo` all live in the per-user record, never
     // in `alps_settings`, so "BCC myself" and a custom Reply-To silently
     // did nothing on every message sent.
     const sendSettings = readUserSettings(this.username);
-    // The address, not the login: see ownAddress.
-    const self = ownAddress(sendSettings);
-    if (sendSettings.bccMyself && self && !bcc.some(addr => bareAddress(addr) === bareAddress(self))) {
-      bcc.push(self);
-    }
 
     appendSenderFields(formData, composer, sendSettings);
     formData.append('to', recipientField(composer.to));
     formData.append('cc', recipientField(composer.cc));
-    formData.append('bcc', recipientField(bcc));
+    formData.append('bcc', recipientField(bccRecipients(composer, sendSettings)));
     formData.append('subject', (composer.subject || '').trim());
     formData.append('text', composer.text || '');
     if (composer.html && composer.format === 'html') {
