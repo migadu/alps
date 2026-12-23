@@ -1,1 +1,0 @@
-import{F as e}from"./alps-button-ClXNQ25z.js";function t(t,n,r){if(!t||n===void 0||n===``||!r)return``;let i=Array.isArray(r.Path)?r.Path.join(`.`):String(r.Path??``);return i?`/mailboxes/${e(t)}/messages/${n}/raw?part=${i}`:``}export{t};
