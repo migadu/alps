@@ -1,4 +1,4 @@
-import { LitElement, html, css, svg } from 'lit';
+import { LitElement, html, css, svg, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { consume } from '@lit/context';
@@ -15,7 +15,10 @@ import './ui-modal';
 import './alps-loader';
 import './alps-input';
 import './alps-banner';
+import './alps-code-cells';
 import { checkboxStyles } from '../utils/checkbox-styles';
+import { fieldStyles } from '../utils/field-styles';
+import { motionStyles } from '../utils/motion';
 
 interface CredentialDisplay {
     ID: string;
@@ -93,7 +96,7 @@ export class AlpsWebauthnSettings extends LitElement {
     /** The app's removal prompt's field errors, assigned as removeErrors is. */
     @state() private totpRemoveErrors: Record<string, string> = {};
 
-    static styles = [checkboxStyles, css`
+    static styles = [motionStyles, checkboxStyles, fieldStyles, css`
         :host { display: block; }
         .setting-row {
             display: flex;
@@ -188,6 +191,15 @@ export class AlpsWebauthnSettings extends LitElement {
             margin-bottom: 8px;
             font-size: 14px;
             font-weight: 500;
+        }
+        /* The code's six boxes are centred, and what is said of the code
+           with them. */
+        .totp-setup-code .field-label,
+        .totp-setup-code .field-error {
+            text-align: center;
+        }
+        .totp-setup-code .field-error {
+            margin-block-start: 8px;
         }
         .empty-state {
             color: var(--text-muted);
@@ -508,13 +520,9 @@ export class AlpsWebauthnSettings extends LitElement {
     }
 
     private _focusTotpCode() {
-        void this.updateComplete.then(async () => {
+        void this.updateComplete.then(() => {
             if (!this.isConnected) return;
-            const field = this.renderRoot.querySelector<LitElement>('.totp-code');
-            if (!field) return;
-            await field.updateComplete;
-            if (!this.isConnected) return;
-            field.focus();
+            this.renderRoot.querySelector<HTMLInputElement>('input.totp-code')?.focus();
         });
     }
 
@@ -656,25 +664,50 @@ export class AlpsWebauthnSettings extends LitElement {
                     </div>
                     <alps-icon-btn icon="copy" @click=${this.copyTotpKey} title=${this.t('originalMessage.copyClipboard')}></alps-icon-btn>
                 </div>
-                <!-- A form, so that Enter in the field saves: alps-input submits
-                     the form it is in, and leaves an input method its own Enter. -->
-                <form id="totp-setup-form" @submit=${(e: Event) => { e.preventDefault(); this.saveTotp(); }}>
+                <!-- A form, so that Enter in the field saves: alps-code-cells
+                     submits the form its input is in, and leaves an input
+                     method its own Enter. The field is one input, laid over
+                     six boxes. -->
+                <form id="totp-setup-form" class="totp-setup-code" @submit=${(e: Event) => { e.preventDefault(); this.saveTotp(); }}>
                     <label class="field-label" for="totp-code">${this.t('webauthn.totp.code_label')}</label>
-                    <alps-input
-                        id="totp-code"
-                        class="totp-code"
-                        inputId="totp-code"
-                        label=${this.t('webauthn.totp.code_label')}
-                        input-dir="ltr"
-                        input-mode="numeric"
-                        enterkeyhint="done"
-                        autocomplete="one-time-code"
-                        autofocus
-                        ?disabled=${this.totpBusy}
-                        .value=${this.totpCode}
-                        .errorMessage=${this.totpCodeError || undefined}
-                        @input=${(e: Event) => { this.totpCode = (e.target as HTMLInputElement).value; this.totpCodeError = ''; }}
-                    ></alps-input>
+                    <alps-code-cells .value=${this.totpCode} ?invalid=${!!this.totpCodeError} ?disabled=${this.totpBusy}>
+                        <input
+                            id="totp-code"
+                            class="totp-code"
+                            name="code"
+                            type="text"
+                            dir="ltr"
+                            inputmode="numeric"
+                            enterkeyhint="done"
+                            autocomplete="one-time-code"
+                            autocorrect="off"
+                            autocapitalize="none"
+                            spellcheck="false"
+                            autofocus
+                            aria-invalid=${this.totpCodeError ? 'true' : nothing}
+                            aria-describedby=${this.totpCodeError ? 'totp-code-error' : nothing}
+                            ?disabled=${this.totpBusy}
+                            .value=${live(this.totpCode)}
+                            @input=${(e: Event) => {
+                                const input = e.target as HTMLInputElement;
+                                // Keep at most six non-whitespace characters so an
+                                // extra digit never hides behind the six boxes.
+                                let count = 0;
+                                let next = '';
+                                for (const ch of input.value) {
+                                    if (!/\s/.test(ch)) {
+                                        if (count >= 6) break;
+                                        count++;
+                                    }
+                                    next += ch;
+                                }
+                                if (next !== input.value) input.value = next;
+                                this.totpCode = next;
+                                this.totpCodeError = '';
+                            }}
+                        />
+                    </alps-code-cells>
+                    ${this.totpCodeError ? html`<p id="totp-code-error" class="field-error" role="alert">${this.totpCodeError}</p>` : nothing}
                 </form>
                 <div slot="actions">
                     <alps-button variant="text" ?disabled=${this.totpBusy} @click=${this.cancelTotp}>${this.t('general.cancel')}</alps-button>

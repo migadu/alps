@@ -91,7 +91,10 @@ const dialog = (el: Pane, heading: string) =>
   [...el.shadowRoot!.querySelectorAll('ui-modal')].find((m) => (m as any).heading === heading || m.getAttribute('heading') === heading) as (HTMLElement & { dismissible: boolean }) | undefined;
 const setupDialog = (el: Pane) => dialog(el, 'webauthn.totp.add');
 const errorDialog = (el: Pane) => dialog(el, 'general.error');
-const codeField = (el: Pane) => setupDialog(el)!.querySelector('alps-input') as HTMLElement & { value: string; errorMessage?: string };
+/** The one input the code is typed into, under its six boxes. */
+const codeField = (el: Pane) => setupDialog(el)!.querySelector('input.totp-code') as HTMLInputElement;
+/** What is said under the boxes about the code, if anything. */
+const codeError = (el: Pane) => setupDialog(el)!.querySelector('.field-error')?.textContent?.trim();
 
 /** Opens the dialog that adds the app, with the secret the server made. */
 async function beginApp(el: Pane) {
@@ -153,14 +156,23 @@ describe('adding the authenticator app', () => {
     expect(drawn.split('M').length).toBeGreaterThan(100);
 
     expect((setup as any).bodyDescribes).toBe(false);
-    const input = shadow<HTMLInputElement>(codeField(el), 'input');
+    // One input, the dialog's own, laid over six boxes that draw what it holds.
+    const input = codeField(el);
+    const boxes = setup.querySelector('alps-code-cells') as HTMLElement & { updateComplete: Promise<unknown> };
+    expect(setup.querySelectorAll('input')).toHaveLength(1);
+    expect(input.parentElement).toBe(boxes);
+    await boxes.updateComplete;
+    expect(boxes.shadowRoot!.querySelectorAll('.cell')).toHaveLength(6);
+    expect(input.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(input.getAttribute('inputmode')).toBe('numeric');
     expect(input.getAttribute('autocorrect')).toBe('off');
     expect(input.getAttribute('autocapitalize')).toBe('none');
     expect(input.getAttribute('spellcheck')).toBe('false');
     expect(input.getAttribute('enterkeyhint')).toBe('done');
+    expect(input.hasAttribute('autofocus')).toBe(true);
     const label = setup.querySelector<HTMLLabelElement>('label[for="totp-code"]')!;
-    label.click();
-    expect(codeField(el).shadowRoot!.activeElement).toBe(input);
+    // The label names the input, so a click on it is a click on the field.
+    expect(label.control).toBe(input);
 
     expect(setup.querySelector('code')!.textContent).toBe('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP');
     expect(setup.querySelector('code')!.getAttribute('dir')).toBe('ltr');
@@ -241,7 +253,7 @@ describe('adding the authenticator app', () => {
     const el = await pane();
     await beginApp(el);
     await typeCode(el, '123456');
-    const typed = shadow<HTMLInputElement>(codeField(el), 'input');
+    const typed = codeField(el);
     // The Enter that picks an input method's candidate saves nothing.
     typed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, composed: true, cancelable: true }));
     await el.updateComplete;
@@ -259,18 +271,17 @@ describe('adding the authenticator app', () => {
     await typeCode(el, '000000');
     await save(el);
     expect(setupDialog(el)).toBeDefined();
-    expect(codeField(el).errorMessage).toBe('webauthn.totp.wrong_code');
+    expect(codeError(el)).toBe('webauthn.totp.wrong_code');
     expect(codeField(el).value).toBe('');
     await waitFor(
-      () => !shadow<HTMLInputElement>(codeField(el), 'input').disabled
-        && codeField(el).shadowRoot?.activeElement === shadow(codeField(el), 'input'),
+      () => !codeField(el).disabled && el.shadowRoot?.activeElement === codeField(el),
       'the code field to be focused',
     );
     expect(errorDialog(el)).toBeUndefined();
 
     // Typing again clears what was said.
     await typeCode(el, '1');
-    expect(codeField(el).errorMessage).toBeUndefined();
+    expect(codeError(el)).toBeUndefined();
   });
 
   it('checks for all six digits before sending a code', async () => {
@@ -278,12 +289,25 @@ describe('adding the authenticator app', () => {
     await beginApp(el);
     await save(el);
     expect(calls('/settings/2fa/totp/finish')).toHaveLength(0);
-    expect(codeField(el).errorMessage).toBe('webauthn.totp.code_required');
+    expect(codeError(el)).toBe('webauthn.totp.code_required');
 
     await typeCode(el, '123');
     await save(el);
     expect(calls('/settings/2fa/totp/finish')).toHaveLength(0);
-    expect(codeField(el).errorMessage).toBe('webauthn.totp.instruction');
+    expect(codeError(el)).toBe('webauthn.totp.instruction');
+  });
+
+  it('ignores extra digits beyond six so none hide behind the boxes', async () => {
+    answers['/settings/2fa/totp/finish'] = () => {
+      app = { addedAt: '2026-12-21T10:00:00Z' };
+      return json(200, { success: true });
+    };
+    const el = await pane();
+    await beginApp(el);
+    await typeCode(el, '12345678');
+    expect(codeField(el).value).toBe('123456');
+    await save(el);
+    expect(sent('/settings/2fa/totp/finish')).toEqual([{ code: '123456' }]);
   });
 
   it('saves nothing on Cancel', async () => {

@@ -600,8 +600,13 @@ test("an authenticator app is added in settings, asked for on a page of its own,
   // again, so this leaves the current step's code good for the sign-in below
   // without waiting half a minute for the next.
   const saved = page.waitForResponse((r) => new URL(r.url()).pathname === "/settings/2fa/totp/finish");
-  await setup.locator("alps-input.totp-code input").fill(appCode(secret, -1));
-  await action(setup, "Save").click();
+  // The dialog asks for the code as the sign-in does: six boxes over one field.
+  await expect(setup.locator("alps-code-cells .cell")).toHaveCount(6);
+  await setup.locator("input.totp-code").fill(appCode(secret, -1));
+  await expect(setup.locator("alps-code-cells .cell")).toHaveText(appCode(secret, -1).split(""));
+  await expect(setup.locator("alps-code-cells")).toHaveAttribute("focused", "");
+  // Enter in the field saves, as Save does.
+  await setup.locator("input.totp-code").press("Enter");
   expect((await saved).status()).toBe(200);
   await expect(setup).toHaveCount(0);
 
@@ -646,14 +651,30 @@ test("an authenticator app is added in settings, asked for on a page of its own,
     // refused, the page says so, and the field is ready for another.
     const near = [-1, 0, 1, 2].map((away) => appCode(secret, away));
     const wrong = ["000000", "111111", "222222", "333333", "444444"].find((c) => !near.includes(c))!;
+    //
+    // The code is asked for in six boxes, three and three, and typed into the
+    // one field over them: each digit shows in its box as it is typed.
+    const boxes = codePage.locator("alps-code-cells .cell");
+    await expect(boxes).toHaveCount(6);
+    await expect(codePage.locator("input")).toHaveCount(1);
+    await elsewhere.keyboard.type(wrong.slice(0, 3));
+    await expect(boxes).toHaveText([wrong[0], wrong[1], wrong[2], "", "", ""]);
+    await elsewhere.keyboard.press("Backspace");
+    await expect(boxes).toHaveText([wrong[0], wrong[1], "", "", "", ""]);
     const refused = elsewhere.waitForResponse((r) => new URL(r.url()).pathname === "/webauthn/verify/totp");
-    await code.fill(wrong);
+    await elsewhere.keyboard.type(wrong.slice(2));
     expect((await refused).status()).toBe(400);
     await expect(codePage.locator("alps-banner")).toContainText("That code is not right");
     await expect(elsewhere).toHaveURL(/#\/login\/totp$/);
+    await expect(boxes).toHaveText(["", "", "", "", "", ""]);
+    await expect(code).toBeFocused();
 
-    // The code the app shows opens the mailbox.
-    await code.fill(appCode(secret));
+    // The code the app shows opens the mailbox. Pasted, as a code copied from
+    // the app is: it lands whole, with the space the app shows in its middle.
+    const right = appCode(secret);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await elsewhere.evaluate((text) => navigator.clipboard.writeText(text), `${right.slice(0, 3)} ${right.slice(3)}`);
+    await elsewhere.keyboard.press("ControlOrMeta+V");
     await elsewhere.waitForURL(/#\/mailbox/, { timeout: 15_000 });
     expect((await elsewhere.request.get("/mailboxes/INBOX/status")).ok()).toBe(true);
     expect(errors).toEqual([]);
