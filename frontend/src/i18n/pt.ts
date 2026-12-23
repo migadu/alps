@@ -589,6 +589,7 @@ export const pt = {
     reply: 'Responder',
     replyAll: 'Responder a todos',
     forward: 'Reencaminhar',
+    editAsNew: 'Editar como nova',
     to: 'Para:',
     cc: 'Cc:',
     bcc: 'Bcc:',

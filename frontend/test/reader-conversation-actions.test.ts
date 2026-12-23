@@ -169,7 +169,7 @@ describe('the toolbar over a conversation', () => {
 
     expect(toolbarTitles(el)).not.toContain('messageReader.reply');
     expect(toolbarTitles(el)).not.toContain('messageReader.star');
-    for (const gone of ['messageReader.reply', 'messageReader.replyAll', 'messageReader.forward', 'messageReader.star',
+    for (const gone of ['messageReader.reply', 'messageReader.replyAll', 'messageReader.forward', 'messageReader.editAsNew', 'messageReader.star',
       'messageReader.print', 'messageReader.downloadMessage', 'messageReader.showOriginal', 'messageReader.delete']) {
       expect(menuItems(el), `${gone} is a verb on ONE message`).not.toContain(gone);
     }

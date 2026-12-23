@@ -373,6 +373,13 @@ describe('opening a composer', () => {
     expect(composers(store)[0].text).toBe('body');
   });
 
+  it('adds no signature to a message edited as new, which has the one it was sent with', () => {
+    signIn('ada', { signature: 'Ada' });
+    const store = makeStore();
+    store.openComposer({ text: 'body', html: '<p>body</p>' }, { signature: 'none' });
+    expect(composers(store)[0]).toMatchObject({ text: 'body', html: '<p>body</p>', attachments: [], dirty: false });
+  });
+
   it('drops no-reply recipients', () => {
     signIn('ada');
     const store = makeStore();

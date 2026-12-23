@@ -589,6 +589,7 @@ export const tr = {
     reply: 'Yanıtla',
     replyAll: 'Tümünü Yanıtla',
     forward: 'Yönlendir',
+    editAsNew: 'Yeni Olarak Düzenle',
     to: 'Kime:',
     cc: 'Bilgi:',
     bcc: 'Gizli:',

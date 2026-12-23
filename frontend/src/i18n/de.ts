@@ -493,6 +493,7 @@ export const de: TranslationDictionary = {
     reply: 'Antworten',
     replyAll: 'Allen antworten',
     forward: 'Weiterleiten',
+    editAsNew: 'Als neu bearbeiten',
     to: 'An:',
     cc: 'Cc:',
     bcc: 'Bcc:',

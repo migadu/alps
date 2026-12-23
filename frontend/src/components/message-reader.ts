@@ -25,7 +25,7 @@ import './alps-tag';
 import { folderActions, messageActionsStyles, PREDEFINED_LABELS, renderMessageActions } from './message-actions';
 import './alps-banner';
 import { MessageCache, type CachedMessage } from '../utils/message-cache';
-import { sanitizeMessageHTML } from '../utils/html-sanitizer';
+import { sanitizeMessageHTML, sanitizeQuotedHTML } from '../utils/html-sanitizer';
 import { formatAddrs, generateQuote } from '../utils/email-quote';
 import { replyContext } from '../utils/reply-context';
 import { inlinePartsOf } from '../utils/attachment-utils';
@@ -233,6 +233,10 @@ export class MessageReader extends LitElement {
         ...reply
       });
       return;
+    }
+    if (action === 'editAsNew') {
+      this._closePopup();
+      return this._handleEditDraft(undefined, true);
     }
     if (action === 'showPlaintext' || action === 'showHtml') {
       this.localPreferredView = action === 'showPlaintext' ? 'text' : 'html';
@@ -2470,6 +2474,10 @@ export class MessageReader extends LitElement {
       });
       return;
     }
+    if (action === 'editAsNew') {
+      this.readWaitingCard(this.itemKey(item));
+      return this._handleEditDraft(item, true);
+    }
     // The card's read toggle. Marking read is this component's own write;
     // marking unread goes through the page to update the list as well.
     if (action === 'markRead') return void this.markMembersRead([this.itemKey(item)]);
@@ -2563,8 +2571,12 @@ export class MessageReader extends LitElement {
   /**
    * Prepares the current message to be edited as a draft.
    * Gathers the draft's content, recipients, and attachments, then opens the composer pre-filled with this data.
+   *
+   * `asNew` is Edit as new, on a message that is no draft: the composer opens
+   * with the same text, recipients and files, and what it sends is a message
+   * of its own. It replaces nothing and answers nothing.
    */
-  private async _handleEditDraft(item?: any) {
+  private async _handleEditDraft(item?: any, asNew = false) {
     const isItem = item && !(item instanceof Event);
     let msg = isItem ? item.message : this.message;
     // The message's own mailbox, as its card has it. The one being viewed is
@@ -2654,6 +2666,31 @@ export class MessageReader extends LitElement {
     ];
 
     const settings = this.settingsStore?.getState();
+    if (asNew) {
+      // From the address a sent message left from, a one-off one included.
+      // Anyone else's message is sent from where a forward of it would be:
+      // its From is never taken for the user's.
+      const sentByUser = mailbox.toLowerCase() === sentMailboxName(this.mailboxes).toLowerCase();
+      const sender = sentByUser
+        ? draftSender(msg.Envelope?.From, ownAddress(settings) || activeUsername() || '', settings?.identities, settings?.allowCustomFrom)
+        : { from: this.senderFor(msg.Envelope) };
+      this.composeStore.openComposer({
+        ...sender,
+        subject: msg.Envelope?.Subject || '',
+        to: formatAddrs(msg.Envelope?.To),
+        cc: formatAddrs(msg.Envelope?.Cc),
+        bcc: formatAddrs(msg.Envelope?.Bcc),
+        text: textBody,
+        // The message can be anyone's, and goes out under the user's name:
+        // what executes in it is left behind, as in a quote.
+        html: sanitizeQuotedHTML(rawMessageHtml || ''),
+        format: savedAsHtml ? 'html' : 'text',
+        attachments,
+        // Its files and images are the original's parts until a save.
+        quoteSource: { mailbox, uid: msg.UID.toString(), structure: msg.BodyStructure },
+      }, { signature: 'none' });
+      return;
+    }
     this.composeStore.openComposer({
       draftUid: msg.UID.toString(),
       draftMailbox: mailbox,
@@ -2891,6 +2928,9 @@ export class MessageReader extends LitElement {
             </button>
             <button class="dropdown-item" @click=${() => this._handleAction('forward')}>
               ${renderIcon('arrowBendUpRight')} <span class="item-text">${this.i18nStore?.t('messageReader.forward')}</span>
+            </button>
+            <button class="dropdown-item" @click=${() => this._handleAction('editAsNew')}>
+              ${renderIcon('pen')} <span class="item-text">${this.i18nStore?.t('messageReader.editAsNew')}</span>
             </button>
             <div class="dropdown-divider"></div>
             ` : ''}

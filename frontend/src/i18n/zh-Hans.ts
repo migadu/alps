@@ -578,6 +578,7 @@ export const zhHans: TranslationDictionary = {
     reply: '回复',
     replyAll: '回复全部',
     forward: '转发',
+    editAsNew: '作为新邮件编辑',
     to: '收件人:',
     cc: '抄送:',
     bcc: '暗送:',
