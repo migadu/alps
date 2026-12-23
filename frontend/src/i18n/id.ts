@@ -129,6 +129,8 @@ export const id = {
       preferredViewDesc: 'Cara menampilkan pesan yang memiliki HTML dan Teks Biasa.',
       showRemoteContent: 'Tampilkan Konten Jarak Jauh',
       composeFormat: 'Format Penulisan',
+      composeMaximized: 'Buka pesan baru dalam ukuran maksimal',
+      composeMaximizedDesc: 'Pesan baru, balasan, atau terusan dibuka di jendela yang memenuhi layar. Tidak berlaku di ponsel.',
       html: 'HTML',
       plainText: 'Teks Biasa',
       alwaysAsk: 'Selalu tanya',

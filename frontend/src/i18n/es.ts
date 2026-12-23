@@ -124,6 +124,8 @@ export const es = {
       preferredViewDesc: 'Cómo mostrar mensajes que tienen tanto HTML como texto sin formato.',
       showRemoteContent: 'Mostrar contenido remoto',
       composeFormat: 'Formato de redacción',
+      composeMaximized: 'Abrir los mensajes nuevos maximizados',
+      composeMaximizedDesc: 'Un mensaje nuevo, una respuesta o un reenvío se abre en una ventana que ocupa toda la pantalla. No se aplica en teléfonos.',
       html: 'HTML',
       plainText: 'Texto sin formato',
       alwaysAsk: 'Preguntar siempre',

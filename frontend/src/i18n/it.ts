@@ -124,6 +124,8 @@ export const it = {
       preferredViewDesc: 'Come mostrare i messaggi che hanno sia HTML che testo semplice.',
       showRemoteContent: 'Mostra contenuto remoto',
       composeFormat: 'Formato composizione',
+      composeMaximized: 'Apri i nuovi messaggi ingranditi',
+      composeMaximizedDesc: 'Un nuovo messaggio, una risposta o un inoltro si apre in una finestra che occupa tutto lo schermo. Non si applica sui telefoni.',
       html: 'HTML',
       plainText: 'Testo semplice',
       alwaysAsk: 'Chiedi sempre',

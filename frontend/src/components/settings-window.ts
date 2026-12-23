@@ -750,6 +750,14 @@ export class SettingsWindow extends LitElement {
           ]}>
           </alps-select>
         </alps-setting-group>
+        <alps-setting-group description="${this.i18nStore?.t('settings.reading.composeMaximizedDesc')}">
+          <label class="checkbox-label">
+            <input type="checkbox"
+                   ?checked=${this.settingsState.composeMaximized}
+                   @change=${(e: Event) => this.handleUpdate(e, 'composeMaximized')}>
+            ${this.i18nStore?.t('settings.reading.composeMaximized')}
+          </label>
+        </alps-setting-group>
         <alps-setting-group label="${this.i18nStore?.t('settings.reading.messageSortCriteria')}" description="${this.i18nStore?.t('settings.reading.messageSortCriteriaDesc')}">
           <alps-select label="${this.i18nStore?.t('settings.reading.messageSortCriteria')}" @change=${(e: Event) => this.handleUpdate(e, 'messageSortCriteria')} .value=${this.settingsState.messageSortCriteria}
             .options=${[

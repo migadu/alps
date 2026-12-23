@@ -134,6 +134,8 @@ export const ar = {
       preferredViewDesc: 'طريقة عرض الرسائل التي تحتوي على HTML ونص عادي معًا.',
       showRemoteContent: 'عرض المحتوى البعيد',
       composeFormat: 'تنسيق الكتابة',
+      composeMaximized: 'فتح الرسائل الجديدة في نافذة مكبّرة',
+      composeMaximizedDesc: 'تُفتح الرسالة الجديدة أو الرد أو إعادة التوجيه في نافذة تملأ الشاشة. لا ينطبق على الهواتف.',
       html: 'HTML',
       plainText: 'نص عادي',
       alwaysAsk: 'السؤال دائمًا',

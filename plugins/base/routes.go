@@ -4722,7 +4722,10 @@ type Settings struct {
 	MarkReadTimeout   int    `json:"mark_read_timeout,omitempty"`
 	ShowRemoteContent string `json:"show_remote_content,omitempty"`
 	ComposeFormat     string `json:"compose_format,omitempty"`
-	UndoTimeout       int    `json:"undo_timeout,omitempty"`
+	// ComposeMaximized opens a new message window maximized on a screen wide
+	// enough to have the choice.
+	ComposeMaximized bool `json:"compose_maximized,omitempty"`
+	UndoTimeout      int  `json:"undo_timeout,omitempty"`
 	// AfterRemove is what the reader shows once the open message is deleted
 	// or moved away: "next" (the row below it), "previous" (the row above it)
 	// or "list" (nothing). Empty is "next".
@@ -5236,6 +5239,7 @@ func handleSettings(ctx *alps.Context) error {
 				MarkReadTimeout   *int    `json:"mark_read_timeout"`
 				ShowRemoteContent *string `json:"show_remote_content"`
 				ComposeFormat     *string `json:"compose_format"`
+				ComposeMaximized  *bool   `json:"compose_maximized"`
 				UndoTimeout       *int    `json:"undo_timeout"`
 				AfterRemove       *string `json:"after_remove"`
 
@@ -5371,6 +5375,9 @@ func handleSettings(ctx *alps.Context) error {
 			}
 			if req.ShowRemoteContent != nil {
 				settings.ShowRemoteContent = *req.ShowRemoteContent
+			}
+			if req.ComposeMaximized != nil {
+				settings.ComposeMaximized = *req.ComposeMaximized
 			}
 			if req.ComposeFormat != nil {
 				settings.ComposeFormat = *req.ComposeFormat

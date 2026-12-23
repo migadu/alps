@@ -132,6 +132,8 @@ export const nl: TranslationDictionary = {
             preferredViewDesc: 'Hoe berichten worden weergegeven die zowel HTML als platte tekst bevatten.',
             showRemoteContent: 'Externe inhoud weergeven',
             composeFormat: 'Opmaak van de tekst',
+            composeMaximized: 'Nieuwe berichten gemaximaliseerd openen',
+            composeMaximizedDesc: 'Een nieuw bericht, antwoord of doorgestuurd bericht opent in een venster dat het scherm vult. Geldt niet op telefoons.',
             html: 'HTML',
             plainText: 'Gewone tekst',
             alwaysAsk: 'Vraag het altijd',

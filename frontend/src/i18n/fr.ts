@@ -124,6 +124,8 @@ export const fr = {
       preferredViewDesc: 'Comment afficher les messages contenant à la fois du HTML et du texte brut.',
       showRemoteContent: 'Afficher le contenu distant',
       composeFormat: 'Format de rédaction',
+      composeMaximized: 'Ouvrir les nouveaux messages en plein écran',
+      composeMaximizedDesc: 'Un nouveau message, une réponse ou un transfert s\u2019ouvre dans une fenêtre qui occupe tout l\u2019écran. Ne s\u2019applique pas sur téléphone.',
       html: 'HTML',
       plainText: 'Texte brut',
       alwaysAsk: 'Toujours demander',

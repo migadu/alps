@@ -129,6 +129,8 @@ export const ja = {
       preferredViewDesc: 'HTMLとプレーンテキストの両方があるメールの表示方法です。',
       showRemoteContent: '外部コンテンツの表示',
       composeFormat: '作成形式',
+      composeMaximized: '新規メールを最大化して開く',
+      composeMaximizedDesc: '新規メール、返信、転送を画面いっぱいのウィンドウで開きます。スマートフォンでは適用されません。',
       html: 'HTML',
       plainText: 'プレーンテキスト',
       alwaysAsk: '毎回確認する',

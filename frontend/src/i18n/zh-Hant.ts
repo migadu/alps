@@ -129,6 +129,8 @@ export const zhHant = {
       preferredViewDesc: '選擇同時包含 HTML 和純文字的郵件的顯示方式。',
       showRemoteContent: '顯示遠端內容',
       composeFormat: '撰寫格式',
+      composeMaximized: '以最大化視窗開啟新郵件',
+      composeMaximizedDesc: '新郵件、回覆或轉寄會在佔滿螢幕的視窗中開啟。不適用於手機。',
       html: 'HTML',
       plainText: '純文字',
       alwaysAsk: '一律詢問',

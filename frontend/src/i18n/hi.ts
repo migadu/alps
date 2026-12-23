@@ -130,6 +130,8 @@ export const hi = {
       preferredViewDesc: 'HTML और सादा पाठ दोनों वाले संदेश कैसे दिखें।',
       showRemoteContent: 'बाहरी सामग्री दिखाएँ',
       composeFormat: 'संदेश लिखने का स्वरूप',
+      composeMaximized: 'नए संदेश बड़ी विंडो में खोलें',
+      composeMaximizedDesc: 'नया संदेश, जवाब या अग्रेषण ऐसी विंडो में खुलता है जो पूरी स्क्रीन भरती है। फ़ोन पर लागू नहीं होता।',
       html: 'HTML',
       plainText: 'सादा पाठ',
       alwaysAsk: 'हमेशा पूछें',

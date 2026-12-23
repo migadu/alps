@@ -126,6 +126,8 @@ export const de: TranslationDictionary = {
       preferredViewDesc: 'So zeigen Sie Nachrichten an, die sowohl HTML als auch reinen Text enthalten.',
       showRemoteContent: 'Externe Inhalte anzeigen',
       composeFormat: 'Format für neue E-Mails',
+      composeMaximized: 'Neue Nachrichten maximiert öffnen',
+      composeMaximizedDesc: 'Eine neue Nachricht, Antwort oder Weiterleitung öffnet sich in einem Fenster, das den Bildschirm füllt. Gilt nicht auf Smartphones.',
       html: 'HTML',
       plainText: 'Reiner Text',
       alwaysAsk: 'Immer fragen',

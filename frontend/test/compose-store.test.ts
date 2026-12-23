@@ -261,6 +261,37 @@ describe('opening a composer', () => {
     expect(c.html).toContain('<div class="alps-signature">-- <br>Ada<br>Engines</div>');
   });
 
+  it('opens at the normal size unless the user chose maximized', () => {
+    signIn('ada');
+    const store = makeStore();
+    store.openComposer();
+    expect(composers(store)[0].expanded).toBe(false);
+  });
+
+  it('opens maximized when the user chose that, one window at a time', () => {
+    signIn('ada', { composeMaximized: true });
+    const store = makeStore();
+    store.openComposer({ subject: 'first' });
+    expect(composers(store)[0].expanded).toBe(true);
+
+    store.openComposer({ subject: 'second' });
+    const bySubject = Object.fromEntries(composers(store).map(c => [c.subject, c.expanded]));
+    expect(bySubject).toEqual({ first: false, second: true });
+  });
+
+  it('leaves a phone\'s composer alone, which fills the screen as it is', () => {
+    signIn('ada', { composeMaximized: true });
+    const width = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    try {
+      const store = makeStore();
+      store.openComposer();
+      expect(composers(store)[0].expanded).toBe(false);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    }
+  });
+
   it('writes the signature into the HTML as the text it is, never as markup', () => {
     signIn('ada', { signature: 'Ada <ada@example.com>\r\nR&D <b>dept</b>\n<img src=x onerror="steal()">' });
     const store = makeStore();

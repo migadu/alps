@@ -132,6 +132,8 @@ export const da: TranslationDictionary = {
       preferredViewDesc: 'Sådan vises beskeder, der har både HTML og almindelig tekst.',
       showRemoteContent: 'Vis eksternt indhold',
       composeFormat: 'Skriveformat',
+      composeMaximized: 'Åbn nye beskeder maksimeret',
+      composeMaximizedDesc: 'En ny besked, et svar eller en videresendelse åbnes i et vindue, der fylder skærmen. Gælder ikke på telefoner.',
       html: 'HTML',
       plainText: 'Almindelig tekst',
       alwaysAsk: 'Spørg altid',

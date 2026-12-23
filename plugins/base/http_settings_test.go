@@ -377,6 +377,36 @@ func TestHTTP_SettingsPersistAfterRemove(t *testing.T) {
 	}
 }
 
+func TestHTTP_SettingsPersistComposeMaximized(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+
+	saved := func() bool {
+		t.Helper()
+		var got struct {
+			Settings struct {
+				ComposeMaximized bool `json:"compose_maximized"`
+			}
+		}
+		r := s.do(http.MethodGet, "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		return got.Settings.ComposeMaximized
+	}
+	if saved() {
+		t.Fatal("compose_maximized before any write is on, want off")
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"compose_maximized": true}), http.StatusOK)
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"signature": "Ada"}), http.StatusOK)
+	if !saved() {
+		t.Fatal("compose_maximized after another write is off, want it kept on")
+	}
+	s.expect(s.do(http.MethodPut, "/settings", map[string]any{"compose_maximized": false}), http.StatusOK)
+	if saved() {
+		t.Fatal("compose_maximized is on after it was turned off")
+	}
+}
+
 func TestHTTP_SettingsKeepAndClearTheDefaultEventCalendar(t *testing.T) {
 	s := newTestServer(t)
 	s.login()
