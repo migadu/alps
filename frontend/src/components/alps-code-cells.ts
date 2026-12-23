@@ -1,0 +1,209 @@
+import { LitElement, html, css } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import { fieldStyles } from '../utils/field-styles';
+import { motionStyles } from '../utils/motion';
+
+/**
+ * A code of a known length, drawn as one box per character, in two groups
+ * when the length is even: [ ][ ][ ]  [ ][ ][ ].
+ *
+ * The boxes are a drawing. What is typed into is ONE input, the consumer's
+ * own, slotted here and laid over the boxes with nothing of its own showing:
+ *
+ *   <alps-code-cells .value=${code}>
+ *     <input autocomplete="one-time-code" .value=${code} @input=${…} />
+ *   </alps-code-cells>
+ *
+ * One input, so that what a browser does with a code field still works: a
+ * code pasted lands whole, a password manager or the browser fills it in one
+ * go, a screen reader meets one labelled field, and Backspace, an input
+ * method and the phone's keyboard need nothing written for them. Six inputs
+ * give each of those up and then imitate it.
+ *
+ * The input stays the consumer's, in the consumer's own tree, so its label,
+ * its form and its events are where they were. The consumer keeps what the
+ * input holds, as it would for any input, and gives it here too, in `value`:
+ * a value set from code, as when a refused code is cleared, sends no event
+ * to hear.
+ */
+@customElement('alps-code-cells')
+export class AlpsCodeCells extends LitElement {
+  static styles = [motionStyles, fieldStyles, css`
+    :host {
+      display: block;
+      position: relative;
+      /* A code is written left to right in every language. */
+      direction: ltr;
+    }
+
+    .cells {
+      display: flex;
+      justify-content: center;
+      gap: var(--code-cell-gap, 8px);
+    }
+
+    .cell {
+      flex: 0 1 var(--code-cell-width, 44px);
+      min-width: 0;
+      height: var(--code-cell-height, 52px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: var(--code-cell-font-size, 22px);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* The space between the two groups, as the app shows its code. */
+    .cell.ends-group {
+      margin-inline-end: var(--code-group-gap, 12px);
+    }
+
+    /* The box the next character goes into, drawn as a focused field is. */
+    :host([focused]) .cell.next {
+      border-color: var(--accent-color, #005A9E);
+      box-shadow: 0 0 0 2px rgba(0, 90, 158, 0.2);
+      outline: 2px solid transparent;
+    }
+
+    /* Where the caret would be: the input's own is not shown. */
+    :host([focused]) .cell.next:empty::after {
+      content: '';
+      width: 1px;
+      height: 45%;
+      background: var(--text-primary, #111827);
+    }
+
+    :host([invalid]) .cell {
+      border-color: var(--error, #ef4444);
+    }
+
+    :host([disabled]) .cell {
+      background: var(--bg-tertiary, #f3f4f6);
+      opacity: 0.7;
+    }
+
+    /* The input, over the boxes: all of it is there to click, focus, paste
+       into and fill, and none of it shows. Not hidden with opacity or size:
+       a field that is not there to see is one a password manager skips.
+       16px keeps a phone from zooming in on it. */
+    ::slotted(input) {
+      position: absolute !important;
+      inset: 0 !important;
+      box-sizing: border-box !important;
+      width: 100% !important;
+      height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      /* Transparent, not gone: forced colors give it a system colour, around
+         the boxes. */
+      outline: 2px solid transparent !important;
+      color: transparent !important;
+      caret-color: transparent !important;
+      font-size: 16px !important;
+      letter-spacing: 0 !important;
+      text-align: center !important;
+      opacity: 1 !important;
+    }
+  `];
+
+  /** What the input holds. */
+  @property({ type: String })
+  value = '';
+
+  /** How many characters the code has. */
+  @property({ type: Number })
+  length = 6;
+
+  /** The code was refused: the boxes are drawn as an invalid field is. */
+  @property({ type: Boolean, reflect: true })
+  invalid = false;
+
+  @property({ type: Boolean, reflect: true })
+  disabled = false;
+
+  /** Whether the input has the focus, for the stylesheet. */
+  @property({ type: Boolean, reflect: true })
+  focused = false;
+
+  /** What the input held at its last event, until `value` is given again. */
+  @state()
+  private typed: string | null = null;
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.addEventListener('focusin', this._focusIn);
+    this.addEventListener('focusout', this._focusOut);
+    this.addEventListener('input', this._heard);
+    // The boxes fill from the first one, so the caret belongs after the last
+    // character, wherever a click or a selection would have put it.
+    this.addEventListener('click', this._caretToEnd);
+    this.addEventListener('select', this._caretToEnd);
+    this.addEventListener('keyup', this._caretToEnd);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.removeEventListener('focusin', this._focusIn);
+    this.removeEventListener('focusout', this._focusOut);
+    this.removeEventListener('input', this._heard);
+    this.removeEventListener('click', this._caretToEnd);
+    this.removeEventListener('select', this._caretToEnd);
+    this.removeEventListener('keyup', this._caretToEnd);
+  }
+
+  protected willUpdate(changed: Map<string, unknown>) {
+    if (changed.has('value')) this.typed = null;
+  }
+
+  private get input(): HTMLInputElement | null {
+    return this.querySelector('input');
+  }
+
+  private _focusIn = () => {
+    this.focused = true;
+    this._caretToEnd();
+  };
+
+  private _focusOut = () => {
+    this.focused = false;
+  };
+
+  private _heard = () => {
+    this.typed = this.input?.value ?? null;
+  };
+
+  private _caretToEnd = () => {
+    const input = this.input;
+    if (!input || !input.matches(':focus')) return;
+    const end = input.value.length;
+    if (input.selectionStart === end && input.selectionEnd === end) return;
+    try {
+      input.setSelectionRange(end, end);
+    } catch {
+      // An input type that has no selection.
+    }
+  };
+
+  render() {
+    // Spaces are how some apps show a code, and no part of it.
+    const characters = [...(this.typed ?? this.value ?? '').replace(/\s/g, '')].slice(0, this.length);
+    const next = Math.min(characters.length, this.length - 1);
+    const half = this.length % 2 === 0 && this.length > 2 ? this.length / 2 - 1 : -1;
+    const cells = [];
+    for (let i = 0; i < this.length; i++) {
+      // No space inside the box: an empty one is :empty, and draws the caret.
+      cells.push(html`<div class="cell field ${i === next ? 'next' : ''} ${i === half ? 'ends-group' : ''}">${characters[i] ?? ''}</div>`);
+    }
+    return html`<div class="cells" aria-hidden="true">${cells}</div><slot></slot>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'alps-code-cells': AlpsCodeCells;
+  }
+}

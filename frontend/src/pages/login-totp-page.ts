@@ -10,6 +10,7 @@ import { fieldStyles } from '../utils/field-styles';
 import '../components/alps-auth-card';
 import '../components/alps-banner';
 import '../components/alps-button';
+import '../components/alps-code-cells';
 
 /** What the code typed is: the authenticator app's, or a recovery code. */
 type Mode = 'app' | 'recovery';
@@ -76,10 +77,13 @@ export class LoginTotpPage extends LitElement {
       font-family: var(--font-mono, ui-monospace, monospace);
     }
 
-    /* The app's six digits, spaced to be read against the app. */
-    .code-input.digits {
-      font-size: 18px;
-      letter-spacing: 0.3em;
+    /* The app's six digits have a box each: see alps-code-cells, which lays
+       this input over its boxes. */
+    alps-code-cells {
+      margin-block: 4px;
+    }
+
+    .code-label.centred {
       text-align: center;
     }
   `];
@@ -301,6 +305,29 @@ export class LoginTotpPage extends LitElement {
     }
     const statusRole = this.statusType === 'error' ? 'alert' : this.statusType === 'success' ? 'status' : nothing;
     const hasError = this.statusType === 'error' && !!this.statusMessage;
+    // One input either way. For the app's code it is laid over six boxes,
+    // which are a drawing of what it holds.
+    const field = html`
+      <input
+        id="second-factor-code"
+        name="code"
+        class="code-input ${app ? '' : 'field'}"
+        type="text"
+        dir="ltr"
+        inputmode=${app ? 'numeric' : 'text'}
+        autocomplete=${app ? 'one-time-code' : 'off'}
+        autocorrect="off"
+        autocapitalize="none"
+        spellcheck="false"
+        enterkeyhint="done"
+        aria-invalid=${hasError ? 'true' : nothing}
+        aria-describedby=${hasError ? 'code-status' : nothing}
+        .value=${this.code}
+        ?readonly=${this.codeBusy}
+        ?disabled=${this.isSuccess}
+        @input=${this._handleInput}
+      />
+    `;
     return html`
       <alps-auth-card
         icon="password"
@@ -317,26 +344,10 @@ export class LoginTotpPage extends LitElement {
              code it has received to a field of a form, and the input inside
              an alps-input is in a shadow root of its own, outside this one. -->
         <form @submit=${this._submitCode}>
-          <label class="code-label" for="second-factor-code">${t(app ? 'webauthn.totp.code_label' : 'webauthn.recovery.code_label')}</label>
-          <input
-            id="second-factor-code"
-            name="code"
-            class="code-input field ${app ? 'digits' : ''}"
-            type="text"
-            dir="ltr"
-            inputmode=${app ? 'numeric' : 'text'}
-            autocomplete=${app ? 'one-time-code' : 'off'}
-            autocorrect="off"
-            autocapitalize="none"
-            spellcheck="false"
-            enterkeyhint="done"
-            aria-invalid=${hasError ? 'true' : nothing}
-            aria-describedby=${hasError ? 'code-status' : nothing}
-            .value=${this.code}
-            ?readonly=${this.codeBusy}
-            ?disabled=${this.isSuccess}
-            @input=${this._handleInput}
-          />
+          <label class="code-label ${app ? 'centred' : ''}" for="second-factor-code">${t(app ? 'webauthn.totp.code_label' : 'webauthn.recovery.code_label')}</label>
+          ${app ? html`
+            <alps-code-cells .value=${this.code} ?invalid=${hasError} ?disabled=${this.isSuccess}>${field}</alps-code-cells>
+          ` : field}
           <alps-button
             type="submit"
             variant="primary"
