@@ -248,6 +248,8 @@ The account's own address is the login when it contains an `@`. Under `imap` and
 
 **The server's check.** When sending or saving a draft, the composer names only the address. ALPS checks the account and saved identities, refreshing the settings from the mail server on a miss in case another browser added an identity. It accepts an unlisted sender only with `allow_custom_from` enabled and only as one bare address subject to the same length and syntax checks as a saved identity. Otherwise it answers 403 `{"code":"sender_not_allowed"}`.
 
+**An account without an address.** When the account's own address is only a bare user name, nothing can be sent from it. A send from the account is answered with the same 403 `sender_not_allowed`, before any mail server is asked, and the composer asks for another From address. Drafts are still saved, without a From header until the user picks a sender.
+
 **The mail server has the final say.** The option applies to all accounts and all submission servers on the installation. Every submission server must check which addresses the authenticated login may use. ALPS uses the chosen address for both the From header and SMTP `MAIL FROM`. If the submission server refuses an alternate sender, ALPS returns `sender_not_allowed` and the composer stays open for correction. A permanent refusal of `MAIL FROM` counts, as does a later permanent refusal with an enhanced status code of 5.1.7 or 5.1.8, or with the text "sender address rejected". A refusal of the account's own address is reported as a failed send.
 
 **Reply-To and Bcc myself** are per-account settings in the same record:

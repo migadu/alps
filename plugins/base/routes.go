@@ -3072,7 +3072,12 @@ func handleComposeNew(ctx *alps.Context) error {
 
 	// The composer names a bare address. The server writes the From header.
 	fromAddr, alternateSender, err := senderFor(ctx, ctx.FormValue("from"))
-	if errors.Is(err, errSenderNotAllowed) {
+	if errors.Is(err, errNoOwnAddress) && saveAsDraft {
+		// Only a message that is sent needs a sender. The draft is stored
+		// without one, rather than what the user wrote not at all.
+		fromAddr, err = "", nil
+	}
+	if errors.Is(err, errSenderNotAllowed) || errors.Is(err, errNoOwnAddress) {
 		return refuseSender(ctx, err)
 	} else if err != nil {
 		return err
@@ -3671,6 +3676,11 @@ func handleComposeNew(ctx *alps.Context) error {
 // errSenderNotAllowed marks a sender the composer must ask the user to change.
 var errSenderNotAllowed = errors.New("not an address this account sends from")
 
+// errNoOwnAddress marks a message from an account whose address is not known:
+// the user signed in with a bare user name, which nothing completes (see
+// Session.Address). The user can send from another address.
+var errNoOwnAddress = errors.New("the account has no email address to send from")
+
 // senderFor returns the From header and whether the user chose a sender
 // other than the account. An empty address selects the account.
 //
@@ -3683,6 +3693,9 @@ func senderFor(ctx *alps.Context, address string) (from string, alternate bool, 
 	if address == "" || strings.EqualFold(address, own) {
 		// The user's address, not the login: a login can be a bare user
 		// name, which is no address to send from (see Session.Address).
+		if _, err := mail.ParseAddress(own); err != nil {
+			return "", false, fmt.Errorf("%q: %w", own, errNoOwnAddress)
+		}
 		if settings, err := readSettings(ctx); err == nil {
 			return mailboxFrom(settings.From, own), false, nil
 		}
