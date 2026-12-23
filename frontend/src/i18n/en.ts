@@ -589,6 +589,7 @@ export const en = {
     reply: 'Reply',
     replyAll: 'Reply All',
     forward: 'Forward',
+    editAsNew: 'Edit as New',
     to: 'To:',
     cc: 'Cc:',
     bcc: 'Bcc:',

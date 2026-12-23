@@ -576,6 +576,7 @@ export const ko = {
     reply: '답장',
     replyAll: '전체 답장',
     forward: '전달',
+    editAsNew: '새 메일로 편집',
     to: '받는사람:',
     cc: '참조:',
     bcc: '숨은참조:',

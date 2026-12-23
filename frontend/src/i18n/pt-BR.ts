@@ -600,6 +600,7 @@ export const ptBR = {
     reply: 'Responder',
     replyAll: 'Responder a Todos',
     forward: 'Encaminhar',
+    editAsNew: 'Editar como Nova',
     to: 'Para:',
     cc: 'Cc:',
     bcc: 'Cco:',

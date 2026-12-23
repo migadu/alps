@@ -594,6 +594,7 @@ export const nl: TranslationDictionary = {
         reply: 'Reageren',
         replyAll: 'Allen beantwoorden',
         forward: 'Doorsturen',
+        editAsNew: 'Bewerken als nieuw',
         to: 'Aan:',
         cc: 'Cc:',
         bcc: 'Bcc:',

@@ -576,6 +576,7 @@ export const zhHant = {
     reply: '回覆',
     replyAll: '全部回覆',
     forward: '轉寄',
+    editAsNew: '以新郵件編輯',
     to: '收件者：',
     cc: '副本：',
     bcc: '密件副本：',

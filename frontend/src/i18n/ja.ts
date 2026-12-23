@@ -576,6 +576,7 @@ export const ja = {
     reply: '返信',
     replyAll: '全員に返信',
     forward: '転送',
+    editAsNew: '新しいメールとして編集',
     to: '宛先：',
     cc: 'Cc：',
     bcc: 'Bcc：',

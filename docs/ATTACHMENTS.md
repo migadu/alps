@@ -27,7 +27,7 @@ When a user attaches a file while composing an email:
 5. **Send**: A send names its uploads in `attachment-uuids` too. While the request runs, the uploads are taken out of the session and its budgets, and written into the message. Once the SMTP server has accepted the message, they are removed when the request ends. If the send fails, they are given back to the session for the next try, or removed if the session has ended in the meantime.
 6. **Remove/Discard**: When the user removes an uploaded file from the composer, or discards the draft, the composer sends `DELETE /attachments/{uuid}`. The server takes the upload out of the session and its budgets, and deletes its file once no other upload from the same request holds it. Removing a file that is still uploading aborts that request instead.
 
-Parts carried from a saved draft, or from a message being replied to or forwarded, are read from the IMAP server at save or send time. They never pass through `/attachments` and do not count against the attachment budgets.
+Parts carried from a saved draft, or from a message being replied to, forwarded or edited as new, are read from the IMAP server at save or send time. They never pass through `/attachments` and do not count against the attachment budgets.
 
 Downloads undo the MIME transfer encoding while preserving the file's stored bytes, including
 text line endings and character encoding. Text downloads are read as stored over IMAP so that

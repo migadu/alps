@@ -503,6 +503,7 @@ export const sr = {
     reply: 'Odgovori',
     replyAll: 'Odgovori svima',
     forward: 'Prosledi',
+    editAsNew: 'Uredi kao novu',
     to: 'Za:',
     cc: 'Cc:',
     bcc: 'Bcc:',

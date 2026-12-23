@@ -576,6 +576,7 @@ export const id = {
     reply: 'Balas',
     replyAll: 'Balas Semua',
     forward: 'Teruskan',
+    editAsNew: 'Edit sebagai Baru',
     to: 'Kepada:',
     cc: 'Cc:',
     bcc: 'Bcc:',

@@ -491,6 +491,7 @@ export const fr = {
     reply: 'Répondre',
     replyAll: 'Répondre à tous',
     forward: 'Transférer',
+    editAsNew: 'Modifier comme nouveau',
     to: 'À :',
     cc: 'Cc :',
     bcc: 'Cci :',

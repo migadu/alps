@@ -641,6 +641,7 @@ export const ar = {
     reply: 'رد',
     replyAll: 'رد على الكل',
     forward: 'إعادة توجيه',
+    editAsNew: 'تعديل كرسالة جديدة',
     to: 'إلى:',
     cc: 'نسخة:',
     bcc: 'نسخة مخفية:',

@@ -591,6 +591,7 @@ export const da: TranslationDictionary = {
     reply: 'Svar',
     replyAll: 'Svar alle',
     forward: 'Videresend',
+    editAsNew: 'Rediger som ny',
     to: 'Til:',
     cc: 'Cc:',
     bcc: 'Bcc:',

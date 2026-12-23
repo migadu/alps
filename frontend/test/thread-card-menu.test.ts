@@ -59,7 +59,7 @@ describe('a thread card\'s menu', () => {
     const el = await card(['\\Seen'], { canToggleRead: true });
 
     expect(entries(el)).toEqual([
-      'messageReader.reply', 'messageReader.replyAll', 'messageReader.forward',
+      'messageReader.reply', 'messageReader.replyAll', 'messageReader.forward', 'messageReader.editAsNew',
       'messageReader.markUnread', 'messageReader.print', 'messageReader.downloadMessage', 'messageReader.showOriginal',
       'messageReader.delete',
     ]);
@@ -99,6 +99,15 @@ describe('a thread card\'s menu', () => {
     const deletes = record<CustomEvent>(draft, 'delete-item');
     entry(draft, 'messageReader.discardDraft').click();
     expect(deletes.map(e => e.detail.item)).toEqual([draft.item]);
+  });
+
+  it('offers Edit as new on a message, and not on a draft, which has Edit Draft', async () => {
+    const el = await card();
+    const asked = record<CustomEvent>(el, 'action-for-item');
+    entry(el, 'messageReader.editAsNew').click();
+    expect(asked.map(e => [e.detail.action, e.detail.item])).toEqual([['editAsNew', el.item]]);
+
+    expect(entries(await card(['\\Seen', '\\Draft']))).not.toContain('messageReader.editAsNew');
   });
 
   it('offers the read toggle only where the reader allows it, pointing the way the flag says', async () => {

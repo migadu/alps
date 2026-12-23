@@ -679,6 +679,12 @@ export class AlpsThreadCard extends LitElement {
                 <button class="dropdown-item" @click=${() => this.handleActionForItem('forward')}>
                   ${renderIcon('arrowBendUpRight')} <span class="item-text">${this.i18nStore?.t('messageReader.forward')}</span>
                 </button>
+                <!-- A draft has Edit Draft, which goes on with the draft itself. -->
+                ${!msg.Flags?.includes(FLAG_DRAFT) ? html`
+                <button class="dropdown-item" @click=${() => this.handleActionForItem('editAsNew')}>
+                  ${renderIcon('pen')} <span class="item-text">${this.i18nStore?.t('messageReader.editAsNew')}</span>
+                </button>
+                ` : ''}
                 <div class="dropdown-divider"></div>
                 <!-- Everything below is about THIS message. Over a conversation
                      the toolbar acts on all of it, so these live here. -->

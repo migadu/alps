@@ -1371,7 +1371,10 @@ export class AlpsFloatingComposer extends LitElement {
     const image = c.attachments?.find(a => a.inline && a.contentId === id);
     if (image?.signatureImage && signatureImage(image.signatureImage)) return image.signatureImage;
     if (image?.[previewFile]) return image[previewFile];
-    return attachmentPartUrl(c.draftMailbox || '', c.draftUid, { Path: image?.partPath }) || undefined;
+    // The saved draft holds every part, renumbered. Until there is one, the
+    // parts are those of the message the composer was opened from.
+    const holder = c.draftUid ? { mailbox: c.draftMailbox, uid: c.draftUid } : c.quoteSource;
+    return attachmentPartUrl(holder?.mailbox || '', holder?.uid, { Path: image?.partPath }) || undefined;
   };
 
   private _pickImages() {

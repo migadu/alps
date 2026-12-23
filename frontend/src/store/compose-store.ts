@@ -369,8 +369,9 @@ export interface OpenComposerOptions {
    * Where the signature goes relative to the opening text. `above` (the
    * default) suits a reply or forward, whose opening text is the quote. `below`
    * suits text the user is meant to send as written, such as a `mailto:` body.
+   * `none` adds none: the text is a whole message, with the signature it had.
    */
-  signature?: 'above' | 'below';
+  signature?: 'above' | 'below' | 'none';
 }
 
 export class ComposeStore extends EventTarget {
@@ -659,7 +660,7 @@ export class ComposeStore extends EventTarget {
     let initialHtml = initialData?.html || '';
 
     const attachments = [...(initialData?.attachments ?? [])];
-    if (signature && !initialData?.draftUid) {
+    if (signature && !initialData?.draftUid && options.signature !== 'none') {
       const text = signatureText(signature);
       const attach = (src: string) => {
         const contentId = newAttachmentId() + '@alps';
