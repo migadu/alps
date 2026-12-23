@@ -20,8 +20,10 @@ const unique = () => Math.random().toString(36).slice(2, 8);
 /**
  * Watches every frame for a splash that is up: an `<alps-initial-loader>`
  * anywhere in the app, shadow roots included, without `hidden`, and notes the
- * page that drew it. A splash stays up for at least the page's first read
- * plus 100 ms, many frames, so a frame-by-frame watch cannot miss one.
+ * page that drew it. Messages and Contacts keep theirs up for 100 ms after the
+ * page's first read, many frames. Calendar and Tasks lift theirs as soon as
+ * that read lands, which can be before the next frame: a test that expects one
+ * of those holds the read back until the watch has seen it.
  *
  * Runs in the page, through `evaluate` or `addInitScript`, so it closes over
  * nothing.
@@ -46,6 +48,11 @@ function watchForSplash(): void {
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+}
+
+/** The pages that have drawn a splash since the watch began. */
+function splashesSoFar(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...(window as unknown as { __splashes: Set<string> }).__splashes]);
 }
 
 /** Stops the watch, and says which pages drew a splash while it ran. */
@@ -94,14 +101,31 @@ test("Contacts, reached from a session loaded on the tasks page, draws no boot s
 // The other half of the rule: the boot's own page keeps its splash, so the fix
 // did not simply turn it off. Calendar and Tasks drew none, and showed their
 // page empty until their data came; now they cover themselves as Contacts does.
-for (const [hash, tag] of [["#/contacts", "contacts-page"], ["#/calendar", "calendar-page"], ["#/tasks", "tasks-page"]]) {
+for (const [hash, tag, firstRead] of [
+  ["#/contacts", "contacts-page", "/contacts"],
+  ["#/calendar", "calendar-page", "/calendar/events"],
+  ["#/tasks", "tasks-page", "/calendar/tasks"],
+]) {
   test(`${tag}, the page the app loaded on, covers itself until its first listing`, async ({ page }) => {
     await login(page);
     await page.goto(`/${hash}`);
+
+    let answer!: () => void;
+    const held = new Promise<void>(resolve => { answer = resolve; });
+    await page.route(url => url.pathname === firstRead, async route => {
+      await held;
+      await route.continue();
+    });
     await page.addInitScript(watchForSplash);
     await page.reload();
+
+    const splash = page.locator(`${tag} alps-initial-loader`);
+    await expect.poll(() => splashesSoFar(page)).toEqual([tag]);
+    await expect(splash).not.toHaveAttribute("hidden");
+
+    answer();
+    await expect(splash).toHaveAttribute("hidden", "");
     await expect(page.locator(`${tag} app-header`)).toBeVisible();
-    await expect(page.locator(`${tag} alps-initial-loader`)).toHaveAttribute("hidden", "");
 
     expect(await splashesSeen(page)).toEqual([tag]);
   });
