@@ -97,7 +97,7 @@ export const ko = {
       displayNameDesc: '메일을 보낼 때 수신자에게 표시되는 이름입니다.',
       signature: '서명',
       signatureDesc: '보낸 메일 끝에 추가됩니다.',
-      signatureLimit: '서명이 너무 깁니다. 최대 2,048자까지 입력할 수 있으며 서식이 있는 HTML은 16 KiB 이하여야 합니다.',
+      signatureLimit: '서명이 너무 깁니다. 최대 2,048자까지 입력할 수 있으며 서식이 있는 HTML은 60 KiB 이하여야 합니다.',
       signatureImageFailed: '이미지를 추가할 수 없습니다. 더 작은 PNG 또는 JPEG 파일을 사용해 보세요.',
       signaturePlainEdit: '일반 텍스트를 편집하면 서식이 제거됩니다.',
       signatureRich: '서식 있는 텍스트',

@@ -62,6 +62,8 @@ ALPS does not check for METADATA at startup. On a server without it, ALPS still 
 
 Use a server without METADATA only for trying ALPS out.
 
+A formatted signature with images takes one entry of up to 60 KiB, so the server should accept values of that size. When it refuses one as too large, ALPS tells the user that the signature could not be saved and keeps the one before it. Signatures with up to 16 KiB of HTML are kept in the settings entry.
+
 ---
 
 ## 3. IMAP Capabilities

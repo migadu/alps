@@ -142,6 +142,7 @@ Every file and folder below the user's maildir, `alps_store.json` included, is o
 `alps_store.json` sits at the root of the user's maildir, beside `cur`, `new` and `tmp`. It holds what ALPS keeps in IMAP METADATA with the IMAP provider (see [ARCHITECTURE.md](ARCHITECTURE.md)):
 
 - `base.settings`: the account's ALPS settings: preferences, identities, signature, folder order and the folders unsubscribed in ALPS.
+- `base.signature`: a formatted signature too large for `base.settings`.
 - `gpg_keys`: the GPG keyring, a public key and an encrypted private key (see [GPG.md](GPG.md)).
 - `linked_accounts`: linked accounts, their passwords encrypted with `login_key` (see [SESSIONS.md](SESSIONS.md)).
 - `webauthn`: the security-key record (see [WEBAUTHN.md](WEBAUTHN.md)).

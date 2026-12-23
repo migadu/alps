@@ -17,10 +17,19 @@ export function signatureFrom(record: { signature?: string; signature_html?: str
     ? { text, html: record.signature_html } : text;
 }
 
-/** Match Settings.check, including astral characters. */
+/** The most a formatted signature takes as the server stores it (maxSignatureEntry). */
+export const MAX_SIGNATURE_SIZE = 60 * 1024;
+
+/** Its size there, as JSON written by Go: each of these characters takes six bytes. */
+export function signatureSize(signature: Signature): number {
+  const stored = JSON.stringify({ text: signatureText(signature), html: typeof signature === 'string' ? '' : signature.html });
+  return new TextEncoder().encode(stored.replace(/[<>&\u2028\u2029]/g, '\\u0000')).length;
+}
+
+/** What the server would refuse. The text is counted as Settings.check does, astral characters included. */
 export function signatureTooLong(signature: Signature): boolean {
   return Array.from(signatureText(signature)).length > 2048
-    || (typeof signature !== 'string' && new TextEncoder().encode(signature.html).length > 16384);
+    || (typeof signature !== 'string' && signatureSize(signature) > MAX_SIGNATURE_SIZE);
 }
 
 export function signatureLink(url: string): boolean {
@@ -34,7 +43,7 @@ export function signatureImage(src: string): boolean {
 }
 
 /** Only a bounded pixel width survives. The image supplies the aspect ratio. */
-export function inlineImageWidth(element: Element, limit = 320): number | null {
+export function inlineImageWidth(element: Element, limit = 640): number | null {
   const width = element.getAttribute('width') ?? '';
   return /^[1-9]\d{0,3}$/.test(width) && Number(width) <= limit ? Number(width) : null;
 }

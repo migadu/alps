@@ -97,7 +97,7 @@ export const ja = {
       displayNameDesc: 'メールを送信したときに受信者に表示される名前です。',
       signature: '署名',
       signatureDesc: '送信メールの末尾に追加されます。',
-      signatureLimit: '署名が長すぎます。2,048 文字以内、書式付き HTML は 16 KiB 以内にしてください。',
+      signatureLimit: '署名が長すぎます。2,048 文字以内、書式付き HTML は 60 KiB 以内にしてください。',
       signatureImageFailed: '画像を追加できませんでした。より小さい PNG または JPEG ファイルをお試しください。',
       signaturePlainEdit: 'プレーンテキストを編集すると書式が削除されます。',
       signatureRich: 'リッチテキスト',

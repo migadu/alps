@@ -4693,9 +4693,12 @@ type UIPreferences struct {
 }
 
 type Settings struct {
-	MessagesPerPage int           `json:"messages_per_page,omitempty"`
-	Signature       string        `json:"signature,omitempty"`
-	SignatureHTML   string        `json:"signature_html,omitempty"`
+	MessagesPerPage int    `json:"messages_per_page,omitempty"`
+	Signature       string `json:"signature,omitempty"`
+	SignatureHTML   string `json:"signature_html,omitempty"`
+	// SignatureStored says the formatted signature is in an entry of its own,
+	// being too large for this record: see storedSignature.
+	SignatureStored bool          `json:"signature_stored,omitempty"`
 	From            string        `json:"from,omitempty"`
 	PreferredView   string        `json:"preferred_view,omitempty"` // "html" or "text", defaults to "html"
 	UI              UIPreferences `json:"ui,omitempty"`
@@ -4911,7 +4914,7 @@ func (s *Settings) check() error {
 		return fmt.Errorf("signature must be 2048 characters or fewer")
 	}
 	if len(s.SignatureHTML) > maxSignatureHTML {
-		return fmt.Errorf("signature HTML exceeds 16 KiB")
+		return fmt.Errorf("signature HTML in the settings record exceeds 16 KiB")
 	}
 	if len(s.From) > 512 {
 		return fmt.Errorf("full name must be 512 characters or fewer")
@@ -5200,7 +5203,14 @@ func handleSettings(ctx *alps.Context) error {
 		}
 	}
 
+	if settings.SignatureStored && ctx.Request.Method != http.MethodPut {
+		if err := settings.readStoredSignature(store); err != nil {
+			return err
+		}
+	}
+
 	if ctx.Request.Method == http.MethodPut {
+		signatureWasStored := settings.SignatureStored
 		// What a cached listing page was READ under, before this write changes
 		// anything: see the invalidation below.
 		listedAs := listingSettings(settings)
@@ -5253,6 +5263,7 @@ func handleSettings(ctx *alps.Context) error {
 				// (including one from an older client) removes any old HTML.
 				settings.Signature = *req.Signature
 				settings.SignatureHTML = ""
+				settings.SignatureStored = false
 			}
 			if req.SignatureHTML != nil {
 				// The plain alternative of a logo alone is empty.
@@ -5438,6 +5449,7 @@ func handleSettings(ctx *alps.Context) error {
 			}
 			settings.Signature = ctx.FormValue("signature")
 			settings.SignatureHTML = ""
+			settings.SignatureStored = false
 			settings.From = ctx.FormValue("from")
 			settings.PreferredView = ctx.FormValue("preferred_view")
 			if settings.PreferredView == "" {
@@ -5457,11 +5469,34 @@ func handleSettings(ctx *alps.Context) error {
 			settings.ShowRemoteContent = "ask"
 		}
 
+		signature, err := settings.splitSignature()
+		if err != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, err)
+		}
 		if err := settings.check(); err != nil {
 			return alps.NewHTTPError(http.StatusBadRequest, err)
 		}
-		if err := ctx.Session.Store().Put(settingsKey, settings); err != nil {
+		// Before the record that points to it: a failure between the two then
+		// never leaves the record with the formatting of an earlier version.
+		if signature != nil {
+			if err := store.Put(signatureKey, signature); errors.Is(err, provider.ErrStoreRefused) {
+				// A browser drops a refused signature. It would send one that
+				// failed again, along with every setting changed after it.
+				return alps.NewHTTPError(http.StatusBadRequest, err)
+			} else if err != nil {
+				return fmt.Errorf("failed to save signature: %w", err)
+			}
+		}
+		if err := store.Put(settingsKey, settings); errors.Is(err, provider.ErrStoreRefused) {
+			return alps.NewHTTPError(http.StatusBadRequest, err)
+		} else if err != nil {
 			return fmt.Errorf("failed to save settings: %w", err)
+		}
+		if signatureWasStored && !settings.SignatureStored {
+			// Nothing points to it any more, so one that stays does no harm.
+			if err := store.Put(signatureKey, nil); err != nil {
+				ctx.Server.Logger().Printf("Failed to remove the previous signature of %s: %v", ctx.Session.Username(), err)
+			}
 		}
 
 		// Only when this write changed what a listing IS.

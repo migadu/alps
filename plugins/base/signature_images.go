@@ -12,7 +12,14 @@ import (
 	"strings"
 )
 
-const maxSignatureHTML = 16 << 10
+const (
+	// The images a composition carries from its signature, as data URLs.
+	maxSignatureImages = maxSignatureEntry
+	// What the browser scales a logo to: twice the size it is first shown at,
+	// for a sharp picture on a dense screen.
+	maxSignatureImageWidth  = 640
+	maxSignatureImageHeight = 320
+)
 
 // signatureImages reads the small images copied into a composition from its
 // signature. They belong to this message, even if the account's signature
@@ -21,11 +28,11 @@ func signatureImages(raw, html string) ([]*imapAttachment, error) {
 	invalid := errors.New("invalid signature image")
 	var images map[string]string
 	// Allow room for the generated content IDs around the signature data.
-	if len(raw) > maxSignatureHTML+2048 || json.Unmarshal([]byte(raw), &images) != nil || len(images) == 0 {
+	if len(raw) > maxSignatureImages+2048 || json.Unmarshal([]byte(raw), &images) != nil || len(images) == 0 {
 		return nil, invalid
 	}
 	var parts []*imapAttachment
-	remaining := maxSignatureHTML
+	remaining := maxSignatureImages
 	cids := make([]string, 0, len(images))
 	for cid := range images {
 		cids = append(cids, cid)
@@ -57,7 +64,7 @@ func signatureImages(raw, html string) ([]*imapAttachment, error) {
 		default:
 			return nil, invalid
 		}
-		if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width > 320 || config.Height > 160 {
+		if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width > maxSignatureImageWidth || config.Height > maxSignatureImageHeight {
 			return nil, invalid
 		}
 		parts = append(parts, &imapAttachment{Node: node, CID: cid, Inline: true, Body: data})

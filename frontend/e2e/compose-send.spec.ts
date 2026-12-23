@@ -865,6 +865,73 @@ test('a resized signature logo survives settings, a saved draft and delivery as 
   }
 });
 
+test('a photograph in a signature stays sharp from the settings to the delivered message', async ({ page }) => {
+  await login(page);
+  try {
+    await page.goto('/#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('radio', { name: 'Rich Text' }).click();
+    const editor = settings.locator('.ProseMirror');
+    await editor.click();
+    // Shapes on a noisy ground, which PNG stores in more than there is room for.
+    const paste = (name: string) => editor.evaluate(async (el, name) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1890;
+      canvas.height = 832;
+      const ctx = canvas.getContext('2d')!;
+      const pixels = ctx.createImageData(canvas.width, canvas.height);
+      let seed = 1;
+      for (let i = 0; i < pixels.data.length; i++) {
+        seed = (seed * 48271) % 2147483647;
+        pixels.data[i] = i % 4 === 3 ? 255 : 90 + ((i >> 2) % canvas.width) / 16 + seed % 24;
+      }
+      ctx.putImageData(pixels, 0, 0);
+      for (let i = 0; i < 40; i++) {
+        ctx.fillStyle = `hsl(${i * 9} 70% 50%)`;
+        ctx.fillRect(i * 46, (i * 173) % 700, 30, 90);
+      }
+      const blob = await new Promise<Blob>(resolve => canvas.toBlob(b => resolve(b!)));
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File([blob], name, { type: 'image/png' }));
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    }, name);
+    await paste('photo.png');
+    const photo = editor.locator('img[src]').first();
+    await expect(photo).toHaveJSProperty('naturalWidth', 640);
+    await expect(photo).toHaveJSProperty('width', 320);
+    // A second one gets the room that is left.
+    await editor.press('End');
+    await paste('second.png');
+    await expect(editor.locator('img[src]')).toHaveCount(2);
+    const saved = async (): Promise<string> => (await (await page.request.get('/settings')).json()).Settings.signature_html ?? '';
+    await expect.poll(async () => (await saved()).split('<img').length - 1).toBe(2);
+    // More than the settings record would hold.
+    expect((await saved()).length).toBeGreaterThan(16 * 1024);
+
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await expect(photo).toHaveJSProperty('naturalWidth', 640);
+    await expect(editor.locator('img[src]')).toHaveCount(2);
+    await settings.locator('.close-btn').click();
+
+    const composer = await openComposer(page);
+    const images = composer.locator('.ProseMirror img[src]');
+    await expect(images).toHaveCount(2);
+    await expect(images.first()).toHaveJSProperty('naturalWidth', 640);
+    await expect(images.first()).toHaveJSProperty('width', 320);
+    const subject = `Photo signature ${Date.now()}`;
+    await addRecipient(composer, USER.address);
+    await composer.getByPlaceholder('Subject').fill(subject);
+    await sendNow(page, composer);
+    const sent = await sentWithSubject(subject);
+    expect([...sent.data.matchAll(/^Content-ID: </gim)]).toHaveLength(2);
+    expect(textPart(sent, 'html')).toMatch(/<img [^>]*width="320"/);
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
 test('a signature with a table, styles and logos goes from the paste to the delivered message as it was', async ({ page }) => {
   const proxied: string[] = [];
   await page.route(url => url.hostname === 'logo.remote.test', route => {
@@ -901,7 +968,7 @@ test('a signature with a table, styles and logos goes from the paste to the deli
     await expect(html).toBeChecked();
     const preview = settings.locator('iframe').contentFrame();
     await expect(preview.locator('td')).toHaveCount(2);
-    await expect(preview.locator('img[alt="Own"]')).toHaveJSProperty('naturalWidth', 320);
+    await expect(preview.locator('img[alt="Own"]')).toHaveJSProperty('naturalWidth', 640);
     await expect(preview.locator('img[alt="Web"]')).toHaveJSProperty('naturalWidth', 1);
     await expect(settings).toContainText('Autosaved');
     await page.reload();
@@ -912,7 +979,7 @@ test('a signature with a table, styles and logos goes from the paste to the deli
     const composer = await openComposer(page);
     const frame = composer.locator('.signature-block iframe').contentFrame();
     const [web, own] = [frame.locator('img[alt="Web"]'), frame.locator('img[alt="Own"]')];
-    await expect(own).toHaveJSProperty('naturalWidth', 320);
+    await expect(own).toHaveJSProperty('naturalWidth', 640);
     await expect(web).toHaveJSProperty('naturalWidth', 1);
     await expect(frame.locator('td').nth(1)).toHaveCSS('border-left-width', '2px');
     // The signature lines up with the text above it, and all of it shows.
@@ -930,7 +997,7 @@ test('a signature with a table, styles and logos goes from the paste to the deli
     await page.locator('alps-message-list .message-item').filter({ hasText: subject }).first().click();
     await page.locator('alps-message-reader').getByRole('button', { name: 'Edit Draft' }).first().click();
     // From the draft's own part now, no longer from the settings.
-    await expect(own).toHaveJSProperty('naturalWidth', 320);
+    await expect(own).toHaveJSProperty('naturalWidth', 640);
     await composer.locator('.ProseMirror').press('Home');
     await page.keyboard.type('Hello');
     await sendNow(page, composer);

@@ -18,7 +18,7 @@ import type { AlpsSignatureEditor } from '../src/components/alps-signature-edito
 import { i18nContext, type I18nStore } from '../src/store/i18n-store';
 import { generateQuote } from '../src/utils/email-quote';
 import {
-  cleanSignature, looksLikeSource, signatureFromSource, signatureHasLayout, signatureTextOf, type Signature,
+  cleanSignature, looksLikeSource, MAX_SIGNATURE_SIZE, signatureFromSource, signatureHasLayout, signatureSize, signatureTextOf, signatureTooLong, type Signature,
 } from '../src/utils/signature';
 import { cleanup, mount, record, shadow, update } from './helpers/dom';
 
@@ -58,6 +58,18 @@ describe('the markup of a signature', () => {
     expect(signatureTextOf(TABLE)).toBe('Ada\nEngines\n+40 123');
     expect(signatureTextOf('<p>Ada\n   Lovelace</p>\n\n<table><tr>\n<td>Phone</td>\n<td>123</td>\n</tr></table>')).toBe('Ada Lovelace\nPhone 123');
     expect(signatureFromSource('<p> </p>')).toBe('');
+  });
+
+  it('is measured as the server stores it, and fits a request that outlives the page', () => {
+    // The same signature as in TestStoredSignatureSize.
+    expect(signatureSize({ text: 'Ada "A"\n\u{1f642}', html: '<b>R&amp;D\u2028\t\u00e9</b>' })).toBe(85);
+    expect(signatureSize({ text: 'Ada "A"\n\b\u{1f642}', html: '<b>R&amp;D\f\u2028\t\u00e9</b>' })).toBe(89);
+    const room = MAX_SIGNATURE_SIZE - signatureSize({ text: 'Ada', html: '' });
+    const largest = { text: 'Ada', html: 'x'.repeat(room) };
+    expect(signatureTooLong(largest)).toBe(false);
+    expect(signatureTooLong({ ...largest, html: largest.html + 'x' })).toBe(true);
+    // The store sends a signature with `keepalive`, whose bodies share 64 KiB.
+    expect(JSON.stringify({ signature: largest.text, signature_html: largest.html }).length).toBeLessThan(64 * 1024);
   });
 
   it('is told apart from text by how it starts and ends', () => {
