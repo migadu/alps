@@ -4,7 +4,7 @@ import { THEME_BUNDLES, themeFamily } from './themes';
 import { setIconSet } from '../utils/ui';
 import { domainConfigured, domainImage } from '../utils/branding';
 import { Logger } from '../utils/logger';
-import { DEFAULT_MAX_IDENTITIES, identitiesFrom, type Identity } from '../utils/identities';
+import { DEFAULT_MAX_IDENTITIES, identitiesFrom, sameAddress, type Identity } from '../utils/identities';
 
 /**
  * Where the signed-in username is recorded for code that needs it before, or
@@ -1301,6 +1301,33 @@ export function activeUsername(): string | null {
  */
 export function ownAddress(state: Partial<Pick<SettingsState, 'loginAddress' | 'loginUsername'>> | null | undefined): string {
   return state?.loginAddress || state?.loginUsername || '';
+}
+
+/**
+ * Whether the server knows no address for the login: it gave the login, a
+ * bare user name, as the address. Until it has given one, nothing says that
+ * the login does not stand for an address.
+ */
+export function lacksAddress(state: Partial<Pick<SettingsState, 'loginAddress'>> | null | undefined): boolean {
+  return !!state?.loginAddress && !state.loginAddress.includes('@');
+}
+
+/**
+ * The saved address that stands in for the account where it has none of its
+ * own: the first one. Nothing can be sent from the login itself.
+ */
+export function standInSender(state: Partial<Pick<SettingsState, 'loginAddress' | 'identities'>> | null | undefined): Identity | null {
+  return lacksAddress(state) ? state?.identities?.[0] ?? null : null;
+}
+
+/**
+ * The saved addresses other than the account's own. One saved while the
+ * account had none is its own once the server completes the login to it, and
+ * the server refuses a list that holds that address.
+ */
+export function otherSenders(state: Partial<Pick<SettingsState, 'loginAddress' | 'loginUsername' | 'identities'>> | null | undefined): Identity[] {
+  const own = ownAddress(state);
+  return (state?.identities ?? []).filter(identity => !sameAddress(identity.address, own));
 }
 
 /**

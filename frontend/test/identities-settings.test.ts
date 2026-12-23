@@ -63,6 +63,24 @@ async function save(el: El) {
 
 afterEach(cleanup);
 
+describe('a saved address that has become the account\'s own', () => {
+  // As when the server starts to complete a bare login to it. The server
+  // refuses a list that holds it, so every change to the list failed.
+  const OWN = 'Ada@example.com';
+  const engines = { name: 'Engines', address: 'engines@work.example' };
+
+  it('is not listed, and leaves the settings with the next change', async () => {
+    const store = settingsStore([{ name: '', address: OWN }, engines]);
+    const el = await mount<El>('alps-identities-settings', { settingsStore: store, i18nStore });
+    expect(shadowAll(el, '.identity')).toHaveLength(1);
+
+    await click(shadow(el, 'alps-button.add'), el);
+    type(el, 'address', 'ada@lists.example');
+    await save(el);
+    expect(store.updates).toEqual([{ identities: [engines, { name: '', address: 'ada@lists.example' }] }]);
+  });
+});
+
 describe('the list', () => {
   it('shows each address with the name it goes out under, the account\'s when it has none', async () => {
     const el = await list([{ name: 'Engines', address: 'engines@work.example' }, { name: '', address: 'ada@lists.example' }]);

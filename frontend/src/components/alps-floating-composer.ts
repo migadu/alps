@@ -10,7 +10,7 @@ import {
 import type { ComposerInstance, ComposeStore } from '../store/compose-store';
 import { handleAttachClick, abortUpload, deleteAttachment, uploadFiles, clipboardImages, imageTypes } from '../utils/attachment-utils';
 import { ComposeAccountChangedError, messageOperations, MessageTooLargeError, MissingUploadsError, SenderNotAllowedError } from '../services/message-operations';
-import { ownAddress, readUserSettings } from '../store/settings-store';
+import { lacksAddress, otherSenders, ownAddress, readUserSettings, standInSender } from '../store/settings-store';
 import './alps-address-input.js';
 import type { AlpsAddressInput } from './alps-address-input.js';
 import './alps-message-composer.js';
@@ -35,7 +35,7 @@ import { appendReplyFields } from '../utils/reply-context';
 import { registry } from '../plugin-registry';
 import { MessageCache } from '../utils/message-cache';
 import { motionStyles } from '../utils/motion';
-import { findIdentity, sameAddress, senderLabel } from '../utils/identities';
+import { findIdentity, identityAddress, sameAddress, senderLabel } from '../utils/identities';
 const UNDO_TOAST_TIMEOUT_MS = 5000;
 const CUSTOM_SENDER = ':custom:';
 
@@ -1128,6 +1128,7 @@ export class AlpsFloatingComposer extends LitElement {
         return;
       }
 
+      this._keepFirstSender(currentInstance, account);
       releaseOmittedUploads(currentInstance);
       // The server deleted the draft this message was saved as. The re-sync
       // takes its row off the list, but a reader showing it, on its own or as
@@ -1192,6 +1193,23 @@ export class AlpsFloatingComposer extends LitElement {
     return settings && (!account || settings.loginUsername === account) ? settings : readUserSettings(account);
   }
 
+  /**
+   * Saves the address a message was sent from, where the account has none of
+   * its own and none is saved yet: it stands in for the account from then on,
+   * and the user is not asked for a sender with every message. Any other
+   * one-off address stays out of the settings.
+   */
+  private _keepFirstSender(sent: ComposerInstance, account: string | null) {
+    const store = this.settingsStore;
+    const settings = store?.getState?.();
+    // Until the account's record is read, the list here may be an old one, and
+    // saving it would take the addresses saved elsewhere since.
+    if (!settings || !store.recordRead || settings.loginUsername !== account) return;
+    if (!lacksAddress(settings) || settings.identities.length > 0) return;
+    const address = identityAddress(sent.customFrom ?? '');
+    if (address) void store.updateSettings({ identities: [{ name: '', address }] });
+  }
+
   private previousSender?: Pick<ComposerInstance, 'from' | 'customFrom'>;
   @state() private showSenderError = false;
 
@@ -1253,14 +1271,17 @@ export class AlpsFloatingComposer extends LitElement {
 
   private _renderSenderRow() {
     const settings = this._senderSettings();
-    const identities = settings.identities ?? [];
+    const identities = otherSenders(settings);
     const custom = this.instance.customFrom;
     if (!identities.length && !settings.allowCustomFrom && custom === undefined) return '';
     const own = ownAddress(settings);
     const accountName = settings.name?.trim() ?? '';
-    const selected = findIdentity(identities, this.instance.from)?.address ?? own;
+    // Where a saved address stands in for the account, the login is not
+    // offered: nothing can be sent from it.
+    const standIn = standInSender(settings);
+    const selected = (findIdentity(identities, this.instance.from) ?? standIn)?.address ?? own;
     const options = [
-      { value: own, label: senderLabel(accountName, own) },
+      ...(standIn ? [] : [{ value: own, label: senderLabel(accountName, own) }]),
       ...identities.map(identity => ({ value: identity.address, label: senderLabel(identity.name || accountName, identity.address) })),
     ];
     if (settings.allowCustomFrom || custom !== undefined) {

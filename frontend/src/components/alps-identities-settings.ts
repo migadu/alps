@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, I18nStore } from '../store/i18n-store';
-import { ownAddress, settingsContext, SettingsStore } from '../store/settings-store';
+import { otherSenders, ownAddress, settingsContext, SettingsStore } from '../store/settings-store';
 import {
   identityAddress, identityProblem, DEFAULT_MAX_IDENTITIES, MAX_IDENTITY_NAME, type Identity, type IdentityProblem,
 } from '../utils/identities';
@@ -130,7 +130,7 @@ export class AlpsIdentitiesSettings extends LitElement implements UnsavedChanges
   }
 
   private get identities(): Identity[] {
-    return this.settingsStore?.getState().identities ?? [];
+    return otherSenders(this.settingsStore?.getState());
   }
 
   /** What the form held when it opened, to tell an edit from none. */

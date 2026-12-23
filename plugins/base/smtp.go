@@ -82,7 +82,7 @@ func (att *imapAttachment) Filename() string {
 }
 
 type OutgoingMessage struct {
-	From        string
+	From        string // empty only in a draft: see asDraft
 	To          []string
 	Cc          []string
 	Bcc         []string
@@ -266,6 +266,7 @@ func (msg *OutgoingMessage) WriteTo(w io.Writer) (int64, error) {
 // asDraft is the message as Drafts stores it: with its Bcc. Stored without
 // it, a draft reopened from Drafts, on another device or after a reload,
 // had none, and was sent without the Bcc recipients the user had added.
+// A draft may have no From, where the account has no address to name there.
 func (msg *OutgoingMessage) asDraft() provider.OutgoingMessageWriter {
 	return draftMessage{msg}
 }
@@ -276,12 +277,15 @@ func (d draftMessage) WriteTo(w io.Writer) (int64, error) {
 	return d.msg.write(w, true)
 }
 
-func (msg *OutgoingMessage) write(w io.Writer, withBcc bool) (int64, error) {
-	fromAddr, err := mail.ParseAddress(msg.From)
-	if err != nil {
-		return 0, err
+func (msg *OutgoingMessage) write(w io.Writer, draft bool) (int64, error) {
+	var from []*mail.Address
+	if msg.From != "" || !draft {
+		fromAddr, err := mail.ParseAddress(msg.From)
+		if err != nil {
+			return 0, err
+		}
+		from = []*mail.Address{fromAddr}
 	}
-	from := []*mail.Address{fromAddr}
 
 	to, err := prepareAddressList(msg.To)
 	if err != nil {
@@ -298,7 +302,7 @@ func (msg *OutgoingMessage) write(w io.Writer, withBcc bool) (int64, error) {
 	h.SetAddressList("From", from)
 	h.SetAddressList("To", to)
 	h.SetAddressList("Cc", cc)
-	if withBcc {
+	if draft {
 		bcc, err := prepareAddressList(msg.Bcc)
 		if err != nil {
 			return 0, err

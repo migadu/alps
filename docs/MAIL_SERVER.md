@@ -244,7 +244,7 @@ The account's own address is the login when it contains an `@`. Under `imap` and
 
 **The composer's From menu** offers **Custom address…** by default, even without saved identities. A new message starts with the account's own address. Set `allow_custom_from = false` under `[smtp]` to limit the menu to the account and saved identities. With that setting, the menu is hidden when the account has no identities.
 
-**One-off addresses.** Choose **From → Custom address…** to edit the address in place. The part before `@` is selected, so you can type a new name and keep the domain. Press Escape to undo the edit, or use the arrow beside the address to switch back to the account or a saved identity. An incomplete address blocks sending and saving to Drafts until corrected. For example, a mailbox with wildcard sending permission can use `ada.shop@example.com` for one purchase. ALPS uses the account's display name and keeps the address when you reopen the draft. It does not add an identity or automatically select this address when replying to incoming mail. Make sure replies to that address reach you.
+**One-off addresses.** Choose **From → Custom address…** to edit the address in place. The part before `@` is selected, so you can type a new name and keep the domain. Press Escape to undo the edit, or use the arrow beside the address to switch back to the account or a saved identity. An incomplete address blocks sending and saving to Drafts until corrected. For example, a mailbox with wildcard sending permission can use `ada.shop@example.com` for one purchase. ALPS uses the account's display name and keeps the address when you reopen the draft. It does not add an identity (except the first one for [an account without an address](#an-account-without-an-address)) or automatically select this address when replying to incoming mail. Make sure replies to that address reach you.
 
 **The server's check.** When sending or saving a draft, the composer names only the address. ALPS checks the account and saved identities, refreshing the settings from the mail server on a miss in case another browser added an identity. It accepts an unlisted sender only with `allow_custom_from` enabled and only as one bare address subject to the same length and syntax checks as a saved identity. Otherwise it answers 403 `{"code":"sender_not_allowed"}`.
 
@@ -252,5 +252,14 @@ The account's own address is the login when it contains an `@`. Under `imap` and
 
 **Reply-To and Bcc myself** are per-account settings in the same record:
 
-- `reply_to`: the composer adds the account's Reply-To only when sending from the account's own address. Replies to an identity or one-off address go back to that address. The server refuses a Reply-To that is not a valid address.
+- `reply_to`: the composer adds the account's Reply-To only when sending from the account's own address, or from the identity that stands in for it. Replies to an identity or one-off address go back to that address. The server refuses a Reply-To that is not a valid address.
 - `bcc_myself`: the composer adds the account's own address to Bcc when sending or saving a draft, unless it is already there. When the account's address is only a bare user name, the copy goes to the identity or one-off address the message is sent from.
+
+### An account without an address
+
+When the account's own address is only a bare user name, nothing can be sent from it.
+
+- **While no address is saved**, a send from the account is answered with the same 403 `sender_not_allowed`, before any mail server is asked, and the composer asks for another From address. Drafts are still saved, without a From header until the user picks a sender.
+- **The first address a message is sent from** is saved as an identity, so the user is asked only once. This is the one case in which a one-off address enters the settings.
+- **The first identity in the list then stands in for the account.** New messages start from it, with the account's Reply-To, and the From menu no longer offers the user name.
+- **When the account gets an address later**, as when the administrator sets `default_domain`, new messages start from that one. If it is also in the list of identities, the composer and the settings show it once, and it leaves the list with the next change the user makes there.
