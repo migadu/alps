@@ -73,6 +73,19 @@ test("an expired session on the mailbox routes back to sign-in", async ({ page }
   expect(cookies.find((c) => c.name === "alps_session")).toBeUndefined();
 });
 
+/**
+ * The inbox keeps asking for sender verdicts in batches, even after the user
+ * opens a plugin. A late batch can send the tab to sign-in before Refresh or
+ * consume the one-time notice before reload. Answer just those reads here.
+ */
+async function loginWithoutVerdicts(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === "/mailboxes/INBOX/verdicts",
+    (route) => route.fulfill({ json: { Verdicts: {}, Scope: "" } }),
+  );
+  await login(page);
+}
+
 /** Opens Tasks and waits for its first read, so the expiry cannot race it. */
 async function openTasks(page: Page): Promise<void> {
   const loaded = page.waitForResponse((r) => new URL(r.url()).pathname === "/calendar/tasks");
@@ -97,7 +110,7 @@ async function refreshTasks(page: Page): Promise<void> {
 test("an expired session on the tasks page routes back to sign-in", async ({ page }) => {
   // The plugin regression, directly: the Tasks page's own read, refused, must
   // reach app-root as an expiry rather than stop at a "failed to load" toast.
-  await login(page);
+  await loginWithoutVerdicts(page);
   await openTasks(page);
 
   // The page logs the read it lost, as it logs any failed read. The line is
@@ -115,7 +128,7 @@ test("an expired session on the tasks page routes back to sign-in", async ({ pag
 // The expiry is the only thing said: "Could not load your tasks. Check your
 // connection" beside "Your session has expired" is advice that cannot help.
 test("an expired session on the tasks page is not reported as a connection failure", async ({ page }) => {
-  await login(page);
+  await loginWithoutVerdicts(page);
   await openTasks(page);
   allowConsoleErrors(page, ...EXPECTED_REFUSALS, /^Failed to load tasks HttpStatusError/);
   await expireSession(page);
@@ -133,7 +146,7 @@ test("an expired session on the tasks page is not reported as a connection failu
 });
 
 test("an expired session on the contacts page routes back to sign-in", async ({ page }) => {
-  await login(page);
+  await loginWithoutVerdicts(page);
   const loaded = page.waitForResponse((r) => new URL(r.url()).pathname === "/contacts");
   await page.goto("/#/contacts");
   await expect(page.locator("contacts-page")).toBeVisible();
@@ -165,17 +178,16 @@ test("reloading a tab whose session has expired routes back to sign-in", async (
   // it. The marker cookie still says "signed in", so the shell boots the
   // mailbox and asks the server for the session — and has to take no for an
   // answer.
-  await login(page);
+  await loginWithoutVerdicts(page);
   await expect(archiveFolder(page)).toBeVisible();
-  // Quiet first. A full inbox is still fetching its rows' sender verdicts once
-  // the sidebar is up, and one of those refused would route to sign-in, and
-  // show the notice, BEFORE the reload: the notice is shown once, so the page
-  // the reload lands on would rightly have none.
-  await page.waitForLoadState("networkidle");
   allowConsoleErrors(page, ...EXPECTED_REFUSALS);
   await expireSession(page);
 
-  await page.reload();
+  const [session] = await Promise.all([
+    page.waitForResponse((r) => new URL(r.url()).pathname === "/session" && r.request().method() === "GET"),
+    page.reload(),
+  ]);
+  expect(session.status()).toBe(401);
 
   await page.waitForURL(/#\/login/, { timeout: 15_000 });
   await expect(page.locator("login-page").getByText(EXPIRED_NOTICE)).toBeVisible();
