@@ -3,16 +3,17 @@ import { customElement, eventOptions, property, state } from 'lit/decorators.js'
 import { consume } from '@lit/context';
 import { Editor, Node as TiptapNode, getHTMLFromFragment } from '@tiptap/core';
 import { inlineImageStyles, inlineImageView } from './inline-image-view';
+import { Link } from '@tiptap/extension-link';
 import StarterKit from '@tiptap/starter-kit';
 import { i18nContext, type I18nStore } from '../store/i18n-store';
 import { isComposingKey } from '../utils/active-element';
 import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
-import { clipboardImages, imageTypes } from '../utils/attachment-utils';
-import { maxLogoWidth, signaturePaste } from '../utils/signature-images';
+import { clipboardImages } from '../utils/attachment-utils';
+import { embeddedImages, maxLogoWidth, scaleEmbedded, signatureFile, signaturePaste } from '../utils/signature-images';
 import { inlineImageWidth, looksLikeSource, sameSignature, signatureImage, signatureLink, signatureMarkup, signatureSize, type Signature } from '../utils/signature';
+import { signatureTools, signatureToolsStyles } from './signature-tools';
 import './alps-button';
-import './alps-icon-btn';
 import './alps-input';
 
 const Logo = TiptapNode.create<{ widthLabel: string }>({
@@ -43,10 +44,20 @@ const Logo = TiptapNode.create<{ widthLabel: string }>({
   },
 });
 
+/** A link keeps its address alone. The target, class and title it was copied
+ * with are nothing this editor can show or change. */
+const SignatureLink = Link.extend({
+  addAttributes: () => ({ href: { default: null } }),
+}).configure({
+  openOnClick: false, defaultProtocol: 'https', isAllowedUri: signatureLink,
+  HTMLAttributes: { target: null, rel: null },
+});
+
 /** Loaded only for a formatted signature. Pasted HTML goes through the same
  * restricted schema as typed text. A paste that schema would take apart, a
- * table, an image on the web or the source of either, is not put through it:
- * it leaves as `signature-source`, for the editor of the source. */
+ * table, an image on the web or the source of either, is not put through it.
+ * The whole signature leaves as `signature-source` with the paste in it, for
+ * the owner to clean and show in the editor that holds it. */
 @customElement('alps-rich-signature')
 export class AlpsRichSignature extends LitElement {
   @consume({ context: i18nContext }) private i18n!: I18nStore;
@@ -58,9 +69,9 @@ export class AlpsRichSignature extends LitElement {
   private editor?: Editor;
   private displayed?: Signature;
 
-  static styles = [motionStyles, fieldStyles, inlineImageStyles, css`
+  static styles = [motionStyles, fieldStyles, inlineImageStyles, signatureToolsStyles, css`
     :host { display: block; min-inline-size: 0; }
-    .tools, .link { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 6px; }
+    .link { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 6px; }
     alps-input { flex: 1 1 160px; min-inline-size: 0; }
     .ProseMirror {
       min-block-size: 100px;
@@ -98,14 +109,10 @@ export class AlpsRichSignature extends LitElement {
       this.editor = new Editor({
         element: this.renderRoot.querySelector('.editor')!,
         injectCSS: false,
-        extensions: [Logo.configure({ widthLabel: this.i18n?.t('messageComposer.imageWidth') || 'Image width' }), StarterKit.configure({
+        extensions: [Logo.configure({ widthLabel: this.i18n?.t('messageComposer.imageWidth') || 'Image width' }), SignatureLink, StarterKit.configure({
           heading: false, blockquote: false, code: false, codeBlock: false,
           bulletList: false, orderedList: false, listItem: false, listKeymap: false,
-          horizontalRule: false, trailingNode: false,
-          link: {
-            openOnClick: false, defaultProtocol: 'https', isAllowedUri: signatureLink,
-            HTMLAttributes: { target: null, rel: null },
-          },
+          horizontalRule: false, trailingNode: false, link: false,
         })],
         content: signatureMarkup(this.value),
         parseOptions: { preserveWhitespace: true },
@@ -162,15 +169,17 @@ export class AlpsRichSignature extends LitElement {
     });
   }
 
-  private pickLogo() {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = imageTypes.join(',');
-    input.onchange = () => {
-      const { scaled } = signaturePaste('', Array.from(input.files ?? []), this.used);
-      if (scaled) this.insertLogo(scaled);
-    };
-    input.click();
+  private insertImage(files: File[]) {
+    const { scaled } = signaturePaste('', files, this.used);
+    if (scaled) this.insertLogo(scaled);
+  }
+
+  /** A file's source, its images scaled. One that is no image is given a
+   * source of no kind that is kept, so it is left out like one on the disk. */
+  private async readFile(file: File) {
+    const markup = await signatureFile(file);
+    const scaled = await scaleEmbedded(markup, embeddedImages(markup), this.used);
+    return [...scaled].reduce((source, [src, logo]) => source.split(src).join(logo ?? 'about:invalid'), markup);
   }
 
   private insertLogo(paste: Promise<string>) {
@@ -223,18 +232,20 @@ export class AlpsRichSignature extends LitElement {
     const editor = this.editor;
     const t = (key: string) => this.i18n.t(key);
     return html`
-      <div class="tools" @mousedown=${(e: Event) => { e.preventDefault(); }}>
-        ${Object.entries({ bold: 'textB', italic: 'textItalic', underline: 'textUnderline' }).map(([mark, icon]) => html`
-          <alps-icon-btn icon=${icon}
-            title=${t('messageComposer.' + mark)} ?active=${editor?.isActive(mark)} .pressed=${!!editor?.isActive(mark)}
-            @click=${() => editor?.chain().focus().toggleMark(mark).run()}></alps-icon-btn>
-        `)}
-        <alps-icon-btn icon="linkSimple" title=${t('floatingComposer.insertLink')} ?active=${editor?.isActive('link')} .expanded=${this.link !== null}
-          @click=${this.toggleLink}></alps-icon-btn>
-        <alps-icon-btn icon="image" title=${t('floatingComposer.insertImage')} ?disabled=${this.pendingImage}
-          @click=${this.pickLogo}></alps-icon-btn>
-        ${this.pendingImage ? html`<alps-loader .text=${t('settings.loading')}></alps-loader>` : nothing}
-      </div>
+      ${signatureTools(this, {
+        t,
+        text: {
+          isActive: mark => !!editor?.isActive(mark),
+          toggleMark: mark => editor?.chain().focus().toggleMark(mark).run(),
+          linkOpen: this.link !== null,
+          toggleLink: () => this.toggleLink(),
+        },
+        insertImage: files => this.insertImage(files),
+        insertFile: ([file]) => this.openSource(this.readFile(file)),
+        sourceOpen: false,
+        empty: !editor || editor.isEmpty,
+        pending: !!this.pendingImage,
+      })}
       ${this.link === null ? nothing : html`
         <div class="link">
           <alps-input type="url" .value=${this.link} label=${t('floatingComposer.linkUrl')}
