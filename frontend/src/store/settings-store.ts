@@ -86,6 +86,9 @@ export interface SettingsState {
   signature: Signature;
   replyTo: string;
   bccMyself: boolean;
+  /** A reply starts from the address of the user's the original was sent to
+   * even when `identities` does not list it; see replySender. */
+  replyFromReceived: boolean;
   /** The other addresses the user sends from, in the order the composer
    * offers them; see utils/identities. */
   identities: Identity[];
@@ -171,6 +174,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   signature: '',
   replyTo: '',
   bccMyself: false,
+  replyFromReceived: false,
   identities: [],
 
   messagesPerPage: 50,
@@ -237,6 +241,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   signature: { name: 'signature', value: s => signatureText(s.signature) },
   replyTo: { name: 'reply_to', value: s => s.replyTo },
   bccMyself: { name: 'bcc_myself', value: s => Boolean(s.bccMyself) },
+  replyFromReceived: { name: 'reply_from_received', value: s => Boolean(s.replyFromReceived) },
   identities: { name: 'identities', value: s => s.identities },
   messagesPerPage: { name: 'messages_per_page', value: s => Number(s.messagesPerPage) || 50 },
   preferredView: { name: 'preferred_view', value: s => s.preferredView },
@@ -901,6 +906,8 @@ export class SettingsStore extends EventTarget {
           updates.signature = signatureFrom(s);
           if (s.reply_to !== undefined) updates.replyTo = s.reply_to;
           if (s.bcc_myself !== undefined) updates.bccMyself = s.bcc_myself;
+          // Left out by the server when off, as composeMaximized is.
+          updates.replyFromReceived = Boolean(s.reply_from_received);
           // Missing is empty, as the folders unsubscribed here are.
           updates.identities = identitiesFrom(s.identities);
           if (s.messages_per_page !== undefined && s.messages_per_page !== 0) updates.messagesPerPage = s.messages_per_page;

@@ -669,6 +669,16 @@ export class SettingsWindow extends LitElement {
           </label>
         </alps-setting-group>
         <alps-identities-settings></alps-identities-settings>
+        ${this.settingsState.allowCustomFrom ? html`
+          <alps-setting-group description="${this.i18nStore?.t('settings.identity.replyFromReceivedDesc')}">
+            <label class="checkbox-label">
+              <input type="checkbox"
+                     ?checked=${this.settingsState.replyFromReceived}
+                     @change=${(e: Event) => this.handleUpdate(e, 'replyFromReceived')}>
+              ${this.i18nStore?.t('settings.identity.replyFromReceived')}
+            </label>
+          </alps-setting-group>
+        ` : ''}
     `;
   }
 

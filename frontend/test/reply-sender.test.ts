@@ -1,6 +1,7 @@
 /**
- * Who a reply is from and to, when the user sent the original from a one-off
- * address, which is not saved among their identities.
+ * Who a reply is from and to, when the original names an address of the
+ * user's that is not saved among their identities: the one a message was sent
+ * to, or a one-off address the user sent it from.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/components/message-reader';
@@ -62,7 +63,27 @@ async function answer(
 }
 
 describe.each([['the toolbar', false], ['a card', true]])('from %s', (_, fromCard) => {
+  const received = { From: [at('shop@remote.test')], To: [at(ALIAS)], Cc: [at('grace@remote.test')] };
   const sent = { From: [at(ALIAS)], To: [at('shop@remote.test')], Cc: [at('grace@remote.test')] };
+
+  it('a reply starts from the address the message was sent to, with the setting on', async () => {
+    expect(await answer('reply', 'INBOX', received, { replyFromReceived: true }, fromCard))
+      .toEqual({ from: undefined, customFrom: ALIAS, to: ['shop@remote.test'], cc: [] });
+  });
+
+  it('a Reply All is not sent to the address it is sent from', async () => {
+    expect(await answer('replyAll', 'INBOX', received, { replyFromReceived: true }, fromCard))
+      .toEqual({ from: undefined, customFrom: ALIAS, to: ['shop@remote.test'], cc: ['grace@remote.test'] });
+  });
+
+  it('a reply starts from the account with the setting off', async () => {
+    expect(await answer('reply', 'INBOX', received, {}, fromCard)).toMatchObject({ from: undefined, customFrom: undefined });
+  });
+
+  it('a forward starts from the account', async () => {
+    expect(await answer('forward', 'INBOX', received, { replyFromReceived: true }, fromCard))
+      .toMatchObject({ from: undefined, customFrom: undefined });
+  });
 
   it('a reply to a message sent from a one-off address goes to its recipients, from that address', async () => {
     expect(await answer('reply', 'Sent', sent, {}, fromCard))

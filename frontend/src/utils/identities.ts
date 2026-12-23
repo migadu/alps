@@ -111,6 +111,7 @@ export function draftSender(
 /** What an answer reads of the message it answers. */
 interface AnsweredEnvelope {
   From?: EnvelopeAddress[];
+  ReplyTo?: EnvelopeAddress[];
   To?: EnvelopeAddress[];
   Cc?: EnvelopeAddress[];
 }
@@ -137,20 +138,54 @@ export function senderForMessage(
   return undefined;
 }
 
+/** The domain of `address` in A-label form, or '' for a bare user name. */
+const domainOf = (address: string): string => {
+  const key = addressKey(address);
+  const at = key.lastIndexOf('@');
+  return at < 0 ? '' : key.slice(at + 1);
+};
+
+/**
+ * The unlisted address of the user's that a message was sent to: the only one
+ * in To and Cc on a domain the user sends from. Undefined where the message
+ * names the account or an identity, which it is answered from instead, and
+ * where it names several such addresses, as any of them can be a colleague's
+ * or a list's. For the same reason the addresses an answer goes to are not
+ * counted.
+ */
+function receivingAddress(
+  envelope: AnsweredEnvelope, own: string, identities: readonly Identity[] | undefined,
+): string | undefined {
+  const from = (envelope.From ?? []).map(envelopeAddress);
+  const recipients = [...(envelope.To ?? []), ...(envelope.Cc ?? [])].map(envelopeAddress);
+  if ([...from, ...recipients].some((address) => sameAddress(address, own) || findIdentity(identities, address))) return undefined;
+  const domains = new Set([own, ...(identities ?? []).map((identity) => identity.address)].map(domainOf).filter(Boolean));
+  const answered = new Set([...from, ...(envelope.ReplyTo ?? []).map(envelopeAddress)].map(addressKey));
+  const found = new Map(recipients
+    .filter((address) => domains.has(domainOf(address)) && !answered.has(addressKey(address)))
+    .map((address) => [addressKey(address), address]));
+  const [address] = found.values();
+  return found.size === 1 ? identityAddress(address) ?? undefined : undefined;
+}
+
 /**
  * What a reply to a message starts from. `sent` is whether the message is one
  * of the user's own, in Sent: it is answered from the address it left from, a
- * one-off one included where the server offers them (`allowCustomFrom`). Any
- * other message is answered from the identity it names (see senderForMessage).
+ * one-off one included. Any other message is answered from the identity it
+ * names (see senderForMessage), or, where the user asked for it
+ * (`fromReceived`), from the unlisted address it was sent to. A one-off
+ * address needs the server to offer them (`allowCustomFrom`).
  */
 export function replySender(
   envelope: AnsweredEnvelope | undefined,
   own: string,
   identities: readonly Identity[] | undefined,
-  { sent = false, allowCustomFrom = false } = {},
+  { sent = false, fromReceived = false, allowCustomFrom = false } = {},
 ): { from?: string; customFrom?: string } {
   const sender = sent ? draftSender(envelope?.From, own, identities, allowCustomFrom) : {};
   if (sender.from || sender.customFrom) return sender;
   const from = senderForMessage(envelope, own, identities);
-  return from ? { from } : {};
+  if (from) return { from };
+  const customFrom = envelope && !sent && fromReceived && allowCustomFrom && receivingAddress(envelope, own, identities);
+  return customFrom ? { customFrom } : {};
 }

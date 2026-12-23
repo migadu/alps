@@ -113,6 +113,8 @@ export const zhHans: TranslationDictionary = {
       replyTo: '回复地址',
       replyToDesc: '可选: 指定用于回复的其它地址。',
       bccMyself: '发送邮件时始终将邮件暗送给自己',
+      replyFromReceived: '使用收到邮件的地址回复',
+      replyFromReceivedDesc: '如果邮件发送到已保存的地址，回复本来就会使用该地址。此选项还包括与您的地址同域名但未保存的地址。您的邮件服务器必须允许您使用这些地址发件。',
       identities: '发件地址',
       identitiesDesc: '您用于发件的其他地址，例如别名。每个地址以其自己的名称发出；没有名称时，使用您的显示名称。您的邮件服务器必须允许您使用其中每个地址发件。',
       addIdentity: '添加地址',

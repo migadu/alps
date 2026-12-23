@@ -105,6 +105,8 @@ export const fr = {
       replyTo: 'Adresse de réponse (Reply-To)',
       replyToDesc: 'Facultatif : spécifiez une adresse différente pour les réponses.',
       bccMyself: 'Toujours m\'ajouter en Cci sur le courrier sortant',
+      replyFromReceived: "Répondre depuis l'adresse à laquelle le message a été envoyé",
+      replyFromReceivedDesc: "Une réponse part déjà d'une adresse enregistrée lorsque le message lui a été envoyé. Cette option ajoute les adresses que vous n'avez pas enregistrées, sur les mêmes domaines que les vôtres. Votre serveur de messagerie doit vous autoriser à envoyer depuis ces adresses.",
       identities: "Adresses d'envoi",
       identitiesDesc: "Autres adresses depuis lesquelles vous envoyez, comme un alias. Chacune part sous son propre nom ou, à défaut, sous votre nom d'affichage. Votre serveur de messagerie doit vous autoriser à envoyer depuis chacune d'elles.",
       addIdentity: 'Ajouter une adresse',

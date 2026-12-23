@@ -111,6 +111,8 @@ export const ptBR = {
       replyTo: 'Endereço de Resposta',
       replyToDesc: 'Opcional: especifique um endereço diferente para respostas.',
       bccMyself: 'Sempre me enviar uma cópia em Cco dos e-mails que envio',
+      replyFromReceived: 'Responder do endereço para o qual a mensagem foi enviada',
+      replyFromReceivedDesc: 'Uma resposta já parte de um endereço salvo quando a mensagem foi enviada para ele. Esta opção inclui os endereços que você não salvou, nos mesmos domínios dos seus. Seu servidor de e-mail precisa permitir que você envie deles.',
       identities: 'Endereços de envio',
       identitiesDesc: 'Outros endereços dos quais você envia, como um alias. Cada um sai com o próprio nome ou, se não tiver, com o seu nome de exibição. Seu servidor de e-mail precisa permitir que você envie de cada um deles.',
       addIdentity: 'Adicionar endereço',

@@ -111,6 +111,8 @@ export const tr = {
       replyTo: 'Yanıt Adresi',
       replyToDesc: 'İsteğe bağlı: yanıtlar için farklı bir adres belirtin.',
       bccMyself: 'Giden postalarda kendimi her zaman gizli alıcıya ekle',
+      replyFromReceived: 'İletinin gönderildiği adresten yanıtla',
+      replyFromReceivedDesc: 'İleti kayıtlı bir adrese gönderildiyse yanıt zaten o adresten başlar. Bu seçenek, sizinkilerle aynı alan adlarındaki kaydetmediğiniz adresleri de ekler. Posta sunucunuzun bu adreslerden gönderim yapmanıza izin vermesi gerekir.',
       identities: 'Gönderim adresleri',
       identitiesDesc: 'Gönderim yaptığınız diğer adresler, örneğin bir takma ad. Her biri kendi adıyla, adı yoksa görünen adınızla gönderilir. Posta sunucunuzun her birinden gönderim yapmanıza izin vermesi gerekir.',
       addIdentity: 'Adres ekle',

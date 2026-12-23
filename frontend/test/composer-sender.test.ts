@@ -75,11 +75,52 @@ describe('the identity an answer starts from', () => {
 describe('what a reply starts from', () => {
   const ALIAS = 'ada.Company1@example.com';
   const theirs = [at('charles@remote.test')];
-  const on = { allowCustomFrom: true };
-  const reply = (envelope: Record<string, unknown>, options: Parameters<typeof replySender>[3]) =>
-    replySender({ From: theirs, ...envelope }, OWN, IDENTITIES, options);
+  const on = { fromReceived: true, allowCustomFrom: true };
+  const reply = (envelope: Record<string, unknown>, options: Parameters<typeof replySender>[3] = on, own = OWN) =>
+    replySender({ From: theirs, ...envelope }, own, IDENTITIES, options);
 
-  it('is the address a sent message left from', () => {
+  it('is the unlisted address the message was sent to, where the user asked for it', () => {
+    expect(reply({ To: [at(ALIAS)] })).toEqual({ customFrom: ALIAS });
+    expect(reply({ To: [at('bob@remote.test')], Cc: [at(ALIAS)] })).toEqual({ customFrom: ALIAS });
+    // Named twice, it is still one address.
+    expect(reply({ To: [at(ALIAS)], Cc: [at(ALIAS.toLowerCase())] })).toEqual({ customFrom: ALIAS.toLowerCase() });
+  });
+
+  it('is the account where the setting is off, or the server offers no one-off sender', () => {
+    expect(reply({ To: [at(ALIAS)] }, { allowCustomFrom: true })).toEqual({});
+    expect(reply({ To: [at(ALIAS)] }, { fromReceived: true })).toEqual({});
+  });
+
+  it('is the identity or the account the message names, before an unlisted address', () => {
+    expect(reply({ To: [at(ALIAS), at('engines@work.example')] })).toEqual({ from: 'engines@work.example' });
+    expect(reply({ To: [at(ALIAS)], Cc: [at(OWN)] })).toEqual({});
+    // A copy of the user's own message, as Bcc myself leaves in the inbox.
+    expect(reply({ From: [at(OWN)], To: [at('bob@example.com')] })).toEqual({});
+  });
+
+  it('knows the domains of the identities, in either spelling', () => {
+    expect(reply({ To: [at('shop@work.example')] })).toEqual({ customFrom: 'shop@work.example' });
+    expect(reply({ To: [at('shop@bücher.example')] })).toEqual({ customFrom: 'shop@xn--bcher-kva.example' });
+    // A bare login has no domain.
+    expect(reply({ To: [at('shop@work.example')] }, on, 'ada')).toEqual({ customFrom: 'shop@work.example' });
+    expect(reply({ To: [at(ALIAS)] }, on, 'ada')).toEqual({});
+  });
+
+  it('is never another domain\'s address, nor one of several on the user\'s', () => {
+    expect(reply({ To: [at('bob@remote.test')] })).toEqual({});
+    expect(reply({ To: [at('bob@mail.example.com')] })).toEqual({});
+    expect(reply({ To: [at(ALIAS)], Cc: [at('bob@example.com')] })).toEqual({});
+    expect(reply({ To: [at(ALIAS), at('two words@example.com')] })).toEqual({});
+    expect(reply({ To: [at('two words@example.com')] })).toEqual({});
+    expect(reply({})).toEqual({});
+  });
+
+  it('is not an address the reply goes to', () => {
+    expect(reply({ To: [at('list@example.com')], ReplyTo: [at('list@example.com')] })).toEqual({});
+    expect(reply({ From: [at('bob@example.com')], To: [at(ALIAS)], Cc: [at('bob@example.com')] })).toEqual({ customFrom: ALIAS });
+  });
+
+  it('is the address a sent message left from, whatever the setting', () => {
     const sent = (from: string, options: Parameters<typeof replySender>[3]) =>
       reply({ From: [at(from)], To: [at('bob@example.com')] }, { sent: true, ...options });
     expect(sent(ALIAS, { allowCustomFrom: true })).toEqual({ customFrom: ALIAS });
@@ -87,7 +128,7 @@ describe('what a reply starts from', () => {
     expect(sent(OWN, on)).toEqual({});
     // Its recipients are other people's, on the user's domain too.
     expect(sent('two words@example.com', on)).toEqual({});
-    expect(sent(ALIAS, {})).toEqual({});
+    expect(sent(ALIAS, { fromReceived: true })).toEqual({});
   });
 });
 

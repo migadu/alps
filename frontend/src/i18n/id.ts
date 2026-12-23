@@ -111,6 +111,8 @@ export const id = {
       replyTo: 'Alamat Balasan',
       replyToDesc: 'Opsional: tentukan alamat lain untuk balasan.',
       bccMyself: 'Selalu kirim BCC ke diri sendiri untuk email keluar',
+      replyFromReceived: 'Balas dari alamat tujuan pesan',
+      replyFromReceivedDesc: 'Balasan sudah dimulai dari alamat tersimpan jika pesan dikirim ke alamat itu. Opsi ini menambahkan alamat yang belum Anda simpan, pada domain yang sama dengan alamat Anda. Server email Anda harus mengizinkan Anda mengirim dari alamat tersebut.',
       identities: 'Alamat pengirim',
       identitiesDesc: 'Alamat lain yang Anda gunakan untuk mengirim, seperti alias. Masing-masing dikirim dengan namanya sendiri, atau dengan nama tampilan Anda jika tidak punya nama. Server email Anda harus mengizinkan Anda mengirim dari setiap alamat tersebut.',
       addIdentity: 'Tambah alamat',

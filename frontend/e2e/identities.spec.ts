@@ -159,6 +159,31 @@ test("a one-off From survives editing the draft and goes out without a saved ide
   expect(settings.Settings.identities ?? []).toEqual([]);
 });
 
+test("a reply starts from the unsaved address a message was sent to, once asked to", async ({ page }) => {
+  const subject = `To my shop address ${Date.now()}`;
+  const address = "alice.shop@example.test";
+  await deliver({ subject, to: address });
+  await openIdentity(page);
+  const setting = page.getByRole("checkbox", { name: "Reply from the address a message was sent to" });
+  await expect(setting).not.toBeChecked();
+  const saved = page.waitForResponse((r) => new URL(r.url()).pathname === "/settings" && r.request().method() === "PUT" && r.ok());
+  await setting.check();
+  expect((await saved).request().postDataJSON()).toEqual({ reply_from_received: true });
+  await page.locator("settings-window .close-btn").click();
+
+  await page.locator("alps-message-list .message-item").filter({ hasText: subject }).locator(".message-subject").click();
+  const reader = page.locator("alps-message-reader");
+  await reader.getByRole("button", { name: "Reply", exact: true }).first().click();
+  const composer = page.locator("alps-floating-composer");
+  await expect(composer.getByRole("textbox", { name: "From", exact: true })).toHaveValue(address);
+  await sendNow(page, composer);
+
+  const sent = await waitForSent((m) => header(m, "Subject") === `Re: ${subject}`, 20_000);
+  expect(sent.from).toBe(address);
+  expect(header(sent, "From")).toContain(address);
+  expect(sent.data).not.toContain(USER.address);
+});
+
 test("a refused custom sender stays selected for correction", async ({ page }) => {
   await login(page);
   const composer = await compose(page, `Refused custom sender ${Date.now()}`);

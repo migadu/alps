@@ -183,6 +183,21 @@ describe('the window', () => {
     expect(shadow<El>(next, 'alps-textarea').value).toBe('Bob');
   });
 
+  it('offers replies from the receiving address only where one-off senders are allowed', async () => {
+    const box = (el: El) => shadowAll<HTMLLabelElement>(el, '.checkbox-label')
+      .find((l) => l.textContent!.includes('settings.identity.replyFromReceived'))?.querySelector('input');
+    expect(box(await page({ category: 'identity' }))).toBeUndefined();
+
+    cleanup();
+    const store = settingsStore();
+    store.getState().allowCustomFrom = true;
+    const input = box(await page({ settingsStore: store, category: 'identity' }))!;
+    expect(input.checked).toBe(false);
+    input.click();
+    await tick();
+    expect(store.updates).toEqual([{ replyFromReceived: true }]);
+  });
+
   it('commits the field being typed in before it goes', async () => {
     // The signature flushes its pending save as the field loses focus.
     const el = await page({ category: 'identity' });

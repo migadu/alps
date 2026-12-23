@@ -104,6 +104,8 @@ export const pt = {
       replyTo: 'Endereço de resposta',
       replyToDesc: 'Opcional: especifique um endereço diferente para respostas.',
       bccMyself: 'Incluir-me sempre em Bcc nos e-mails enviados',
+      replyFromReceived: 'Responder a partir do endereço para o qual a mensagem foi enviada',
+      replyFromReceivedDesc: 'Uma resposta já parte de um endereço guardado quando a mensagem foi enviada para ele. Esta opção acrescenta os endereços que não guardou, nos mesmos domínios dos seus. O seu servidor de correio tem de lhe permitir enviar a partir deles.',
       identities: 'Endereços de envio',
       identitiesDesc: 'Outros endereços a partir dos quais envia, como um alias. Cada um é enviado com o seu próprio nome ou, se não tiver nenhum, com o seu nome a apresentar. O seu servidor de correio tem de lhe permitir enviar a partir de cada um deles.',
       addIdentity: 'Adicionar endereço',

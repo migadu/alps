@@ -111,6 +111,8 @@ export const en = {
       replyTo: 'Reply-To Address',
       replyToDesc: 'Optional: specify a different address for replies.',
       bccMyself: 'Always BCC myself on outgoing mail',
+      replyFromReceived: 'Reply from the address a message was sent to',
+      replyFromReceivedDesc: 'A reply already starts from a saved address when the message was sent to it. This adds addresses you have not saved, on the same domains as yours. Your mail server must allow you to send from them.',
       identities: 'Sending addresses',
       identitiesDesc: 'Other addresses you send from, such as an alias. Each goes out under its own name, or under your display name when it has none. Your mail server must allow you to send from each one.',
       addIdentity: 'Add address',
