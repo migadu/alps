@@ -1,0 +1,74 @@
+/**
+ * Who a reply is from and to, when the user sent the original from a one-off
+ * address, which is not saved among their identities.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../src/components/message-reader';
+import { cleanup, installMatchMedia, installResizeObserver, installScrollIntoView, mount, waitFor } from './helpers/dom';
+import { MessageCache } from '../src/utils/message-cache';
+
+type El = HTMLElement & Record<string, any>;
+
+const at = (address: string) => {
+  const [Mailbox, Host] = address.split('@');
+  return { Name: '', Mailbox, Host };
+};
+
+const OWN = 'me@example.test';
+const ALIAS = 'me.shop@example.test';
+const i18nStore = Object.assign(new EventTarget(), { t: (key: string) => key });
+
+beforeEach(() => {
+  installResizeObserver();
+  installScrollIntoView();
+  installMatchMedia();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+});
+
+afterEach(() => {
+  cleanup();
+  MessageCache.clear();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** Answers a message in `mailbox` from the toolbar, or from its card. */
+async function answer(
+  action: string, mailbox: string, envelope: Record<string, unknown>, settings: Record<string, unknown> = {}, fromCard = false,
+) {
+  const message = {
+    UID: '7', Mailbox: mailbox, Flags: ['\\Seen'], BodyStructure: { Type: 'text', Subtype: 'plain' },
+    Envelope: { Subject: 'Order', Date: '2026-09-01T10:00:00Z', MessageID: '7@remote.test', ...envelope },
+  };
+  MessageCache.set(mailbox, '7', 'html', {
+    Message: message, Part: { Path: [1], MIMEType: 'text/plain' }, Attachments: [], RawText: 'Hello', HasHTML: false, HasText: true,
+  } as any);
+  const state = { enableThreading: true, preferredView: 'html', loginUsername: OWN, identities: [], allowCustomFrom: true, ...settings };
+  const openComposer = vi.fn();
+  const el = await mount<El>('alps-message-reader', {
+    settingsStore: Object.assign(new EventTarget(), { getState: () => state }),
+    i18nStore,
+    composeStore: { openComposer },
+    mailbox,
+    mailboxes: [{ Name: 'INBOX', Attrs: [] }, { Name: 'Sent', Attrs: ['\\Sent'] }],
+    messages: [message],
+    message,
+  });
+  await waitFor(() => !el.loading && el.threadItems.length > 0 && !el.threadItems[0].loading, 'the message');
+  await (fromCard ? el._handleActionForItem(action, el.threadItems[0]) : el._handleAction(action));
+  const [{ from, customFrom, to, cc }] = openComposer.mock.calls[0];
+  return { from, customFrom, to, cc };
+}
+
+describe.each([['the toolbar', false], ['a card', true]])('from %s', (_, fromCard) => {
+  const sent = { From: [at(ALIAS)], To: [at('shop@remote.test')], Cc: [at('grace@remote.test')] };
+
+  it('a reply to a message sent from a one-off address goes to its recipients, from that address', async () => {
+    expect(await answer('reply', 'Sent', sent, {}, fromCard))
+      .toEqual({ from: undefined, customFrom: ALIAS, to: ['shop@remote.test'], cc: [] });
+    cleanup();
+    expect(await answer('replyAll', 'Sent', sent, {}, fromCard))
+      .toEqual({ from: undefined, customFrom: ALIAS, to: ['shop@remote.test'], cc: ['grace@remote.test'] });
+  });
+});

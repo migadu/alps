@@ -425,6 +425,11 @@ describe('generateQuote', () => {
       expect(q.to).toEqual(['Ada Lovelace <ada@remote.test>']);
     });
 
+    it('are matched with the domain in either spelling', () => {
+      const q = quote('replyAll', { To: [{ Mailbox: 'me', Host: 'bücher.example' }], Cc: [] }, ['me@xn--bcher-kva.example']);
+      expect(q.to).toEqual(['Ada Lovelace <ada@remote.test>']);
+    });
+
     it('turn a reply to my own message into one to its recipients', () => {
       const sent = { From: [{ Name: 'Me', Mailbox: 'me', Host: 'example.test' }], To: [{ Mailbox: 'grace', Host: 'remote.test' }] };
       expect(quote('reply', sent).to).toEqual(['grace@remote.test']);
