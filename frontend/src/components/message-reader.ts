@@ -155,7 +155,9 @@ export class MessageReader extends LitElement {
     const sender = replySender(envelope, ownAddress(state) || activeUsername() || '', state?.identities, {
       sent, fromReceived: state?.replyFromReceived, allowCustomFrom: state?.allowCustomFrom,
     });
-    const author = sent ? (envelope?.From ?? []).map((a: any) => `${a.Mailbox}@${a.Host}`) : [];
+    const author = sent
+      ? (envelope?.From ?? []).filter((a: any) => a?.Mailbox && a?.Host).map((a: any) => `${a.Mailbox}@${a.Host}`)
+      : [];
     return { sender, self: [...this.ownAddresses(), ...author, ...(sender.customFrom ? [sender.customFrom] : [])] };
   }
 

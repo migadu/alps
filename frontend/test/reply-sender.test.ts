@@ -92,4 +92,22 @@ describe.each([['the toolbar', false], ['a card', true]])('from %s', (_, fromCar
     expect(await answer('replyAll', 'Sent', sent, {}, fromCard))
       .toEqual({ from: undefined, customFrom: ALIAS, to: ['shop@remote.test'], cc: ['grace@remote.test'] });
   });
+
+  it('ignores incomplete From entries on a sent message when deriving reply self addresses', async () => {
+    const incomplete = {
+      From: [{ Name: 'Undisclosed', Mailbox: '', Host: '' }, at(ALIAS)],
+      To: [at('shop@remote.test')],
+      Cc: [at('grace@remote.test')],
+    };
+    expect(await answer('replyAll', 'Sent', incomplete, {}, fromCard))
+      .toEqual({ from: undefined, customFrom: undefined, to: ['shop@remote.test'], cc: ['grace@remote.test'] });
+    cleanup();
+    const onlyIncomplete = {
+      From: [{ Name: 'Undisclosed', Mailbox: '', Host: '' }],
+      To: [at('shop@remote.test')],
+      Cc: [at('grace@remote.test')],
+    };
+    expect(await answer('reply', 'Sent', onlyIncomplete, {}, fromCard))
+      .toEqual({ from: undefined, customFrom: undefined, to: ['shop@remote.test'], cc: [] });
+  });
 });

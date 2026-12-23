@@ -14,7 +14,9 @@ export const QUOTE_ATTRIBUTE = 'data-alps-quote';
 /** An envelope's addresses as recipient pills, each name quoted where it needs to be. */
 export function formatAddrs(addrs: any[]): string[] {
   if (!addrs) return [];
-  return addrs.map(a => writtenAddress(a.Name, `${a.Mailbox}@${a.Host}`));
+  return addrs
+    .filter(a => a?.Mailbox && a?.Host)
+    .map(a => writtenAddress(a.Name, `${a.Mailbox}@${a.Host}`));
 }
 
 /** An envelope address in the one spelling addresses are compared in. */
@@ -61,6 +63,7 @@ export function generateQuote(
     const taken = new Set<string>();
     // Each address once, and never one of the user's own.
     const others = (addrs: any[] | undefined): any[] => (addrs || []).filter(a => {
+      if (!a?.Mailbox || !a?.Host) return false;
       const key = envelopeKey(a);
       if (mine.has(key) || taken.has(key)) return false;
       taken.add(key);
