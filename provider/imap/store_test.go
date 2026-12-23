@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/migadu/alps/provider"
@@ -282,5 +283,30 @@ func TestOnlyTheStandInStoreIsEphemeral(t *testing.T) {
 	without := memIMAP(t, &memServer{caps: imap.CapSet{imap.CapIMAP4rev1: {}}})
 	if _, ok := without.store.(provider.EphemeralStore); !ok {
 		t.Errorf("a server without METADATA has a %T, not marked as ephemeral", without.store)
+	}
+}
+
+// A server that keeps entries only up to some size says so, and the caller can
+// tell that from a failure worth another try. What was there before stays.
+func TestStoreTellsAnEntryTheServerRefuses(t *testing.T) {
+	p := memIMAP(t, &memServer{caps: imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMetadata: {}}})
+	store, err := newIMAPStore(p.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Put("base.signature", "small"); err != nil {
+		t.Fatal(err)
+	}
+	// The test server takes values of up to 4,096 bytes.
+	if err := store.Put("base.signature", strings.Repeat("x", 5000)); !errors.Is(err, provider.ErrStoreRefused) {
+		t.Fatalf("an entry over the server's limit: %v", err)
+	}
+	var got string
+	if err := provider.GetFresh(store, "base.signature", &got); err != nil || got != "small" {
+		t.Errorf("after the refusal, the entry reads %q, %v", got, err)
+	}
+	p.client.Close()
+	if err := store.Put("base.signature", "small"); err == nil || errors.Is(err, provider.ErrStoreRefused) {
+		t.Errorf("a lost connection is taken for a refusal: %v", err)
 	}
 }
