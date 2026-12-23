@@ -392,6 +392,7 @@ export const de: TranslationDictionary = {
     sentDraftNotRemoved: "Nachricht gesendet, aber der Entwurf konnte nicht gelöscht werden. Nicht erneut senden.",
     sentNotFiledDraftKept: "Nachricht gesendet, aber keine Kopie gespeichert und der Entwurf bleibt erhalten. Nicht erneut senden.",
     windowLoadFailed: 'Das Nachrichtenfenster konnte nicht geladen werden.',
+    windowLimit: 'Sie können drei Nachrichten gleichzeitig geöffnet haben. Schließen Sie eine, um eine weitere zu beginnen.',
     discardFailed: 'Der Entwurf konnte nicht vom Server gelöscht werden und liegt weiterhin in den Entwürfen.',
     attachmentsTooLarge: 'Die Anhänge überschreiten die maximal zulässige Größe.',
     draftSaveFailedKeepOpen: 'Entwurf konnte nicht gespeichert werden — das Fenster bleibt offen, damit nichts verloren geht',

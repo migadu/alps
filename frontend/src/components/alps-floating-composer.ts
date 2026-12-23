@@ -117,6 +117,7 @@ export class AlpsFloatingComposer extends LitElement {
     window.addEventListener('dragleave', this._handleWindowDragLeave);
     window.addEventListener('alps-composer-drop', this._handleGlobalDropHandled as EventListener);
     this.composeStore?.addEventListener?.('change', this._handleStoreChange);
+    this.composeStore?.addEventListener?.('focus-composer', this._handleFocusRequest);
     this.updateComplete.then(() => {
       if (!this.isConnected) return;
       this.i18nStore?.addEventListener('change', this._handleI18nChange);
@@ -133,6 +134,7 @@ export class AlpsFloatingComposer extends LitElement {
     window.removeEventListener('dragleave', this._handleWindowDragLeave);
     window.removeEventListener('alps-composer-drop', this._handleGlobalDropHandled as EventListener);
     this.composeStore?.removeEventListener?.('change', this._handleStoreChange);
+    this.composeStore?.removeEventListener?.('focus-composer', this._handleFocusRequest);
     this.i18nStore?.removeEventListener('change', this._handleI18nChange);
     this.settingsStore?.removeEventListener?.('change', this._handleSettingsChange);
     this._clearAutoSave();
@@ -154,6 +156,10 @@ export class AlpsFloatingComposer extends LitElement {
     // one this window last stored, under a new UID.
     if (next?.isSaving && !this.isSaving) this.storedDraft = null;
     if (next && next !== this.instance) this.instance = next;
+  };
+
+  private _handleFocusRequest = (e: Event) => {
+    if ((e as CustomEvent<{ id: string }>).detail.id === this.instance.id) this._returnToEditor();
   };
 
   private _handleWindowDragOver = () => {
@@ -542,6 +548,14 @@ export class AlpsFloatingComposer extends LitElement {
     return this.shadowRoot!.querySelector('alps-message-composer');
   }
 
+  /** Gives the editor the keyboard, the caret where the user left it, once the
+   * window is drawn as it now is: a minimized one cannot take the focus. */
+  private _returnToEditor() {
+    void this.updateComplete.then(() => {
+      if (this.isConnected) this.composer?.focusEditor?.(true);
+    });
+  }
+
   private _toggleMinimize() {
     if (this.instance.isSending) return;
     const restoring = !!this.instance.minimized;
@@ -551,9 +565,7 @@ export class AlpsFloatingComposer extends LitElement {
     });
     if (restoring) {
       this.composeStore.bringComposerToFront(this.instance.id);
-      void this.updateComplete.then(() => {
-        if (this.isConnected) this.composer?.focusEditor?.(true);
-      });
+      this._returnToEditor();
     }
   }
 
@@ -564,13 +576,9 @@ export class AlpsFloatingComposer extends LitElement {
     this.composeStore.bringComposerToFront(this.instance.id);
     if (this.instance.minimized) {
       this.composeStore.updateComposer(this.instance.id, { minimized: false });
-      void this.updateComplete.then(() => {
-        if (this.isConnected) this.composer?.focusEditor?.(true);
-      });
+      this._returnToEditor();
     } else if (!this._wasActiveOnMousedown) {
-      void this.updateComplete.then(() => {
-        if (this.isConnected) this.composer?.focusEditor?.(true);
-      });
+      this._returnToEditor();
     }
   }
 

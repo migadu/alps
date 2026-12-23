@@ -11,7 +11,7 @@ Press `?`, or choose **Keyboard shortcuts** from the account menu in the header,
 | `z` | Archive messages |
 | `Delete` | Move to Trash, or ask before permanent deletion |
 | `r` / `a` / `f` | Reply, reply all or forward |
-| `c` / `w` | Compose a message |
+| `c` / `w` | Compose a message, or go to the one used last when three are open |
 | `/` | Focus mail search |
 | `ArrowDown` / `ArrowUp` | Move the focused row in the message list |
 | `Enter` | Open the focused row |

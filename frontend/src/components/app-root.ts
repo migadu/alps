@@ -245,6 +245,7 @@ export class AppRoot extends LitElement {
     this.settingsStore.setI18n(this.i18nStore);
 
     this.composeStore.addEventListener('change', this._handleComposeChange);
+    this.composeStore.addEventListener('composer-limit', this._handleComposerLimit);
     this.settingsStore.addEventListener('change', this._handleSettingsChange);
     // Through the handler, not a bare read: a composer restored before this
     // point still needs its module fetched, and only the handler asks for it.
@@ -413,6 +414,7 @@ export class AppRoot extends LitElement {
     clearTimeout(this.sessionDataRetry);
     this.clearPluginPagePrefetch();
     this.composeStore.removeEventListener('change', this._handleComposeChange);
+    this.composeStore.removeEventListener('composer-limit', this._handleComposerLimit);
     this.settingsStore.removeEventListener('change', this._handleSettingsChange);
     document.removeEventListener('keydown', this.handleShortcutHelp);
     this.removeEventListener('open-shortcuts', this.openShortcuts);
@@ -830,6 +832,19 @@ export class AppRoot extends LitElement {
     if (this._hasStructuralComposeChange(this.activeComposers, composers)) {
       this.activeComposers = composers;
     }
+  };
+
+  /** The toast on screen that says no further window opens, if any. */
+  private composerLimitToast: number | null = null;
+
+  /** Says why the window asked for did not open. Once while it is on screen:
+   * Compose stays enabled, and each press would stack the same words. */
+  private _handleComposerLimit = () => {
+    if (this.toasts.some(t => t.id === this.composerLimitToast)) return;
+    this._handleShowToast(new CustomEvent('show-toast', {
+      detail: { i18nKey: 'composer.windowLimit', type: 'warning', duration: 4000 },
+    }));
+    this.composerLimitToast = this.toastIdCounter;
   };
 
   private _handleSettingsChange = () => {

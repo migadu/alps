@@ -484,6 +484,7 @@ export const zhHant = {
     sentDraftNotRemoved: "郵件已寄出，但無法刪除草稿。請勿再次寄出。",
     sentNotFiledDraftKept: "郵件已寄出，但未儲存副本且草稿仍然存在。請勿再次寄出。",
     windowLoadFailed: '無法載入郵件視窗。',
+    windowLimit: '最多可同時開啟三封郵件。請先關閉一封，再撰寫新郵件。',
     discardFailed: '無法從伺服器刪除草稿，草稿仍在「草稿」資料夾中。',
     attachmentsTooLarge: '附件超過允許的最大大小。',
     draftSaveFailedKeepOpen: '無法儲存此草稿，視窗將保持開啟，以免遺失內容',

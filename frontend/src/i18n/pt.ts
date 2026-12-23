@@ -488,6 +488,7 @@ export const pt = {
     sentDraftNotRemoved: "Mensagem enviada, mas não foi possível remover o rascunho. Não a envie novamente.",
     sentNotFiledDraftKept: "Mensagem enviada, mas a cópia não foi guardada e o rascunho permanece. Não a envie novamente.",
     windowLoadFailed: 'Não foi possível carregar a janela da mensagem.',
+    windowLimit: 'Pode ter três mensagens abertas ao mesmo tempo. Feche uma para começar outra.',
     discardFailed: 'Não foi possível eliminar o rascunho do servidor e este continua em Rascunhos.',
     attachmentsTooLarge: 'Os anexos excedem o tamanho máximo permitido.',
     draftSaveFailedKeepOpen: 'Não foi possível guardar este rascunho — a janela permanece aberta para não perder nada',

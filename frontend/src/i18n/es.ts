@@ -390,6 +390,7 @@ export const es = {
     sentDraftNotRemoved: "Mensaje enviado, pero no se pudo eliminar su borrador. No lo vuelvas a enviar.",
     sentNotFiledDraftKept: "Mensaje enviado, pero no se guardó una copia y el borrador sigue ahí. No lo vuelvas a enviar.",
     windowLoadFailed: 'No se ha podido cargar la ventana del mensaje.',
+    windowLimit: 'Puedes tener tres mensajes abiertos a la vez. Cierra uno para empezar otro.',
     discardFailed: 'No se pudo eliminar el borrador del servidor y sigue en Borradores.',
     attachmentsTooLarge: 'Los archivos adjuntos superan el tamaño máximo permitido.',
     draftSaveFailedKeepOpen: 'No se pudo guardar este borrador: la ventana permanece abierta para no perder nada',

@@ -497,6 +497,7 @@ export const da: TranslationDictionary = {
     sentDraftNotRemoved: "Beskeden er sendt, men kladden kunne ikke fjernes. Send den ikke igen.",
     sentNotFiledDraftKept: "Beskeden er sendt, men kopien blev ikke gemt, og kladden er der stadig. Send den ikke igen.",
     windowLoadFailed: 'Beskedvinduet kunne ikke indlæses.',
+    windowLimit: 'Du kan have tre beskeder åbne ad gangen. Luk en for at starte en ny.',
     discardFailed: 'Kladden kunne ikke slettes fra serveren og ligger stadig i Kladder.',
     attachmentsTooLarge: 'De vedhæftede filer overskrider den maksimalt tilladte størrelse.',
     draftSaveFailedKeepOpen: 'Kladden kunne ikke gemmes — vinduet forbliver åbent, så intet går tabt',

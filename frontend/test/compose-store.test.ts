@@ -407,6 +407,96 @@ describe('opening a composer', () => {
   });
 });
 
+/**
+ * With three windows open, the click that would open a fourth.
+ *
+ * It did nothing, whichever way it was made: Reply, a contact's address and
+ * the `c` key all looked broken, and only the sidebar's button was dimmed.
+ */
+describe('a fourth window', () => {
+  /** A store with three windows, C the one used last, and what it asked for. */
+  function threeOpen() {
+    signIn('ada');
+    const store = makeStore();
+    for (const subject of ['A', 'B', 'C']) store.openComposer({ subject });
+    const refused = vi.fn();
+    const focused: string[] = [];
+    store.addEventListener('composer-limit', refused);
+    store.addEventListener('focus-composer', e => focused.push(store.getComposer((e as CustomEvent).detail.id)!.subject!));
+    const window = (subject: string) => composers(store).find(c => c.subject === subject)!;
+    const front = () => [...composers(store)].sort((a, b) => b.zIndex! - a.zIndex!)[0].subject;
+    return { store, refused, focused, window, front };
+  }
+
+  it('is refused for the one used last, which takes the keyboard', () => {
+    const { store, refused, focused, window, front } = threeOpen();
+    store.bringComposerToFront(window('A').id);
+    store.updateComposer(window('A').id, { minimized: true });
+    store.openComposer();
+    expect(composers(store).map(c => c.subject)).toEqual(['A', 'B', 'C']);
+    expect(window('A').minimized).toBe(false);
+    expect(front()).toBe('A');
+    expect(focused).toEqual(['A']);
+    expect(refused).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the keyboard alone when it was to hold a reply, or a message to someone', () => {
+    // What is typed after Reply would go into a message to somebody else.
+    const { store, refused, focused, window, front } = threeOpen();
+    store.updateComposer(window('C').id, { minimized: true });
+    store.openComposer({ to: ['charles@example.com'], subject: 'Re: Engines' });
+    expect(window('C').minimized).toBe(false);
+    expect(front()).toBe('C');
+    expect(window('C').to).toEqual([]);
+    expect(focused).toEqual([]);
+    expect(refused).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings no window forward that is being sent, or closing behind an upload', () => {
+    const { store, focused, window, front } = threeOpen();
+    store.updateComposer(window('C').id, { isSending: true, minimized: true });
+    store.bringComposerToFront(window('B').id);
+    store.updateComposer(window('B').id, { closing: true });
+    store.openComposer();
+    expect(front()).toBe('A');
+    expect(focused).toEqual(['A']);
+    expect(window('C')).toMatchObject({ isSending: true, minimized: true });
+    expect(window('B').closing).toBe(true);
+  });
+
+  it('is still refused aloud when every window is being sent', () => {
+    const { store, refused, focused, window } = threeOpen();
+    for (const subject of ['A', 'B', 'C']) store.updateComposer(window(subject).id, { isSending: true, minimized: true });
+    store.openComposer();
+    expect(composers(store).every(c => c.isSending && c.minimized)).toBe(true);
+    expect(focused).toEqual([]);
+    expect(refused).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a maximized window off the one brought forward', () => {
+    const { store, window, front } = threeOpen();
+    store.updateComposer(window('A').id, { expanded: true });
+    store.openComposer();
+    expect(front()).toBe('C');
+    expect(window('A').expanded).toBe(false);
+  });
+
+  it('marks nothing as edited', () => {
+    const { store, window } = threeOpen();
+    store.updateComposer(window('C').id, { minimized: true });
+    store.openComposer();
+    expect(composers(store).map(c => c.dirty)).toEqual([false, false, false]);
+  });
+
+  it('is not refused for a draft that is open already', () => {
+    const { store, refused, window, front } = threeOpen();
+    store.updateComposer(window('A').id, { draftUid: '7' });
+    store.openComposer({ draftUid: '7', subject: 'A' });
+    expect(front()).toBe('A');
+    expect(refused).not.toHaveBeenCalled();
+  });
+});
+
 describe('editing', () => {
   it('marks a composer dirty for a real change, not for text equal to what it started with', () => {
     signIn('ada');

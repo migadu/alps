@@ -2,8 +2,6 @@ import { LitElement, html, css, nothing, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { renderIcon } from '../utils/ui';
-import { composeContext } from '../store/compose-store';
-import type { ComposeStore } from '../store/compose-store';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { mailboxOperations } from '../services/mailbox-operations';
 import { FOLDER_INBOX, FOLDER_DRAFTS, FOLDER_SENT, FOLDER_ARCHIVE, FOLDER_ARCHIVES, FOLDER_SPAM, FOLDER_JUNK, FOLDER_TRASH, mailboxRoleByName, findMailboxNameByRole, isSelfOrDescendantMailbox, delimiterOf, mailboxLevels, acceptsDroppedMessages, advertisedRoles, mailboxRole, reportsSubscriptions, specialMailboxName, mailboxNamespace, mayInMailbox, nameInNamespace, type MailboxRole } from '../utils/folders';
@@ -85,9 +83,6 @@ function folderOrderAfterMove(saved: readonly string[], listed: ReadonlySet<stri
 
 @customElement('alps-folder-list')
 export class FolderList extends LitElement {
-  @consume({ context: composeContext })
-  composeStore!: ComposeStore;
-
   @consume({ context: i18nContext })
   i18nStore!: I18nStore;
 
@@ -219,14 +214,9 @@ export class FolderList extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
-    // Use setTimeout or a small delay if composeStore is injected slightly later
-    // Actually, context is provided synchronously down the tree.
     // Wait until next tick to ensure context is resolved.
     this.updateComplete.then(() => {
       if (!this.isConnected) return;
-      if (this.composeStore) {
-        this.composeStore.addEventListener('change', this._handleStoreChange);
-      }
       if (this.i18nStore) {
         this.i18nStore.addEventListener('change', this._handleStoreChange);
       }
@@ -244,9 +234,6 @@ export class FolderList extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    if (this.composeStore) {
-      this.composeStore.removeEventListener('change', this._handleStoreChange);
-    }
     this.i18nStore?.removeEventListener('change', this._handleStoreChange);
     this.settingsStore?.removeEventListener('change', this._handleStoreChange);
     // A list that leaves the page while a folder is lit would otherwise keep
@@ -1454,7 +1441,6 @@ export class FolderList extends LitElement {
         <alps-toolbar class="sidebar-header" ?scrolled=${!this.strip && this.isScrolled}>
           <alps-create-button 
             icon="pen"
-            ?disabled=${(this.composeStore?.getState()?.activeComposers?.length || 0) >= 3}
             title=${this.i18nStore?.t('folderList.compose')}
             @click=${() => this.dispatchEvent(new CustomEvent('compose'))}
           >${this.i18nStore?.t('folderList.compose')}</alps-create-button>

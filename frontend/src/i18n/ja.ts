@@ -484,6 +484,7 @@ export const ja = {
     sentDraftNotRemoved: "メッセージは送信されましたが、下書きを削除できませんでした。再送しないでください。",
     sentNotFiledDraftKept: "メッセージは送信されましたが、コピーは保存されず、下書きが残っています。再送しないでください。",
     windowLoadFailed: 'メールのウィンドウを読み込めませんでした。',
+    windowLimit: '同時に開けるメールは3通までです。新しく作成するには、いずれかを閉じてください。',
     discardFailed: '下書きをサーバーから削除できなかったため、下書きフォルダーに残っています。',
     attachmentsTooLarge: '添付ファイルがサイズの上限を超えています。',
     draftSaveFailedKeepOpen: 'この下書きを保存できませんでした。内容が失われないよう、ウィンドウは開いたままにします',

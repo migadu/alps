@@ -390,6 +390,7 @@ export const it = {
     sentDraftNotRemoved: "Messaggio inviato, ma non è stato possibile eliminare la bozza. Non inviarlo di nuovo.",
     sentNotFiledDraftKept: "Messaggio inviato, ma la copia non è stata salvata e la bozza rimane. Non inviarlo di nuovo.",
     windowLoadFailed: 'Impossibile caricare la finestra del messaggio.',
+    windowLimit: 'Puoi tenere aperti tre messaggi alla volta. Chiudine uno per iniziarne un altro.',
     discardFailed: 'Non è stato possibile eliminare la bozza dal server ed è ancora nelle bozze.',
     attachmentsTooLarge: 'Gli allegati superano la dimensione massima consentita.',
     draftSaveFailedKeepOpen: 'Impossibile salvare questa bozza — la finestra resta aperta per non perdere nulla',

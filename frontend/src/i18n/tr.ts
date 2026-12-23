@@ -495,6 +495,7 @@ export const tr = {
     sentDraftNotRemoved: "Mesaj gönderildi ancak taslağı silinemedi. Tekrar göndermeyin.",
     sentNotFiledDraftKept: "Mesaj gönderildi ancak kopyası kaydedilmedi ve taslak duruyor. Tekrar göndermeyin.",
     windowLoadFailed: 'İleti penceresi yüklenemedi.',
+    windowLimit: 'Aynı anda üç ileti açık olabilir. Yeni bir iletiye başlamak için birini kapatın.',
     discardFailed: 'Taslak sunucudan silinemedi ve hâlâ Taslaklar\'da duruyor.',
     attachmentsTooLarge: 'Ekler izin verilen en büyük boyutu aşıyor.',
     draftSaveFailedKeepOpen: 'Bu taslak kaydedilemedi — hiçbir şey kaybolmasın diye pencere açık kalıyor',
