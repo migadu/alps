@@ -1093,6 +1093,95 @@ describe('an upload the server no longer holds', () => {
     expect(toasts.at(-1)?.detail.message).toBe('composer.attachmentsGone');
   });
 
+  it('is a file whose upload fails once its window is closed, which brings the window back', async () => {
+    // The draft was stored without the file and the window closed over it,
+    // with nothing said (#1426).
+    const saveDraft = vi.spyOn(messageOperations, 'saveDraft').mockResolvedValue({ uid: '8', mailbox: 'Drafts', attachments: [] });
+    const toasts = record<CustomEvent>(window, 'show-toast');
+    const { store, instance, id } = composerIn({ text: 'See the file.' });
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
+
+    el._startUpload([file('notes.txt')]);
+    await el._handleCloseClick();
+    expect(store.getComposer(id)?.closing).toBe(true);
+    HeldUpload.all[0].fail();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(store.getComposer(id)).toMatchObject({ closing: false });
+    expect(store.getComposer(id)?.attachments).toEqual([{ filename: 'notes.txt', size: 16, missing: true }]);
+    expect(toasts.map(e => e.detail.message)).toEqual(['floatingComposer.uploadFailed']);
+    expect(saveDraft).not.toHaveBeenCalled();
+
+    // It stays the user's to settle: added again, it goes into the draft.
+    await el.updateComplete;
+    el._startUpload([file('notes.txt')]);
+    await el._handleCloseClick();
+    saveDraft.mockResolvedValue({ uid: '8', mailbox: 'Drafts', attachments: [storedPart('notes.txt', '2', { uuid: 'u9' })] });
+    HeldUpload.all[1].finish('u9');
+    await waitFor(() => !store.getComposer(id), 'the window to close over the stored draft');
+    expect(sentForm(0).get('attachment-uuids')).toBe('u9');
+  });
+
+  it('brings the window back at once, while its other files go on uploading', async () => {
+    const saveDraft = vi.spyOn(messageOperations, 'saveDraft').mockResolvedValue({
+      uid: '8', mailbox: 'Drafts', attachments: [storedPart('ledger.txt', '2', { uuid: 'u2' })],
+    });
+    const { store, instance, id } = composerIn({ text: 'See the files.' });
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
+
+    el._startUpload([file('notes.txt'), file('ledger.txt')]);
+    await el._handleCloseClick();
+    HeldUpload.all[0].fail();
+    expect(store.getComposer(id)).toMatchObject({
+      closing: false, attachments: [{ filename: 'notes.txt', missing: true }, { filename: 'ledger.txt', uploading: true }],
+    });
+
+    HeldUpload.all[1].finish('u2');
+    await waitFor(() => store.getComposer(id)?.draftUid === '8', 'the other file to be saved');
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+    expect(store.getComposer(id)?.attachments).toMatchObject([{ filename: 'notes.txt', missing: true }, { partPath: '2' }]);
+  });
+
+  it.each([
+    ['still in the text brings the window back', true],
+    ['since taken out of the text does not, and the draft is stored', false],
+  ])('for an image %s', async (_name, inText) => {
+    const saveDraft = vi.spyOn(messageOperations, 'saveDraft').mockResolvedValue({ uid: '8', mailbox: 'Drafts', attachments: [] });
+    const toasts = record<CustomEvent>(window, 'show-toast');
+    const { store, instance, id } = composerIn({ format: 'html', html: '<p>See the chart.</p>' });
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
+
+    el._startUpload([new File(['x'.repeat(16)], 'chart.png', { type: 'image/png' })], true);
+    const [{ contentId }] = store.getComposer(id)!.attachments!;
+    expect(contentId).toBeTruthy();
+    store.updateComposer(id, {
+      dirty: true, html: `<p>See the chart.</p>${inText ? `<img src="cid:${contentId}">` : ''}`,
+    });
+    await el._handleCloseClick();
+    expect(store.getComposer(id)?.closing).toBe(true);
+    HeldUpload.all[0].fail();
+
+    if (inText) {
+      expect(store.getComposer(id)).toMatchObject({ closing: false, attachments: [{ filename: 'chart.png', missing: true }] });
+      expect(toasts.map(e => e.detail.message)).toEqual(['floatingComposer.uploadFailed']);
+    } else {
+      await waitFor(() => !store.getComposer(id), 'the window to close over the stored draft');
+      expect(saveDraft).toHaveBeenCalledTimes(1);
+      expect(toasts).toEqual([]);
+    }
+  });
+
+  it('is not a file whose upload fails in an open window, where the toast is enough', async () => {
+    const toasts = record<CustomEvent>(window, 'show-toast');
+    const { store, instance, id } = composerIn({ text: 'See the file.' });
+    const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
+
+    el._startUpload([file('notes.txt')]);
+    HeldUpload.all[0].fail();
+    expect(store.getComposer(id)?.attachments).toEqual([]);
+    expect(toasts.map(e => e.detail.message)).toEqual(['floatingComposer.uploadFailed']);
+  });
+
   it('takes no room in the budget, so a large file can be added again', async () => {
     // Still counted, a 20 MiB file to add again and the same 20 MiB file
     // added again came to more than the 32 MiB a composer may carry.
