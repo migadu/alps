@@ -1508,7 +1508,6 @@ export class AlpsFloatingComposer extends LitElement {
         const attachments = [...currentAttachments];
         const idx = attachments.findIndex(a => a._tempId === tempId);
         if (idx !== -1) {
-          // A file being added again is still one to add again.
           const failed = attachments[idx];
           const stillShown = !!failed.inline && !!composer
             && composer.format === 'html'
@@ -1519,28 +1518,40 @@ export class AlpsFloatingComposer extends LitElement {
             attachments[idx] = uploadGone(failed);
             this.composeStore.updateComposer(this.instance.id, recoverUploads(composer, attachments));
           } else {
-            if (failed._replaces) attachments[idx] = failed._replaces;
+            // A file being added again is still one to add again. So is a
+            // file of a closed window, which the draft would be stored
+            // without, and nobody there to see it leave the tray.
+            const again = failed._replaces ?? (composer?.closing && !failed.inline
+              ? { filename: failed.filename, size: failed.size, missing: true }
+              : null);
+            if (again) attachments[idx] = again;
             else attachments.splice(idx, 1);
             this.composeStore.updateComposer(this.instance.id, { attachments });
           }
         }
 
         const latestComposer = this.composeStore.getComposer(this.instance.id);
-        const stillUploading = (latestComposer?.attachments || []).some(a => a.uploading);
-        if (latestComposer?.closing && !stillUploading) {
-          void this._finishDeferredClose();
-        } else if (!latestComposer?.closing) {
-          // A toast, not `alert()`. This file already raises toasts for every
-          // other failure, and a modal native dialog blocks the composer the
-          // user is still working in.
-          window.dispatchEvent(new CustomEvent('show-toast', {
-            detail: {
-              message: this.i18nStore?.t('floatingComposer.uploadFailed', { error: err.message || this.i18nStore?.t('floatingComposer.unknownError') }),
-              type: 'error',
-              duration: 6000
-            }
-          }));
+        if (latestComposer?.closing) {
+          const left = latestComposer.attachments || [];
+          if (!left.some(a => a.missing)) {
+            // An image since taken out of the text: the message lacks nothing.
+            if (!left.some(a => a.uploading)) void this._finishDeferredClose();
+            return;
+          }
+          // Back at once, with the file to add again, rather than when the
+          // last of the other uploads ends.
+          this.composeStore.updateComposer(this.instance.id, { closing: false, minimized: false });
         }
+        // A toast, not `alert()`. This file already raises toasts for every
+        // other failure, and a modal native dialog blocks the composer the
+        // user is still working in.
+        window.dispatchEvent(new CustomEvent('show-toast', {
+          detail: {
+            message: this.i18nStore?.t('floatingComposer.uploadFailed', { error: err.message || this.i18nStore?.t('floatingComposer.unknownError') }),
+            type: 'error',
+            duration: 6000
+          }
+        }));
       }
     ];
   }
