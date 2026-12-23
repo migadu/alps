@@ -3,6 +3,7 @@ import { customElement, eventOptions, property, state } from 'lit/decorators.js'
 import { consume } from '@lit/context';
 import { Editor, Node as TiptapNode, getHTMLFromFragment } from '@tiptap/core';
 import { inlineImageStyles, inlineImageView } from './inline-image-view';
+import { Link } from '@tiptap/extension-link';
 import StarterKit from '@tiptap/starter-kit';
 import { i18nContext, type I18nStore } from '../store/i18n-store';
 import { isComposingKey } from '../utils/active-element';
@@ -41,6 +42,15 @@ const Logo = TiptapNode.create<{ widthLabel: string }>({
   renderHTML({ node }) {
     return ['img', { src: node.attrs.src, alt: node.attrs.alt, width: node.attrs.width }];
   },
+});
+
+/** A link keeps its address alone. The target, class and title it was copied
+ * with are nothing this editor can show or change. */
+const SignatureLink = Link.extend({
+  addAttributes: () => ({ href: { default: null } }),
+}).configure({
+  openOnClick: false, defaultProtocol: 'https', isAllowedUri: signatureLink,
+  HTMLAttributes: { target: null, rel: null },
 });
 
 /** Loaded only for a formatted signature. Pasted HTML goes through the same
@@ -98,14 +108,10 @@ export class AlpsRichSignature extends LitElement {
       this.editor = new Editor({
         element: this.renderRoot.querySelector('.editor')!,
         injectCSS: false,
-        extensions: [Logo.configure({ widthLabel: this.i18n?.t('messageComposer.imageWidth') || 'Image width' }), StarterKit.configure({
+        extensions: [Logo.configure({ widthLabel: this.i18n?.t('messageComposer.imageWidth') || 'Image width' }), SignatureLink, StarterKit.configure({
           heading: false, blockquote: false, code: false, codeBlock: false,
           bulletList: false, orderedList: false, listItem: false, listKeymap: false,
-          horizontalRule: false, trailingNode: false,
-          link: {
-            openOnClick: false, defaultProtocol: 'https', isAllowedUri: signatureLink,
-            HTMLAttributes: { target: null, rel: null },
-          },
+          horizontalRule: false, trailingNode: false, link: false,
         })],
         content: signatureMarkup(this.value),
         parseOptions: { preserveWhitespace: true },

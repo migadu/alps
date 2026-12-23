@@ -88,8 +88,11 @@ export const SIGNATURE_ATTRIBUTE = 'data-alps-signature';
 /** An image the recipient's client loads from the web. */
 export const hostedImage = (src: string) => /^https?:\/\/\S/i.test(src);
 
+/** What the rich text editor writes. The other attributes of a link are ones
+ * it once kept from a paste, and change nothing in a message. */
 const RICH_ATTRIBUTES: Record<string, string[]> = {
-  p: [], br: [], strong: [], b: [], em: [], i: [], u: [], s: [], a: ['href'], img: ['src', 'alt', 'width'],
+  p: [], br: [], strong: [], b: [], em: [], i: [], u: [], s: [],
+  a: ['href', 'target', 'rel', 'class'], img: ['src', 'alt', 'width'],
 };
 
 /**

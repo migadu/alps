@@ -150,6 +150,17 @@ describe('the signature editor', () => {
     expect(mode(editor)).toBe('rich');
   });
 
+  it('keeps only the address of a pasted link, so the signature has no layout for it', async () => {
+    const editor = await open({ text: 'Regards', html: '<p>Regards</p>' });
+    const edits = record<CustomEvent<{ text: string; html: string }>>(editor, 'signature-input');
+    const rich = shadow<any>(editor, 'alps-rich-signature');
+    await rich.updateComplete;
+    rich.editor.commands.setContent('<p><a class="btn" target="_blank" rel="noopener" title="Site" href="https://example.test">Site</a></p>', { emitUpdate: true });
+    expect(edits.at(-1)!.detail.html).toBe('<p><a href="https://example.test">Site</a></p>');
+    // As saved before, with attributes that change nothing in a message.
+    expect(signatureHasLayout('<p><a class="btn" target="_blank" rel="noopener" href="https://example.test">Site</a></p>')).toBe(false);
+  });
+
   it('sends on the cleaned source and says when an image is left out', async () => {
     const editor = await open({ text: 'Ada', html: TABLE });
     const edits = record<CustomEvent<Signature>>(editor, 'signature-input');
