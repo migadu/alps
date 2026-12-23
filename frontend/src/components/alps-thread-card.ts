@@ -69,20 +69,13 @@ export class AlpsThreadCard extends LitElement {
       scroll-margin-top: 32px;
     }
 
+    /* A message has no frame of its own: it runs the width of the pane, and
+       a rule parts it from the next. A frame around each one, with a margin
+       around that, was width taken from the message, most of all on a phone. */
     .thread-card {
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-lg, 8px);
+      border-block-end: 1px solid var(--border-color);
       background: var(--bg-primary, #fff);
       overflow: hidden;
-      transition: box-shadow 0.2s ease;
-    }
-
-    .thread-card:hover {
-      box-shadow: var(--lift-shadow, 0 2px 8px rgba(0,0,0,0.05));
-    }
-
-    .thread-card.expanded {
-      box-shadow: var(--lift-shadow-high, 0 4px 12px rgba(0,0,0,0.08));
     }
 
     .thread-card-header {
@@ -101,7 +94,6 @@ export class AlpsThreadCard extends LitElement {
     }
 
     .thread-card.expanded .thread-card-header {
-      border-bottom: 1px solid var(--border-color);
       background: var(--bg-primary, #fff);
     }
 
@@ -188,10 +180,11 @@ export class AlpsThreadCard extends LitElement {
       padding: 0;
     }
 
+    /* Under the sender, and part of the same message: no rule between. */
     .thread-card .reader-meta {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border-color);
-      background: var(--bg-primary, #fff);
+      padding-block: 0 12px;
+      padding-inline: 16px;
+      background: transparent;
     }
 
     .thread-card alps-attachment-list {
@@ -206,7 +199,6 @@ export class AlpsThreadCard extends LitElement {
     }
 
     .thread-card.unread {
-      border-color: rgba(234, 179, 8, 0.4) !important;
       background: var(--bg-unread, rgba(234, 179, 8, 0.08));
     }
 
@@ -318,7 +310,8 @@ export class AlpsThreadCard extends LitElement {
     .reader-text-wrapper {
       border: none;
       border-radius: 0;
-      padding: 16px;
+      padding-block: 4px 24px;
+      padding-inline: 16px;
       background: transparent;
       overflow-x: auto;
     }

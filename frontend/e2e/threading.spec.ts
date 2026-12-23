@@ -516,6 +516,30 @@ test("one button expands every message of a conversation, and collapses them", a
   await expect(cardBodies(page)).toHaveText(chain.texts.map(text => new RegExp(text)));
 });
 
+for (const [screen, width] of [["a wide screen", 1280], ["a phone", 390]] as const) {
+  test(`on ${screen} a conversation's messages run the width of the reader`, async ({ page }) => {
+    const chain = await deliverChain();
+    await page.setViewportSize({ width, height: 800 });
+
+    await login(page);
+    await openRow(rows(page, chain.subject));
+    await expect(cards(page)).toHaveCount(3);
+    await expect(bodyOf(cards(page).nth(0))).toContainText(chain.texts[0]);
+
+    // How far inside the reader's own edges the element stands, on its
+    // nearer side: none for a message, and the subject's margin for its text.
+    const reader = page.locator("alps-message-reader .reader-body");
+    const inset = async (locator: Locator) => {
+      const [outer, inner] = [await reader.boundingBox(), await locator.boundingBox()];
+      if (!outer || !inner) return NaN;
+      return Math.round(Math.max(inner.x - outer.x, outer.x + outer.width - inner.x - inner.width));
+    };
+    await expect.poll(() => inset(cards(page).nth(0))).toBe(0);
+    await expect.poll(() => inset(bodyOf(cards(page).nth(0)))).toBe(16);
+    await expect.poll(() => inset(page.locator("alps-message-reader .reader-subject bdi"))).toBeGreaterThanOrEqual(16);
+  });
+}
+
 test("opening a member the list never listed still shows the whole conversation", async ({ page }) => {
   const chain = await deliverChain();
 

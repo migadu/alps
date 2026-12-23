@@ -1052,11 +1052,12 @@ export class MessageReader extends LitElement {
       }
     }
 
+    /* The messages, one under the other across the pane, each ending in its
+       own rule (see alps-thread-card); this one stands above the first. */
     .thread-container {
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      padding: 16px;
+      border-block-start: 1px solid var(--border-color);
     }
 
     /* The subject, and at its end the button that opens every message. */
@@ -1079,13 +1080,14 @@ export class MessageReader extends LitElement {
       margin-block-start: -4px;
     }
 
-    /* Lined up with the cards above it, and wrapping rather than shrinking:
-       three labels do not fit a narrow pane in German. */
+    /* Lined up with the messages above it, and wrapping rather than
+       shrinking: three labels do not fit a narrow pane in German. */
     .conversation-reply {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 0 16px 24px;
+      padding-block: 16px 24px;
+      padding-inline: 16px;
     }
   `];
 
