@@ -146,3 +146,29 @@ test("where the window cannot grow enough, the tray scrolls and the body keeps i
 
   await discardDraft(composer);
 });
+
+// A minimized window is its title bar alone, 40px of it. The bar kept the
+// height it has above an open message, which is more than that, so its lower
+// edge was cut off and the title and buttons stood below the middle.
+test("a minimized window's title and buttons stand in the middle of its bar", async ({ page }) => {
+  await login(page);
+  const composer = await openComposer(page);
+  await composer.locator(".minimize-btn").click();
+  await expect(composer).toHaveAttribute("minimized", "");
+
+  const middle = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    return box ? box.y + box.height / 2 : NaN;
+  };
+  const bar = composer.locator(".window-frame");
+  const offCentre = async (locator: Locator) => Math.abs(await middle(locator) - await middle(bar));
+  await expect.poll(() => offCentre(composer.locator(".header-title"))).toBeLessThanOrEqual(1);
+  await expect.poll(() => offCentre(composer.locator(".minimize-btn"))).toBeLessThanOrEqual(1);
+  await expect.poll(() => offCentre(composer.locator(".close-btn, .header-actions alps-icon-btn").last())).toBeLessThanOrEqual(1);
+
+  await composer.locator(".minimize-btn").click();
+  await expect(composer).not.toHaveAttribute("minimized", "");
+  // Nothing was written, so there is nothing to ask about.
+  await composer.locator(".send-actions").getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(composer).toHaveCount(0);
+});

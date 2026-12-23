@@ -1738,6 +1738,18 @@ export class AlpsFloatingComposer extends LitElement {
       display: none;
     }
 
+    /* Minimized, the bar is the whole window, and shorter than the bar over
+       an open message: it takes the window's height in place of its own
+       padding, with no rule under it, so the title and buttons stand in the
+       middle. With the padding it was taller than the window, which cut its
+       lower edge off. */
+    :host([minimized]) .header {
+      flex: 1;
+      min-block-size: 0;
+      padding-block: 0;
+      border-bottom: 0;
+    }
+
     .fields {
       display: grid;
       grid-template-columns: minmax(40px, max-content) minmax(0, 1fr) max-content;
