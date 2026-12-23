@@ -83,7 +83,9 @@ func TestHTTP_SentCopyLimitRefusesBeforeSMTPDelivery(t *testing.T) {
 	}
 }
 
-func TestHTTP_BccOnlyAffectsDraftSize(t *testing.T) {
+// The Bcc counts towards the copies the mail store keeps, and not towards the
+// message submitted, which does not carry it.
+func TestHTTP_BccDoesNotCountTowardsTheSubmittedSize(t *testing.T) {
 	server := newTestServerWithSMTP(t, listenLimitedSubmission(t, 4096))
 	server.login()
 	server.expect(server.do(http.MethodGet, "/session", nil), http.StatusOK)
@@ -94,6 +96,37 @@ func TestHTTP_BccOnlyAffectsDraftSize(t *testing.T) {
 	form := url.Values{"to": {"b@example.test"}, "subject": {"small delivered body"}, "text": {"body"}, "bcc": {strings.Join(bcc, ",")}}
 	server.expect(server.do(http.MethodPost, "/messages", form), http.StatusOK)
 	form.Set("save_as_draft", "1")
+	server.expect(server.do(http.MethodPost, "/messages", form), http.StatusRequestEntityTooLarge)
+}
+
+func TestHTTP_ASentCopyTooLargeWithItsBccIsRefusedBeforeSMTPDelivery(t *testing.T) {
+	address, recorder := listenRecorder(t)
+	server := newTestServerWrapping(t, address, alps.NewLogger(), func(p provider.MailProvider) provider.MailProvider { return limitedMailStore{p, 4096} })
+	server.login()
+	form := url.Values{"to": {"b@example.test"}, "text": {"body"}}
+	server.expect(server.do(http.MethodPost, "/messages", form), http.StatusOK)
+	recorder.mu.Lock()
+	recorder.data = ""
+	recorder.mu.Unlock()
+	var bcc []string
+	for i := 0; i < 180; i++ {
+		bcc = append(bcc, fmt.Sprintf("recipient-%03d-with-long-name@remote.test", i))
+	}
+	form.Set("bcc", strings.Join(bcc, ","))
+	server.expect(server.do(http.MethodPost, "/messages", form), http.StatusRequestEntityTooLarge)
+	recorder.mu.Lock()
+	defer recorder.mu.Unlock()
+	if recorder.data != "" {
+		t.Fatal("delivered a message whose Sent copy could not fit with its Bcc")
+	}
+}
+
+func TestHTTP_NonBccAppendLimitRefusesBeforeSMTPWithHigherSubmissionLimit(t *testing.T) {
+	address := listenLimitedSubmission(t, 16384)
+	server := newTestServerWrapping(t, address, alps.NewLogger(), func(p provider.MailProvider) provider.MailProvider { return limitedMailStore{p, 1024} })
+	server.login()
+	server.expect(server.do(http.MethodGet, "/session", nil), http.StatusOK)
+	form := url.Values{"to": {"b@example.test"}, "text": {strings.Repeat("body ", 500)}}
 	server.expect(server.do(http.MethodPost, "/messages", form), http.StatusRequestEntityTooLarge)
 }
 

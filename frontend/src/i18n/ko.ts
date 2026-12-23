@@ -578,6 +578,7 @@ export const ko = {
     forward: '전달',
     to: '받는사람:',
     cc: '참조:',
+    bcc: '숨은참조:',
     date: '날짜:',
     undisclosed: '비공개',
     loadingMessage: '메일 불러오는 중…',

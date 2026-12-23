@@ -591,6 +591,7 @@ export const hi = {
     forward: 'आगे भेजें',
     to: 'प्राप्तकर्ता:',
     cc: 'प्रतिलिपि:',
+    bcc: 'गुप्त प्रतिलिपि:',
     date: 'तारीख:',
     undisclosed: 'अप्रकट',
     loadingMessage: 'संदेश लोड हो रहा है...',

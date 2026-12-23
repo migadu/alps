@@ -121,11 +121,12 @@ func TestOutgoingMessage_Headers(t *testing.T) {
 	}
 }
 
-// A draft names its Bcc, so that it is sent to them once it is reopened. The
+// The message as Drafts and Sent store it names its Bcc: a draft is sent to
+// them once it is reopened, and the copy in Sent says who they were. The
 // message written for sending, above, still does not.
-func TestOutgoingMessage_ADraftNamesItsBcc(t *testing.T) {
+func TestOutgoingMessage_TheStoredMessageNamesItsBcc(t *testing.T) {
 	var buf bytes.Buffer
-	if _, err := outgoing().asDraft().WriteTo(&buf); err != nil {
+	if _, err := outgoing().asStored().WriteTo(&buf); err != nil {
 		t.Fatal(err)
 	}
 	r, err := mail.CreateReader(&buf)
@@ -134,10 +135,10 @@ func TestOutgoingMessage_ADraftNamesItsBcc(t *testing.T) {
 	}
 	bcc, err := r.Header.AddressList("Bcc")
 	if err != nil || len(bcc) != 1 || bcc[0].Address != "hidden@example.com" {
-		t.Errorf("the draft's Bcc is %v (%v)", bcc, err)
+		t.Errorf("the stored message's Bcc is %v (%v)", bcc, err)
 	}
 	if to, _ := r.Header.AddressList("To"); len(to) != 1 || to[0].Address != "charles@example.com" {
-		t.Errorf("the draft's To is %v", to)
+		t.Errorf("the stored message's To is %v", to)
 	}
 }
 

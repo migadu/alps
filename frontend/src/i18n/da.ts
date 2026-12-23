@@ -593,6 +593,7 @@ export const da: TranslationDictionary = {
     forward: 'Videresend',
     to: 'Til:',
     cc: 'Cc:',
+    bcc: 'Bcc:',
     date: 'Dato:',
     undisclosed: 'Skjulte modtagere',
     loadingMessage: 'Indlæser besked...',

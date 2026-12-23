@@ -580,6 +580,7 @@ export const zhHans: TranslationDictionary = {
     forward: '转发',
     to: '收件人:',
     cc: '抄送:',
+    bcc: '暗送:',
     date: '日期:',
     undisclosed: '未公开',
     loadingMessage: '正在加载邮件 ...',

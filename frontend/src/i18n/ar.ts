@@ -643,6 +643,7 @@ export const ar = {
     forward: 'إعادة توجيه',
     to: 'إلى:',
     cc: 'نسخة:',
+    bcc: 'نسخة مخفية:',
     date: 'التاريخ:',
     undisclosed: 'غير معلن',
     loadingMessage: 'جارٍ تحميل الرسالة...',

@@ -591,6 +591,7 @@ export const pt = {
     forward: 'Reencaminhar',
     to: 'Para:',
     cc: 'Cc:',
+    bcc: 'Bcc:',
     date: 'Data:',
     undisclosed: 'Destinatários ocultos',
     loadingMessage: 'A carregar a mensagem...',

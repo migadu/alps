@@ -578,6 +578,7 @@ export const id = {
     forward: 'Teruskan',
     to: 'Kepada:',
     cc: 'Cc:',
+    bcc: 'Bcc:',
     date: 'Tanggal:',
     undisclosed: 'Dirahasiakan',
     loadingMessage: 'Memuat pesan...',

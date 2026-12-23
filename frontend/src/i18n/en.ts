@@ -591,6 +591,7 @@ export const en = {
     forward: 'Forward',
     to: 'To:',
     cc: 'Cc:',
+    bcc: 'Bcc:',
     date: 'Date:',
     undisclosed: 'Undisclosed',
     loadingMessage: 'Loading message...',

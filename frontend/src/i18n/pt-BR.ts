@@ -602,6 +602,7 @@ export const ptBR = {
     forward: 'Encaminhar',
     to: 'Para:',
     cc: 'Cc:',
+    bcc: 'Cco:',
     date: 'Data:',
     undisclosed: 'Destinatários Ocultos',
     loadingMessage: 'Carregando a mensagem...',

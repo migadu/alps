@@ -125,6 +125,12 @@ test("a draft reopened from Drafts keeps its Bcc, and is sent to them without na
   const sent = await waitForSent((m) => m.data.includes(`Subject: ${subject}`), 20_000);
   expect(sent.recipients).toContain(hidden);
   expect(sent.data).not.toContain(hidden);
+
+  // The user's own copy says who they were.
+  await openFolder(page, "Sent");
+  await row(page, subject).first().click();
+  await expect(reader).toContainText("Bcc:");
+  await expect(reader.locator(`alps-recipient-pill[address="${hidden}"]`)).toBeVisible();
 });
 
 test("an autosaved draft keeps changed and cleared Bcc when edited again without reloading Drafts", async ({ page }) => {

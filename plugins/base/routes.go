@@ -3361,16 +3361,27 @@ func handleComposeNew(ctx *alps.Context) error {
 
 	// Check the complete encoded representation before APPEND or SMTP.
 	// In particular, avoid delivering a message whose Sent copy cannot fit.
-	if maximum := ctx.Session.KnownMessageSizeLimit(); maximum >= 0 {
-		var encoded provider.OutgoingMessageWriter = msg
-		if saveAsDraft {
-			encoded = msg.asDraft()
+	// That copy names the Bcc the message delivered does not, and only the
+	// mail store's own limit is about it.
+	type sized struct {
+		encoded provider.OutgoingMessageWriter
+		maximum int64
+	}
+	checks := []sized{{msg, ctx.Session.KnownMessageSizeLimit()}}
+	if saveAsDraft {
+		checks = []sized{{msg.asStored(), ctx.Session.KnownMessageSizeLimit()}}
+	} else if len(msg.Bcc) > 0 {
+		checks = append(checks, sized{msg.asStored(), ctx.Session.KnownAppendSizeLimit()})
+	}
+	for _, check := range checks {
+		if check.maximum < 0 {
+			continue
 		}
-		size, sizeErr := encoded.WriteTo(io.Discard)
+		size, sizeErr := check.encoded.WriteTo(io.Discard)
 		if sizeErr != nil {
 			return sizeErr
 		}
-		if size > maximum {
+		if size > check.maximum {
 			return respondMessageTooLarge(ctx, errMessageTooLarge)
 		}
 	}
@@ -3425,7 +3436,7 @@ func handleComposeNew(ctx *alps.Context) error {
 			if drafts == nil {
 				held, err := storeOnce(p, &tried, provider.MailboxTypeDrafts, msg.MessageID, draftPath, func() error {
 					var err error
-					drafts, uid, size, err = appendMessageWithProvider(p, msg.asDraft(), provider.MailboxTypeDrafts)
+					drafts, uid, size, err = appendMessageWithProvider(p, msg.asStored(), provider.MailboxTypeDrafts)
 					return err
 				})
 				if err != nil {
@@ -3610,7 +3621,7 @@ func handleComposeNew(ctx *alps.Context) error {
 		}()
 		if sentName == "" {
 			held, err := storeOnce(p, &tried, provider.MailboxTypeSent, msg.MessageID, nil, func() error {
-				sent, _, _, err := appendMessageWithProvider(p, msg, provider.MailboxTypeSent)
+				sent, _, _, err := appendMessageWithProvider(p, msg.asStored(), provider.MailboxTypeSent)
 				if err == nil {
 					sentName = sent.Name()
 				}

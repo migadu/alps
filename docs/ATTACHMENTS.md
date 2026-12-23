@@ -87,7 +87,7 @@ The effective limit, the one the server enforces and `/session` and `/settings` 
 
 SMTP capabilities are probed without authentication through the account's configured submission route, using short timeouts, and cached per session for ten minutes. An unavailable server or an unadvertised limit does not prevent reading mail; the configured and other known limits still apply. A message submission uses the live SMTP capability and supplies its encoded `SIZE` with `MAIL`.
 
-ALPS also checks the complete encoded message before submission when a limit is known, including whether its Sent copy can fit. An IMAP `TOOBIG` refusal or SMTP 552 returns HTTP 413 with `message_too_large`; the composer keeps its contents and asks the user to shorten the message or remove attachments. Mailbox limits that could not be discovered are handled by this refusal path. An explicit `APPENDLIMIT=0` forbids storage: ALPS reports a zero attachment budget and refuses submission before SMTP so the Sent copy cannot be lost.
+ALPS also checks the complete encoded message before submission when a limit is known, including whether its Sent copy, which also names the Bcc recipients, can fit. An IMAP `TOOBIG` refusal or SMTP 552 returns HTTP 413 with `message_too_large`; the composer keeps its contents and asks the user to shorten the message or remove attachments. Mailbox limits that could not be discovered are handled by this refusal path. An explicit `APPENDLIMIT=0` forbids storage: ALPS reports a zero attachment budget and refuses submission before SMTP so the Sent copy cannot be lost.
 
 ### 2. Per-Session Limit (`max_session_attachment_mib`)
 - **Default**: 128 MiB

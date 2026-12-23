@@ -617,6 +617,7 @@ export const ru = {
     forward: 'Переслать',
     to: 'Кому:',
     cc: 'Копия:',
+    bcc: 'Скрытая копия:',
     date: 'Дата:',
     undisclosed: 'Не указано',
     loadingMessage: 'Загрузка письма...',

@@ -148,7 +148,7 @@ Your account's own address, the one you signed in as, is not looked up, because 
 - When you compose in HTML, the text encrypted is the message's HTML source; otherwise it is the plain text.
 - Your own key is the public half of your unlocked private key. Encrypting to it lets you read the copy in Sent.
 - The result is one ASCII-armored `-----BEGIN PGP MESSAGE-----` block, signed and encrypted. It replaces the text body, and the HTML body is dropped.
-- The message goes out as a single `text/plain` part (inline PGP), and the copy saved to Sent is the same message.
+- The message goes out as a single `text/plain` part (inline PGP), and the copy saved to Sent is the same message, with a Bcc header when it had Bcc recipients.
 
 ---
 
