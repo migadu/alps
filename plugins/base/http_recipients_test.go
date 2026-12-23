@@ -103,9 +103,9 @@ func (s *testServer) storedHeader(mailbox, uid string) mail.Header {
 // A draft keeps its Bcc. It was stored with From, To and Cc only, so a draft
 // reopened from Drafts, on another device or after a reload, had none, and
 // was sent without the Bcc recipients the user had added. The message sent
-// still names none of them, and neither does its copy in Sent; they receive
-// it from the SMTP envelope alone.
-func TestHTTP_ADraftKeepsItsBccAndTheMessageSentNamesNone(t *testing.T) {
+// still names none of them; they receive it from the SMTP envelope alone. Its
+// copy in Sent, which only the user reads, says who they were.
+func TestHTTP_ADraftAndTheSentCopyKeepTheBccAndTheMessageSentNamesNone(t *testing.T) {
 	smtpServer, rec := listenRecorder(t)
 	s := newTestServerWithSMTP(t, smtpServer)
 	s.login()
@@ -172,8 +172,10 @@ func TestHTTP_ADraftKeepsItsBccAndTheMessageSentNamesNone(t *testing.T) {
 	if len(sent) != 1 {
 		t.Fatalf("Sent holds %d messages", len(sent))
 	}
-	if h := s.storedHeader("Sent", sent[0].UID); h.Get("Bcc") != "" {
-		t.Errorf("the copy in Sent names Bcc %q", h.Get("Bcc"))
+	filed := s.storedHeader("Sent", sent[0].UID)
+	bcc, err = filed.AddressList("Bcc")
+	if err != nil || len(bcc) != 2 || bcc[0].Name != "Hopper, Grâce" || bcc[0].Address != "grace@remote.test" || bcc[1].Address != "hidden@remote.test" {
+		t.Errorf("the copy in Sent is stored with Bcc %v (%v), want Grace and hidden@remote.test", bcc, err)
 	}
 }
 

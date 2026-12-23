@@ -79,7 +79,7 @@ func TestHTTP_AQuotedLocalPartIsDeliveredWithoutExposingBcc(t *testing.T) {
 	}
 	r := s.do("GET", "/mailboxes/Sent/messages/"+sent[0].UID+"/raw", nil)
 	s.expect(r, http.StatusOK)
-	if strings.Contains(string(r.body), "a;b") {
-		t.Fatal("Sent copy exposes the Bcc")
+	if want := `Bcc: <"a;b"@remote.test>`; !strings.Contains(string(r.body), want) {
+		t.Fatalf("the copy in Sent has no %s:\n%s", want, headerSection(string(r.body)))
 	}
 }
