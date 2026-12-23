@@ -683,11 +683,28 @@ export class AlpsWebauthnSettings extends LitElement {
                             autocorrect="off"
                             autocapitalize="none"
                             spellcheck="false"
+                            autofocus
                             aria-invalid=${this.totpCodeError ? 'true' : nothing}
                             aria-describedby=${this.totpCodeError ? 'totp-code-error' : nothing}
                             ?disabled=${this.totpBusy}
                             .value=${live(this.totpCode)}
-                            @input=${(e: Event) => { this.totpCode = (e.target as HTMLInputElement).value; this.totpCodeError = ''; }}
+                            @input=${(e: Event) => {
+                                const input = e.target as HTMLInputElement;
+                                // Keep at most six non-whitespace characters so an
+                                // extra digit never hides behind the six boxes.
+                                let count = 0;
+                                let next = '';
+                                for (const ch of input.value) {
+                                    if (!/\s/.test(ch)) {
+                                        if (count >= 6) break;
+                                        count++;
+                                    }
+                                    next += ch;
+                                }
+                                if (next !== input.value) input.value = next;
+                                this.totpCode = next;
+                                this.totpCodeError = '';
+                            }}
                         />
                     </alps-code-cells>
                     ${this.totpCodeError ? html`<p id="totp-code-error" class="field-error" role="alert">${this.totpCodeError}</p>` : nothing}

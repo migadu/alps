@@ -67,12 +67,25 @@ export class AlpsCodeCells extends LitElement {
       outline: 2px solid transparent;
     }
 
-    /* Where the caret would be: the input's own is not shown. */
+    /* Where the caret would be: the input's own is not shown. A border keeps
+       it visible in forced-colors mode, which drops background fills. */
     :host([focused]) .cell.next:empty::after {
       content: '';
-      width: 1px;
+      width: 0;
       height: 45%;
-      background: var(--text-primary, #111827);
+      border-inline-start: 1px solid var(--text-primary, #111827);
+    }
+
+    :host([focused]) .cell.selected {
+      background: color-mix(in srgb, var(--accent-color, #005A9E) 18%, var(--alps-input-bg, var(--bg-primary, #ffffff)));
+    }
+
+    @media (forced-colors: active) {
+      :host([focused]) .cell.selected {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+      }
     }
 
     :host([invalid]) .cell {
@@ -99,15 +112,23 @@ export class AlpsCodeCells extends LitElement {
       border: none !important;
       background: transparent !important;
       box-shadow: none !important;
-      /* Transparent, not gone: forced colors give it a system colour, around
-         the boxes. */
-      outline: 2px solid transparent !important;
+      /* Drawn only while focused (below), so forced colors do not ring an
+         unfocused code field. */
+      outline: none !important;
       color: transparent !important;
+      /* Hide Chromium/WebKit UA autofill text fill so digits do not double-paint. */
+      -webkit-text-fill-color: transparent !important;
       caret-color: transparent !important;
       font-size: 16px !important;
       letter-spacing: 0 !important;
       text-align: center !important;
       opacity: 1 !important;
+    }
+
+    /* Transparent, not gone: forced colors give it a system colour around the
+       boxes while the input is focused. */
+    ::slotted(input:focus) {
+      outline: 2px solid transparent !important;
     }
   `];
 
@@ -134,6 +155,10 @@ export class AlpsCodeCells extends LitElement {
   @state()
   private typed: string | null = null;
 
+  /** Whether the whole value is selected (e.g. Ctrl/Cmd+A). */
+  @state()
+  private allSelected = false;
+
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener('focusin', this._focusIn);
@@ -159,7 +184,13 @@ export class AlpsCodeCells extends LitElement {
   }
 
   protected willUpdate(changed: Map<string, unknown>) {
-    if (changed.has('value')) this.typed = null;
+    if (changed.has('value')) {
+      this.typed = null;
+    } else if (this.typed !== null && this.input && this.input.value !== this.typed) {
+      // Keep `typed` in sync if a consumer rejects or resets the input's value
+      // without changing `value`.
+      this.typed = this.input.value === this.value ? null : this.input.value;
+    }
   }
 
   /** An input focused before its events were listened to, as one focused
@@ -180,9 +211,11 @@ export class AlpsCodeCells extends LitElement {
 
   private _focusOut = () => {
     this.focused = false;
+    this.allSelected = false;
   };
 
   private _heard = () => {
+    this.allSelected = false;
     this.typed = this.input?.value ?? null;
   };
 
@@ -200,10 +233,16 @@ export class AlpsCodeCells extends LitElement {
     input.form.requestSubmit();
   };
 
-  private _caretToEnd = () => {
+  private _caretToEnd = (e?: Event) => {
     const input = this.input;
     if (!input || !input.matches(':focus')) return;
     const end = input.value.length;
+    // Preserve full selection from Ctrl/Cmd+A so Backspace or paste replaces it.
+    if (e?.type !== 'click' && end > 0 && input.selectionStart === 0 && input.selectionEnd === end) {
+      this.allSelected = true;
+      return;
+    }
+    this.allSelected = false;
     if (input.selectionStart === end && input.selectionEnd === end) return;
     try {
       input.setSelectionRange(end, end);
@@ -219,8 +258,9 @@ export class AlpsCodeCells extends LitElement {
     const half = this.length % 2 === 0 && this.length > 2 ? this.length / 2 - 1 : -1;
     const cells = [];
     for (let i = 0; i < this.length; i++) {
+      const selected = this.allSelected && i < characters.length ? 'selected' : '';
       // No space inside the box: an empty one is :empty, and draws the caret.
-      cells.push(html`<div class="cell field ${i === next ? 'next' : ''} ${i === half ? 'ends-group' : ''}">${characters[i] ?? ''}</div>`);
+      cells.push(html`<div class="cell field ${i === next ? 'next' : ''} ${i === half ? 'ends-group' : ''} ${selected}">${characters[i] ?? ''}</div>`);
     }
     return html`<div class="cells" aria-hidden="true">${cells}</div><slot></slot>`;
   }

@@ -169,6 +169,7 @@ describe('adding the authenticator app', () => {
     expect(input.getAttribute('autocapitalize')).toBe('none');
     expect(input.getAttribute('spellcheck')).toBe('false');
     expect(input.getAttribute('enterkeyhint')).toBe('done');
+    expect(input.hasAttribute('autofocus')).toBe(true);
     const label = setup.querySelector<HTMLLabelElement>('label[for="totp-code"]')!;
     // The label names the input, so a click on it is a click on the field.
     expect(label.control).toBe(input);
@@ -294,6 +295,19 @@ describe('adding the authenticator app', () => {
     await save(el);
     expect(calls('/settings/2fa/totp/finish')).toHaveLength(0);
     expect(codeError(el)).toBe('webauthn.totp.instruction');
+  });
+
+  it('ignores extra digits beyond six so none hide behind the boxes', async () => {
+    answers['/settings/2fa/totp/finish'] = () => {
+      app = { addedAt: '2026-12-21T10:00:00Z' };
+      return json(200, { success: true });
+    };
+    const el = await pane();
+    await beginApp(el);
+    await typeCode(el, '12345678');
+    expect(codeField(el).value).toBe('123456');
+    await save(el);
+    expect(sent('/settings/2fa/totp/finish')).toEqual([{ code: '123456' }]);
   });
 
   it('saves nothing on Cancel', async () => {

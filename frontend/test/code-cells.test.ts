@@ -96,17 +96,52 @@ describe('the boxes of a code', () => {
     expect(shown(el)).toEqual(['', '', '', '', '', '']);
   });
 
-  it('say when the input has the focus, and keep the caret after the last digit', async () => {
+  it('say when the input has the focus, keep full selection, and collapse partial selection to the end', async () => {
     const { el, input } = await cells('493');
     input.focus();
     await el.updateComplete;
     expect(el.hasAttribute('focused')).toBe(true);
+    // Partial selection collapses after the last digit.
+    input.setSelectionRange(1, 2);
+    input.dispatchEvent(new Event('select', { bubbles: true }));
+    await el.updateComplete;
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+    expect(shadowAll(el, '.cell.selected')).toHaveLength(0);
+    // Full selection (e.g. Ctrl/Cmd+A) stays selected so Backspace or paste replaces all.
     input.setSelectionRange(0, 3);
     input.dispatchEvent(new Event('select', { bubbles: true }));
+    await el.updateComplete;
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 3]);
+    expect(shadowAll(el, '.cell').map((c) => c.classList.contains('selected'))).toEqual([true, true, true, false, false, false]);
+    // Clicking collapses back to the end and clears the selection highlight.
+    input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await el.updateComplete;
     expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+    expect(shadowAll(el, '.cell.selected')).toHaveLength(0);
+    // Typing or blurring also clears full selection.
+    input.setSelectionRange(0, 3);
+    input.dispatchEvent(new Event('select', { bubbles: true }));
+    await el.updateComplete;
+    await enter(el, input, '9');
+    expect(shadowAll(el, '.cell.selected')).toHaveLength(0);
+    input.setSelectionRange(0, 1);
+    input.dispatchEvent(new Event('select', { bubbles: true }));
+    await el.updateComplete;
     input.blur();
     await el.updateComplete;
     expect(el.hasAttribute('focused')).toBe(false);
+    expect(shadowAll(el, '.cell.selected')).toHaveLength(0);
+  });
+
+  it('syncs typed state if a consumer resets input.value back to unchanged value', async () => {
+    const { el, input } = await cells('12');
+    await enter(el, input, '123');
+    expect(shown(el)).toEqual(['1', '2', '3', '', '', '']);
+    // Consumer rejects the edit and resets input.value without changing el.value.
+    input.value = '12';
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(shown(el)).toEqual(['1', '2', '', '', '', '']);
   });
 
   it("submit the input's form on Enter, and leave an input method its own Enter", async () => {
