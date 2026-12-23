@@ -329,7 +329,7 @@ In Day and Week views, timed events that overlap appear side by side within thei
 
 The month or day shown in the Calendar toolbar is a button that opens **Go to date**; its **Go** button opens the selected date in Day view. Browser Back returns to the previous view.
 
-**Agenda** lists events and shown tasks for seven days starting at the selected date. Previous and Next move by seven days. Use the checkbox beside a task to complete it or reopen it. Select the rest of the entry to open it beside the calendar. In Month, select **+N more** to open Agenda at that day and see the events that did not fit.
+**Agenda** lists events and shown tasks for seven days starting at the selected date. Previous and Next move by seven days. Use the checkbox beside a task to complete it or reopen it. Select the rest of the entry to open it beside the calendar. In Month, select **+N more** on a day to list everything on that day over the grid, without leaving the month. Select an entry to open it beside the calendar, or the date at the top of the list to open Agenda at that day. Escape, the close button or a click elsewhere closes the list. On a phone, where a day shows only a count, selecting the count opens Agenda at that day.
 
 In Month, Week and Day, an event or task on the grid can be focused with Tab and opened with Enter or Space. The focus stays on it; Escape closes the panel.
 

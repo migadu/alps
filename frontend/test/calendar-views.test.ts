@@ -8,7 +8,7 @@
  * inheriting the machine's.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, mount, record, shadow, shadowAll } from './helpers/dom';
+import { cleanup, mount, record, shadow, shadowAll, update } from './helpers/dom';
 import { I18nStore } from '../src/store/i18n-store';
 import { getCalendarColor, isAllDayEvent, weekStart, type EventData } from '../../plugins/caldav/frontend/calendar-service';
 import '../../plugins/caldav/frontend/calendar-month-view';
@@ -496,6 +496,143 @@ it('shows a labelled cue for tentative, unanswered and cancelled events in the g
     });
     expect(labels).toEqual(expected);
   }
+});
+
+it('opens a month day\'s overflow in place, with every event of the day', async () => {
+  inZone('UTC');
+  const day = new Date(2024, 8, 10);
+  const events = [
+    ...Array.from({ length: 5 }, (_, i) => event({
+      uid: `t${i}`, summary: `Timed ${i + 1}`,
+      start: `2024-09-10T${String(9 + i).padStart(2, '0')}:00:00Z`, end: `2024-09-10T${String(9 + i).padStart(2, '0')}:30:00Z`,
+    })),
+    event({ uid: 'all', summary: 'All day', start: '2024-09-10', end: '2024-09-11', allDay: true }),
+  ];
+  const month = await mount('calendar-month-view', { date: day, events, i18nStore: i18n });
+  const agenda = record<CustomEvent<{ date: Date }>>(month, 'show-day-events');
+  const created = record(month, 'create-event');
+  const opened = record<CustomEvent<{ event: EventData }>>(month, 'open-event');
+  const popup = shadow<HTMLElement & { openState: boolean; updateComplete: Promise<unknown> }>(month, 'alps-popup.day-events');
+  const more = shadow<HTMLButtonElement>(month, 'button.more-events');
+  expect(more.textContent?.trim()).toBe('+2 more');
+  expect(more.getAttribute('slot')).toBe('trigger');
+
+  more.click();
+  await popup.updateComplete;
+  expect(popup.openState).toBe(true);
+  expect(more.getAttribute('aria-expanded')).toBe('true');
+  // The month stays: nothing asks for Agenda, and the day under the list adds no event.
+  expect(agenda).toHaveLength(0);
+  expect(created).toHaveLength(0);
+
+  const list = shadow(month, '.day-popover');
+  expect(list.getAttribute('aria-label')).toContain('September 10, 2024');
+  const entries = Array.from(list.querySelectorAll<HTMLButtonElement>('.event-chip'));
+  expect(entries.map(entry => entry.querySelector('.event-chip-title')?.textContent)).toEqual(
+    ['All day', 'Timed 1', 'Timed 2', 'Timed 3', 'Timed 4', 'Timed 5']);
+  expect(entries.every(entry => entry.getAttribute('draggable') === 'false')).toBe(true);
+
+  // An entry opens its event, as a chip in the cell does, and the list goes.
+  entries[5].click();
+  await popup.updateComplete;
+  expect(opened.map(e => e.detail.event.uid)).toEqual(['t4']);
+  expect(created).toHaveLength(0);
+  expect(popup.openState).toBe(false);
+
+  // The close button closes it, and nothing else happens.
+  more.click();
+  await popup.updateComplete;
+  expect(popup.openState).toBe(true);
+  shadow<HTMLElement>(month, '.day-popover-close').click();
+  await popup.updateComplete;
+  expect(popup.openState).toBe(false);
+  expect(created).toHaveLength(0);
+
+  // The date at its head is the way on to the whole day.
+  more.click();
+  await popup.updateComplete;
+  shadow<HTMLButtonElement>(month, '.day-popover-date').click();
+  await popup.updateComplete;
+  expect(agenda.map(e => e.detail.date.getDate())).toEqual([10]);
+  expect(popup.openState).toBe(false);
+  expect(created).toHaveLength(0);
+});
+
+it('keeps a month day\'s open list through new events, and closes it when the month moves', async () => {
+  inZone('UTC');
+  const events = Array.from({ length: 6 }, (_, i) => event({
+    uid: `t${i}`, summary: `Timed ${i + 1}`,
+    start: `2024-09-10T${String(9 + i).padStart(2, '0')}:00:00Z`, end: `2024-09-10T${String(9 + i).padStart(2, '0')}:30:00Z`,
+  }));
+  const month = await mount('calendar-month-view', { date: new Date(2024, 8, 10), events, i18nStore: i18n });
+  const popup = shadow<HTMLElement & { openState: boolean; updateComplete: Promise<unknown> }>(month, 'alps-popup.day-events');
+  shadow<HTMLButtonElement>(month, 'button.more-events').click();
+  await popup.updateComplete;
+  expect(popup.openState).toBe(true);
+
+  const added = event({ uid: 'late', summary: 'Late', start: '2024-09-10T20:00:00Z', end: '2024-09-10T21:00:00Z' });
+  await update(month, { events: [...events, added], date: new Date(2024, 8, 12) });
+  await popup.updateComplete;
+  expect(popup.openState).toBe(true);
+  expect(shadowAll(month, '.day-popover .event-chip')).toHaveLength(7);
+  expect(shadow(month, 'button.more-events').textContent?.trim()).toBe('+3 more');
+
+  const october = Array.from({ length: 6 }, (_, i) => event({
+    uid: `o${i}`, summary: `October ${i + 1}`,
+    start: `2024-10-08T${String(9 + i).padStart(2, '0')}:00:00Z`, end: `2024-10-08T${String(9 + i).padStart(2, '0')}:30:00Z`,
+  }));
+  await update(month, { date: new Date(2024, 9, 1), events: october });
+  for (const each of shadowAll<HTMLElement & { openState: boolean; updateComplete: Promise<unknown> }>(month, 'alps-popup.day-events')) {
+    await each.updateComplete;
+    expect(each.openState).toBe(false);
+  }
+});
+
+it('keeps the newly opened day\'s list when the previous day\'s deferred close arrives', async () => {
+  inZone('UTC');
+  const dayA = Array.from({ length: 5 }, (_, i) => event({
+    uid: `a${i}`, summary: `Day A ${i + 1}`,
+    start: `2024-09-10T${String(9 + i).padStart(2, '0')}:00:00Z`, end: `2024-09-10T${String(9 + i).padStart(2, '0')}:30:00Z`,
+  }));
+  const dayB = Array.from({ length: 5 }, (_, i) => event({
+    uid: `b${i}`, summary: `Day B ${i + 1}`,
+    start: `2024-09-11T${String(9 + i).padStart(2, '0')}:00:00Z`, end: `2024-09-11T${String(9 + i).padStart(2, '0')}:30:00Z`,
+  }));
+  const month = await mount('calendar-month-view', { date: new Date(2024, 8, 10), events: [...dayA, ...dayB], i18nStore: i18n });
+  const popups = shadowAll<HTMLElement & { openState: boolean; updateComplete: Promise<unknown> }>(month, 'alps-popup.day-events');
+  const buttons = shadowAll<HTMLButtonElement>(month, 'button.more-events');
+  expect(popups).toHaveLength(2);
+
+  buttons[0].click();
+  await popups[0].updateComplete;
+  buttons[1].click();
+  await popups[1].updateComplete;
+  // Simulate the async light-dismiss popup-close from Day A arriving after Day B opened.
+  popups[0].dispatchEvent(new CustomEvent('popup-close', { bubbles: true, composed: true }));
+  await popups[1].updateComplete;
+
+  expect(shadow(month, '.day-popover').getAttribute('aria-label')).toContain('September 11, 2024');
+  expect(shadowAll(month, '.day-popover .event-chip')).toHaveLength(5);
+});
+
+it('clears the open day when its overflow shrinks to four or fewer events', async () => {
+  inZone('UTC');
+  const events = Array.from({ length: 5 }, (_, i) => event({
+    uid: `t${i}`, summary: `Timed ${i + 1}`,
+    start: `2024-09-10T${String(9 + i).padStart(2, '0')}:00:00Z`, end: `2024-09-10T${String(9 + i).padStart(2, '0')}:30:00Z`,
+  }));
+  const month = await mount('calendar-month-view', { date: new Date(2024, 8, 10), events, i18nStore: i18n });
+  const popup = shadow<HTMLElement & { openState: boolean; updateComplete: Promise<unknown> }>(month, 'alps-popup.day-events');
+  shadow<HTMLButtonElement>(month, 'button.more-events').click();
+  await popup.updateComplete;
+  expect(shadowAll(month, '.day-popover')).toHaveLength(1);
+
+  await update(month, { events: events.slice(0, 4) });
+  expect(shadowAll(month, '.day-popover')).toHaveLength(0);
+
+  await update(month, { events });
+  expect(shadowAll(month, 'button.more-events')).toHaveLength(1);
+  expect(shadowAll(month, '.day-popover')).toHaveLength(0);
 });
 
 it('shows day count triggers in compact month view and opens the day agenda', async () => {
