@@ -731,7 +731,7 @@ test('pasted rich signatures survive reload and reach both parts of a new messag
   try {
     await page.goto('/#/settings/identity');
     const settings = page.locator('settings-window');
-    await settings.getByRole('radio', { name: 'Rich Text' }).click();
+    await settings.getByRole('radio', { name: 'Formatted' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await editor.evaluate(el => {
@@ -802,7 +802,7 @@ test('a resized signature logo survives settings, a saved draft and delivery as 
     const input = (await field.boundingBox())!;
     expect(Math.abs(box.x - input.x)).toBeLessThan(2);
     expect(box.y + box.height).toBeLessThanOrEqual(input.y);
-    await toggle.getByRole('radio', { name: 'Rich Text' }).click();
+    await toggle.getByRole('radio', { name: 'Formatted' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await editor.evaluate(async el => {
@@ -870,7 +870,7 @@ test('a photograph in a signature stays sharp from the settings to the delivered
   try {
     await page.goto('/#/settings/identity');
     const settings = page.locator('settings-window');
-    await settings.getByRole('radio', { name: 'Rich Text' }).click();
+    await settings.getByRole('radio', { name: 'Formatted' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     // Shapes on a noisy ground, which PNG stores in more than there is room for.
@@ -948,7 +948,7 @@ test('a signature with a table, styles and logos goes from the paste to the deli
   try {
     await page.goto('/#/settings/identity');
     const settings = page.locator('settings-window');
-    await settings.getByRole('radio', { name: 'Rich Text' }).click();
+    await settings.getByRole('radio', { name: 'Formatted' }).click();
     const editor = settings.locator('.ProseMirror');
     await editor.click();
     await editor.evaluate(el => {
@@ -964,16 +964,18 @@ test('a signature with a table, styles and logos goes from the paste to the deli
         + '</tr></tbody></table>');
       el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
     });
-    const html = settings.getByRole('radio', { name: 'HTML', exact: true });
-    await expect(html).toBeChecked();
+    // The rich text cannot hold it: it is shown as it looks, its source out of sight.
+    await expect(editor).toHaveCount(0);
+    await expect(settings.locator('alps-textarea textarea')).toBeHidden();
     const preview = settings.locator('iframe').contentFrame();
     await expect(preview.locator('td')).toHaveCount(2);
     await expect(preview.locator('img[alt="Own"]')).toHaveJSProperty('naturalWidth', 640);
     await expect(preview.locator('img[alt="Web"]')).toHaveJSProperty('naturalWidth', 1);
     await expect(settings).toContainText('Autosaved');
     await page.reload();
-    await expect(html).toBeChecked();
+    await expect(settings.getByRole('radio', { name: 'Formatted' })).toBeChecked();
     await expect(preview.locator('td')).toHaveCount(2);
+    await expect(editor).toHaveCount(0);
     await settings.locator('.close-btn').click();
 
     const composer = await openComposer(page);

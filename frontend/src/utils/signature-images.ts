@@ -1,5 +1,5 @@
 import { imageTypes } from './attachment-utils';
-import { hostedImage, inlineImageWidth, MAX_SIGNATURE_SIZE, signatureFromSource, signatureSize } from './signature';
+import { cleanSignature, hostedImage, inlineImageWidth, MAX_SIGNATURE_SIZE, signatureFromSource, signatureSize } from './signature';
 
 /** The bounds a logo is first shown in. */
 const SHOWN = [320, 160] as const;
@@ -72,14 +72,43 @@ export function embeddedImages(html: string): string[] {
   return [...new Set(sources.filter(embedded))];
 }
 
-/** Each image of a source, scaled as a pasted logo is. One that is no image maps to null. */
-export async function scaleEmbedded(html: string, images: string[]): Promise<Map<string, string | null>> {
+/** Each image of a source, scaled as a pasted logo is. One that is no image
+ * maps to null. `used` is what the signature takes beside this source. */
+export async function scaleEmbedded(html: string, images: string[], used = 0): Promise<Map<string, string | null>> {
   const rest = images.reduce((left, src) => left.split(src).join(''), html);
-  const budget = imageBudget(images.length, signatureSize(signatureFromSource(rest)));
+  const budget = imageBudget(images.length, used + signatureSize(signatureFromSource(rest)));
   const scaled = new Map<string, string | null>();
   for (const src of images) scaled.set(src, await scaleLogo(src, budget).then(logo => logo.src, () => null));
   return scaled;
 }
+
+/** The text of an HTML file, in the encoding its BOM or meta tag names. Word
+ * and Outlook write a signature in the encoding of the system they run on, or
+ * in UTF-16. */
+export async function readHtmlFile(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let charset: string | undefined;
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    charset = 'utf-8';
+  } else if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    charset = 'utf-16le';
+  } else if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    charset = 'utf-16be';
+  } else {
+    charset = /charset\s*=\s*["']?\s*([\w-]+)/i.exec(new TextDecoder('latin1').decode(bytes.subarray(0, 4096)))?.[1];
+  }
+  try {
+    return new TextDecoder(charset ?? 'utf-8').decode(bytes);
+  } catch {
+    return new TextDecoder().decode(bytes);
+  }
+}
+
+export const HTML_FILES = '.html,.htm,text/html';
+
+/** The source in an HTML file, without its head and stylesheets. An image it
+ * names on the user's disk stays, for the editor to say it is left out. */
+export const signatureFile = async (file: File) => cleanSignature(await readHtmlFile(file), src => src || null);
 
 export interface SignaturePaste {
   /** Whether it holds a table or an image on the web, which only the source keeps. */
@@ -91,9 +120,9 @@ export interface SignaturePaste {
 /** Clipboard data must be read before the paste handler returns. A browser
  * can supply the same image as a file and HTML. Replace the image in place
  * so a copied signature keeps its surrounding text and links. An image on the
- * web keeps its address and is never fetched here; one the clipboard names
- * without its bytes, as a path on the user's disk, is left out. `used` is the
- * size of the signature it goes into. */
+ * web keeps its address and is never fetched here. One the clipboard names
+ * without its bytes, as a path on the user's disk, is for the editor to leave
+ * out. `used` is the size of the signature it goes into. */
 export function signaturePaste(html: string, files: File[], used: number): SignaturePaste {
   const template = document.createElement('template');
   template.innerHTML = html;
@@ -105,7 +134,6 @@ export function signaturePaste(html: string, files: File[], used: number): Signa
     const source = local.shift() ?? (embedded(src) ? src : null);
     if (source) images.push([img, source]);
     else if (hostedImage(src)) hosted = true;
-    else img.remove();
   }
   for (const file of local) {
     const img = document.createElement('img');

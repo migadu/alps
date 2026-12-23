@@ -3,42 +3,22 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import { i18nContext, type I18nStore } from '../store/i18n-store';
 import { readUserSettings } from '../store/settings-store';
-import { imageTypes } from '../utils/attachment-utils';
+import { imageTypes, pickFiles } from '../utils/attachment-utils';
+import { fieldStyles } from '../utils/field-styles';
 import { sanitizeMessageHTML } from '../utils/html-sanitizer';
 import { motionStyles } from '../utils/motion';
 import { setupIframeSizing } from '../utils/reader-utils';
 import { cleanSignature, hostedImage, sameSignature, signatureFromSource, signatureImage, signatureMarkup, signatureSize, type Signature } from '../utils/signature';
-import { embeddedImages, scaleEmbedded, signaturePaste } from '../utils/signature-images';
+import { embeddedImages, HTML_FILES, scaleEmbedded, signatureFile, signaturePaste } from '../utils/signature-images';
 import './alps-button';
 import './alps-loader';
 import './alps-textarea';
 
-/** The text of an HTML file, in the encoding its BOM or meta tag names. Word
- * and Outlook write a signature in the encoding of the system they run on, or
- * in UTF-16. */
-export async function readHtmlFile(file: File): Promise<string> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let charset: string | undefined;
-  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
-    charset = 'utf-8';
-  } else if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
-    charset = 'utf-16le';
-  } else if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
-    charset = 'utf-16be';
-  } else {
-    charset = /charset\s*=\s*["']?\s*([\w-]+)/i.exec(new TextDecoder('latin1').decode(bytes.subarray(0, 4096)))?.[1];
-  }
-  try {
-    return new TextDecoder(charset ?? 'utf-8').decode(bytes);
-  } catch {
-    return new TextDecoder().decode(bytes);
-  }
-}
-
 /**
- * A signature edited as its source, with a preview: for one with tables,
- * styles or images on the web, which the rich text editor cannot hold. What
- * leaves here is the cleaned source, never the text as typed.
+ * A signature the rich text editor cannot hold, with tables, styles or images
+ * on the web. It is shown as recipients see it, and edited as its source once
+ * `sourceOpen` opens that. What leaves here is the cleaned source, never the
+ * text as typed.
  */
 @customElement('alps-html-signature')
 export class AlpsHtmlSignature extends LitElement {
@@ -46,18 +26,21 @@ export class AlpsHtmlSignature extends LitElement {
   @property({ attribute: false }) value: Signature = '';
   @property() label = '';
   @property() errorMessage = '';
+  @property({ type: Boolean }) sourceOpen = false;
+  /** Whether the last edit named an image that cannot be part of a message. */
+  imagesLeftOut = false;
   @state() pendingImage?: Promise<void>;
   @state() private source = '';
   @state() private preview = '';
-  @state() private imagesLeftOut = false;
   private displayed?: Signature;
   /** The embedded images scaled here or saved before, the only ones a message can carry. */
   private images = new Set<string>();
   /** Those already tried, so a broken one is not decoded again with every key. */
   private tried = new Set<string>();
   private previewTimer?: ReturnType<typeof setTimeout>;
+  private justOpened = false;
 
-  static styles = [motionStyles, css`
+  static styles = [motionStyles, fieldStyles, css`
     :host { display: block; min-inline-size: 0; --textarea-min-height: 160px; }
     .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-end: 6px; }
     .note, .caption { margin-block: 6px 0; color: var(--text-muted); font-size: 13px; }
@@ -74,7 +57,14 @@ export class AlpsHtmlSignature extends LitElement {
   `];
 
   override focus() {
-    this.renderRoot.querySelector('alps-textarea')?.focus();
+    if (!this.sourceOpen) return this.renderRoot.querySelector<HTMLElement>('alps-button')?.focus();
+    const textarea = this.renderRoot.querySelector('alps-textarea')!;
+    void textarea.updateComplete.then(() => {
+      // Given its value, a textarea has the caret at the end, and scrolls there.
+      if (this.justOpened) this.area.setSelectionRange(0, 0);
+      this.justOpened = false;
+      textarea.focus();
+    });
   }
 
   private disconnectPreviewObserver() {
@@ -93,6 +83,7 @@ export class AlpsHtmlSignature extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues) {
+    if (changed.has('sourceOpen')) this.justOpened = this.sourceOpen;
     // The store echoes each edit. Only a value from elsewhere replaces the source.
     if (!changed.has('value') || (this.displayed !== undefined && sameSignature(this.value, this.displayed))) return;
     this.displayed = this.value;
@@ -156,29 +147,17 @@ export class AlpsHtmlSignature extends LitElement {
     this.commit();
   }
 
+  /** Where the caret is, or at the end while the source is out of sight. */
   private insert(markup: string) {
-    this.area.setRangeText(markup, this.area.selectionStart, this.area.selectionEnd, 'end');
+    const { value, selectionStart, selectionEnd } = this.area;
+    const [from, to] = this.sourceOpen ? [selectionStart, selectionEnd] : [value.length, value.length];
+    this.area.setRangeText(markup, from, to, 'end');
     this.edited();
   }
 
-  private pick(accept: string, use: (files: File[]) => Promise<void>) {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = accept;
-    input.onchange = () => {
-      const files = Array.from(input.files ?? []);
-      if (files.length) this.track(use(files));
-    };
-    input.click();
-  }
-
   private insertFile = async ([file]: File[]) => {
-    // The head and the stylesheets go here, so the source shown is short
-    // enough to read. An image it names on the user's disk stays in the text,
-    // and the note below says it is left out.
-    const text = await readHtmlFile(file);
-    if (!this.isConnected) return;
-    this.insert(cleanSignature(text, src => src || null));
+    const markup = await signatureFile(file);
+    if (this.isConnected) this.insert(markup);
   };
 
   private insertImage = async (files: File[]) => {
@@ -206,18 +185,24 @@ export class AlpsHtmlSignature extends LitElement {
     const t = (key: string) => this.i18n.t(key);
     return html`
       <div class="tools">
-        <alps-button icon="fileCode" @click=${() => this.pick('.html,.htm,text/html', this.insertFile)}>${t('settings.identity.signatureInsertFile')}</alps-button>
-        <alps-button icon="image" ?disabled=${this.pendingImage}
-          @click=${() => this.pick(imageTypes.join(','), this.insertImage)}>${t('floatingComposer.insertImage')}</alps-button>
+        <alps-button icon="code" .pressed=${this.sourceOpen}
+          @click=${() => this.dispatchEvent(new Event('signature-source-toggle'))}>${t('settings.identity.signatureSource')}</alps-button>
+        <alps-button icon="fileText"
+          @click=${() => pickFiles(HTML_FILES, files => this.track(this.insertFile(files)))}>${t('settings.identity.signatureInsertFile')}</alps-button>
+        ${this.sourceOpen ? html`
+          <alps-button icon="image" ?disabled=${this.pendingImage}
+            @click=${() => pickFiles(imageTypes.join(','), files => this.track(this.insertImage(files)))}>${t('floatingComposer.insertImage')}</alps-button>
+        ` : nothing}
         ${this.pendingImage ? html`<alps-loader .text=${t('settings.loading')}></alps-loader>` : nothing}
       </div>
-      <alps-textarea code input-dir="ltr" label=${this.label} .value=${this.source} .errorMessage=${this.errorMessage}
-        @input=${this.edited}
-        @change=${() => this.dispatchEvent(new Event('signature-blur'))}></alps-textarea>
-      <p class="note">${t('settings.identity.signatureHtmlDesc')}</p>
-      ${this.imagesLeftOut ? html`<p class="note left-out" role="status">${t('settings.identity.signatureImagesLeftOut')}</p>` : nothing}
+      <div class="source" ?hidden=${!this.sourceOpen}>
+        <alps-textarea code input-dir="ltr" label=${this.label} .value=${this.source} .errorMessage=${this.errorMessage}
+          @input=${this.edited}
+          @change=${() => this.dispatchEvent(new Event('signature-blur'))}></alps-textarea>
+        <p class="note">${t('settings.identity.signatureHtmlDesc')}</p>
+      </div>
       ${this.preview ? html`
-        <p class="caption">${t('attachment.preview')}</p>
+        ${this.sourceOpen ? html`<p class="caption">${t('attachment.preview')}</p>` : nothing}
         <div class="preview">
           <iframe title=${t('attachment.preview')}
             sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin"
@@ -225,6 +210,10 @@ export class AlpsHtmlSignature extends LitElement {
             @load=${this.showPreview}></iframe>
         </div>
       ` : nothing}
+      ${this.sourceOpen ? nothing : html`
+        <p class="note">${t('settings.identity.signatureLayoutDesc')}</p>
+        ${this.errorMessage ? html`<p class="field-error" role="alert">${this.errorMessage}</p>` : nothing}
+      `}
     `;
   }
 }

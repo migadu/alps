@@ -80,6 +80,18 @@ export async function deleteAttachment(uuid: string) {
   }
 }
 
+/** Asks for files of the types `accept` names. `use` is not called when the dialog is cancelled. */
+export function pickFiles(accept: string, use: (files: File[]) => void) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.onchange = () => {
+    const files = Array.from(input.files ?? []);
+    if (files.length) use(files);
+  };
+  input.click();
+}
+
 export function handleAttachClick(
   composerId: string,
   maxBytes: number,

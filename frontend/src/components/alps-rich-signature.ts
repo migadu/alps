@@ -9,8 +9,8 @@ import { i18nContext, type I18nStore } from '../store/i18n-store';
 import { isComposingKey } from '../utils/active-element';
 import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
-import { clipboardImages, imageTypes } from '../utils/attachment-utils';
-import { maxLogoWidth, signaturePaste } from '../utils/signature-images';
+import { clipboardImages, imageTypes, pickFiles } from '../utils/attachment-utils';
+import { embeddedImages, HTML_FILES, maxLogoWidth, scaleEmbedded, signatureFile, signaturePaste } from '../utils/signature-images';
 import { inlineImageWidth, looksLikeSource, sameSignature, signatureImage, signatureLink, signatureMarkup, signatureSize, type Signature } from '../utils/signature';
 import './alps-button';
 import './alps-icon-btn';
@@ -55,8 +55,9 @@ const SignatureLink = Link.extend({
 
 /** Loaded only for a formatted signature. Pasted HTML goes through the same
  * restricted schema as typed text. A paste that schema would take apart, a
- * table, an image on the web or the source of either, is not put through it:
- * it leaves as `signature-source`, for the editor of the source. */
+ * table, an image on the web or the source of either, is not put through it.
+ * The whole signature leaves as `signature-source` with the paste in it, for
+ * the owner to clean and show in the editor that holds it. */
 @customElement('alps-rich-signature')
 export class AlpsRichSignature extends LitElement {
   @consume({ context: i18nContext }) private i18n!: I18nStore;
@@ -169,14 +170,18 @@ export class AlpsRichSignature extends LitElement {
   }
 
   private pickLogo() {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = imageTypes.join(',');
-    input.onchange = () => {
-      const { scaled } = signaturePaste('', Array.from(input.files ?? []), this.used);
+    pickFiles(imageTypes.join(','), files => {
+      const { scaled } = signaturePaste('', files, this.used);
       if (scaled) this.insertLogo(scaled);
-    };
-    input.click();
+    });
+  }
+
+  /** A file's source, its images scaled. One that is no image is given a
+   * source of no kind that is kept, so it is left out like one on the disk. */
+  private async readFile(file: File) {
+    const markup = await signatureFile(file);
+    const scaled = await scaleEmbedded(markup, embeddedImages(markup), this.used);
+    return [...scaled].reduce((source, [src, logo]) => source.split(src).join(logo ?? 'about:invalid'), markup);
   }
 
   private insertLogo(paste: Promise<string>) {
@@ -239,6 +244,10 @@ export class AlpsRichSignature extends LitElement {
           @click=${this.toggleLink}></alps-icon-btn>
         <alps-icon-btn icon="image" title=${t('floatingComposer.insertImage')} ?disabled=${this.pendingImage}
           @click=${this.pickLogo}></alps-icon-btn>
+        <alps-icon-btn icon="fileText" title=${t('settings.identity.signatureInsertFile')}
+          @click=${() => pickFiles(HTML_FILES, ([file]) => this.openSource(this.readFile(file)))}></alps-icon-btn>
+        <alps-icon-btn icon="code" title=${t('settings.identity.signatureSource')}
+          @click=${() => this.dispatchEvent(new Event('signature-source-toggle'))}></alps-icon-btn>
         ${this.pendingImage ? html`<alps-loader .text=${t('settings.loading')}></alps-loader>` : nothing}
       </div>
       ${this.link === null ? nothing : html`
