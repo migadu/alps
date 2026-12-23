@@ -484,6 +484,7 @@ export const id = {
     sentDraftNotRemoved: "Pesan terkirim, tetapi drafnya tidak dapat dihapus. Jangan kirim lagi.",
     sentNotFiledDraftKept: "Pesan terkirim, tetapi salinan tidak tersimpan dan draf masih ada. Jangan kirim lagi.",
     windowLoadFailed: 'Jendela pesan tidak dapat dimuat.',
+    windowLimit: 'Anda dapat membuka tiga pesan sekaligus. Tutup salah satunya untuk memulai pesan lain.',
     discardFailed: 'Draf tidak dapat dihapus dari server dan masih ada di Draf.',
     attachmentsTooLarge: 'Lampiran melebihi ukuran maksimum yang diizinkan.',
     draftSaveFailedKeepOpen: 'Draf ini tidak dapat disimpan — jendela tetap terbuka agar tidak ada yang hilang',

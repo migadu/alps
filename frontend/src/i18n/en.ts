@@ -495,6 +495,7 @@ export const en = {
     sentDraftNotRemoved: "Message sent, but its draft could not be removed. Do not send it again.",
     sentNotFiledDraftKept: "Message sent, but no Sent copy was saved and its draft remains. Do not send it again.",
     windowLoadFailed: 'The message window could not be loaded.',
+    windowLimit: 'You can have three messages open at once. Close one to start another.',
     discardFailed: 'The draft could not be deleted from the server and is still in Drafts.',
     attachmentsTooLarge: 'Attachments exceed the maximum allowed size.',
     draftSaveFailedKeepOpen: 'Could not save this draft — the window stays open so nothing is lost',

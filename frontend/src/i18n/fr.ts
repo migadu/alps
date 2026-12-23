@@ -390,6 +390,7 @@ export const fr = {
     sentDraftNotRemoved: "Message envoyé, mais le brouillon n’a pas pu être supprimé. Ne le renvoyez pas.",
     sentNotFiledDraftKept: "Message envoyé, mais aucune copie n’a été enregistrée et le brouillon reste présent. Ne le renvoyez pas.",
     windowLoadFailed: 'Impossible de charger la fenêtre du message.',
+    windowLimit: 'Vous pouvez avoir trois messages ouverts à la fois. Fermez-en un pour en commencer un autre.',
     discardFailed: 'Le brouillon n’a pas pu être supprimé du serveur et se trouve toujours dans les brouillons.',
     attachmentsTooLarge: 'Les pièces jointes dépassent la taille maximale autorisée.',
     draftSaveFailedKeepOpen: 'Impossible d’enregistrer ce brouillon — la fenêtre reste ouverte pour ne rien perdre',

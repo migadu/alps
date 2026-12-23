@@ -500,6 +500,7 @@ export const nl: TranslationDictionary = {
         sentDraftNotRemoved: 'Het bericht is verzonden, maar het concept kon niet worden verwijderd. Verstuur het niet nogmaals.',
         sentNotFiledDraftKept: 'Het bericht is verzonden, maar er is geen kopie van het verzonden bericht opgeslagen en het concept blijft bestaan. Verzend het niet nogmaals.',
         windowLoadFailed: 'Het berichtvenster kon niet worden geladen.',
+        windowLimit: 'Je kunt drie berichten tegelijk open hebben. Sluit er een om een ander te beginnen.',
         discardFailed: 'Het concept kon niet van de server worden verwijderd en staat nog steeds in de map ‘Concepten’.',
         attachmentsTooLarge: 'De bijlagen overschrijden de maximaal toegestane grootte.',
         draftSaveFailedKeepOpen: 'Dit concept kon niet worden opgeslagen — het venster blijft openstaan, dus er gaat niets verloren',

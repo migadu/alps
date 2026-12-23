@@ -364,6 +364,10 @@ export interface ComposeState {
   activeComposers: ComposerInstance[];
 }
 
+/** How many windows a wide screen holds. The text of `composer.windowLimit`
+ * says this number in words. */
+const MAX_COMPOSERS = 3;
+
 export interface OpenComposerOptions {
   /**
    * Where the signature goes relative to the opening text. `above` (the
@@ -374,6 +378,12 @@ export interface OpenComposerOptions {
   signature?: 'above' | 'below' | 'none';
 }
 
+/**
+ * Beside `change`, two events ask for what the store cannot do itself.
+ * `focus-composer` asks the window of the composer named in `detail.id` to
+ * take the keyboard, and `composer-limit` asks the shell to say that no
+ * further window opens.
+ */
 export class ComposeStore extends EventTarget {
   private state: ComposeState = {
     activeComposers: []
@@ -609,21 +619,48 @@ export class ComposeStore extends EventTarget {
     return this.state;
   }
 
+  /** Brings a window forward to where it can be seen: restored if it was
+   * minimized, and with no other one maximized over it. */
+  private showComposer(composer: ComposerInstance) {
+    this.bringComposerToFront(composer.id);
+    if (composer.isSending) return;
+    for (const other of this.state.activeComposers) {
+      if (other.id !== composer.id && other.expanded && !other.minimized) {
+        this.updateComposer(other.id, { expanded: false });
+      }
+    }
+    if (composer.minimized) {
+      this.updateComposer(composer.id, { minimized: false });
+    }
+  }
+
+  /**
+   * Answers a window that cannot open, as every place for one is taken: the
+   * one used last comes forward, and the shell says why.
+   *
+   * One being sent, or closing behind an upload, holds a place but is not the
+   * user's to write in, so neither is brought forward.
+   *
+   * Only a `blank` message, from the Compose button or its key, gives the
+   * window the keyboard. After Reply, or a click on an address, what is typed
+   * next is meant for someone, and would go into a message to somebody else.
+   */
+  private refuseComposer(blank: boolean) {
+    const last = this.state.activeComposers
+      .filter(c => !c.isSending && !c.closing)
+      .sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0))[0];
+    if (last) {
+      this.showComposer(last);
+      if (blank) this.dispatchEvent(new CustomEvent('focus-composer', { detail: { id: last.id } }));
+    }
+    this.dispatchEvent(new CustomEvent('composer-limit'));
+  }
+
   openComposer(initialData?: Partial<ComposerInstance>, options: OpenComposerOptions = {}) {
     if (initialData?.draftUid) {
       const existing = this.state.activeComposers.find(c => c.draftUid === initialData.draftUid);
       if (existing) {
-        this.bringComposerToFront(existing.id);
-        if (!existing.isSending) {
-          for (const other of this.state.activeComposers) {
-            if (other.id !== existing.id && other.expanded && !other.minimized) {
-              this.updateComposer(other.id, { expanded: false });
-            }
-          }
-          if (existing.minimized) {
-            this.updateComposer(existing.id, { minimized: false });
-          }
-        }
+        this.showComposer(existing);
         return;
       }
     }
@@ -639,7 +676,8 @@ export class ComposeStore extends EventTarget {
       return;
     }
 
-    if (!isMobile && this.state.activeComposers.length >= 3) {
+    if (!isMobile && this.state.activeComposers.length >= MAX_COMPOSERS) {
+      this.refuseComposer(!initialData);
       return;
     }
 

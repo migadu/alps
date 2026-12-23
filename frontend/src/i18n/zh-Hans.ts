@@ -486,6 +486,7 @@ export const zhHans: TranslationDictionary = {
     sentDraftNotRemoved: "邮件已发送，但无法删除草稿。请勿再次发送。",
     sentNotFiledDraftKept: "邮件已发送，但未保存副本且草稿仍然存在。请勿再次发送。",
     windowLoadFailed: '无法加载邮件窗口。',
+    windowLimit: '最多可同时打开三封邮件。请先关闭一封，再撰写新邮件。',
     discardFailed: '无法从服务器删除该草稿，它仍保留在 “草稿” 中。',
     attachmentsTooLarge: '附件超过了允许的最大大小。',
     draftSaveFailedKeepOpen: '无法保存此草稿，窗口将保持打开状态，以防内容丢失。',
