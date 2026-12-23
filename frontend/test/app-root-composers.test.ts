@@ -79,6 +79,50 @@ describe('composer windows', () => {
   });
 });
 
+describe('a fourth window', () => {
+  const LIMIT = 'You can have three messages open at once. Close one to start another.';
+  const toasts = (root: El) => root.toasts.map((t: { message: string }) => t.message);
+
+  /** The shell with windows A, B and C, C the one used last. */
+  async function threeOpen() {
+    const root = await mount<El>('app-root');
+    const store = root.composeStore;
+    for (const subject of ['A', 'B', 'C']) store.openComposer({ subject, format: 'text' });
+    await root.ensureComposerLoaded();
+    await waitFor(() => windows(root).length === 3, 'three windows');
+    const c = windows(root)[2];
+    const editor = () => c.shadowRoot!.querySelector<El>('alps-message-composer')!.shadowRoot!;
+    await waitFor(() => !!editor().activeElement, 'the caret in the new window');
+    (editor().activeElement as HTMLElement).blur();
+    store.updateComposer(c.instance.id, { minimized: true });
+    await c.updateComplete;
+    return { root, store, c, editor };
+  }
+
+  it('puts the caret in the one used last, and says why, once', async () => {
+    const { root, store, c, editor } = await threeOpen();
+    store.openComposer();
+    await waitFor(() => !!editor().activeElement, 'the caret in the window brought forward');
+    expect(c.instance.minimized).toBe(false);
+    expect(windows(root)).toHaveLength(3);
+
+    // Pressed again, it does not stack the same words.
+    store.openComposer();
+    await root.updateComplete;
+    expect(toasts(root)).toEqual([LIMIT]);
+  });
+
+  it('says why for a reply too, without taking the caret to another message', async () => {
+    const { root, store, c, editor } = await threeOpen();
+    store.openComposer({ to: ['ada@example.com'], subject: 'Re: Engines' });
+    await c.updateComplete;
+    await new Promise(resolve => setTimeout(resolve));
+    expect(c.instance.minimized).toBe(false);
+    expect(editor().activeElement).toBeNull();
+    expect(toasts(root)).toEqual([LIMIT]);
+  });
+});
+
 describe('the composer warmed while the app is idle', () => {
   let idle: Array<() => void>;
 
