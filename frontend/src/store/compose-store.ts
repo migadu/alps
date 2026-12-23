@@ -356,6 +356,8 @@ export interface ComposerInstance {
   isSending?: boolean;
   /** A save of this draft is on the wire, by its window or by the sign-out flush. */
   isSaving?: boolean;
+  /** Closed while one of its files uploads: hidden, and gone once its draft is
+   * stored. It holds no place among the open windows. */
   closing?: boolean;
   [key: string]: any;
 }
@@ -620,7 +622,8 @@ export class ComposeStore extends EventTarget {
   }
 
   /** Brings a window forward to where it can be seen: restored if it was
-   * minimized, and with no other one maximized over it. */
+   * minimized, back if it was closing behind an upload, and with no other one
+   * maximized over it. */
   private showComposer(composer: ComposerInstance) {
     this.bringComposerToFront(composer.id);
     if (composer.isSending) return;
@@ -629,8 +632,8 @@ export class ComposeStore extends EventTarget {
         this.updateComposer(other.id, { expanded: false });
       }
     }
-    if (composer.minimized) {
-      this.updateComposer(composer.id, { minimized: false });
+    if (composer.minimized || composer.closing) {
+      this.updateComposer(composer.id, { minimized: false, closing: false });
     }
   }
 
@@ -638,8 +641,8 @@ export class ComposeStore extends EventTarget {
    * Answers a window that cannot open, as every place for one is taken: the
    * one used last comes forward, and the shell says why.
    *
-   * One being sent, or closing behind an upload, holds a place but is not the
-   * user's to write in, so neither is brought forward.
+   * One being sent holds a place but is not the user's to write in, and one
+   * closing behind an upload is out of sight, so neither is brought forward.
    *
    * Only a `blank` message, from the Compose button or its key, gives the
    * window the keyboard. After Reply, or a click on an address, what is typed
@@ -666,9 +669,10 @@ export class ComposeStore extends EventTarget {
     }
 
     const isMobile = window.innerWidth <= 768;
+    const open = this.state.activeComposers.filter(c => !c.closing);
 
-    if (isMobile && this.state.activeComposers.length >= 1) {
-      const existing = this.state.activeComposers[0];
+    if (isMobile && open.length >= 1) {
+      const existing = open[0];
       this.bringComposerToFront(existing.id);
       if (existing.minimized && !existing.isSending) {
         this.updateComposer(existing.id, { minimized: false });
@@ -676,7 +680,7 @@ export class ComposeStore extends EventTarget {
       return;
     }
 
-    if (!isMobile && this.state.activeComposers.length >= MAX_COMPOSERS) {
+    if (!isMobile && open.length >= MAX_COMPOSERS) {
       this.refuseComposer(!initialData);
       return;
     }

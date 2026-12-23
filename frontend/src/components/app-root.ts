@@ -806,7 +806,8 @@ export class AppRoot extends LitElement {
    * for each one re-rendered the whole shell while the user typed. A window
    * follows its own composer through the store (see the floating composer's
    * `_handleStoreChange`), so the shell needs only what decides the windows:
-   * which there are, which are minimized and sending, and what is unsaved.
+   * which there are, which are minimized, sending and closing, and what is
+   * unsaved.
    */
   private _hasStructuralComposeChange(prev: ComposerInstance[], next: ComposerInstance[]): boolean {
     if (prev.length !== next.length) return true;
@@ -815,6 +816,7 @@ export class AppRoot extends LitElement {
       return a.id !== b.id ||
         !!a.minimized !== !!b.minimized ||
         !!a.isSending !== !!b.isSending ||
+        !!a.closing !== !!b.closing ||
         !!a.dirty !== !!b.dirty ||
         (!!b.minimized && (a.subject ?? '') !== (b.subject ?? ''));
     });
@@ -1333,8 +1335,10 @@ export class AppRoot extends LitElement {
     if (this.pendingDomain) {
       return html`<alps-loader full-height .text=${this.i18nStore.t('settings.loading')}></alps-loader>`;
     }
-    const totalOpen = this.activeComposers.filter(c => !c.minimized).length;
-    const totalMinimized = this.activeComposers.filter(c => c.minimized).length;
+    // One closing behind an upload is hidden, and takes no room in the row.
+    const shown = this.activeComposers.filter(c => !c.closing);
+    const totalOpen = shown.filter(c => !c.minimized).length;
+    const totalMinimized = shown.filter(c => c.minimized).length;
     let openIndex = 0;
     let minimizedIndex = 0;
 
@@ -1361,8 +1365,8 @@ export class AppRoot extends LitElement {
            down in it went on to send the wrong message. -->
       ${!this.composerReady ? '' : repeat(this.activeComposers, (composer) => composer.id, (composer, index) => {
         const isMinimized = composer.minimized;
-        const currentOpenIndex = isMinimized ? 0 : openIndex++;
-        const currentMinimizedIndex = isMinimized ? minimizedIndex++ : 0;
+        const currentOpenIndex = isMinimized || composer.closing ? 0 : openIndex++;
+        const currentMinimizedIndex = isMinimized && !composer.closing ? minimizedIndex++ : 0;
 
         return html`
           <alps-floating-composer

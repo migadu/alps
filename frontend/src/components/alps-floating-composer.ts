@@ -616,6 +616,8 @@ export class AlpsFloatingComposer extends LitElement {
     if (this._keepOpenForMissingUploads()) return;
     if (await this._saveDraft()) {
       if (this._keepOpenForMissingUploads(false)) return;
+      // Its draft was opened again meanwhile, and the window with it.
+      if (!this.composeStore.getComposer(this.instance.id)?.closing) return;
       this.composeStore.closeComposer(this.instance.id);
       return;
     }
