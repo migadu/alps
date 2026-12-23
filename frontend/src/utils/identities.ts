@@ -92,8 +92,9 @@ const envelopeAddress = (a: EnvelopeAddress | undefined): string =>
   a?.Mailbox && a?.Host ? `${a.Mailbox}@${a.Host}` : '';
 
 /**
- * Restore only the single From on a draft. Never take a one-off sender from
- * the recipients or from a message being replied to.
+ * The sender of a message the user wrote, a draft or a sent one, from its
+ * single From. One from anybody else is never passed here: its From is not
+ * the user's (see replySender for what an answer to it starts from).
  */
 export function draftSender(
   from: EnvelopeAddress[] | undefined, own: string, identities: readonly Identity[] | undefined, allowCustomFrom = false,
@@ -107,6 +108,13 @@ export function draftSender(
   return customFrom ? { customFrom } : {};
 }
 
+/** What an answer reads of the message it answers. */
+interface AnsweredEnvelope {
+  From?: EnvelopeAddress[];
+  To?: EnvelopeAddress[];
+  Cc?: EnvelopeAddress[];
+}
+
 /**
  * The identity a reply to, or a forward of, a message starts from: the one
  * the message was sent from, as a message the user sent is answered from the
@@ -115,7 +123,7 @@ export function draftSender(
  * no identity at all: undefined, as for a message that names none of them.
  */
 export function senderForMessage(
-  envelope: { From?: EnvelopeAddress[]; To?: EnvelopeAddress[]; Cc?: EnvelopeAddress[] } | undefined,
+  envelope: AnsweredEnvelope | undefined,
   own: string,
   identities: readonly Identity[] | undefined,
 ): string | undefined {
@@ -127,4 +135,22 @@ export function senderForMessage(
     if (identity) return identity.address;
   }
   return undefined;
+}
+
+/**
+ * What a reply to a message starts from. `sent` is whether the message is one
+ * of the user's own, in Sent: it is answered from the address it left from, a
+ * one-off one included where the server offers them (`allowCustomFrom`). Any
+ * other message is answered from the identity it names (see senderForMessage).
+ */
+export function replySender(
+  envelope: AnsweredEnvelope | undefined,
+  own: string,
+  identities: readonly Identity[] | undefined,
+  { sent = false, allowCustomFrom = false } = {},
+): { from?: string; customFrom?: string } {
+  const sender = sent ? draftSender(envelope?.From, own, identities, allowCustomFrom) : {};
+  if (sender.from || sender.customFrom) return sender;
+  const from = senderForMessage(envelope, own, identities);
+  return from ? { from } : {};
 }

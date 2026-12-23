@@ -7,7 +7,7 @@ import { ALL_MAILBOXES, FOLDER_INBOX, encodeMailboxPath, mailboxRoleByName, sent
 import { BACKGROUND_REQUEST, fetchWithTimeout } from '../utils/fetch-utils';
 import { consume } from '@lit/context';
 import { activeUsername, ownAddress, settingsContext, SettingsStore } from '../store/settings-store';
-import { draftSender, senderForMessage } from '../utils/identities';
+import { draftSender, replySender, senderForMessage } from '../utils/identities';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { renderIcon, formatFullDate, formatSize, bimiAvatarUrlFor } from '../utils/ui';
 import './alps-recipient-pill';
@@ -130,13 +130,37 @@ export class MessageReader extends LitElement {
   }
 
   /**
-   * Which of the user's addresses an answer to `envelope` is sent from: the
-   * identity the message was sent from, or the first it was addressed to,
-   * else the account (see senderForMessage).
+   * Which of the user's saved addresses a forward of `envelope`, or a new
+   * message made from it, is sent from: the identity the message was sent
+   * from, or the first it was addressed to, else the account (see
+   * senderForMessage). A reply can start from others too: see answerFrom.
    */
   private senderFor(envelope: any): string | undefined {
     const state = this.settingsStore?.getState();
     return senderForMessage(envelope, ownAddress(state) || activeUsername() || '', state?.identities);
+  }
+
+  /**
+   * What an answer to `msg`, in `mailbox`, is sent from, and the addresses it
+   * is not sent to. An address the settings do not list is among them when it
+   * is the answer's sender or, on a message in Sent, that message's: a Reply
+   * All went to it as well, and a reply to such a sent message to it alone. A
+   * forward is no answer, and starts from an address the user has saved.
+   */
+  private answerFrom(action: string, msg: any, mailbox: string): { sender: { from?: string; customFrom?: string }; self: string[] } {
+    const envelope = msg?.Envelope;
+    if (action === 'forward') return { sender: { from: this.senderFor(envelope) }, self: this.ownAddresses() };
+    const state = this.settingsStore?.getState();
+    const sent = this.isSentMailbox(mailbox);
+    const sender = replySender(envelope, ownAddress(state) || activeUsername() || '', state?.identities, {
+      sent, allowCustomFrom: state?.allowCustomFrom,
+    });
+    const author = sent ? (envelope?.From ?? []).map((a: any) => `${a.Mailbox}@${a.Host}`) : [];
+    return { sender, self: [...this.ownAddresses(), ...author, ...(sender.customFrom ? [sender.customFrom] : [])] };
+  }
+
+  private isSentMailbox(mailbox: string): boolean {
+    return mailbox.toLowerCase() === sentMailboxName(this.mailboxes).toLowerCase();
   }
 
   /**
@@ -192,6 +216,7 @@ export class MessageReader extends LitElement {
       const dateFormat = this.settingsStore?.getState()?.dateFormat || 'auto';
       const hourFormat = String(this.settingsStore?.getState()?.hourFormat || 'auto');
 
+      const { sender, self } = this.answerFrom(action, this.message, this.mailboxOfMessage(this.message));
       const { subject, to, cc, quotedText, quotedHtml } = generateQuote(
         action,
         this.message,
@@ -200,7 +225,7 @@ export class MessageReader extends LitElement {
         this.hasHtml,
         dateFormat,
         hourFormat,
-        this.ownAddresses()
+        self
       );
 
       // A forward carries the original's attachments; a reply does not. Both
@@ -229,7 +254,7 @@ export class MessageReader extends LitElement {
         // The quote keeps the original's inline images, and the composer
         // shows them from the original's own parts.
         quoteSource: { mailbox: this.message.Mailbox || this.mailbox, uid: String(this.message.UID), structure: this.message.BodyStructure },
-        from: this.senderFor(this.message.Envelope),
+        ...sender,
         ...reply
       });
       return;
@@ -2432,6 +2457,7 @@ export class MessageReader extends LitElement {
       const dateFormat = this.settingsStore?.getState()?.dateFormat || 'auto';
       const hourFormat = String(this.settingsStore?.getState()?.hourFormat || 'auto');
 
+      const { sender, self } = this.answerFrom(action, item.message, item.mailbox);
       const { subject, to, cc, quotedText, quotedHtml } = generateQuote(
         action,
         item.message,
@@ -2440,7 +2466,7 @@ export class MessageReader extends LitElement {
         item.hasHtml,
         dateFormat,
         hourFormat,
-        this.ownAddresses()
+        self
       );
 
       // A forward carries the original's attachments; a reply does not. Both
@@ -2469,7 +2495,7 @@ export class MessageReader extends LitElement {
         // The quote keeps the original's inline images, and the composer
         // shows them from the original's own parts.
         quoteSource: { mailbox: item.mailbox, uid: String(item.message.UID), structure: item.message.BodyStructure },
-        from: this.senderFor(item.message.Envelope),
+        ...sender,
         ...reply
       });
       return;
@@ -2670,8 +2696,7 @@ export class MessageReader extends LitElement {
       // From the address a sent message left from, a one-off one included.
       // Anyone else's message is sent from where a forward of it would be:
       // its From is never taken for the user's.
-      const sentByUser = mailbox.toLowerCase() === sentMailboxName(this.mailboxes).toLowerCase();
-      const sender = sentByUser
+      const sender = this.isSentMailbox(mailbox)
         ? draftSender(msg.Envelope?.From, ownAddress(settings) || activeUsername() || '', settings?.identities, settings?.allowCustomFrom)
         : { from: this.senderFor(msg.Envelope) };
       this.composeStore.openComposer({

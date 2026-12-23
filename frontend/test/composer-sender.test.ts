@@ -12,7 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appendSenderFields, ComposeStore, draftContentKey, type ComposerInstance } from '../src/store/compose-store';
 import { messageOperations, SenderNotAllowedError } from '../src/services/message-operations';
-import { draftSender, senderForMessage, senderLabel, type Identity } from '../src/utils/identities';
+import { draftSender, replySender, senderForMessage, senderLabel, type Identity } from '../src/utils/identities';
 import { MessageCache } from '../src/utils/message-cache';
 import '../src/components/alps-floating-composer';
 import '../src/components/message-reader';
@@ -69,6 +69,25 @@ describe('the identity an answer starts from', () => {
 
   it('knows an identity whose domain the message writes in Unicode', () => {
     expect(senderForMessage({ From: [at('charles@remote.test')], To: [at('ada@bücher.example')] }, OWN, IDENTITIES)).toBe('ada@xn--bcher-kva.example');
+  });
+});
+
+describe('what a reply starts from', () => {
+  const ALIAS = 'ada.Company1@example.com';
+  const theirs = [at('charles@remote.test')];
+  const on = { allowCustomFrom: true };
+  const reply = (envelope: Record<string, unknown>, options: Parameters<typeof replySender>[3]) =>
+    replySender({ From: theirs, ...envelope }, OWN, IDENTITIES, options);
+
+  it('is the address a sent message left from', () => {
+    const sent = (from: string, options: Parameters<typeof replySender>[3]) =>
+      reply({ From: [at(from)], To: [at('bob@example.com')] }, { sent: true, ...options });
+    expect(sent(ALIAS, { allowCustomFrom: true })).toEqual({ customFrom: ALIAS });
+    expect(sent('engines@work.example', {})).toEqual({ from: 'engines@work.example' });
+    expect(sent(OWN, on)).toEqual({});
+    // Its recipients are other people's, on the user's domain too.
+    expect(sent('two words@example.com', on)).toEqual({});
+    expect(sent(ALIAS, {})).toEqual({});
   });
 });
 
