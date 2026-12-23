@@ -7,7 +7,7 @@ import { imageTypes } from '../utils/attachment-utils';
 import { sanitizeMessageHTML } from '../utils/html-sanitizer';
 import { motionStyles } from '../utils/motion';
 import { setupIframeSizing } from '../utils/reader-utils';
-import { cleanSignature, hostedImage, sameSignature, signatureFromSource, signatureImage, signatureMarkup, type Signature } from '../utils/signature';
+import { cleanSignature, hostedImage, sameSignature, signatureFromSource, signatureImage, signatureMarkup, signatureSize, type Signature } from '../utils/signature';
 import { embeddedImages, scaleEmbedded, signaturePaste } from '../utils/signature-images';
 import './alps-button';
 import './alps-loader';
@@ -183,7 +183,7 @@ export class AlpsHtmlSignature extends LitElement {
 
   private insertImage = async (files: File[]) => {
     try {
-      const markup = await signaturePaste('', files).scaled ?? '';
+      const markup = await signaturePaste('', files, signatureSize(signatureFromSource(this.source))).scaled ?? '';
       if (!this.isConnected) return;
       embeddedImages(markup).forEach(src => this.images.add(src));
       this.insert(markup);

@@ -97,7 +97,7 @@ export const zhHant = {
       displayNameDesc: '傳送郵件時，收件者看到的名稱。',
       signature: '簽名',
       signatureDesc: '附加到已傳送郵件的末尾。',
-      signatureLimit: '簽名過長。最多可輸入 2,048 個字元，含格式的 HTML 不得超過 16 KiB。',
+      signatureLimit: '簽名過長。最多可輸入 2,048 個字元，含格式的 HTML 不得超過 60 KiB。',
       signatureImageFailed: '無法加入圖片。請嘗試較小的 PNG 或 JPEG 檔案。',
       signaturePlainEdit: '編輯純文字會移除格式。',
       signatureRich: '格式化文字',

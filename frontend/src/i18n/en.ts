@@ -97,7 +97,7 @@ export const en = {
       displayNameDesc: 'The name shown to recipients when you send an email.',
       signature: 'Signature',
       signatureDesc: 'Appended to the end of your sent messages.',
-      signatureLimit: 'Signature too long. Use up to 2,048 characters and 16 KiB of formatted HTML.',
+      signatureLimit: 'Signature too long. Use up to 2,048 characters and 60 KiB of formatted HTML.',
       signatureImageFailed: 'Could not add the image. Try a smaller PNG or JPEG.',
       signaturePlainEdit: 'Editing the plain text removes formatting.',
       signatureRich: 'Rich Text',

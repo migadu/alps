@@ -97,7 +97,7 @@ export const ar = {
       displayNameDesc: 'الاسم الذي يظهر للمستلمين عند إرسال رسالة بريد.',
       signature: 'التوقيع',
       signatureDesc: 'يُضاف إلى نهاية رسائلك المرسلة.',
-      signatureLimit: 'التوقيع طويل جدًا. الحد الأقصى 2048 حرفًا و16 كيبيبايت من HTML المنسّق.',
+      signatureLimit: 'التوقيع طويل جدًا. الحد الأقصى 2048 حرفًا و60 كيبيبايت من HTML المنسّق.',
       signatureImageFailed: 'تعذرت إضافة الصورة. جرّب صورة أصغر بتنسيق PNG أو JPEG.',
       signaturePlainEdit: 'يؤدي تعديل النص العادي إلى إزالة التنسيق.',
       signatureRich: 'نص منسّق',

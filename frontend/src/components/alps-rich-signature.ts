@@ -10,7 +10,7 @@ import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
 import { clipboardImages, imageTypes } from '../utils/attachment-utils';
 import { maxLogoWidth, signaturePaste } from '../utils/signature-images';
-import { inlineImageWidth, looksLikeSource, sameSignature, signatureImage, signatureLink, signatureMarkup, type Signature } from '../utils/signature';
+import { inlineImageWidth, looksLikeSource, sameSignature, signatureImage, signatureLink, signatureMarkup, signatureSize, type Signature } from '../utils/signature';
 import './alps-button';
 import './alps-icon-btn';
 import './alps-input';
@@ -129,6 +129,8 @@ export class AlpsRichSignature extends LitElement {
     }
   }
 
+  private get used() { return signatureSize(this.displayed ?? ''); }
+
   @eventOptions({ capture: true })
   private paste(e: ClipboardEvent) {
     const data = e.clipboardData;
@@ -136,7 +138,7 @@ export class AlpsRichSignature extends LitElement {
     const text = data.getData('text/plain');
     const source = looksLikeSource(text);
     const markup = source ? text : data.getData('text/html');
-    const paste = signaturePaste(markup, source ? [] : clipboardImages(data));
+    const paste = signaturePaste(markup, source ? [] : clipboardImages(data), this.used);
     if (!source && !paste.layout && !paste.scaled) return;
     e.preventDefault();
     e.stopPropagation();
@@ -165,7 +167,7 @@ export class AlpsRichSignature extends LitElement {
     input.type = 'file';
     input.accept = imageTypes.join(',');
     input.onchange = () => {
-      const { scaled } = signaturePaste('', Array.from(input.files ?? []));
+      const { scaled } = signaturePaste('', Array.from(input.files ?? []), this.used);
       if (scaled) this.insertLogo(scaled);
     };
     input.click();

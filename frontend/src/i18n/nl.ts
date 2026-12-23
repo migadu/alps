@@ -99,7 +99,7 @@ export const nl: TranslationDictionary = {
             displayNameDesc: 'De naam die ontvangers te zien krijgen wanneer je een e-mail verstuurt.',
             signature: 'Handtekening',
             signatureDesc: 'Wordt aan het einde van je verzonden berichten toegevoegd.',
-            signatureLimit: 'De handtekening is te lang. Gebruik maximaal 2.048 tekens en 16 KiB opgemaakte HTML.',
+            signatureLimit: 'De handtekening is te lang. Gebruik maximaal 2.048 tekens en 60 KiB opgemaakte HTML.',
             signatureImageFailed: 'Kan de afbeelding niet toevoegen. Probeer een kleiner PNG- of JPEG-bestand.',
             signaturePlainEdit: 'Als je de platte tekst bewerkt, verdwijnt de opmaak.',
             signatureRich: 'Rich Text',

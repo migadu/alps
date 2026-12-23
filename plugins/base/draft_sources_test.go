@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -367,7 +369,9 @@ func TestHTTP_SignatureImages(t *testing.T) {
 		`{"logo@alps":"data:image/png;base64,PHN2Zy8+"}`,
 		`{"logo@alps":"` + zeroHeightJPEG + `"}`,
 		`{"other@alps":"` + pixel + `"}`,
-		`{"logo@alps":"` + strings.Repeat("a", 16385) + `"}`,
+		`{"logo@alps":"` + strings.Repeat("a", maxSignatureImages+1) + `"}`,
+		`{"logo@alps":"` + blankPNG(641, 10) + `"}`,
+		`{"logo@alps":"` + blankPNG(10, 321) + `"}`,
 	} {
 		form.Set("signature_images", invalid)
 		s.expect(s.do("POST", "/messages", form), http.StatusBadRequest)
@@ -377,4 +381,17 @@ func TestHTTP_SignatureImages(t *testing.T) {
 	if len(saved.Attachments) != 1 || !saved.Attachments[0].Inline || saved.Attachments[0].Name != "signature.png" {
 		t.Fatalf("want one inline logo, got %+v", saved.Attachments)
 	}
+	form.Set("signature_images", `{"logo@alps":"`+blankPNG(640, 320)+`"}`)
+	if saved := s.saveDraft(form); len(saved.Attachments) != 1 {
+		t.Fatalf("want one inline logo of the largest size, got %+v", saved.Attachments)
+	}
+}
+
+// blankPNG is an empty picture of the given size, as a data URL.
+func blankPNG(width, height int) string {
+	var out bytes.Buffer
+	if err := png.Encode(&out, image.NewGray(image.Rect(0, 0, width, height))); err != nil {
+		panic(err)
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(out.Bytes())
 }

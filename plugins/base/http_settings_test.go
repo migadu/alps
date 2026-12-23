@@ -913,7 +913,9 @@ func TestHTTP_Signature(t *testing.T) {
 	save(map[string]string{"from": "Ada"}, http.StatusOK)
 	check(text, rich)
 	save(map[string]string{"signature": text + "a"}, http.StatusBadRequest)
-	save(map[string]string{"signature": "Ada", "signature_html": strings.Repeat("x", 16385)}, http.StatusBadRequest)
+	save(map[string]string{"signature": "Ada", "signature_html": strings.Repeat("x", maxSignatureEntry)}, http.StatusBadRequest)
+	// Held to the size it is stored in, where a bracket takes six bytes.
+	save(map[string]string{"signature": "Ada", "signature_html": strings.Repeat("<", maxSignatureEntry/3)}, http.StatusBadRequest)
 	save(map[string]string{"signature_html": rich}, http.StatusBadRequest)
 	check(text, rich)
 	// A plain edit by an older client replaces the whole signature.
@@ -921,4 +923,185 @@ func TestHTTP_Signature(t *testing.T) {
 	check("Grace", "")
 	save(map[string]string{"signature": ""}, http.StatusOK)
 	check("", "")
+}
+
+// A signature with a large logo has an entry of its own. The settings record
+// keeps the size it had, and a version of alps that does not know the entry
+// reads the record as one with a plain signature.
+func TestHTTP_LargeSignature(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+	store, err := s.store.GetStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := func(body map[string]string) {
+		t.Helper()
+		s.expect(s.do("PUT", "/settings", body), http.StatusOK)
+	}
+	check := func(text, html string) {
+		t.Helper()
+		var got struct {
+			Settings map[string]any
+		}
+		r := s.do("GET", "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		if gotHTML, _ := got.Settings["signature_html"].(string); got.Settings["signature"] != text || gotHTML != html {
+			t.Fatalf("signature %q with %d bytes of HTML, want %q with %d", got.Settings["signature"], len(gotHTML), text, len(html))
+		}
+		if _, ok := got.Settings["signature_stored"]; ok {
+			t.Error("the answer names where the signature is stored")
+		}
+	}
+	record := func() map[string]any {
+		t.Helper()
+		var out map[string]any
+		if err := store.Get(settingsKey, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	stored := func() bool {
+		t.Helper()
+		var out storedSignature
+		err := store.Get(signatureKey, &out)
+		if err != nil && !errors.Is(err, provider.ErrNoStoreEntry) {
+			t.Fatal(err)
+		}
+		return err == nil
+	}
+
+	large := "<p>" + strings.Repeat("x", 50<<10) + "</p>"
+	save(map[string]string{"signature": "Ada", "signature_html": large})
+	check("Ada", large)
+	if html, ok := record()["signature_html"]; ok {
+		t.Fatalf("the settings record holds %d bytes of the signature", len(html.(string)))
+	}
+
+	// Another setting leaves it alone.
+	save(map[string]string{"from": "Ada Lovelace"})
+	check("Ada", large)
+
+	// An entry written for another text, as by a client in between, is not
+	// this signature's formatting.
+	if err := store.Put(signatureKey, storedSignature{Text: "Grace", HTML: large}); err != nil {
+		t.Fatal(err)
+	}
+	check("Ada", "")
+	if err := store.Put(signatureKey, "not a signature"); err != nil {
+		t.Fatal(err)
+	}
+	check("Ada", "")
+
+	// A smaller signature goes back into the record, and the entry goes.
+	save(map[string]string{"signature": "Ada", "signature_html": large})
+	save(map[string]string{"signature": "Ada", "signature_html": "<b>Ada</b>"})
+	check("Ada", "<b>Ada</b>")
+	if stored() {
+		t.Error("the large signature is still stored after a small one replaced it")
+	}
+	save(map[string]string{"signature": "Ada", "signature_html": large})
+	save(map[string]string{"signature": "Ada"})
+	check("Ada", "")
+	if stored() {
+		t.Error("the large signature is still stored after a plain one replaced it")
+	}
+}
+
+// signatureErrorProvider's store fails each write of targetKey.
+type signatureErrorProvider struct {
+	provider.MailProvider
+	targetKey string
+	cause     error
+}
+
+func (p signatureErrorProvider) GetStore() (provider.Store, error) {
+	store, err := p.MailProvider.GetStore()
+	return signatureErrorStore{store, p.targetKey, p.cause}, err
+}
+
+type signatureErrorStore struct {
+	provider.Store
+	targetKey string
+	cause     error
+}
+
+func (s signatureErrorStore) Put(key string, v interface{}) error {
+	if key == s.targetKey && s.cause != nil {
+		return s.cause
+	}
+	return s.Store.Put(key, v)
+}
+
+// A mail server may take entries only up to a smaller size. The browser is
+// told the signature is refused, not that the server is in trouble, and the
+// signature before it stays.
+func TestHTTP_LargeSignatureTheMailServerRefuses(t *testing.T) {
+	for cause, status := range map[error]int{
+		fmt.Errorf("%w: too large", provider.ErrStoreRefused): http.StatusBadRequest,
+		errors.New("connection reset"):                        http.StatusInternalServerError,
+	} {
+		s := newTestServerWrapping(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(p provider.MailProvider) provider.MailProvider {
+			return signatureErrorProvider{p, signatureKey, cause}
+		})
+		s.login()
+		s.expect(s.do("PUT", "/settings", map[string]string{"signature": "Ada", "signature_html": "<b>Ada</b>"}), http.StatusOK)
+		s.expect(s.do("PUT", "/settings", map[string]string{"signature": "Grace", "signature_html": strings.Repeat("x", 20<<10)}), status)
+		var got struct{ Settings Settings }
+		r := s.do("GET", "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		if got.Settings.Signature != "Ada" || got.Settings.SignatureHTML != "<b>Ada</b>" {
+			t.Errorf("after %v the signature is %q, %q", cause, got.Settings.Signature, got.Settings.SignatureHTML)
+		}
+	}
+}
+
+func TestHTTP_SettingsEntryTheMailServerRefuses(t *testing.T) {
+	for cause, status := range map[error]int{
+		fmt.Errorf("%w: too large", provider.ErrStoreRefused): http.StatusBadRequest,
+		errors.New("connection reset"):                        http.StatusInternalServerError,
+	} {
+		var armed error
+		s := newTestServerWrapping(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(p provider.MailProvider) provider.MailProvider {
+			return &dynamicErrorProvider{p, settingsKey, &armed}
+		})
+		s.login()
+		s.expect(s.do("PUT", "/settings", map[string]string{"signature": "Ada", "signature_html": "<b>Ada</b>"}), http.StatusOK)
+		armed = cause
+		s.expect(s.do("PUT", "/settings", map[string]string{"signature": "Grace", "signature_html": strings.Repeat("x", 12<<10)}), status)
+		armed = nil
+		var got struct{ Settings Settings }
+		r := s.do("GET", "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		if got.Settings.Signature != "Ada" || got.Settings.SignatureHTML != "<b>Ada</b>" {
+			t.Errorf("after %v the signature is %q, %q", cause, got.Settings.Signature, got.Settings.SignatureHTML)
+		}
+	}
+}
+
+type dynamicErrorProvider struct {
+	provider.MailProvider
+	targetKey string
+	cause     *error
+}
+
+func (p *dynamicErrorProvider) GetStore() (provider.Store, error) {
+	store, err := p.MailProvider.GetStore()
+	return &dynamicErrorStore{store, p.targetKey, p.cause}, err
+}
+
+type dynamicErrorStore struct {
+	provider.Store
+	targetKey string
+	cause     *error
+}
+
+func (s *dynamicErrorStore) Put(key string, v interface{}) error {
+	if key == s.targetKey && *s.cause != nil {
+		return *s.cause
+	}
+	return s.Store.Put(key, v)
 }

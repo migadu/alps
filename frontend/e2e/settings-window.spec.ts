@@ -508,11 +508,13 @@ test('pasting a formatted signature scales its embedded logo and preserves its p
       clipboardData.setData('text/html', `<p><b>Ada</b><img alt="Logo" src="${canvas.toDataURL()}">Engines</p>`);
       el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
     });
-    await expect(editor.locator('img[src]')).toHaveJSProperty('naturalWidth', 320);
+    // Twice the pixels it is shown at, for a dense screen.
+    await expect(editor.locator('img[src]')).toHaveJSProperty('naturalWidth', 640);
     await expect(settings).toContainText('Autosaved');
     await page.reload();
     const logo = editor.locator('img[alt="Logo"]');
-    await expect(logo).toHaveJSProperty('naturalHeight', 80);
+    await expect(logo).toHaveJSProperty('naturalHeight', 160);
+    await expect(logo).toHaveJSProperty('width', 320);
     await expect(editor.locator('strong')).toHaveText('Ada');
     expect(await logo.evaluate(img => [img.parentElement?.previousElementSibling?.textContent, img.parentElement?.nextSibling?.textContent])).toEqual(['Ada', 'Engines']);
     await logo.click();
@@ -574,7 +576,8 @@ test('dragging the corner resizes only the selected signature image', async ({ p
     });
     const first = editor.locator('img[alt="First"]');
     const second = editor.locator('img[alt="Second"]');
-    await expect(second).toHaveJSProperty('width', 80);
+    // As wide as its height allows.
+    await expect(second).toHaveJSProperty('width', 160);
     await second.click();
     await expect(second.locator('..')).toHaveCSS('outline-width', '2px');
     const slider = second.locator('..').getByRole('slider', { name: 'Image width' });
@@ -584,8 +587,8 @@ test('dragging the corner resizes only the selected signature image', async ({ p
     await page.mouse.down();
     await page.mouse.move(x - 40, y - 80, { steps: 8 });
     await page.mouse.up();
-    const width = 40;
-    await expect(slider).toHaveAttribute('aria-valuenow', '40');
+    const width = 120;
+    await expect(slider).toHaveAttribute('aria-valuenow', '120');
     await expect(first).toHaveJSProperty('width', 80);
     await expect(second).toHaveJSProperty('height', 2 * width);
     await expect(settings).toContainText('Autosaved');
@@ -640,7 +643,7 @@ test('the source of a signature is edited, and opened from a file, with its imag
       return canvas.toDataURL();
     });
     await signatureField(page).fill(`<div style="color:#0a7">Ada<img alt="Logo" src="${image}"><img alt="Broken" src="data:image/png;base64,AAAA"></div>`);
-    await expect(preview.locator('img[alt="Logo"]')).toHaveJSProperty('naturalWidth', 320);
+    await expect(preview.locator('img[alt="Logo"]')).toHaveJSProperty('naturalWidth', 640);
     await expect(preview.locator('img')).toHaveCount(1);
     await expect(leftOut).toBeVisible();
     await expect.poll(async () => (await savedSignature(page)).signature_html).toContain('alt="Logo"');
@@ -652,6 +655,32 @@ test('the source of a signature is edited, and opened from a file, with its imag
     await settings.getByRole('radio', { name: 'Rich Text' }).click();
     await expect(settings).toContainText('Editing here removes tables');
     expect((await savedSignature(page)).signature_html).toBe(saved.signature_html);
+  } finally {
+    await page.goto('about:blank');
+    await resetSettings();
+  }
+});
+
+test('the largest signature is stored whole, and a longer one is refused in the editor', async ({ page }) => {
+  await login(page);
+  try {
+    await openSettings(page, '#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('radio', { name: 'HTML', exact: true }).click();
+    // 60 KiB as the server stores it, where each of the four brackets takes six bytes.
+    const room = 60 * 1024 - '{"text":"Ada","html":""}'.length - '<p title=\\"\\">Ada</p>'.length - 4 * 5;
+    const markup = (length: number) => `<p title="${'x'.repeat(length)}">Ada</p>`;
+    await signatureField(page).fill(markup(room + 1));
+    await expect(settings).toContainText('Signature too long');
+    await signatureField(page).fill(markup(room));
+    await expect(settings).not.toContainText('Signature too long');
+    await expect.poll(async () => (await savedSignature(page)).signature_html?.length).toBe(markup(room).length);
+    // From the server, not from this browser's copy.
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await expect(signatureField(page)).toHaveValue(markup(room));
+    await signatureField(page).fill('<p title="x">Ada</p>');
+    await expect.poll(async () => (await savedSignature(page)).signature_html).toBe('<p title="x">Ada</p>');
   } finally {
     await page.goto('about:blank');
     await resetSettings();

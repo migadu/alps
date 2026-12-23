@@ -91,7 +91,7 @@ export const sr = {
       displayNameDesc: 'Ime koje se prikazuje primaocima kada pošaljete e-poštu.',
       signature: 'Potpis',
       signatureDesc: 'Dodaje se na kraj poslatih poruka.',
-      signatureLimit: 'Potpis je predugačak. Dozvoljeno je najviše 2.048 znakova i 16 KiB formatiranog HTML-a.',
+      signatureLimit: 'Potpis je predugačak. Dozvoljeno je najviše 2.048 znakova i 60 KiB formatiranog HTML-a.',
       signatureImageFailed: 'Sliku nije moguće dodati. Pokušajte sa manjom slikom.',
       signaturePlainEdit: 'Uređivanjem običnog teksta uklanja se formatiranje.',
       signatureRich: 'Obogaćeni tekst',

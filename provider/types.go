@@ -408,6 +408,11 @@ type MessagePart struct {
 // ErrNoStoreEntry is returned by Store.Get when the entry doesn't exist.
 var ErrNoStoreEntry = fmt.Errorf("provider: no such entry in store")
 
+// ErrStoreRefused is returned, possibly wrapped, by Store.Put when the mail
+// server does not take the entry, being larger than it allows or one too
+// many. The same entry would be refused again.
+var ErrStoreRefused = fmt.Errorf("provider: the mail server refuses the store entry")
+
 // ErrMessageNotFound is returned, possibly wrapped, when a mailbox does not
 // hold the requested message: it was deleted or moved since it was listed, or
 // never existed. It is not a failure of the backend.

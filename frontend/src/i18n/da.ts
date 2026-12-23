@@ -99,7 +99,7 @@ export const da: TranslationDictionary = {
       displayNameDesc: 'Navnet, som modtagere ser, når du sender en e-mail.',
       signature: 'Signatur',
       signatureDesc: 'Tilføjes i slutningen af dine sendte beskeder.',
-      signatureLimit: 'Signaturen er for lang. Brug højst 2.048 tegn og 16 KiB formateret HTML.',
+      signatureLimit: 'Signaturen er for lang. Brug højst 2.048 tegn og 60 KiB formateret HTML.',
       signatureImageFailed: 'Billedet kunne ikke tilføjes. Prøv en mindre PNG- eller JPEG-fil.',
       signaturePlainEdit: 'Redigering af almindelig tekst fjerner formateringen.',
       signatureRich: 'Rigt tekstformat',

@@ -97,7 +97,7 @@ export const ptBR = {
       displayNameDesc: 'O nome mostrado aos destinatários quando você envia um e-mail.',
       signature: 'Assinatura',
       signatureDesc: 'Adicionada ao final das mensagens enviadas.',
-      signatureLimit: 'Assinatura muito longa. O limite é de 2.048 caracteres e 16 KiB de HTML formatado.',
+      signatureLimit: 'Assinatura muito longa. O limite é de 2.048 caracteres e 60 KiB de HTML formatado.',
       signatureImageFailed: 'Não foi possível adicionar a imagem. Tente um arquivo PNG ou JPEG menor.',
       signaturePlainEdit: 'Editar o texto simples remove a formatação.',
       signatureRich: 'Texto formatado',

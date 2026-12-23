@@ -213,6 +213,12 @@ func (s *imapStore) put(key string, v interface{}, keep bool) error {
 	}
 	entries := map[string]*[]byte{s.key(key): bPtr}
 	if err := s.client.SetMetadata("", entries).Wait(); err != nil {
+		// RFC 5464 §4.3: the METADATA code comes with MAXSIZE, TOOMANY or
+		// NOPRIVATE, none of which another try changes.
+		var refused *imap.Error
+		if errors.As(err, &refused) && refused.Code == "METADATA" {
+			return fmt.Errorf("%w %q: %v", provider.ErrStoreRefused, key, err)
+		}
 		return fmt.Errorf("provider/imap: failed to put IMAP store entry %q: %v", key, err)
 	}
 	if !keep {

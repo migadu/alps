@@ -97,7 +97,7 @@ export const id = {
       displayNameDesc: 'Nama yang ditampilkan kepada penerima saat Anda mengirim email.',
       signature: 'Tanda Tangan',
       signatureDesc: 'Ditambahkan di akhir pesan terkirim Anda.',
-      signatureLimit: 'Tanda tangan terlalu panjang. Gunakan maksimal 2.048 karakter dan 16 KiB HTML berformat.',
+      signatureLimit: 'Tanda tangan terlalu panjang. Gunakan maksimal 2.048 karakter dan 60 KiB HTML berformat.',
       signatureImageFailed: 'Gambar tidak dapat ditambahkan. Coba berkas PNG atau JPEG yang lebih kecil.',
       signaturePlainEdit: 'Mengedit teks biasa akan menghapus pemformatan.',
       signatureRich: 'Teks Kaya',

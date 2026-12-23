@@ -97,7 +97,7 @@ export const tr = {
       displayNameDesc: 'E-posta gönderdiğinizde alıcılara gösterilen ad.',
       signature: 'İmza',
       signatureDesc: 'Gönderdiğiniz iletilerin sonuna eklenir.',
-      signatureLimit: 'İmza çok uzun. En fazla 2.048 karakter ve 16 KiB biçimlendirilmiş HTML kullanın.',
+      signatureLimit: 'İmza çok uzun. En fazla 2.048 karakter ve 60 KiB biçimlendirilmiş HTML kullanın.',
       signatureImageFailed: 'Resim eklenemedi. Daha küçük bir PNG veya JPEG dosyası deneyin.',
       signaturePlainEdit: 'Düz metni düzenlemek biçimlendirmeyi kaldırır.',
       signatureRich: 'Zengin Metin',
