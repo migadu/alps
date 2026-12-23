@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/mail"
 	"net/url"
 	"strings"
 	"time"
@@ -22,6 +23,9 @@ type Config struct {
 	Insecure    bool     `toml:"insecure"`     // Allow insecure connections
 	AuthservIDs []string `toml:"authserv_ids"` // Receiving servers whose Authentication-Results are trusted (e.g., ["mx.example.com"])
 	Debug       bool     `toml:"debug"`        // Turn on debugging output for the provider
+
+	// The domain of the address a bare login stands for: see AddressOf.
+	DefaultDomain string `toml:"default_domain"`
 
 	// A TLS client certificate and its key, in PEM files, presented to the
 	// server when it asks for one. Both or neither; read once, at startup.
@@ -99,8 +103,14 @@ func (c *Config) ToOptions() (provider.Options, error) {
 		return nil, err
 	}
 
+	defaultDomain, err := parseDefaultDomain(c.DefaultDomain)
+	if err != nil {
+		return nil, err
+	}
+
 	cfgCopy := *c
 	cfgCopy.Insecure = insecure
+	cfgCopy.DefaultDomain = defaultDomain
 
 	return &Options{
 		Config:    &cfgCopy,
@@ -108,6 +118,20 @@ func (c *Config) ToOptions() (provider.Options, error) {
 		tls:       tls,
 		clientTLS: clientTLS,
 	}, nil
+}
+
+// parseDefaultDomain returns raw as the domain part of an address. One that
+// makes no address is a configuration error: every message a user with a bare
+// login sends would fail on it.
+func parseDefaultDomain(raw string) (string, error) {
+	domain := strings.ToLower(strings.TrimSpace(raw))
+	if domain == "" {
+		return "", nil
+	}
+	if addr, err := mail.ParseAddress("user@" + domain); err != nil || addr.Address != "user@"+domain {
+		return "", fmt.Errorf("IMAP default_domain %q is not a domain, such as example.com", raw)
+	}
+	return domain, nil
 }
 
 // loadClientTLS reads the configured client certificate. A connection without
@@ -137,6 +161,16 @@ func (o *Options) SetLogger(logger *slog.Logger) {
 	if o != nil {
 		o.logger = logger
 	}
+}
+
+// AddressOf implements provider.AddressResolver. A bare login is the user
+// name of an address in DefaultDomain. The server is still signed in to with
+// the login as the user gave it.
+func (o *Options) AddressOf(username string) string {
+	if o == nil || o.Config == nil || o.DefaultDomain == "" || username == "" || strings.Contains(username, "@") {
+		return ""
+	}
+	return username + "@" + o.DefaultDomain
 }
 
 // resolve returns the dial parameters, deriving them from Config when the

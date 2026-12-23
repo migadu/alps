@@ -724,6 +724,14 @@ type = "imap"
 # insecure)
 server = "imaps://imap.migadu.com:993"
 
+# Domain of the address a bare username (without @domain) stands for, for a
+# server that signs users in with one (default: none). The user still signs in
+# as the bare username; username@default_domain is the address messages are
+# sent from and meetings are organized from. Without it, such a user cannot
+# send from the account itself. A value that is not a domain stops startup.
+# With type = "multi", set it in [provider.multi] instead.
+# default_domain = "example.com"
+
 # Allow insecure connections (default: false)
 # insecure = true (like imap+insecure://) connects in plaintext without
 # STARTTLS. It has no effect on imaps://, and it never disables certificate
@@ -830,7 +838,9 @@ server = "imaps://imap.migadu.com:993"
 # global setting, and one that cannot be used stops startup.
 # An imap backend takes the keys of [provider.imap], client_cert_file and
 # client_key_file included, and presents only the certificate it names. The
-# servers that template and autodiscover find are never sent one.
+# servers that template and autodiscover find are never sent one. Only
+# default_domain is not a backend's: it goes in [provider.multi] above, and
+# one in a backend stops startup.
 # Logins routed by template or autodiscover, and every domain that falls
 # through to the default, use the smtp, carddav, caldav, managesieve and
 # password settings of [provider.multi.default]. Where the default names none,
@@ -1027,9 +1037,9 @@ enabled = false
 
 # Endpoint URL to send the password change request to.
 # Supports interpolation variables, each path-escaped: {email} (the login as
-# the user signed in with it, so a bare user name under a multi
-# default_domain stays bare), {local} (the part before "@", or the whole
-# login) and {domain} (the part after "@", or empty).
+# the user signed in with it, so a bare user name that default_domain
+# completes stays bare), {local} (the part before "@", or the whole login)
+# and {domain} (the part after "@", or empty).
 # endpoint = "https://api.example.com/users/{local}/password"
 
 # HTTP method to use (default: POST)

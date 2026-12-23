@@ -277,8 +277,8 @@ func (s *Session) Username() string {
 // from the mailbox: a master user's login stands for the mailbox they sign
 // in to (see Options.MasterLogin). A mailbox with an "@" is its own address.
 // One without is a user name, which some IMAP servers sign users in with and
-// which the multi provider completes with its default_domain to choose a
-// backend: the provider names the address it stands for when it can.
+// which the imap and multi providers complete with their default_domain: the
+// provider names the address it stands for when it can.
 // Otherwise the mailbox is all there is.
 func (s *Session) Address() string {
 	if s.address == "" {
