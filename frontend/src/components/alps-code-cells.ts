@@ -18,7 +18,8 @@ import { isComposingKey } from '../utils/active-element';
  * One input, so that what a browser does with a code field still works: a
  * code pasted lands whole, a password manager or the browser fills it in one
  * go, a screen reader meets one labelled field, and Backspace, an input
- * method and the phone's keyboard need nothing written for them. Six inputs
+ * method and the phone's keyboard need nothing written for them. What a
+ * paste brings beside the code is dropped from the input as it lands. Six inputs
  * give each of those up and then imitate it.
  *
  * The input stays the consumer's, in the consumer's own tree, so its label,
@@ -163,7 +164,10 @@ export class AlpsCodeCells extends LitElement {
     super.connectedCallback();
     this.addEventListener('focusin', this._focusIn);
     this.addEventListener('focusout', this._focusOut);
-    this.addEventListener('input', this._heard);
+    // Before the consumer's own listener on the input, which then hears what
+    // is kept.
+    this.addEventListener('input', this._heard, true);
+    this.addEventListener('compositionend', this._heard, true);
     // The boxes fill from the first one, so the caret belongs after the last
     // character, wherever a click or a selection would have put it.
     this.addEventListener('click', this._caretToEnd);
@@ -176,7 +180,8 @@ export class AlpsCodeCells extends LitElement {
     super.disconnectedCallback();
     this.removeEventListener('focusin', this._focusIn);
     this.removeEventListener('focusout', this._focusOut);
-    this.removeEventListener('input', this._heard);
+    this.removeEventListener('input', this._heard, true);
+    this.removeEventListener('compositionend', this._heard, true);
     this.removeEventListener('click', this._caretToEnd);
     this.removeEventListener('select', this._caretToEnd);
     this.removeEventListener('keyup', this._caretToEnd);
@@ -214,10 +219,38 @@ export class AlpsCodeCells extends LitElement {
     this.allSelected = false;
   };
 
-  private _heard = () => {
+  /**
+   * The input holds what the boxes show and no more. A paste can bring more
+   * than a code: a sentence around it, a line end, digits past the last box.
+   * Left in the input they are out of sight, and Backspace takes them first
+   * while the boxes stand still.
+   */
+  private _heard = (e: Event) => {
     this.allSelected = false;
-    this.typed = this.input?.value ?? null;
+    const input = this.input;
+    if (!input) return;
+    // What an input method is composing is its own until it is done.
+    if (e.type === 'input' && (e as InputEvent).isComposing) {
+      this.typed = input.value;
+      return;
+    }
+    const kept = this._kept(input.value, input);
+    const changed = kept !== input.value;
+    if (changed) input.value = kept;
+    this.typed = kept;
+    // Chrome and Firefox end composition after the last input event, so a
+    // consumer listening only to `input` would still hold what was dropped.
+    if (e.type === 'compositionend' && changed) {
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    }
   };
+
+  /** What of `text` is the code: no spaces, digits alone in a field that
+   * asks for digits, and as many characters as there are boxes. */
+  private _kept(text: string, input: HTMLInputElement | null = this.input): string {
+    const digits = input?.getAttribute('inputmode') === 'numeric';
+    return [...text.replace(digits ? /\D/g : /\s/g, '')].slice(0, this.length).join('');
+  }
 
   /**
    * Enter gives the code: it submits the form the input is in, as alps-input
@@ -253,7 +286,7 @@ export class AlpsCodeCells extends LitElement {
 
   render() {
     // Spaces are how some apps show a code, and no part of it.
-    const characters = [...(this.typed ?? this.value ?? '').replace(/\s/g, '')].slice(0, this.length);
+    const characters = [...this._kept(this.typed ?? this.value ?? '')];
     const next = Math.min(characters.length, this.length - 1);
     const half = this.length % 2 === 0 && this.length > 2 ? this.length / 2 - 1 : -1;
     const cells = [];

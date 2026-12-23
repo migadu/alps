@@ -83,6 +83,50 @@ describe('the boxes of a code', () => {
     expect(shown(el)).toEqual(['4', '9', '3', '8', '1', '7']);
   });
 
+  it('keep in the input only what the boxes show, so that Backspace takes the last box', async () => {
+    const { el, input } = await cells();
+    input.setAttribute('inputmode', 'numeric');
+    const heard: string[] = [];
+    input.addEventListener('input', () => heard.push(input.value));
+    // More than a code: what does not fit is not kept out of sight, where
+    // Backspace would have to take it first.
+    await enter(el, input, '49381799');
+    expect(input.value).toBe('493817');
+    // A sentence with the code in it, and its space in the middle.
+    await enter(el, input, 'Your code is 493 817.');
+    expect(input.value).toBe('493817');
+    // Nothing of a code at all.
+    await enter(el, input, 'not a code\n');
+    expect(input.value).toBe('');
+    expect(shown(el)).toEqual(['', '', '', '', '', '']);
+    // The page hears what is kept, not what was pasted.
+    expect(heard).toEqual(['493817', '493817', '']);
+  });
+
+  it('keep letters in a code that is not of digits, without its spaces and to its length', async () => {
+    const { el, input } = await cells('', 4);
+    await enter(el, input, ' ab cd ef ');
+    expect(input.value).toBe('abcd');
+    expect(shown(el)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('leave an input method what it is composing', async () => {
+    const { el, input } = await cells();
+    input.setAttribute('inputmode', 'numeric');
+    const heard: string[] = [];
+    input.addEventListener('input', () => heard.push(input.value));
+    input.value = '４９';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, isComposing: true }));
+    await el.updateComplete;
+    expect(input.value).toBe('４９');
+    input.value = '49x';
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(input.value).toBe('49');
+    expect(shown(el)).toEqual(['4', '9', '', '', '', '']);
+    expect(heard).toEqual(['４９', '49']);
+  });
+
   it('follow a value the page sets, which sends no event', async () => {
     const { el, input } = await cells();
     await enter(el, input, '493817');
@@ -220,6 +264,18 @@ describe("the sign-in's code page", () => {
       expect(shown(boxes)).toEqual(['', '', '', '', '', '']);
     });
     expect(boxes.hasAttribute('invalid')).toBe(true);
+  });
+
+  it('sends the cleaned code once composition ends with trailing non-digits', async () => {
+    const posted: unknown[] = [];
+    const el = await page(posted);
+    const input = el.shadowRoot!.querySelector('input')!;
+    input.value = '493817x';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, isComposing: true }));
+    await el.updateComplete;
+    expect(posted).toEqual([]);
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(posted).toEqual(['493817']));
   });
 
   it('asks for a recovery code in a plain field: it is no six digits', async () => {
