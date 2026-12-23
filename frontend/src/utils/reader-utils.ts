@@ -33,8 +33,9 @@ export function applyThemeToIframe(iframe: HTMLIFrameElement, themeIframeContent
       table, tr, td, tbody, thead, div, p, span, section, article, header, footer, blockquote {
         background-color: transparent !important;
       }
-      /* Ensure all standard text containers inherit readable text color */
-      td, div, p, span, h1, h2, h3, h4, h5, h6, font {
+      /* Ensure all standard text containers inherit readable text color. A
+         cell takes its colour from its table, so the table's goes too. */
+      table, thead, tbody, tfoot, tr, td, div, p, span, h1, h2, h3, h4, h5, h6, font {
         color: inherit !important;
       }
       /* Style links to use the theme's accent color */

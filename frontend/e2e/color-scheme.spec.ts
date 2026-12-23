@@ -27,7 +27,7 @@ const logo = (hex: string) =>
   `data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='80'%20height='20'%3E%3Crect%20width='80'%20height='20'%20fill='%23${hex}'/%3E%3C/svg%3E`;
 
 /** The pattern such a message follows: transparent wrappers on the canvas, a
- * tinted panel, text recoloured for dark only in the media query (in
+ * tinted panel, a table whose cells take its colour, text recoloured for dark only in the media query (in
  * elements the dark theme for message content leaves alone too), a logo with
  * a white version for dark, and a colour that picks itself by the scheme in
  * use. Its scheme is declared on the root, important, as some senders do, and
@@ -61,12 +61,13 @@ const BOTH_SCHEMES = `<!doctype html>
     <div class="panel" style="background-color: #F4F5F6; padding: 12px;">
       <p style="color: #191C1F;">The new terms apply from the first of next month.</p>
     </div>
+    <table style="color: #191C1F;"><tr><td>Your branch: Main Street.</td></tr></table>
     <p style="color: light-dark(#191C1F, #FFFFFF);">Nothing changes until then.</p>
   </div>
 </body>
 </html>`;
-/** What the frame shows of it: five pieces of text and the logo. */
-const BOTH_SCHEMES_PARTS = 6;
+/** What the frame shows of it: six pieces of text and the logo. */
+const BOTH_SCHEMES_PARTS = 7;
 
 /** An ordinary message: dark text, no word about colour schemes. */
 const LIGHT_ONLY = `<!doctype html>
