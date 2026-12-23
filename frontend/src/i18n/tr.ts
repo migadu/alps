@@ -106,6 +106,7 @@ export const tr = {
       signatureHtmlDesc: 'İmzanızın kaynak kodunu yapıştırın. Tablolar, satır içi stiller ve web adresi olan resimler korunur.',
       signatureInsertFile: 'HTML Dosyası Ekle',
       signatureImagesLeftOut: 'Bazı resimler dahil edilmedi. Resmin bir web adresi olmalı veya buraya bir dosyadan eklenmelidir.',
+      signatureRemoved: 'İmza kaldırıldı.',
       replyTo: 'Yanıt Adresi',
       replyToDesc: 'İsteğe bağlı: yanıtlar için farklı bir adres belirtin.',
       bccMyself: 'Giden postalarda kendimi her zaman gizli alıcıya ekle',

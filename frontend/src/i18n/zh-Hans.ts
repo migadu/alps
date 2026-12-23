@@ -108,6 +108,7 @@ export const zhHans: TranslationDictionary = {
       signatureHtmlDesc: '粘贴签名的源代码。表格、内联样式和带有网址的图片会保留。',
       signatureInsertFile: '插入 HTML 文件',
       signatureImagesLeftOut: '部分图片未包含在内。图片需要有网址，或在此处从文件插入。',
+      signatureRemoved: '签名已删除。',
       replyTo: '回复地址',
       replyToDesc: '可选: 指定用于回复的其它地址。',
       bccMyself: '发送邮件时始终将邮件暗送给自己',

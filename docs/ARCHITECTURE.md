@@ -206,7 +206,7 @@ In **Settings → Identity**, the Plain Text and Formatted buttons show two view
 
 A table, an inline style or an image with an `http` or `https` address is more than the rich text editor can hold. Formatted shows a signature with any of them as recipients see it. Its text is changed in the source.
 
-**Edit Source** opens the source of any formatted signature, with a preview below it, and closes it again. **Insert HTML File** adds the source from a file, read in the encoding the file names. It goes where the caret is, or at the end of a signature shown without its source.
+**Edit Source** opens the source of any formatted signature, with a preview below it, and closes it again. **Insert HTML File** adds the source from a file, read in the encoding the file names. It goes where the caret is, or at the end of a signature shown without its source. **Remove** clears such a signature, to start over with rich text or another file. **Undo** puts it back until something else is written or Settings is closed.
 
 A table, an image with a web address or HTML source can be pasted into the rich text editor. It goes where the caret is. When the result is more than that editor can hold, Formatted shows it as recipients see it.
 

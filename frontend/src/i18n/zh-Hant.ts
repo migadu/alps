@@ -106,6 +106,7 @@ export const zhHant = {
       signatureHtmlDesc: '貼上簽名的原始碼。表格、行內樣式和帶有網址的圖片會保留。',
       signatureInsertFile: '插入 HTML 檔案',
       signatureImagesLeftOut: '部分圖片未包含在內。圖片需要有網址，或在此處從檔案插入。',
+      signatureRemoved: '已移除簽名。',
       replyTo: '回覆位址',
       replyToDesc: '可選：指定其他位址接收回覆。',
       bccMyself: '傳送郵件時一律密件副本給自己',

@@ -106,6 +106,7 @@ export const id = {
       signatureHtmlDesc: 'Tempelkan kode sumber tanda tangan Anda. Tabel, gaya sebaris, dan gambar dengan alamat web dipertahankan.',
       signatureInsertFile: 'Sisipkan Berkas HTML',
       signatureImagesLeftOut: 'Beberapa gambar tidak disertakan. Gambar harus memiliki alamat web atau disisipkan di sini dari berkas.',
+      signatureRemoved: 'Tanda tangan dihapus.',
       replyTo: 'Alamat Balasan',
       replyToDesc: 'Opsional: tentukan alamat lain untuk balasan.',
       bccMyself: 'Selalu kirim BCC ke diri sendiri untuk email keluar',

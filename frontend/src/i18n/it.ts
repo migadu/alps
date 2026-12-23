@@ -100,6 +100,7 @@ export const it = {
       signatureHtmlDesc: 'Incolla il codice sorgente della tua firma. Tabelle, stili in linea e immagini con un indirizzo web vengono mantenuti.',
       signatureInsertFile: 'Inserisci file HTML',
       signatureImagesLeftOut: 'Alcune immagini sono state escluse. Un’immagine deve avere un indirizzo web o essere inserita qui da un file.',
+      signatureRemoved: 'Firma rimossa.',
       replyTo: 'Indirizzo Rispondi a',
       replyToDesc: 'Opzionale: specifica un indirizzo diverso per le risposte.',
       bccMyself: 'Aggiungimi sempre in Ccn nella posta in uscita',

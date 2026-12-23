@@ -668,16 +668,26 @@ test('a signature is inserted from a file and edited as its source, with its ima
 
     // Closed, the source changes nothing. A layout is still shown as it looks,
     // and what the rich text can hold is edited there.
+    const editor = settings.locator('.ProseMirror');
     await source.click();
     await expect(signatureField(page)).toBeHidden();
     await expect(preview.locator('img[alt="Logo"]')).toBeVisible();
-    await expect(settings.locator('.ProseMirror')).toHaveCount(0);
+    await expect(editor).toHaveCount(0);
     expect((await savedSignature(page)).signature_html).toBe(saved.signature_html);
+
+    // Removed, it leaves an empty rich text, and Undo puts it back as it was.
+    await settings.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(editor).toBeFocused();
+    await expect.poll(async () => (await savedSignature(page)).signature).toBeUndefined();
+    await settings.getByRole('button', { name: 'Undo' }).click();
+    await expect(preview.locator('img[alt="Logo"]')).toBeVisible();
+    await expect.poll(async () => (await savedSignature(page)).signature_html).toBe(saved.signature_html);
+    await expect(settings).not.toContainText('Signature removed');
     await source.click();
     await signatureField(page).fill('<p><b>Ada</b></p>');
     await source.click();
-    await expect(settings.locator('.ProseMirror')).toBeFocused();
-    await expect(settings.locator('.ProseMirror strong')).toHaveText('Ada');
+    await expect(editor).toBeFocused();
+    await expect(editor.locator('strong')).toHaveText('Ada');
   } finally {
     await page.goto('about:blank');
     await resetSettings();

@@ -108,6 +108,7 @@ export const da: TranslationDictionary = {
       signatureHtmlDesc: 'Indsæt kildekoden til din signatur. Tabeller, indlejrede typografier og billeder med en webadresse bevares.',
       signatureInsertFile: 'Indsæt HTML-fil',
       signatureImagesLeftOut: 'Nogle billeder er udeladt. Et billede skal have en webadresse eller indsættes her fra en fil.',
+      signatureRemoved: 'Signatur fjernet.',
       replyTo: 'Svar-til-adresse',
       replyToDesc: 'Valgfrit: angiv en anden adresse til svar.',
       bccMyself: 'Sæt altid mig selv på BCC ved udgående mail',

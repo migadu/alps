@@ -102,6 +102,7 @@ export const de: TranslationDictionary = {
       signatureHtmlDesc: 'Fügen Sie den Quelltext Ihrer Signatur ein. Tabellen, Inline-Stile und Bilder mit einer Webadresse bleiben erhalten.',
       signatureInsertFile: 'HTML-Datei einfügen',
       signatureImagesLeftOut: 'Einige Bilder wurden ausgelassen. Ein Bild braucht eine Webadresse oder muss hier aus einer Datei eingefügt werden.',
+      signatureRemoved: 'Signatur entfernt.',
       replyTo: 'Antwortadresse',
       replyToDesc: 'Optional: Geben Sie eine andere Adresse für Antworten an.',
       bccMyself: 'Mich selbst immer in BCC setzen (ausgehende E-Mails)',

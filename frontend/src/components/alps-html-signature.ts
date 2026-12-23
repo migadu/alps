@@ -192,7 +192,10 @@ export class AlpsHtmlSignature extends LitElement {
         ${this.sourceOpen ? html`
           <alps-button icon="image" ?disabled=${this.pendingImage}
             @click=${() => pickFiles(imageTypes.join(','), files => this.track(this.insertImage(files)))}>${t('floatingComposer.insertImage')}</alps-button>
-        ` : nothing}
+        ` : html`
+          <alps-button icon="trash" variant="danger"
+            @click=${() => this.dispatchEvent(new Event('signature-remove'))}>${t('messageComposer.remove')}</alps-button>
+        `}
         ${this.pendingImage ? html`<alps-loader .text=${t('settings.loading')}></alps-loader>` : nothing}
       </div>
       <div class="source" ?hidden=${!this.sourceOpen}>

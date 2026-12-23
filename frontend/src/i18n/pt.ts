@@ -99,6 +99,7 @@ export const pt = {
       signatureHtmlDesc: 'Cole o código-fonte da sua assinatura. As tabelas, os estilos incorporados e as imagens com endereço web são mantidos.',
       signatureInsertFile: 'Inserir ficheiro HTML',
       signatureImagesLeftOut: 'Algumas imagens foram omitidas. Uma imagem tem de ter um endereço web ou ser inserida aqui a partir de um ficheiro.',
+      signatureRemoved: 'Assinatura removida.',
       replyTo: 'Endereço de resposta',
       replyToDesc: 'Opcional: especifique um endereço diferente para respostas.',
       bccMyself: 'Incluir-me sempre em Bcc nos e-mails enviados',

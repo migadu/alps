@@ -100,6 +100,7 @@ export const fr = {
       signatureHtmlDesc: 'Collez le code source de votre signature. Les tableaux, les styles intégrés et les images ayant une adresse web sont conservés.',
       signatureInsertFile: 'Insérer un fichier HTML',
       signatureImagesLeftOut: 'Certaines images ont été omises. Une image doit avoir une adresse web ou être insérée ici depuis un fichier.',
+      signatureRemoved: 'Signature supprimée.',
       replyTo: 'Adresse de réponse (Reply-To)',
       replyToDesc: 'Facultatif : spécifiez une adresse différente pour les réponses.',
       bccMyself: 'Toujours m\'ajouter en Cci sur le courrier sortant',

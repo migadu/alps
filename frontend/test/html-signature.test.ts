@@ -127,6 +127,7 @@ describe('the signature editor', () => {
     await shadow<any>(editor, 'alps-rich-signature, alps-html-signature').updateComplete;
   };
   const SOURCE = 'settings.identity.signatureSource';
+  const REMOVE = 'messageComposer.remove';
   const INSERT_FILE = 'settings.identity.signatureInsertFile';
 
   /** Answers the next file dialog with a file of this source. */
@@ -216,6 +217,53 @@ describe('the signature editor', () => {
     await editor.updateComplete;
     expect(edits[1].detail).toEqual({ text: 'Regards\nAda\nEngines', html: '<p>Regards</p>' + table('Ada') + table('Engines') });
     expect(editor.shadowRoot!.querySelector('.left-out')).toBeNull();
+  });
+
+  it('removes a signature shown whole, and puts it back while nothing has taken its place', async () => {
+    const saved = { text: 'Ada', html: TABLE };
+    const editor = await open(saved);
+    const edits = record<CustomEvent<Signature>>(editor, 'signature-input');
+    const undo = () => editor.shadowRoot!.querySelector<HTMLElement>('alps-banner alps-button');
+    await field(editor);
+    expect(undo()).toBeNull();
+
+    await press(editor, REMOVE);
+    expect(edits.map(e => e.detail)).toEqual(['']);
+    expect(view(editor)).toBe('rich');
+    const rich = shadow<any>(editor, 'alps-rich-signature');
+    await vi.waitFor(() => expect(rich.shadowRoot!.activeElement).toBe(shadow(rich, '.ProseMirror')));
+
+    // The settings are read back, and the signature is still empty.
+    await update(editor, { value: '', status: 'saved' });
+    undo()!.click();
+    await editor.updateComplete;
+    expect(edits.at(-1)!.detail).toEqual(saved);
+    expect(view(editor)).toBe('shown');
+    expect(undo()).toBeNull();
+
+    // A new signature is not one Undo may replace.
+    await press(editor, REMOVE);
+    expect(undo()).not.toBeNull();
+    shadow<any>(editor, 'alps-rich-signature').editor.commands.insertContent('Grace');
+    await editor.updateComplete;
+    expect(undo()).toBeNull();
+  });
+
+  it('removes a signature too long to be saved, and puts back what was shown and what was saved', async () => {
+    const saved = { text: 'Regards', html: '<p>Regards</p>' };
+    const editor = await open(saved);
+    const edits = record<CustomEvent<Signature>>(editor, 'signature-input');
+    await shadow<any>(editor, 'alps-rich-signature').updateComplete;
+    paste(editor, { 'text/plain': `<table title="${'x'.repeat(MAX_SIGNATURE_SIZE)}"><tbody><tr><td>Ada</td></tr></tbody></table>` });
+    await vi.waitFor(() => expect(view(editor)).toBe('shown'));
+    await field(editor);
+    await press(editor, REMOVE);
+    expect(editor.hasUnsavedChanges).toBe(false);
+    shadow(editor, 'alps-banner alps-button').click();
+    await editor.updateComplete;
+    expect(edits.map(e => e.detail)).toEqual(['', saved]);
+    expect(editor.hasUnsavedChanges).toBe(true);
+    expect(view(editor)).toBe('shown');
   });
 
   it('leaves out an embedded image of a file that cannot be read, and says so', async () => {

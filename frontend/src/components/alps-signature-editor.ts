@@ -8,6 +8,8 @@ import { cleanSignature, hostedImage, signatureFromSource, signatureHasLayout, s
 import type { AlpsHtmlSignature } from './alps-html-signature';
 import type { AlpsRichSignature } from './alps-rich-signature';
 import type { UnsavedChanges } from './settings-window';
+import './alps-banner';
+import './alps-button';
 import './alps-loader';
 import './alps-page-load-error';
 import './alps-setting-group';
@@ -30,6 +32,8 @@ export class AlpsSignatureEditor extends LitElement implements UnsavedChanges {
   /** The source is edited whatever it holds, until the user closes it. */
   @state() private sourceOpen = false;
   @state() private imagesLeftOut = false;
+  /** What Undo puts back: the signature saved, then one too long to be, if that was shown. */
+  @state() private removed?: Signature[];
   /** Set as one editor takes the place of another, which had the focus. */
   private moveFocus = false;
   @state() private oversizedSignature?: Signature;
@@ -96,6 +100,22 @@ export class AlpsSignatureEditor extends LitElement implements UnsavedChanges {
     this.moveFocus = true;
   }
 
+  private async removeSignature() {
+    while (this.pendingEdit) await this.pendingEdit;
+    this.removed = this.oversizedSignature === undefined ? [this.value] : [this.value, this.oversizedSignature];
+    this.mode = 'formatted';
+    this.imagesLeftOut = false;
+    this.moveFocus = true;
+    this.editSignature('');
+  }
+
+  private undoRemove() {
+    this.mode = 'formatted';
+    this.moveFocus = true;
+    this.removed?.forEach(signature => this.editSignature(signature));
+    this.removed = undefined;
+  }
+
   /** A paste or a file the rich text editor does not take in itself. */
   private takeSource(e: CustomEvent<string>) {
     this.mode = 'formatted';
@@ -148,7 +168,7 @@ export class AlpsSignatureEditor extends LitElement implements UnsavedChanges {
         @signature-blur=${this.flush}></alps-rich-signature>
     ` : html`
       <alps-html-signature .value=${value} label=${label} .errorMessage=${error} .sourceOpen=${this.sourceOpen}
-        @signature-input=${edit} @signature-source-toggle=${this.toggleSource}
+        @signature-input=${edit} @signature-source-toggle=${this.toggleSource} @signature-remove=${this.removeSignature}
         @signature-blur=${this.flush}></alps-html-signature>
     `;
   }
@@ -172,6 +192,12 @@ export class AlpsSignatureEditor extends LitElement implements UnsavedChanges {
         ${mode === 'text' && typeof value !== 'string' ? html`<div class="signature-status">${t('settings.identity.signaturePlainEdit')}</div>` : ''}
         ${this.renderEditor(mode, value, label, error)}
         ${this.imagesLeftOut ? html`<div class="signature-status left-out" role="status">${t('settings.identity.signatureImagesLeftOut')}</div>` : ''}
+        ${this.removed && value === '' ? html`
+          <alps-banner boxed role="status">
+            ${t('settings.identity.signatureRemoved')}
+            <alps-button slot="action" @click=${this.undoRemove}>${t('toast.undo')}</alps-button>
+          </alps-banner>
+        ` : ''}
         <div class="signature-status" role="status">
           ${error ? '' : status === 'saving' ? html`<alps-loader role="none" .text=${t('floatingComposer.saving')}></alps-loader>`
             : status === 'saved' ? t('floatingComposer.autosaved') : status === 'failed' ? t('settings.saveFailed') : ''}

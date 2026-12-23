@@ -108,6 +108,7 @@ export const nl: TranslationDictionary = {
             signatureHtmlDesc: 'Plak de broncode van je handtekening. Tabellen, inline stijlen en afbeeldingen met een webadres blijven behouden.',
             signatureInsertFile: 'HTML-bestand invoegen',
             signatureImagesLeftOut: 'Sommige afbeeldingen zijn weggelaten. Een afbeelding heeft een webadres nodig of moet hier uit een bestand worden ingevoegd.',
+            signatureRemoved: 'Handtekening verwijderd.',
             replyTo: 'Antwoordadres',
             replyToDesc: 'Optioneel: geef een ander adres op voor antwoorden.',
             bccMyself: 'Zet mezelf altijd in BCC bij uitgaande e-mails',
