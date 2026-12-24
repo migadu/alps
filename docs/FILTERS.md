@@ -189,6 +189,7 @@ ALPS's own check, with the go-sieve library, knows these extensions: `fileinto`,
 - Only the extensions in the server's `SIEVE` capability are allowed. A server that lists none allows none.
 - When a script requires an extension that go-sieve does not know but the server lists (see [Sieve Extensions](#5-sieve-extensions)), ALPS's check stops at that `require` and lets the script through, for the server to judge. Where `POST` cannot ask the server, it refuses such a script with `loadRequire: unsupported extension: <name>`.
 - An invalid script is answered with 400 and `{"error": "Invalid Sieve script: ..."}`, followed by the library's message or the server's. A syntax error in the script's structure, or a command the library does not know, starts with its line and column, as in `3:1: LoadBlock: unsupported command: fileintoo`. An unsupported extension or an unexpected character is reported without a position. The server's message is passed on whole, on several lines when the server sends several. A server that answers `NO (TRYLATER)` has not refused the script: that answer is 500 `sieve_unavailable`, as in [Routes](#8-routes). The Filters page shows the message as it is.
+- A `fileinto` with an empty mailbox name is refused, as in `3:3: fileinto: mailbox name is empty`. A name that a variable leaves empty can only be known when the script runs, so it is left to the server.
 - The parser's limits apply: at most 5000 tokens, and blocks and tests nested at most 15 deep.
 
 Size limits:

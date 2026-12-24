@@ -85,6 +85,30 @@ func TestKnownScriptErrorsStayLocalAndOnlyAdvertisedUnknownExtensionsAreDeferred
 	}
 	saveFilters(t, client, base, includedScript)
 }
+
+// A rule without a folder is refused before it is sent. One whose folder comes
+// from a variable is left to the server, as it may have a name when it runs.
+func TestFilingIntoAnEmptyFolderNameIsRefused(t *testing.T) {
+	const kept = "keep;"
+	account := &sieveAccount{}
+	account.store("active", kept)
+	account.active = "active"
+	client, base := signedIn(t, account.listen(t))
+	for _, method := range []string{"PUT", "POST"} {
+		status, msg := scriptRequest(t, client, base, method, "require [\"fileinto\"];\nfileinto \"\";\n")
+		if status != http.StatusBadRequest || msg != "Invalid Sieve script: 2:1: fileinto: mailbox name is empty" {
+			t.Errorf("%s: status=%d message=%q", method, status, msg)
+		}
+	}
+	if scripts, active := account.held(); active != "active" || scripts[active] != kept {
+		t.Errorf("the refused script replaced the stored one: %q is active, holding %q", active, scripts[active])
+	}
+	variable := "require [\"fileinto\", \"variables\"];\nset \"folder\" \"\";\nfileinto \"${folder}\";\n"
+	if err := validateForServer(variable, []string{"fileinto", "variables"}); err != nil {
+		t.Errorf("a folder named by a variable: %v", err)
+	}
+}
+
 func TestTryLaterIsUnavailableRatherThanAnInvalidScript(t *testing.T) {
 	for _, method := range []string{"PUT", "POST"} {
 		t.Run(method, func(t *testing.T) {

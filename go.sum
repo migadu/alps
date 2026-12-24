@@ -96,8 +96,8 @@ github.com/migadu/go-managesieve v1.1.0 h1:ExsIn4DgAGa4BD8ZUvDg3vLwSDqyHAEYC8sfV
 github.com/migadu/go-managesieve v1.1.0/go.mod h1:E38XgVuCDYRSNz/9ku4Sc7CvVDmJ8FLqGc1udcxP9SE=
 github.com/migadu/go-message v0.19.0 h1:1PhGy+aU3FxzCqi2MleOBr1NjzJiqTLptMr1nHMLCwQ=
 github.com/migadu/go-message v0.19.0/go.mod h1:XpJyL70LwRvq2a8rVbHXikPgKj8+aI0kGdHlg16ibYA=
-github.com/migadu/go-sieve v1.5.4 h1:DXXzpo779nI3uwgLoJ9kBYXkC/BH8CLz9U4RmIWQgjE=
-github.com/migadu/go-sieve v1.5.4/go.mod h1:xHAx5kMQ5hw/YJziHobNfLDpMK4jjxMJ5sZAHi3uFr8=
+github.com/migadu/go-sieve v1.6.0 h1:xz2v0ztGHBwHPvyEyl4Qs56wpwZNqY3xUKQrXWIIoTE=
+github.com/migadu/go-sieve v1.6.0/go.mod h1:xHAx5kMQ5hw/YJziHobNfLDpMK4jjxMJ5sZAHi3uFr8=
 github.com/migadu/go-smtp v1.0.2 h1:IOzZF0mI+UvjMwFSzRe9okjR2joz/BTIzM25O5GUZYQ=
 github.com/migadu/go-smtp v1.0.2/go.mod h1:VkIA0ThjSSMllRcobGEify+UjUIBbtDxsCuWA7jW4qs=
 github.com/migadu/go-webdav v1.0.1 h1:dmmv+BJwsDwuxY0+Uk7idHYBojkrlSuluxeCO4htTes=
