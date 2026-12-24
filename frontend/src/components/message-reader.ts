@@ -2880,9 +2880,9 @@ export class MessageReader extends LitElement {
 
     const msg = this.message || {};
     const customTags = getMessageTags(msg.Flags, this.i18nStore);
-    // Keywords present on a single open message that aren't one of the predefined
-    // labels (already toggled above) — e.g. stray $NotJunk/NotJunk left by other
-    // clients. Listed in the tags popup so they can be removed individually.
+    // User tags present on a single open message beyond the predefined labels
+    // (already toggled above) — e.g. custom keywords from another client. Listed
+    // in the tags popup so they can be removed individually.
     const otherTags = (isBulk || !this.message)
       ? []
       : getRemovableTags(msg.Flags).filter(t => !PREDEFINED_LABELS.includes(t.toLowerCase()));
