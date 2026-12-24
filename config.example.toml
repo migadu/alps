@@ -51,6 +51,19 @@ debug = false
 # Origin header must match one of these exactly (scheme + host [+ port]).
 # trusted_origins = ["https://webmail.example.com"]
 
+# The one domain to open the webmail under (default: none, no redirect)
+# Opened under any other domain, ALPS redirects the browser to
+# https://<enforce_domain>, at the same path. Write the domain alone, with a
+# port when the public one is not 443 ("webmail.example.com:8443"); a value
+# with a scheme or a path, an IP address or a name without a dot stops
+# startup. Requests that name an IP address, localhost or no host are answered
+# as before, for health checks. The other domains still need a certificate: a
+# browser asks for it before it can be redirected. Behind a proxy, ALPS must
+# see the browser's host (Host, or X-Forwarded-Host from trusted_proxies),
+# otherwise the redirect loops. Sign-ins and security keys belong to one
+# domain and do not move with the redirect. See docs/TLS.md, "One Domain".
+# enforce_domain = "webmail.example.com"
+
 # Fernet key for login persistence (optional, default: none)
 # Encrypts the user's credentials into the alps_login_token cookie, so that a
 # session the server has lost (after a restart, for one) can be restored

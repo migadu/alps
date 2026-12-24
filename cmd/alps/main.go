@@ -164,6 +164,10 @@ func run() int {
 		logger.Warnf("WebAuthn: no public origins configured, security keys will work only on localhost")
 	}
 
+	for _, warning := range config.enforceDomainWarnings(options) {
+		logger.Warnf("%s", warning)
+	}
+
 	s, err := alps.New(logger, &options)
 	if err != nil {
 		logger.Error(err)
@@ -216,7 +220,7 @@ func run() int {
 			if acmeHTTPAddr == "" {
 				acmeHTTPAddr = ":80"
 			}
-			acmeHTTPServer = newACMEHTTPServer(acmeHTTPAddr, tlsMgr.HTTPHandler(), &options, logger)
+			acmeHTTPServer = newACMEHTTPServer(acmeHTTPAddr, tlsMgr.HTTPHandler(alps.PlainHTTPHandler(&options)), &options, logger)
 			go func() {
 				defer func() {
 					if v := recover(); v != nil {

@@ -123,6 +123,7 @@ type ServerConfig struct {
 	ProxyProtocolV2From     []string        `toml:"proxy_protocol_v2_from"`
 	TrustedProxies          []string        `toml:"trusted_proxies"`            // Trust X-Forwarded-For/Proto/Host headers from these proxy IPs/CIDRs
 	TrustedOrigins          []string        `toml:"trusted_origins"`            // Extra origins accepted by the CSRF check, e.g. "https://webmail.example.com" (for TLS-terminating reverse proxies)
+	EnforceDomain           string          `toml:"enforce_domain"`             // The one domain to open alps under; the others are redirected to it (default: none, no redirect)
 	SessionMinutes          int             `toml:"session_minutes"`            // Session timeout in minutes (default: 30)
 	MaxSessionMinutes       int             `toml:"max_session_minutes"`        // Maximum session duration users can set (0 = no limit)
 	AbsoluteSessionHours    int             `toml:"absolute_session_hours"`     // Hard ceiling on a session's total life regardless of activity (default: 168 = 7 days; -1 disables)
@@ -436,6 +437,66 @@ func (c *Config) webAuthnOrigins() []string {
 	return origins
 }
 
+// enforcedDomain reads [server] enforce_domain: a domain with an optional port,
+// written the way a browser sends it (lower case, IDNA in its ASCII form, and
+// no port when it is 443).
+func enforcedDomain(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", nil
+	}
+	host, port := value, ""
+	if !strings.Contains(value, "://") {
+		if h, p, err := net.SplitHostPort(value); err == nil {
+			n, err := strconv.ParseUint(p, 10, 16)
+			if err != nil || n == 0 {
+				return "", newConfigError("server.enforce_domain", "invalid port in %q", value)
+			}
+			host, port = h, strconv.FormatUint(n, 10)
+		}
+	}
+	// What can be an RP ID is a domain of two labels or more, or localhost.
+	ascii, err := idna.Lookup.ToASCII(strings.TrimSuffix(host, "."))
+	if err != nil || ascii == "localhost" || protocol.ValidateRPID(ascii) != nil {
+		return "", newConfigError("server.enforce_domain",
+			"must be a domain with an optional port, such as \"webmail.example.com\", without https:// or a path, got %q", value)
+	}
+	if port == "" || port == "443" {
+		return ascii, nil
+	}
+	return net.JoinHostPort(ascii, port), nil
+}
+
+// enforceDomainWarnings names what the rest of the configuration lacks for the
+// domain everyone is sent to. None of it stops startup: another server may be
+// the one that answers there.
+func (c *Config) enforceDomainWarnings(options alps.Options) []string {
+	domain := options.EnforceDomain
+	if domain == "" {
+		return nil
+	}
+	var warnings []string
+	if c.TLS.Enabled && c.TLS.Provider == "letsencrypt" {
+		host, _, err := net.SplitHostPort(domain)
+		if err != nil {
+			host = domain
+		}
+		if !slices.ContainsFunc(c.TLS.LetsEncrypt.Domains, func(d string) bool {
+			ascii, err := idna.Lookup.ToASCII(d)
+			return err == nil && ascii == host
+		}) {
+			warnings = append(warnings, fmt.Sprintf("enforce_domain %q is not in [tls.letsencrypt] domains: ALPS has no certificate for the domain it redirects to", domain))
+		}
+	}
+	origins := options.WebAuthn.RPOrigins
+	if len(origins) > 0 && !slices.ContainsFunc(origins, func(o string) bool {
+		return strings.EqualFold(o, "https://"+domain)
+	}) {
+		warnings = append(warnings, fmt.Sprintf("enforce_domain %q is not in [webauthn] origins as \"https://%s\": security keys will not work there", domain, domain))
+	}
+	return warnings
+}
+
 // ToOptions converts the configuration file structure to alps.Options
 func (c *Config) ToOptions() (alps.Options, error) {
 	if c.Cluster.Enabled {
@@ -513,6 +574,11 @@ func (c *Config) ToOptions() (alps.Options, error) {
 		}
 		origin = strings.TrimRight(strings.ToLower(origin), "/")
 		options.TrustedOrigins = append(options.TrustedOrigins, origin)
+	}
+
+	options.EnforceDomain, err = enforcedDomain(c.Server.EnforceDomain)
+	if err != nil {
+		return options, err
 	}
 
 	// The session cache is on, with a 10 minute TTL, unless the config says
