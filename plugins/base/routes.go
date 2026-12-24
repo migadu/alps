@@ -4826,15 +4826,16 @@ const (
 const maxFlagUIDs = 500
 
 type UIPreferences struct {
-	ThemeMode          string   `json:"themeMode,omitempty"`
-	ColorFamily        string   `json:"colorFamily,omitempty"`
-	LayoutMode         string   `json:"layoutMode,omitempty"`
-	DensityMode        string   `json:"densityMode,omitempty"`
-	EnableThreading    *bool    `json:"enableThreading,omitempty"`
-	ThemeIframeContent *bool    `json:"themeIframeContent,omitempty"`
-	ShowSenderAvatars  *bool    `json:"showSenderAvatars,omitempty"`
-	KeyboardShortcuts  *bool    `json:"keyboardShortcuts,omitempty"`
-	CustomMailboxOrder []string `json:"customMailboxOrder,omitempty"`
+	ThemeMode           string   `json:"themeMode,omitempty"`
+	ColorFamily         string   `json:"colorFamily,omitempty"`
+	LayoutMode          string   `json:"layoutMode,omitempty"`
+	DensityMode         string   `json:"densityMode,omitempty"`
+	EnableThreading     *bool    `json:"enableThreading,omitempty"`
+	ThemeIframeContent  *bool    `json:"themeIframeContent,omitempty"`
+	ShowSenderAvatars   *bool    `json:"showSenderAvatars,omitempty"`
+	ShowMessagePreviews *bool    `json:"showMessagePreviews,omitempty"`
+	KeyboardShortcuts   *bool    `json:"keyboardShortcuts,omitempty"`
+	CustomMailboxOrder  []string `json:"customMailboxOrder,omitempty"`
 	// CalendarOrder is ALPS's sidebar order when the CalDAV server cannot
 	// store it. A server that can store it is the source of the order.
 	CalendarOrder []string `json:"calendarOrder,omitempty"`
@@ -5465,6 +5466,9 @@ func handleSettings(ctx *alps.Context) error {
 				}
 				if req.UI.ShowSenderAvatars != nil {
 					settings.UI.ShowSenderAvatars = req.UI.ShowSenderAvatars
+				}
+				if req.UI.ShowMessagePreviews != nil {
+					settings.UI.ShowMessagePreviews = req.UI.ShowMessagePreviews
 				}
 				if req.UI.KeyboardShortcuts != nil {
 					settings.UI.KeyboardShortcuts = req.UI.KeyboardShortcuts
