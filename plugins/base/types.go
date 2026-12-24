@@ -118,133 +118,78 @@ func (msg *IMAPMessage) URL() *url.URL {
 	}
 }
 
-func (msg *IMAPMessage) TextPart() *IMAPPartNode {
-	if msg.BodyStructure == nil {
-		return nil
-	}
-
-	var best *IMAPPartNode
-	isTextPlain := false
-	msg.BodyStructure.Walk(func(path []int, part imap.BodyStructure) bool {
-		singlePart, ok := part.(*imap.BodyStructureSinglePart)
-		if !ok {
-			return true
-		}
-
-		if !strings.EqualFold(singlePart.Type, "text") {
-			return true
-		}
-		if disp := singlePart.Disposition(); disp != nil && !strings.EqualFold(disp.Value, "inline") {
-			return true
-		}
-
-		switch strings.ToLower(singlePart.Subtype) {
-		case "plain":
-			isTextPlain = true
-			best = newIMAPPartNode(msg, path, singlePart)
-		case "html":
-			if !isTextPlain {
-				best = newIMAPPartNode(msg, path, singlePart)
-			}
-		}
-		return true
-	})
-
-	return best
-}
-
-func (msg *IMAPMessage) HTMLPart() *IMAPPartNode {
-	if msg.BodyStructure == nil {
-		return nil
-	}
-
-	var best *IMAPPartNode
-	msg.BodyStructure.Walk(func(path []int, part imap.BodyStructure) bool {
-		singlePart, ok := part.(*imap.BodyStructureSinglePart)
-		if !ok {
-			return true
-		}
-
-		if !strings.EqualFold(singlePart.Type, "text") {
-			return true
-		}
-		if disp := singlePart.Disposition(); disp != nil && !strings.EqualFold(disp.Value, "inline") {
-			return true
-		}
-
-		if singlePart.Subtype == "html" {
-			best = newIMAPPartNode(msg, path, singlePart)
-		}
-		return true
-	})
-
-	return best
-}
-
+// Attachments are the parts of the message listed as files: every part that
+// is neither shown as the body, nor another version of what is shown, nor a
+// resource the HTML body refers to.
 func (msg *IMAPMessage) Attachments() []IMAPPartNode {
+	return msg.attachments(nil, nil)
+}
+
+// attachments is Attachments for a message whose body has been read. The parts
+// of the body at the paths in unread are listed, as they could not be shown.
+// So are the resources whose Content-ID the body does not name, where named
+// is given to tell.
+func (msg *IMAPMessage) attachments(unread map[string]bool, named func(id string) bool) []IMAPPartNode {
 	if msg.BodyStructure == nil {
 		return nil
 	}
 
-	// Get the text and HTML part paths so we can exclude them from attachments
-	textPart := msg.TextPart()
-	htmlPart := msg.HTMLPart()
+	body := msg.body()
+	hasHTML := hasHTMLPart(body.html)
 
-	var attachments []IMAPPartNode
-	msg.BodyStructure.Walk(func(path []int, part imap.BodyStructure) bool {
-		singlePart, ok := part.(*imap.BodyStructureSinglePart)
-		if !ok {
-			return true
-		}
-
-		disp := singlePart.Disposition()
+	// listed reports whether a part is a file. passedOver says it is inside
+	// a version of the body that is not shown.
+	listed := func(path []int, part *imap.BodyStructureSinglePart, passedOver bool) bool {
+		disp := part.Disposition()
 
 		// Explicit attachment disposition — always include
 		if disp != nil && strings.EqualFold(disp.Value, "attachment") {
-			attachments = append(attachments, *newIMAPPartNode(msg, path, singlePart))
 			return true
 		}
 
 		// message/rfc822 (and other message/* parts) are embedded/forwarded
-		// messages. They can never be rendered as an inline body — TextPart and
-		// HTMLPart only match text/* parts, and the body-structure walk does not
-		// descend into them — so always surface them as attachments, even when a
-		// client marks them "inline" or omits both a filename and a Content-ID
-		// (common when forwarding a message as an attachment).
-		if strings.EqualFold(singlePart.Type, "message") {
-			attachments = append(attachments, *newIMAPPartNode(msg, path, singlePart))
+		// messages. They can never be rendered as an inline body — only text/*
+		// parts are, and the body-structure walk does not descend into them —
+		// so always surface them as attachments, even when a client marks them
+		// "inline" or omits both a filename and a Content-ID (common when
+		// forwarding a message as an attachment).
+		if strings.EqualFold(part.Type, "message") {
 			return true
 		}
 
-		// Skip parts that are the primary text or HTML body
-		if textPart != nil && pathsEqual(path, textPart.Path) {
-			return true
-		}
-		if htmlPart != nil && pathsEqual(path, htmlPart.Path) {
-			return true
-		}
-
-		// Skip inline parts that have a Content-ID, as they are embedded in the HTML body
-		if disp != nil && strings.EqualFold(disp.Value, "inline") && singlePart.ID != "" {
-			return true
+		if body.shown[part] {
+			// A message that is nothing but a calendar shows it as text, and
+			// is a file to save as well when it has a name.
+			known := strings.EqualFold(part.Subtype, "plain") || strings.EqualFold(part.Subtype, "html")
+			return unread[formatPartPath(path)] || !known && part.Filename() != ""
 		}
 
-		// Include if it has a filename (from Content-Disposition or Content-Type params)
-		if singlePart.Filename() != "" {
-			attachments = append(attachments, *newIMAPPartNode(msg, path, singlePart))
-			return true
+		// An inline part with a Content-ID is embedded in the HTML body. In a
+		// message without one, nothing shows it: iPhone sends a photo between
+		// two plain texts this way.
+		isText := strings.EqualFold(part.Type, "text")
+		if hasHTML && part.ID != "" && disp != nil && strings.EqualFold(disp.Value, "inline") && (!isText || body.resources[part]) {
+			return named != nil && !passedOver && !named(bareContentID(part.ID))
 		}
+		return !isText || !passedOver || part.Filename() != ""
+	}
 
-		// Include non-text types that aren't explicitly inline
-		// (e.g. application/pdf, image/png without disposition)
-		mimeType := strings.ToLower(singlePart.Type)
-		if mimeType != "text" && (disp == nil || !strings.EqualFold(disp.Value, "inline")) {
-			attachments = append(attachments, *newIMAPPartNode(msg, path, singlePart))
-			return true
+	var attachments []IMAPPartNode
+	var walk func(path []int, part imap.BodyStructure, passedOver bool)
+	walk = func(path []int, part imap.BodyStructure, passedOver bool) {
+		passedOver = passedOver || body.passedOver[part]
+		switch part := part.(type) {
+		case *imap.BodyStructureSinglePart:
+			if listed(path, part, passedOver) {
+				attachments = append(attachments, *newIMAPPartNode(msg, path, part))
+			}
+		case *imap.BodyStructureMultiPart:
+			for i, child := range part.Children {
+				walk(childPath(path, i), child, passedOver)
+			}
 		}
-
-		return true
-	})
+	}
+	walk(rootPath(msg.BodyStructure), msg.BodyStructure, false)
 	return attachments
 }
 

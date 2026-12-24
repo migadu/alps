@@ -43,7 +43,10 @@ func buildBodyStructure(e *message.Entity) imap.BodyStructure {
 		if mr != nil {
 			for {
 				p, err := mr.NextPart()
-				if err != nil {
+				// A part in a charset or a transfer encoding alps does not
+				// know comes with its header and its bytes. Stopping there
+				// left it out, and every part after it.
+				if err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err) {
 					break
 				}
 				children = append(children, buildBodyStructure(p))

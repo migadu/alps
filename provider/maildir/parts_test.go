@@ -2,6 +2,7 @@ package maildir
 
 import (
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -160,5 +161,33 @@ func TestAnAttachedMessagesPartsAreReadByTheirNumbers(t *testing.T) {
 		"\r\n--outer--\r\n")
 	if _, _, _, data, err := p.GetMessagePartWithData("INBOX", id, []int{2, 1}); err != nil || string(data) != "body of Looms\r\n" {
 		t.Errorf("part 2.1 is %q (%v), want the attached message's body", data, err)
+	}
+}
+
+// A part in a charset or a transfer encoding alps does not know is in the
+// message's structure, and so is every part after it. The structure ended
+// before it, and the message opened without its text and its attachments.
+func TestAPartThatCannotBeDecodedHidesNoOther(t *testing.T) {
+	for name, header := range map[string]string{
+		"charset":           "Content-Type: text/plain; charset=x-unknown\r\n",
+		"transfer encoding": "Content-Type: text/plain\r\nContent-Transfer-Encoding: x-unknown\r\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := NewProvider(t.TempDir(), "ada@example.com")
+			id := appendOne(t, p, "Subject: Gears\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n"+
+				"--b\r\n"+header+"\r\nstored\r\n--b\r\nContent-Type: application/pdf\r\n\r\nledger\r\n--b--\r\n")
+			msg, err := p.GetMessageMetadata("INBOX", id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			structure := msg.BodyStructure.(*imapprovider.IMAPBodyStructure).BodyStructure.(*imap.BodyStructureMultiPart)
+			var types []string
+			for _, child := range structure.Children {
+				types = append(types, child.MediaType())
+			}
+			if !slices.Equal(types, []string{"text/plain", "application/pdf"}) {
+				t.Errorf("the message's parts are %v, want the text and the PDF", types)
+			}
+		})
 	}
 }
