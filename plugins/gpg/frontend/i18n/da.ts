@@ -5,7 +5,7 @@ export default {
   gpg: {
     encryptionFailed: 'Kunne ikke kryptere beskeden. Prøv igen.',
     keyringUnreadable: 'Kunne ikke læse dine GPG-nøgler. Prøv igen.',
-    noPrivateKey: 'Ingen privat GPG-nøgle er gemt. Importer eller opret en i indstillingerne.',
+    noPrivateKey: 'Ingen privat GPG-nøgle er gemt. Importér eller opret en i indstillingerne.',
     passphraseCancelled: 'Dekrypteringen blev annulleret.',
     messageUnreadable: 'Den krypterede besked kunne ikke læses. Den kan være beskadiget.',
     noMatchingKey: 'Beskeden er ikke krypteret til din gemte GPG-nøgle.',

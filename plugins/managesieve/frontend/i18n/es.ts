@@ -11,11 +11,11 @@ export default {
     "loadError": "No se pudieron cargar los filtros.",
     "loadErrorRetry": "Reintentar",
     "tabs": {
-      "switchToRaw": "Editor raw"
+      "switchToRaw": "Editor de código"
     },
-    "warningRawSwitchTitle": "Cambiar a modo raw",
+    "warningRawSwitchTitle": "Cambiar a modo de código",
     "warningRawSwitchConfirm": "Cambiar",
-    "warningRawSwitch": "Cambiar al modo raw significa que el script ya no será editable visualmente. ¿Continuar?",
+    "warningRawSwitch": "Cambiar al modo de código significa que el script ya no será editable visualmente. ¿Continuar?",
     "toast": {
       "saveError": "No se pudieron guardar los filtros. Inténtalo de nuevo.",
       "validateError": "No se pudo validar el script. Inténtalo de nuevo.",
@@ -34,9 +34,9 @@ export default {
       "remove": "Eliminar",
       "add": "Añadir",
       "if": "SI",
-      "all": "TODAS",
-      "any": "CUALQUIERA",
-      "ofTheFollowing": "de las siguientes condiciones coinciden",
+      "all": "SE CUMPLEN TODAS",
+      "any": "SE CUMPLE ALGUNA DE",
+      "ofTheFollowing": "las siguientes condiciones",
       "then": "ENTONCES",
       "value": "Valor",
       "ruleNumber": "Regla {number}",
@@ -103,7 +103,7 @@ export default {
       "saved": "Respuesta automática guardada.",
       "turnedOff": "Respuesta automática desactivada.",
       "unsupported": "Este servidor de correo no ofrece respuestas automáticas.",
-      "ownVacation": "Tus filtros ya envían una respuesta automática propia. Elimínala en el editor raw de Filtros para configurar una aquí.",
+      "ownVacation": "Tus filtros ya envían una respuesta automática propia. Elimínala en el editor de código de Filtros para configurar una aquí.",
       "errors": {
         "emptyMessage": "Escribe el mensaje que recibirán los remitentes o desactiva la respuesta automática.",
         "invalidWindow": "La fecha de inicio no puede ser posterior a la fecha de fin.",

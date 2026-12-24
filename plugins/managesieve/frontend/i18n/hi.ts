@@ -66,8 +66,8 @@ export default {
         not_contains: 'में शामिल नहीं है',
         is: 'ठीक यही है',
         not_is: 'ठीक यही नहीं है',
-        over: 'से अधिक है',
-        under: 'से कम है'
+        over: 'इससे अधिक है',
+        under: 'इससे कम है'
       }
     },
     raw: {

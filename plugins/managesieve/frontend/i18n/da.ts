@@ -35,7 +35,7 @@ export default {
       "add": "Tilføj",
       "if": "HVIS",
       "all": "ALLE",
-      "any": "NOGEN",
+      "any": "MINDST ÉN",
       "ofTheFollowing": "af følgende betingelser er opfyldt",
       "then": "SÅ",
       "value": "Værdi",

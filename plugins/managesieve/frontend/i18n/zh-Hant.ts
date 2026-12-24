@@ -49,7 +49,7 @@ export default {
       folder: '資料夾',
       actions: {
         fileinto: '移至資料夾',
-        discard: '丟棄（刪除）',
+        discard: '捨棄（刪除）',
         redirect: '重新導向至其他位址',
         stop: '停止處理後續規則'
       },
@@ -57,7 +57,7 @@ export default {
         subject: '主旨',
         from: '寄件者',
         to: '收件者',
-        body: '正文',
+        body: '內文',
         size: '大小',
         emailAddress: '信箱位址'
       },

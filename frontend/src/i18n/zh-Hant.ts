@@ -1,8 +1,8 @@
 export const zhHant = {
   shortcuts: {
-    title: "鍵盤快捷鍵",
-    enabled: "啟用單字元快捷鍵",
-    enabledHint: "關閉此選項以停用郵件快捷鍵，包括 {deleteKey} 和 ?。您隨時可以透過帳號選單開啟此清單。",
+    title: "鍵盤快速鍵",
+    enabled: "啟用單字元快速鍵",
+    enabledHint: "關閉此選項以停用郵件快速鍵，包括 {deleteKey} 和 ?。您隨時可以透過帳號選單開啟此清單。",
     mail: "郵件",
     navigation: "導覽",
     move: "將焦點移至下一封或上一封郵件",
@@ -13,7 +13,7 @@ export const zhHant = {
     deleteKey: "Delete",
     escape: "Esc",
     dismiss: "關閉對話方塊或選單",
-    context: "在郵件中，q、u、i、z 和 {deleteKey} 優先作用於已勾選的郵件，其次是焦點所在的列或開啟的郵件。摺疊的對話包含其中的所有郵件。輸入文字或使用選單和對話方塊時，快捷鍵不會生效。",
+    context: "在郵件中，q、u、i、z 和 {deleteKey} 優先作用於已勾選的郵件，其次是焦點所在的列或開啟的郵件。摺疊的對話包含其中的所有郵件。輸入文字或使用選單和對話方塊時，快速鍵不會生效。",
   },
   tags: {
     important: '重要',
@@ -25,9 +25,9 @@ export const zhHant = {
   settings: {
     saveFailed: '無法儲存此設定，登出後可能不會保留',
     title: '設定',
-    unsavedTitle: '丟棄更改？',
-    unsavedMessage: '您有未儲存的更改。離開此區段將丟棄這些更改。',
-    discard: '丟棄',
+    unsavedTitle: '捨棄變更？',
+    unsavedMessage: '您有未儲存的變更。離開此區段將捨棄這些變更。',
+    discard: '捨棄',
     keepEditing: '繼續編輯',
     categories: {
       general: '一般',
@@ -109,7 +109,7 @@ export const zhHant = {
       signatureRemove: '移除簽名',
       signatureRemoved: '已移除簽名。',
       replyTo: '回覆位址',
-      replyToDesc: '可選：指定其他位址接收回覆。',
+      replyToDesc: '選填：指定其他位址接收回覆。',
       bccMyself: '傳送郵件時一律密件副本給自己',
       replyFromReceived: '使用收到郵件的地址回覆',
       replyFromReceivedDesc: '如果郵件寄到已儲存的地址，回覆原本就會使用該地址。此選項還包含與您的地址同網域但未儲存的地址。您的郵件伺服器必須允許您從這些地址寄信。',
@@ -217,10 +217,10 @@ export const zhHant = {
     }
   },
   linkedAccounts: {
-    relinkRequired: "請在設定中移除此連結帳戶，然後使用目前的密碼重新連結。",
-    accountNotFound: "此帳戶已解除連結。請重新整理帳戶清單。",
+    relinkRequired: "請在設定中移除此連結帳號，然後使用目前的密碼重新連結。",
+    accountNotFound: "此帳號已解除連結。請重新整理帳號清單。",
     switchSending: "請等候郵件傳送完畢或復原傳送後再切換帳號。",
-    switchUnavailable: "另一個帳戶暫時無法使用。請稍後再試。",
+    switchUnavailable: "另一個帳號暫時無法使用。請稍後再試。",
     description: '連結其他帳號，即可在帳號之間快速切換，無須登出。',
     noAccounts: '沒有已連結的帳號。',
     remove: '移除',
@@ -320,7 +320,7 @@ export const zhHant = {
       setup_intro: "使用驗證器應用程式掃描此 QR 碼，或在應用程式中輸入設定金鑰。然後輸入應用程式顯示的 6 位數驗證碼並儲存。",
       setup_key_label: "設定金鑰",
       setup_expired: "設定時間過長。請重新開始。",
-      exists: "此帳戶已有驗證器應用程式。",
+      exists: "此帳號已有驗證器應用程式。",
       add_failed: "無法新增驗證器應用程式。請再試一次。",
       confirm_remove: "要移除驗證器應用程式嗎？",
       remove_password_label: "輸入密碼以移除驗證器應用程式",
@@ -439,9 +439,9 @@ export const zhHant = {
       other: '{count} 封郵件'
     },
     checkNew: '檢查新郵件',
-    sortDesc: '按日期降序排列',
-    sortAsc: '按日期升序排列',
-    filterStarred: '篩選已加星標的郵件',
+    sortDesc: '依日期遞減排序',
+    sortAsc: '依日期遞增排序',
+    filterStarred: '篩選已加星號的郵件',
     filterUnread: '篩選未讀郵件',
     noMessages: '沒有郵件',
     loadError: '無法載入此資料夾。',
@@ -482,7 +482,7 @@ export const zhHant = {
   },
   composer: {
     messageTooLarge: "此郵件超過郵件伺服器的大小限制。請移除附件或縮短郵件內容後重試。",
-    sentNotFiled: "郵件已寄出，但無法在寄件備份中儲存副本。",
+    sentNotFiled: "郵件已寄出，但無法在「已傳送」資料夾中儲存副本。",
     sentDraftNotRemoved: "郵件已寄出，但無法刪除草稿。請勿再次寄出。",
     sentNotFiledDraftKept: "郵件已寄出，但未儲存副本且草稿仍然存在。請勿再次寄出。",
     windowLoadFailed: '無法載入郵件視窗。',
@@ -527,7 +527,7 @@ export const zhHant = {
     strikethrough: '刪除線',
     clearFormatting: '清除格式',
     goToLink: '開啟連結：',
-    change: '更改',
+    change: '變更',
     remove: '移除',
     text: '文字',
     link: '連結',
@@ -535,9 +535,9 @@ export const zhHant = {
     writeMessage: '撰寫郵件…'
   },
   floatingComposer: {
-    discardDraftTitle: '丟棄草稿？',
-    discardDraftMessage: '確定要丟棄此草稿嗎？此操作無法復原。',
-    discard: '丟棄',
+    discardDraftTitle: '捨棄草稿？',
+    discardDraftMessage: '確定要捨棄此草稿嗎？此操作無法復原。',
+    discard: '捨棄',
     dropFiles: '將檔案拖到此處新增為附件',
     newMessage: '新郵件',
     saving: '正在儲存…',
@@ -551,7 +551,7 @@ export const zhHant = {
     bcc: '密件副本',
     from: '寄件者',
     customAddress: '自訂地址…',
-    customAddressHint: '此地址僅用於這封郵件。郵件伺服器必須允許你使用此地址寄信。',
+    customAddressHint: '此地址僅用於這封郵件。郵件伺服器必須允許您使用此地址寄信。',
     chooseFrom: '選擇寄件人地址',
     subject: '主旨',
     toggleFormatting: '顯示或隱藏格式選項',
@@ -595,7 +595,7 @@ export const zhHant = {
     isDraft: '這是一封草稿郵件。',
     editDraft: '編輯草稿',
     noRecipients: '（無收件者）',
-    discardDraft: '丟棄草稿',
+    discardDraft: '捨棄草稿',
     noReadableText: '此郵件僅包含附件，沒有可閱讀的文字。',
     attachments: '附件',
     downloadAllAttachments: '下載所有附件',
@@ -609,7 +609,7 @@ export const zhHant = {
     deleteConfirmMultiple: '確定要永久刪除這些郵件嗎？此操作無法復原。',
     markUnread: '標示為未讀',
     markRead: '標示為已讀',
-    star: '新增星標',
+    star: '新增星號',
     moveTo: '複製或移動至…',
     print: '列印',
     showPlaintext: '顯示純文字',
@@ -724,7 +724,7 @@ export const zhHant = {
   },
   toast: {
     messagePermanentlyDeleted: '郵件已永久刪除',
-    draftDiscarded: '草稿已丟棄',
+    draftDiscarded: '草稿已捨棄',
     folderRenamed: '已重新命名資料夾',
     tagNotSupported: '此郵件伺服器不支援該標籤',
     flagChangeFailed: '無法更新郵件',
@@ -747,7 +747,7 @@ export const zhHant = {
       other: '{count} 封郵件已複製至 {folder}'
     },
     draftsDiscarded: {
-      other: '已丟棄 {count} 封草稿'
+      other: '已捨棄 {count} 封草稿'
     },
     messagesPermanentlyDeleted: {
       other: '已永久刪除 {count} 封郵件'
@@ -774,13 +774,13 @@ export const zhHant = {
     refresh: '重新整理',
     permanentlyDelete: '永久刪除？',
     deletePermanently: '永久刪除',
-    discardDraftsTitle: '丟棄所選草稿？',
-    discardDraftsMessage: '確定要丟棄這些草稿嗎？此操作無法復原。',
+    discardDraftsTitle: '捨棄所選草稿？',
+    discardDraftsMessage: '確定要捨棄這些草稿嗎？此操作無法復原。',
     undo: '復原'
   },
   offline: {
-    title: '連線已斷開',
-    description: '網路連線已斷開',
+    title: '連線已中斷',
+    description: '網路連線已中斷',
     tryingAgain: {
       other: '將在 {count} 秒後重試…'
     }

@@ -60,7 +60,7 @@ export default {
     renameCategory: 'Renombrar categoría',
     deleteCategory: 'Eliminar categoría',
     deleteCategoryConfirm: "¿Estás seguro de que quieres eliminar la categoría '{category}'? Esto la eliminará de todos los contactos. No se eliminarán contactos.",
-    rename: 'Renommer',
+    rename: 'Renombrar',
     delete: 'Eliminar',
     create: 'Crear',
     add: 'Añadir',

@@ -12,7 +12,7 @@ export default {
     decryptionFailed: 'Não foi possível decifrar esta mensagem com a sua chave GPG.',
 
     toggleEncryption: 'Alternar encriptação GPG',
-    decryptedSuccess: 'O conteúdo desta mensagem foi encriptado ponto a ponto com GPG.',
+    decryptedSuccess: 'O conteúdo desta mensagem foi encriptado ponta a ponta com GPG.',
     decryptedFailed: 'Esta mensagem está encriptada, mas não foi encontrada no servidor nenhuma chave privada correspondente para a desencriptar.',
     passphraseRequired: 'Frase de acesso GPG necessária',
     passphraseSetTitle: 'Definir frase de acesso GPG',
@@ -31,7 +31,7 @@ export default {
     purgeKeys: 'Limpar par de chaves',
     generateNewKeypair: 'Gerar novo par de chaves',
     generating: 'A gerar o par de chaves...',
-    enableEncryptionDesc: 'Para ativar a encriptação ponto a ponto entre contactos que a suportam, precisa de um par de chaves GPG.',
+    enableEncryptionDesc: 'Para ativar a encriptação ponta a ponta entre contactos que a suportam, precisa de um par de chaves GPG.',
     noKeyPresent: 'Nenhuma chave presente',
     loadError: 'Não foi possível carregar as chaves GPG.',
     loadErrorRetry: 'Tentar novamente',

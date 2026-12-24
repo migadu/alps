@@ -426,12 +426,12 @@ export default {
       week: 'Próximos 7 dias',
       undated: 'Sem prazo',
       later: 'Mais tarde',
-      completed: 'Concluído'
+      completed: 'Concluídas'
     },
     statuses: {
       needsAction: 'Não iniciada',
       inProcess: 'Em andamento',
-      completed: 'Concluído',
+      completed: 'Concluída',
       cancelled: 'Cancelada'
     },
     priorities: {
@@ -469,7 +469,7 @@ export default {
     kinds: {
       invitation: 'Convite',
       updated: 'Convite atualizado',
-      cancelled: 'Cancelada',
+      cancelled: 'Cancelado',
       reply: 'Resposta',
       event: 'Evento',
       task: 'Tarefa'
@@ -488,11 +488,11 @@ export default {
     conflictsWith: 'Em conflito com {names}',
     noConflicts: 'Sem conflitos no seu calendário',
     statuses: {
-      accepted: 'Aceita',
+      accepted: 'Aceito',
       tentative: 'Talvez',
-      declined: 'Recusada',
+      declined: 'Recusado',
       needsAction: 'Sem resposta',
-      delegated: 'Delegada',
+      delegated: 'Delegado',
       completed: 'Concluído',
       inProcess: 'Em andamento'
     },

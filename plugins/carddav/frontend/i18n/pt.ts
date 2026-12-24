@@ -95,7 +95,7 @@ export default {
     name: 'Nome',
     nickname: 'Alcunha',
     organization: 'Organização',
-    titleField: 'Título',
+    titleField: 'Cargo',
     email: 'E-mail',
     phone: 'Telefone',
     address: 'Morada',

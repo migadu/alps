@@ -623,7 +623,7 @@ export const pt = {
     markUnread: 'Marcar como não lido',
     markRead: 'Marcar como lido',
     star: 'Marcar como favorito',
-    moveTo: 'Mover para',
+    moveTo: 'Copiar/mover para...',
     print: 'Imprimir',
     showPlaintext: 'Mostrar texto simples',
     showHtml: 'Mostrar HTML',

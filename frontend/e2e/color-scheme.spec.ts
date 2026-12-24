@@ -123,12 +123,12 @@ async function setUp(page: Page, system: Scheme, theme: Theme): Promise<void> {
 }
 
 /**
- * Turns on "Apply theme to HTML messages content", which the account keeps
+ * Turns on "Apply theme to HTML message content", which the account keeps
  * on the server, and goes back to the inbox.
  */
 async function themeMessageContent(page: Page): Promise<void> {
   await page.goto("/#/settings/reading");
-  const toggle = page.getByLabel("Apply theme to HTML messages content");
+  const toggle = page.getByLabel("Apply theme to HTML message content");
   const saved = page.waitForResponse(
     (r) => new URL(r.url()).pathname === "/settings" && r.request().method() === "PUT" && r.ok(),
   );

@@ -36,7 +36,7 @@ export const en = {
       appearance: 'Appearance',
       localization: 'Localization',
       accounts: 'Linked Accounts',
-      accountsDesc: 'Pre-authorized accounts for quick switching between.',
+      accountsDesc: 'Pre-authorized accounts you can quickly switch between.',
       webauthn: '2FA / WebAuthn'
     },
     loading: 'Loading...',
@@ -158,7 +158,7 @@ export const en = {
       sortUid: 'Folder Filing Date',
       sortDate: 'Received Date',
       enableThreading: 'Use threading',
-      themeIframeContent: 'Apply theme to HTML messages content',
+      themeIframeContent: 'Apply theme to HTML message content',
       threadingNotSupported: "Not supported by your mail server"
     },
     appearance: {
@@ -291,7 +291,7 @@ export const en = {
       wrong_code: 'That recovery code is not right, or it has been used already.',
       code_required: 'Enter a recovery code.',
       title: 'Recovery Codes',
-      desc: 'If your security key is not at hand, a recovery code signs you in in its place. Each code works once.',
+      desc: 'If your security key is not at hand, a recovery code lets you sign in instead. Each code works once.',
       left: {
         one: '{count} recovery code left',
         other: '{count} recovery codes left'
@@ -352,7 +352,7 @@ export const en = {
     signedOut: 'You have been signed out.',
     signedOutDraftsKept: 'You have been signed out. Some unsent drafts could not be saved to the server. They are kept on this device and reopen when you sign in again.',
     sessionExpired: 'Your session has expired. Please sign in again.',
-    secondFactorExpired: 'Your sign-in timed out before the security key was checked. Please sign in again.',
+    secondFactorExpired: 'Your sign-in timed out before two-factor verification was completed. Please sign in again.',
     inactivitySignedOut: "You've been signed out after a period of inactivity. You can change or turn off this timeout in Settings, under General.",
     inactivitySignedOutDraftsKept: "You've been signed out after a period of inactivity. Some unsent drafts could not be saved to the server. They are kept on this device and reopen when you sign in again. You can change or turn off this timeout in Settings, under General."
   },
@@ -410,7 +410,7 @@ export const en = {
     revokeMessage: '{who} will lose access to "{folder}" at once. You can share it again at any time.',
     done: 'Done',
     levelRead: 'Can read',
-    levelOrganise: 'Can read and organise',
+    levelOrganise: 'Can read and organize',
     levelFull: 'Full access',
     levelCustom: 'Custom access',
     errorInvalidAddress: 'Enter one complete email address.',

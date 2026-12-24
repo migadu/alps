@@ -90,7 +90,7 @@ export default {
       messageDesc: 'Size yazan herkesin alacağı ileti.',
       messagePlaceholder: 'Ayın 15\'ine kadar yokum; döndüğümde yanıt vereceğim.',
       dates: 'Tarihler',
-      datesDesc: 'İsteğe bağlı. O ucu açık bırakmak için tarihi boş bırakın. Bir gün, saat diliminizde gece yarısından gece yarısına kadar sürer.',
+      datesDesc: 'İsteğe bağlı. Başlangıç veya bitiş sınırı belirlemek istemediğiniz tarihi boş bırakın. Bir gün, saat diliminizde gece yarısından gece yarısına kadar sürer.',
       startDate: 'Başlangıç tarihi',
       endDate: 'Bitiş tarihi',
       interval: 'Aynı gönderene yeniden yanıt verme aralığı',

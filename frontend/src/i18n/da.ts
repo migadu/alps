@@ -21,7 +21,7 @@ export const da: TranslationDictionary = {
     important: 'Vigtigt',
     work: 'Arbejde',
     personal: 'Personligt',
-    todo: 'To Do',
+    todo: 'At gøre',
     later: 'Senere',
   },
   settings: {
@@ -505,8 +505,8 @@ export const da: TranslationDictionary = {
     draftSaveFailedKeepOpen: 'Kladden kunne ikke gemmes — vinduet forbliver åbent, så intet går tabt',
     attachmentsWait: 'Vent, indtil vedhæftede filer er uploadet, før du sender.',
     attachmentsGone: {
-      one: '{count} vedhæftet fil skal vedhæftes igen: serveren har ikke længere uploaden.',
-      other: '{count} vedhæftede filer skal vedhæftes igen: serveren har ikke længere uploadene.'
+      one: '{count} vedhæftet fil skal tilføjes igen: serveren har ikke længere den uploadede fil.',
+      other: '{count} vedhæftede filer skal tilføjes igen: serveren har ikke længere de uploadede filer.'
     },
     accountChanged: "Kontoen er ændret. Intet blev sendt eller gemt på serveren. Gå tilbage til den oprindelige konto for at fortsætte.",
     sending: 'Beskeden sendes...',
@@ -622,8 +622,8 @@ export const da: TranslationDictionary = {
     deleteThread: 'Slet samtale',
     deleteConfirmSingle: 'Er du sikker på, at du vil slette denne besked permanent? Denne handling kan ikke fortrydes.',
     deleteConfirmMultiple: 'Er du sikker på, at du vil slette disse beskeder permanent? Denne handling kan ikke fortrydes.',
-    markUnread: 'Marker som ulæst',
-    markRead: 'Marker som læst',
+    markUnread: 'Markér som ulæst',
+    markRead: 'Markér som læst',
     star: 'Stjernemarkér',
     moveTo: 'Kopiér/flyt til...',
     print: 'Udskriv',

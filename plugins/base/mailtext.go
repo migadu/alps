@@ -47,7 +47,7 @@ var noticeDictionaries = map[string]noticeWords{
 		from:      "IP-adresse",
 		browser:   "Browser",
 		wasYou:    "Hvis det var dig, behøver du ikke at gøre noget.",
-		wasNotYou: "Hvis det ikke var dig, kender en anden din adgangskode. Skift den nu. Det andet trin holdt dem ude af webmailen, men det beskytter ikke andre mailprogrammer, som logger ind med adgangskoden alene.",
+		wasNotYou: "Hvis det ikke var dig, kender en anden din adgangskode. Skift den nu. Det andet trin holdt vedkommende ude af webmailen, men det beskytter ikke andre mailprogrammer, som logger ind med adgangskoden alene.",
 		footer:    "%s har lagt denne besked i din indbakke. Du får højst én sådan besked om dagen.",
 	},
 	"de": {
@@ -82,7 +82,7 @@ var noticeDictionaries = map[string]noticeWords{
 	},
 	"hi": {
 		subject:   "आपके मेलबॉक्स में एक साइन-इन दूसरे चरण पर रोक दिया गया",
-		lead:      "किसी ने सही पासवर्ड से %s में साइन इन किया और फिर दूसरे चरण पर रोक दिया गया: दर्ज किए गए कोड गलत थे।",
+		lead:      "किसी ने सही पासवर्ड से %s में साइन इन किया और फिर उसे दूसरे चरण पर रोक दिया गया: दर्ज किए गए कोड गलत थे।",
 		when:      "समय",
 		from:      "IP पता",
 		browser:   "ब्राउज़र",
@@ -117,7 +117,7 @@ var noticeDictionaries = map[string]noticeWords{
 		from:      "IPアドレス",
 		browser:   "ブラウザ",
 		wasYou:    "ご自身の操作であれば、何もする必要はありません。",
-		wasNotYou: "ご自身の操作でない場合、他の誰かがあなたのパスワードを知っています。今すぐ変更してください。2段階目によってWebメールには入られませんでしたが、パスワードだけでログインする他のメールソフトは保護されません。",
+		wasNotYou: "ご自身の操作でない場合、他の誰かにパスワードを知られています。今すぐパスワードを変更してください。2段階認証によってWebメールへの侵入は防がれましたが、パスワードだけでログインする他のメールソフトは保護されません。",
 		footer:    "このメッセージは %s が受信トレイに入れました。この種のメッセージは多くても1日に1通です。",
 	},
 	"ko": {
@@ -146,8 +146,8 @@ var noticeDictionaries = map[string]noticeWords{
 		when:      "Hora",
 		from:      "Endereço IP",
 		browser:   "Navegador",
-		wasYou:    "Se foi você, não precisa de fazer nada.",
-		wasNotYou: "Se não foi você, outra pessoa conhece a sua palavra-passe. Altere-a agora. O segundo passo impediu a entrada no webmail, mas não protege outros programas de correio, que iniciam sessão apenas com a palavra-passe.",
+		wasYou:    "Se esta tentativa foi sua, não precisa de fazer nada.",
+		wasNotYou: "Se não foi sua, outra pessoa conhece a sua palavra-passe. Altere-a agora. O segundo passo impediu a entrada no webmail, mas não protege outros programas de correio, que iniciam sessão apenas com a palavra-passe.",
 		footer:    "%s colocou esta mensagem na sua caixa de entrada. Recebe no máximo uma mensagem destas por dia.",
 	},
 	"pt-BR": {
@@ -193,7 +193,7 @@ var noticeDictionaries = map[string]noticeWords{
 		footer:    "%s je stavio ovu poruku u vaše prijemno sanduče. Dobijate najviše jednu ovakvu poruku dnevno.",
 	},
 	"tr": {
-		subject:   "Posta kutunuza yapılan bir oturum açma ikinci adımda durduruldu",
+		subject:   "Posta kutunuzdaki bir oturum açma girişimi ikinci adımda durduruldu",
 		lead:      "Birisi %s hesabında doğru parolayla oturum açtı ve ardından ikinci adımda durduruldu: girilen kodlar yanlıştı.",
 		when:      "Zaman",
 		from:      "IP adresi",

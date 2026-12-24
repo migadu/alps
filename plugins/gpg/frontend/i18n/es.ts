@@ -52,6 +52,6 @@ export default {
     importFailedTitle: 'Importación fallida',
     passphraseMismatch: 'Las contraseñas no coinciden. Por favor, inténtalo de nuevo.',
     missingPublicKeys: 'No se puede cifrar: faltan claves públicas para:\n{keys}',
-    attachmentsNotEncryptable: 'Los archivos adjuntos no se pueden cifrar con PGP en línea y se enviarían sin cifrar. Elimina los archivos adjuntos o desactiva el cifrado para enviarlos.'
+    attachmentsNotEncryptable: 'Los archivos adjuntos no se pueden cifrar con PGP integrado y se enviarían sin cifrar. Elimina los archivos adjuntos o desactiva el cifrado para enviarlos.'
   }
 };
