@@ -80,6 +80,8 @@ A browser that reaches a node without its session gets a new session restored fr
 ### Request Handling
 Every response, static files included, carries the security headers (`Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-DNS-Prefetch-Control: off`) and `X-Alps-Build`. The embedded frontend (`index.html` and its assets) is served directly, without a session.
 
+With `[server] enforce_domain` set, `Router.ServeHTTP` first redirects a page opened under any other domain ([TLS.md](TLS.md#6-one-domain)). It does so ahead of the routes, because the frontend's files do not pass through the middleware below.
+
 API routes pass through a middleware chain:
 1. State-changing requests (POST, PUT, DELETE, PATCH) get the CSRF origin check, which honours `[server] trusted_proxies` and `trusted_origins`.
 2. The session middleware looks up the cookie, restores a session from `alps_login_token` where it can, and applies the second-factor check.

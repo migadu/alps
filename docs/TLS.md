@@ -15,6 +15,7 @@ This document details the TLS capabilities in ALPS and how to configure them in 
    - [S3 Storage (Multi-Node / Cluster)](#s3-storage-multi-node--cluster)
 4. [Cluster Mode / Gossip Protocol](#4-cluster-mode--gossip-protocol)
 5. [Reverse Proxies](#5-reverse-proxies)
+6. [One Domain](#6-one-domain)
 
 ---
 
@@ -41,7 +42,7 @@ provider = "file" # or "letsencrypt"
 >
 > Ensure these ports are accessible. To serve port 443 as an unprivileged user, use port forwarding (e.g., forwarding 443 to 1323) or grant the process `CAP_NET_BIND_SERVICE`, as the shipped systemd unit (`dist/alps.service`) does.
 
-ALPS does not redirect HTTP to HTTPS. With `provider = "file"`, nothing listens on port 80. With `provider = "letsencrypt"`, the `acme_http_addr` listener answers only ACME challenges and returns 404 for every other path. If plain-HTTP visitors should be redirected, the redirect has to come from something in front of ALPS (see [Passing ACME Challenges through a Proxy](#passing-acme-challenges-through-a-proxy)).
+ALPS does not redirect HTTP to HTTPS unless [`enforce_domain`](#6-one-domain) is set and Let's Encrypt is in use. With `provider = "file"`, nothing listens on port 80. With `provider = "letsencrypt"`, the `acme_http_addr` listener answers ACME challenges, and every other path with 404, or with a redirect to `enforce_domain`. If plain-HTTP visitors should be redirected, the redirect has to come from something in front of ALPS (see [Passing ACME Challenges through a Proxy](#passing-acme-challenges-through-a-proxy)).
 
 Built-in Let's Encrypt supplies default [WebAuthn origins](#webauthn-behind-a-proxy) from its domain list. With file certificates, set `[webauthn] origins` explicitly.
 
@@ -107,7 +108,7 @@ acme_http_addr = ":80"                  # HTTP-01 challenge listener (default: "
 
 The HTTP-01 listener starts on every node that uses Let's Encrypt, on `":80"` when `acme_http_addr` is unset. If it cannot bind (port in use, or no `CAP_NET_BIND_SERVICE`), ALPS logs `ACME HTTP-01 handler error` and keeps running without it. HTTP-01 then cannot be answered by this node.
 
-The listener answers only `/.well-known/acme-challenge/` requests and returns 404 for every other path. A challenge request must arrive with the `Host` header set to exactly one of `domains`, without a port, otherwise it is answered 403. A proxy or port forward in front of it must keep the original `Host`.
+The listener answers `/.well-known/acme-challenge/` requests. Every other path is a 404, or with [`enforce_domain`](#6-one-domain) set a redirect to that domain. A challenge request must arrive with the `Host` header set to exactly one of `domains`, without a port, otherwise it is answered 403. A proxy or port forward in front of it must keep the original `Host`.
 
 ### Issuance and Renewal
 
@@ -326,7 +327,7 @@ Do **not** work around the mismatch by rewriting the `Origin` header in the prox
 - **Event stream.** With `[server] push_new_mail` on, `GET /events` is an event stream that stays open as long as the page. A reverse proxy must not buffer it (ALPS sends `X-Accel-Buffering: no`, which Nginx honours). Its idle or read timeout (Nginx `proxy_read_timeout`, HAProxy `timeout server`) must be longer than ALPS's 20-second heartbeat. Push works only over HTTPS (or localhost) in the browser. In a cluster the stream must reach the node that holds the session.
 - **Caching and compression.** ALPS sends the frontend's content-hashed bundles with `Cache-Control: public, max-age=31536000, immutable` and every other frontend file (including `index.html`) with `no-cache` plus an ETag. It gzips the frontend itself (`Vary: Accept-Encoding`), so the proxy does not need to compress or cache it.
 - **Response headers.** Every answer carries `X-Alps-Build`, which open tabs use to offer a reload after an upgrade, so the proxy must pass it through. ALPS sets its own `Content-Security-Policy`, `X-Content-Type-Options` and `X-DNS-Prefetch-Control`, with a stricter sandboxed policy on some answers. A proxy should not replace these headers.
-- **Health checks.** ALPS has no dedicated health endpoint. `GET /` returns the built-in `index.html` with 200 and needs no session, so it works as a liveness probe, but it says nothing about whether the IMAP server can be reached. Each probe writes an access-log line unless `[logging] access = false`.
+- **Health checks.** ALPS has no dedicated health endpoint. `GET /` returns the built-in `index.html` with 200 and needs no session, so it works as a liveness probe, but it says nothing about whether the IMAP server can be reached. Each probe writes an access-log line unless `[logging] access = false`. With [`enforce_domain`](#6-one-domain) set, a probe that sends another domain as its `Host` is redirected with 307: have it send that domain, the node's IP address or no `Host`.
 
 ### WebAuthn Behind a Proxy
 
@@ -366,3 +367,29 @@ In this scenario, configure ALPS:
 [tls.letsencrypt]
 acme_http_addr = "127.0.0.1:8080"
 ```
+
+---
+
+## 6. One Domain
+
+ALPS answers under every domain that reaches it. To have everyone use one of them, name it in `[server]`:
+
+```toml
+[server]
+enforce_domain = "webmail.example.com"
+
+[tls.letsencrypt]
+domains = ["webmail.example.com", "mail.example.com", "mail.example.org"]
+```
+
+The webmail opened at `https://mail.example.org/` is then redirected to `https://webmail.example.com/`, with the path and query it was asked for. The redirect always goes to `https://`. Add the port when the public one is not 443 (`"webmail.example.com:8443"`). The port a request came in on is not compared, only the domain.
+
+- **Certificates.** Keep the other domains in `[tls.letsencrypt] domains`, or in the certificate of the `file` provider or the proxy. The browser checks the certificate of the domain it was given before it reads the redirect. ALPS logs a warning at startup when it uses Let's Encrypt and `enforce_domain` is not in `domains`.
+- **Plain HTTP.** With `provider = "letsencrypt"`, the `acme_http_addr` listener also redirects to `enforce_domain`, whatever domain was asked for, and goes on answering the ACME challenges. This makes `http://` addresses work, with no certificate needed for the domain they name.
+- **Behind a proxy**, ALPS must see the domain the browser used, in `Host` or in an `X-Forwarded-Host` from one of `trusted_proxies` ([Forwarding the Browser-Facing Scheme and Host](#forwarding-the-browser-facing-scheme-and-host)). A proxy that sends a name of its own instead, as Nginx does with `proxy_pass http://alps:1323` and no `proxy_set_header Host`, makes ALPS redirect every page, `enforce_domain` included, and the browser reports too many redirects.
+- **Health checks.** A request that names an IP address, `localhost` or no host is answered as before.
+- **Open tabs.** Only opening or reloading the page is redirected. A tab that was already open under another domain when the setting came goes on working until it is reloaded, so nothing being written in it is lost.
+- **Sign-ins** belong to the domain they were made on. Users who were signed in on another domain sign in once more after the redirect.
+- **Security keys** do too, unless `[webauthn] rpid` names a parent both domains share. A key enrolled on `mail.example.org` cannot be used on `webmail.example.com`, and after the redirect its owner can no longer open the domain where it works. Before setting `enforce_domain`, have those users add a key or an authenticator app on the domain that stays, or have a recovery code at hand ([WEBAUTHN.md](WEBAUTHN.md#configuration)). ALPS logs a warning at startup when `[webauthn] origins`, or the list taken from Let's Encrypt, does not hold `enforce_domain`.
+
+The redirect is temporary (307), which browsers do not keep, so the setting can be changed or removed at any time. In a cluster, set it to the same value on every node.

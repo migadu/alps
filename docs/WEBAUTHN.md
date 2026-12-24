@@ -17,7 +17,7 @@ origins = ["https://mail.example.org", "https://webmail.example.net:8443"]
 
 With `rpid` omitted, ALPS uses `mail.example.org` on the first site and `webmail.example.net` on the second. It matches the browser's `Origin` against the list for both registration and sign-in. If the header is absent, ALPS uses the request scheme and host, honoring forwarded values only from [trusted proxies](TLS.md#webauthn-behind-a-proxy). An unlisted origin or a change of origin during the challenge returns `403`.
 
-**Each key works only under its original RP ID.** Two-factor authentication applies to the whole account. To use the same account on a second site with a different RP ID, sign in there with a recovery code, where available, and enroll a key there too. Keep the original site available to users who depend on it.
+**Each key works only under its original RP ID.** Two-factor authentication applies to the whole account. To use the same account on a second site with a different RP ID, sign in there with a recovery code, where available, and enroll a key there too. Keep the original site available to users who depend on it: [`[server] enforce_domain`](TLS.md#6-one-domain) redirects it away.
 
 For trusted subdomains that should share keys, set a common RP ID explicitly. For example, keys enrolled under `example.org` work on both sites below.
 

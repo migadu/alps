@@ -33,16 +33,23 @@ func (ctx *Context) expectedOrigin() string {
 	if !ctx.IsTLS() {
 		scheme = "http"
 	}
-	host := ctx.Request.Host
 	if isRequestFromTrustedProxy(ctx) {
 		if proto := firstForwardedValue(ctx.Request.Header.Get("X-Forwarded-Proto")); proto != "" {
 			scheme = proto
 		}
-		if fwdHost := firstForwardedValue(ctx.Request.Header.Get("X-Forwarded-Host")); fwdHost != "" {
-			host = fwdHost
+	}
+	return scheme + "://" + ctx.requestHost()
+}
+
+// requestHost is the host the browser asked for, with its port if it named
+// one: the Host header, or what a trusted proxy forwarded in its place.
+func (ctx *Context) requestHost() string {
+	if isRequestFromTrustedProxy(ctx) {
+		if host := firstForwardedValue(ctx.Request.Header.Get("X-Forwarded-Host")); host != "" {
+			return host
 		}
 	}
-	return scheme + "://" + host
+	return ctx.Request.Host
 }
 
 // CSRFMiddleware validates Origin/Referer headers for state-changing requests.
@@ -426,11 +433,16 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		// app already makes, so noticing costs no request of its own.
 		w.Header().Set(BuildHeader, r.build)
 	}
+	// Here rather than in the middleware, which the frontend's files bypass.
+	var h http.Handler = r.mux
+	if target := r.server.enforcedDomainRedirect(w, req); target != "" {
+		h = redirectToDomain(target)
+	}
 	if r.server.accessLogEnabled() {
-		r.server.serveLogged(r.mux, w, req)
+		r.server.serveLogged(h, w, req)
 		return
 	}
-	r.mux.ServeHTTP(w, req)
+	h.ServeHTTP(w, req)
 }
 
 // Group creates a route group (for plugin routing compatibility).

@@ -336,12 +336,13 @@ func (m *Manager) GetACMEHTTPAddr() string {
 	return m.config.LetsEncrypt.ACMEHTTPAddr
 }
 
-func (m *Manager) HTTPHandler() http.Handler {
+// HTTPHandler answers the HTTP-01 challenges under /.well-known/acme-challenge/
+// and leaves every other request to other.
+func (m *Manager) HTTPHandler(other http.Handler) http.Handler {
 	if m == nil || m.autocertManager == nil {
-		return http.NotFoundHandler()
+		return other
 	}
-	// Return the autocert HTTPHandler which handles /.well-known/acme-challenge/
-	return m.autocertManager.HTTPHandler(http.NotFoundHandler())
+	return m.autocertManager.HTTPHandler(other)
 }
 
 // Stop gracefully shuts down the TLS manager and its sync worker.
