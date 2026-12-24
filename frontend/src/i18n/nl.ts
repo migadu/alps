@@ -184,6 +184,8 @@ export const nl: TranslationDictionary = {
             ultraCompact: 'Ultracompact',
             showSenderAvatars: 'Avatars van afzenders weergeven',
             showSenderAvatarsDesc: 'Foto’s en initialen naast de afzenders in de berichtenlijst en de reader. Of een afzender geverifieerd is, wordt in beide gevallen weergegeven.',
+            showMessagePreviews: 'Berichtvoorbeelden weergeven',
+            showMessagePreviewsDesc: 'De eerste woorden van elk bericht in de berichtenlijst, als de mailserver ze aanlevert.',
         },
         localization: {
             language: 'Taal',

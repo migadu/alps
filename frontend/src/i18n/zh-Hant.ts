@@ -180,7 +180,9 @@ export const zhHant = {
       compact: '緊密',
       ultraCompact: '最緊密',
       showSenderAvatars: '顯示寄件者大頭貼',
-      showSenderAvatarsDesc: '在郵件清單和閱讀窗格中，於寄件者旁顯示照片或姓名縮寫。無論是否開啟，都會顯示寄件者是否經過驗證。'
+      showSenderAvatarsDesc: '在郵件清單和閱讀窗格中，於寄件者旁顯示照片或姓名縮寫。無論是否開啟，都會顯示寄件者是否經過驗證。',
+      showMessagePreviews: '顯示郵件預覽',
+      showMessagePreviewsDesc: '在郵件清單中顯示每封郵件開頭的文字（需郵件伺服器提供）。'
     },
     localization: {
       language: '語言',

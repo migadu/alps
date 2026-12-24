@@ -175,7 +175,9 @@ export const fr = {
       compact: 'Compact',
       ultraCompact: 'Ultra compact',
       showSenderAvatars: 'Afficher les avatars des expéditeurs',
-      showSenderAvatarsDesc: 'Images et initiales à côté des expéditeurs dans la liste des messages et le lecteur. La vérification de l\'expéditeur est affichée dans tous les cas.'
+      showSenderAvatarsDesc: 'Images et initiales à côté des expéditeurs dans la liste des messages et le lecteur. La vérification de l\'expéditeur est affichée dans tous les cas.',
+      showMessagePreviews: 'Afficher un aperçu des messages',
+      showMessagePreviewsDesc: 'Les premiers mots de chaque message dans la liste des messages, lorsque le serveur de messagerie les fournit.'
     },
     localization: {
       language: 'Langue',

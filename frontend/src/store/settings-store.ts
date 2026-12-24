@@ -130,6 +130,8 @@ export interface SettingsState {
   themeIframeContent: boolean;
   /** Pictures beside senders. A sender's verification is drawn either way. */
   showSenderAvatars: boolean;
+  /** The start of each message in the list, where the mail server gives one. */
+  showMessagePreviews: boolean;
   /** Character shortcuts (q, z and ?); keyboard navigation is always available. */
   keyboardShortcuts: boolean;
   hasThreadCapability?: boolean;
@@ -163,6 +165,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   enableThreading: true,
   themeIframeContent: false,
   showSenderAvatars: true,
+  showMessagePreviews: true,
   keyboardShortcuts: true,
   
   checkMailInterval: 5,
@@ -228,6 +231,7 @@ const SERVER_FIELDS: { [K in keyof SettingsState]?: ServerField } = {
   enableThreading: { ui: true, name: 'enableThreading', value: s => s.enableThreading },
   themeIframeContent: { ui: true, name: 'themeIframeContent', value: s => s.themeIframeContent },
   showSenderAvatars: { ui: true, name: 'showSenderAvatars', value: s => s.showSenderAvatars },
+  showMessagePreviews: { ui: true, name: 'showMessagePreviews', value: s => s.showMessagePreviews },
   keyboardShortcuts: { ui: true, name: 'keyboardShortcuts', value: s => s.keyboardShortcuts },
   customMailboxOrder: { ui: true, name: 'customMailboxOrder', value: s => s.customMailboxOrder },
   calendarOrder: { ui: true, name: 'calendarOrder', value: s => s.calendarOrder },
@@ -668,6 +672,7 @@ export class SettingsStore extends EventTarget {
       enableThreading: userSettings.enableThreading ?? globalSettings.enableThreading ?? DEFAULT_SETTINGS.enableThreading,
       themeIframeContent: userSettings.themeIframeContent ?? globalSettings.themeIframeContent ?? DEFAULT_SETTINGS.themeIframeContent,
       showSenderAvatars: userSettings.showSenderAvatars ?? globalSettings.showSenderAvatars ?? DEFAULT_SETTINGS.showSenderAvatars,
+      showMessagePreviews: userSettings.showMessagePreviews ?? globalSettings.showMessagePreviews ?? DEFAULT_SETTINGS.showMessagePreviews,
       keyboardShortcuts: userSettings.keyboardShortcuts ?? globalSettings.keyboardShortcuts ?? DEFAULT_SETTINGS.keyboardShortcuts,
       customMailboxOrder: userSettings.customMailboxOrder ?? globalSettings.customMailboxOrder ?? DEFAULT_SETTINGS.customMailboxOrder,
       language: userSettings.language ?? globalSettings.language ?? DEFAULT_SETTINGS.language,
@@ -712,6 +717,7 @@ export class SettingsStore extends EventTarget {
       enableThreading: choices.enableThreading ?? browser.enableThreading,
       themeIframeContent: this.state.themeIframeContent,
       showSenderAvatars: this.state.showSenderAvatars,
+      showMessagePreviews: this.state.showMessagePreviews,
       keyboardShortcuts: this.state.keyboardShortcuts
     };
     localStorage.setItem('alps_settings', JSON.stringify(globalSettings));
@@ -884,6 +890,7 @@ export class SettingsStore extends EventTarget {
             }
             if (ui.themeIframeContent !== undefined) updates.themeIframeContent = ui.themeIframeContent;
             if (ui.showSenderAvatars !== undefined) updates.showSenderAvatars = ui.showSenderAvatars;
+            if (ui.showMessagePreviews !== undefined) updates.showMessagePreviews = ui.showMessagePreviews;
             if (ui.keyboardShortcuts !== undefined) updates.keyboardShortcuts = ui.keyboardShortcuts;
             if (ui.customMailboxOrder !== undefined) updates.customMailboxOrder = ui.customMailboxOrder;
             // Missing is empty: the server leaves an empty list out of the
@@ -1400,6 +1407,7 @@ export function clearSessionSettings(clearAuthCookies: boolean = true) {
       if (parsed.enableThreading !== undefined) preserved.enableThreading = parsed.enableThreading;
       if (parsed.themeIframeContent !== undefined) preserved.themeIframeContent = parsed.themeIframeContent;
       if (parsed.showSenderAvatars !== undefined) preserved.showSenderAvatars = parsed.showSenderAvatars;
+      if (parsed.showMessagePreviews !== undefined) preserved.showMessagePreviews = parsed.showMessagePreviews;
       if (parsed.keyboardShortcuts !== undefined) preserved.keyboardShortcuts = parsed.keyboardShortcuts;
       
       localStorage.setItem('alps_settings', JSON.stringify(preserved));

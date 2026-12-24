@@ -180,7 +180,9 @@ export const ja = {
       compact: 'コンパクト',
       ultraCompact: '最小',
       showSenderAvatars: '送信者のアバターを表示する',
-      showSenderAvatarsDesc: 'メール一覧と閲覧画面で、送信者の横に画像またはイニシャルを表示します。送信者が確認済みかどうかは、どちらの場合も表示されます。'
+      showSenderAvatarsDesc: 'メール一覧と閲覧画面で、送信者の横に画像またはイニシャルを表示します。送信者が確認済みかどうかは、どちらの場合も表示されます。',
+      showMessagePreviews: 'メールのプレビューを表示する',
+      showMessagePreviewsDesc: 'メールサーバーが対応している場合、メール一覧に各メールの冒頭を表示します。'
     },
     localization: {
       language: '言語',

@@ -177,7 +177,9 @@ export const de: TranslationDictionary = {
       compact: 'Kompakt',
       ultraCompact: 'Ultra-Kompakt',
       showSenderAvatars: 'Absender-Avatare anzeigen',
-      showSenderAvatarsDesc: 'Bilder und Initialen neben Absendern in der Nachrichtenliste und der Leseansicht. Ob ein Absender verifiziert ist, wird in jedem Fall angezeigt.'
+      showSenderAvatarsDesc: 'Bilder und Initialen neben Absendern in der Nachrichtenliste und der Leseansicht. Ob ein Absender verifiziert ist, wird in jedem Fall angezeigt.',
+      showMessagePreviews: 'Nachrichtenvorschau anzeigen',
+      showMessagePreviewsDesc: 'Die ersten Worte jeder Nachricht in der Nachrichtenliste, sofern der Mailserver sie bereitstellt.'
     },
     localization: {
       language: 'Sprache',

@@ -833,6 +833,15 @@ export class SettingsWindow extends LitElement {
             ${this.i18nStore?.t('settings.appearance.showSenderAvatars')}
           </label>
         </alps-setting-group>
+
+        <alps-setting-group description="${this.i18nStore?.t('settings.appearance.showMessagePreviewsDesc')}">
+          <label class="checkbox-label">
+            <input type="checkbox"
+                   ?checked=${this.settingsState.showMessagePreviews}
+                   @change=${(e: Event) => this.handleUpdate(e, 'showMessagePreviews')}>
+            ${this.i18nStore?.t('settings.appearance.showMessagePreviews')}
+          </label>
+        </alps-setting-group>
     `;
   }
 

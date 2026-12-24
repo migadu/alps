@@ -126,6 +126,54 @@ describe('message previews in the list', () => {
     expect(requests).toHaveLength(1);
   });
 
+  it.each(['compact', 'ultra-compact'])('draws no previews and asks for none when they are turned off (%s)', async (densityMode) => {
+    const requests = previewServer();
+    const el = await mount(TAG, {
+      messages: [row(1, { Preview: 'Lunch at noon?' }), row(2, { PreviewPending: true })],
+      currentMailbox: 'INBOX', totalMessages: 2, showSenderAvatars: false, showMessagePreviews: false, densityMode,
+    });
+    await settle();
+    expect(previewTexts(el)).toEqual([]);
+    expect(shadowAll(el, '.preview-sep')).toEqual([]);
+    expect(requests).toEqual([]);
+
+    // Turned back on, the list needs no reload: it has the listing's own
+    // previews, and asks for the ones the listing left pending.
+    await update(el, { showMessagePreviews: true });
+    await waitFor(() => previewTexts(el).length === 2, 'the previews drawn');
+    expect(previewTexts(el)).toEqual(['Lunch at noon?', 'text 2']);
+    expect(requests).toEqual([['2']]);
+  });
+
+  it('stops asking when previews are turned off part-way, and asks for the rest once they are back on', async () => {
+    const release: (() => void)[] = [];
+    const requests: string[][] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = new URL(String(url), 'http://alps.test');
+      if (!u.pathname.endsWith('/previews')) return new Response('{}', { status: 200 });
+      const uids = u.searchParams.get('uids')!.split(',');
+      requests.push(uids);
+      await new Promise<void>((resolve) => release.push(resolve));
+      return new Response(JSON.stringify({
+        Previews: Object.fromEntries(uids.map((uid) => [uid, `text ${uid}`])), Scope: '1', Supported: true,
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    const count = PREVIEW_BATCH + 1;
+    const messages = Array.from({ length: count }, (_, i) => row(i + 1, { PreviewPending: true }));
+    const el = await mount(TAG, { messages, currentMailbox: 'INBOX', totalMessages: count, showSenderAvatars: false });
+    await waitFor(() => requests.length === 1, 'the first batch');
+
+    await update(el, { showMessagePreviews: false });
+    release.shift()!();
+    await settle();
+    expect(requests).toHaveLength(1);
+    expect(previewTexts(el)).toEqual([]);
+
+    await update(el, { showMessagePreviews: true });
+    await waitFor(() => { release.shift()?.(); return previewTexts(el).length === count; }, 'every preview drawn');
+    expect(requests.slice(1).flat().sort()).toEqual(messages.map((m) => m.UID).sort());
+  });
+
   it('fetches and draws inline previews after the subject in the ultra-compact list', async () => {
     const requests = previewServer();
     const el = await mount(TAG, {

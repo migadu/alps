@@ -174,7 +174,9 @@ export const pt = {
       compact: 'Compacto',
       ultraCompact: 'Ultra compacto',
       showSenderAvatars: 'Mostrar avatares dos remetentes',
-      showSenderAvatarsDesc: 'Imagens e iniciais junto aos remetentes na lista de mensagens e no leitor. A verificação do remetente é mostrada em qualquer caso.'
+      showSenderAvatarsDesc: 'Imagens e iniciais junto aos remetentes na lista de mensagens e no leitor. A verificação do remetente é mostrada em qualquer caso.',
+      showMessagePreviews: 'Mostrar pré-visualização das mensagens',
+      showMessagePreviewsDesc: 'As primeiras palavras de cada mensagem na lista de mensagens, quando o servidor de correio as fornece.'
     },
     localization: {
       language: 'Idioma',

@@ -181,7 +181,9 @@ export const ptBR = {
       compact: 'Compacto',
       ultraCompact: 'Ultra Compacto',
       showSenderAvatars: 'Mostrar avatares dos remetentes',
-      showSenderAvatarsDesc: 'Fotos e iniciais ao lado dos remetentes na lista de mensagens e no painel de leitura. A indicação de remetente verificado aparece em ambos os casos.'
+      showSenderAvatarsDesc: 'Fotos e iniciais ao lado dos remetentes na lista de mensagens e no painel de leitura. A indicação de remetente verificado aparece em ambos os casos.',
+      showMessagePreviews: 'Mostrar prévia das mensagens',
+      showMessagePreviewsDesc: 'As primeiras palavras de cada mensagem na lista de mensagens, quando o servidor de e-mail as fornece.'
     },
     localization: {
       language: 'Idioma',

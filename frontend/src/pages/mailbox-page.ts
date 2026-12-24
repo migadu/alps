@@ -449,6 +449,7 @@ export class MailboxPage extends LitElement {
   @state() private sidebarWidth = SIDEBAR_WIDTH_DEFAULT;
   @state() private densityMode: DensityMode = 'compact';
   @state() private showSenderAvatars = true;
+  @state() private showMessagePreviews = true;
   @state() private isSyncing = false;
   @state() private sidebarCollapsed = false;
   @state() private sortOrder: 'asc' | 'desc' = 'desc';
@@ -1021,6 +1022,7 @@ export class MailboxPage extends LitElement {
     this.layoutMode = state.layoutMode;
     this.densityMode = state.densityMode;
     this.showSenderAvatars = state.showSenderAvatars ?? true;
+    this.showMessagePreviews = state.showMessagePreviews ?? true;
     this.sortOrder = state.sortOrder || 'desc';
 
     // The header draws the user menu only once it has a username, and the
@@ -3045,6 +3047,7 @@ export class MailboxPage extends LitElement {
               .messagesPerPage=${this.messagesPerPage}
               .densityMode=${this.densityMode}
               .showSenderAvatars=${this.showSenderAvatars}
+              .showMessagePreviews=${this.showMessagePreviews}
               .filterQuery=${this.filterQuery}
               .sortOrder=${this.sortOrder}
               .syncing=${this.isSyncing}

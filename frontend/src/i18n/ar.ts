@@ -185,7 +185,9 @@ export const ar = {
       compact: 'مضغوط',
       ultraCompact: 'شديد الضغط',
       showSenderAvatars: 'عرض الصور الرمزية للمرسلين',
-      showSenderAvatarsDesc: 'صور وأحرف أولى بجانب المرسلين في قائمة الرسائل وجزء القراءة. يظهر ما إذا كان المرسل موثَّقًا في الحالتين.'
+      showSenderAvatarsDesc: 'صور وأحرف أولى بجانب المرسلين في قائمة الرسائل وجزء القراءة. يظهر ما إذا كان المرسل موثَّقًا في الحالتين.',
+      showMessagePreviews: 'عرض معاينة الرسائل',
+      showMessagePreviewsDesc: 'الكلمات الأولى من كل رسالة في قائمة الرسائل، عندما يوفرها خادم البريد.'
     },
     localization: {
       language: 'اللغة',

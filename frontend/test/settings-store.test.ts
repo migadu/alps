@@ -316,6 +316,23 @@ describe('signing in', () => {
     expect(put).toEqual({ ui: { showSenderAvatars: true } });
   });
 
+  it('applies the account\'s choice about message previews, and saves a change to it', async () => {
+    signedIn();
+    const calls = serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, { Settings: { language: 'en', ui: { showMessagePreviews: false } } }),
+      'PUT /settings': () => json(200, {}),
+    });
+    const store = new SettingsStore();
+    expect(store.getState().showMessagePreviews).toBe(true);
+    await vi.waitFor(() => expect(store.getState().showMessagePreviews).toBe(false));
+    await vi.waitFor(() => expect((store as any).initialFetchCompleted).toBe(true));
+
+    await store.updateSettings({ showMessagePreviews: true });
+    const put = calls.find((c) => c.key === 'PUT /settings')!.body;
+    expect(put).toEqual({ ui: { showMessagePreviews: true } });
+  });
+
   it('applies and saves the character shortcut choice without changing other preferences', async () => {
     signedIn();
     const calls = serve({
@@ -1283,14 +1300,14 @@ describe('local records', () => {
   });
 
   it('forgets the account on sign-out but keeps the look of the page', () => {
-    localStorage.setItem('alps_settings', JSON.stringify({ themeMode: 'dark', language: 'fr', layoutMode: 'full', showSenderAvatars: false, signature: 'should not be here' }));
+    localStorage.setItem('alps_settings', JSON.stringify({ themeMode: 'dark', language: 'fr', layoutMode: 'full', showSenderAvatars: false, showMessagePreviews: false, signature: 'should not be here' }));
     localStorage.setItem('alps_active_user', USER);
     localStorage.setItem(`alps_settings_${USER}`, JSON.stringify({ signature: 'Ada' }));
     signedIn();
     document.cookie = 'alps_has_login_token=1; path=/';
 
     clearSessionSettings();
-    expect(JSON.parse(localStorage.getItem('alps_settings')!)).toEqual({ themeMode: 'dark', language: 'fr', layoutMode: 'full', showSenderAvatars: false });
+    expect(JSON.parse(localStorage.getItem('alps_settings')!)).toEqual({ themeMode: 'dark', language: 'fr', layoutMode: 'full', showSenderAvatars: false, showMessagePreviews: false });
     expect(localStorage.getItem('alps_active_user')).toBeNull();
     expect(localStorage.getItem(`alps_settings_${USER}`)).toBeNull();
     expect(document.cookie).not.toContain('alps_logged_in=1');

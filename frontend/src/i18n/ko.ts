@@ -180,7 +180,9 @@ export const ko = {
       compact: '좁게',
       ultraCompact: '매우 좁게',
       showSenderAvatars: '발신자 아바타 표시',
-      showSenderAvatarsDesc: '메일 목록과 읽기 창에서 발신자 옆에 사진이나 이니셜을 표시합니다. 발신자 확인 여부는 이 설정과 관계없이 표시됩니다.'
+      showSenderAvatarsDesc: '메일 목록과 읽기 창에서 발신자 옆에 사진이나 이니셜을 표시합니다. 발신자 확인 여부는 이 설정과 관계없이 표시됩니다.',
+      showMessagePreviews: '메일 미리보기 표시',
+      showMessagePreviewsDesc: '메일 서버에서 제공하는 경우 메일 목록에 각 메일의 첫 부분을 표시합니다.'
     },
     localization: {
       language: '언어',

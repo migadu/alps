@@ -97,6 +97,8 @@ export class MessageList extends LitElement {
   @property({ type: String }) densityMode: 'loose' | 'normal' | 'compact' | 'ultra-compact' = 'compact';
   /** Off, rows draw no avatars, and no verdicts are asked for: a verdict only picks an avatar's logo. */
   @property({ type: Boolean }) showSenderAvatars = true;
+  /** Off, rows draw no previews, and the ones a listing left pending are not asked for. */
+  @property({ type: Boolean }) showMessagePreviews = true;
 
   /**
    * The checked messages, by {@link messageKey}. A search across every folder
@@ -1020,8 +1022,8 @@ export class MessageList extends LitElement {
   }
 
   /**
-   * Another folder is shown, or another account signed in: drops the previews
-   * and stops any request still asking for them.
+   * Another folder is shown, another account signed in, or previews were turned
+   * off: drops the previews and stops any request still asking for them.
    */
   private forgetPreviews() {
     this.previewGeneration++;
@@ -1057,7 +1059,7 @@ export class MessageList extends LitElement {
 
   private async askPreviews() {
     const shown = this.currentMailbox;
-    if (!shown || this.previewsUnsupported) return;
+    if (!shown || !this.showMessagePreviews || this.previewsUnsupported) return;
     const generation = this.previewGeneration;
     const signIn = signIns;
     const current = () => shown === this.currentMailbox && generation === this.previewGeneration && signIn === signIns;
@@ -1132,6 +1134,7 @@ export class MessageList extends LitElement {
 
   /** The preview a row shows: the listing's own, or one asked for since. */
   private previewOf(msg: any): string {
+    if (!this.showMessagePreviews) return '';
     if (typeof msg?.Preview === 'string' && msg.Preview) return msg.Preview;
     return this.previews.get(this.keyOf(msg)) ?? '';
   }
@@ -1376,7 +1379,8 @@ export class MessageList extends LitElement {
     if (this.membersSignIn !== signIns || changedProperties.has('currentMailbox') || changedProperties.has('listedUIDValidity')) {
       this.forgetMembers();
     }
-    if (this.previewsSignIn !== signIns || changedProperties.has('currentMailbox') || changedProperties.has('listedUIDValidity')) {
+    if (this.previewsSignIn !== signIns || changedProperties.has('currentMailbox') || changedProperties.has('listedUIDValidity') ||
+      (changedProperties.has('showMessagePreviews') && !this.showMessagePreviews)) {
       this.forgetPreviews();
     } else if (changedProperties.has('messages') && this.messages.some((msg) => {
       const known = this.previewScopes.get(this.mailboxOf(msg));
@@ -1530,7 +1534,7 @@ export class MessageList extends LitElement {
       this.refreshVerdicts();
     }
     if (changedProperties.has('messages') || changedProperties.has('currentMailbox') || changedProperties.has('densityMode') ||
-      (changedProperties.has('loading') && !this.loading)) {
+      changedProperties.has('showMessagePreviews') || (changedProperties.has('loading') && !this.loading)) {
       this.refreshPreviews();
     }
     if (changedProperties.has('densityMode')) {
