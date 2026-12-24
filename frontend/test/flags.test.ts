@@ -75,8 +75,16 @@ describe('what "remove all tags" clears', () => {
     expect(getRemovableTags(['$label1', '\\Seen', 'receipts'])).toEqual(['$label1', 'receipts']);
   });
 
-  it('clears markers other clients and spam filters leave behind', () => {
-    expect(getRemovableTags(['NotJunk', '$Junk', 'Junk'])).toEqual(['NotJunk', '$Junk', 'Junk']);
+  it('keeps spam-filter markers and other clients\' "$" markers, in any case', () => {
+    const hidden = [
+      'NotJunk', 'NonJunk', 'Junk', '$Junk', '$NotJunk',
+      '$MailFlagBit0', '$MailFlagBit1', '$MailFlagBit2',
+      '$Encrypted', '$Signed', '$Todo', '$Watched', '$NotPhishing',
+      '$Muted', '$X-ME-Annot-2',
+    ];
+    expect(getRemovableTags(hidden)).toEqual([]);
+    expect(getRemovableTags(hidden.map((k) => k.toUpperCase()))).toEqual([]);
+    expect(getRemovableTags([...hidden, '$LABEL3', 'Old'])).toEqual(['$LABEL3', 'Old']);
   });
 
   it('keeps the keywords whose removal has side effects, in any case', () => {

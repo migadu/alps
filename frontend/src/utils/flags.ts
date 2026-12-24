@@ -76,25 +76,15 @@ export function getMessageTags(flags: string[] | undefined, i18nStore?: any): Me
   });
 }
 
-// Functional keywords that carry protocol meaning and must survive a
-// "remove all tags" action (their removal has invisible side effects, e.g.
-// re-prompting for read receipts or losing forwarded/submit state).
-//
-// $Phishing is the server's or filter's warning that a message impersonates
-// someone. It is not a label the user chose, and a bulk "remove all tags" that
-// looks like tidying must not silently erase the one marker saying a message
-// is dangerous.
-const PROTECTED_KEYWORDS = new Set(
-  [FLAG_FORWARDED, FLAG_MDNSENT, FLAG_PHISHING, FLAG_SUBMITPENDING, FLAG_SUBMITTED, FLAG_HASATTACHMENT, FLAG_HASNOATTACHMENT].map(f => f.toLowerCase())
-);
-
-// Returns every keyword on a message that "remove all tags" should clear:
-// anything that isn't an IMAP system flag (\-prefixed) and isn't a protected
-// functional keyword. This covers user labels ($label1-5) as well as stray
-// keywords other clients/spam filters leave behind (Junk, NotJunk, $NotJunk, ...).
+// Returns every keyword on a message that "remove all tags" should clear and
+// the tag menu should offer to remove: the same tags getMessageTags shows
+// ($label1-5 and user keywords without a "$"). System flags, RFC 5788 "$"
+// markers ($MDNSent, $Phishing, $MailFlagBit0, $X-ME-Annot-2, ...) and
+// spam-filter markers (Junk, NonJunk, NotJunk) are left alone so tidying tags
+// never silently strips another client's or server's state.
 export function getRemovableTags(flags: string[] | undefined): string[] {
   if (!flags) return [];
-  return flags.filter(f => !f.startsWith('\\') && !PROTECTED_KEYWORDS.has(f.toLowerCase()));
+  return flags.filter(f => !shouldIgnoreFlag(f));
 }
 
 /** Every tag that can be taken off any of these messages, each named once. */
