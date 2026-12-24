@@ -33,21 +33,32 @@ export interface MessageTag {
   color: string;
 }
 
+// The five labels ALPS offers: the only "$" keywords shown as tags.
+const PREDEFINED_LABELS = new Set(['$label1', '$label2', '$label3', '$label4', '$label5']);
+
+// Keywords without a "$" that spam filters and other clients set.
+const MACHINE_KEYWORDS = new Set([FLAG_JUNK, FLAG_NONJUNK, FLAG_NOTJUNK].map(f => f.toLowerCase()));
+
+// Whether a flag is left out of the tags. RFC 5788 asks that keywords for
+// common use start with "$", so a "$" keyword without an ALPS label is another
+// client's or a server's marker ($MDNSent, $MailFlagBit0, $X-ME-Annot-2).
+// Keywords without a "$" are tags users create, in Thunderbird, SnappyMail or,
+// later, ALPS, and are kept.
+function shouldIgnoreFlag(flag: string): boolean {
+  if (flag.startsWith('\\')) return true;
+  const keyword = flag.toLowerCase();
+  if (keyword.startsWith('$')) return !PREDEFINED_LABELS.has(keyword);
+  return MACHINE_KEYWORDS.has(keyword);
+}
+
 export function getMessageTags(flags: string[] | undefined, i18nStore?: any): MessageTag[] {
   if (!flags) return [];
-  
-  const ignoredFlags = new Set([
-    FLAG_SEEN, FLAG_FLAGGED, FLAG_ANSWERED, FLAG_DELETED, FLAG_DRAFT, 
-    FLAG_FORWARDED, FLAG_MDNSENT, FLAG_JUNK, FLAG_NONJUNK, FLAG_NOTJUNK,
-    FLAG_JUNK_STD, FLAG_NOTJUNK_STD, FLAG_PHISHING, FLAG_SUBMITPENDING, FLAG_SUBMITTED, FLAG_HASATTACHMENT, FLAG_HASNOATTACHMENT
-  ].map(f => f.toLowerCase()));
 
   const tags: MessageTag[] = [];
-  
+
   for (const flag of flags) {
-    if (flag.startsWith('\\')) continue;
-    if (ignoredFlags.has(flag.toLowerCase())) continue;
-    
+    if (shouldIgnoreFlag(flag)) continue;
+
     tags.push({
       id: flag,
       name: getTagName(flag, i18nStore),
