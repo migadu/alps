@@ -1,7 +1,7 @@
 export default {
   contacts: {
       listLoadFailed: "無法載入聯絡人。請檢查連線後重試。",
-      notConfigured: "此帳戶尚未設定聯絡人。",
+      notConfigured: "此帳號尚未設定聯絡人。",
       addressBooksUnreadable: "部分聯絡人未顯示。無法讀取的通訊錄：{names}",
     deleteFailed: {
       other: '{total} 位聯絡人中有 {count} 位無法刪除。'
@@ -60,7 +60,7 @@ export default {
     refreshContacts: '重新整理聯絡人',
     sortZa: '按 Z-A 排序',
     sortAz: '按 A-Z 排序',
-    filterStarred: '篩選已加星標的聯絡人',
+    filterStarred: '篩選已加星號的聯絡人',
     uncategorized: '未分類',
     addToCategory: '加入類別',
     deleteContact: '刪除聯絡人',
@@ -103,7 +103,7 @@ export default {
     birthdayMonth: '月',
     birthdayYear: '年',
     back: '返回',
-    toggleStar: '切換星標',
+    toggleStar: '切換星號',
     publicKey: '公開金鑰',
     addEmail: '新增電子郵件',
     addPhone: '新增電話',

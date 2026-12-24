@@ -50,7 +50,7 @@ test("a task reminder follows the due date and survives a reload", async ({ page
   await save.click();
   // Back to reading, where the reminder is put in words.
   await expect(editor).toHaveCount(0);
-  await expect(panel.locator("task-details")).toContainText("20 minutes after due");
+  await expect(panel.locator("task-details")).toContainText("20 minutes after due time");
 
   const edited = await readCalendarObject(uid);
   expect(edited).toContain("TRIGGER;RELATED=END:PT20M");

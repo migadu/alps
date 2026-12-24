@@ -1,7 +1,7 @@
 /**
  * A conversation card's message frame follows the app's theme.
  *
- * With "Apply theme to HTML messages content" on, a message's frame is
+ * With "Apply theme to HTML message content" on, a message's frame is
  * painted in the app's dark colours while the app is dark. A card painted its
  * frame only as the frame loaded, and the reader paints again on a settings
  * change only the frames in its own shadow root, so a conversation's bodies

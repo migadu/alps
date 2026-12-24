@@ -36,7 +36,7 @@ var mailDictionaries = map[string]mailWords{
 		accepted: "مقبولة", tentative: "ربما", declined: "مرفوضة", completed: "مكتملة",
 		when: "الموعد", where: "المكان", organizer: "المنظّم",
 		hasAccepted: "قبِل %s الدعوة.", mayAttend: "قد يحضر %s.", hasDeclined: "رفض %s الدعوة.", hasCompleted: "أنجز %s المهمة.",
-		isCancelled: "تم إلغاء هذا.",
+		isCancelled: "تم إلغاء هذا العنصر.",
 	},
 	"da": {
 		invitation: "Invitation", updated: "Opdateret invitation", cancelled: "Aflyst", task: "Opgave",
@@ -114,21 +114,21 @@ var mailDictionaries = map[string]mailWords{
 		accepted: "Принято", tentative: "Возможно", declined: "Отклонено", completed: "Завершено",
 		when: "Когда", where: "Где", organizer: "Организатор",
 		hasAccepted: "%s принимает приглашение.", mayAttend: "%s, возможно, примет участие.", hasDeclined: "%s отклоняет приглашение.", hasCompleted: "%s: задача выполнена.",
-		isCancelled: "Это отменено.",
+		isCancelled: "Запись отменена.",
 	},
 	"tr": {
 		invitation: "Davet", updated: "Güncellenmiş davet", cancelled: "İptal edildi", task: "Görev",
 		accepted: "Kabul edildi", tentative: "Belki", declined: "Reddedildi", completed: "Tamamlandı",
 		when: "Ne zaman", where: "Nerede", organizer: "Düzenleyen",
 		hasAccepted: "%s kabul etti.", mayAttend: "%s katılabilir.", hasDeclined: "%s reddetti.", hasCompleted: "%s görevi tamamladı.",
-		isCancelled: "Bu iptal edildi.",
+		isCancelled: "Bu öğe iptal edildi.",
 	},
 	"id": {
 		invitation: "Undangan", updated: "Undangan diperbarui", cancelled: "Dibatalkan", task: "Tugas",
 		accepted: "Diterima", tentative: "Mungkin", declined: "Ditolak", completed: "Selesai",
 		when: "Waktu", where: "Lokasi", organizer: "Penyelenggara",
 		hasAccepted: "%s telah menerima.", mayAttend: "%s mungkin hadir.", hasDeclined: "%s telah menolak.", hasCompleted: "%s telah menyelesaikan tugas ini.",
-		isCancelled: "Ini telah dibatalkan.",
+		isCancelled: "Item ini telah dibatalkan.",
 	},
 	"hi": {
 		invitation: "आमंत्रण", updated: "अपडेट किया गया आमंत्रण", cancelled: "रद्द", task: "कार्य",
@@ -142,7 +142,7 @@ var mailDictionaries = map[string]mailWords{
 		accepted: "承諾", tentative: "未定", declined: "辞退", completed: "完了",
 		when: "日時", where: "場所", organizer: "主催者",
 		hasAccepted: "%sが承諾しました。", mayAttend: "%sは参加する可能性があります。", hasDeclined: "%sが辞退しました。", hasCompleted: "%sがタスクを完了しました。",
-		isCancelled: "これはキャンセルされました。",
+		isCancelled: "この項目はキャンセルされました。",
 	},
 	"ko": {
 		invitation: "초대", updated: "업데이트된 초대", cancelled: "취소됨", task: "작업",

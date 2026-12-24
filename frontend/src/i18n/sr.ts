@@ -329,7 +329,7 @@ export const sr = {
       other: 'Svih {count} poruka na ovoj stranici je izabrano'
     },
     selectAllMatching: {
-      one: 'Izaberi sve {count} u fascikli {folder}',
+      one: 'Izaberi {count} poruku u fascikli {folder}',
       few: 'Izaberi sve {count} u fascikli {folder}',
       other: 'Izaberi svih {count} u fascikli {folder}'
     },

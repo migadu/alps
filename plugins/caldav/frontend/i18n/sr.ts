@@ -173,7 +173,7 @@ export default {
             offsetAfterStart: '{duration} posle početka',
             offsetBeforeEnd: '{duration} pre kraja',
             offsetAfterEnd: '{duration} posle kraja',
-            atDue: 'U roku',
+            atDue: 'U vreme roka',
             presetBeforeDue: '{duration} pre roka',
             offsetAfterDue: '{duration} posle roka',
             beforeDue: 'Pre roka',

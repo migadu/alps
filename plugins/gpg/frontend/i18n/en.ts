@@ -13,7 +13,7 @@ export default {
 
     toggleEncryption: 'Toggle GPG Encryption',
     decryptedSuccess: 'The content of this message was end-to-end encrypted with GPG.',
-    decryptedFailed: 'This message is encrypted but no matching private key is found on server to decrypt it.',
+    decryptedFailed: 'This message is encrypted, but no matching private key was found on the server to decrypt it.',
     passphraseRequired: 'GPG Passphrase Required',
     passphraseSetTitle: 'Set GPG Passphrase',
     passphraseConfirmTitle: 'Confirm GPG Passphrase',

@@ -40,7 +40,7 @@ export default {
     importExistingKeys: '导入现有的 GPG 密钥对',
     publicKeyBlock: '公钥块',
     privateKeyBlock: '私钥块',
-    importUnencryptedDesc: '粘贴您的公钥块和私钥块 (例如, 通过 "gpg --armor --export-secret-keys" 命令来获取)。如果私钥使用了加密短语进行保护，系统会要求您输入当前的加密短语，随后设置一个新的加密短语。',
+    importUnencryptedDesc: '粘贴您的公钥块和私钥块（例如，通过“gpg --armor --export-secret-keys”命令获取）。如果私钥受密码短语保护，系统会先要求您输入当前的密码短语，再设置一个新的密码短语。',
     importIncorrectPassphrase: '私钥的加密短语不正确，请重试。',
     importKeysBtn: '导入密钥',
     purgeConfirm: '您确定要从服务器永久删除您的 GPG 密钥吗？此操作将导致您过去加密的电子邮件无法再被读取。',

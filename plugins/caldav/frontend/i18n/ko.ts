@@ -210,7 +210,7 @@ export default {
         title: '알림',
         add: '알림 추가',
         custom: '사용자 지정',
-        amount: '수량',
+        amount: '간격',
         unit: '단위',
         relationship: '시점',
         remove: '알림 삭제',

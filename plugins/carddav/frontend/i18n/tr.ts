@@ -103,7 +103,7 @@ export default {
     addressExtended: 'Daire veya ofis',
     addressPoBox: 'Posta kutusu',
     addressCity: 'Şehir',
-    addressRegion: 'İl veya bölge',
+    addressRegion: 'Eyalet veya bölge',
     addressPostcode: 'Posta kodu',
     addressCountry: 'Ülke',
     url: 'URL',

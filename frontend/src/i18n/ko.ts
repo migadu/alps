@@ -1,7 +1,7 @@
 export const ko = {
   shortcuts: {
     title: "키보드 단축키",
-    enabled: "단일 문자 단축키 사용",
+    enabled: "한 글자 단축키 사용",
     enabledHint: "끄면 {deleteKey}와 ?를 포함한 메일 단축키가 비활성화됩니다. 계정 메뉴에서 언제든지 이 목록을 열 수 있습니다.",
     mail: "메일",
     navigation: "탐색",
@@ -223,14 +223,14 @@ export const ko = {
     switchUnavailable: "다른 계정을 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.",
     description: '다른 계정을 연결하면 로그아웃하지 않고 계정 간에 빠르게 전환할 수 있습니다.',
     noAccounts: '연결된 계정이 없습니다.',
-    remove: '삭제',
+    remove: '제거',
     addTitle: '계정 연결',
     linkAccount: '계정 연결',
     addedSuccess: '계정을 연결했습니다.',
     addError: '계정을 추가하지 못했습니다. 로그인 정보를 확인하세요.',
-    removeConfirm: '이 연결된 계정을 삭제할까요?',
-    removedSuccess: '계정을 삭제했습니다.',
-    removeError: '계정을 삭제하지 못했습니다.',
+    removeConfirm: '이 연결된 계정을 제거할까요?',
+    removedSuccess: '연결된 계정을 제거했습니다.',
+    removeError: '연결된 계정을 제거하지 못했습니다.',
     switchError: '계정을 전환하지 못했습니다. 비밀번호가 변경되었을 수 있습니다.'
   },
   webauthn: {

@@ -52,6 +52,6 @@ export default {
     importFailedTitle: 'Échec de l\'importation',
     passphraseMismatch: 'Les mots de passe ne correspondent pas. Veuillez réessayer.',
     missingPublicKeys: 'Impossible de chiffrer : clés publiques manquantes pour :\n{keys}',
-    attachmentsNotEncryptable: 'Les pièces jointes ne peuvent pas être chiffrées avec PGP en ligne et seraient envoyées non chiffrées. Supprimez les pièces jointes ou désactivez le chiffrement pour les envoyer.'
+    attachmentsNotEncryptable: 'Les pièces jointes ne peuvent pas être chiffrées avec PGP intégré et seraient envoyées non chiffrées. Supprimez les pièces jointes ou désactivez le chiffrement pour les envoyer.'
   }
 };

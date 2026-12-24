@@ -11,11 +11,11 @@ export default {
     "loadError": "Impossibile caricare i filtri.",
     "loadErrorRetry": "Riprova",
     "tabs": {
-      "switchToRaw": "Editor grezzo"
+      "switchToRaw": "Editor sorgente"
     },
-    "warningRawSwitchTitle": "Passa alla modalità grezza",
+    "warningRawSwitchTitle": "Passa alla modalità sorgente",
     "warningRawSwitchConfirm": "Passa",
-    "warningRawSwitch": "Passare alla modalità grezza significa che lo script non sarà più modificabile visivamente. Continuare?",
+    "warningRawSwitch": "Passare alla modalità sorgente significa che lo script non sarà più modificabile visivamente. Continuare?",
     "toast": {
       "saveError": "Impossibile salvare i filtri. Riprova.",
       "validateError": "Impossibile convalidare lo script. Riprova.",
@@ -34,9 +34,9 @@ export default {
       "remove": "Rimuovi",
       "add": "Aggiungi",
       "if": "SE",
-      "all": "TUTTE",
-      "any": "UNA QUALSIASI",
-      "ofTheFollowing": "delle seguenti condizioni corrispondono",
+      "all": "OGNUNA",
+      "any": "ALMENO UNA",
+      "ofTheFollowing": "delle seguenti condizioni è soddisfatta",
       "then": "ALLORA",
       "value": "Valore",
       "ruleNumber": "Regola {number}",
@@ -103,7 +103,7 @@ export default {
       "saved": "Risposta automatica salvata.",
       "turnedOff": "Risposta automatica disattivata.",
       "unsupported": "Questo server di posta non offre risposte automatiche.",
-      "ownVacation": "I tuoi filtri inviano già una risposta automatica propria. Rimuovila nell'editor grezzo dei Filtri per configurarne una qui.",
+      "ownVacation": "I tuoi filtri inviano già una risposta automatica propria. Rimuovila nell'editor sorgente dei Filtri per configurarne una qui.",
       "errors": {
         "emptyMessage": "Scrivi il messaggio che riceveranno i mittenti, oppure disattiva la risposta automatica.",
         "invalidWindow": "La data di inizio non può essere successiva alla data di fine.",

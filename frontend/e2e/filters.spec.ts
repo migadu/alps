@@ -644,7 +644,7 @@ test("the filter controls are labelled in words, not i18n keys", async ({ page }
   const group = settings(page).locator("alps-setting-group");
   await expect(group.locator(".setting-label")).toHaveText("Filters");
   await expect(group.locator(".setting-description")).toHaveText(
-    "Add custom rules on how messages are processed and filed.",
+    "Add custom rules for how messages are processed and filed.",
   );
   await expect(emptyState(page)).toBeVisible();
   await expect(newRuleBtn(page)).toHaveAccessibleName("New Rule");

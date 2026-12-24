@@ -148,10 +148,10 @@ export const it = {
       afterRemovePrevious: 'Apri il messaggio sopra',
       afterRemoveList: "Torna all'elenco dei messaggi",
       messageSortCriteria: 'Criterio ordinamento messaggi',
-      messageSortCriteriaDesc: 'Scegli se ordinare per data di ricezione originale o per data di archiviazione della cartella.',
+      messageSortCriteriaDesc: 'Scegli se ordinare per data di ricezione originale o per data di inserimento nella cartella.',
       sortUid: 'Data archiviazione cartella',
       sortDate: 'Data di ricezione',
-      enableThreading: 'Usa il threading',
+      enableThreading: 'Raggruppa per conversazione',
       themeIframeContent: 'Applica il tema al contenuto dei messaggi HTML',
       threadingNotSupported: "Non supportato dal tuo server di posta"
     },
@@ -242,7 +242,7 @@ export const it = {
     tooManyConnections: "Questo account ha troppe connessioni aperte. Chiudi un'altra app di posta o esci dall'account in un altro browser, poi riprova.",
     networkError: 'Si è verificato un errore di rete. Riprova.',
     serviceUnavailable: 'Il servizio non è riuscito a farti accedere in questo momento. Riprova tra un istante.',
-    pleaseWait: 'Attendere prego',
+    pleaseWait: 'Attendi',
     wait: 'Attendi',
     signedOut: 'Sei stato disconnesso.',
     signedOutDraftsKept: 'La sessione è stata chiusa. Alcune bozze non inviate non sono state salvate sul server. Restano su questo dispositivo e si riaprono al prossimo accesso.',
@@ -455,7 +455,7 @@ export const it = {
     dropFiles: 'Rilascia i file qui per allegarli',
     newMessage: 'Nuovo messaggio',
     saving: 'Salvataggio...',
-    autosaved: 'Salvataggio automatico',
+    autosaved: 'Salvato automaticamente',
     restore: 'Ripristina',
     minimize: 'Riduci a icona',
     expand: 'Espandi',
@@ -560,7 +560,7 @@ export const it = {
     spf: 'SPF',
     dkim: 'DKIM',
     dmarc: 'DMARC',
-    truncatedInfo: 'Il messaggio è troppo grande per essere visualizzato interamente. Mostra i primi 64KB. Usa "Scarica originale" per visualizzare l\'intero messaggio.',
+    truncatedInfo: 'Il messaggio è troppo grande per essere visualizzato interamente. Vengono mostrati i primi 64 KB. Usa "Scarica originale" per visualizzare l\'intero messaggio.',
     downloadOriginal: 'Scarica originale',
     copyClipboard: 'Copia negli appunti',
     copiedTruncated: 'Contenuto troncato copiato negli appunti.',
@@ -705,8 +705,8 @@ export const it = {
     title: 'Connessione persa',
     description: 'Connessione di rete persa',
     tryingAgain: {
-      one: 'Nuovo tentativo in {count} secondo...',
-      other: 'Nuovo tentativo in {count} secondi...'
+      one: 'Nuovo tentativo tra {count} secondo...',
+      other: 'Nuovo tentativo tra {count} secondi...'
     }
   },
   update: {

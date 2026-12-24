@@ -327,12 +327,12 @@ export const fr = {
       other: 'Les {count} messages de cette page sont sélectionnés'
     },
     selectAllMatching: {
-      one: 'Sélectionner {count} message de {folder}',
-      other: 'Sélectionner les {count} messages de {folder}'
+      one: 'Sélectionner {count} message dans {folder}',
+      other: 'Sélectionner les {count} messages dans {folder}'
     },
     allMatchingSelected: {
-      one: '{count} message de {folder} est sélectionné',
-      other: 'Les {count} messages de {folder} sont sélectionnés'
+      one: '{count} message dans {folder} est sélectionné',
+      other: 'Les {count} messages dans {folder} sont sélectionnés'
     },
     clearSelection: 'Effacer la sélection',
     dragCount: {
@@ -510,7 +510,7 @@ export const fr = {
     isDraft: 'Ceci est un brouillon.',
     editDraft: 'Modifier le brouillon',
     noRecipients: '(Aucun destinataire)',
-    discardDraft: 'Ignorer le brouillon',
+    discardDraft: 'Supprimer le brouillon',
     noReadableText: 'Ce message ne contient pas de texte lisible, seulement des pièces jointes.',
     attachments: 'Pièces jointes',
     downloadAllAttachments: 'Télécharger toutes les pièces jointes',
@@ -642,7 +642,7 @@ export const fr = {
   },
   toast: {
     messagePermanentlyDeleted: 'Message définitivement supprimé',
-    draftDiscarded: 'Brouillon ignoré',
+    draftDiscarded: 'Brouillon supprimé',
     folderRenamed: 'Dossier renommé',
     tagNotSupported: 'Ce serveur de messagerie ne prend pas en charge cette étiquette',
     flagChangeFailed: 'Impossible de mettre à jour les messages',
@@ -684,7 +684,7 @@ export const fr = {
     unsubscribeFailed: "Impossible de se désabonner"
   },
   mailboxPage: {
-    mailboxNotFound: 'Boîte de réception introuvable',
+    mailboxNotFound: 'Dossier introuvable',
     newMessages: 'Nouveaux messages',
     newMessagesSingleBody: 'Vous avez 1 nouveau message',
     newMessagesMultiBody: {
