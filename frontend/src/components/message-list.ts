@@ -317,8 +317,10 @@ export class MessageList extends LitElement {
     :host(.density-ultra-compact) .star-btn {
       flex: none;
     }
+    /* A share of the row, so the subjects start together, within limits that
+       follow the size of the text. */
     :host(.density-ultra-compact) .message-sender {
-      flex: 0 0 clamp(56px, 20%, 120px);
+      flex: 0 0 clamp(5em, 22%, 16em);
     }
     :host(.density-ultra-compact) .message-subject-row {
       flex: 1 1 0;
