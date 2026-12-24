@@ -58,6 +58,48 @@ func TestHTTP_SettingsKeepTheSenderAvatarChoice(t *testing.T) {
 	}
 }
 
+func TestHTTP_SettingsKeepTheMessagePreviewChoice(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+
+	saved := func() *bool {
+		t.Helper()
+		var got struct {
+			Settings struct {
+				UI struct {
+					ShowMessagePreviews *bool `json:"showMessagePreviews"`
+				} `json:"ui"`
+			}
+		}
+		r := s.do("GET", "/settings", nil)
+		s.expect(r, http.StatusOK)
+		r.json(t, &got)
+		return got.Settings.UI.ShowMessagePreviews
+	}
+	save := func(ui map[string]any) {
+		t.Helper()
+		if r := s.do("PUT", "/settings", map[string]any{"ui": ui}); r.status >= 300 {
+			t.Fatalf("saving settings: status %d: %s", r.status, r.body)
+		}
+	}
+
+	if v := saved(); v != nil {
+		t.Fatalf("a new account already has a message preview choice: %v", *v)
+	}
+	save(map[string]any{"showMessagePreviews": false})
+	if v := saved(); v == nil || *v {
+		t.Fatal("turning message previews off was not kept")
+	}
+	save(map[string]any{"themeMode": "dark"})
+	if v := saved(); v == nil || *v {
+		t.Fatal("a save that did not name message previews turned them back on")
+	}
+	save(map[string]any{"showMessagePreviews": true})
+	if v := saved(); v == nil || !*v {
+		t.Fatal("turning message previews back on was not kept")
+	}
+}
+
 func TestHTTP_SettingsKeepTheKeyboardShortcutChoice(t *testing.T) {
 	s := newTestServer(t)
 	s.login()

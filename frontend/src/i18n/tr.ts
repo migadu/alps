@@ -181,7 +181,9 @@ export const tr = {
       compact: 'Sıkışık',
       ultraCompact: 'Çok Sıkışık',
       showSenderAvatars: 'Gönderen avatarlarını göster',
-      showSenderAvatarsDesc: 'İleti listesinde ve okuma bölmesinde gönderenlerin yanında resimler ve baş harfler. Gönderenin doğrulanıp doğrulanmadığı her durumda gösterilir.'
+      showSenderAvatarsDesc: 'İleti listesinde ve okuma bölmesinde gönderenlerin yanında resimler ve baş harfler. Gönderenin doğrulanıp doğrulanmadığı her durumda gösterilir.',
+      showMessagePreviews: 'İleti önizlemelerini göster',
+      showMessagePreviewsDesc: 'Posta sunucusu sağladığında, ileti listesinde her iletinin ilk sözcükleri.'
     },
     localization: {
       language: 'Dil',

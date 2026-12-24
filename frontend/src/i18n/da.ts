@@ -183,7 +183,9 @@ export const da: TranslationDictionary = {
       compact: 'Kompakt',
       ultraCompact: 'Ultrakompakt',
       showSenderAvatars: 'Vis afsenderavatarer',
-      showSenderAvatarsDesc: 'Billeder og initialer ved afsendere i beskedlisten og læseruden. Om en afsender er bekræftet, vises under alle omstændigheder.'
+      showSenderAvatarsDesc: 'Billeder og initialer ved afsendere i beskedlisten og læseruden. Om en afsender er bekræftet, vises under alle omstændigheder.',
+      showMessagePreviews: 'Vis forhåndsvisning af beskeder',
+      showMessagePreviewsDesc: 'De første ord af hver besked i beskedlisten, når mailserveren leverer dem.'
     },
     localization: {
       language: 'Sprog',

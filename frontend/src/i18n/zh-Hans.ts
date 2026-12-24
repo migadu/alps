@@ -182,7 +182,9 @@ export const zhHans: TranslationDictionary = {
       compact: '紧凑',
       ultraCompact: '超紧凑',
       showSenderAvatars: '显示发送者头像',
-      showSenderAvatarsDesc: '在邮件列表和阅读窗格中，于发件人旁显示头像或姓名首字母。无论是否开启，发件人是否已验证都会显示。'
+      showSenderAvatarsDesc: '在邮件列表和阅读窗格中，于发件人旁显示头像或姓名首字母。无论是否开启，发件人是否已验证都会显示。',
+      showMessagePreviews: '显示邮件预览',
+      showMessagePreviewsDesc: '在邮件列表中显示每封邮件开头的文字（需邮件服务器提供）。'
     },
     localization: {
       language: '语言',

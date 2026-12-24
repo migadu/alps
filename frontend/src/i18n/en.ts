@@ -181,7 +181,9 @@ export const en = {
       compact: 'Compact',
       ultraCompact: 'Ultra Compact',
       showSenderAvatars: 'Show sender avatars',
-      showSenderAvatarsDesc: 'Pictures and initials beside senders in the message list and reader. Whether a sender is verified is shown either way.'
+      showSenderAvatarsDesc: 'Pictures and initials beside senders in the message list and reader. Whether a sender is verified is shown either way.',
+      showMessagePreviews: 'Show message previews',
+      showMessagePreviewsDesc: 'The first words of each message in the message list, when the mail server provides them.'
     },
     localization: {
       language: 'Language',

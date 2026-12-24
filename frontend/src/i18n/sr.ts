@@ -176,7 +176,9 @@ export const sr = {
       compact: 'Kompaktno',
       ultraCompact: 'Ultra kompaktno',
       showSenderAvatars: 'Prikaži avatare pošiljalaca',
-      showSenderAvatarsDesc: 'Slike i inicijali pored pošiljalaca u listi poruka i u čitaču. Da li je pošiljalac verifikovan, prikazuje se u svakom slučaju.'
+      showSenderAvatarsDesc: 'Slike i inicijali pored pošiljalaca u listi poruka i u čitaču. Da li je pošiljalac verifikovan, prikazuje se u svakom slučaju.',
+      showMessagePreviews: 'Prikaži pregled poruka',
+      showMessagePreviewsDesc: 'Prve reči svake poruke u listi poruka, kada ih server pošte dostavi.'
     },
     localization: {
       language: 'Jezik',

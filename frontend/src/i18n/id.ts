@@ -180,7 +180,9 @@ export const id = {
       compact: 'Rapat',
       ultraCompact: 'Sangat Rapat',
       showSenderAvatars: 'Tampilkan avatar pengirim',
-      showSenderAvatarsDesc: 'Foto dan inisial di samping pengirim dalam daftar pesan dan panel baca. Status verifikasi pengirim tetap ditampilkan.'
+      showSenderAvatarsDesc: 'Foto dan inisial di samping pengirim dalam daftar pesan dan panel baca. Status verifikasi pengirim tetap ditampilkan.',
+      showMessagePreviews: 'Tampilkan pratinjau pesan',
+      showMessagePreviewsDesc: 'Kata-kata pertama setiap pesan dalam daftar pesan, jika server email menyediakannya.'
     },
     localization: {
       language: 'Bahasa',
