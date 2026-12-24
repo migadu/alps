@@ -30,6 +30,32 @@ describe('visible tags', () => {
     expect(ids([...machine, '$label2'])).toEqual(['$label2']);
   });
 
+  it('hides "$" keywords other clients and servers set, in any case', () => {
+    // RFC 5788 asks that keywords for common use start with "$". Any one of
+    // them ALPS has no name for is a client's or a server's own marker:
+    // Apple Mail's flag colours, KMail's states or custom email provider
+    // annotations.
+    const vendor = [
+      '$MailFlagBit0', '$MailFlagBit1', '$MailFlagBit2',
+      '$Encrypted', '$Signed', '$Todo', '$Watched', '$Ignored', '$Invitation',
+      '$NotPhishing', '$Attachment', '$Replied', '$AutoSent', '$CanUnsubscribe',
+      '$Followed', '$HasMemo', '$Imported', '$IsTrusted', '$MaskedEmail',
+      '$Memo', '$Muted', '$new', '$Notify', '$Unsubscribed', '$ReadReceipt',
+      '$NotDelivered', '$Important', '$X-ME-Annot-2',
+    ];
+    expect(ids(vendor)).toEqual([]);
+    expect(ids(vendor.map((k) => k.toUpperCase()))).toEqual([]);
+  });
+
+  it('keeps the predefined labels among "$" keywords', () => {
+    expect(ids(['$MailFlagBit0', '$LABEL4', '$X-ME-Annot-2'])).toEqual(['$LABEL4']);
+  });
+
+  it('keeps showing keywords without a "$", which other clients use for tags', () => {
+    // Thunderbird and SnappyMail name a tag the user creates after its name.
+    expect(ids(['sometag', 'Old', '$X-ME-Annot-2'])).toEqual(['Old', 'sometag']);
+  });
+
   it('puts the predefined labels first, then the rest alphabetically', () => {
     expect(ids(['zebra', '$label3', 'apple', '$label1'])).toEqual(['$label1', '$label3', 'apple', 'zebra']);
   });
