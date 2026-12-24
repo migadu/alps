@@ -16,8 +16,8 @@ server = "imaps://imap.example.test"
 // sends it. Anything else is refused at startup.
 func TestConfigEnforceDomain(t *testing.T) {
 	for _, tc := range []struct {
-		value, want string
-		refused     bool
+		value, want, wantErr string
+		refused              bool
 	}{
 		{value: "", want: ""},
 		{value: "webmail.example.com", want: "webmail.example.com"},
@@ -25,11 +25,11 @@ func TestConfigEnforceDomain(t *testing.T) {
 		{value: "bücher.example", want: "xn--bcher-kva.example"},
 		{value: "webmail.example.com:8443", want: "webmail.example.com:8443"},
 		{value: "webmail.example.com:443", want: "webmail.example.com"},
-		{value: "https://webmail.example.com", refused: true},
+		{value: "https://webmail.example.com", refused: true, wantErr: "without https://"},
 		{value: "webmail.example.com/mail", refused: true},
-		{value: "webmail.example.com:0", refused: true},
-		{value: "webmail.example.com:99999", refused: true},
-		{value: "webmail.example.com:https", refused: true},
+		{value: "webmail.example.com:0", refused: true, wantErr: "invalid port"},
+		{value: "webmail.example.com:99999", refused: true, wantErr: "invalid port"},
+		{value: "webmail.example.com:https", refused: true, wantErr: "invalid port"},
 		{value: "user@webmail.example.com", refused: true},
 		{value: "*.example.com", refused: true},
 		{value: "webmail..example.com", refused: true},
@@ -47,6 +47,9 @@ func TestConfigEnforceDomain(t *testing.T) {
 			if tc.refused {
 				if err == nil || !strings.Contains(err.Error(), "enforce_domain") {
 					t.Fatalf("ToOptions() = %v, want an error that names enforce_domain", err)
+				}
+				if tc.wantErr != "" && !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("ToOptions() = %v, want an error mentioning %q", err, tc.wantErr)
 				}
 				return
 			}

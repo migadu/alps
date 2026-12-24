@@ -446,12 +446,14 @@ func enforcedDomain(value string) (string, error) {
 		return "", nil
 	}
 	host, port := value, ""
-	if h, p, err := net.SplitHostPort(value); err == nil {
-		n, err := strconv.ParseUint(p, 10, 16)
-		if err != nil || n == 0 {
-			return "", newConfigError("server.enforce_domain", "invalid port in %q", value)
+	if !strings.Contains(value, "://") {
+		if h, p, err := net.SplitHostPort(value); err == nil {
+			n, err := strconv.ParseUint(p, 10, 16)
+			if err != nil || n == 0 {
+				return "", newConfigError("server.enforce_domain", "invalid port in %q", value)
+			}
+			host, port = h, strconv.FormatUint(n, 10)
 		}
-		host, port = h, strconv.FormatUint(n, 10)
 	}
 	// What can be an RP ID is a domain of two labels or more, or localhost.
 	ascii, err := idna.Lookup.ToASCII(strings.TrimSuffix(host, "."))
