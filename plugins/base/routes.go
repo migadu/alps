@@ -2349,6 +2349,13 @@ func doRequestMail(ctx *alps.Context, f func(provider.MailProvider) error) error
 }
 
 func handleGetPart(ctx *alps.Context, raw bool) error {
+	return getPart(ctx, raw, "")
+}
+
+// getPart is handleGetPart. insteadView is the view to open the message in,
+// "html" or "text", when the one the reader asked for turned out to have
+// nothing in it; empty otherwise.
+func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 	mboxName, uidStr, err := parseMboxAndUidStr(ctx.Param("mbox"), ctx.Param("uid"))
 	if err != nil {
 		return err
@@ -2404,6 +2411,11 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 	// server. It carries the verdict and References that a listing row does
 	// not.
 	var tempMsg *IMAPMessage
+	// The parts the body is put together from: the first is the one at
+	// partPath, and the others are read with it. See IMAPMessage.body.
+	var bodyParts []bodyPart
+	var otherView []bodyPart
+	preferHTML := true
 	// The images an HTML body shows, read with it: see bodyImagesToRead.
 	var bodyImages [][]int
 
@@ -2435,7 +2447,6 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 		}
 
 		// Determine preference: user setting overrides system default (true for HTML)
-		preferHTML := true
 		if settings.PreferredView != "" {
 			preferHTML = (settings.PreferredView == "html")
 		}
@@ -2446,25 +2457,17 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 		} else if viewParam == "text" {
 			preferHTML = false
 		}
-
-		// Select the preferred part
-		var preferredPart *IMAPPartNode
-		if preferHTML {
-			preferredPart = structure.HTMLPart()
-			if preferredPart == nil {
-				preferredPart = structure.TextPart()
-			}
-		} else {
-			preferredPart = structure.TextPart()
-			if preferredPart == nil {
-				preferredPart = structure.HTMLPart()
-			}
+		if insteadView != "" {
+			preferHTML = insteadView == "html"
 		}
 
-		// Use the preferred part path
-		if preferredPart != nil {
-			partPath = preferredPart.Path
-			if strings.EqualFold(preferredPart.MIMEType, "text/html") {
+		// Every part of the preferred view. A message with none of the kind
+		// has the same parts in both.
+		body := structure.body()
+		bodyParts, otherView = body.view(preferHTML), body.view(!preferHTML)
+		if len(bodyParts) > 0 {
+			partPath = bodyParts[0].path
+			if hasHTMLPart(bodyParts) && (preferHTML || !hasPlainPart(bodyParts)) {
 				held := func(path []int) bool {
 					_, ok := cache.Get(rawPartCacheKey(mbox.Name(), uidStr, path))
 					return ok
@@ -2473,6 +2476,14 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 			}
 		}
 	}
+	// The body's other parts, and what is read of each.
+	var restPaths [][]int
+	if len(bodyParts) > 1 {
+		for _, p := range bodyParts[1:] {
+			restPaths = append(restPaths, p.path)
+		}
+	}
+	restHeaders, restBodies := make([][]byte, len(restPaths)), make([][]byte, len(restPaths))
 
 	var msg *IMAPMessage
 	var headerData, bodyData []byte
@@ -2522,6 +2533,20 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 		dropRenumberedMailbox(ctx.Session.Cache(), mbox.Name())
 		cachedPart = nil
 	}
+	// A body of several parts is served from the cache only whole, all of it
+	// read under one UIDVALIDITY.
+	for i, path := range restPaths {
+		if cachedPart == nil {
+			break
+		}
+		cached, _ := cache.Get(rawPartCacheKey(mbox.Name(), uidStr, path))
+		cp, ok := cached.(CachedMessagePart)
+		if !ok || cp.HeaderData == nil || cp.BodyData == nil || cp.UIDValidity != cachedPart.UIDValidity {
+			cachedPart = nil
+			break
+		}
+		restHeaders[i], restBodies[i] = cp.HeaderData, cp.BodyData
+	}
 	if cachedPart != nil {
 		imapMsg := providerMessageToIMAP(*cachedPart.Message)
 		if tempMsg != nil {
@@ -2542,7 +2567,9 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 		ctx.Server.Logger().Debugf("Cache HIT for message %s/%s part %v", mbox.Name(), uidStr, partPath)
 	} else {
 		var providerMsg *provider.Message
-		var imageHeaders, imageBodies [][]byte
+		// Read with the part: the body's other parts, then its images.
+		also := slices.Concat(restPaths, bodyImages)
+		var alsoHeaders, alsoBodies [][]byte
 		err = doRequestMail(ctx, func(p provider.MailProvider) error {
 			if err := parseUID(p); err != nil {
 				return err
@@ -2562,11 +2589,12 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 					}
 				}
 				providerMsg, headerData, bodyData, err = downloadPartWithProvider(p, mbox.Name(), uid, partPath, limit, stored)
-			case reading && (tempMsg == nil || readsPartsWith(p, bodyImages)):
+			case reading && (tempMsg == nil || readsPartsWith(p, also)):
 				// The structure came from the cache: the verdict and the
 				// References are read with the part, in the same FETCH. So
-				// are the images an HTML body shows, where the provider can.
-				providerMsg, headerData, bodyData, imageHeaders, imageBodies, err = readerPartWithProvider(p, mbox.Name(), uid, partPath, bodyImages)
+				// are the body's other parts and the images it shows, where
+				// the provider can.
+				providerMsg, headerData, bodyData, alsoHeaders, alsoBodies, err = readerPartWithProvider(p, mbox.Name(), uid, partPath, also)
 			default:
 				// The bytes, as for /raw: the answer is built from them, and
 				// reading the part decoded failed on a charset or a transfer
@@ -2577,6 +2605,13 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 			}
 			if err != nil {
 				return err
+			}
+			if len(alsoHeaders) < len(also) && len(restPaths) > 0 {
+				// The provider reads one part at a time.
+				alsoHeaders, alsoBodies, err = messagePartsWithProvider(p, mbox.Name(), uid, restPaths)
+				if err != nil {
+					return err
+				}
 			}
 
 			partValidity = partUIDValidity(ctx, p, mbox.Name(), mbox.UIDValidity)
@@ -2613,22 +2648,25 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 			} else {
 				ctx.Server.Logger().Debugf("Cache MISS for message %s/%s part %v, fetched, %d bytes, too large to cache", mbox.Name(), uidStr, partPath, len(headerData)+len(bodyData))
 			}
-			// The body's images, kept where /raw looks for them: the page
-			// asks for each as soon as it shows the body.
-			for i, path := range bodyImages {
-				if i >= len(imageHeaders) || imageHeaders[i] == nil || imageBodies[i] == nil ||
-					int64(len(imageHeaders[i])+len(imageBodies[i])) > ctx.Server.Options.CacheMaxPartBytes() {
+			// The body's other parts and its images, kept where /raw looks
+			// for them: the page asks for each image as soon as it shows
+			// the body.
+			for i := range alsoHeaders {
+				if alsoHeaders[i] == nil || alsoBodies[i] == nil ||
+					int64(len(alsoHeaders[i])+len(alsoBodies[i])) > ctx.Server.Options.CacheMaxPartBytes() {
 					continue
 				}
-				cache.Set(rawPartCacheKey(mbox.Name(), uidStr, path), CachedMessagePart{
+				cache.Set(rawPartCacheKey(mbox.Name(), uidStr, also[i]), CachedMessagePart{
 					Message:     providerMsg,
-					HeaderData:  imageHeaders[i],
-					BodyData:    imageBodies[i],
+					HeaderData:  alsoHeaders[i],
+					BodyData:    alsoBodies[i],
 					Mailbox:     mbox.Name(),
-					BinaryText:  binaryTextPart(imageHeaders[i]),
+					BinaryText:  binaryTextPart(alsoHeaders[i]),
 					UIDValidity: partValidity,
 				})
 			}
+			copy(restHeaders, alsoHeaders)
+			copy(restBodies, alsoBodies)
 			return nil
 		})
 		if err != nil {
@@ -2772,6 +2810,77 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 		partNode = nil
 	}
 
+	// The part's text, which the reader used to ask for again with /raw: a
+	// second request, and a second wait for the session's IMAP connection,
+	// for bytes this one already holds. A text that cannot be decoded is left
+	// out, and the reader asks /raw for it as before.
+	var body *string
+	// Parts of the body that could not be read, by path. They are listed as
+	// attachments.
+	unread := map[string]bool{}
+	switch {
+	case partNode == nil:
+	case len(bodyParts) > 1:
+		segments := make([]bodySegment, 0, len(bodyParts))
+		headers := append([][]byte{headerData}, restHeaders...)
+		bodies := append([][]byte{bodyData}, restBodies...)
+		for i, p := range bodyParts {
+			text, ok := segmentText(headers[i], bodies[i])
+			if !ok {
+				ctx.Server.Logger().Debugf("Message %s/%s part %v left out of the body: it could not be read", mbox.Name(), uidStr, p.path)
+				unread[formatPartPath(p.path)] = true
+				continue
+			}
+			segments = append(segments, bodySegment{text: text, html: p.html})
+		}
+		text, isHTML := joinBody(segments, preferHTML)
+		body = &text
+		partNode.MIMEType = "text/plain"
+		if isHTML {
+			partNode.MIMEType = "text/html"
+		}
+	default:
+		if text, err := partText(headerData, bodyData); err == nil {
+			body = &text
+		} else {
+			ctx.Server.Logger().Debugf("Message %s/%s part %v sent without its text: %v", mbox.Name(), uidStr, partPath, err)
+		}
+	}
+	isHTML := partNode != nil && strings.EqualFold(partNode.MIMEType, "text/html")
+	blank := body == nil || blankSegment(bodySegment{text: *body, html: isHTML})
+
+	// Some programs send an empty version of a message beside the one with
+	// its text. The reader is given the one that says something.
+	if reading && insteadView == "" && body != nil && blank && !sameBodyParts(bodyParts, otherView) {
+		if preferHTML {
+			return getPart(ctx, raw, "text")
+		}
+		return getPart(ctx, raw, "html")
+	}
+
+	// A multipart whose boundary is not in it has a text and no part: it is
+	// answered with none, or with one that is empty.
+	hasText := hasPlainPart(msg.body().text)
+	if reading && blank && partlessMultipart(msg.BodyStructure) {
+		text, err := undividedText(ctx, mbox.Name(), uidStr)
+		if err != nil {
+			return err
+		}
+		if text != "" {
+			body, isHTML = &text, false
+			partNode = &IMAPPartNode{Path: []int{1}, MIMEType: "text/plain", Message: msg}
+			hasText = true
+		}
+	}
+
+	// An image marked as part of an HTML body that the body does not show is
+	// listed: Apple Mail gives a photo between two texts a Content-ID that
+	// neither of them names. The text view has the HTML one to show it in.
+	var named func(id string) bool
+	if reading && body != nil && (isHTML || insteadView != "") {
+		named = idsNamedIn(bodySegment{text: *body, html: isHTML})
+	}
+
 	// The folder list is not sent: the listing sends it, and the reader
 	// never read it here.
 	answer := map[string]interface{}{
@@ -2779,23 +2888,61 @@ func handleGetPart(ctx *alps.Context, raw bool) error {
 		"Part":    partNode,
 
 		"Flags":       flags,
-		"Attachments": msg.Attachments(),
-		"HasHTML":     msg.HTMLPart() != nil,
-		"HasText":     func() bool { tp := msg.TextPart(); return tp != nil && strings.EqualFold(tp.MIMEType, "text/plain") }(),
+		"Attachments": msg.attachments(unread, named),
+		"HasHTML":     hasHTMLPart(msg.body().html),
+		"HasText":     hasText,
 	}
-	// The part's text, which the reader used to ask for again with /raw: a
-	// second request, and a second wait for the session's IMAP connection,
-	// for bytes this one already holds. A text that cannot be decoded is left
-	// out, and the reader asks /raw for it as before.
-	if partNode != nil {
-		if text, err := partText(headerData, bodyData); err == nil {
-			answer["Body"] = text
-		} else {
-			ctx.Server.Logger().Debugf("Message %s/%s part %v sent without its text: %v", mbox.Name(), uidStr, partPath, err)
-		}
+	if body != nil {
+		answer["Body"] = *body
 	}
 	return ctx.JSON(http.StatusOK, answer)
 }
+
+// partlessMultipart reports whether a message is a multipart with no more
+// than one part, and that one a text of nothing: what servers make of one
+// whose boundary is not found in it. RFC 3501 has no way to write a multipart
+// of no parts, so some answer an empty text for it.
+func partlessMultipart(structure imap.BodyStructure) bool {
+	root, ok := structure.(*imap.BodyStructureMultiPart)
+	if !ok || len(root.Children) > 1 {
+		return false
+	}
+	if len(root.Children) == 0 {
+		return true
+	}
+	only, ok := root.Children[0].(*imap.BodyStructureSinglePart)
+	return ok && strings.EqualFold(only.MediaType(), "text/plain") && shownInline(only.Disposition())
+}
+
+// undividedText is the text of a multipart whose boundary is not found in it,
+// as it is stored. It is empty for one that has its boundary, and so a part,
+// and for one too large to be a text somebody wrote.
+func undividedText(ctx *alps.Context, mailbox, uid string) (string, error) {
+	var headerData, bodyData []byte
+	err := doRequestMail(ctx, func(p provider.MailProvider) error {
+		id, err := p.ParseMessageID(uid)
+		if err != nil {
+			return err
+		}
+		_, headerData, bodyData, err = p.GetMessagePartRaw(mailbox, id, nil, maxUndividedText+1)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	h, err := textproto.ReadHeader(bufio.NewReader(bytes.NewReader(headerData)))
+	if err != nil || len(bodyData) > maxUndividedText || blankText(string(bodyData)) {
+		return "", nil
+	}
+	header := message.Header{Header: h}
+	_, params, _ := header.ContentType()
+	if boundary := params["boundary"]; boundary != "" && bytes.Contains(bodyData, []byte("--"+boundary)) {
+		return "", nil
+	}
+	return strings.ToValidUTF8(string(bodyData), "\uFFFD"), nil
+}
+
+const maxUndividedText = 1 << 20
 
 // partCacheKey is where the session cache keeps a part of a message as a
 // request reads it: the reader's request for a body part and /raw's for the

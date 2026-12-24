@@ -60,7 +60,7 @@ func TestAttachmentsIncludesInlineMessageRFC822(t *testing.T) {
 	}
 
 	// It must not be mistaken for a renderable text/HTML body.
-	if tp := msg.TextPart(); tp == nil {
+	if parts := msg.body().text; len(parts) == 0 {
 		t.Error("expected the text/plain note to still be the text part")
 	}
 }
