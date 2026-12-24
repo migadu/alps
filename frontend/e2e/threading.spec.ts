@@ -311,6 +311,37 @@ test("ultra-compact rows line up with and without a thread, even when expanded",
   await expectColumns(4);
 });
 
+test("a wide ultra-compact list shows a longer sender name whole", async ({ page }) => {
+  // The column stopped at 120px however wide the list was, so most full names
+  // were cut off beside an empty half of the row.
+  const run = stamp();
+  await deliver({ subject: `Short ${run}` });
+  await deliver({ subject: `Long ${run}`, from: "Alexandra Papadopoulou <alexandra@remote.test>" });
+  // Only this browser should see the change of density.
+  await page.route("**/settings", async route => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const data = await response.json();
+    const settings = data.Settings ?? {};
+    await route.fulfill({ response, json: {
+      ...data, Settings: { ...settings, ui: { ...settings.ui, densityMode: "ultra-compact", layoutMode: "full" } },
+    } });
+  });
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await login(page);
+  await expect(page.locator("alps-message-list")).toHaveClass(/density-ultra-compact/);
+
+  await expect(rows(page, run)).toHaveCount(2);
+  const sender = rows(page, `Long ${run}`).locator(".message-sender");
+  await expect(sender).toHaveText("Alexandra Papadopoulou");
+  await expect.poll(() => sender.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+  // The wider column is every row's, so the subjects still start together.
+  const starts = await rows(page, run).locator(".message-subject").evaluateAll(
+    subjects => subjects.map(el => el.getBoundingClientRect().x));
+  expect(starts[1]).toBe(starts[0]);
+});
+
 test("checking a conversation's row checks every message in it", async ({ page }) => {
   // Collapsed, the row is the whole conversation, so its checkbox is too. It
   // stood for the newest message alone: the selection bar said "1 message",
