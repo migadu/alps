@@ -1808,7 +1808,7 @@ func (p *IMAPProvider) GetMessagePart(mailbox string, id provider.MessageID, par
 // GetMessagePartRaw fetches a message part's raw bytes
 func (p *IMAPProvider) GetMessagePartRaw(mailbox string, id provider.MessageID, partPath []int, limit int64) (*provider.Message, []byte, []byte, error) {
 	uid := id.(IMAPUID)
-	msg, headerBuf, bodyBuf, err := p.getMessagePartRaw(mailbox, imap.UID(uid), partPath, limit)
+	msg, headerBuf, bodyBuf, _, _, err := p.getMessagePartRawWith(mailbox, imap.UID(uid), partPath, partRequest{limit: limit})
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -1822,7 +1822,7 @@ func (p *IMAPProvider) GetMessagePartRaw(mailbox string, id provider.MessageID, 
 // stored (BODY.PEEK) without trying BINARY.PEEK first.
 func (p *IMAPProvider) GetMessagePartForDownload(mailbox string, id provider.MessageID, partPath []int, limit int64, stored bool) (*provider.Message, []byte, []byte, error) {
 	uid := id.(IMAPUID)
-	msg, headerBuf, bodyBuf, _, _, err := p.getMessagePartRawWith(mailbox, imap.UID(uid), partPath, limit, !stored, true, nil)
+	msg, headerBuf, bodyBuf, _, _, err := p.getMessagePartRawWith(mailbox, imap.UID(uid), partPath, partRequest{limit: limit, stored: stored, preserveText: true})
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -1854,7 +1854,7 @@ func (p *IMAPProvider) GetMessagePartForReaderWithParts(mailbox string, id provi
 		HeaderFields: []string{"References"},
 		Peek:         true,
 	}
-	msg, headerBuf, bodyBuf, alsoHeaders, alsoBodies, err := p.getMessagePartRawWith(mailbox, imap.UID(uid), partPath, 0, true, false, also, authResultsSection(), references)
+	msg, headerBuf, bodyBuf, alsoHeaders, alsoBodies, err := p.getMessagePartRawWith(mailbox, imap.UID(uid), partPath, partRequest{reader: true, also: also, extra: []*imap.FetchItemBodySection{authResultsSection(), references}})
 	if err != nil {
 		return nil, nil, nil, nil, nil, err
 	}
@@ -1875,18 +1875,16 @@ func (p *IMAPProvider) GetMessagePartWithData(mailbox string, id provider.Messag
 	return &converted, part, headerBuf, bodyBuf, nil
 }
 
-// getMessagePartRaw fetches a part and its MIME header, and any extra
-// sections asked for beside them in the same FETCH.
-func (p *IMAPProvider) getMessagePartRaw(mailbox string, uid imap.UID, partPath []int, limit int64, extra ...*imap.FetchItemBodySection) (*imapclient.FetchMessageBuffer, []byte, []byte, error) {
-	msg, headerBuf, bodyBuf, _, _, err := p.getMessagePartRawWith(mailbox, uid, partPath, limit, true, false, nil, extra...)
-	return msg, headerBuf, bodyBuf, err
+type partRequest struct {
+	limit        int64
+	stored       bool // skip BINARY and fetch the part as stored
+	preserveText bool // downloads must keep text line endings
+	reader       bool
+	also         [][]int
+	extra        []*imap.FetchItemBodySection
 }
 
-// getMessagePartRawWith is getMessagePartRaw, reading the parts at also
-// beside the part, each with its MIME header, in the same FETCH.
-// preserveText keeps stored text octets for downloads; the reader can use
-// BINARY's canonical text instead.
-func (p *IMAPProvider) getMessagePartRawWith(mailbox string, uid imap.UID, partPath []int, limit int64, useBinary, preserveText bool, also [][]int, extra ...*imap.FetchItemBodySection) (*imapclient.FetchMessageBuffer, []byte, []byte, [][]byte, [][]byte, error) {
+func (p *IMAPProvider) getMessagePartRawWith(mailbox string, uid imap.UID, partPath []int, req partRequest) (*imapclient.FetchMessageBuffer, []byte, []byte, [][]byte, [][]byte, error) {
 	if err := p.ensureMailboxSelected(mailbox); err != nil {
 		return nil, nil, nil, nil, nil, err
 	}
@@ -1897,25 +1895,25 @@ func (p *IMAPProvider) getMessagePartRawWith(mailbox string, uid imap.UID, partP
 	// A server may still refuse a part, as one under a transfer encoding it
 	// does not know ([UNKNOWN-CTE]); that part is read as stored. The whole
 	// message is always read as stored: it is what a download of it gives.
-	if useBinary && len(partPath) > 0 && p.client.Caps().Has(imap.CapBinary) {
-		msg, headerBuf, bodyBuf, alsoHeaders, alsoBodies, err := p.fetchPart(uid, partPath, limit, true, also, extra)
+	if !req.stored && len(partPath) > 0 && p.client.Caps().Has(imap.CapBinary) {
+		msg, headerBuf, bodyBuf, alsoHeaders, alsoBodies, err := p.fetchPart(uid, partPath, req, true)
 		// BINARY canonicalizes text line endings (RFC 3516, section 6).
 		// When a cold download discovers a text part, read it as stored
 		// through BODY so the caller can undo only its transfer encoding.
-		if err == nil && preserveText {
+		if err == nil && req.preserveText {
 			h, parseErr := textproto.ReadHeader(bufio.NewReader(bytes.NewReader(headerBuf)))
 			if parseErr != nil {
 				return nil, nil, nil, nil, nil, parseErr
 			}
 			if isTextMIMEHeader(h) {
-				return p.fetchPart(uid, partPath, limit, false, also, extra)
+				return p.fetchPart(uid, partPath, req, false)
 			}
 		}
-		if err == nil || errors.Is(err, provider.ErrMessageNotFound) {
+		if err == nil || errors.Is(err, provider.ErrMessageNotFound) || errors.Is(err, provider.ErrPartTooLarge) {
 			return msg, headerBuf, bodyBuf, alsoHeaders, alsoBodies, err
 		}
 	}
-	return p.fetchPart(uid, partPath, limit, false, also, extra)
+	return p.fetchPart(uid, partPath, req, false)
 }
 
 func isTextMIMEHeader(h textproto.Header) bool {
@@ -1933,7 +1931,17 @@ func isTextMIMEHeader(h textproto.Header) bool {
 // as BINARY.PEEK where binary says. A part read as BINARY comes with
 // "Content-Transfer-Encoding: binary" in its header, which is what its bytes
 // now are.
-func (p *IMAPProvider) fetchPart(uid imap.UID, partPath []int, limit int64, binary bool, also [][]int, extra []*imap.FetchItemBodySection) (*imapclient.FetchMessageBuffer, []byte, []byte, [][]byte, [][]byte, error) {
+func (p *IMAPProvider) fetchPart(uid imap.UID, partPath []int, req partRequest, binary bool) (*imapclient.FetchMessageBuffer, []byte, []byte, [][]byte, [][]byte, error) {
+	also, extra := req.also, req.extra
+	budget := int64(provider.MaxPartBytes)
+	if req.reader {
+		budget = provider.MaxReaderBytes
+	}
+	limit := req.limit
+	if limit <= 0 || limit > budget {
+		limit = budget + 1
+	}
+	partial := &imap.SectionPartial{Size: limit}
 	headerItem := &imap.FetchItemBodySection{
 		Peek: true,
 		Part: partPath,
@@ -1960,10 +1968,7 @@ func (p *IMAPProvider) fetchPart(uid imap.UID, partPath []int, limit int64, bina
 		bodyItem.Specifier = imap.PartSpecifierText
 	}
 	binaryItem := &imap.FetchItemBinarySection{Peek: true, Part: partPath}
-	if limit > 0 {
-		bodyItem.Partial = &imap.SectionPartial{Offset: 0, Size: limit}
-		binaryItem.Partial = &imap.SectionPartial{Offset: 0, Size: limit}
-	}
+	bodyItem.Partial, binaryItem.Partial = partial, partial
 
 	options := imap.FetchOptions{
 		Envelope:      true,
@@ -1986,34 +1991,18 @@ func (p *IMAPProvider) fetchPart(uid imap.UID, partPath []int, limit int64, bina
 		alsoSections[i].header = &imap.FetchItemBodySection{Specifier: imap.PartSpecifierMIME, Part: path, Peek: true}
 		options.BodySection = append(options.BodySection, alsoSections[i].header)
 		if binary {
-			alsoSections[i].binary = &imap.FetchItemBinarySection{Part: path, Peek: true}
+			alsoSections[i].binary = &imap.FetchItemBinarySection{Part: path, Peek: true, Partial: partial}
 			options.BinarySection = append(options.BinarySection, alsoSections[i].binary)
 		} else {
-			alsoSections[i].body = &imap.FetchItemBodySection{Specifier: imap.PartSpecifierNone, Part: path, Peek: true}
+			alsoSections[i].body = &imap.FetchItemBodySection{Specifier: imap.PartSpecifierNone, Part: path, Peek: true, Partial: partial}
 			options.BodySection = append(options.BodySection, alsoSections[i].body)
 		}
 	}
 
-	msgs, err := p.client.Fetch(imap.UIDSetNum(uid), &options).Collect()
+	msg, err := p.fetchParts(uid, &options, budget, req.reader)
 	if err != nil {
-		return nil, nil, nil, nil, nil, fmt.Errorf("failed to fetch message: %v", err)
-	} else if len(msgs) == 0 {
-		// Try syncing state with NOOP and fetching again, for a message the
-		// session may not have been told about yet. Any other is gone.
-		if p.arrivedSinceSelect(uid) {
-			if err := p.client.Noop().Wait(); err == nil {
-				msgs, err = p.client.Fetch(imap.UIDSetNum(uid), &options).Collect()
-				if err != nil {
-					return nil, nil, nil, nil, nil, fmt.Errorf("failed to fetch message after NOOP: %v", err)
-				}
-			}
-		}
-		if len(msgs) == 0 {
-			return nil, nil, nil, nil, nil, fmt.Errorf("UID %d: %w", uid, provider.ErrMessageNotFound)
-		}
+		return nil, nil, nil, nil, nil, err
 	}
-	msg := msgs[0]
-
 	headerBuf := msg.FindBodySection(headerItem)
 	var bodyBuf []byte
 	if binary {
@@ -2021,7 +2010,7 @@ func (p *IMAPProvider) fetchPart(uid imap.UID, partPath []int, limit int64, bina
 	} else {
 		bodyBuf = msg.FindBodySection(bodyItem)
 	}
-	if headerBuf == nil || bodyBuf == nil {
+	if headerBuf == nil || bodyBuf == nil && !req.reader {
 		return nil, nil, nil, nil, nil, fmt.Errorf("server didn't return header and body")
 	}
 	headerBuf = partHeader(headerBuf, msg.BodyStructure, partPath)
@@ -2128,67 +2117,10 @@ func binaryHeader(headerBuf []byte) ([]byte, error) {
 }
 
 func (p *IMAPProvider) getMessagePartWithData(mailbox string, uid imap.UID, partPath []int) (*imapclient.FetchMessageBuffer, *message.Entity, []byte, []byte, error) {
-	if err := p.ensureMailboxSelected(mailbox); err != nil {
+	msg, headerBuf, bodyBuf, _, _, err := p.getMessagePartRawWith(mailbox, uid, partPath, partRequest{stored: true})
+	if err != nil {
 		return nil, nil, nil, nil, err
 	}
-
-	headerItem := &imap.FetchItemBodySection{
-		Peek: true,
-		Part: partPath,
-	}
-	if len(partPath) > 0 {
-		headerItem.Specifier = imap.PartSpecifierMIME
-	} else {
-		headerItem.Specifier = imap.PartSpecifierHeader
-	}
-
-	// PEEK, for the reason getMessagePartRaw gives.
-	bodyItem := &imap.FetchItemBodySection{
-		Peek: true,
-		Part: partPath,
-	}
-	if len(partPath) > 0 {
-		bodyItem.Specifier = imap.PartSpecifierNone
-	} else {
-		bodyItem.Specifier = imap.PartSpecifierText
-	}
-
-	options := imap.FetchOptions{
-		Envelope:      true,
-		UID:           true,
-		BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
-		Flags:         true,
-		RFC822Size:    true,
-		BodySection:   []*imap.FetchItemBodySection{headerItem, bodyItem},
-	}
-
-	msgs, err := p.client.Fetch(imap.UIDSetNum(uid), &options).Collect()
-	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("failed to fetch message: %v", err)
-	} else if len(msgs) == 0 {
-		// Try syncing state with NOOP and fetching again, for a message the
-		// session may not have been told about yet. Any other is gone.
-		if p.arrivedSinceSelect(uid) {
-			if err := p.client.Noop().Wait(); err == nil {
-				msgs, err = p.client.Fetch(imap.UIDSetNum(uid), &options).Collect()
-				if err != nil {
-					return nil, nil, nil, nil, fmt.Errorf("failed to fetch message after NOOP: %v", err)
-				}
-			}
-		}
-		if len(msgs) == 0 {
-			return nil, nil, nil, nil, fmt.Errorf("UID %d: %w", uid, provider.ErrMessageNotFound)
-		}
-	}
-	msg := msgs[0]
-
-	headerBuf := msg.FindBodySection(headerItem)
-	bodyBuf := msg.FindBodySection(bodyItem)
-	if headerBuf == nil || bodyBuf == nil {
-		return nil, nil, nil, nil, fmt.Errorf("server didn't return header and body")
-	}
-	headerBuf = partHeader(headerBuf, msg.BodyStructure, partPath)
-
 	h, err := textproto.ReadHeader(bufio.NewReader(bytes.NewReader(headerBuf)))
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("failed to read part header: %v", err)
@@ -2218,6 +2150,11 @@ func (p *IMAPProvider) getMessagePartWithData(mailbox string, uid imap.UID, part
 // As stored, not decoded: the caller decodes them, and needs to know whether
 // a text was converted to UTF-8, which a part decoded here left it to guess.
 func (p *IMAPProvider) GetMessagePartsRaw(mailbox string, id provider.MessageID, paths [][]int) (headers, bodies [][]byte, err error) {
+	return p.GetMessagePartsRawLimit(mailbox, id, paths, provider.MaxPartBytes)
+}
+
+// GetMessagePartsRawLimit shares a stored-byte budget across all requested parts.
+func (p *IMAPProvider) GetMessagePartsRawLimit(mailbox string, id provider.MessageID, paths [][]int, budget int64) (headers, bodies [][]byte, err error) {
 	if err := p.ensureMailboxSelected(mailbox); err != nil {
 		return nil, nil, err
 	}
@@ -2228,7 +2165,7 @@ func (p *IMAPProvider) GetMessagePartsRaw(mailbox string, id provider.MessageID,
 	var sections []*imap.FetchItemBodySection
 	for i, path := range paths {
 		header := &imap.FetchItemBodySection{Specifier: imap.PartSpecifierMIME, Part: path, Peek: true}
-		body := &imap.FetchItemBodySection{Specifier: imap.PartSpecifierNone, Part: path, Peek: true}
+		body := &imap.FetchItemBodySection{Specifier: imap.PartSpecifierNone, Part: path, Peek: true, Partial: &imap.SectionPartial{Size: min(budget, provider.MaxPartBytes) + 1}}
 		if len(path) == 0 {
 			header.Specifier = imap.PartSpecifierHeader
 			body.Specifier = imap.PartSpecifierText
@@ -2243,26 +2180,10 @@ func (p *IMAPProvider) GetMessagePartsRaw(mailbox string, id provider.MessageID,
 		options.BodyStructure = &imap.FetchItemBodyStructure{Extended: true}
 	}
 
-	msgs, err := p.client.Fetch(imap.UIDSetNum(uid), &options).Collect()
+	msg, err := p.fetchParts(uid, &options, budget, false)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to fetch message parts: %v", err)
-	} else if len(msgs) == 0 {
-		// As in GetMessageMetadata, for a message the session may not have
-		// been told about yet.
-		if p.arrivedSinceSelect(uid) {
-			if err := p.client.Noop().Wait(); err == nil {
-				msgs, err = p.client.Fetch(imap.UIDSetNum(uid), &options).Collect()
-				if err != nil {
-					return nil, nil, fmt.Errorf("failed to fetch message parts after NOOP: %v", err)
-				}
-			}
-		}
-		if len(msgs) == 0 {
-			return nil, nil, fmt.Errorf("UID %d: %w", uid, provider.ErrMessageNotFound)
-		}
+		return nil, nil, err
 	}
-	msg := msgs[0]
-
 	headers, bodies = make([][]byte, len(paths)), make([][]byte, len(paths))
 	for i, item := range items {
 		headers[i] = msg.FindBodySection(item.header)

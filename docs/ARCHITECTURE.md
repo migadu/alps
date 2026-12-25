@@ -139,7 +139,7 @@ A message's body may be several parts, and the reader is answered one text put t
 - With any HTML in it, the HTML view is one HTML document, the plain texts converted. With any plain text in it, the text view is plain text, the HTML converted. The same text sent as both beside each other in a `multipart/mixed` is shown once.
 - A view with nothing to see in it is answered with the other one. A multipart whose boundary is not in it is shown as the text it is, up to 1 MiB.
 
-A body is put together from at most 64 parts, all read in one FETCH. Texts past those are listed as attachments. A message of one text is answered as it is written.
+A body is put together from at most 64 parts. The reader keeps up to 16 MiB of parts from one FETCH, including any inline images fetched with them, and combines up to 16 MiB of decoded text. It lists texts outside either limit as attachments. A single text within the limits is answered as written.
 
 ### Plugin System
 Plugins are Go packages compiled into the binary through blank imports in `cmd/alps/plugins.go`: `base`, `caldav`, `carddav`, `gpg`, `managesieve` and `password`. Each registers a loader from `init()` with `alps.RegisterPluginLoader`, usually through `alps.GoPlugin`, which also offers `AddRoute`/`GET`/`POST`/... and `AddJob` for jobs the scheduler runs every hour. Loaders run once, at startup; ALPS has no reload, so a configuration change needs a restart.

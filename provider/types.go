@@ -413,6 +413,17 @@ var ErrNoStoreEntry = fmt.Errorf("provider: no such entry in store")
 // many. The same entry would be refused again.
 var ErrStoreRefused = fmt.Errorf("provider: the mail server refuses the store entry")
 
+// A reader FETCH shares one budget across its parts. A download can hold
+// one larger part, up to the IMAP client's standard per-literal limit.
+const (
+	MaxReaderBytes     = 16 << 20
+	MaxPartBytes       = 64 << 20
+	MaxPartHeaderBytes = 1 << 20
+)
+
+// ErrPartTooLarge means the requested parts do not fit their read budget.
+var ErrPartTooLarge = fmt.Errorf("provider: message parts exceed the read limit")
+
 // ErrMessageNotFound is returned, possibly wrapped, when a mailbox does not
 // hold the requested message: it was deleted or moved since it was listed, or
 // never existed. It is not a failure of the backend.

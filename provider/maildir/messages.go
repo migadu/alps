@@ -592,11 +592,16 @@ func (p *Provider) readPart(mailbox string, key string, partPath []int, limit in
 	if err := textproto.WriteHeader(&header, part.header); err != nil {
 		return nil, textproto.Header{}, nil, nil, err
 	}
-	body := part.body
-	if limit > 0 {
-		body = io.LimitReader(body, limit)
+	if header.Len() > provider.MaxPartHeaderBytes {
+		return nil, textproto.Header{}, nil, nil, provider.ErrPartTooLarge
 	}
-	data, err := io.ReadAll(body)
+	if limit <= 0 || limit > provider.MaxPartBytes {
+		limit = provider.MaxPartBytes + 1
+	}
+	data, err := io.ReadAll(io.LimitReader(part.body, limit))
+	if len(data) > provider.MaxPartBytes {
+		return nil, textproto.Header{}, nil, nil, provider.ErrPartTooLarge
+	}
 	if err != nil {
 		return nil, textproto.Header{}, nil, nil, err
 	}
