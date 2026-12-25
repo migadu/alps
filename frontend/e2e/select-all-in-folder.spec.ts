@@ -11,7 +11,7 @@
 // the IMAP server and are shared too, so `resetSettings` puts them back.
 
 import type { APIRequestContext, Page } from "@playwright/test";
-import { allowConsoleErrors, deliver, expect, login, resetSettings, test, toast } from "./fixtures";
+import { apiHeaders, allowConsoleErrors, deliver, expect, login, resetSettings, test, toast } from "./fixtures";
 
 /** A word delivered nowhere else. */
 function token(): string {
@@ -56,7 +56,7 @@ async function folderOfThree(page: Page, name: string): Promise<string[]> {
 
   await login(page);
   await page.request.post("/mailboxes", {
-    headers: { Origin: new URL(page.url()).origin },
+    headers: apiHeaders,
     form: { name },
   });
 
@@ -90,7 +90,7 @@ let folder = "";
 
 test.afterEach(async ({ page }) => {
   if (folder) {
-    await page.request.delete(`/mailboxes/${path(folder)}`, { headers: { Origin: new URL(page.url()).origin } }).catch(() => null);
+    await page.request.delete(`/mailboxes/${path(folder)}`, { headers: apiHeaders }).catch(() => null);
     folder = "";
   }
   await resetSettings();

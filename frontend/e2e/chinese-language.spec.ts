@@ -1,10 +1,10 @@
-import { expect, login, resetSettings, test } from './fixtures';
+import { apiHeaders, expect, login, resetSettings, test } from './fixtures';
 
 test.beforeEach(async () => { await resetSettings(); });
 test.afterEach(async ({ page }) => {
   await page.goto('about:blank');
   await resetSettings();
-  await page.request.delete('/session');
+  await page.request.delete('/session', { headers: apiHeaders });
 });
 
 for (const words of [

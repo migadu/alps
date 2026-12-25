@@ -73,7 +73,7 @@ export function abortUploads(attachments: Attachment[]): void {
 export async function deleteAttachment(uuid: string) {
   try {
     await fetch(`/attachments/${uuid}`, {
-      method: 'DELETE'
+      method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest' }
     });
   } catch (err) {
     Logger.error('Failed to delete attachment from server:', err);
@@ -159,6 +159,7 @@ export function uploadFiles(
     activeUploads.set(tempId, xhr);
     xhr.open('POST', `/attachments?composer_id=${encodeURIComponent(composerId)}`, true);
 
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
         const progress = Math.round((event.loaded / event.total) * 100);

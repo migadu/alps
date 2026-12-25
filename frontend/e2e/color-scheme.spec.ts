@@ -16,7 +16,7 @@
 // the frame's canvas. It holds the pair to the contrast body text needs.
 
 import type { Locator, Page } from "@playwright/test";
-import { deliver, expect, login, resetSettings, test, USER } from "./fixtures";
+import { apiHeaders, deliver, expect, login, resetSettings, test, USER } from "./fixtures";
 
 type Scheme = "light" | "dark";
 /** alps's theme: a scheme of its own, or Auto, which follows the system's. */
@@ -277,7 +277,7 @@ test.describe("with message content themed", () => {
   test.afterEach(async ({ page }) => {
     await page.goto("about:blank");
     await resetSettings();
-    await page.request.delete("/session");
+    await page.request.delete("/session", { headers: apiHeaders });
   });
 
   for (const system of ["light", "dark"] as const) {

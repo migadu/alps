@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { deliver, expect, login, test, toast } from "./fixtures";
+import { apiHeaders, deliver, expect, login, test, toast } from "./fixtures";
 
 const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const help = (page: Page) => page.locator("keyboard-shortcuts-dialog");
@@ -113,7 +113,7 @@ test("character shortcuts can be disabled across reloads and help stays clickabl
   } finally {
     // The account is shared by the suite: restore its effective preference.
     const response = await page.request.put("/settings", {
-      headers: { Origin: new URL(page.url()).origin }, data: { ui: { keyboardShortcuts: original } },
+      headers: apiHeaders, data: { ui: { keyboardShortcuts: original } },
     });
     expect(response.ok()).toBe(true);
   }
@@ -246,8 +246,7 @@ test("mail actions keep the cursor on its row and choose a neighbour when the la
   const older = `Shortcut cursor older ${stamp}`;
   const newer = `Shortcut cursor newer ${stamp}`;
   await login(page);
-  const origin = { Origin: new URL(page.url()).origin };
-  const created = await page.request.post("/mailboxes", { headers: origin, form: { name: mailbox } });
+  const created = await page.request.post("/mailboxes", { headers: apiHeaders, form: { name: mailbox } });
   expect(created.ok()).toBe(true);
   try {
     await deliver({ subject: older, mailbox, date: new Date("2026-09-01T10:00:00Z").toUTCString() });
@@ -279,7 +278,7 @@ test("mail actions keep the cursor on its row and choose a neighbour when the la
   } finally {
     await page.goto("/#/mailbox/INBOX");
     await expect(page.locator("alps-message-list")).toBeVisible();
-    const removed = await page.request.delete(`/mailboxes/${mailbox}`, { headers: origin });
+    const removed = await page.request.delete(`/mailboxes/${mailbox}`, { headers: apiHeaders });
     expect(removed.ok()).toBe(true);
   }
 });

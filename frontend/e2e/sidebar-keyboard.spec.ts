@@ -7,7 +7,7 @@
 // cover the roles, the keys and the names.
 
 import type { Locator, Page } from "@playwright/test";
-import { allowConsoleErrors, deliver, expect, hasFocus, login, setDocked, tabTo, test } from "./fixtures";
+import { apiHeaders, allowConsoleErrors, deliver, expect, hasFocus, login, setDocked, tabTo, test } from "./fixtures";
 
 /** Every folder created here carries it, so its litter is recognisable. */
 const PREFIX = "e2e-keys-";
@@ -18,7 +18,7 @@ test.afterEach(async ({ page }) => {
   const names = [...litter].sort((a, b) => b.length - a.length);
   litter.clear();
   for (const name of names) {
-    await page.request.delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(name))}`).catch(() => null);
+    await page.request.delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(name))}`, { headers: apiHeaders }).catch(() => null);
   }
 });
 
@@ -65,9 +65,8 @@ async function createParentFolder(page: Page): Promise<string> {
   const name = `${PREFIX}${stamp}`;
   const subject = `Keys filed ${stamp}`;
   await deliver({ subject });
-  const headers = { Origin: new URL(page.url()).origin };
   for (const folder of [name, `${name}/${PREFIX}child-${stamp}`]) {
-    const created = await page.request.post("/mailboxes", { headers, form: { name: folder } });
+    const created = await page.request.post("/mailboxes", { headers: apiHeaders, form: { name: folder } });
     expect(created.ok()).toBe(true);
     litter.add(folder);
   }
@@ -76,7 +75,7 @@ async function createParentFolder(page: Page): Promise<string> {
   const uids = (body.Messages ?? []).filter((m) => m.Envelope?.Subject === subject).map((m) => String(m.UID));
   expect(uids).toHaveLength(1);
   const moved = await page.request.put("/mailboxes/INBOX/messages/move", {
-    headers: { ...headers, "Content-Type": "application/json" },
+    headers: { ...apiHeaders, "Content-Type": "application/json" },
     data: { uids, to: name },
   });
   expect(moved.ok()).toBe(true);

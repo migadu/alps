@@ -16,7 +16,7 @@ export interface Answer {
 export async function post(url: string, init: RequestInit = {}): Promise<Answer | null> {
   let response: Response;
   try {
-    response = await fetch(url, { ...init, method: 'POST' });
+    response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, ...init, method: 'POST' });
   } catch {
     return null;
   }

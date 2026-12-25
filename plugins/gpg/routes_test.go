@@ -90,6 +90,7 @@ func (a *account) do(method, path string, body any) (int, []byte) {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if method != http.MethodGet {
+		req.Header.Set("X-Requested-With", "XMLHttpRequest")
 		req.Header.Set("Origin", a.url)
 	}
 	res, err := a.client.Do(req)

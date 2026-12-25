@@ -16,7 +16,7 @@
 // counts the specs after this one make there.
 
 import type { Page } from "@playwright/test";
-import { deliver, expect, login, test, USER } from "./fixtures";
+import { apiHeaders, deliver, expect, login, test, USER } from "./fixtures";
 
 function stamp(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -53,7 +53,7 @@ let folder = "";
 test.afterEach(async ({ page }) => {
   if (folder) {
     await page.request
-      .delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(folder))}`, { headers: { Origin: new URL(page.url()).origin } })
+      .delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(folder))}`, { headers: apiHeaders })
       .catch(() => null);
     folder = "";
   }
@@ -72,7 +72,7 @@ test("a linked message that is not a row is read once", async ({ page }) => {
 
   await login(page);
   folder = `Link-${run}`;
-  const created = await page.request.post("/mailboxes", { headers: { Origin: new URL(page.url()).origin }, form: { name: folder } });
+  const created = await page.request.post("/mailboxes", { headers: apiHeaders, form: { name: folder } });
   expect(created.ok(), "the folder is created").toBe(true);
   const inbox = await listing(page, "INBOX");
   const uids = [...inbox.rows, ...inbox.members]

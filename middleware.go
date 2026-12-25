@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -63,6 +64,16 @@ func CSRFMiddleware(next HandlerFunc) HandlerFunc {
 			return next(ctx)
 		}
 
+		// In addition to an accepted origin, require something an HTML form
+		// cannot send. The composer already sends its account with every save.
+		headers := ctx.Request.Header
+		if headers.Get("X-Requested-With") != "XMLHttpRequest" && headers.Get("X-Alps-Account") == "" {
+			mediaType, _, err := mime.ParseMediaType(headers.Get("Content-Type"))
+			if err != nil || mediaType != "application/json" {
+				return NewHTTPError(http.StatusForbidden, "Expected JSON or an API request header")
+			}
+		}
+
 		expectedOrigin := ctx.expectedOrigin()
 
 		// Additional origins explicitly trusted via config (trusted_origins). Useful
@@ -97,15 +108,7 @@ func CSRFMiddleware(next HandlerFunc) HandlerFunc {
 			return next(ctx)
 		}
 
-		// No Origin or Referer header - this is suspicious for state-changing requests
-		// However, we allow it because:
-		// 1. SameSite=Strict provides primary protection
-		// 2. Some privacy-focused browsers/extensions strip these headers
-		// 3. We log it for monitoring
-		ctx.Server.Logger().Printf("CSRF: No Origin or Referer header for %s %s (allowed due to SameSite=Strict)",
-			method, ctx.Request.URL.Path)
-
-		return next(ctx)
+		return NewHTTPError(http.StatusForbidden, "Missing Origin or Referer")
 	}
 }
 

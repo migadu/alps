@@ -1,4 +1,4 @@
-import { expect, login, test } from './fixtures';
+import { apiHeaders, expect, login, test } from './fixtures';
 
 // A menu is a popover: a click outside it closes it and still lands. It was a
 // modal dialog over the whole window, which took that click for itself, so
@@ -46,7 +46,7 @@ test('Escape from the Order submenu returns focus to its trigger in the parent m
   // A user folder has the Order submenu; a second folder leaves a move enabled.
   const names = [`e2e-menu-order-${Date.now()}-a`, `e2e-menu-order-${Date.now()}-b`];
   try {
-    for (const name of names) expect((await page.request.post('/mailboxes', { form: { name } })).ok()).toBe(true);
+    for (const name of names) expect((await page.request.post('/mailboxes', { headers: apiHeaders, form: { name } })).ok()).toBe(true);
     await page.reload();
     const folder = page.locator(`alps-folder-list .folder-item[title="${names[0]}"]`);
     await folder.hover();
@@ -62,7 +62,7 @@ test('Escape from the Order submenu returns focus to its trigger in the parent m
     await expect(menu).toHaveAttribute('open', '');
     await expect(trigger).toBeFocused();
   } finally {
-    for (const name of names) await page.request.delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(name))}`).catch(() => null);
+    for (const name of names) await page.request.delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(name))}`, { headers: apiHeaders }).catch(() => null);
   }
 });
 

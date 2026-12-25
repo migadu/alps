@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedCalendarObject, seedEvent, test, toast, USER } from './fixtures';
+import { apiHeaders, allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedCalendarObject, seedEvent, test, toast, USER } from './fixtures';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -152,7 +152,7 @@ test('moving between Month days keeps the clock time of the display zone across 
   await login(page);
   const original = (await (await page.request.get('/settings')).json()).Settings.calendar_display_zone ?? '';
   try {
-    expect((await page.request.put('/settings', { data: { calendar_display_zone: 'Europe/Berlin' } })).ok()).toBe(true);
+    expect((await page.request.put('/settings', { headers: apiHeaders, data: { calendar_display_zone: 'Europe/Berlin' } })).ok()).toBe(true);
     await page.reload();
     const listed = page.waitForResponse(response => {
       const url = new URL(response.url());
@@ -166,7 +166,7 @@ test('moving between Month days keeps the clock time of the display zone across 
     const object = await readCalendarObject(uid);
     expect(object).toContain('DTEND:20261025T090000Z');
   } finally {
-    expect((await page.request.put('/settings', { data: { calendar_display_zone: original } })).ok()).toBe(true);
+    expect((await page.request.put('/settings', { headers: apiHeaders, data: { calendar_display_zone: original } })).ok()).toBe(true);
     await removeCalendarObject(uid);
   }
 });

@@ -15,7 +15,7 @@
 // preference left changed here is inherited by every later spec.
 
 import type { Browser, Page } from "@playwright/test";
-import { expect, login, resetSettings, signIn, test } from "./fixtures";
+import { apiHeaders, expect, login, resetSettings, signIn, test } from "./fixtures";
 
 // afterEach rather than a restore inside each test: the leak must be closed
 // even when a test fails half-way, which is exactly when it is hardest to
@@ -28,7 +28,7 @@ import { expect, login, resetSettings, signIn, test } from "./fixtures";
 test.afterEach(async ({ page }) => {
   await page.goto("about:blank");
   await resetSettings();
-  await page.request.delete("/session");
+  await page.request.delete("/session", { headers: apiHeaders });
 });
 
 /** The settings sections, addressed as a user would read them. */
@@ -153,7 +153,7 @@ async function anotherBrowser(browser: Browser): Promise<{ page: Page; close: ()
     page,
     close: async () => {
       await page.goto("about:blank");
-      await page.request.delete("/session");
+      await page.request.delete("/session", { headers: apiHeaders });
       await context.close();
     },
   };

@@ -9,7 +9,7 @@
 // missing layout; this is the browser's own.
 
 import type { Locator, Page } from "@playwright/test";
-import { deliver, expect, login, test } from "./fixtures";
+import { apiHeaders, deliver, expect, login, test } from "./fixtures";
 
 const unique = () => Math.random().toString(36).slice(2, 8);
 
@@ -18,7 +18,7 @@ const litter = new Set<string>();
 
 test.afterEach(async ({ page }) => {
   for (const name of litter) {
-    await page.request.delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(name))}`).catch(() => null);
+    await page.request.delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(name))}`, { headers: apiHeaders }).catch(() => null);
   }
   litter.clear();
 });
@@ -46,7 +46,7 @@ test("the message list and the folder list keep their place across a tab switch"
   for (let i = 0; i < 10; i++) {
     const name = `Kept place ${id} ${i}`;
     litter.add(name);
-    const response = await page.request.post("/mailboxes", { form: { name } });
+    const response = await page.request.post("/mailboxes", { headers: apiHeaders, form: { name } });
     expect(response.ok(), `creating ${name}`).toBe(true);
   }
   await page.reload();

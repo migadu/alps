@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { allowConsoleErrors, createAccount, deleteAccount, expect, login, resetSettings, test, toast } from './fixtures';
+import { apiHeaders, allowConsoleErrors, createAccount, deleteAccount, expect, login, resetSettings, test, toast } from './fixtures';
 
 const personal = process.env.E2E_DAV_PERSONAL === '1';
 const davURL = process.env.DAV_URL ?? 'http://127.0.0.1:8906';
@@ -12,10 +12,10 @@ test.beforeEach(async () => {
 test.afterEach(async ({ page }) => {
   await page.goto('about:blank');
   for (const service of ['caldav', 'carddav']) {
-    const reset = await page.request.delete(`/settings/dav/${service}`);
+    const reset = await page.request.delete(`/settings/dav/${service}`, { headers: apiHeaders });
     expect(reset.ok()).toBe(true);
   }
-  await page.request.delete('/session');
+  await page.request.delete('/session', { headers: apiHeaders });
   await resetSettings();
   await deleteAccount(remote.address);
 });
@@ -84,13 +84,13 @@ for (const service of ['caldav', 'carddav'] as const) {
       expect(listing.ok()).toBe(true);
       const calendars = (await listing.json()).calendars;
       expect(calendars[0].path).toContain(remote.address);
-      const made = await page.request.post('/calendar/calendars', { data: { name: 'Personal calendar' } });
+      const made = await page.request.post('/calendar/calendars', { headers: apiHeaders, data: { name: 'Personal calendar' } });
       expect(made.ok()).toBe(true);
       await page.goto('/#/calendar');
       await expect(page.locator('calendar-page .calendars-list')).toContainText('Personal calendar');
     } else {
       const made = await page.request.post('/contacts/create', {
-        data: { creation_id: randomUUID(), name: 'Personal DAV contact', email: 'personal@example.test' },
+        headers: apiHeaders, data: { creation_id: randomUUID(), name: 'Personal DAV contact', email: 'personal@example.test' },
       });
       expect(made.ok()).toBe(true);
       await page.goto('/#/contacts');

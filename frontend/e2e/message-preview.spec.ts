@@ -5,7 +5,7 @@
 // positive case. Otherwise the list shows none and asks for none. An explicit
 // opt-in against an unsupported server must fail the positive case.
 
-import { deliver, expect, login, resetSettings, test } from "./fixtures";
+import { apiHeaders, deliver, expect, login, resetSettings, test } from "./fixtures";
 
 const previewsOn = process.env.E2E_PREVIEW === "1";
 
@@ -59,7 +59,7 @@ test.describe("the preview setting", () => {
   test.afterEach(async ({ page }) => {
     await page.goto("about:blank");
     await resetSettings();
-    await page.request.delete("/session");
+    await page.request.delete("/session", { headers: apiHeaders });
   });
 
   test("previews turned off in Settings leave the list, stay off after a reload, and come back", async ({ page }) => {

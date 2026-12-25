@@ -125,6 +125,7 @@ func TestAccessLogNamesWhoAsked(t *testing.T) {
 
 	send := func(method, target string, signedIn bool) {
 		req := httptest.NewRequest(method, "http://example.com"+target, nil)
+		req.Header.Set("X-Requested-With", "XMLHttpRequest")
 		req.Header.Set("Origin", "http://example.com")
 		if signedIn {
 			req.AddCookie(&http.Cookie{Name: cookieName, Value: session.Token()})

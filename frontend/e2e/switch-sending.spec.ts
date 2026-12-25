@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { enrolAuthenticator } from "./authenticator";
-import { allowConsoleErrors, createAccount, deleteAccount, expect, sentMessages, signInAs, test, toast, waitForSent } from "./fixtures";
+import { apiHeaders, allowConsoleErrors, createAccount, deleteAccount, expect, sentMessages, signInAs, test, toast, waitForSent } from "./fixtures";
 
 const account = (page: Page) => page.locator("user-profile-menu .user-text-container .user-address-text");
 const composer = (page: Page) => page.locator("alps-floating-composer");
@@ -15,7 +15,7 @@ async function linked(page: Page, run: (owner: string, other: string, codes: str
     try {
       await signInAs(page, owner.address, owner.password);
       const codes = await enrolAuthenticator(page);
-      const link = await page.request.post("/accounts", { form: { username: other.address, password: other.password, current_password: owner.password } });
+      const link = await page.request.post("/accounts", { headers: apiHeaders, form: { username: other.address, password: other.password, current_password: owner.password } });
       expect(link.ok()).toBeTruthy();
       await page.reload();
       await expect(account(page)).toHaveText(owner.address);

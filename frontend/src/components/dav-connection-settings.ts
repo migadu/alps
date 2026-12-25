@@ -194,6 +194,7 @@ export class DavConnectionSettings extends LitElement implements UnsavedChanges 
     try {
       const response = await fetch(`/settings/dav/${this.service}`, {
         method, signal: controller.signal, credentials: 'same-origin',
+        ...(method === 'DELETE' ? { headers: { 'X-Requested-With': 'XMLHttpRequest' } } : {}),
         ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
       });
       if (!this.current(generation)) return null;
