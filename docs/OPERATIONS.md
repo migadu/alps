@@ -402,7 +402,7 @@ With `-pledge`, ALPS refuses to start when the configuration has one of these, a
 - `[logging] output = "syslog"`, which needs a unix socket;
 - `[tls] provider = "letsencrypt"`, which keeps certificates in `cache_dir`. `provider = "file"` works;
 - `[cluster]`, which has not been tested with it;
-- the maildir provider, alone or as a backend of `multi`, which needs the maildirs and the password file;
+- the maildir provider, even under several levels of `multi`, which needs the maildirs and the password file;
 - a `command` that changes passwords, in `[plugin.password.options]` or in a backend of `multi`, while the plugin is enabled. An `endpoint` works.
 
 ### Finding What Is Missing

@@ -18,6 +18,7 @@ func TestPledgeNamesWhatItDoesNotWorkWith(t *testing.T) {
 		smtp    = "[smtp]\nserver = \"smtps://smtp.example.test\"\n"
 		imap    = "[provider.imap]\nserver = \"imaps://imap.example.test\"\n"
 		multi   = "[provider]\ntype = \"multi\"\n"
+		nested  = multi + "[provider.multi.default]\ntype = \"multi\"\n[provider.multi.default.default]\n"
 		command = "command = [\"/usr/local/bin/passwd-tool\", \"{email}\"]\n"
 		enabled = "[plugin.password]\nenabled = true\n"
 	)
@@ -46,6 +47,18 @@ func TestPledgeNamesWhatItDoesNotWorkWith(t *testing.T) {
 		"maildir by default": {smtp + multi + "[provider.multi.default]\n" + maildirBackend, []string{"the maildir provider"}},
 		"maildir domain":     {smtp + multi + "[provider.multi.domains.\"a.test\"]\n" + maildirBackend, []string{"the maildir provider"}},
 		"maildir route":      {smtp + multi + "[[provider.multi.routes]]\ndomains = [\"a.test\"]\n" + maildirBackend, []string{"the maildir provider"}},
+		"nested maildir":     {smtp + nested + maildirBackend, []string{"the maildir provider"}},
+
+		"nested imap": {smtp + nested + imapBackend, nil},
+		"nested imap with outer command": {
+			smtp + enabled + nested + imapBackend + "[provider.multi.default.password]\n" + command,
+			[]string{"a password command"},
+		},
+		"nested imap with outer endpoint": {
+			smtp + enabled + nested + imapBackend + "[provider.multi.default.password]\nendpoint = \"https://api.example.test\"\n" +
+				"[provider.multi.default.default.password]\n" + command,
+			nil,
+		},
 
 		"command by default":    {smtp + enabled + multi + "[provider.multi.default]\n" + imapBackend + "[provider.multi.default.password]\n" + command, []string{"a password command"}},
 		"command of a domain":   {smtp + enabled + multi + "[provider.multi.domains.\"a.test\"]\n" + imapBackend + "[provider.multi.domains.\"a.test\".password]\n" + command, []string{"a password command"}},

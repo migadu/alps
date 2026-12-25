@@ -57,7 +57,7 @@ func pledgeUnsupported(config *Config, options *alps.Options) []string {
 	_, command := password.Options["command"]
 	maildir := false
 	check := func(store provider.Options, password map[string]interface{}) {
-		if store != nil && store.Type() == "maildir" {
+		if usesMaildir(store) {
 			maildir = true
 		}
 		if _, ok := password["command"]; ok {
@@ -76,4 +76,17 @@ func pledgeUnsupported(config *Config, options *alps.Options) []string {
 		unsupported = append(unsupported, "a password command")
 	}
 	return unsupported
+}
+
+// A multi backend can itself route sign-ins. Only the outer router chooses
+// the password service, so follow the nested routers for mail stores alone.
+func usesMaildir(store provider.Options) bool {
+	if router, ok := store.(*multi.Options); ok {
+		var found bool
+		router.EachBackend(func(backend provider.Options, _ map[string]interface{}) {
+			found = found || usesMaildir(backend)
+		})
+		return found
+	}
+	return store != nil && store.Type() == "maildir"
 }
