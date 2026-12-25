@@ -71,6 +71,9 @@ type S3Config struct {
 // TLS after a valid ClientHello. HTTP request limits apply again after TLS.
 const certificateHandshakeTimeout = 2 * time.Minute
 
+// Once the certificate is ready, only the TLS exchange remains.
+const finishHandshakeTimeout = 10 * time.Second
+
 // Manager orchestrates TLS certificate management using Let's Encrypt.
 type Manager struct {
 	config           *Config
@@ -289,8 +292,9 @@ func (m *Manager) initAutocert(isLeaderF ...func() bool) error {
 		// certificate can require a slow CA order. Once SNI has been checked,
 		// give this phase its own bounded budget; net/http clears these
 		// deadlines after the handshake and applies request timeouts anew.
+		deadline := time.Now().Add(certificateHandshakeTimeout)
 		if hello.Conn != nil {
-			if err := hello.Conn.SetDeadline(time.Now().Add(certificateHandshakeTimeout)); err != nil {
+			if err := hello.Conn.SetDeadline(deadline); err != nil {
 				return nil, fmt.Errorf("set certificate handshake deadline: %w", err)
 			}
 		}
@@ -303,6 +307,13 @@ func (m *Manager) initAutocert(isLeaderF ...func() bool) error {
 		if err := m.validateCertificate(cert); err != nil {
 			m.logger.Error("TLS: cached certificate is not valid", "server_name", serverName, "error", err)
 			return nil, fmt.Errorf("%w for %s: %v", ErrCertificateUnavailable, serverName, err)
+		}
+		// Keep the longer allowance for certificate acquisition alone.
+		// Never extend a nearly spent handshake budget.
+		if finish := time.Now().Add(finishHandshakeTimeout); hello.Conn != nil && finish.Before(deadline) {
+			if err := hello.Conn.SetDeadline(finish); err != nil {
+				return nil, fmt.Errorf("set TLS completion deadline: %w", err)
+			}
 		}
 		return cert, nil
 	}

@@ -220,7 +220,7 @@ func run() int {
 			if acmeHTTPAddr == "" {
 				acmeHTTPAddr = ":80"
 			}
-			acmeHTTPServer = newACMEHTTPServer(acmeHTTPAddr, tlsMgr.HTTPHandler(alps.PlainHTTPHandler(&options)), &options, logger)
+			acmeHTTPServer = newHTTPServer(acmeHTTPAddr, tlsMgr.HTTPHandler(alps.PlainHTTPHandler(&options)), &options, logger)
 			go func() {
 				defer func() {
 					if v := recover(); v != nil {
@@ -235,7 +235,7 @@ func run() int {
 		}
 	}
 
-	httpServer := newMainHTTPServer(config.Server.Addr, s, &options, logger)
+	httpServer := newHTTPServer(config.Server.Addr, s, &options, logger)
 	// Add TLS config if enabled
 	if tlsMgr != nil && tlsMgr.IsEnabled() {
 		httpServer.TLSConfig = tlsMgr.GetTLSConfig()
@@ -438,36 +438,8 @@ func (f *tlsErrorFilter) Write(p []byte) (n int, err error) {
 	return len(p), nil
 }
 
-func newMainHTTPServer(addr string, handler http.Handler, options *alps.Options, logger alps.Logger) *http.Server {
-	// Apply timeout defaults
-	readTimeout := options.ReadTimeout
-	if readTimeout == 0 {
-		readTimeout = 10 * time.Second
-	}
-	writeTimeout := options.WriteTimeout
-	if writeTimeout == 0 {
-		writeTimeout = 60 * time.Second
-	}
-	idleTimeout := options.IdleTimeout
-	if idleTimeout == 0 {
-		idleTimeout = 120 * time.Second
-	}
-
-	return &http.Server{
-		Addr:         addr,
-		Handler:      handler,
-		ReadTimeout:  readTimeout,
-		WriteTimeout: writeTimeout,
-		IdleTimeout:  idleTimeout,
-		ErrorLog: log.New(&tlsErrorFilter{
-			logger: logger,
-			debug:  options.Debug,
-		}, "", 0),
-	}
-}
-
-// newACMEHTTPServer constructs the dedicated HTTP-01 listener.
-func newACMEHTTPServer(addr string, handler http.Handler, options *alps.Options, logger alps.Logger) *http.Server {
+// The main and HTTP-01 listeners use the same request deadlines.
+func newHTTPServer(addr string, handler http.Handler, options *alps.Options, logger alps.Logger) *http.Server {
 	read, write, idle := options.ReadTimeout, options.WriteTimeout, options.IdleTimeout
 	if read == 0 {
 		read = 10 * time.Second

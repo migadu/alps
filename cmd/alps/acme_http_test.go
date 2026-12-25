@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func TestACMEHTTPServerHasBoundedTimeouts(t *testing.T) {
+func TestMainHTTPServerHasReadHeaderTimeout(t *testing.T) {
 	for _, tc := range []struct {
 		name              string
 		options           alps.Options
@@ -21,20 +21,11 @@ func TestACMEHTTPServerHasBoundedTimeouts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			handler := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
-			server := newACMEHTTPServer("127.0.0.1:0", handler, &tc.options, alps.NewLogger())
+			server := newHTTPServer("127.0.0.1:0", handler, &tc.options, alps.NewLogger())
 			if server.ReadHeaderTimeout != tc.read || server.ReadTimeout != tc.read || server.WriteTimeout != tc.write || server.IdleTimeout != tc.idle {
-				t.Fatalf("ACME timeouts header=%v read=%v write=%v idle=%v", server.ReadHeaderTimeout, server.ReadTimeout, server.WriteTimeout, server.IdleTimeout)
+				t.Fatalf("listener timeouts header=%v read=%v write=%v idle=%v", server.ReadHeaderTimeout, server.ReadTimeout, server.WriteTimeout, server.IdleTimeout)
 			}
 		})
-	}
-}
-
-func TestMainHTTPServerHasReadHeaderTimeout(t *testing.T) {
-	for _, read := range []time.Duration{0, 3 * time.Second} {
-		server := newMainHTTPServer(":0", http.NotFoundHandler(), &alps.Options{ReadTimeout: read}, alps.NewLogger())
-		if server.ReadHeaderTimeout <= 0 || server.ReadHeaderTimeout != server.ReadTimeout {
-			t.Errorf("configured read %v: header=%v read=%v", read, server.ReadHeaderTimeout, server.ReadTimeout)
-		}
 	}
 }
 
@@ -62,7 +53,7 @@ func TestShutdownHTTPServersDrainsBothListeners(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		server := newACMEHTTPServer(listener.Addr().String(), handler, &alps.Options{}, alps.NewLogger())
+		server := newHTTPServer(listener.Addr().String(), handler, &alps.Options{}, alps.NewLogger())
 		defer server.Close()
 		done := make(chan error, 1)
 		go func() { done <- server.Serve(listener) }()
