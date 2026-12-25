@@ -29,6 +29,15 @@ func TestACMEHTTPServerHasBoundedTimeouts(t *testing.T) {
 	}
 }
 
+func TestMainHTTPServerHasReadHeaderTimeout(t *testing.T) {
+	for _, read := range []time.Duration{0, 3 * time.Second} {
+		server := newMainHTTPServer(":0", http.NotFoundHandler(), &alps.Options{ReadTimeout: read}, alps.NewLogger())
+		if server.ReadHeaderTimeout <= 0 || server.ReadHeaderTimeout != server.ReadTimeout {
+			t.Errorf("configured read %v: header=%v read=%v", read, server.ReadHeaderTimeout, server.ReadTimeout)
+		}
+	}
+}
+
 func TestShutdownHTTPServersDrainsBothListeners(t *testing.T) {
 	release := make(chan struct{})
 	defer func() {

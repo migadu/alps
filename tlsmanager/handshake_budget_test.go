@@ -83,3 +83,36 @@ func TestCertificateLookupCanOutliveHTTPRequestTimeout(t *testing.T) {
 		t.Fatalf("ClientHello close: %v", err)
 	}
 }
+
+type deadlineConn struct {
+	net.Conn
+	deadline time.Time
+}
+
+func (c *deadlineConn) SetDeadline(t time.Time) error {
+	c.deadline = t
+	return nil
+}
+
+func TestCachedCertificateHasShortHandshakeDeadline(t *testing.T) {
+	dir := t.TempDir()
+	if err := autocert.DirCache(dir).Put(t.Context(), "example.com", makeBundle(t, "example.com", false)); err != nil {
+		t.Fatal(err)
+	}
+	m, err := NewManager(&Config{Enabled: true, Provider: ProviderLetsEncrypt, LetsEncrypt: &LetsEncryptConfig{
+		Email: "admin@example.com", Domains: []string{"example.com"}, StorageProvider: "file", CacheDir: dir,
+	}}, discardLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	conn := &deadlineConn{}
+	hello := warmECDSAHello("example.com")
+	hello.Conn = conn
+	if _, err := m.GetTLSConfig().GetCertificate(hello); err != nil {
+		t.Fatal(err)
+	}
+	if remaining := time.Until(conn.deadline); remaining <= 0 || remaining > 10*time.Second {
+		t.Fatalf("handshake has %v left after certificate lookup, want up to 10 seconds", remaining)
+	}
+}
