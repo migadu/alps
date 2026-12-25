@@ -112,7 +112,9 @@ type Session struct {
 	address            string // see Address
 	token              string
 	id                 string    // names the session in the log, see sessionLogID
-	created            time.Time // when the password was accepted
+	created            time.Time // when this in-memory session was opened
+	signedIn           time.Time // original password sign-in across restores and switches
+	factorID           string    // enrolled factors at the time this session opened
 	closed             chan struct{}
 	done               chan struct{} // closed after the timeout goroutine tears down
 	pings              chan struct{}
@@ -1810,6 +1812,10 @@ func (sm *SessionManager) evictOldestAttachment() bool {
 // Put connects to the mail provider and creates a new session. If authentication
 // fails, the error will be of type AuthError.
 func (sm *SessionManager) Put(username, password string) (*Session, error) {
+	return sm.put(username, password, time.Time{})
+}
+
+func (sm *SessionManager) put(username, password string, signedIn time.Time) (*Session, error) {
 	// Connect to provider for authentication check
 	p, err := sm.connectProvider(username, password)
 	if err != nil {
@@ -1859,7 +1865,11 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 	})
 	s.provider = p
 	s.created = time.Now()
-	s.absoluteDeadline = sm.absoluteDeadlineFrom(s.created)
+	if signedIn.IsZero() {
+		signedIn = s.created
+	}
+	s.signedIn = signedIn
+	s.absoluteDeadline = sm.absoluteDeadlineFrom(signedIn)
 	s.lastAccess.Store(s.created.UnixNano())
 
 	// Read the user's settings (auto-logout duration, 2FA) BEFORE taking the
@@ -1869,10 +1879,14 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 	s.duration = sm.calculateSessionDuration(s.Store())
 	// A sign-in whose second factor cannot be looked up does not go ahead
 	// without one. It used to, whenever the record could not be read.
-	requires2FA, err := s.webAuthnEnabled()
+	s.factorID, err = s.signInFactors()
 	if err != nil {
 		return nil, fmt.Errorf("failed to check whether %s signs in with 2FA: %w", username, err)
 	}
+	if !s.absoluteDeadline.IsZero() && !time.Now().Before(s.absoluteDeadline) {
+		return nil, ErrSessionExpired
+	}
+	requires2FA := s.factorID != ""
 	s.requires2FA.Store(requires2FA)
 	s.noteSecondFactorRead()
 
@@ -2071,7 +2085,7 @@ func (sm *SessionManager) SwitchAccount(currentSession *Session, targetUsername 
 	}
 
 	// Create new session with the linked account
-	newSession, err := sm.Put(targetUsername, password)
+	newSession, err := sm.put(targetUsername, password, currentSession.signedIn)
 	if err != nil {
 		var authErr provider.AuthError
 		if errors.As(err, &authErr) {

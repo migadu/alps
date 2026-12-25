@@ -270,7 +270,7 @@ func handleVerifyRecovery(ctx *alps.Context) error {
 
 		left := len(creds.RecoveryCodes)
 		secondFactorGiven(ctx, session)
-		return completeSecondFactor(ctx, session, map[string]interface{}{"recovery_codes_left": left},
+		return completeSecondFactor(ctx, session, creds, map[string]interface{}{"recovery_codes_left": left},
 			"factor", "recovery code", "recovery_codes_left", left)
 	})
 }

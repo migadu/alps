@@ -289,9 +289,7 @@ func passwordChanged(ctx *alps.Context, username, password string) error {
 	}
 
 	// Also update login token if present, preserving the persistence setting
-	if tokenUsername, _, verified2FA, persistent := ctx.GetLoginToken(); tokenUsername == username {
-		ctx.SetLoginToken(username, password, verified2FA, persistent)
-	}
+	ctx.UpdateLoginTokenPassword(username, password)
 
 	// Every account this one is linked to stores this account's password,
 	// encrypted, in its own METADATA — and the change just made all of those
