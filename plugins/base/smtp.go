@@ -557,12 +557,13 @@ var errNotPGPMIME = errors.New("an encrypted message holds one armored OpenPGP m
 func (msg *OutgoingMessage) checkPGPMIME() error {
 	text := strings.TrimSpace(msg.Text)
 	if msg.HTML != "" || len(msg.Attachments) > 0 ||
-		!strings.HasPrefix(text, pgpMessageStart) || !strings.HasSuffix(text, pgpMessageEnd) ||
 		strings.Count(text, "-----BEGIN ") != 1 || strings.Count(text, "-----END ") != 1 {
 		return errNotPGPMIME
 	}
+	var first, last string
+	lines := 0
 	for line := range strings.Lines(text) {
-		line = strings.TrimRight(line, "\r\n")
+		line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
 		if len(line) > 998 {
 			return errNotPGPMIME
 		}
@@ -571,6 +572,14 @@ func (msg *OutgoingMessage) checkPGPMIME() error {
 				return errNotPGPMIME
 			}
 		}
+		if lines == 0 {
+			first = line
+		}
+		last = line
+		lines++
+	}
+	if lines < 2 || first != pgpMessageStart || last != pgpMessageEnd {
+		return errNotPGPMIME
 	}
 	return nil
 }

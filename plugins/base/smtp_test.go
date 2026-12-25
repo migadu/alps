@@ -644,6 +644,20 @@ func TestOutgoingMessage_AnEncryptedMessageIsPGPMIME(t *testing.T) {
 			if strings.Contains(strings.ReplaceAll(raw, "\r\n", ""), "\n") {
 				t.Error("a line ends without its CR")
 			}
+			if strings.Contains(raw, "hidden@example.com") {
+				t.Error("sent message contains Bcc")
+			}
+			var storedBuf bytes.Buffer
+			if _, err := msg.asStored().WriteTo(&storedBuf); err != nil {
+				t.Fatal(err)
+			}
+			stored := storedBuf.String()
+			if got := structure(t, stored); got != "multipart/encrypted[application/pgp-encrypted application/octet-stream;inline]" {
+				t.Errorf("stored structure = %s", got)
+			}
+			if !strings.Contains(stored, "hidden@example.com") {
+				t.Error("stored message omits Bcc")
+			}
 		})
 	}
 }
@@ -658,10 +672,16 @@ func TestOutgoingMessage_AnEncryptedMessageCarriesNothingReadable(t *testing.T) 
 		"text after":          func(m *OutgoingMessage) { m.Text += "Regards" },
 		"text between blocks": func(m *OutgoingMessage) { m.Text += "Hello\n" + m.Text },
 		"text in the block":   func(m *OutgoingMessage) { m.Text = strings.Replace(m.Text, "abcd", "Grüße", 1) },
-		"a line too long":     func(m *OutgoingMessage) { m.Text = strings.Replace(m.Text, "abcd", strings.Repeat("a", 999), 1) },
-		"a public key":        func(m *OutgoingMessage) { m.Text = strings.ReplaceAll(m.Text, "MESSAGE", "PUBLIC KEY BLOCK") },
-		"an HTML body":        func(m *OutgoingMessage) { m.HTML = "<p>html body</p>" },
-		"a file":              func(m *OutgoingMessage) { m.Attachments = []Attachment{memAttachment{name: "notes.txt"}} },
+		"text on begin line": func(m *OutgoingMessage) {
+			m.Text = strings.Replace(m.Text, pgpMessageStart, pgpMessageStart+" secret", 1)
+		},
+		"text on end line": func(m *OutgoingMessage) { m.Text = strings.Replace(m.Text, pgpMessageEnd, "secret "+pgpMessageEnd, 1) },
+		"one line":         func(m *OutgoingMessage) { m.Text = pgpMessageStart + "secret" + pgpMessageEnd },
+		"stray cr":         func(m *OutgoingMessage) { m.Text = strings.Replace(m.Text, "abcd==\n", "abcd==\r\r\n", 1) },
+		"a line too long":  func(m *OutgoingMessage) { m.Text = strings.Replace(m.Text, "abcd", strings.Repeat("a", 999), 1) },
+		"a public key":     func(m *OutgoingMessage) { m.Text = strings.ReplaceAll(m.Text, "MESSAGE", "PUBLIC KEY BLOCK") },
+		"an HTML body":     func(m *OutgoingMessage) { m.HTML = "<p>html body</p>" },
+		"a file":           func(m *OutgoingMessage) { m.Attachments = []Attachment{memAttachment{name: "notes.txt"}} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			msg := outgoing()
