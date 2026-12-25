@@ -131,7 +131,7 @@ under `frontend/src` or `plugins/*/frontend` is finished only when the dist is r
 
 ## Translations
 
-The interface ships 20 languages. [docs/LOCALIZATION.md](docs/LOCALIZATION.md) has the details.
+The interface ships 21 languages. [docs/LOCALIZATION.md](docs/LOCALIZATION.md) has the details.
 
 - Every visible string is a dictionary key. A new key goes into `en.ts` and into every other
   dictionary of the same set: the core set in `frontend/src/i18n/`, or the plugin's

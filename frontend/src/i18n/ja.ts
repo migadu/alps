@@ -204,6 +204,7 @@ export const ja = {
       portuguese: 'Português (Portugal)',
       danish: 'Dansk',
       dutch: 'Nederlands',
+      swedish: 'Svenska',
       arabic: 'العربية',
       portugueseBrazil: 'Português (Brasil)',
       russian: 'Русский',

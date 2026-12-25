@@ -116,6 +116,13 @@ var mailDictionaries = map[string]mailWords{
 		hasAccepted: "%s принимает приглашение.", mayAttend: "%s, возможно, примет участие.", hasDeclined: "%s отклоняет приглашение.", hasCompleted: "%s: задача выполнена.",
 		isCancelled: "Запись отменена.",
 	},
+	"sv": {
+		invitation: "Inbjudan", updated: "Uppdaterad inbjudan", cancelled: "Inställt", task: "Uppgift",
+		accepted: "Accepterat", tentative: "Kanske", declined: "Tackat nej", completed: "Klar",
+		when: "När", where: "Var", organizer: "Arrangör",
+		hasAccepted: "%s har accepterat.", mayAttend: "%s kommer kanske.", hasDeclined: "%s har tackat nej.", hasCompleted: "%s är klar med uppgiften.",
+		isCancelled: "Det här har ställts in.",
+	},
 	"tr": {
 		invitation: "Davet", updated: "Güncellenmiş davet", cancelled: "İptal edildi", task: "Görev",
 		accepted: "Kabul edildi", tentative: "Belki", declined: "Reddedildi", completed: "Tamamlandı",
