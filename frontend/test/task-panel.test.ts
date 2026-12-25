@@ -346,10 +346,10 @@ describe('the tasks page and its panel', () => {
     const milk = task('milk');
     const bread = task('bread');
 
-    async function tasksPage(tasks: TaskData[] = [milk, bread]) {
+    async function tasksPage(tasks: TaskData[] = [milk, bread], props: Record<string, unknown> = {}) {
         const fetchTasks = vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks, calendars: lists, failedCalendars: 0 });
         window.location.hash = '#/tasks/all';
-        const el = await mount<El>('tasks-page', { i18nStore });
+        const el = await mount<El>('tasks-page', { i18nStore, ...props });
         await waitFor(() => !el.loading, 'the tasks');
         await el.updateComplete;
         return { el, fetchTasks };
@@ -395,6 +395,20 @@ describe('the tasks page and its panel', () => {
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         await waitFor(() => !el.shadowRoot?.querySelector('task-panel'), 'the panel closed');
         expect(el.openTask).toBeUndefined();
+    });
+
+    it.each([
+        ['no list is open', '', '/cal/home/'],
+        ['another list is open', '/cal/work/', '/cal/work/'],
+        ['a read-only list is open', '/cal/shared/', '/cal/home/'],
+    ])('starts a new task in the default calendar unless a list that takes it is open: %s', async (_, selectedCalendar, expected) => {
+        const settingsStore = Object.assign(new EventTarget(), { getState: () => ({ defaultEventCalendar: '/cal/home/' }) });
+        const { el } = await tasksPage([], { settingsStore });
+        el.lists = [...lists, { name: 'Shared', description: '', path: '/cal/shared/', readOnly: true }];
+        el.selectedCalendar = selectedCalendar;
+        await el.openCreate();
+        await el.updateComplete;
+        expect(shadow<El>(el, 'task-panel').calendarPath).toBe(expected);
     });
 
     it('opens Add Task in the form, and closes a new task on Cancel', async () => {
