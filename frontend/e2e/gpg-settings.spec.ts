@@ -1,6 +1,7 @@
 // Each passphrase step is a form of its own. Moving to confirmation (or back
 // after a mismatch) must not retain the previous form's value or submit latch.
 import { test, expect, allowConsoleErrors, createAccount, deleteAccount, signInAs } from './fixtures';
+import { decryptKey, generateKey, readPrivateKey } from 'openpgp';
 
 const accounts: string[] = [];
 test.afterAll(async () => {
@@ -42,9 +43,12 @@ test('GPG passphrase confirmation, cancellation and mismatch retry can reach one
   const confirm = prompt.getByRole('button', { name: 'Bestätigen', exact: true });
   const cancel = prompt.getByRole('button', { name: 'Abbrechen', exact: true });
 
-  // An empty step and Cancel both stop without generating or storing a key.
+  // An empty step says what is missing and stays; Cancel stops without
+  // generating or storing a key.
   await generate.click();
   await set.click();
+  await expect(prompt.locator('.field-error')).toHaveText('Passphrase ist erforderlich, um Ihren neuen privaten Schlüssel zu verschlüsseln.');
+  await cancel.click();
   await expect(prompt).toHaveCount(0);
   await generate.click();
   await passphrase.fill('first attempt');
@@ -121,4 +125,58 @@ test('a failed keypair read offers Try again, and no new keypair over the stored
   const other = { public_key: 'other public key', encrypted_private_key: 'other private key' };
   expect((await page.request.post('/gpg/keys', { headers: origin, data: other })).status()).toBe(409);
   expect(await (await page.request.get('/gpg/keys')).json()).toEqual(stored);
+});
+
+// The key block of a protected key is unlocked and stored again under the
+// passphrase it came with. One without a passphrase is stored only under a
+// new one, and the prompt says why it is asked for.
+test('an imported key keeps its passphrase, and one without a passphrase is given one', async ({ page }) => {
+  const address = `gpg-import-${Date.now()}@example.test`;
+  const password = 'gpg-browser-password-123';
+  await createAccount({ address, password });
+  accounts.push(address);
+  await signInAs(page, address, password);
+  await page.goto('/#/settings/gpg');
+  const pane = page.locator('alps-gpg-settings');
+  const prompt = pane.locator('ui-prompt');
+  const passphrase = prompt.locator('input');
+
+  const paste = async (keys: { publicKey: string; privateKey: string }) => {
+    await pane.getByRole('button', { name: 'Import Existing GPG Keypair', exact: true }).click();
+    await pane.getByRole('textbox', { name: 'Public Key Block', exact: true }).fill(keys.publicKey);
+    await pane.getByRole('textbox', { name: 'Private Key Block', exact: true }).fill(keys.privateKey);
+    await pane.getByRole('button', { name: 'Save', exact: true }).click();
+  };
+  /** The stored private key opens with `secret`, and is not stored open. */
+  const storedUnder = async (secret: string) => {
+    const { encrypted_private_key } = await (await page.request.get('/gpg/keys')).json();
+    const privateKey = await readPrivateKey({ armoredKey: encrypted_private_key });
+    expect(privateKey.isDecrypted()).toBe(false);
+    expect((await decryptKey({ privateKey, passphrase: secret })).isDecrypted()).toBe(true);
+  };
+
+  await paste(await generateKey({ userIDs: [{ email: address }], passphrase: 'its own passphrase' }));
+  await expect(prompt.getByRole('button', { name: 'Unlock', exact: true })).toBeVisible();
+  await passphrase.fill('its own passphrase');
+  await prompt.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(pane.locator('.key-info')).toContainText('BEGIN PGP PUBLIC KEY BLOCK');
+  await expect(prompt).toHaveCount(0);
+  await storedUnder('its own passphrase');
+
+  await pane.getByRole('button', { name: 'Purge Keypair', exact: true }).click();
+  await pane.locator('ui-confirm').getByRole('button', { name: 'Purge Keypair', exact: true }).click();
+  await expect(pane.getByText('No key present')).toBeVisible();
+
+  const set = prompt.getByRole('button', { name: 'Set Passphrase', exact: true });
+  await paste(await generateKey({ userIDs: [{ email: address }] }));
+  await expect(prompt).toContainText('This private key has no passphrase.');
+  await set.click();
+  await expect(prompt.locator('.field-error')).toHaveText('Passphrase is required to encrypt your new private key.');
+  await passphrase.fill('a new passphrase');
+  await set.click();
+  await expect(passphrase).toHaveValue('');
+  await passphrase.fill('a new passphrase');
+  await prompt.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(pane.locator('.key-info')).toContainText('BEGIN PGP PUBLIC KEY BLOCK');
+  await storedUnder('a new passphrase');
 });

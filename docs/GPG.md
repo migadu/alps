@@ -80,7 +80,7 @@ A tab that shows no keypair saves without `replace=1`. If a keypair was stored m
 
 ### Generating a Keypair
 
-**Generate New Keypair** asks for a new passphrase, then asks for it again. If the two differ, ALPS says so and asks again; an empty passphrase cancels. OpenPGP.js then creates the keypair with `type: 'ecc'` and `curve: 'curve25519'`. That gives an OpenPGP v4 key with an Ed25519 primary key for signing and a Curve25519 subkey for encryption.
+**Generate New Keypair** asks for a new passphrase, then asks for it again. If the two differ, ALPS says so and asks again. An empty passphrase is refused in the prompt, and Cancel stops without a keypair. OpenPGP.js then creates the keypair with `type: 'ecc'` and `curve: 'curve25519'`. That gives an OpenPGP v4 key with an Ed25519 primary key for signing and a Curve25519 subkey for encryption.
 
 - The key does not expire.
 - Its user ID is the account's display name (Settings > Identity) with the account's own address, or the address alone when no display name is set. A login that is not an email address, such as a bare user name, gives no address part, and stands as the name when no display name is set.
@@ -92,9 +92,9 @@ The private key is encrypted with the passphrase before the keyring is saved.
 
 **Import Existing GPG Keypair** takes a pasted public key block and a pasted private key block, for example from `gpg --armor --export-secret-keys`. Both are required, and each must parse as an OpenPGP key.
 
-1. If the private key is protected by a passphrase, ALPS asks for that passphrase and unlocks the key in the browser. A wrong passphrase is asked for again; Cancel ends the import.
-2. You then set a new passphrase, entered twice.
-3. ALPS encrypts the private key with the new passphrase and saves it with the public key block as pasted.
+1. If the private key is protected by a passphrase, ALPS asks for that passphrase and unlocks the key in the browser. A wrong passphrase is asked for again; Cancel ends the import. The key keeps this passphrase. To use another in ALPS, change it in your OpenPGP software before you export the key.
+2. If the private key has no passphrase, you set one, entered twice. ALPS does not store a private key without a passphrase, as whoever can read the account's data on the mail server could then use it.
+3. ALPS encrypts the private key with the passphrase and saves it with the public key block as pasted.
 
 ALPS does not check that the public block holds a public key, or that the two blocks belong to the same key. It saves the public block as pasted and shows it in the tab for you to give to correspondents, so paste the public key of the private key you import.
 
