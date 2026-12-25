@@ -2007,6 +2007,12 @@ func handleLogin(ctx *alps.Context) error {
 
 		if err != nil {
 			if refused {
+				// Explicit restoration owns the expired browser's cookies,
+				// just as middleware does on a protected request.
+				if restoredFromToken && ctx.Session == nil {
+					ctx.SetSession(nil)
+					ctx.SetLoginToken("", "", false, false)
+				}
 				ctx.Server.Logger().Slog().Warn("sign-in failed",
 					"user", username,
 					"ip", ctx.ClientIP(),
@@ -2044,6 +2050,11 @@ func handleLogin(ctx *alps.Context) error {
 		// token that restored the session says it was given.
 		enabled := s.Requires2FA() && !s.IsAuthenticated2FA()
 		if enabled {
+			if restoredFromToken && ctx.Session == nil {
+				// Further requests must use the pending challenge, without
+				// starting a second restore from the expired session cookie.
+				ctx.SetSession(nil)
+			}
 			// 2FA required - store temporary session token and redirect to WebAuthn verification
 			ctx.SetCookie(&http.Cookie{
 				Name:     "alps_2fa_pending",

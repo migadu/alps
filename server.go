@@ -580,6 +580,12 @@ func (s *Server) setupMiddleware(router *Router) {
 			if errors.Is(err, ErrSessionExpired) {
 				s.logger.Debugf("Auth middleware: session expired for %s", ctx.Request.URL.Path)
 
+				// Sign-in handles its own token. Signing out, answering a
+				// challenge and loading public assets need no new slot.
+				if isPublic(ctx.Request.Method, ctx.Request.URL.Path) {
+					return next(ctx)
+				}
+
 				// Attempt to restore session from encrypted login token
 				username, password, _, persistent := ctx.GetLoginToken()
 				if username != "" && password != "" {
@@ -600,9 +606,6 @@ func (s *Server) setupMiddleware(router *Router) {
 								"user", username,
 								"ip", ctx.ClientIP(),
 								"error", err.Error())
-							if isPublic(ctx.Request.Method, ctx.Request.URL.Path) {
-								return next(ctx)
-							}
 							return ctx.JSON(http.StatusServiceUnavailable, map[string]string{"error": "mail_server_unavailable"})
 						}
 						ctx.SetSession(nil)
