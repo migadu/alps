@@ -5,6 +5,7 @@ package main
 import (
 	"crypto/x509"
 	"fmt"
+	"mime"
 	"os"
 	"time"
 
@@ -46,6 +47,7 @@ func restrictProcess(mode, tempDir, logOutput string) error {
 		return fmt.Errorf("loading system CA roots: %w", err)
 	}
 	_ = time.Now().Local().String()
+	_ = mime.TypeByExtension(".html")
 
 	type entry struct{ path, perm string }
 	unveils := []entry{

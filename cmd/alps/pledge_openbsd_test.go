@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -78,6 +79,27 @@ func TestPledgeHidesFiles(t *testing.T) {
 			t.Error(err)
 		}
 		return
+	}
+	if out, err := runPledgedChild(t, pledgeTestDir(t)); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+// The system's file types are read before they are hidden, so that a file has
+// the same type with -pledge as without it.
+func TestPledgeKeepsTheFileTypes(t *testing.T) {
+	if dir, child := pledgedChild(); child {
+		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), ""); err != nil {
+			t.Fatal(err)
+		}
+		// One that OpenBSD's list has and Go's own does not.
+		if mime.TypeByExtension(".jar") == "" {
+			t.Error("the system's file types are not known")
+		}
+		return
+	}
+	if _, err := os.Stat("/usr/share/misc/mime.types"); err != nil {
+		t.Skip(err)
 	}
 	if out, err := runPledgedChild(t, pledgeTestDir(t)); err != nil {
 		t.Fatalf("%v\n%s", err, out)
