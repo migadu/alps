@@ -29,7 +29,7 @@ When a user attaches a file while composing an email:
 
 Parts carried from a saved draft, or from a message being replied to, forwarded or edited as new, are read from the IMAP server at save or send time. They never pass through `/attachments`. A save or send counts each distinct carried part once, together with new uploads and signature images, against the per-composer limit. The limit applies after transfer and charset decoding. ALPS fetches at most 256 carried parts, with at most three times the remaining budget plus 64 KiB for the stored representation (the calculation uses at most 64 MiB of remaining budget). A message that exceeds these limits gets HTTP 413 before it is saved or sent.
 
-ALPS buffers at most 64 MiB per fetched part or whole-message body, with up to 1 MiB for headers in one fetch. A larger download gets HTTP 413. The transfer decoder streams the bytes to the response.
+ALPS buffers at most 64 MiB per fetched part or whole-message body, with up to 1 MiB for headers in one fetch. Maildir applies the 1 MiB limit while reading each message and MIME part header, including the headers of attached messages, and again while writing the requested header with CRLF line endings. A larger download gets HTTP 413. The transfer decoder streams the bytes to the response.
 
 Downloads undo the MIME transfer encoding while preserving the file's stored bytes, including
 text line endings and character encoding. Text downloads are read as stored over IMAP so that

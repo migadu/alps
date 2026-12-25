@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/emersion/go-message/textproto"
 	"github.com/migadu/alps/provider"
 )
 
@@ -36,6 +37,20 @@ func TestStoredHeaderStopsAtItsBudget(t *testing.T) {
 	}
 }
 
+func TestPartHeaderChecksSpaceBeforeWriting(t *testing.T) {
+	const limit = provider.MaxPartHeaderBytes
+	stored := "X: " + strings.Repeat("x", limit-6) + "\n\n"
+	part, err := readStoredMessage(strings.NewReader(stored))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf partHeaderBuffer
+	// With CRLF line endings the last blank line no longer fits.
+	if err := textproto.WriteHeader(&buf, part.header); !errors.Is(err, provider.ErrPartTooLarge) || buf.Len() != limit-1 {
+		t.Fatalf("wrote %d header bytes: %v", buf.Len(), err)
+	}
+}
+
 func TestMaildirPartHeaderBudget(t *testing.T) {
 	const limit = provider.MaxPartHeaderBytes
 	header := "X: " + strings.Repeat("a", limit-7) + "\r\n\r\n"
@@ -57,6 +72,15 @@ func TestMaildirPartHeaderBudget(t *testing.T) {
 		{"serialized", strings.ReplaceAll(large, "\r\n", "\n") + "body", nil, nil, provider.ErrPartTooLarge},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// Check stored traversal independently of the metadata pass
+			// that a raw download performs first.
+			part, err := readStoredMessage(strings.NewReader(tc.raw))
+			if err == nil {
+				_, err = messagePart(part, tc.path)
+			}
+			if !errors.Is(err, tc.wantMetadata) {
+				t.Errorf("stored part: %v, want %v", err, tc.wantMetadata)
+			}
 			p := NewProvider(t.TempDir(), "ada@example.com")
 			_, id, _, err := p.AppendMessage("INBOX", &mockMessage{content: []byte(tc.raw)}, 0)
 			if err != nil {
