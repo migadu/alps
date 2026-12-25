@@ -246,6 +246,7 @@ type sieveAccount struct {
 	checked           int
 	checkedScript     string
 	uploaded          int
+	fetched           int
 	legacy            bool
 	capabilities      []string // more lines for the greeting, as they go on the wire
 	sessions          int      // connections the server has had
@@ -389,6 +390,7 @@ func (a *sieveAccount) serve(conn net.Conn) {
 			}
 			fmt.Fprint(w, "OK\r\n")
 		case "GETSCRIPT":
+			a.fetched++
 			if content, ok := a.scripts[name]; ok && a.quotedScripts {
 				fmt.Fprintf(w, "\"%s\"\r\nOK\r\n", strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(content))
 			} else if ok {
@@ -603,4 +605,31 @@ func TestAnAbandonedSaveRunsToTheEnd(t *testing.T) {
 			return active == "" && scripts[defaultScriptName] == ""
 		})
 	})
+}
+
+// When an account has many inactive alps-filters-N scripts, saving a new
+// script bounds how many existing scripts it probes with GETSCRIPT.
+func TestSaveBoundsInactiveScriptProbes(t *testing.T) {
+	account := &sieveAccount{}
+	account.store(defaultScriptName, invoiceRule)
+	for i := 2; i <= 100; i++ {
+		account.store(fmt.Sprintf("%s-%d", defaultScriptName, i), invoiceRule)
+	}
+	client, url := signedIn(t, account.listen(t))
+
+	body, _ := json.Marshal(ScriptPayload{Content: receiptRule})
+	req, _ := http.NewRequest(http.MethodPut, url+"/managesieve/script", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", url)
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	account.mu.Lock()
+	defer account.mu.Unlock()
+	if res.StatusCode != http.StatusInternalServerError || account.fetched != 32 || account.uploaded != 0 || account.active != "" {
+		t.Fatalf("save answered %d after %d probes, %d uploads, active %q", res.StatusCode, account.fetched, account.uploaded, account.active)
+	}
 }

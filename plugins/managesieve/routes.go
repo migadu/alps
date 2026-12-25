@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/migadu/alps"
 	"github.com/migadu/go-managesieve/managesieve"
@@ -16,6 +17,11 @@ import (
 // account that has none active. When a script is active, alps edits that one
 // in place rather than creating a separate script.
 const defaultScriptName = "alps-filters"
+
+const (
+	maxScriptProbes = 32
+	saveTimeout     = 30 * time.Second
+)
 
 type ScriptPayload struct {
 	Content string `json:"content"`
@@ -119,14 +125,10 @@ func (p *plugin) handlePutScript(ctx *alps.Context) error {
 	defer closeClient(c)
 	requestCtx := ctx.Request.Context()
 
-	// From here the save runs to the end even when the browser stops waiting
-	// for the answer (the tab is closed, the page's time limit passes, a proxy
-	// drops the connection); each command is still bound by its own timeout.
-	// The client closes the session when its context ends, and a save stopped
-	// between two commands left the rules stored but not switched on, so the
-	// page showed none and the next save went to a new script, or switched
-	// off but not emptied.
-	saveCtx := context.WithoutCancel(requestCtx)
+	// Keep the save alive across a browser disconnect so PUTSCRIPT and
+	// SETACTIVE can finish together. All commands share one deadline.
+	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(requestCtx), saveTimeout)
+	defer cancel()
 
 	if strings.TrimSpace(payload.Content) == "" {
 		scripts, err := listScripts(saveCtx, c)
@@ -207,7 +209,7 @@ func scriptNameToCreate(ctx context.Context, c *managesieveclient.Client, script
 	for _, s := range scripts {
 		stored[s.Name] = true
 	}
-	for n := 1; ; n++ {
+	for n := 1; n <= maxScriptProbes; n++ {
 		name := defaultScriptName
 		if n > 1 {
 			name = fmt.Sprintf("%s-%d", defaultScriptName, n)
@@ -223,6 +225,7 @@ func scriptNameToCreate(ctx context.Context, c *managesieveclient.Client, script
 			return name, nil
 		}
 	}
+	return "", fmt.Errorf("all %d candidate script names are in use", maxScriptProbes)
 }
 
 func (p *plugin) handleValidate(ctx *alps.Context) error {
