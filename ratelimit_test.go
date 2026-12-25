@@ -1053,3 +1053,87 @@ func TestRateLimiter_OneClusterAttemptPerCode(t *testing.T) {
 		check("peer", peer, step.attempts, step.failures)
 	}
 }
+
+// Checking whether a sign-in is allowed does not allocate map entries before an
+// attempt is recorded, and refuses oversized usernames without keeping them.
+func TestRateLimiter_CheckDoesNotAllocateEntriesAndCapsUsernameLength(t *testing.T) {
+	rl := NewRateLimiter(DefaultRateLimitConfig(), &mockLogger{}, nil)
+	defer rl.Close()
+
+	req := httptest.NewRequest("POST", "/session", nil)
+	req.RemoteAddr = "203.0.113.200:12345"
+
+	allowed, _, _ := rl.CheckLoginAllowed(req, "check-only@example.com")
+	if !allowed {
+		t.Fatal("initial check should be allowed")
+	}
+
+	rl.mu.RLock()
+	ipEntries := len(rl.ipMap)
+	userEntries := len(rl.userMap)
+	rl.mu.RUnlock()
+	if ipEntries != 0 || userEntries != 0 {
+		t.Fatalf("CheckLoginAllowed allocated %d IP entries and %d user entries before any attempt was recorded", ipEntries, userEntries)
+	}
+
+	oversized := string(make([]byte, 4096))
+	if allowed, _, _ := rl.CheckLoginAllowed(req, oversized); allowed {
+		t.Error("oversized username was allowed by CheckLoginAllowed")
+	}
+	rl.RecordLoginAttempt(req, oversized, false)
+	rl.mu.RLock()
+	_, keptOversized := rl.userMap[oversized]
+	rl.mu.RUnlock()
+	if keptOversized {
+		t.Error("oversized username was stored in userMap")
+	}
+}
+
+func TestRateLimiter_TrackingCapacity(t *testing.T) {
+	rl := NewRateLimiter(DefaultRateLimitConfig(), &NilLogger{}, nil)
+	defer rl.Close()
+	rl.maxKeys, rl.maxEvents = 1, 1
+	req := httptest.NewRequest(http.MethodPost, "/session", nil)
+	rl.RecordLoginAttempt(req, "ada", false)
+	if ok, _, _ := rl.CheckLoginAllowed(req, "ada"); !ok {
+		t.Error("an existing counter must remain usable at capacity")
+	}
+	if ok, reason, _ := rl.CheckLoginAllowed(req, "bob"); ok || reason != ReasonServerBusy {
+		t.Error("a new login needs room for its counter")
+	}
+	req.RemoteAddr = "192.0.2.7:8888"
+	if ok, reason, _ := rl.CheckLoginAllowed(req, "ada"); ok || reason != ReasonServerBusy {
+		t.Error("a new address needs room for its counter")
+	}
+	rl.RecordLoginError(req)
+	rl.RecordLoginAttempt(req, "bob", false)
+	for _, id := range []string{"a", "a", "b"} {
+		raw, err := json.Marshal(RateLimitEvent{ID: id, IP: "192.0.2.8", Username: "bea", Timestamp: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rl.HandleClusterMessage(raw)
+	}
+	if len(rl.ipMap) != 1 || len(rl.userMap) != 1 || rl.userMap["ada"] == nil || len(rl.seen) != 1 || len(rl.globalTS) != 4 {
+		t.Fatalf("got %d addresses, %d accounts, %d events and %d attempts", len(rl.ipMap), len(rl.userMap), len(rl.seen), len(rl.globalTS))
+	}
+}
+
+func TestRateLimiter_HistoryKeepsNewestAttempts(t *testing.T) {
+	rl := NewRateLimiter(DefaultRateLimitConfig(), &NilLogger{}, nil)
+	defer rl.Close()
+	req := httptest.NewRequest(http.MethodPost, "/session", nil)
+	for range 120 {
+		rl.RecordLoginAttempt(req, "ada", false)
+	}
+	raw, _ := json.Marshal(RateLimitEvent{IP: getClientIP(req, nil), Username: "ada", Timestamp: time.Now().Add(-90 * time.Minute)})
+	rl.HandleClusterMessage(raw)
+	ip := rl.ipMap[getClientIP(req, nil)]
+	if len(ip.timestamps) != 5 || len(ip.failures) != 20 || len(rl.userMap["ada"].timestamps) != 10 || len(rl.globalTS) != 100 {
+		t.Fatal("history should hold only the newest attempts needed for each threshold")
+	}
+	rl.cleanup()
+	if allowed, reason, _ := rl.CheckLoginAllowed(req, "ada"); allowed || reason != ReasonServerBusy {
+		t.Fatal("an old report displaced a recent attempt")
+	}
+}

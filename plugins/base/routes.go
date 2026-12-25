@@ -1955,6 +1955,10 @@ func handleLogin(ctx *alps.Context) error {
 		}
 	}
 
+	if len(username) > alps.MaxLoginNameBytes {
+		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Login name too long"})
+	}
+
 	// Check rate limiting before attempting login
 	if ctx.Server.RateLimiter != nil {
 		allowed, reason, retryAfter := ctx.Server.RateLimiter.CheckLoginAllowed(ctx.Request, username)

@@ -13,6 +13,10 @@ import (
 	"github.com/migadu/alps/internal/safego"
 )
 
+// MaxLoginNameBytes bounds the username accepted at sign-in and retained
+// by the rate limiter, including names reported by other nodes.
+const MaxLoginNameBytes = 512
+
 // RateLimitConfig holds configuration for rate limiting
 type RateLimitConfig struct {
 	TrustedProxies []*net.IPNet // Trusted proxy IPs/CIDRs for X-Forwarded-For
@@ -99,6 +103,10 @@ type RateLimiter struct {
 	globalTS []time.Time                // Global request timestamps
 	seen     map[string]time.Time       // cluster event ID -> when first applied
 
+	// Both counters and cluster event IDs have a fixed capacity.
+	maxKeys   int
+	maxEvents int
+
 	// Cleanup ticker
 	cleanupTicker *time.Ticker
 	cleanupDone   chan struct{}
@@ -108,7 +116,11 @@ type RateLimiter struct {
 // NewRateLimiter creates a new rate limiter with the given configuration
 func NewRateLimiter(config RateLimitConfig, logger Logger, broadcaster ClusterBroadcaster) *RateLimiter {
 	rl := &RateLimiter{
-		config:        config,
+		config: config,
+		// Room for an hour of distinct names and two hours of event IDs
+		// at the default global limit, including the cleanup interval.
+		maxKeys:       1 << 19,
+		maxEvents:     1 << 20,
 		logger:        logger,
 		broadcaster:   broadcaster,
 		ipMap:         make(map[string]*rateLimitEntry),
@@ -185,37 +197,22 @@ func (rl *RateLimiter) cleanup() {
 	now := time.Now()
 	cutoff := now.Add(-2 * time.Hour) // Keep entries for 2 hours max
 
-	// Clean IP map
+	// Keep counters only while they can affect a check. Peer attempts
+	// can arrive out of order, so inspect the whole (bounded) history.
 	for ip, entry := range rl.ipMap {
-		if len(entry.timestamps) == 0 && entry.lockedUntil.Before(now) {
+		entry.timestamps = filterTimestamps(entry.timestamps, now.Add(-time.Minute))
+		entry.failures = filterTimestamps(entry.failures, now.Add(-time.Hour))
+		if len(entry.timestamps) == 0 && len(entry.failures) == 0 && !now.Before(entry.lockedUntil) {
 			delete(rl.ipMap, ip)
-		} else if len(entry.timestamps) > 0 && entry.timestamps[len(entry.timestamps)-1].Before(cutoff) {
-			delete(rl.ipMap, ip)
-		} else {
-			entry.timestamps = filterTimestamps(entry.timestamps, cutoff)
-			entry.failures = filterTimestamps(entry.failures, cutoff)
 		}
 	}
-
-	// Clean username map
 	for username, entry := range rl.userMap {
-		if len(entry.timestamps) == 0 && entry.lockedUntil.Before(now) {
+		entry.timestamps = filterTimestamps(entry.timestamps, now.Add(-time.Hour))
+		if len(entry.timestamps) == 0 && !now.Before(entry.lockedUntil) {
 			delete(rl.userMap, username)
-		} else if len(entry.timestamps) > 0 && entry.timestamps[len(entry.timestamps)-1].Before(cutoff) {
-			delete(rl.userMap, username)
-		} else {
-			entry.timestamps = filterTimestamps(entry.timestamps, cutoff)
 		}
 	}
-
-	// Clean global timestamps
-	filtered := make([]time.Time, 0, len(rl.globalTS))
-	for _, ts := range rl.globalTS {
-		if ts.After(cutoff) {
-			filtered = append(filtered, ts)
-		}
-	}
-	rl.globalTS = filtered
+	rl.globalTS = filterTimestamps(rl.globalTS, now.Add(-time.Second))
 
 	// An ID older than the stale cutoff in HandleClusterMessage cannot be
 	// applied again anyway, so it need not be remembered past it.
@@ -226,14 +223,15 @@ func (rl *RateLimiter) cleanup() {
 	}
 }
 
-// ReasonServerBusy is the reason CheckLoginAllowed gives when the global
-// limit refused the attempt. That limit refuses everyone at once: it says the
-// server is busy, not that this client tried too often.
+// ReasonServerBusy covers global load and a full counter table.
 const ReasonServerBusy = "Server is experiencing high load, please try again later"
 
 // CheckLoginAllowed checks if a login attempt is allowed based on all rate limits
 // Returns (allowed bool, reason string, retryAfter duration)
 func (rl *RateLimiter) CheckLoginAllowed(r *http.Request, username string) (bool, string, time.Duration) {
+	if len(username) > MaxLoginNameBytes {
+		return false, "Login name too long", 0
+	}
 	if rl == nil {
 		return true, "", 0 // Rate limiting disabled
 	}
@@ -253,7 +251,16 @@ func (rl *RateLimiter) CheckLoginAllowed(r *http.Request, username string) (bool
 	}
 
 	// Check 2: IP-based rate limiting
-	ipEntry := rl.getOrCreateEntry(rl.ipMap, ip)
+	ipEntry := rl.ipMap[ip]
+	if ipEntry == nil {
+		if len(rl.ipMap) >= rl.maxKeys {
+			return false, ReasonServerBusy, time.Minute
+		}
+		if username != "" {
+			return rl.checkUserAllowed(username, username, now)
+		}
+		return true, "", 0
+	}
 
 	// Debugf, not Printf: this ran on EVERY login check and put the attempted
 	// username and client IP into the ordinary log at info level — two lines per
@@ -300,7 +307,13 @@ func (rl *RateLimiter) CheckLoginAllowed(r *http.Request, username string) (bool
 // checkUserAllowed is the account's part of the check: the failures counted
 // under key, for the account named name in the log. The caller holds the lock.
 func (rl *RateLimiter) checkUserAllowed(key, name string, now time.Time) (bool, string, time.Duration) {
-	userEntry := rl.getOrCreateEntry(rl.userMap, key)
+	userEntry := rl.userMap[key]
+	if userEntry == nil {
+		if len(rl.userMap) >= rl.maxKeys {
+			return false, ReasonServerBusy, time.Minute
+		}
+		return true, "", 0
+	}
 
 	// Check if username is locked out
 	if now.Before(userEntry.lockedUntil) {
@@ -401,19 +414,16 @@ func (rl *RateLimiter) recordLoginAttempt(r *http.Request, username, secondFacto
 		Timestamp:           now,
 	}
 
-	rl.mu.Lock()
-	rl.globalTS = append(rl.globalTS, now)
-	ipEntry := rl.getOrCreateEntry(rl.ipMap, ip)
-	ipEntry.timestamps = append(ipEntry.timestamps, now)
-	if success {
-		ipEntry.failures = nil
-	} else {
-		ipEntry.failures = append(ipEntry.failures, now)
+	if len(username) > MaxLoginNameBytes {
+		event.Username = ""
 	}
-	rl.logger.Debugf("Rate limit: Recorded login attempt for IP=%s, success=%v, total_attempts=%d", ip, success, len(ipEntry.timestamps))
-	rl.recordAccountResult(event, now)
-	rl.mu.Unlock()
+	rl.recordLocal(event)
+}
 
+func (rl *RateLimiter) recordLocal(event RateLimitEvent) {
+	rl.mu.Lock()
+	rl.recordAttempt(event, event.Timestamp)
+	rl.mu.Unlock()
 	rl.broadcast(event)
 }
 
@@ -424,10 +434,10 @@ func (rl *RateLimiter) recordAccountResult(event RateLimitEvent, at time.Time) {
 	if event.Errored {
 		return
 	}
-	if event.Username != "" {
+	if event.Username != "" && len(event.Username) <= MaxLoginNameBytes {
 		rl.recordUserResult(event.Username, event.Success, at)
 	}
-	if event.SecondFactorAccount != "" {
+	if event.SecondFactorAccount != "" && len(event.SecondFactorAccount) <= MaxLoginNameBytes+256 {
 		rl.recordUserResult(secondFactorUser(event.SecondFactorAccount), event.Success, at)
 	}
 }
@@ -440,8 +450,10 @@ func (rl *RateLimiter) recordUserResult(key string, success bool, at time.Time) 
 		}
 		return
 	}
-	entry := rl.getOrCreateEntry(rl.userMap, key)
-	entry.timestamps = append(entry.timestamps, at)
+	if entry := rl.getOrCreateEntry(rl.userMap, key); entry != nil {
+		limit := max(rl.config.UsernameFailsPerHour, rl.config.UsernameFailsPerQuarter)
+		entry.timestamps = rememberAttempt(entry.timestamps, at, limit)
+	}
 }
 
 // RecordLoginError records a login attempt that ended in an error rather than
@@ -458,19 +470,10 @@ func (rl *RateLimiter) RecordLoginError(r *http.Request) {
 		return
 	}
 
-	ip := getClientIP(r, rl.config.TrustedProxies)
-	now := time.Now()
-
-	rl.mu.Lock()
-	rl.globalTS = append(rl.globalTS, now)
-	ipEntry := rl.getOrCreateEntry(rl.ipMap, ip)
-	ipEntry.timestamps = append(ipEntry.timestamps, now)
-	rl.mu.Unlock()
-
-	rl.broadcast(RateLimitEvent{
-		IP:        ip,
+	rl.recordLocal(RateLimitEvent{
+		IP:        getClientIP(r, rl.config.TrustedProxies),
 		Errored:   true,
-		Timestamp: now,
+		Timestamp: time.Now(),
 	})
 }
 
@@ -527,41 +530,67 @@ func (rl *RateLimiter) HandleClusterMessage(data []byte) {
 	}
 
 	if event.ID != "" {
-		if _, dup := rl.seen[event.ID]; dup {
+		if _, dup := rl.seen[event.ID]; dup || len(event.ID) > 64 || len(rl.seen) >= rl.maxEvents {
 			return
 		}
 		rl.seen[event.ID] = now
 	}
 
-	// Record global attempt
-	rl.globalTS = append(rl.globalTS, ts)
+	rl.recordAttempt(event, ts)
+}
 
-	// Record IP attempt
-	if event.IP != "" {
-		ipEntry := rl.getOrCreateEntry(rl.ipMap, event.IP)
-		ipEntry.timestamps = append(ipEntry.timestamps, ts)
-		switch {
-		case event.Errored:
-		case event.Success:
-			ipEntry.failures = nil
-		default:
-			ipEntry.failures = append(ipEntry.failures, ts)
+// Both local attempts and cluster messages use the same bounds. A check
+// can race another attempt for the last slot, so enforce capacity here too.
+// The caller holds rl.mu.
+func (rl *RateLimiter) recordAttempt(event RateLimitEvent, ts time.Time) {
+	rl.globalTS = rememberAttempt(rl.globalTS, ts, rl.config.GlobalRequestsPerSecond)
+	if event.IP != "" && len(event.IP) <= 64 {
+		if entry := rl.getOrCreateEntry(rl.ipMap, event.IP); entry != nil {
+			entry.timestamps = rememberAttempt(entry.timestamps, ts, rl.config.IPRequestsPerMinute)
+			switch {
+			case event.Errored:
+			case event.Success:
+				entry.failures = nil
+			default:
+				entry.failures = rememberAttempt(entry.failures, ts, rl.config.IPRequestsPerHour)
+			}
 		}
 	}
-
 	rl.recordAccountResult(event, ts)
 }
 
-// getOrCreateEntry gets or creates an entry in the map
 func (rl *RateLimiter) getOrCreateEntry(m map[string]*rateLimitEntry, key string) *rateLimitEntry {
-	entry, exists := m[key]
-	if !exists {
-		entry = &rateLimitEntry{
-			timestamps: make([]time.Time, 0),
-		}
-		m[key] = entry
+	if entry := m[key]; entry != nil {
+		return entry
 	}
+	if len(m) >= rl.maxKeys {
+		return nil
+	}
+	entry := &rateLimitEntry{}
+	// A name or forwarded address may be a small slice of a large request.
+	m[strings.Clone(key)] = entry
 	return entry
+}
+
+// The newest limit timestamps suffice for every sliding-window check.
+// Only a full history needs to find the oldest, even for unordered gossip.
+func rememberAttempt(history []time.Time, at time.Time, limit int) []time.Time {
+	if limit <= 0 {
+		return nil
+	}
+	if len(history) < limit {
+		return append(history, at)
+	}
+	oldest := 0
+	for i := range history {
+		if history[i].Before(history[oldest]) {
+			oldest = i
+		}
+	}
+	if at.After(history[oldest]) {
+		history[oldest] = at
+	}
+	return history
 }
 
 // filterTimestamps returns timestamps that are after the cutoff time
@@ -630,16 +659,18 @@ func getClientIP(r *http.Request, trustedProxies []*net.IPNet) string {
 				if isTrustedProxyIP(ip, trustedProxies) {
 					continue // our own proxy hop; keep walking left
 				}
-				return candidate // first non-proxy from the right = real client
+				return ip.String() // first non-proxy from the right = real client
 			}
 		}
 
 		// X-Real-IP is set by the trusted proxy to a single client address.
 		if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
 			if host, _, err := net.SplitHostPort(xri); err == nil {
-				return host
+				xri = host
 			}
-			return xri
+			if ip := net.ParseIP(xri); ip != nil {
+				return ip.String()
+			}
 		}
 	}
 

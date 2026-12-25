@@ -691,3 +691,15 @@ func TestHTTP_BIMIAvatarNeedsADomain(t *testing.T) {
 	s.login()
 	s.expect(s.do("GET", "/bimi/avatar", nil), http.StatusBadRequest)
 }
+
+func TestHTTP_LoginUsernameLimit(t *testing.T) {
+	s := newTestServer(t)
+	for _, size := range []int{512, 513} {
+		r := s.do("POST", "/session", map[string]string{"username": strings.Repeat("x", size), "password": "test"})
+		if size == 512 {
+			s.expect(r, http.StatusUnauthorized)
+		} else {
+			s.expect(r, http.StatusBadRequest)
+		}
+	}
+}
