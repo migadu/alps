@@ -1,0 +1,1 @@
+var e=class extends Error{constructor(e){super(`Drafts could not be saved before signing out`),this.name=`DraftFlushError`,this.keep=e}keepRecoveryCopy(){this.keep?.()}};export{e as t};

@@ -211,11 +211,13 @@ describe('translated send failures', () => {
   });
 });
 
-it('treats signature images like other attachments for inline encryption', async () => {
+it('refuses a message with a file before looking up a key', async () => {
   const formData = new FormData();
-  formData.set('signature_images', '{"logo@alps":"data:image/png;base64,..."}');
-  expect(await handlePresend({ instance: { encryptGpg: true }, formData, composer: { i18nStore } })).toBe(false);
+  formData.set('attachment-uuids', 'u1');
+  const instance = { encryptGpg: true, to: ['ada@example.com'], attachments: [{ filename: 'notes.txt', uuid: 'u1' }] };
+  expect(await handlePresend({ instance, formData, composer: { i18nStore } })).toBe(false);
   expect(alerts).toEqual(['gpg.attachmentsNotEncryptable']);
+  expect(queries).toEqual([]);
 });
 
 it('refuses a contact public key that has no valid encryption key (expired or revoked)', async () => {

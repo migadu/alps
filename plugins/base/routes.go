@@ -11,6 +11,7 @@ import (
 	"io"
 	"math"
 	"mime"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/url"
@@ -3131,7 +3132,9 @@ type messagePath struct {
 // The largest body POST /messages will read. Attachments do not travel in it —
 // they are uploaded separately to /attachments and referenced here by UUID — so
 // this bounds message text, HTML and headers, where 32 MiB is already far more
-// than any real message. The number matches the one Context.FormParams passes to
+// than any real message. An encrypted message is the exception: the images of
+// its body are inside its text, at 1.9 times their size, so about 17 MiB of
+// them fit. The number matches the one Context.FormParams passes to
 // ParseMultipartForm, which is an in-MEMORY threshold rather than a limit: above
 // it Go streams to a temp file and keeps going, so without this the intent
 // expressed there was not actually enforced anywhere.
@@ -3239,6 +3242,32 @@ var inlineImageTypes = map[string]bool{
 	"image/bmp":  true,
 }
 
+// parseComposeForm reads the whole form of a message, multipart as the browser
+// posts it or URL-encoded.
+func parseComposeForm(r *http.Request) error {
+	if err := r.ParseForm(); err != nil {
+		return err
+	}
+	if err := r.ParseMultipartForm(maxComposeBodyBytes); err != nil && !errors.Is(err, http.ErrNotMultipart) {
+		return err
+	}
+	return nil
+}
+
+// refuseComposeForm answers a message whose form did not arrive whole, with
+// the statuses an upload is refused with (see handleComposeAttachment).
+func refuseComposeForm(ctx *alps.Context, err error) error {
+	if alps.ErrBodyTooLarge(err) || errors.Is(err, multipart.ErrMessageTooLarge) {
+		return respondMessageTooLarge(ctx, err)
+	}
+	ctx.Logger().Errorf("message form: %v", err)
+	var timeout net.Error
+	if errors.As(err, &timeout) && timeout.Timeout() {
+		return ctx.JSON(http.StatusRequestTimeout, map[string]string{"error": "The message took too long to upload. Try again.", "code": "upload_timed_out"})
+	}
+	return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid request", "code": "invalid_request"})
+}
+
 func handleComposeNew(ctx *alps.Context) error {
 	// The composer belongs to a login, independently of its From address.
 	// Check it before taking uploads, reading draft UIDs or doing mail work.
@@ -3249,8 +3278,18 @@ func handleComposeNew(ctx *alps.Context) error {
 		})
 	}
 
-	// Before the first FormValue, which is what triggers parsing.
 	ctx.Request.Body = ctx.MaxBytesReader(maxComposeBodyBytes)
+	// Before the first FormValue, which parses the form too, and says nothing
+	// when it cannot: every field then reads as empty, save_as_draft among
+	// them, and the message went on to be sent, to nobody.
+	if err := parseComposeForm(ctx.Request); err != nil {
+		return refuseComposeForm(ctx, err)
+	}
+	defer func() {
+		if ctx.Request.MultipartForm != nil {
+			_ = ctx.Request.MultipartForm.RemoveAll()
+		}
+	}()
 
 	saveAsDraft := ctx.FormValue("save_as_draft") != ""
 	// A draft is saved as the user types, several megabytes of it with its

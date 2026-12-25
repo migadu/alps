@@ -55,6 +55,7 @@ export default {
         importFailedTitle: 'Import mislukt',
         passphraseMismatch: 'De wachtwoordzinnen komen niet overeen. Probeer het opnieuw.',
         missingPublicKeys: 'Versleutelen niet mogelijk. Publieke sleutels ontbreken voor:\n{keys}',
+        imageUnreadable: 'Het bericht is niet verzonden, omdat een afbeelding erin niet kon worden gelezen. Probeer het opnieuw, of verwijder de afbeelding en voeg deze opnieuw in.',
         attachmentsNotEncryptable: 'Bijlagen kunnen niet worden versleuteld en zouden onversleuteld worden verzonden. Verwijder de bijlagen of schakel versleuteling uit om ze te verzenden.'
     }
 };

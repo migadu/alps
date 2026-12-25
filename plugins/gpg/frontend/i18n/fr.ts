@@ -56,6 +56,7 @@ export default {
     importFailedTitle: 'Échec de l\'importation',
     passphraseMismatch: 'Les mots de passe ne correspondent pas. Veuillez réessayer.',
     missingPublicKeys: 'Impossible de chiffrer : clés publiques manquantes pour :\n{keys}',
+    imageUnreadable: 'Le message n\'a pas été envoyé, car une image qu\'il contient n\'a pas pu être lue. Réessayez, ou supprimez l\'image et insérez-la de nouveau.',
     attachmentsNotEncryptable: 'Les pièces jointes ne peuvent pas être chiffrées et seraient envoyées non chiffrées. Supprimez les pièces jointes ou désactivez le chiffrement pour les envoyer.'
   }
 };
