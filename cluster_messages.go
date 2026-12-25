@@ -31,8 +31,9 @@ type clusterEvent struct {
 }
 
 const (
-	noticeLifetime    = time.Minute
-	maxClusterNotices = 4096
+	noticeLifetime     = time.Minute
+	maxNoticeClockSkew = 5 * time.Second
+	maxClusterNotices  = 4096
 )
 
 type clusterEventWindow struct {
@@ -47,7 +48,7 @@ type clusterEventWindow struct {
 func (w *clusterEventWindow) accept(event clusterEvent, now time.Time) bool {
 	cutoff := now.Add(-noticeLifetime)
 	if len(event.ID) != 32 || event.Timestamp.Before(w.started) ||
-		!event.Timestamp.After(cutoff) || event.Timestamp.After(now) {
+		!event.Timestamp.After(cutoff) || event.Timestamp.After(now.Add(maxNoticeClockSkew)) {
 		return false
 	}
 	w.mu.Lock()

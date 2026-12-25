@@ -185,6 +185,23 @@ func TestCluster_EnrolmentNoticeWindow(t *testing.T) {
 	assert.Equal(t, 1, n.reads(), "only sign-in should read the record")
 }
 
+func TestCluster_EnrolmentNoticeAllowsSmallClockSkew(t *testing.T) {
+	n := newTestNode(t, &rawStore{entries: map[string]string{}}, newFakeClock())
+	s := n.open(nodeUser)
+	ahead := clusterEvent{ID: newEventID(), Timestamp: time.Now().UTC().Add(2 * time.Second)}
+	data, err := json.Marshal(secondFactorMessage{clusterEvent: ahead, Username: nodeUser})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := append([]byte{clusterMessageSecondFactor}, data...)
+	n.server.HandleClusterMessage(msg)
+	assert.Equal(t, http.StatusOK, n.inbox(s))
+	assert.Equal(t, 2, n.reads(), "notice slightly ahead of local clock should be accepted")
+	n.server.HandleClusterMessage(msg)
+	assert.Equal(t, http.StatusOK, n.inbox(s))
+	assert.Equal(t, 2, n.reads(), "replayed notice should be ignored")
+}
+
 func TestCluster_NoticeWindowStartsFreshAndStaysBounded(t *testing.T) {
 	now := time.Now().UTC()
 	w := clusterEventWindow{started: now}
