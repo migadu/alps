@@ -1,10 +1,11 @@
 import type { Page } from "@playwright/test";
+import { enrolAuthenticator } from "./authenticator";
 import { allowConsoleErrors, createAccount, deleteAccount, expect, sentMessages, signInAs, test, toast, waitForSent } from "./fixtures";
 
 const account = (page: Page) => page.locator("user-profile-menu .user-text-container .user-address-text");
 const composer = (page: Page) => page.locator("alps-floating-composer");
 
-async function linked(page: Page, run: (owner: string, other: string) => Promise<void>) {
+async function linked(page: Page, run: (owner: string, other: string, codes: string[]) => Promise<void>) {
   const id = Date.now();
   const owner = { address: `owner-${id}@example.test`, password: "owner-password" };
   const other = { address: `other-${id}@example.test`, password: "other-password" };
@@ -13,11 +14,12 @@ async function linked(page: Page, run: (owner: string, other: string) => Promise
     await createAccount(other);
     try {
       await signInAs(page, owner.address, owner.password);
-      const link = await page.request.post("/accounts", { form: { username: other.address, password: other.password } });
+      const codes = await enrolAuthenticator(page);
+      const link = await page.request.post("/accounts", { form: { username: other.address, password: other.password, current_password: owner.password } });
       expect(link.ok()).toBeTruthy();
       await page.reload();
       await expect(account(page)).toHaveText(owner.address);
-      await run(owner.address, other.address);
+      await run(owner.address, other.address, codes);
     } finally {
       await deleteAccount(other.address);
     }
@@ -29,6 +31,13 @@ async function linked(page: Page, run: (owner: string, other: string) => Promise
 async function chooseAccount(page: Page, address: string) {
   await page.locator('user-profile-menu alps-icon-btn[slot="trigger"] button').click();
   await page.locator("user-profile-menu .account-item").filter({ hasText: address }).click();
+}
+
+async function verifyOwner(page: Page, codes: string[]) {
+  const prompt = page.locator("login-totp-page");
+  await prompt.getByRole("button", { name: "Use a recovery code" }).click();
+  await prompt.locator("#second-factor-code").fill(codes.shift()!);
+  await prompt.getByRole("button", { name: "Sign In", exact: true }).click();
 }
 
 async function beginSend(page: Page, recipient: string) {
@@ -45,7 +54,7 @@ async function beginSend(page: Page, recipient: string) {
 }
 
 test("switching waits for a send, then works in both directions", async ({ page }) => {
-  await linked(page, async (owner, other) => {
+  await linked(page, async (owner, other, codes) => {
     const switches: string[] = [];
     page.on("request", r => { if (r.url().endsWith("/accounts/switch")) switches.push(r.url()); });
     const subject = await beginSend(page, owner);
@@ -60,6 +69,7 @@ test("switching waits for a send, then works in both directions", async ({ page 
     expect(switches).toHaveLength(0);
     for (const target of [other, owner, other, owner]) {
       await chooseAccount(page, target);
+      if (target === owner) await verifyOwner(page, codes);
       await expect(account(page)).toHaveText(target);
       await expect(page.locator("#switch-account-overlay")).toHaveCount(0);
     }
@@ -68,7 +78,7 @@ test("switching waits for a send, then works in both directions", async ({ page 
 });
 
 test("a switch in another tab keeps the pending message with its original account", async ({ page }) => {
-  await linked(page, async (owner, other) => {
+  await linked(page, async (owner, other, codes) => {
     const second = await page.context().newPage();
     await second.goto(page.url());
     await expect(account(second)).toHaveText(owner);
@@ -86,6 +96,7 @@ test("a switch in another tab keeps the pending message with its original accoun
     await expect(composer(second)).toHaveCount(0);
     await page.close();
     await chooseAccount(second, owner);
+    await verifyOwner(second, codes);
     await expect(account(second)).toHaveText(owner);
     await expect(composer(second).getByPlaceholder("Subject")).toHaveValue(subject);
     await second.close();

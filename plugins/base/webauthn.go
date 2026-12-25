@@ -352,6 +352,10 @@ type deleteCredentialRequest struct {
 // wrong_password (403) and rate_limited (429). Never a 401, which the page
 // takes as the session having ended.
 func confirmCurrentPassword(ctx *alps.Context, password string) (bool, error) {
+	return checkCurrentPassword(ctx, password, true)
+}
+
+func checkCurrentPassword(ctx *alps.Context, password string, recordSuccess bool) (bool, error) {
 	if password == "" {
 		return false, ctx.JSON(http.StatusBadRequest, map[string]string{"error": "password_required"})
 	}
@@ -367,7 +371,9 @@ func confirmCurrentPassword(ctx *alps.Context, password string) (bool, error) {
 	}
 
 	ok := ctx.Session.CheckPassword(password)
-	ctx.Server.RateLimiter.RecordLoginAttempt(ctx.Request, username, ok)
+	if !ok || recordSuccess {
+		ctx.Server.RateLimiter.RecordLoginAttempt(ctx.Request, username, ok)
+	}
 	if !ok {
 		ctx.Server.Logger().Printf("WebAuthn: password confirmation refused for %s", username)
 		return false, ctx.JSON(http.StatusForbidden, map[string]string{"error": "wrong_password"})

@@ -213,6 +213,9 @@ export const it = {
     },
   },
   linkedAccounts: {
+    currentPassword: "Password dell’account attualmente in uso",
+    requiresSecondFactor: "Questo account richiede la verifica in due passaggi. Accedi direttamente a questo account.",
+    verifyBeforeLinking: "Per collegare un altro account, completa prima la verifica in due passaggi su questo account.",
     relinkRequired: "Rimuovi questo account collegato nelle impostazioni, poi collegalo di nuovo con la password attuale.",
     accountNotFound: "Questo account non è più collegato. Aggiorna l’elenco degli account.",
     switchSending: "Attendi la fine dell’invio del messaggio o annulla l’invio prima di cambiare account.",

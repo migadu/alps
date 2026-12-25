@@ -221,6 +221,9 @@ export const sv: TranslationDictionary = {
     }
   },
   linkedAccounts: {
+    currentPassword: "Lösenord för kontot du är inloggad på",
+    requiresSecondFactor: "Det här kontot kräver tvåstegsverifiering. Logga in direkt på kontot.",
+    verifyBeforeLinking: "Slutför först tvåstegsverifieringen för det här kontot för att länka ett annat konto.",
     relinkRequired: "Ta bort det länkade kontot i Inställningar och länka det sedan på nytt med det nuvarande lösenordet.",
     accountNotFound: "Kontot är inte länkat längre. Uppdatera kontolistan.",
     switchSending: "Vänta tills meddelandet har skickats, eller ångra, innan du byter konto.",

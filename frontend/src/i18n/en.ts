@@ -219,6 +219,9 @@ export const en = {
     }
   },
   linkedAccounts: {
+    currentPassword: "Password of the signed-in account",
+    requiresSecondFactor: "This account requires two-step verification. Sign in to it directly.",
+    verifyBeforeLinking: "To link another account, first complete two-step verification on this account.",
     relinkRequired: "Remove this linked account in Settings, then link it again with its current password.",
     accountNotFound: "This account is no longer linked. Refresh the account list.",
     switchSending: "Wait for the message to finish sending or undo the send before switching accounts.",

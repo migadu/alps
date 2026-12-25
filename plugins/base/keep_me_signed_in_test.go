@@ -143,7 +143,8 @@ func TestHTTP_TheSecondFactorFollowsTheLastSignInsChoice(t *testing.T) {
 func (s *testServer) linkBob(kept bool) {
 	s.t.Helper()
 	s.expect(s.signInKeeping(kept), http.StatusOK)
-	s.expect(s.do("POST", "/accounts", url.Values{"username": {bobUser}, "password": {bobPassword}, "display_name": {"Bob"}}), http.StatusOK)
+	s.giveSecondFactor()
+	s.expect(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}, "display_name": {"Bob"}}), http.StatusOK)
 }
 
 // Switching to a linked account issues its session as the box said at
@@ -170,12 +171,12 @@ func TestHTTP_SwitchingToAnAccountWithAKeyKeepsTheChoice(t *testing.T) {
 		s := newTestServer(t)
 		s.withWebAuthn()
 		s.addBob()
+		s.linkBob(kept)
 		bob := s.anotherBrowser()
 		bob.expect(bob.do("POST", "/session", map[string]string{"username": bobUser, "password": bobPassword}), http.StatusOK)
 		key := newSoftKey(t)
 		bob.enrolKey(key, "bob's key")
 
-		s.linkBob(kept)
 		if !s.switchToBob() {
 			t.Fatal("the switch did not ask for Bob's key")
 		}

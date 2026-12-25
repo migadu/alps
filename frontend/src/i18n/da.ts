@@ -221,6 +221,9 @@ export const da: TranslationDictionary = {
     }
   },
   linkedAccounts: {
+    currentPassword: "Adgangskode til den konto, du er logget ind på",
+    requiresSecondFactor: "Denne konto kræver totrinsbekræftelse. Log ind på den direkte.",
+    verifyBeforeLinking: "For at tilknytte en anden konto skal du først gennemføre totrinsbekræftelse på denne konto.",
     relinkRequired: "Fjern denne tilknyttede konto i indstillingerne, og tilknyt den igen med dens nuværende adgangskode.",
     accountNotFound: "Denne konto er ikke længere tilknyttet. Opdater kontolisten.",
     switchSending: "Vent, til beskeden er sendt, eller fortryd afsendelsen, før du skifter konto.",

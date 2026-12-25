@@ -218,6 +218,9 @@ export const id = {
     }
   },
   linkedAccounts: {
+    currentPassword: "Kata sandi akun yang sedang digunakan",
+    requiresSecondFactor: "Akun ini memerlukan verifikasi dua langkah. Masuk langsung ke akun tersebut.",
+    verifyBeforeLinking: "Untuk menautkan akun lain, selesaikan verifikasi dua langkah pada akun ini terlebih dahulu.",
     relinkRequired: "Hapus akun tertaut ini di pengaturan, lalu tautkan kembali dengan kata sandi saat ini.",
     accountNotFound: "Akun ini tidak lagi tertaut. Segarkan daftar akun.",
     switchSending: "Tunggu hingga pesan selesai dikirim atau batalkan pengiriman sebelum beralih akun.",

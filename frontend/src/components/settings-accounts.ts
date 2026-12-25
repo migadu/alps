@@ -10,6 +10,7 @@ import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
 import { renderIcon } from '../utils/ui';
 import './alps-button';
+import './alps-banner';
 import './alps-loader';
 
 @customElement('settings-accounts')
@@ -21,6 +22,7 @@ export class SettingsAccounts extends LitElement {
     linkedAccountsStore!: LinkedAccountsStore;
 
     @state() private showPassword = false;
+    @state() private showCurrentPassword = false;
     @state() private isSubmitting = false;
     @state() private error = '';
     @state() private showAddForm = false;
@@ -137,7 +139,8 @@ export class SettingsAccounts extends LitElement {
             if (!this.isConnected) return;
             this.i18nStore?.addEventListener('change', this._handleStoreChange);
             this.linkedAccountsStore?.addEventListener('change', this._handleStoreChange);
-            if (this.linkedAccountsStore && !this.linkedAccountsStore.isInitialized()) {
+            // The session may just have completed setup in the 2FA pane.
+            if (this.linkedAccountsStore && (!this.linkedAccountsStore.isInitialized() || this.linkedAccountsStore.linkRequires2FA)) {
                 this.linkedAccountsStore.fetchAccounts();
             }
         });
@@ -152,13 +155,14 @@ export class SettingsAccounts extends LitElement {
     private openForm() {
         this.showAddForm = true;
         void this.updateComplete.then(() => {
-            this.renderRoot.querySelector<HTMLInputElement>('#link-account-username')?.focus();
+            this.renderRoot.querySelector<HTMLElement>('#link-account-username, a[href="#/settings/webauthn"]')?.focus();
         });
     }
 
     private closeForm() {
         this.showAddForm = false;
         this.showPassword = false;
+        this.showCurrentPassword = false;
         this.error = '';
     }
 
@@ -197,16 +201,26 @@ export class SettingsAccounts extends LitElement {
         const data = new FormData(e.currentTarget as HTMLFormElement);
         const username = String(data.get('username') ?? '').trim();
         const password = String(data.get('password') ?? '');
-        if (!username || !password) return;
+        const currentPassword = String(data.get('current_password') ?? '');
+        if (!username || !password || !currentPassword) return;
         this.isSubmitting = true;
         this.error = '';
 
         try {
-            await this.linkedAccountsStore.addAccount(username, password, String(data.get('display_name') ?? ''));
+            await this.linkedAccountsStore.addAccount(username, password, currentPassword, String(data.get('display_name') ?? ''));
             this.closeForm();
             window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.i18nStore?.t('linkedAccounts.addedSuccess') } }));
         } catch (err: any) {
-            this.error = err.message || this.i18nStore?.t('linkedAccounts.addError');
+            const code = err.message;
+            if (code === 'two_factor_required') {
+                this.error = '';
+            } else if (code === 'linked_account_requires_2fa') {
+                this.error = this.i18nStore.t('linkedAccounts.requiresSecondFactor');
+            } else if (['wrong_password', 'password_required', 'rate_limited'].includes(code)) {
+                this.error = this.i18nStore.t(`webauthn.errors.${code}`);
+            } else {
+                this.error = code || this.i18nStore?.t('linkedAccounts.addError');
+            }
         } finally {
             this.isSubmitting = false;
         }
@@ -259,13 +273,19 @@ export class SettingsAccounts extends LitElement {
                 </div>
 
                 ${!this.showAddForm ? html`
-                    <alps-button variant="normal" @click=${this.openForm}>
+                    <alps-button variant="normal" ?disabled=${isLoading} @click=${this.openForm}>
                         ${this.i18nStore?.t('linkedAccounts.addTitle')}
                     </alps-button>
                 ` : ''}
             </alps-setting-group>
 
-            ${this.showAddForm ? html`
+            ${this.showAddForm && this.linkedAccountsStore.linkRequires2FA ? html`
+                <alps-banner boxed icon="lock">
+                    <span>${this.i18nStore.t('linkedAccounts.verifyBeforeLinking')}
+                        <a href="#/settings/webauthn">${this.i18nStore.t('settings.categories.webauthn')}</a>
+                    </span>
+                </alps-banner>
+            ` : this.showAddForm ? html`
             <alps-setting-group 
                 label="${this.i18nStore?.t('linkedAccounts.addTitle')}"
                 description="${this.i18nStore?.t('linkedAccounts.description')}">
@@ -294,6 +314,20 @@ export class SettingsAccounts extends LitElement {
                                 ?disabled=${this.isSubmitting}
                                 title=${this.i18nStore?.t(this.showPassword ? 'general.hidePassword' : 'general.showPassword')}
                                 @click=${() => this.showPassword = !this.showPassword}></alps-icon-btn>
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="link-account-current-password">${this.i18nStore.t('linkedAccounts.currentPassword')}</label>
+                        <div class="form-row">
+                            ${renderIcon('key')}
+                            <input id="link-account-current-password" class="field" dir="ltr" name="current_password"
+                                autocomplete="section-owner current-password" type=${this.showCurrentPassword ? 'text' : 'password'}
+                                required autocorrect="off" spellcheck="false" autocapitalize="none" enterkeyhint="next" aria-invalid="false"
+                                @invalid=${this.syncFieldValidity} @blur=${this.syncFieldValidity} @input=${this.syncFieldValidity}>
+                            <alps-icon-btn icon=${this.showCurrentPassword ? 'eyeSlash' : 'eye'}
+                                ?disabled=${this.isSubmitting}
+                                title=${this.i18nStore?.t(this.showCurrentPassword ? 'general.hidePassword' : 'general.showPassword')}
+                                @click=${() => this.showCurrentPassword = !this.showCurrentPassword}></alps-icon-btn>
                         </div>
                     </div>
                     <div class="field-group">
