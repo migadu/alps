@@ -25,7 +25,7 @@ import { renderIcon } from '../../../frontend/src/utils/ui';
 import { isGone, isSessionExpiry } from '../../../frontend/src/utils/fetch-utils';
 import { isSettingsHash } from '../../../frontend/src/utils/routes';
 import { pageHash, updateSettingsBackground } from '../../../frontend/src/utils/settings-history';
-import { taskTellsSomeone, calendarService, calendarColors, holdsEvents, isDefaultCalendarPath } from './calendar-service';
+import { taskTellsSomeone, calendarService, calendarColors, holdsEvents, isDefaultCalendarPath, writableCalendars } from './calendar-service';
 import { formatDue, inSmartList, isClosed, scopeOf, tasksService } from './tasks-service';
 import type { SmartList, TaskData, TaskList, TaskScope } from './tasks-service';
 import './tasks-list';
@@ -851,7 +851,10 @@ export class TasksPage extends LitElement {
         const t = (key: string) => this.i18nStore?.t(key) ?? key;
         const current = SMART_LISTS.find(list => list.id === this.selectedList) ?? SMART_LISTS[0];
         const calendarName = this.lists.find(list => list.path === this.selectedCalendar)?.name ?? '';
-        const defaultList = this.selectedCalendar || this.lists[0]?.path || '';
+        // A new task goes to the list the page is narrowed to, or else to the
+        // account's default calendar, as one made in Calendar does.
+        const defaultList = writableCalendars(this.lists).find(list => list.path === this.selectedCalendar)?.path
+            ?? this.settingsStore?.getState().defaultEventCalendar ?? '';
 
         return html`
             <alps-initial-loader ?hidden=${!this.showInitialLoader}></alps-initial-loader>

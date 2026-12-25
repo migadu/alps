@@ -75,7 +75,8 @@ export class TaskPanel extends LitElement {
     @property({ attribute: false }) initialDue?: Pick<TaskData, 'due' | 'allDay'>;
     @property({ attribute: false }) initialFocus: 'title' | 'creation' = 'title';
     @property({ attribute: false }) returnFocusTo?: HTMLElement | null;
-    /** Where a new task goes unless another list is picked. */
+    /** Where a new task goes unless another list is picked: the first writable
+     * list when this one is not among them. */
     @property({ type: String }) defaultList = '';
     /** Who tells assignees about a change: the calendar server, or alps by email. */
     @property({ type: String }) scheduling: 'server' | 'email' = 'email';
