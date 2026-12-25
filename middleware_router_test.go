@@ -93,6 +93,11 @@ func TestSecurityHeadersIncludeHSTSOnHTTPS(t *testing.T) {
 			}
 		})
 	}
+
+	server.Options.HSTSIncludeSubdomains = true
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://webmail.example.com/app.js", nil))
+	assert.Equal(t, "max-age=63072000; includeSubDomains", w.Header().Get("Strict-Transport-Security"))
 }
 
 // TestBuildNamedOnEveryAnswer: the frontend a tab loaded is named on every

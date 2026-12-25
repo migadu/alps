@@ -42,6 +42,8 @@ provider = "file" # or "letsencrypt"
 >
 > Ensure these ports are accessible. To serve port 443 as an unprivileged user, use port forwarding (e.g., forwarding 443 to 1323) or grant the process `CAP_NET_BIND_SERVICE`, as the shipped systemd unit (`dist/alps.service`) does.
 
+Every HTTPS response, including one forwarded over HTTP by a [trusted proxy](#5-reverse-proxies) with `X-Forwarded-Proto: https`, carries `Strict-Transport-Security: max-age=63072000`. After a successful visit the browser uses HTTPS for that host for two years, across all ports. Setting `[server] hsts_include_subdomains = true` adds `includeSubDomains`. Leave it off unless every subdomain of every host serving ALPS also supports HTTPS.
+
 ALPS does not redirect HTTP to HTTPS unless [`enforce_domain`](#6-one-domain) is set and Let's Encrypt is in use. With `provider = "file"`, nothing listens on port 80. With `provider = "letsencrypt"`, the `acme_http_addr` listener answers ACME challenges, and every other path with 404, or with a redirect to `enforce_domain`. If plain-HTTP visitors should be redirected, the redirect has to come from something in front of ALPS (see [Passing ACME Challenges through a Proxy](#passing-acme-challenges-through-a-proxy)).
 
 Built-in Let's Encrypt supplies default [WebAuthn origins](#webauthn-behind-a-proxy) from its domain list. With file certificates, set `[webauthn] origins` explicitly.

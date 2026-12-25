@@ -51,6 +51,10 @@ debug = false
 # Origin header must match one of these exactly (scheme + host [+ port]).
 # trusted_origins = ["https://webmail.example.com"]
 
+# HTTPS responses ask the browser to use HTTPS for this host for two years.
+# Extend that policy to every subdomain only if all of them support HTTPS.
+# hsts_include_subdomains = false
+
 # The one domain to open the webmail under (default: none, no redirect)
 # Opened under any other domain, ALPS redirects the browser to
 # https://<enforce_domain>, at the same path. Write the domain alone, with a

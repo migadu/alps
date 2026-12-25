@@ -121,8 +121,9 @@ type ServerConfig struct {
 	DAVAllowPrivateServers  bool            `toml:"dav_allow_private_servers"` // Let personal CalDAV/CardDAV servers use plain HTTP and private addresses
 	TempDir                 string          `toml:"temp_dir"`
 	ProxyProtocolV2From     []string        `toml:"proxy_protocol_v2_from"`
-	TrustedProxies          []string        `toml:"trusted_proxies"`            // Trust X-Forwarded-For/Proto/Host headers from these proxy IPs/CIDRs
-	TrustedOrigins          []string        `toml:"trusted_origins"`            // Extra origins accepted by the CSRF check, e.g. "https://webmail.example.com" (for TLS-terminating reverse proxies)
+	TrustedProxies          []string        `toml:"trusted_proxies"` // Trust X-Forwarded-For/Proto/Host headers from these proxy IPs/CIDRs
+	TrustedOrigins          []string        `toml:"trusted_origins"` // Extra origins accepted by the CSRF check, e.g. "https://webmail.example.com" (for TLS-terminating reverse proxies)
+	HSTSIncludeSubdomains   bool            `toml:"hsts_include_subdomains"`
 	EnforceDomain           string          `toml:"enforce_domain"`             // The one domain to open alps under; the others are redirected to it (default: none, no redirect)
 	SessionMinutes          int             `toml:"session_minutes"`            // Session timeout in minutes (default: 30)
 	MaxSessionMinutes       int             `toml:"max_session_minutes"`        // Maximum session duration users can set (0 = no limit)
@@ -576,6 +577,7 @@ func (c *Config) ToOptions() (alps.Options, error) {
 		options.TrustedOrigins = append(options.TrustedOrigins, origin)
 	}
 
+	options.HSTSIncludeSubdomains = c.Server.HSTSIncludeSubdomains
 	options.EnforceDomain, err = enforcedDomain(c.Server.EnforceDomain)
 	if err != nil {
 		return options, err
