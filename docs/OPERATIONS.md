@@ -336,7 +336,7 @@ ALPS then checks, in order:
 
 1. The TXT record at `_dmarc.<domain>` must be a DMARC record with `p=quarantine` or `p=reject`. ALPS reads that exact name only, with no fallback to the organisational domain.
 2. The TXT record at `<selector>._bimi.<domain>` must be a `v=BIMI1` record whose `l=` URL starts with `https://`.
-3. ALPS fetches the logo, with a 5-second overall timeout, and rejects logos larger than 1 MiB. It removes script from the SVG before caching and serving it, as `image/svg+xml` with the same `Content-Security-Policy` and `X-Content-Type-Options` headers as the proxy.
+3. ALPS fetches the logo, with a 5-second overall timeout, and rejects logos larger than 1 MiB. It checks for a single XML document with an `svg` root before caching and again before serving a cached logo. Scripts, event handlers, animation, foreign objects and non-local links are refused. ALPS serves the logo as a sandboxed `image/svg+xml` image named `avatar.svg`.
 
 A DNS or network failure, a timeout, or a 5xx, 408 or 429 answer from the logo host is tried again after 5 minutes. Any other outcome without a logo is cached as "no logo" for up to 7 days (see [The BIMI Logo Cache](#the-bimi-logo-cache)). A domain without a logo is answered with 404. Answers carry `Cache-Control: public, max-age=86400`, or `no-store` while a retry is pending.
 
