@@ -39,3 +39,28 @@ func TestSanitizeSVGKeepsAnOrdinaryLogo(t *testing.T) {
 		t.Errorf("an ordinary logo was changed:\n%s", got)
 	}
 }
+
+func TestSanitizeSVGRequiresOneStaticLogo(t *testing.T) {
+	for _, raw := range []string{
+		`<svg><title>unclosed</svg>`, `<svg/><svg/>`, `<svg/>text`, `<html/>`,
+		`<svg xmlns="https://example.com"/>`, `<svg x="1" x="2"/>`,
+		`<!DOCTYPE svg><svg/>`, `<?xml-stylesheet href="remote.css"?><svg/>`,
+		`<svg><foreignObject/></svg>`, `<svg><animate attributeName="href"/></svg>`,
+		`<svg><use href="data:text/html,hi"/></svg>`,
+		`<svg><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://example.org"/></svg>`,
+		`<svg><a href="jav&#97;script:alert(1)"/></svg>`,
+		`<svg>` + strings.Repeat("x", 1<<20) + `</svg>`,
+	} {
+		if got := sanitizeSVG([]byte(raw)); got != nil {
+			t.Errorf("accepted %.80q", raw)
+		}
+	}
+	for _, raw := range []string{
+		`<?xml version="1.0" encoding="UTF-8"?>` + bimiLogo,
+		`<svg><defs><path id="letter"/></defs><use href="#letter"/></svg>`,
+	} {
+		if got := string(sanitizeSVG([]byte(raw))); got != raw {
+			t.Errorf("changed %q", raw)
+		}
+	}
+}
