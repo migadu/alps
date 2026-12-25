@@ -16,20 +16,25 @@ var ErrBlockedAddress = errors.New("destination address is not permitted")
 var extraBlockedCIDRs = func() []*net.IPNet {
 	var nets []*net.IPNet
 	for _, cidr := range []string{
-		"0.0.0.0/8",      // "this network"; Linux connects 0.0.0.0 to the local host
-		"100.64.0.0/10",  // RFC 6598 carrier-grade NAT
-		"192.0.0.0/24",   // IETF protocol assignments
-		"198.18.0.0/15",  // RFC 2544 benchmarking
-		"240.0.0.0/4",    // reserved
-		"::/96",          // IPv4-compatible IPv6
-		"64:ff9b::/96",   // well-known NAT64 prefix
-		"64:ff9b:1::/48", // local-use NAT64 prefix
-		"100::/64",       // discard-only
-		"2001::/32",      // Teredo
-		"2001:2::/48",    // benchmarking
-		"2001:db8::/32",  // documentation
-		"2002::/16",      // 6to4
-		"fec0::/10",      // deprecated site-local
+		"0.0.0.0/8",       // "this network"; Linux connects 0.0.0.0 to the local host
+		"100.64.0.0/10",   // RFC 6598 carrier-grade NAT
+		"192.0.0.0/24",    // IETF protocol assignments
+		"198.18.0.0/15",   // RFC 2544 benchmarking
+		"240.0.0.0/4",     // reserved
+		"::/96",           // IPv4-compatible IPv6
+		"::ffff:0:0:0/96", // IPv4-translated (SIIT)
+		"64:ff9b::/96",    // well-known NAT64 prefix
+		"64:ff9b:1::/48",  // local-use NAT64 prefix
+		"100::/64",        // discard-only
+		"2001::/32",       // Teredo
+		"2001:2::/48",     // benchmarking
+		"2001:10::/28",    // deprecated ORCHID
+		"2001:20::/28",    // ORCHIDv2
+		"2001:db8::/32",   // documentation
+		"2002::/16",       // 6to4
+		"3fff::/20",       // documentation (RFC 9637)
+		"5f00::/16",       // SRv6 SIDs (RFC 9602)
+		"fec0::/10",       // deprecated site-local
 	} {
 		if _, n, err := net.ParseCIDR(cidr); err == nil {
 			nets = append(nets, n)

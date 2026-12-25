@@ -25,11 +25,11 @@ func TestIsDisallowedIP(t *testing.T) {
 		// carrier-grade NAT, protocol assignments, benchmarking, reserved
 		"100.64.0.1", "100.127.255.254", "192.0.0.8", "198.18.0.1", "198.19.255.255", "240.0.0.1", "255.255.255.255",
 		// IPv4-mapped IPv6 spellings of the above
-		"::ffff:127.0.0.1", "::ffff:10.0.0.1", "::ffff:169.254.169.254",
-		// IPv6 transition, NAT64, site-local, discard, benchmarking, documentation
+		"::ffff:127.0.0.1", "::ffff:10.0.0.1", "::ffff:169.254.169.254", "::ffff:100.64.0.1",
+		// IPv6 transition, NAT64, site-local, discard, benchmarking, ORCHID, documentation, SRv6
 		"64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "64:ff9b:1::1",
-		"2002:7f00:1::1", "2001::1", "::7f00:1",
-		"100::1", "2001:2::1", "2001:db8::1", "fec0::1",
+		"2002:7f00:1::1", "2001::1", "::7f00:1", "::ffff:0:127.0.0.1",
+		"100::1", "2001:2::1", "2001:10::1", "2001:20::1", "2001:db8::1", "3fff::1", "5f00::1", "fec0::1",
 	}
 	for _, s := range blocked {
 		if !isDisallowedIP(net.ParseIP(s)) {
