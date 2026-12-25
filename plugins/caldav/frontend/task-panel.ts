@@ -106,6 +106,7 @@ export class TaskPanel extends LitElement {
     readonly unsavedEdit = new UnsavedEditHold(this, () => this.dirty);
     /** Whether the form was drawn last time; see willUpdate. */
     private formWasShown = false;
+    private listChosen = false;
     /** The edit ended with the focus in it, on Save or Cancel or a field. */
     private focusToPen = false;
     private answerDiscard?: (discard: boolean) => void;
@@ -211,8 +212,13 @@ export class TaskPanel extends LitElement {
         // read again, by the page's refresh, keeps what was typed.
         const another = changed.has('task') && changed.get('task')?.path !== this.task?.path;
         if (this.editing && (changed.has('editing') || another || changed.has('initialDue'))) this.reset();
-        else if (this.editing && !this.task && changed.has('lists') && !this.canSaveToList) {
-            this.calendarPath = this.newTaskList();
+        else if (this.editing && !this.task && (changed.has('lists') || changed.has('defaultList'))) {
+            if (!this.listChosen || !this.canSaveToList) {
+                const wasDirty = this.dirty;
+                this.listChosen = false;
+                this.calendarPath = this.newTaskList();
+                if (!wasDirty) this.opened = this.formState();
+            }
         }
     }
 
@@ -280,6 +286,7 @@ export class TaskPanel extends LitElement {
 
     private reset() {
         const task = this.task;
+        this.listChosen = false;
         this.title = task?.title ?? '';
         this.titleMissing = false;
         this.description = task?.description ?? '';
@@ -591,7 +598,10 @@ export class TaskPanel extends LitElement {
                             label=${t('tasks.list')}
                             .value=${this.calendarPath}
                             .options=${choices.map(list => ({ value: list.path, label: list.name }))}
-                            @change=${(e: Event) => { this.calendarPath = (e.target as HTMLSelectElement).value; }}
+                            @change=${(e: Event) => {
+                                this.listChosen = true;
+                                this.calendarPath = (e.target as HTMLSelectElement).value;
+                            }}
                         ></alps-select>
                     </div>
                 ` : ''}

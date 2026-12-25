@@ -323,6 +323,7 @@ export class TasksPage extends LitElement {
         if (settings.checkMailInterval && settings.checkMailInterval > 0) {
             this.syncTimer = setInterval(() => void this.fetchTasks(), settings.checkMailInterval * 60 * 1000);
         }
+        this.requestUpdate();
     };
 
     private handleResize = () => {
