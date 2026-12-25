@@ -52,6 +52,6 @@ export default {
     importFailedTitle: 'Import mislykkedes',
     passphraseMismatch: 'Adgangssætningerne er ikke ens. Prøv igen.',
     missingPublicKeys: 'Kan ikke kryptere: Der mangler offentlige nøgler for:\n{keys}',
-    attachmentsNotEncryptable: 'Vedhæftede filer kan ikke krypteres med inline-PGP og ville blive sendt ukrypteret. Fjern de vedhæftede filer, eller slå kryptering fra for at sende dem.'
+    attachmentsNotEncryptable: 'Vedhæftede filer kan ikke krypteres og ville blive sendt ukrypteret. Fjern de vedhæftede filer, eller slå kryptering fra for at sende dem.'
   }
 };

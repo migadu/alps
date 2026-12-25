@@ -51,6 +51,6 @@ export default {
         importFailedTitle: 'Import mislukt',
         passphraseMismatch: 'De wachtwoordzinnen komen niet overeen. Probeer het opnieuw.',
         missingPublicKeys: 'Versleutelen niet mogelijk. Publieke sleutels ontbreken voor:\n{keys}',
-        attachmentsNotEncryptable: 'Bijlagen kunnen niet met inline PGP worden versleuteld en zouden onversleuteld worden verzonden. Verwijder de bijlagen of schakel versleuteling uit om ze te verzenden.'
+        attachmentsNotEncryptable: 'Bijlagen kunnen niet worden versleuteld en zouden onversleuteld worden verzonden. Verwijder de bijlagen of schakel versleuteling uit om ze te verzenden.'
     }
 };

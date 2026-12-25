@@ -52,6 +52,6 @@ export default {
     importFailedTitle: 'İçe Aktarma Başarısız',
     passphraseMismatch: 'Anahtar parolaları eşleşmiyor. Tekrar deneyin.',
     missingPublicKeys: 'Şifrelenemiyor: Şu adresler için açık anahtar eksik:\n{keys}',
-    attachmentsNotEncryptable: 'Ekler satır içi PGP (inline PGP) ile şifrelenemez ve şifrelenmeden gönderilir. Ekleri kaldırın veya ekleri göndermek için şifrelemeyi kapatın.'
+    attachmentsNotEncryptable: 'Ekler şifrelenemez ve şifrelenmeden gönderilir. Ekleri kaldırın veya ekleri göndermek için şifrelemeyi kapatın.'
   }
 };

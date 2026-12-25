@@ -7,6 +7,7 @@ import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
 import '../../../frontend/src/components/ui-prompt';
+import { mimeEntity } from './gpg-mime';
 
 function promptForPassphrase(errorMsg?: string, i18nStore?: any): Promise<string | null> {
     return new Promise((resolve) => {
@@ -139,13 +140,13 @@ export async function handlePresend(payload: any) {
     const { instance, formData, composer } = payload;
     if (!instance.encryptGpg) return formData; // Do nothing if not encrypting
 
-    // Inline PGP encrypts only the message body; attachments travel as separate
+    // Only the message body is encrypted here; attachments travel as separate
     // form fields and would be sent (and stored in Sent) in cleartext. Refuse to
     // send rather than silently leak them under the guise of an encrypted message.
     const hasAttachments = !!(formData.get('attachment-uuids') || formData.get('prev_attachments') || formData.get('signature_images'));
     if (hasAttachments) {
         const msg = composer?.i18nStore?.t('gpg.attachmentsNotEncryptable') as string;
-        alert(msg || 'Attachments cannot be encrypted with inline PGP and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.');
+        alert(msg || 'Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.');
         return false; // Abort send
     }
 
@@ -238,11 +239,10 @@ export async function handlePresend(payload: any) {
         const myPubKey = privateKey.toPublic();
         publicKeys.push(myPubKey);
 
-        // Inline PGP is a block in a text/plain part, and nothing in it can
-        // say that the text inside is HTML: a recipient was shown the source,
-        // tags and all. The composer writes the plain text of a rich-text
-        // message beside its HTML, and that is what is encrypted.
-        const message = await openpgp.createMessage({ text: formData.get('text') as string || '' });
+        // The text, and the HTML of a message written in rich text, as one
+        // MIME entity: the recipient's client reads from it which is which.
+        const entity = mimeEntity(formData.get('text') as string || '', formData.get('html') as string || '');
+        const message = await openpgp.createMessage({ binary: entity });
 
         // Use our private key to sign the message
         const encrypted = await openpgp.encrypt({
@@ -252,10 +252,12 @@ export async function handlePresend(payload: any) {
             format: 'armored'
         });
 
-        // Update formData to only send the encrypted payload in text part
+        // The server writes the PGP/MIME envelope around the encrypted text,
+        // and refuses to send it with anything readable beside it.
         formData.set('text', encrypted as string);
         formData.set('html', '');
-        
+        formData.set('pgp_mime', '1');
+
         return formData;
 
     } catch (e: any) {

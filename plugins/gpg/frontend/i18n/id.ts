@@ -52,6 +52,6 @@ export default {
     importFailedTitle: 'Impor Gagal',
     passphraseMismatch: 'Frasa sandi tidak cocok. Coba lagi.',
     missingPublicKeys: 'Tidak dapat mengenkripsi: kunci publik tidak ditemukan untuk:\n{keys}',
-    attachmentsNotEncryptable: 'Lampiran tidak dapat dienkripsi dengan PGP inline dan akan dikirim tanpa enkripsi. Hapus lampiran, atau nonaktifkan enkripsi untuk mengirimnya.'
+    attachmentsNotEncryptable: 'Lampiran tidak dapat dienkripsi dan akan dikirim tanpa enkripsi. Hapus lampiran, atau nonaktifkan enkripsi untuk mengirimnya.'
   }
 };

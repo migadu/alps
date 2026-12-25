@@ -1,49 +1,30 @@
 /**
- * What an inline PGP message holds, and how the reader shows it.
+ * How the reader shows an inline PGP message.
  *
  * Inline PGP is a block of text in a text/plain part. Nothing in it can say
- * that the text inside is HTML, so the plain text is what goes in, and what
- * comes out is text unless it is an HTML document, as older ALPS sent.
+ * that the text inside is HTML, so what comes out is text, unless it is an
+ * HTML body, as older ALPS sent.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const openpgp = vi.hoisted(() => ({
-  readPrivateKey: vi.fn(async () => ({ isDecrypted: () => true, toPublic: () => ({}) })),
+  readPrivateKey: vi.fn(async () => ({ isDecrypted: () => true })),
   readMessage: vi.fn(async () => ({})),
-  createMessage: vi.fn(async (input: { text: string }) => input),
-  encrypt: vi.fn(async () => '-----BEGIN PGP MESSAGE-----\nx\n-----END PGP MESSAGE-----'),
   decrypt: vi.fn(),
 }));
 vi.mock('openpgp', () => openpgp);
 
-const { handlePresend, handleReaderContent } = await import('../../plugins/gpg/frontend/gpg-crypto');
+const { handleReaderContent } = await import('../../plugins/gpg/frontend/gpg-crypto');
 const i18nStore = { t: (key: string) => key };
 
 beforeEach(() => {
-  localStorage.setItem('alps_active_user', 'me@example.com');
-  localStorage.setItem('alps_settings_me@example.com', JSON.stringify({ loginUsername: 'me@example.com' }));
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{"encrypted_private_key":"key"}')));
 });
 
 afterEach(() => {
   window.dispatchEvent(new CustomEvent('session-cleared'));
-  localStorage.clear();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
-});
-
-it('encrypts the plain text of a message written in rich text', async () => {
-  const formData = new FormData();
-  formData.set('text', 'Hej\n\nMvh');
-  formData.set('html', '<p dir="auto">Hej</p><p dir="auto">Mvh</p>');
-  const instance = { encryptGpg: true, to: ['me@example.com'], format: 'html' };
-
-  const sent = await handlePresend({ instance, formData, composer: { i18nStore } });
-
-  expect(openpgp.createMessage).toHaveBeenCalledWith({ text: 'Hej\n\nMvh' });
-  expect(sent).toBeInstanceOf(FormData);
-  expect((sent as FormData).get('text')).toContain('BEGIN PGP MESSAGE');
-  expect((sent as FormData).get('html')).toBe('');
 });
 
 describe('the text of a decrypted block', () => {
