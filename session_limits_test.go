@@ -1,6 +1,8 @@
 package alps
 
 import (
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -45,7 +47,7 @@ func TestSessionManager_GlobalLimitEviction(t *testing.T) {
 	// Simulate adding one more session (should evict oldest)
 	sm.locker.Lock()
 	if sm.maxSessions > 0 && len(sm.sessions) >= sm.maxSessions {
-		sm.evictOldestSession()
+		sm.evictOldest(maps.Keys(sm.sessions), false)
 	}
 	sm.locker.Unlock()
 
@@ -102,7 +104,7 @@ func TestSessionManager_PerUserLimitEviction(t *testing.T) {
 	// Simulate adding another session for the same user
 	sm.locker.Lock()
 	if sm.maxSessionsPerUser > 0 && len(sm.userSessions[username]) >= sm.maxSessionsPerUser {
-		sm.evictOldestUserSession(username)
+		sm.evictOldest(slices.Values(sm.userSessions[username]), false)
 	}
 	sm.locker.Unlock()
 

@@ -208,14 +208,15 @@ smtp_timeout_sec = 30
 
 # Maximum total concurrent sessions globally (default: 10000)
 # 0 keeps the default, and a negative value, such as -1, turns the global
-# limit off. When it is reached, the session used least recently is ended to
-# make room.
+# limit off. At capacity, pending sessions go first, then temporary ones,
+# then signed-in browsers, least recently used first within each group. A
+# pending sign-in is refused if only signed-in browsers remain.
 max_sessions = 10000
 
 # Maximum concurrent sessions per user (default: 10)
 # 0 keeps the default, and a negative value, such as -1, turns the per-user
-# limit off. It keeps one account from holding more sessions than this. When
-# it is reached, that user's session used least recently is ended.
+# limit off. The mailbox address counts case-insensitively. The same
+# priority applies here before the global limit.
 max_sessions_per_user = 10
 
 # Example configurations for different deployment sizes:
