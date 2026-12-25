@@ -82,7 +82,7 @@ type domainState struct {
 // TestDomainLanguages. A syntactically valid language tag alone is not enough.
 var domainLanguages = []string{
 	"ar", "da", "de", "en", "es", "fr", "hi", "id", "it", "ja",
-	"ko", "nl", "pt", "pt-BR", "rs", "ru", "sr", "tr", "zh-Hans", "zh-Hant",
+	"ko", "nl", "pt", "pt-BR", "rs", "ru", "sr", "sv", "tr", "zh-Hans", "zh-Hant",
 }
 
 var domainAccent = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)

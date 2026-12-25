@@ -866,6 +866,7 @@ export class SettingsWindow extends LitElement {
             {value: "pt-BR", lang: intlTag("pt-BR"), label: this.i18nStore?.t('settings.localization.portugueseBrazil') || "pt-BR"},
             {value: "da", lang: intlTag("da"), label: this.i18nStore?.t('settings.localization.danish') || "da"},
             {value: "nl", lang: intlTag("nl"), label: this.i18nStore?.t('settings.localization.dutch') || "nl"},
+            {value: "sv", lang: intlTag("sv"), label: this.i18nStore?.t('settings.localization.swedish') || "sv"},
             {value: "ru", lang: intlTag("ru"), label: this.i18nStore?.t('settings.localization.russian') || "ru"},
             {value: "tr", lang: intlTag("tr"), label: this.i18nStore?.t('settings.localization.turkish') || "tr"},
             {value: "id", lang: intlTag("id"), label: this.i18nStore?.t('settings.localization.indonesian') || "id"},
