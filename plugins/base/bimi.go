@@ -2,20 +2,17 @@ package alpsbase
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/migadu/alps"
+	"golang.org/x/net/idna"
 )
 
 // scriptRegex removes script from a fetched BIMI logo. It is the layer under
@@ -97,6 +94,8 @@ func dmarcPolicy(txts []string) string {
 // about the domain; not zero, so a resolver outage is not a lookup per avatar.
 const bimiRetryAfter = 5 * time.Minute
 
+var bimiLabel = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
+
 func handleBIMIAvatar(ctx *alps.Context) error {
 	ctx.Response.Header().Set("Cache-Control", "public, max-age=86400")
 
@@ -110,30 +109,33 @@ func handleBIMIAvatar(ctx *alps.Context) error {
 		selector = "default"
 	}
 
-	domain = strings.ToLower(domain)
+	domain, err := idna.Lookup.ToASCII(domain)
+	domain = strings.TrimSuffix(domain, ".")
 	selector = strings.ToLower(selector)
-
-	cacheDir := filepath.Join(os.TempDir(), "alps-avatars")
-	os.MkdirAll(cacheDir, 0755)
-
-	hashBytes := sha256.Sum256([]byte(selector + ":" + domain))
-	hash := hex.EncodeToString(hashBytes[:])
-	cacheFile := filepath.Join(cacheDir, hash+".svg")
-	negCacheFile := filepath.Join(cacheDir, hash+".neg")
-
-	if _, err := os.Stat(negCacheFile); err == nil {
-		return bimiNotFound(ctx, "BIMI avatar not found (negative cache)")
+	if err != nil || !strings.Contains(domain, ".") || net.ParseIP(domain) != nil ||
+		!bimiLabel.MatchString(selector) || len(selector)+len("._bimi.")+len(domain) > 253 {
+		return alps.NewHTTPError(http.StatusBadRequest, "invalid BIMI domain or selector")
+	}
+	for label := range strings.SplitSeq(domain, ".") {
+		if !bimiLabel.MatchString(label) {
+			return alps.NewHTTPError(http.StatusBadRequest, "invalid BIMI domain")
+		}
 	}
 
-	if data, err := os.ReadFile(cacheFile); err == nil {
+	root, err := openBIMICache(true)
+	if err == nil {
+		defer root.Close()
+	}
+	cache := newBIMICache(root, selector, domain)
+	switch answer, data := cache.read(); answer {
+	case bimiNoLogo:
+		return bimiNotFound(ctx, "BIMI avatar not found (negative cache)")
+	case bimiLogoFound:
 		ctx.Response.Header().Set("Content-Type", "image/svg+xml")
 		ctx.Response.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 		ctx.Response.Header().Set("X-Content-Type-Options", "nosniff")
 		return ctx.Stream(http.StatusOK, "image/svg+xml", bytes.NewReader(data))
-	}
-
-	retryFile := filepath.Join(cacheDir, hash+".retry")
-	if info, err := os.Stat(retryFile); err == nil && time.Since(info.ModTime()) < bimiRetryAfter {
+	case bimiRetry:
 		return bimiUnavailable(ctx, "BIMI avatar unavailable (retry later)")
 	}
 
@@ -143,12 +145,11 @@ func handleBIMIAvatar(ctx *alps.Context) error {
 	// failure, or a 5xx is not an answer, and was cached as one, so a single
 	// blip hid a sender's logo for up to seven days.
 	notFound := func() error {
-		os.Remove(retryFile)
-		os.WriteFile(negCacheFile, []byte(""), 0644)
+		cache.write(bimiNoLogo, nil)
 		return bimiNotFound(ctx, "BIMI avatar not found")
 	}
 	retryLater := func(msg string) error {
-		os.WriteFile(retryFile, []byte(""), 0644)
+		cache.write(bimiRetry, nil)
 		return bimiUnavailable(ctx, msg)
 	}
 
@@ -204,41 +205,19 @@ func handleBIMIAvatar(ctx *alps.Context) error {
 		return notFound()
 	}
 
-	const maxBIMISize = 1 * 1024 * 1024 // 1 MiB cap
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBIMISize))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBIMISize+1))
 	if err != nil {
 		return retryLater("BIMI logo fetch failed")
 	}
-	os.Remove(retryFile)
+	if len(body) > maxBIMISize {
+		return notFound()
+	}
 
 	sanitized := sanitizeSVG(body)
-	os.WriteFile(cacheFile, sanitized, 0644)
+	cache.write(bimiLogoFound, sanitized)
 
 	ctx.Response.Header().Set("Content-Type", "image/svg+xml")
 	ctx.Response.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	ctx.Response.Header().Set("X-Content-Type-Options", "nosniff")
 	return ctx.Stream(http.StatusOK, "image/svg+xml", bytes.NewReader(sanitized))
-}
-
-func cleanupBIMIAvatars() error {
-	cacheDir := filepath.Join(os.TempDir(), "alps-avatars")
-	entries, err := os.ReadDir(cacheDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-
-	threshold := time.Now().Add(-7 * 24 * time.Hour) // 7 days
-	for _, entry := range entries {
-		info, err := entry.Info()
-		if err != nil {
-			continue
-		}
-		if info.ModTime().Before(threshold) {
-			os.Remove(filepath.Join(cacheDir, entry.Name()))
-		}
-	}
-	return nil
 }

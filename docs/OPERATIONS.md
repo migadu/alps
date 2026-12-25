@@ -83,7 +83,7 @@ A new ALPS binary is not rolled out one node at a time. Every ALPS instance that
 | What | Where | Mode | Removed |
 | :--- | :--- | :--- | :--- |
 | Attachment upload files, `multipart-<random>` | The temp directory | 0600 | When the upload request is refused, or once the attachments stored from the file are sent, saved in a draft, removed, evicted, or dropped when their session ends. A file left behind by a crash or a kill, once it is more than 7 days old, by an hourly job. |
-| BIMI logo cache | `<temp directory>/alps-avatars/` | Directory 0755, files 0644 | Entries older than 7 days, by an hourly job |
+| BIMI logo cache | `<temp directory>/alps-avatars/` | Directory 0700, files 0600 | Entries older than 7 days, by an hourly job |
 | Let's Encrypt certificate cache | `[tls.letsencrypt] cache_dir` (default `cert-cache`) | Directory 0700, files 0600 | Challenge tokens once used. Certificates and the account key never. |
 | Log file | `[logging] output`, when it is a file path | 0644 | Never by ALPS |
 | Maildir settings, `alps_store.json` | Each user's maildir (maildir provider only) | 0600 | Never by ALPS |
@@ -94,7 +94,7 @@ The modes are applied before the umask. ALPS writes nothing else to disk. Sessio
 
 ALPS's temp directory is `[server] temp_dir` when that is set, otherwise `$TMPDIR`, otherwise `/tmp`. ALPS applies `temp_dir` by setting `TMPDIR` for its own process at startup.
 
-ALPS does not create the temp directory at startup. Until it exists, every upload request whose files add up to more than 32 KiB is refused with 500 `upload_storage_failed`, and ALPS logs `upload multipart: ...` with the cause. The first BIMI logo lookup does create it, with mode 0755, as the parent of `alps-avatars`. Create the directory before starting ALPS, owned by the user ALPS runs as and closed to other users, for example:
+ALPS does not create the temp directory at startup. Until it exists, every upload request whose files add up to more than 32 KiB is refused with 500 `upload_storage_failed`, and ALPS logs `upload multipart: ...` with the cause. BIMI lookups run without a disk cache until it exists. Create the directory before starting ALPS, owned by the user ALPS runs as and closed to other users, for example:
 
 ```sh
 install -d -o alps -g alps -m 700 /var/lib/alps/tmp
@@ -117,13 +117,11 @@ The file is removed once every attachment stored from it is gone: sent, saved in
 
 ### The BIMI Logo Cache
 
-Sender logos fetched for [BIMI](#bimi-logos) are cached in `<temp directory>/alps-avatars`, which the first lookup creates with mode 0755. Each entry is named after the SHA-256 of `<selector>:<domain>` and has one of three extensions:
+The first [BIMI](#bimi-logos) lookup creates `<temp directory>/alps-avatars` with mode 0700. On Unix, ALPS also changes its own existing 0755 directory to 0700. It skips caching if that directory belongs to another user, is writable by other users, or is a symbolic link. Each file is written with mode 0600 and renamed into place when complete.
 
-- `.svg`: the logo, with script removed;
-- `.neg`: the domain has no usable logo;
-- `.retry`: the lookup or the fetch failed. The domain is looked up again on the first request after 5 minutes.
+The cache holds up to 4096 entries across logos, negative answers and temporary failures. The first three hex digits of the SHA-256 of `<selector>:<domain>` choose the file. The full digest identifies the entry. Two domains assigned to the same file replace one another, so either may need a fresh lookup. Each file can have one temporary file while being written. Allow up to 1 MiB per logo plus a 33-byte header.
 
-An hourly job, first run one hour after startup, deletes every entry older than 7 days, logos included, so each domain is looked up again about once a week. The directory can be deleted at any time, and ALPS fills it again as logos are asked for.
+An hourly job, first run one hour after startup, deletes entries older than 7 days, including files left by earlier versions. The directory can be deleted at any time, and ALPS fills it again as logos are asked for.
 
 ### The Let's Encrypt Certificate Cache
 
@@ -330,7 +328,7 @@ How ALPS fetches:
 
 ### BIMI Logos
 
-`GET /bimi/avatar?domain=<domain>[&selector=<selector>]` answers with a sender's BIMI logo. `selector` defaults to `default`, and the web app sends none. Only signed-in sessions can use it.
+`GET /bimi/avatar?domain=<domain>[&selector=<selector>]` answers with a sender's BIMI logo. The domain must be a DNS name with at least two labels. The optional selector must be one DNS label. It defaults to `default`, and the web app sends none. Only signed-in sessions can use it.
 
 The web app asks for a logo only for a message with a single From address that the receiving mail server passed under DMARC or BIMI (`dmarc=pass` or `bimi=pass`), as its `Authentication-Results` field says (see `authserv_ids` in [CONFIGURATION.md](CONFIGURATION.md)), and asks for the domain of that From address. It never asks for a built-in list of 20 freemail domains, such as `gmail.com` and `outlook.com`, and asks only while the user's Settings > Appearance > Show sender avatars is on (the default).
 
@@ -338,7 +336,7 @@ ALPS then checks, in order:
 
 1. The TXT record at `_dmarc.<domain>` must be a DMARC record with `p=quarantine` or `p=reject`. ALPS reads that exact name only, with no fallback to the organisational domain.
 2. The TXT record at `<selector>._bimi.<domain>` must be a `v=BIMI1` record whose `l=` URL starts with `https://`.
-3. ALPS fetches the logo, with a 5-second overall timeout, and reads at most the first 1 MiB. It removes script from the SVG before caching and serving it, as `image/svg+xml` with the same `Content-Security-Policy` and `X-Content-Type-Options` headers as the proxy.
+3. ALPS fetches the logo, with a 5-second overall timeout, and rejects logos larger than 1 MiB. It removes script from the SVG before caching and serving it, as `image/svg+xml` with the same `Content-Security-Policy` and `X-Content-Type-Options` headers as the proxy.
 
 A DNS or network failure, a timeout, or a 5xx, 408 or 429 answer from the logo host is tried again after 5 minutes. Any other outcome without a logo is cached as "no logo" for up to 7 days (see [The BIMI Logo Cache](#the-bimi-logo-cache)). A domain without a logo is answered with 404. Answers carry `Cache-Control: public, max-age=86400`, or `no-store` while a retry is pending.
 
