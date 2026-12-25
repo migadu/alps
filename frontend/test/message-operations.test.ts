@@ -271,3 +271,30 @@ describe('account mismatch refusals', () => {
     expect(sync).not.toHaveBeenCalled();
   });
 });
+
+it('waits longer for a larger message, which has to arrive before the server answers', async () => {
+  vi.useFakeTimers();
+  try {
+    /** Whether a send of a message of that size is given up on after so many seconds. */
+    const givenUp = async (size: number, seconds: number) => {
+      let signal!: AbortSignal;
+      fetchMock.mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
+        signal = options.signal;
+        signal.addEventListener('abort', () => reject(signal.reason));
+      }));
+      const form = new FormData();
+      form.set('text', 'x'.repeat(size));
+      const sent = ops.sendDraft(form, 'ada@example.com').catch(() => {});
+      await vi.advanceTimersByTimeAsync(seconds * 1000);
+      const aborted = signal.aborted;
+      await vi.advanceTimersByTimeAsync(600_000);
+      await sent;
+      return aborted;
+    };
+    expect(await givenUp(1_000, 26)).toBe(true);
+    expect(await givenUp(10_000_000, 100)).toBe(false);
+    expect(await givenUp(10_000_000, 110)).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});

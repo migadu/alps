@@ -199,6 +199,7 @@ export const es = {
       portuguese: 'Português (Portugal)',
       danish: 'Dansk',
       dutch: 'Nederlands',
+      swedish: 'Svenska',
       arabic: 'العربية',
       portugueseBrazil: 'Português (Brasil)',
       russian: 'Русский',
@@ -212,6 +213,9 @@ export const es = {
     },
   },
   linkedAccounts: {
+    currentPassword: "Contraseña de la cuenta con la que has iniciado sesión",
+    requiresSecondFactor: "Esta cuenta requiere verificación en dos pasos. Inicia sesión directamente en ella.",
+    verifyBeforeLinking: "Para vincular otra cuenta, primero completa la verificación en dos pasos en esta cuenta.",
     relinkRequired: "Elimina esta cuenta vinculada en los ajustes y vuelve a vincularla con su contraseña actual.",
     accountNotFound: "Esta cuenta ya no está vinculada. Actualiza la lista de cuentas.",
     switchSending: "Espera a que se envíe el mensaje o deshaz el envío antes de cambiar de cuenta.",

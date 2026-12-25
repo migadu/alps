@@ -283,7 +283,7 @@ class AutoLogoutService {
       //
       // The safe direction when the server cannot be told is to sign out anyway.
       try {
-        await fetch('/session', { method: 'DELETE' });
+        await fetch('/session', { method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
       } catch (err) {
         Logger.error('Sign-out request failed; ending the session locally anyway', err);
       }

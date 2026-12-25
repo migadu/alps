@@ -1,8 +1,8 @@
-import { expect, login, resetDav, seedCalendarObject, seedEvent, test } from './fixtures';
+import { apiHeaders, expect, login, resetDav, seedCalendarObject, seedEvent, test } from './fixtures';
 
 test.use({ timezoneId: 'UTC' });
 test.afterEach(async ({ page }) => {
-  await page.request.put('/settings', { data: { hour_format: 'auto' } });
+  await page.request.put('/settings', { headers: apiHeaders, data: { hour_format: 'auto' } });
   await resetDav();
 });
 

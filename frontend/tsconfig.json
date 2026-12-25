@@ -8,6 +8,7 @@
     "types": ["vite/client"],
     "skipLibCheck": true,
     "paths": {
+      "openpgp": ["./node_modules/openpgp"],
       "lit": ["./node_modules/lit"],
       "lit/*": ["./node_modules/lit/*"],
       "@lit/*": ["./node_modules/@lit/*"]

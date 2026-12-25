@@ -259,7 +259,7 @@ func readerPartWithProvider(p provider.MailProvider, mailbox string, uid provide
 		return msg, headerData, bodyData, nil, nil, err
 	}
 	// The bytes, not the part decoded: see handleGetPart.
-	msg, headerData, bodyData, err := p.GetMessagePartRaw(mailbox, uid, partPath, 0)
+	msg, headerData, bodyData, err := p.GetMessagePartRaw(mailbox, uid, partPath, provider.MaxReaderBytes+1)
 	if err != nil {
 		return nil, nil, nil, nil, nil, err
 	}
@@ -292,23 +292,31 @@ func deleteMessagesWithProvider(p provider.MailProvider, mailbox string, uids []
 	return p.DeleteMessages(mailbox, uids)
 }
 
-// messagePartsWithProvider reads the parts of one message at paths, in that
-// order, as they are stored: each one's MIME header and body, its transfer
-// encoding not undone. With one read where the provider can, else one read
-// per part.
-func messagePartsWithProvider(p provider.MailProvider, mailbox string, uid provider.MessageID, paths [][]int) (headers, bodies [][]byte, err error) {
+// messagePartsWithProvider shares a stored-byte budget across all requested
+// parts. The reader can list an omitted part for download. A composition
+// must carry each part in full.
+func messagePartsWithProvider(p provider.MailProvider, mailbox string, uid provider.MessageID, paths [][]int, remaining int64, reader bool) (headers, bodies [][]byte, err error) {
 	type partsReader interface {
-		GetMessagePartsRaw(mailbox string, id provider.MessageID, paths [][]int) ([][]byte, [][]byte, error)
+		GetMessagePartsRawLimit(mailbox string, id provider.MessageID, paths [][]int, budget int64) ([][]byte, [][]byte, error)
 	}
-	if r, ok := p.(partsReader); ok {
-		return r.GetMessagePartsRaw(mailbox, uid, paths)
+	if r, ok := p.(partsReader); ok && !reader {
+		return r.GetMessagePartsRawLimit(mailbox, uid, paths, remaining)
 	}
 	headers, bodies = make([][]byte, len(paths)), make([][]byte, len(paths))
+	remainingHeaders := provider.MaxPartHeaderBytes
 	for i, path := range paths {
-		_, header, body, err := p.GetMessagePartRaw(mailbox, uid, path, 0)
+		_, header, body, err := p.GetMessagePartRaw(mailbox, uid, path, remaining+1)
 		if err != nil {
 			return nil, nil, fmt.Errorf("part %s: %w", formatPartPath(path), err)
 		}
+		if int64(len(body)) > remaining || len(header) > remainingHeaders {
+			if reader {
+				continue
+			}
+			return nil, nil, provider.ErrPartTooLarge
+		}
+		remaining -= int64(len(body))
+		remainingHeaders -= len(header)
 		headers[i], bodies[i] = header, body
 	}
 	return headers, bodies, nil

@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Toggle GPG Encryption',
     decryptedSuccess: 'The content of this message was end-to-end encrypted with GPG.',
+    unsigned: 'The decrypted content is unsigned.',
+    signatureVerified: 'Signature on the decrypted content verified with key',
+    signatureUnverified: 'Could not verify the signature on the decrypted content.',
     decryptedFailed: 'This message is encrypted, but no matching private key was found on the server to decrypt it.',
     passphraseRequired: 'GPG Passphrase Required',
     passphraseSetTitle: 'Set GPG Passphrase',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Import Existing GPG Keypair',
     publicKeyBlock: 'Public Key Block',
     privateKeyBlock: 'Private Key Block',
-    importUnencryptedDesc: 'Paste your public and private key blocks, e.g. from "gpg --armor --export-secret-keys". If the private key is passphrase-protected, you\'ll be asked for its current passphrase, then to set a new one.',
+    importUnencryptedDesc: 'Paste your public and private key blocks, e.g. from "gpg --armor --export-secret-keys". If the private key has a passphrase, you\'ll be asked for it, and it stays the same. If it has none, you\'ll be asked to set one.',
+    importUnprotectedDesc: 'This private key has no passphrase. Because it will be stored on the server, you need to set one to protect it.',
     importIncorrectPassphrase: 'Incorrect passphrase for the private key. Please try again.',
     importKeysBtn: 'Import Keys',
     purgeConfirm: 'Are you sure you want to permanently delete your GPG keys from the server? Past encrypted emails will become unreadable.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'Import Failed',
     passphraseMismatch: 'Passphrases do not match. Please try again.',
     missingPublicKeys: 'Cannot encrypt: Missing public keys for:\n{keys}',
-    attachmentsNotEncryptable: 'Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.'
+    imageUnreadable: 'The message was not sent, because an image in it could not be read. Try again, or remove the image and insert it again.',
+    fileUnreadable: 'The message was not sent, because the file “{name}” could not be read. Try again, or remove the file and attach it again.'
   }
 };

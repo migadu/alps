@@ -42,6 +42,8 @@ provider = "file" # or "letsencrypt"
 >
 > Ensure these ports are accessible. To serve port 443 as an unprivileged user, use port forwarding (e.g., forwarding 443 to 1323) or grant the process `CAP_NET_BIND_SERVICE`, as the shipped systemd unit (`dist/alps.service`) does.
 
+Every HTTPS response, including one forwarded over HTTP by a [trusted proxy](#5-reverse-proxies) with `X-Forwarded-Proto: https`, carries `Strict-Transport-Security: max-age=63072000`. After a successful visit the browser uses HTTPS for that host for two years, across all ports. Setting `[server] hsts_include_subdomains = true` adds `includeSubDomains`. Leave it off unless every subdomain of every host serving ALPS also supports HTTPS.
+
 ALPS does not redirect HTTP to HTTPS unless [`enforce_domain`](#6-one-domain) is set and Let's Encrypt is in use. With `provider = "file"`, nothing listens on port 80. With `provider = "letsencrypt"`, the `acme_http_addr` listener answers ACME challenges, and every other path with 404, or with a redirect to `enforce_domain`. If plain-HTTP visitors should be redirected, the redirect has to come from something in front of ALPS (see [Passing ACME Challenges through a Proxy](#passing-acme-challenges-through-a-proxy)).
 
 Built-in Let's Encrypt supplies default [WebAuthn origins](#webauthn-behind-a-proxy) from its domain list. With file certificates, set `[webauthn] origins` explicitly.
@@ -118,7 +120,7 @@ A warm pass makes sure every listed domain has a certificate and requests one wh
 - A single node runs the passes itself. In a cluster only the leader runs them. A node checks every 15 seconds whether it has become leader, and runs a pass when it has.
 - With S3 storage, a pass is put off while the node is pausing S3 after an error (30 seconds, see [S3 Storage](#s3-storage-multi-node--cluster)), and retried after that pause.
 
-A handshake for a listed domain that has no certificate yet also starts issuance on demand. Once its ClientHello names a listed domain, that handshake has two minutes, separate from `[server] read_timeout_sec`, for the certificate to be found or ordered and for the rest of the handshake, so the first visit can wait out a slow order. The ClientHello itself, and the HTTP request after the handshake, keep the server's usual timeouts.
+A handshake for a listed domain that has no certificate yet also starts issuance on demand. Once its ClientHello names a listed domain, that handshake has two minutes, separate from `[server] read_timeout_sec`, for the certificate to be found or ordered and for the rest of the handshake, so the first visit can wait out a slow order. Once the certificate is ready, the client has at most 10 seconds of that budget to finish TLS. The ClientHello itself and the HTTP request after the handshake keep the server's usual timeouts. Both HTTP listeners use `read_timeout_sec` for the headers and for the entire request.
 
 A node keeps a certificate in memory once it has loaded it, at the first handshake or warm pass that needs it. Its renewal comes due when the certificate has min(30 days, one third of its lifetime) left, or up to an hour after that. A renewal first reads the store again and takes a stored copy that is not yet due for renewal itself, instead of ordering a new one. A renewal that fails is tried again 30 to 60 minutes later, and the current certificate is served meanwhile.
 
@@ -319,7 +321,7 @@ trusted_origins = ["https://webmail.example.com"]
 
 The browser's `Origin` must match an entry exactly (scheme + host + port). Note that this covers only the CSRF check; without `X-Forwarded-Proto` from a trusted proxy, cookies are still issued without `Secure`, so prefer the forwarded-header setup where possible.
 
-Do **not** work around the mismatch by rewriting the `Origin` header in the proxy (`proxy_set_header Origin http://$host;`). The CSRF check compares the `Origin` the browser sent with the expected origin, so the proxy must pass `Origin` through unchanged.
+Do **not** work around the mismatch by rewriting the `Origin` header in the proxy (`proxy_set_header Origin http://$host;`). The CSRF check compares the `Origin` the browser sent with the expected origin, so the proxy must pass `Origin` through unchanged. If the browser sends no `Origin`, ALPS checks `Referer` instead. A request that changes state returns 403 when both are missing. Preserve the [API request headers](PLUGINS.md) as well, including `Content-Type`, `X-Requested-With` and `X-Alps-Account`.
 
 ### Uploads, the Event Stream and Caching
 

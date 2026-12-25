@@ -183,7 +183,7 @@ A routed block accepts the same options as the global block. ALPS checks it when
 
 Settings reads `GET /password/policy` with a signed-in session. It returns `{"min_length":N}`, the effective minimum for the account. `0` means ALPS has no configured minimum.
 
-The Settings page calls `POST /password/change`, which needs a signed-in session. The request is JSON `{"old_password": "...", "password": "..."}` with `Content-Type: application/json`, or the form fields `old_password` and `password`. A success is one of three 200 answers:
+The Settings page calls `POST /password/change`, which needs a signed-in session. The request is JSON `{"old_password": "...", "password": "..."}` with `Content-Type: application/json`, or the form fields `old_password` and `password` with `X-Requested-With: XMLHttpRequest`. Both require an accepted `Origin` or `Referer`. A success is one of three 200 answers:
 - `{"message":"Password successfully changed","code":"password_changed"}`
 - `{"message":"Password changed, but please log in again","code":"reauthenticate"}`
 - `{"message":"Password successfully changed","warning":"linked_accounts_not_refreshed","count":N}`

@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Ativar/desativar criptografia GPG',
     decryptedSuccess: 'O conteúdo desta mensagem foi criptografado de ponta a ponta com GPG.',
+    unsigned: 'O conteúdo descriptografado não está assinado.',
+    signatureVerified: 'Assinatura do conteúdo descriptografado verificada com a chave',
+    signatureUnverified: 'Não foi possível verificar a assinatura do conteúdo descriptografado.',
     decryptedFailed: 'Esta mensagem está criptografada, mas nenhuma chave privada correspondente foi encontrada no servidor para descriptografá-la.',
     passphraseRequired: 'Frase secreta GPG necessária',
     passphraseSetTitle: 'Definir frase secreta GPG',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Importar par de chaves GPG existente',
     publicKeyBlock: 'Bloco da chave pública',
     privateKeyBlock: 'Bloco da chave privada',
-    importUnencryptedDesc: 'Cole os blocos das suas chaves pública e privada, por exemplo, de "gpg --armor --export-secret-keys". Se a chave privada estiver protegida por frase secreta, você precisará informar a frase secreta atual e, em seguida, definir uma nova.',
+    importUnencryptedDesc: 'Cole os blocos das suas chaves pública e privada, por exemplo, de "gpg --armor --export-secret-keys". Se a chave privada estiver protegida por frase secreta, você precisará informá-la, e ela continuará a mesma. Se não tiver uma, você precisará definir uma.',
+    importUnprotectedDesc: 'Esta chave privada não tem frase secreta. Como ela será armazenada no servidor, você precisa definir uma para protegê-la.',
     importIncorrectPassphrase: 'Frase secreta incorreta para a chave privada. Tente novamente.',
     importKeysBtn: 'Importar chaves',
     purgeConfirm: 'Tem certeza de que deseja excluir permanentemente suas chaves GPG do servidor? Os e-mails criptografados anteriormente ficarão ilegíveis.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'Falha na importação',
     passphraseMismatch: 'As frases secretas não coincidem. Tente novamente.',
     missingPublicKeys: 'Não é possível criptografar: faltam chaves públicas para:\n{keys}',
-    attachmentsNotEncryptable: 'Os anexos não podem ser criptografados e seriam enviados sem criptografia. Remova os anexos ou desative a criptografia para enviá-los.'
+    imageUnreadable: 'A mensagem não foi enviada porque não foi possível ler uma imagem nela. Tente novamente ou remova a imagem e insira-a de novo.',
+    fileUnreadable: 'A mensagem não foi enviada porque não foi possível ler o arquivo “{name}”. Tente novamente ou remova o arquivo e anexe-o de novo.'
   }
 };

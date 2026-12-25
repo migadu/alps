@@ -247,6 +247,7 @@ func TestCalendarImportStreamsProcessedObjectsBeforeAllWritesFinish(t *testing.T
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", ical.MIMEType)
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	req.Header.Set("Origin", h.url)
 	req.Header.Set("Accept", "application/x-ndjson")
 	got, err := h.client.Do(req)
@@ -350,6 +351,7 @@ func TestCalendarImportRunsOneImportPerAccountAtATime(t *testing.T) {
 			return
 		}
 		req.Header.Set("Content-Type", ical.MIMEType)
+		req.Header.Set("X-Requested-With", "XMLHttpRequest")
 		req.Header.Set("Origin", h.url)
 		res, err := h.client.Do(req)
 		if err != nil {
@@ -415,6 +417,7 @@ func (h *harness) importCalendar(path, data string) response {
 		h.t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", ical.MIMEType)
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	req.Header.Set("Origin", h.url)
 	got, err := h.client.Do(req)
 	if err != nil {

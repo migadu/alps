@@ -204,6 +204,7 @@ export const ko = {
       portuguese: 'Português (Portugal)',
       danish: 'Dansk',
       dutch: 'Nederlands',
+      swedish: 'Svenska',
       arabic: 'العربية',
       portugueseBrazil: 'Português (Brasil)',
       russian: 'Русский',
@@ -217,6 +218,9 @@ export const ko = {
     }
   },
   linkedAccounts: {
+    currentPassword: "로그인한 계정의 비밀번호",
+    requiresSecondFactor: "이 계정에는 2단계 인증이 필요합니다. 해당 계정에 직접 로그인하세요.",
+    verifyBeforeLinking: "다른 계정을 연결하려면 먼저 이 계정에서 2단계 인증을 완료하세요.",
     relinkRequired: "설정에서 이 연결된 계정을 제거한 다음 현재 비밀번호로 다시 연결하세요.",
     accountNotFound: "이 계정은 더 이상 연결되어 있지 않습니다. 계정 목록을 새로고침하세요.",
     switchSending: "계정을 전환하기 전에 메시지 전송이 완료될 때까지 기다리거나 전송을 취소하세요.",

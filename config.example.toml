@@ -51,6 +51,10 @@ debug = false
 # Origin header must match one of these exactly (scheme + host [+ port]).
 # trusted_origins = ["https://webmail.example.com"]
 
+# HTTPS responses ask the browser to use HTTPS for this host for two years.
+# Extend that policy to every subdomain only if all of them support HTTPS.
+# hsts_include_subdomains = false
+
 # The one domain to open the webmail under (default: none, no redirect)
 # Opened under any other domain, ALPS redirects the browser to
 # https://<enforce_domain>, at the same path. Write the domain alone, with a
@@ -69,8 +73,9 @@ debug = false
 # session the server has lost (after a restart, for one) can be restored
 # without a new sign-in, and "Stay signed in after closing the browser" can
 # keep a sign-in for up to 30 days (see docs/SESSIONS.md). Without it, no
-# login token is issued and no session is restored. A login token is accepted
-# for at most 30 days after it was issued. An invalid key stops startup.
+# login token is issued and no session is restored. All restores respect the
+# original absolute_session_hours deadline. Without "Stay signed in", the
+# token lasts at most session_minutes. An invalid key stops startup.
 # login_key is also required for linked accounts: without it, linking an
 # account is refused, because the linked accounts' passwords are stored
 # encrypted with this key. In the same way it encrypts the separate CalDAV and
@@ -208,14 +213,15 @@ smtp_timeout_sec = 30
 
 # Maximum total concurrent sessions globally (default: 10000)
 # 0 keeps the default, and a negative value, such as -1, turns the global
-# limit off. When it is reached, the session used least recently is ended to
-# make room.
+# limit off. At capacity, pending sessions go first, then temporary ones,
+# then signed-in browsers, least recently used first within each group. A
+# pending sign-in is refused if only signed-in browsers remain.
 max_sessions = 10000
 
 # Maximum concurrent sessions per user (default: 10)
 # 0 keeps the default, and a negative value, such as -1, turns the per-user
-# limit off. It keeps one account from holding more sessions than this. When
-# it is reached, that user's session used least recently is ended.
+# limit off. The mailbox address counts case-insensitively. The same
+# priority applies here before the global limit.
 max_sessions_per_user = 10
 
 # Example configurations for different deployment sizes:

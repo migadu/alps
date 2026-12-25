@@ -1,6 +1,8 @@
 package alps
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 
@@ -40,17 +42,43 @@ func (s *Session) ReadWebAuthn(out interface{}) error {
 // webAuthnEnabled reports whether signing in to the account takes a second
 // factor: it is on, with at least one security key or an authenticator app.
 func (s *Session) webAuthnEnabled() (bool, error) {
-	var data map[string]interface{}
-	if err := s.ReadWebAuthn(&data); errors.Is(err, provider.ErrNoStoreEntry) {
-		return false, nil
-	} else if err != nil {
-		return false, err
+	id, err := s.signInFactors()
+	return id != "", err
+}
+
+// Only the enrolled factors identify this generation. Signature counters,
+// the last TOTP step, recovery code use and display names change independently.
+type factorRecord struct {
+	Enabled     bool `json:"enabled"`
+	Credentials []struct {
+		Credential struct {
+			ID        string `json:"id"`
+			PublicKey string `json:"publicKey"`
+		} `json:"credential"`
+		AddedAt string `json:"added_at"`
+	} `json:"credentials"`
+	TOTP struct {
+		Secret string `json:"secret_enc"`
+	} `json:"totp"`
+}
+
+func (f factorRecord) fingerprint() string {
+	if !f.Enabled || len(f.Credentials) == 0 && f.TOTP.Secret == "" {
+		return ""
 	}
-	enabled, _ := data["enabled"].(bool)
-	credentials, _ := data["credentials"].([]interface{})
-	totp, _ := data["totp"].(map[string]interface{})
-	secret, _ := totp["secret_enc"].(string)
-	return enabled && (len(credentials) > 0 || secret != ""), nil
+	raw, _ := json.Marshal(f)
+	digest := sha256.Sum256(raw)
+	return hex.EncodeToString(digest[:])
+}
+
+func (s *Session) signInFactors() (string, error) {
+	var factors factorRecord
+	if err := s.ReadWebAuthn(&factors); errors.Is(err, provider.ErrNoStoreEntry) {
+		return "", nil
+	} else if err != nil {
+		return "", err
+	}
+	return factors.fingerprint(), nil
 }
 
 // TrustLinkedAccountsVersion is stored beside trust in linked accounts, as

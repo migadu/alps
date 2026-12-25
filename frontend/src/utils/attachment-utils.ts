@@ -73,7 +73,7 @@ export function abortUploads(attachments: Attachment[]): void {
 export async function deleteAttachment(uuid: string) {
   try {
     await fetch(`/attachments/${uuid}`, {
-      method: 'DELETE'
+      method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest' }
     });
   } catch (err) {
     Logger.error('Failed to delete attachment from server:', err);
@@ -159,6 +159,7 @@ export function uploadFiles(
     activeUploads.set(tempId, xhr);
     xhr.open('POST', `/attachments?composer_id=${encodeURIComponent(composerId)}`, true);
 
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
         const progress = Math.round((event.loaded / event.total) * 100);
@@ -272,4 +273,29 @@ export function inlinePartsOf(structure: any, quote: string): CarriedPart[] {
   };
   walk(structure, '');
   return parts;
+}
+
+/**
+ * What a composer opened on a message carries of it: `files`, attachments as
+ * the server lists them, and the body's own parts that are not among them.
+ *
+ * A file that is also a part of the body, as an image filed with no
+ * disposition or as an attachment, stays a file to the user, and keeps the
+ * Content-ID the HTML shows it by: an encrypted message can hold the images
+ * its text shows, and no other file.
+ */
+export function carriedParts(files: any[], structure: any, html: string): CarriedPart[] {
+  const own = inlinePartsOf(structure, html);
+  const listed = files.map((a): CarriedPart => {
+    const partPath = a.Path ? a.Path.join('.') : undefined;
+    const contentId = own.find(part => part.partPath === partPath)?.contentId;
+    return {
+      name: a.Filename || 'attachment',
+      size: a.Size || 0,
+      type: a.MIMEType || 'application/octet-stream',
+      partPath,
+      ...(contentId && { contentId }),
+    };
+  });
+  return [...listed, ...own.filter(part => !listed.some(a => a.partPath === part.partPath))];
 }

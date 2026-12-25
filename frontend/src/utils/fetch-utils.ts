@@ -179,6 +179,15 @@ async function fetchAttempts(url: RequestInfo | URL, options: RequestInit, timeo
   // Only a GET is replayed. It is the one method here with no side effect; a
   // replayed POST could send a message or apply a move twice.
   const method = (options.method ?? (url instanceof Request ? url.method : 'GET')).toUpperCase();
+  // A non-JSON write needs a header that a browser form cannot supply.
+  // Leave the composer's own account header and multipart boundary alone.
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    const headers = new Headers(options.headers ?? (url instanceof Request ? url.headers : undefined));
+    if (headers.get('Content-Type') !== 'application/json' && !headers.get('X-Alps-Account')) {
+      headers.set('X-Requested-With', 'XMLHttpRequest');
+      options = { ...options, headers };
+    }
+  }
   const attempts = method === 'GET' ? RETRY_DELAYS_MS.length + 1 : 1;
   // The caller's own signal: a page that closed, or a newer read that replaced
   // this one. Each attempt sends a signal of its own, for the deadline, and

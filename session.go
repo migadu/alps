@@ -11,9 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
+	"maps"
 	"mime/multipart"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -112,7 +115,9 @@ type Session struct {
 	address            string // see Address
 	token              string
 	id                 string    // names the session in the log, see sessionLogID
-	created            time.Time // when the password was accepted
+	created            time.Time // when this in-memory session was opened
+	signedIn           time.Time // original password sign-in across restores and switches
+	factorID           string    // enrolled factors at the time this session opened
 	closed             chan struct{}
 	done               chan struct{} // closed after the timeout goroutine tears down
 	pings              chan struct{}
@@ -316,8 +321,19 @@ func (s *Session) ID() string {
 	return s.id
 }
 
+// Match the alps_2fa_pending cookie. Requests during verification cannot
+// extend this window. A session issued before enrolment has no pending cookie.
+const pendingSessionLimit = 5 * time.Minute
+
+func (s *Session) pendingSecondFactor() bool {
+	return s.Requires2FA() && !s.IsAuthenticated2FA()
+}
+
 // GetSessionDuration returns the effective session duration for this user.
 func (s *Session) GetSessionDuration() time.Duration {
+	if s.pendingSecondFactor() && (s.duration <= 0 || s.duration > pendingSessionLimit) {
+		return pendingSessionLimit
+	}
 	return s.duration
 }
 
@@ -328,7 +344,10 @@ func (s *Session) Cache() *Cache {
 
 // SetAuthenticated2FA marks this session as having completed 2FA verification.
 func (s *Session) SetAuthenticated2FA(authenticated bool) {
-	s.authenticated2FA.Store(authenticated)
+	if s.authenticated2FA.Swap(authenticated) != authenticated {
+		// Rearm with the account's own idle window after verification.
+		s.ping()
+	}
 }
 
 // IsAuthenticated2FA returns whether this session has completed 2FA verification.
@@ -1610,20 +1629,19 @@ func (sm *SessionManager) absoluteDeadlineFrom(start time.Time) time.Time {
 // When idle timeout is disabled (s.duration <= 0), it waits until the absolute
 // deadline, or for 1 year if no absolute deadline is configured.
 func (s *Session) nextTimeout() time.Duration {
+	d := s.GetSessionDuration()
 	if !s.absoluteDeadline.IsZero() {
 		remaining := time.Until(s.absoluteDeadline)
-		if remaining <= 0 {
-			return 0
+		if d <= 0 || remaining < d {
+			d = remaining
 		}
-		if s.duration <= 0 || remaining < s.duration {
-			return remaining
-		}
-		return s.duration
+	} else if d <= 0 {
+		d = 8760 * time.Hour
 	}
-	if s.duration <= 0 {
-		return 8760 * time.Hour
+	if !s.issued.Load() && s.pendingSecondFactor() {
+		d = min(d, time.Until(s.created.Add(pendingSessionLimit)))
 	}
-	return s.duration
+	return d
 }
 
 // ending says why the session's timeout goroutine stopped: the reason it was
@@ -1696,57 +1714,41 @@ func (sm *SessionManager) Get(token string) (*Session, error) {
 	return sm.get(token)
 }
 
-func (sm *SessionManager) evictOldestSession() {
-	var oldestToken string
-	var oldestTime int64 = -1
-
-	for token, session := range sm.sessions {
-		accessTime := session.lastAccess.Load()
-		if oldestTime == -1 || accessTime < oldestTime {
-			oldestToken = token
-			oldestTime = accessTime
+// Prefer sessions awaiting verification, then temporary sessions, then
+// issued sessions. Within each group, make room in least-recently-used order.
+// The caller holds sm.locker.
+func (sm *SessionManager) evictOldest(tokens iter.Seq[string], pending bool) error {
+	var oldest *Session
+	var best int
+	var oldestTime int64
+	for token := range tokens {
+		s := sm.sessions[token]
+		if s == nil {
+			continue
+		}
+		priority := 2
+		if s.pendingSecondFactor() {
+			priority = 0
+		} else if !s.issued.Load() {
+			priority = 1
+		} else if pending {
+			// A new sign-in awaiting verification must leave a full set
+			// of signed-in browsers in place.
+			continue
+		}
+		last := s.lastAccess.Load()
+		if oldest == nil || priority < best || priority == best && last < oldestTime {
+			oldest, best, oldestTime = s, priority, last
 		}
 	}
-
-	if oldestToken != "" {
-		if session, ok := sm.sessions[oldestToken]; ok {
-			t := time.Unix(0, oldestTime)
-			sm.logger.Printf("Evicting oldest session due to global limit: session=%s, username=%s, last_access=%v",
-				session.id, session.username, t)
-			session.CloseWithReason("evicted")
-			sm.removeSession(oldestToken)
-		}
+	if oldest == nil {
+		return &provider.LimitError{Cause: errors.New("session limit reached")}
 	}
-}
-
-func (sm *SessionManager) evictOldestUserSession(username string) {
-	tokens, ok := sm.userSessions[username]
-	if !ok || len(tokens) == 0 {
-		return
-	}
-
-	var oldestToken string
-	var oldestTime int64 = -1
-
-	for _, token := range tokens {
-		if session, exists := sm.sessions[token]; exists {
-			accessTime := session.lastAccess.Load()
-			if oldestTime == -1 || accessTime < oldestTime {
-				oldestToken = token
-				oldestTime = accessTime
-			}
-		}
-	}
-
-	if oldestToken != "" {
-		if session, ok := sm.sessions[oldestToken]; ok {
-			t := time.Unix(0, oldestTime)
-			sm.logger.Printf("Evicting oldest session for user due to per-user limit: session=%s, username=%s, last_access=%v",
-				session.id, username, t)
-			session.CloseWithReason("evicted")
-			sm.removeSession(oldestToken)
-		}
-	}
+	sm.logger.Printf("Evicting session at capacity: session=%s, username=%s, last_access=%v",
+		oldest.id, oldest.username, time.Unix(0, oldestTime))
+	oldest.CloseWithReason("evicted")
+	sm.removeSession(oldest.token)
+	return nil
 }
 
 // removeSession removes a session from all tracking maps
@@ -1757,7 +1759,7 @@ func (sm *SessionManager) removeSession(token string) {
 		return
 	}
 
-	username := session.username
+	username := strings.ToLower(session.Address())
 	delete(sm.sessions, token)
 
 	// Remove from user sessions list
@@ -1810,6 +1812,10 @@ func (sm *SessionManager) evictOldestAttachment() bool {
 // Put connects to the mail provider and creates a new session. If authentication
 // fails, the error will be of type AuthError.
 func (sm *SessionManager) Put(username, password string) (*Session, error) {
+	return sm.put(username, password, time.Time{}, "")
+}
+
+func (sm *SessionManager) put(username, password string, signedIn time.Time, verifiedFactorID string) (*Session, error) {
 	// Connect to provider for authentication check
 	p, err := sm.connectProvider(username, password)
 	if err != nil {
@@ -1859,7 +1865,11 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 	})
 	s.provider = p
 	s.created = time.Now()
-	s.absoluteDeadline = sm.absoluteDeadlineFrom(s.created)
+	if signedIn.IsZero() {
+		signedIn = s.created
+	}
+	s.signedIn = signedIn
+	s.absoluteDeadline = sm.absoluteDeadlineFrom(signedIn)
 	s.lastAccess.Store(s.created.UnixNano())
 
 	// Read the user's settings (auto-logout duration, 2FA) BEFORE taking the
@@ -1869,29 +1879,33 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 	s.duration = sm.calculateSessionDuration(s.Store())
 	// A sign-in whose second factor cannot be looked up does not go ahead
 	// without one. It used to, whenever the record could not be read.
-	requires2FA, err := s.webAuthnEnabled()
+	s.factorID, err = s.signInFactors()
 	if err != nil {
 		return nil, fmt.Errorf("failed to check whether %s signs in with 2FA: %w", username, err)
 	}
-	s.requires2FA.Store(requires2FA)
+	if !s.absoluteDeadline.IsZero() && !time.Now().Before(s.absoluteDeadline) {
+		return nil, ErrSessionExpired
+	}
+	// Only a restore can bring proof of the current factors. Check it
+	// before deciding whether this session needs a pending slot.
+	s.requires2FA.Store(s.factorID != "")
+	s.authenticated2FA.Store(verifiedFactorID != "" && verifiedFactorID == s.factorID)
 	s.noteSecondFactorRead()
 
 	sm.locker.Lock()
 	defer sm.locker.Unlock()
 
-	// Enforce global session limit
-	for sm.maxSessions > 0 && len(sm.sessions) >= sm.maxSessions {
-		sm.logger.Printf("Global session limit reached (%d/%d), evicting oldest session",
-			len(sm.sessions), sm.maxSessions)
-		sm.evictOldestSession()
+	// Make room within the account first. That can satisfy both limits.
+	account := strings.ToLower(s.Address())
+	pending := s.pendingSecondFactor()
+	for sm.maxSessionsPerUser > 0 && len(sm.userSessions[account]) >= sm.maxSessionsPerUser {
+		if err := sm.evictOldest(slices.Values(sm.userSessions[account]), pending); err != nil {
+			return nil, err
+		}
 	}
-
-	// Enforce per-user session limit
-	if sm.maxSessionsPerUser > 0 {
-		for len(sm.userSessions[username]) >= sm.maxSessionsPerUser {
-			sm.logger.Printf("Per-user session limit reached for %s (%d/%d), evicting oldest session",
-				username, len(sm.userSessions[username]), sm.maxSessionsPerUser)
-			sm.evictOldestUserSession(username)
+	for sm.maxSessions > 0 && len(sm.sessions) >= sm.maxSessions {
+		if err := sm.evictOldest(maps.Keys(sm.sessions), pending); err != nil {
+			return nil, err
 		}
 	}
 
@@ -1924,7 +1938,7 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 
 	// Track the session
 	sm.sessions[token] = s
-	sm.userSessions[username] = append(sm.userSessions[username], token)
+	sm.userSessions[account] = append(sm.userSessions[account], token)
 
 	if sm.runningSessions == nil {
 		sm.runningSessions = make(map[*Session]struct{})
@@ -2071,7 +2085,7 @@ func (sm *SessionManager) SwitchAccount(currentSession *Session, targetUsername 
 	}
 
 	// Create new session with the linked account
-	newSession, err := sm.Put(targetUsername, password)
+	newSession, err := sm.put(targetUsername, password, currentSession.signedIn, "")
 	if err != nil {
 		var authErr provider.AuthError
 		if errors.As(err, &authErr) {

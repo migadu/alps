@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Uključi/isključi GPG šifrovanje',
     decryptedSuccess: 'Sadržaj ove poruke je šifrovan s kraja na kraj pomoću GPG-a.',
+    unsigned: 'Dešifrovani sadržaj nije potpisan.',
+    signatureVerified: 'Potpis dešifrovanog sadržaja potvrđen je ključem',
+    signatureUnverified: 'Nije moguće potvrditi potpis dešifrovanog sadržaja.',
     decryptedFailed: 'Ova poruka je kriptovana, ali na serveru nije pronađen odgovarajući privatni ključ za njeno dekriptovanje.',
     passphraseRequired: 'GPG lozinka je obavezna',
     passphraseSetTitle: 'Postavi GPG lozinku',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Uvezi postojeći GPG par ključeva',
     publicKeyBlock: 'Blok javnog ključa',
     privateKeyBlock: 'Blok privatnog ključa',
-    importUnencryptedDesc: 'Nalepite blokove javnog i privatnog ključa, npr. iz "gpg --armor --export-secret-keys". Ako je privatni ključ zaštićen lozinkom, zatražićemo trenutnu lozinku, a zatim da postavite novu.',
+    importUnencryptedDesc: 'Nalepite blokove javnog i privatnog ključa, npr. iz "gpg --armor --export-secret-keys". Ako je privatni ključ zaštićen lozinkom, zatražićemo je i ona ostaje ista. Ako nema lozinku, zatražićemo da je postavite.',
+    importUnprotectedDesc: 'Ovaj privatni ključ nema lozinku. Pošto će biti sačuvan na serveru, postavite lozinku da biste ga zaštitili.',
     importIncorrectPassphrase: 'Pogrešna lozinka za privatni ključ. Pokušajte ponovo.',
     importKeysBtn: 'Uvezi ključeve',
     purgeConfirm: 'Da li ste sigurni da želite trajno obrisati GPG ključeve sa servera? Ranije kriptovane poruke će postati nečitljive.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'Uvoz nije uspeo',
     passphraseMismatch: 'Lozinke se ne poklapaju. Pokušajte ponovo.',
     missingPublicKeys: 'Nije moguće kriptovati poruku: Nedostaju javni ključevi za:\n{keys}',
-    attachmentsNotEncryptable: 'Prilozi se ne mogu kriptovati i bili bi poslati nekriptovani. Uklonite priloge ili isključite kriptovanje da biste ih poslali.'
+    imageUnreadable: 'Poruka nije poslata jer nije bilo moguće pročitati sliku u njoj. Pokušajte ponovo ili uklonite sliku i umetnite je ponovo.',
+    fileUnreadable: 'Poruka nije poslata jer nije bilo moguće pročitati datoteku „{name}“. Pokušajte ponovo ili uklonite datoteku i priložite je ponovo.'
   }
 };

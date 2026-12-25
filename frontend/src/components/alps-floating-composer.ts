@@ -3,7 +3,7 @@ import { customElement, eventOptions, property, state } from 'lit/decorators.js'
 import { consume } from '@lit/context';
 import {
   appendAttachmentFields, appendSenderFields, bccRecipients, composeContext,
-  discardedInlineAfterSave, draftContentKey, incompleteSender, keptAfterSave,
+  attachmentSource, discardedInlineAfterSave, draftContentKey, incompleteSender, keptAfterSave, localFile,
   postedAttachments, quoteSourceAfterSave, recoverUploads, releaseOmittedUploads,
   recipientField, reconcileSavedAttachments, uploadGone,
 } from '../store/compose-store';
@@ -26,9 +26,7 @@ import './alps-attachment-list.js';
 import './alps-emoji-selector-popup.js';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { settingsContext, SettingsStore } from '../store/settings-store';
-import { signatureImage } from '../utils/signature';
 import { cidReferencesOf } from '../utils/html-sanitizer';
-import { attachmentPartUrl } from '../utils/attachment-url';
 import { Logger } from '../utils/logger';
 import { isComposingKey } from '../utils/active-element';
 import { appendReplyFields } from '../utils/reply-context';
@@ -41,9 +39,6 @@ const CUSTOM_SENDER = ':custom:';
 
 /** A draft on the server: its mailbox, and its UID there. */
 type StoredDraft = { mailbox: string; uid: string };
-
-// Only needed until the first draft save. A symbol keeps the File out of local storage.
-const previewFile = Symbol('previewFile');
 
 function hasBody(c: ComposerInstance): boolean {
   if (c.text?.trim()) return true;
@@ -1155,7 +1150,7 @@ export class AlpsFloatingComposer extends LitElement {
       }
 
       this._keepFirstSender(currentInstance, account);
-      releaseOmittedUploads(currentInstance);
+      releaseOmittedUploads(currentInstance, finalFormData);
       // The server deleted the draft this message was saved as. The re-sync
       // takes its row off the list, but a reader showing it, on its own or as
       // a card in a conversation, is told as a discard tells it
@@ -1394,13 +1389,7 @@ export class AlpsFloatingComposer extends LitElement {
 
   private _imageSource = (id: string): File | string | undefined => {
     const c = this.composeStore.getComposer(this.instance.id) ?? this.instance;
-    const image = c.attachments?.find(a => a.inline && a.contentId === id);
-    if (image?.signatureImage && signatureImage(image.signatureImage)) return image.signatureImage;
-    if (image?.[previewFile]) return image[previewFile];
-    // The saved draft holds every part, renumbered. Until there is one, the
-    // parts are those of the message the composer was opened from.
-    const holder = c.draftUid ? { mailbox: c.draftMailbox, uid: c.draftUid } : c.quoteSource;
-    return attachmentPartUrl(holder?.mailbox || '', holder?.uid, { Path: image?.partPath }) || undefined;
+    return attachmentSource(c, c.attachments?.find(a => a.inline && a.contentId === id));
   };
 
   private _pickImages() {
@@ -1451,7 +1440,8 @@ export class AlpsFloatingComposer extends LitElement {
         const currentAttachments = composer?.attachments || [];
         const contentId = inline && imageTypes.includes(file.type) ? tempId + '@alps' : '';
         const newAttachment = {
-          ...(contentId && { inline: true, inserted: true, contentId, [previewFile]: file }),
+          ...(contentId && { inline: true, inserted: true, contentId }),
+          [localFile]: file,
           _tempId: tempId,
           filename: file.name,
           size: file.size,

@@ -2,33 +2,195 @@ package alpsbase
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/migadu/alps"
+	"golang.org/x/net/idna"
 )
 
-// scriptRegex removes script from a fetched BIMI logo. It is the layer under
-// the sandboxing CSP and nosniff the avatar is served with, not the only one.
-//
-// A script element can be self-closing (`<script href="…"/>`) or left
-// unclosed, and an attribute may have whitespace around its `=`; the earlier
-// pattern matched only `<script>…</script>` and `on…="…"` written tight, so
-// `onload = "…"` and a self-closing script passed through untouched.
-var scriptRegex = regexp.MustCompile(`(?i)<script\b[^>]*/>|<script\b[\s\S]*?</script\s*>|<script\b[^>]*>|\bon[a-z]+\s*=\s*"[^"]*"|\bon[a-z]+\s*=\s*'[^']*'|\bon[a-z]+\s*=\s*[^\s>"']+|javascript\s*:`)
-
+// A BIMI logo is a static SVG document. Validate all of it and keep its
+// original bytes, so namespace declarations and references stay intact.
+// Always serve the result as a separate, sandboxed image.
 func sanitizeSVG(raw []byte) []byte {
-	return scriptRegex.ReplaceAll(raw, []byte(""))
+	if len(raw) > maxBIMISize {
+		return nil
+	}
+	d := xml.NewDecoder(bytes.NewReader(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))))
+	depth := 0
+	inStyle := 0
+	seenRoot := false
+	for {
+		start := d.InputOffset()
+		token, err := d.Token()
+		if err == io.EOF && seenRoot && depth == 0 {
+			return raw
+		}
+		if err != nil {
+			return nil
+		}
+		switch t := token.(type) {
+		case xml.StartElement:
+			if depth == 0 {
+				if seenRoot || t.Name.Local != "svg" {
+					return nil
+				}
+				seenRoot = true
+			}
+			depth++
+			if depth > 128 || (t.Name.Space != "" && t.Name.Space != "http://www.w3.org/2000/svg") {
+				return nil
+			}
+			local := strings.ToLower(t.Name.Local)
+			switch local {
+			case "script", "foreignobject", "animate", "animatemotion", "animatetransform", "animatecolor", "set", "discard",
+				"handler", "listener", "iframe", "embed", "object", "audio", "video", "animation", "prefetch":
+				return nil
+			case "style":
+				inStyle++
+			}
+			attrs := make(map[xml.Name]bool, len(t.Attr))
+			for _, attr := range t.Attr {
+				name := strings.ToLower(attr.Name.Local)
+				if attrs[attr.Name] || strings.HasPrefix(name, "on") || name == "base" {
+					return nil
+				}
+				attrs[attr.Name] = true
+				if (name == "href" || name == "src") && !strings.HasPrefix(attr.Value, "#") {
+					return nil
+				}
+				if name == "style" {
+					if !isSafeSVGStyle(attr.Value) {
+						return nil
+					}
+				} else if !hasOnlyLocalFuncIRI(attr.Value) {
+					return nil
+				}
+			}
+		case xml.EndElement:
+			if strings.ToLower(t.Name.Local) == "style" && inStyle > 0 {
+				inStyle--
+			}
+			depth--
+		case xml.CharData:
+			if depth == 0 && len(bytes.TrimSpace(t)) != 0 {
+				return nil
+			}
+			if inStyle > 0 && !isSafeSVGStyle(string(t)) {
+				return nil
+			}
+		case xml.Directive:
+			return nil
+		case xml.ProcInst:
+			if start != 0 || t.Target != "xml" {
+				return nil
+			}
+		}
+	}
+}
+
+func isSafeSVGStyle(css string) bool {
+	if strings.ContainsRune(css, '\\') {
+		return false
+	}
+	var stripped strings.Builder
+	for i := 0; i < len(css); {
+		if i+1 < len(css) && css[i] == '/' && css[i+1] == '*' {
+			end := strings.Index(css[i+2:], "*/")
+			if end < 0 {
+				return false
+			}
+			i += end + 4
+			continue
+		}
+		stripped.WriteByte(css[i])
+		i++
+	}
+	clean := stripped.String()
+	lower := strings.ToLower(clean)
+	for _, banned := range []string{"@import", "expression(", "behavior:", "-moz-binding"} {
+		if strings.Contains(lower, banned) {
+			return false
+		}
+	}
+	return hasOnlyLocalFuncIRI(clean)
+}
+
+func isCSSSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'
+}
+
+func isCSSIdentChar(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'
+}
+
+func hasOnlyLocalFuncIRI(s string) bool {
+	lower := strings.ToLower(s)
+	for pos := 0; pos < len(lower); {
+		idx := strings.Index(lower[pos:], "url(")
+		if idx < 0 {
+			return true
+		}
+		at := pos + idx
+		if at > 0 && isCSSIdentChar(lower[at-1]) {
+			pos = at + 4
+			continue
+		}
+		i := at + 4
+		for i < len(s) && isCSSSpace(s[i]) {
+			i++
+		}
+		var quote byte
+		if i < len(s) && (s[i] == '\'' || s[i] == '"') {
+			quote = s[i]
+			i++
+			for i < len(s) && isCSSSpace(s[i]) {
+				i++
+			}
+		}
+		if i >= len(s) || s[i] != '#' {
+			return false
+		}
+		i++
+		idStart := i
+		for i < len(s) && s[i] != ')' && s[i] != '\'' && s[i] != '"' && !isCSSSpace(s[i]) {
+			i++
+		}
+		if i == idStart {
+			return false
+		}
+		for i < len(s) && isCSSSpace(s[i]) {
+			i++
+		}
+		if quote != 0 {
+			if i >= len(s) || s[i] != quote {
+				return false
+			}
+			i++
+			for i < len(s) && isCSSSpace(s[i]) {
+				i++
+			}
+		}
+		if i >= len(s) || s[i] != ')' {
+			return false
+		}
+		pos = i + 1
+	}
+	return true
+}
+
+func serveBIMILogo(ctx *alps.Context, data []byte) error {
+	ctx.Response.Header().Set("Content-Disposition", `inline; filename="avatar.svg"`)
+	ctx.Response.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	ctx.Response.Header().Set("X-Content-Type-Options", "nosniff")
+	return ctx.Stream(http.StatusOK, "image/svg+xml", bytes.NewReader(data))
 }
 
 func bimiNotFound(ctx *alps.Context, msg string) error {
@@ -97,6 +259,8 @@ func dmarcPolicy(txts []string) string {
 // about the domain; not zero, so a resolver outage is not a lookup per avatar.
 const bimiRetryAfter = 5 * time.Minute
 
+var bimiLabel = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
+
 func handleBIMIAvatar(ctx *alps.Context) error {
 	ctx.Response.Header().Set("Cache-Control", "public, max-age=86400")
 
@@ -110,30 +274,32 @@ func handleBIMIAvatar(ctx *alps.Context) error {
 		selector = "default"
 	}
 
-	domain = strings.ToLower(domain)
+	domain, err := idna.Lookup.ToASCII(domain)
+	domain = strings.TrimSuffix(domain, ".")
 	selector = strings.ToLower(selector)
+	if err != nil || !strings.Contains(domain, ".") || net.ParseIP(domain) != nil ||
+		!bimiLabel.MatchString(selector) || len(selector)+len("._bimi.")+len(domain) > 253 {
+		return alps.NewHTTPError(http.StatusBadRequest, "invalid BIMI domain or selector")
+	}
+	for label := range strings.SplitSeq(domain, ".") {
+		if !bimiLabel.MatchString(label) {
+			return alps.NewHTTPError(http.StatusBadRequest, "invalid BIMI domain")
+		}
+	}
 
-	cacheDir := filepath.Join(os.TempDir(), "alps-avatars")
-	os.MkdirAll(cacheDir, 0755)
-
-	hashBytes := sha256.Sum256([]byte(selector + ":" + domain))
-	hash := hex.EncodeToString(hashBytes[:])
-	cacheFile := filepath.Join(cacheDir, hash+".svg")
-	negCacheFile := filepath.Join(cacheDir, hash+".neg")
-
-	if _, err := os.Stat(negCacheFile); err == nil {
+	root, err := openBIMICache(true)
+	if err == nil {
+		defer root.Close()
+	}
+	cache := newBIMICache(root, selector, domain)
+	switch answer, data := cache.read(); answer {
+	case bimiNoLogo:
 		return bimiNotFound(ctx, "BIMI avatar not found (negative cache)")
-	}
-
-	if data, err := os.ReadFile(cacheFile); err == nil {
-		ctx.Response.Header().Set("Content-Type", "image/svg+xml")
-		ctx.Response.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-		ctx.Response.Header().Set("X-Content-Type-Options", "nosniff")
-		return ctx.Stream(http.StatusOK, "image/svg+xml", bytes.NewReader(data))
-	}
-
-	retryFile := filepath.Join(cacheDir, hash+".retry")
-	if info, err := os.Stat(retryFile); err == nil && time.Since(info.ModTime()) < bimiRetryAfter {
+	case bimiLogoFound:
+		if logo := sanitizeSVG(data); logo != nil {
+			return serveBIMILogo(ctx, logo)
+		}
+	case bimiRetry:
 		return bimiUnavailable(ctx, "BIMI avatar unavailable (retry later)")
 	}
 
@@ -143,12 +309,11 @@ func handleBIMIAvatar(ctx *alps.Context) error {
 	// failure, or a 5xx is not an answer, and was cached as one, so a single
 	// blip hid a sender's logo for up to seven days.
 	notFound := func() error {
-		os.Remove(retryFile)
-		os.WriteFile(negCacheFile, []byte(""), 0644)
+		cache.write(bimiNoLogo, nil)
 		return bimiNotFound(ctx, "BIMI avatar not found")
 	}
 	retryLater := func(msg string) error {
-		os.WriteFile(retryFile, []byte(""), 0644)
+		cache.write(bimiRetry, nil)
 		return bimiUnavailable(ctx, msg)
 	}
 
@@ -204,41 +369,14 @@ func handleBIMIAvatar(ctx *alps.Context) error {
 		return notFound()
 	}
 
-	const maxBIMISize = 1 * 1024 * 1024 // 1 MiB cap
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBIMISize))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBIMISize+1))
 	if err != nil {
 		return retryLater("BIMI logo fetch failed")
 	}
-	os.Remove(retryFile)
-
-	sanitized := sanitizeSVG(body)
-	os.WriteFile(cacheFile, sanitized, 0644)
-
-	ctx.Response.Header().Set("Content-Type", "image/svg+xml")
-	ctx.Response.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	ctx.Response.Header().Set("X-Content-Type-Options", "nosniff")
-	return ctx.Stream(http.StatusOK, "image/svg+xml", bytes.NewReader(sanitized))
-}
-
-func cleanupBIMIAvatars() error {
-	cacheDir := filepath.Join(os.TempDir(), "alps-avatars")
-	entries, err := os.ReadDir(cacheDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
+	logo := sanitizeSVG(body)
+	if logo == nil {
+		return notFound()
 	}
-
-	threshold := time.Now().Add(-7 * 24 * time.Hour) // 7 days
-	for _, entry := range entries {
-		info, err := entry.Info()
-		if err != nil {
-			continue
-		}
-		if info.ModTime().Before(threshold) {
-			os.Remove(filepath.Join(cacheDir, entry.Name()))
-		}
-	}
-	return nil
+	cache.write(bimiLogoFound, logo)
+	return serveBIMILogo(ctx, logo)
 }

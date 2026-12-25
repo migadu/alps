@@ -1,13 +1,20 @@
 import { html, type TemplateResult } from 'lit';
+import type { Key, PrivateKey, UserID } from 'openpgp';
+import { registry } from '../../../frontend/src/plugin-registry';
 import { contactsService } from '../../carddav/frontend/contacts-service';
 import { parseMimeEntity } from '../../../frontend/src/utils/email-parser';
 import { attachmentPartUrl } from '../../../frontend/src/utils/attachment-url';
-import { escapeHtml } from '../../../frontend/src/utils/html-sanitizer';
+import { cidImagesOf, cidReferencesOf, escapeHtml } from '../../../frontend/src/utils/html-sanitizer';
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
+import { encodeMailboxPath } from '../../../frontend/src/utils/folders';
+import { inlinePartsOf } from '../../../frontend/src/utils/attachment-utils';
+import { attachmentSource, postedAttachments } from '../../../frontend/src/store/compose-store';
+import type { ComposerInstance } from '../../../frontend/src/store/compose-store';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
 import '../../../frontend/src/components/ui-prompt';
-import { mimeEntity } from './gpg-mime';
+import { base64Lines, mimeEntity } from './gpg-mime';
+import type { EnclosedPart } from './gpg-mime';
 
 function promptForPassphrase(errorMsg?: string, i18nStore?: any): Promise<string | null> {
     return new Promise((resolve) => {
@@ -83,7 +90,13 @@ function remember(key: any, epoch: number): any {
 
 class GPGFailure extends Error {
     readonly translationKey: string;
-    constructor(translationKey: string) { super(translationKey); this.translationKey = translationKey; }
+    /** What the translation is filled in with. */
+    readonly params?: Record<string, string>;
+    constructor(translationKey: string, options?: ErrorOptions & { params?: Record<string, string> }) {
+        super(translationKey, options);
+        this.translationKey = translationKey;
+        this.params = options?.params;
+    }
 }
 
 async function getPrivateKey(openpgp: any, i18nStore?: any): Promise<any> {
@@ -136,34 +149,172 @@ function cardHasAddress(card: { email?: string; emails?: { value?: string }[] },
         .some((value) => !!value && bare(value) === wanted);
 }
 
+// OpenPGP.js compares a selected user ID case-sensitively. Keep the
+// spelling on the key, then check the self-certification for that address.
+// Check it explicitly even for keys with a direct-key self-signature.
+async function certifiedUser(key: Key, address: string): Promise<UserID | undefined> {
+    const email = key.users.find(user => user.userID?.email?.toLowerCase() === address.toLowerCase())?.userID?.email;
+    if (!email) return;
+    const user = { email };
+    await key.getPrimaryUser(undefined, user);
+    return user;
+}
+
+type KeyReader = Pick<typeof import('openpgp'), 'readKey'>;
+
+async function contactKey(openpgp: KeyReader, address: string, use: 'encrypt' | 'verify') {
+    // Decryption can still succeed without a key from the address book.
+    const result = await contactsService.fetchContacts(address, use === 'verify' ? 5_000 : undefined);
+    let match: { key: Key; user: UserID } | undefined;
+    for (const card of result.contacts ?? []) {
+        if (!card.public_key || !cardHasAddress(card, address)) continue;
+        try {
+            const key = await openpgp.readKey({ armoredKey: card.public_key });
+            if (key.isPrivate()) continue;
+            const user = await certifiedUser(key, address);
+            if (!user) continue;
+            if (use === 'encrypt') {
+                // Checks the primary key and chooses a current, usable encryption key.
+                await key.getEncryptionKey(undefined, undefined, user);
+            } else {
+                await key.verifyPrimaryKey(undefined, user);
+            }
+            // Duplicate cards are fine if they agree on the key.
+            if (match && match.key.getFingerprint() !== key.getFingerprint()) return;
+            match = { key, user };
+        } catch {
+            // A malformed or unusable key does not qualify this card.
+        }
+    }
+    return match;
+}
+
+async function senderKey(openpgp: KeyReader, privateKey: PrivateKey, from?: { Mailbox: string; Host: string }[]) {
+    if (from?.length !== 1 || !from[0]?.Mailbox || !from[0]?.Host) return;
+    const address = from[0].Mailbox + '@' + from[0].Host;
+    if (!/^[^<>@\s]+@[^<>@\s]+$/.test(address)) return;
+    try {
+        if (address.toLowerCase() === ownAddress(readUserSettings()).trim().toLowerCase()) {
+            const key = privateKey.toPublic();
+            const user = await certifiedUser(key, address);
+            if (!user) return;
+            await key.verifyPrimaryKey(undefined, user);
+            return key;
+        }
+        if (registry.activePlugins?.has('carddav')) {
+            return (await contactKey(openpgp, address, 'verify'))?.key;
+        }
+    } catch {
+        // A missing address book or unusable key leaves the signature unverified.
+    }
+}
+
+const bareId = (id: unknown): string => String(id ?? '').replace(/^<|>$/g, '');
+
+const nameOf = (attachment: any): string => attachment.filename || attachment.name || '';
+
+/**
+ * Whether the message's text holds an attachment, under the Content-ID its
+ * HTML names: an image it shows, listed as a file or not, or a part filed as
+ * the body's that it links to. Any other is a file beside the text.
+ */
+function inText(attachment: any, named: Set<string>): boolean {
+    return !!attachment.inline
+        || (named.has(bareId(attachment.contentId)) && /^image\//i.test(attachment.type ?? ''));
+}
+
+/**
+ * The message's files and the images of its text, read to be encrypted with
+ * it. Most often they are parts of the saved draft by now, which the server
+ * decodes; one not saved yet is still in this page.
+ */
+async function readAttachments(composer: ComposerInstance, attachments: any[], html: string): Promise<EnclosedPart[]> {
+    // What the draft holds, once for all of them.
+    let draft: Promise<any> | undefined;
+    const readDraft = () => draft ??= fetchWithTimeout(
+        `/mailboxes/${encodeMailboxPath(composer.draftMailbox!)}/messages/${composer.draftUid}?view=html`,
+    ).then(response => {
+        if (!response.ok) throw new Error(`The server answered ${response.status} for the draft.`);
+        return response.json();
+    });
+    return Promise.all(attachments.map(async attachment => {
+        try {
+            if (attachment.inline && !bareId(attachment.contentId)) throw new Error('Nothing says where the text shows this part.');
+            const partPath = composer.draftUid && attachment.partPath
+                ? partInDraft(await readDraft(), attachment, html)
+                : attachment.partPath;
+            return await readAttachment(composer, { ...attachment, partPath });
+        } catch (error) {
+            console.error('Reading an attachment to encrypt failed:', error);
+            if (attachment.inline && (attachment.inserted || /^image\//i.test(attachment.type ?? ''))) {
+                throw new GPGFailure('gpg.imageUnreadable', { cause: error });
+            }
+            throw new GPGFailure('gpg.fileUnreadable', { cause: error, params: { name: nameOf(attachment) || 'attachment' } });
+        }
+    }));
+}
+
+/**
+ * Where a draft, as the server reads it, holds an attachment. Each save
+ * numbers the parts afresh, so the number the composer has for one is checked
+ * against the draft before what is there is sent: a part the HTML names is
+ * found by its Content-ID, and a file has to have the name the composer lists.
+ */
+function partInDraft(draft: any, attachment: any, html: string): string {
+    const id = bareId(attachment.contentId);
+    let path = id && inlinePartsOf(draft.Message?.BodyStructure, html).find(part => part.contentId === id)?.partPath;
+    if (!path && !attachment.inline) {
+        const named: string[] = (draft.Attachments ?? [])
+            .filter((file: any) => (file.Filename || 'attachment') === (nameOf(attachment) || 'attachment'))
+            .map((file: any) => (file.Path ?? []).join('.'));
+        path = named.find(at => at === attachment.partPath) ?? (named.length === 1 ? named[0] : undefined);
+    }
+    if (!path) throw new Error('The draft does not hold an attachment the message lists.');
+    return path;
+}
+
+async function readAttachment(composer: ComposerInstance, attachment: any): Promise<EnclosedPart> {
+    const source = attachmentSource(composer, attachment);
+    if (!source) throw new Error('Neither this page nor a draft holds an attachment.');
+    const about = { contentId: bareId(attachment.contentId), filename: nameOf(attachment) || (attachment.inline ? 'image' : 'attachment') };
+    if (typeof source !== 'string') {
+        return { ...about, type: source.type || attachment.type || '', content: new Uint8Array(await source.arrayBuffer()) };
+    }
+    const [, type, data] = /^data:([^;,]+);base64,(.*)$/.exec(source) ?? [];
+    if (data) return { ...about, type, content: Uint8Array.from(atob(data), c => c.charCodeAt(0)) };
+    const response = await fetchWithTimeout(source);
+    if (!response.ok) throw new Error(`The server answered ${response.status} for an attachment.`);
+    return {
+        ...about,
+        type: response.headers.get('Content-Type') || attachment.type || '',
+        content: new Uint8Array(await response.arrayBuffer()),
+    };
+}
+
 export async function handlePresend(payload: any) {
     const { instance, formData, composer } = payload;
     if (!instance.encryptGpg) return formData; // Do nothing if not encrypting
 
-    // Only the message body is encrypted here; attachments travel as separate
-    // form fields and would be sent (and stored in Sent) in cleartext. Refuse to
-    // send rather than silently leak them under the guise of an encrypted message.
-    const hasAttachments = !!(formData.get('attachment-uuids') || formData.get('prev_attachments') || formData.get('signature_images'));
-    if (hasAttachments) {
-        const msg = composer?.i18nStore?.t('gpg.attachmentsNotEncryptable') as string;
-        alert(msg || 'Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.');
-        return false; // Abort send
-    }
+    // The files and the images of the message travel as separate form fields,
+    // and would be sent (and stored in Sent) in cleartext. They are read here
+    // and encrypted with the text, and their fields are removed below.
+    const bodyHtml = formData.get('html') as string || '';
+    const named = cidReferencesOf(bodyHtml);
+    // A reply also carries what the message it answers files as part of its
+    // body and never shows, a PDF among them. The composer does not list it,
+    // so it is left out: nobody has seen that it would be sent.
+    const attachments = postedAttachments(instance).filter(a => !a.inline || !bareId(a.contentId) || named.has(bareId(a.contentId)));
 
     try {
-        // @ts-ignore
         const openpgp = await import('openpgp');
         const to = instance.to || [];
         const cc = instance.cc || [];
         const bcc = instance.bcc || [];
         const recipients = [...to, ...cc, ...bcc];
 
-        if (recipients.length === 0) {
-            return formData;
-        }
-
         // Fetch all contacts to find public keys
-        const publicKeys: any[] = [];
+        const publicKeys: Key[] = [];
+        const encryptionUserIDs: UserID[] = [];
         const missingKeys: string[] = [];
 
         // Get user's own emails from settings to skip CardDAV lookup for them.
@@ -204,23 +355,11 @@ export async function handlePresend(payload: any) {
                 continue;
             }
 
-            // The search matches text anywhere in a card's name or addresses,
-            // so its answer holds every card that CONTAINS the address. The
-            // first of those with a key was taken: a message to
-            // bob@example.com was encrypted to superbob@example.com, whom the
-            // recipient is not. Only a card the address is one of qualifies.
-            const result = await contactsService.fetchContacts(cleanEmail);
-            const contactsList = result.contacts || [];
-            let keyFound = false;
-            for (const c of contactsList) {
-                if (c.public_key && cardHasAddress(c, cleanEmail)) {
-                    const key = await openpgp.readKey({ armoredKey: c.public_key });
-                    publicKeys.push(key);
-                    keyFound = true;
-                    break;
-                }
-            }
-            if (!keyFound) {
+            const match = await contactKey(openpgp, cleanEmail, 'encrypt');
+            if (match) {
+                publicKeys.push(match.key);
+                encryptionUserIDs.push(match.user);
+            } else {
                 missingKeys.push(email);
             }
         }
@@ -234,20 +373,27 @@ export async function handlePresend(payload: any) {
             return false; // Abort send
         }
 
+        const enclosed = await readAttachments(instance, attachments, bodyHtml);
+        const images = enclosed.filter((_part, i) => inText(attachments[i], named));
+        const files = enclosed.filter((_part, i) => !inText(attachments[i], named));
+
         // We also want to encrypt to ourselves so we can read it in Sent folder
         const privateKey = await getPrivateKey(openpgp, composer.i18nStore);
         const myPubKey = privateKey.toPublic();
         publicKeys.push(myPubKey);
+        encryptionUserIDs.push({});
 
-        // The text, and the HTML of a message written in rich text, as one
-        // MIME entity: the recipient's client reads from it which is which.
-        const entity = mimeEntity(formData.get('text') as string || '', formData.get('html') as string || '');
+        // The text, the HTML of a message written in rich text with the images
+        // it shows, and the attached files, as one MIME entity: the
+        // recipient's client reads from it which is which.
+        const entity = mimeEntity(formData.get('text') as string || '', bodyHtml, images, files);
         const message = await openpgp.createMessage({ binary: entity });
 
         // Use our private key to sign the message
         const encrypted = await openpgp.encrypt({
             message,
             encryptionKeys: publicKeys,
+            encryptionUserIDs,
             signingKeys: privateKey,
             format: 'armored'
         });
@@ -256,6 +402,9 @@ export async function handlePresend(payload: any) {
         // and refuses to send it with anything readable beside it.
         formData.set('text', encrypted as string);
         formData.set('html', '');
+        for (const name of new Set<string>(formData.keys())) {
+            if (attachmentFields.test(name)) formData.delete(name);
+        }
         formData.set('pgp_mime', '1');
 
         return formData;
@@ -263,10 +412,14 @@ export async function handlePresend(payload: any) {
     } catch (e: any) {
         if (e instanceof GPGFailure && e.translationKey === 'gpg.passphraseCancelled') return false;
         console.error('GPG encryption failed:', e);
-        alert(composer?.i18nStore?.t(e instanceof GPGFailure ? e.translationKey : 'gpg.encryptionFailed'));
+        alert(composer?.i18nStore?.t(e instanceof GPGFailure ? e.translationKey : 'gpg.encryptionFailed', e instanceof GPGFailure ? e.params : undefined));
         return false; // Prevent sending
     }
 }
+
+// The fields that name a message's files and images to the server (see
+// appendAttachmentFields). An encrypted message has them inside it.
+const attachmentFields = /^(?:signature_images|attachment-uuids|prev_attachments|inline_attachments|inline_upload_.*)$/;
 
 const armorStart = '-----BEGIN PGP MESSAGE-----';
 const armorEnd = '-----END PGP MESSAGE-----';
@@ -333,16 +486,30 @@ function downloadPart(name: string, content: ArrayBuffer | Uint8Array | string) 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// The formats browsers draw. An image in any other is left to be downloaded.
+const drawnImage = /^image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml)$/i;
+
 async function mimeBody(bytes: Uint8Array, payload: any) {
     const entity = await parseMimeEntity(bytes);
-    const downloads = entity.attachments.map(part => {
+    const showsHtml = !!entity.html && (payload.preferredView !== 'text' || !entity.text);
+    // The images the HTML shows, for the reader to put in their place. The
+    // rest is offered as files, and all of it beside the plain text.
+    const shown = showsHtml ? cidImagesOf(entity.html!) : new Set<string>();
+    const inlineParts = new Map<string, string>();
+    const files = entity.attachments.filter(part => {
+        const id = bareId(part.contentId);
+        if (!shown.has(id) || !drawnImage.test(part.mimeType)) return true;
+        const content = typeof part.content === 'string' ? new TextEncoder().encode(part.content) : new Uint8Array(part.content);
+        inlineParts.set(id, `data:${part.mimeType.toLowerCase()};base64,${base64Lines(content).join('')}`);
+        return false;
+    });
+    const downloads = files.map(part => {
         const name = part.filename || payload.i18nStore?.t('messageReader.unknownAttachment');
         return html`<alps-button icon="downloadSimple" title=${payload.i18nStore?.t('attachment.download')}
             @click=${() => downloadPart(name, part.content)}><bdi>${name}</bdi></alps-button>`;
     });
-    const body = entity.html && (payload.preferredView !== 'text' || !entity.text)
-        ? entity.html : escapeHtml(entity.text ?? '').replace(/\r?\n/g, '<br/>');
-    return { body, downloads };
+    const body = showsHtml ? entity.html! : escapeHtml(entity.text ?? '').replace(/\r?\n/g, '<br/>');
+    return { body, downloads, inlineParts };
 }
 
 export async function handleReaderContent(payload: any) {
@@ -355,7 +522,6 @@ export async function handleReaderContent(payload: any) {
     const session = sessionEpoch;
     payload.banners ??= [];
     try {
-        // @ts-ignore
         const openpgp = await import('openpgp');
         let message;
         try {
@@ -363,7 +529,9 @@ export async function handleReaderContent(payload: any) {
             const input = inline
                 ? { armoredMessage: content.slice(inline.start, inline.end) }
                 : await readCiphertext(payload.mailbox, payload.message.UID);
-            message = await openpgp.readMessage(input);
+            message = input.binaryMessage
+                ? await openpgp.readMessage({ binaryMessage: input.binaryMessage })
+                : await openpgp.readMessage({ armoredMessage: input.armoredMessage });
         } catch {
             throw new GPGFailure('gpg.messageUnreadable');
         }
@@ -376,10 +544,18 @@ export async function handleReaderContent(payload: any) {
             throw new GPGFailure('gpg.noMatchingKey');
         }
 
-        const { data } = await openpgp.decrypt({
-            message, decryptionKeys: privateKey, format: inline ? 'utf8' : 'binary',
-        });
+        const key = await senderKey(openpgp, privateKey, payload.message?.Envelope?.From);
         if (session !== sessionEpoch) return content;
+        const { data, signatures = [] } = await openpgp.decrypt({
+            message, decryptionKeys: privateKey, verificationKeys: key ? [key] : [],
+            format: inline ? 'utf8' : 'binary',
+        });
+        // A signature packet alone says nothing about whether it checked
+        // out. Consume every verification result, including rejections.
+        const results = await Promise.allSettled(signatures.map(signature => signature.verified));
+        if (session !== sessionEpoch) return content;
+        const verified = key && results.length > 0 && results.every(r => r.status === 'fulfilled' && r.value === true);
+        const status = !results.length ? 'gpg.unsigned' : verified ? 'gpg.signatureVerified' : 'gpg.signatureUnverified';
         let body: string;
         let downloads: TemplateResult[] = [];
         if (inline) {
@@ -387,12 +563,17 @@ export async function handleReaderContent(payload: any) {
             const replacement = isHtmlBody(text) ? text : escapeHtml(text).replace(/\n/g, '<br/>');
             body = content.slice(0, inline.start) + replacement + content.slice(inline.end);
         } else {
-            ({ body, downloads } = await mimeBody(data, payload));
+            let inlineParts: Map<string, string>;
+            ({ body, downloads, inlineParts } = await mimeBody(data, payload));
             if (session !== sessionEpoch) return content;
+            payload.inlineParts = inlineParts;
         }
         payload.banners.push(html`
-          <alps-banner variant="info" icon="lock">
-            <span>${payload.i18nStore?.t('gpg.decryptedSuccess')}</span>
+          <alps-banner boxed variant=${status === 'gpg.signatureUnverified' ? 'warning' : 'info'} icon="lock">
+            <span>${payload.i18nStore?.t('gpg.decryptedSuccess')}
+              ${payload.i18nStore?.t(status)}
+              ${verified ? html`<bdi dir="ltr">${key.getFingerprint().match(/.{1,8}/g)?.map(group => html`${group}<wbr>`)}</bdi>` : ''}
+            </span>
           </alps-banner>
           ${downloads.length ? html`<div class="gpg-downloads">${downloads}</div>` : ''}
         `);

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"sort"
 	"strings"
@@ -20,7 +21,7 @@ import (
 	"github.com/migadu/go-imap"
 )
 
-func buildBodyStructure(e *message.Entity) imap.BodyStructure {
+func buildBodyStructure(e *message.Entity) (imap.BodyStructure, error) {
 	mediaType, params, _ := e.Header.ContentType()
 	if mediaType == "" {
 		mediaType = "text/plain"
@@ -43,13 +44,20 @@ func buildBodyStructure(e *message.Entity) imap.BodyStructure {
 		if mr != nil {
 			for {
 				p, err := mr.NextPart()
+				if errors.Is(err, textproto.ErrHeaderTooBig) {
+					return nil, provider.ErrPartTooLarge
+				}
 				// A part in a charset or a transfer encoding alps does not
 				// know comes with its header and its bytes. Stopping there
 				// left it out, and every part after it.
 				if err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err) {
 					break
 				}
-				children = append(children, buildBodyStructure(p))
+				child, err := buildBodyStructure(p)
+				if err != nil {
+					return nil, err
+				}
+				children = append(children, child)
 			}
 		}
 
@@ -60,7 +68,7 @@ func buildBodyStructure(e *message.Entity) imap.BodyStructure {
 				Params:      params,
 				Disposition: disposition,
 			},
-		}
+		}, nil
 	}
 
 	parts := strings.SplitN(mediaType, "/", 2)
@@ -83,9 +91,13 @@ func buildBodyStructure(e *message.Entity) imap.BodyStructure {
 		},
 	}
 	if isAttachedMessage(e) {
-		single.MessageRFC822 = attachedMessage(e)
+		inner, err := attachedMessage(e)
+		if err != nil {
+			return nil, err
+		}
+		single.MessageRFC822 = inner
 	}
-	return single
+	return single, nil
 }
 
 // isAttachedMessage reports whether e holds a message of its own, as a
@@ -98,17 +110,24 @@ func isAttachedMessage(e *message.Entity) bool {
 // attachedMessage describes the message a message/rfc822 part holds as IMAP's
 // BODYSTRUCTURE does (RFC 3501, section 7.4.2): by its envelope, which names
 // it, and its own parts.
-func attachedMessage(e *message.Entity) *imap.BodyStructureMessageRFC822 {
+func attachedMessage(e *message.Entity) (*imap.BodyStructureMessageRFC822, error) {
 	// Only the attached message's header and structure are read, which a
 	// charset or a transfer encoding alps does not know leaves readable.
-	inner, err := message.Read(e.Body)
+	inner, err := readMessage(e.Body)
+	if errors.Is(err, provider.ErrPartTooLarge) {
+		return nil, err
+	}
 	if err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err) {
-		return nil
+		return nil, nil
+	}
+	body, err := buildBodyStructure(inner)
+	if err != nil {
+		return nil, err
 	}
 	return &imap.BodyStructureMessageRFC822{
 		Envelope:      envelopeOf(mail.Header{Header: inner.Header}),
-		BodyStructure: buildBodyStructure(inner),
-	}
+		BodyStructure: body,
+	}, nil
 }
 
 // envelopeOf is an attached message's header as IMAP's ENVELOPE gives it.
@@ -145,7 +164,7 @@ func envelopeOf(h mail.Header) *imap.Envelope {
 
 // Helper to convert a stored message to provider.Message
 func (p *Provider) parseMessage(mailbox string, key string, r io.Reader, mdFlags []maildir.Flag) (*provider.Message, error) {
-	msg, err := message.Read(r)
+	msg, err := readMessage(r)
 	// Metadata and raw downloads do not require decoding the body. The
 	// library still returns a usable entity for unsupported encodings.
 	if err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err) {
@@ -199,7 +218,10 @@ func (p *Provider) parseMessage(mailbox string, key string, r io.Reader, mdFlags
 		MessageID: messageId,
 	}
 
-	bodyStruct := buildBodyStructure(msg)
+	bodyStruct, err := buildBodyStructure(msg)
+	if err != nil {
+		return nil, err
+	}
 	flags := maildirFlagsToProviderFlags(mdFlags)
 
 	var references []string
@@ -481,15 +503,30 @@ func (part storedPart) contentType() (string, map[string]string) {
 	return mediaType, params
 }
 
-// readStoredMessage reads the header of the message r holds, and leaves its
-// body to be read.
+// The same header budget applies to metadata, raw reads and messages
+// inside message/rfc822 parts. A byte past the limit distinguishes an
+// oversized header from one ending at EOF. Count only bytes consumed
+// by ReadHeader, as the buffer may already hold part of the body.
 func readStoredMessage(r io.Reader) (storedPart, error) {
-	br := bufio.NewReader(r)
+	lr := &io.LimitedReader{R: r, N: provider.MaxPartHeaderBytes + 1}
+	br := bufio.NewReader(lr)
 	h, err := textproto.ReadHeader(br)
+	if lr.N == 0 && br.Buffered() == 0 {
+		return storedPart{}, provider.ErrPartTooLarge
+	}
 	if err != nil {
 		return storedPart{}, err
 	}
+	lr.N = math.MaxInt64
 	return storedPart{header: h, body: br}, nil
+}
+
+func readMessage(r io.Reader) (*message.Entity, error) {
+	part, err := readStoredMessage(r)
+	if err != nil {
+		return nil, err
+	}
+	return message.New(message.Header{Header: part.header}, part.body)
 }
 
 // messagePart finds the part of the message m at partPath, numbered as IMAP
@@ -531,10 +568,14 @@ func traversePart(part storedPart, partPath []int) (storedPart, error) {
 	}
 	idx := partPath[0]
 	mr := textproto.NewMultipartReader(part.body, params["boundary"])
+	mr.MaxHeaderBytes = provider.MaxPartHeaderBytes
 	for i := 1; i <= idx; i++ {
 		p, err := mr.NextPart()
 		if err == io.EOF {
 			break
+		}
+		if errors.Is(err, textproto.ErrHeaderTooBig) {
+			return storedPart{}, provider.ErrPartTooLarge
 		}
 		if err != nil {
 			return storedPart{}, err
@@ -544,6 +585,17 @@ func traversePart(part storedPart, partPath []int) (storedPart, error) {
 		}
 	}
 	return storedPart{}, fmt.Errorf("part %d not found", idx)
+}
+
+// Writing a header can expand bare LF to CRLF. Check each field before
+// appending it, including the final blank line.
+type partHeaderBuffer struct{ bytes.Buffer }
+
+func (b *partHeaderBuffer) Write(p []byte) (int, error) {
+	if len(p) > provider.MaxPartHeaderBytes-b.Len() {
+		return 0, provider.ErrPartTooLarge
+	}
+	return b.Buffer.Write(p)
 }
 
 // readPart reads the part at partPath of a message as it is stored: its
@@ -588,15 +640,17 @@ func (p *Provider) readPart(mailbox string, key string, partPath []int, limit in
 		return nil, textproto.Header{}, nil, nil, err
 	}
 
-	var header bytes.Buffer
+	var header partHeaderBuffer
 	if err := textproto.WriteHeader(&header, part.header); err != nil {
 		return nil, textproto.Header{}, nil, nil, err
 	}
-	body := part.body
-	if limit > 0 {
-		body = io.LimitReader(body, limit)
+	if limit <= 0 || limit > provider.MaxPartBytes {
+		limit = provider.MaxPartBytes + 1
 	}
-	data, err := io.ReadAll(body)
+	data, err := io.ReadAll(io.LimitReader(part.body, limit))
+	if len(data) > provider.MaxPartBytes {
+		return nil, textproto.Header{}, nil, nil, provider.ErrPartTooLarge
+	}
 	if err != nil {
 		return nil, textproto.Header{}, nil, nil, err
 	}

@@ -317,11 +317,10 @@ func (c *Context) SetSessionWithExpiry(s *Session, persistent bool) {
 	c.SetCookie(&frontendCookie)
 }
 
-// loginTokenVersion is the format of the login token. A token from before
-// version 1 said 2FA was done on every sign-in, whether or not the account
-// asked for it, and restored a session past a second factor the account had
-// turned on since. Such a token is read as not verified.
-const loginTokenVersion = 1
+// A restore keeps the original sign-in time and the identity of the
+// enrolled factors that the browser proved. Older tokens need a new sign-in.
+const loginTokenVersion = 2
+const maxLoginTokenAge = 30 * 24 * time.Hour
 
 type loginToken struct {
 	Version     int
@@ -329,9 +328,61 @@ type loginToken struct {
 	Password    string
 	Verified2FA bool
 	Persistent  bool
+	SignedIn    time.Time
+	FactorID    string
+}
+
+func (t loginToken) deadline(sm *SessionManager) time.Time {
+	deadline := t.SignedIn.Add(maxLoginTokenAge)
+	if sm != nil {
+		if absolute := sm.absoluteDeadlineFrom(t.SignedIn); !absolute.IsZero() && absolute.Before(deadline) {
+			deadline = absolute
+		}
+		if !t.Persistent && sm.sessionDuration > 0 {
+			if browser := t.SignedIn.Add(sm.sessionDuration); browser.Before(deadline) {
+				deadline = browser
+			}
+		}
+	}
+	return deadline
 }
 
 func (c *Context) SetLoginToken(username, password string, verified2FA bool, persistent bool) {
+	c.writeLoginToken(loginToken{
+		Version: loginTokenVersion, Username: username, Password: password,
+		Verified2FA: verified2FA, Persistent: persistent, SignedIn: time.Now(),
+	})
+}
+
+// SetSessionLoginToken carries a session's original sign-in across reissues.
+// When a factor has just been enrolled or verified, use that exact record
+// from the ceremony, which can differ from the one read at the password step.
+func (c *Context) SetSessionLoginToken(s *Session, persistent bool, verifiedRecord any) {
+	id := s.factorID
+	if verifiedRecord != nil {
+		var factors factorRecord
+		raw, err := json.Marshal(verifiedRecord)
+		if err != nil || json.Unmarshal(raw, &factors) != nil {
+			c.SetLoginToken("", "", false, false)
+			return
+		}
+		id = factors.fingerprint()
+	}
+	c.writeLoginToken(loginToken{
+		Version: loginTokenVersion, Username: s.Username(), Password: s.Password(),
+		Persistent: persistent, SignedIn: s.signedIn, Verified2FA: s.IsAuthenticated2FA(), FactorID: id,
+	})
+}
+
+// UpdateLoginTokenPassword preserves the token's original lifetime and proof.
+func (c *Context) UpdateLoginTokenPassword(username, password string) {
+	if t := c.loginToken(); t.Username != "" && t.Username == username {
+		t.Password = password
+		c.writeLoginToken(t)
+	}
+}
+
+func (c *Context) writeLoginToken(token loginToken) {
 	cookie := http.Cookie{
 		Name:     loginTokenCookieName,
 		HttpOnly: true,
@@ -347,13 +398,13 @@ func (c *Context) SetLoginToken(username, password string, verified2FA bool, per
 		Secure:   c.IsEffectiveHTTPS(),
 	}
 
-	if persistent {
-		expires := time.Now().Add(30 * 24 * time.Hour)
-		cookie.Expires = expires
-		frontendCookie.Expires = expires
+	if token.Persistent {
+		// HTTP dates have second precision. The server checks the exact deadline.
+		cookie.Expires = token.deadline(c.Server.Sessions).Add(time.Second - time.Nanosecond).Truncate(time.Second)
+		frontendCookie.Expires = cookie.Expires
 	}
-	if username == "" {
-		cookie.Expires = aLongTimeAgo // unset the cookie
+	if token.Username == "" {
+		cookie.Expires = aLongTimeAgo
 		cookie.MaxAge = -1
 		frontendCookie.Expires = aLongTimeAgo
 		frontendCookie.MaxAge = -1
@@ -363,14 +414,7 @@ func (c *Context) SetLoginToken(username, password string, verified2FA bool, per
 		return
 	}
 
-	loginToken := loginToken{
-		Version:     loginTokenVersion,
-		Username:    username,
-		Password:    password,
-		Verified2FA: verified2FA,
-		Persistent:  persistent,
-	}
-	payload, err := json.Marshal(loginToken)
+	payload, err := json.Marshal(token)
 	if err != nil {
 		panic(err) // Should never happen
 	}
@@ -394,24 +438,42 @@ func (c *Context) SetLoginToken(username, password string, verified2FA bool, per
 }
 
 func (c *Context) GetLoginToken() (string, string, bool, bool) {
+	token := c.loginToken()
+	return token.Username, token.Password, token.Verified2FA, token.Persistent
+}
+
+// RestoreLoginSession applies the same checks to both restoration paths.
+func (c *Context) RestoreLoginSession() (*Session, error) {
+	t := c.loginToken()
+	if t.Username == "" || t.Password == "" {
+		return nil, ErrSessionExpired
+	}
+	var verifiedFactorID string
+	if t.Verified2FA {
+		verifiedFactorID = t.FactorID
+	}
+	return c.Server.Sessions.put(t.Username, t.Password, t.SignedIn, verifiedFactorID)
+}
+
+func (c *Context) loginToken() loginToken {
 	cookie, err := c.Cookie(loginTokenCookieName)
 	if err != nil || cookie == nil {
-		return "", "", false, false
+		return loginToken{}
 	}
 
 	fkey := c.Server.Options.LoginKey
 	if fkey == nil {
-		return "", "", false, false
+		return loginToken{}
 	}
 
-	bytes := fernet.VerifyAndDecrypt([]byte(cookie.Value), 24*time.Hour*30, []*fernet.Key{fkey})
+	bytes := fernet.VerifyAndDecrypt([]byte(cookie.Value), maxLoginTokenAge, []*fernet.Key{fkey})
 	if bytes == nil {
 		// Decryption failed - login key was rotated, token expired, or cookie tampered with
 		// This is expected behavior when admin rotates the login_key (security feature)
 		c.Server.logger.Debugf("Failed to decrypt login token cookie (key rotation, expiry, or invalid token)")
 		// Clear the invalid cookie
 		c.SetLoginToken("", "", false, false)
-		return "", "", false, false
+		return loginToken{}
 	}
 
 	var token loginToken
@@ -420,11 +482,13 @@ func (c *Context) GetLoginToken() (string, string, bool, bool) {
 		// This should never happen unless cookie was corrupted
 		c.Server.logger.Printf("Warning: login token cookie unmarshal failed: %v", err)
 		c.SetLoginToken("", "", false, false)
-		return "", "", false, false
+		return loginToken{}
 	}
 
-	if token.Version < loginTokenVersion {
-		token.Verified2FA = false
+	now := time.Now()
+	if token.Version != loginTokenVersion || token.SignedIn.IsZero() || token.SignedIn.After(now.Add(time.Minute)) || !now.Before(token.deadline(c.Server.Sessions)) {
+		c.SetLoginToken("", "", false, false)
+		return loginToken{}
 	}
-	return token.Username, token.Password, token.Verified2FA, token.Persistent
+	return token
 }

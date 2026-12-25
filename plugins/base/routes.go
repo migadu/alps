@@ -11,6 +11,7 @@ import (
 	"io"
 	"math"
 	"mime"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/url"
@@ -30,6 +31,7 @@ import (
 	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
+	"github.com/migadu/go-imap/imapclient"
 	"github.com/migadu/go-smtp"
 )
 
@@ -1944,16 +1946,19 @@ func handleLogin(ctx *alps.Context) error {
 
 	// Check if we're restoring from a login token (session restoration)
 	restoredFromToken := false
-	tokenVerified2FA := false
 	if username == "" && password == "" {
 		var tokenKept bool
-		username, password, tokenVerified2FA, tokenKept = ctx.GetLoginToken()
+		username, password, _, tokenKept = ctx.GetLoginToken()
 		restoredFromToken = username != "" && password != ""
 		// A sign-in from the token has no box of its own: the token keeps
 		// the one ticked or not at the password.
 		if restoredFromToken {
 			kept = tokenKept
 		}
+	}
+
+	if len(username) > alps.MaxLoginNameBytes {
+		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Login name too long"})
 	}
 
 	// Check rate limiting before attempting login
@@ -1984,7 +1989,13 @@ func handleLogin(ctx *alps.Context) error {
 
 	if username != "" && password != "" {
 		// Create session to validate credentials and check 2FA status
-		s, err := ctx.Server.Sessions.Put(username, password)
+		var s *alps.Session
+		var err error
+		if restoredFromToken {
+			s, err = ctx.RestoreLoginSession()
+		} else {
+			s, err = ctx.Server.Sessions.Put(username, password)
+		}
 		var authErr provider.AuthError
 		refused := errors.As(err, &authErr)
 
@@ -2002,6 +2013,12 @@ func handleLogin(ctx *alps.Context) error {
 
 		if err != nil {
 			if refused {
+				// Explicit restoration owns the expired browser's cookies,
+				// just as middleware does on a protected request.
+				if restoredFromToken && ctx.Session == nil {
+					ctx.SetSession(nil)
+					ctx.SetLoginToken("", "", false, false)
+				}
 				ctx.Server.Logger().Slog().Warn("sign-in failed",
 					"user", username,
 					"ip", ctx.ClientIP(),
@@ -2037,11 +2054,13 @@ func handleLogin(ctx *alps.Context) error {
 
 		// The second factor is asked for when the account has one, unless the
 		// token that restored the session says it was given.
-		if restoredFromToken {
-			s.SetAuthenticated2FA(tokenVerified2FA)
-		}
 		enabled := s.Requires2FA() && !s.IsAuthenticated2FA()
 		if enabled {
+			if restoredFromToken && ctx.Session == nil {
+				// Further requests must use the pending challenge, without
+				// starting a second restore from the expired session cookie.
+				ctx.SetSession(nil)
+			}
 			// 2FA required - store temporary session token and redirect to WebAuthn verification
 			ctx.SetCookie(&http.Cookie{
 				Name:     "alps_2fa_pending",
@@ -2058,14 +2077,6 @@ func handleLogin(ctx *alps.Context) error {
 			// sign-in's box and no other.
 			s.SetData(keptSignedInData, kept)
 
-			// Store credentials temporarily in session memory for login token creation after 2FA verification
-			// This enables session restoration after server restart for 2FA users
-			// Using session memory instead of IMAP METADATA to avoid logging passwords
-			s.SetData("2fa_login_credentials", map[string]string{
-				"username": username,
-				"password": password,
-			})
-
 			ctx.Server.Logger().Slog().Info("sign-in awaits second factor",
 				"user", username,
 				"ip", ctx.ClientIP(),
@@ -2077,7 +2088,7 @@ func handleLogin(ctx *alps.Context) error {
 		// Always create encrypted login token to enable session restoration after server restart
 		// The token says whether 2FA was done. It used to say yes here, and
 		// restored a session past a second factor turned on later.
-		ctx.SetLoginToken(username, password, s.IsAuthenticated2FA(), kept)
+		ctx.SetSessionLoginToken(s, kept, nil)
 
 		// Set session cookie: persistent if "remember me" checked, browser session otherwise
 		ctx.SetSessionWithExpiry(s, kept)
@@ -2349,7 +2360,11 @@ func doRequestMail(ctx *alps.Context, f func(provider.MailProvider) error) error
 }
 
 func handleGetPart(ctx *alps.Context, raw bool) error {
-	return getPart(ctx, raw, "")
+	err := getPart(ctx, raw, "")
+	if errors.Is(err, provider.ErrPartTooLarge) {
+		return respondMessageTooLarge(ctx, err)
+	}
+	return err
 }
 
 // getPart is handleGetPart. insteadView is the view to open the message in,
@@ -2491,7 +2506,7 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 
 	limitStr := ctx.QueryParam("limit")
 	var limit int64
-	if limitStr != "" {
+	if raw && limitStr != "" {
 		parsedLimit, err := strconv.ParseInt(limitStr, 10, 64)
 		if err == nil && parsedLimit > 0 {
 			limit = parsedLimit
@@ -2588,7 +2603,14 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 						}
 					}
 				}
-				providerMsg, headerData, bodyData, err = downloadPartWithProvider(p, mbox.Name(), uid, partPath, limit, stored)
+				fetchLimit := limit
+				if fetchLimit <= 0 || fetchLimit > provider.MaxPartBytes {
+					fetchLimit = provider.MaxPartBytes + 1
+				}
+				providerMsg, headerData, bodyData, err = downloadPartWithProvider(p, mbox.Name(), uid, partPath, fetchLimit, stored)
+				if int64(len(bodyData)) > provider.MaxPartBytes {
+					return provider.ErrPartTooLarge
+				}
 			case reading && (tempMsg == nil || readsPartsWith(p, also)):
 				// The structure came from the cache: the verdict and the
 				// References are read with the part, in the same FETCH. So
@@ -2601,14 +2623,17 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 				// encoding alps does not know, for a decoding nothing here
 				// used. The text is decoded below, where one that cannot be
 				// is left out of the answer.
-				providerMsg, headerData, bodyData, err = p.GetMessagePartRaw(mbox.Name(), uid, partPath, 0)
+				providerMsg, headerData, bodyData, err = p.GetMessagePartRaw(mbox.Name(), uid, partPath, provider.MaxReaderBytes+1)
 			}
 			if err != nil {
 				return err
 			}
+			if !raw && len(bodyData) > provider.MaxReaderBytes {
+				bodyData = nil
+			}
 			if len(alsoHeaders) < len(also) && len(restPaths) > 0 {
 				// The provider reads one part at a time.
-				alsoHeaders, alsoBodies, err = messagePartsWithProvider(p, mbox.Name(), uid, restPaths)
+				alsoHeaders, alsoBodies, err = messagePartsWithProvider(p, mbox.Name(), uid, restPaths, provider.MaxReaderBytes-int64(len(bodyData)), true)
 				if err != nil {
 					return err
 				}
@@ -2634,7 +2659,7 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 
 			// Cache the raw bytes using provider type so we can recreate fresh
 			// readers, unless the part is above the session cache's limit.
-			if int64(len(headerData)+len(bodyData)) <= ctx.Server.Options.CacheMaxPartBytes() {
+			if bodyData != nil && int64(len(headerData)+len(bodyData)) <= ctx.Server.Options.CacheMaxPartBytes() {
 				cache.Set(msgCacheKey, CachedMessagePart{
 					Message:      providerMsg,
 					HeaderData:   headerData,
@@ -2747,7 +2772,8 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 		if renderText {
 			transferOnly.Set("Content-Type", h.Get("Content-Type"))
 		}
-		entity, err := message.New(message.Header{Header: transferOnly}, bytes.NewReader(bodyData))
+		stored := bytes.NewReader(bodyData)
+		entity, err := message.New(message.Header{Header: transferOnly}, stored)
 		// Unknown charsets or transfer encodings leave the bytes as far as
 		// they could be decoded, as for the reader's fallback.
 		if err != nil && !message.IsUnknownEncoding(err) && !message.IsUnknownCharset(err) {
@@ -2758,9 +2784,18 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 			charset = "utf-8"
 		}
 
-		decodedBody, err := io.ReadAll(entity.Body)
-		if err != nil {
-			return fmt.Errorf("failed to decode message body: %v", err)
+		// Check transformed files before committing a 200, then stream the
+		// same decode to the client without keeping a second file in memory.
+		length := int64(len(bodyData))
+		if entity.Body != stored {
+			length, err = io.Copy(io.Discard, entity.Body)
+			if err != nil {
+				return fmt.Errorf("failed to decode message body: %w", err)
+			}
+			entity, err = message.New(message.Header{Header: transferOnly}, bytes.NewReader(bodyData))
+			if err != nil && !message.IsUnknownEncoding(err) && !message.IsUnknownCharset(err) {
+				return err
+			}
 		}
 
 		responseType := mimeType
@@ -2768,7 +2803,7 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 			responseType = mime.FormatMediaType(mimeType, map[string]string{"charset": charset})
 		}
 		ctx.Response.Header().Set("Content-Type", responseType)
-		ctx.Response.Header().Set("Content-Length", fmt.Sprintf("%d", len(decodedBody)))
+		ctx.Response.Header().Set("Content-Length", strconv.FormatInt(length, 10))
 		setRawPartCaching(ctx.Response.Header(), etag)
 
 		// Get filename from Content-Disposition or Content-Type params
@@ -2789,7 +2824,7 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 		}
 
 		ctx.Response.WriteHeader(http.StatusOK)
-		_, err = ctx.Response.Write(decodedBody)
+		_, err = io.Copy(ctx.Response, entity.Body)
 		return err
 	}
 
@@ -2824,13 +2859,15 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 		segments := make([]bodySegment, 0, len(bodyParts))
 		headers := append([][]byte{headerData}, restHeaders...)
 		bodies := append([][]byte{bodyData}, restBodies...)
+		remaining := int64(provider.MaxReaderBytes)
 		for i, p := range bodyParts {
-			text, ok := segmentText(headers[i], bodies[i])
+			text, ok := segmentText(headers[i], bodies[i], remaining)
 			if !ok {
 				ctx.Server.Logger().Debugf("Message %s/%s part %v left out of the body: it could not be read", mbox.Name(), uidStr, p.path)
 				unread[formatPartPath(p.path)] = true
 				continue
 			}
+			remaining -= int64(len(text))
 			segments = append(segments, bodySegment{text: text, html: p.html})
 		}
 		text, isHTML := joinBody(segments, preferHTML)
@@ -2842,6 +2879,9 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 	default:
 		if text, err := partText(headerData, bodyData); err == nil {
 			body = &text
+		} else if errors.Is(err, provider.ErrPartTooLarge) {
+			unread[formatPartPath(partPath)] = true
+			body = new(string) // An omitted Body would ask /raw for the same text.
 		} else {
 			ctx.Server.Logger().Debugf("Message %s/%s part %v sent without its text: %v", mbox.Name(), uidStr, partPath, err)
 		}
@@ -2978,7 +3018,7 @@ func bodyImagesToRead(msg *IMAPMessage, held func(path []int) bool, limit int64)
 		if !ok || single.ID == "" || !strings.EqualFold(single.Type, "image") {
 			return true
 		}
-		if size := int64(single.Size); total+size <= limit && !held(path) {
+		if size := int64(single.Size); len(paths) < maxBodyParts && total+size <= limit && !held(path) {
 			total += size
 			paths = append(paths, append([]int(nil), path...))
 		}
@@ -2990,6 +3030,9 @@ func bodyImagesToRead(msg *IMAPMessage, held func(path []int) bool, limit int64)
 // partText is a part's body for the reader: the transfer encoding undone,
 // and a text in a charset alps knows converted to UTF-8.
 func partText(headerData, bodyData []byte) (string, error) {
+	if bodyData == nil || len(bodyData) > provider.MaxReaderBytes {
+		return "", provider.ErrPartTooLarge
+	}
 	h, err := textproto.ReadHeader(bufio.NewReader(bytes.NewReader(headerData)))
 	if err != nil {
 		return "", fmt.Errorf("failed to read part header: %v", err)
@@ -2998,7 +3041,10 @@ func partText(headerData, bodyData []byte) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to create message reader: %v", err)
 	}
-	text, err := io.ReadAll(entity.Body)
+	text, err := io.ReadAll(io.LimitReader(entity.Body, provider.MaxReaderBytes+1))
+	if len(text) > provider.MaxReaderBytes {
+		return "", provider.ErrPartTooLarge
+	}
 	if err != nil {
 		return "", fmt.Errorf("failed to decode message body: %v", err)
 	}
@@ -3087,7 +3133,9 @@ type messagePath struct {
 // The largest body POST /messages will read. Attachments do not travel in it —
 // they are uploaded separately to /attachments and referenced here by UUID — so
 // this bounds message text, HTML and headers, where 32 MiB is already far more
-// than any real message. The number matches the one Context.FormParams passes to
+// than any real message. An encrypted message is the exception: the images of
+// its body are inside its text, at 1.9 times their size, so about 17 MiB of
+// them fit. The number matches the one Context.FormParams passes to
 // ParseMultipartForm, which is an in-MEMORY threshold rather than a limit: above
 // it Go streams to a temp file and keeps going, so without this the intent
 // expressed there was not actually enforced anywhere.
@@ -3195,6 +3243,32 @@ var inlineImageTypes = map[string]bool{
 	"image/bmp":  true,
 }
 
+// parseComposeForm reads the whole form of a message, multipart as the browser
+// posts it or URL-encoded.
+func parseComposeForm(r *http.Request) error {
+	if err := r.ParseForm(); err != nil {
+		return err
+	}
+	if err := r.ParseMultipartForm(maxComposeBodyBytes); err != nil && !errors.Is(err, http.ErrNotMultipart) {
+		return err
+	}
+	return nil
+}
+
+// refuseComposeForm answers a message whose form did not arrive whole, with
+// the statuses an upload is refused with (see handleComposeAttachment).
+func refuseComposeForm(ctx *alps.Context, err error) error {
+	if alps.ErrBodyTooLarge(err) || errors.Is(err, multipart.ErrMessageTooLarge) {
+		return respondMessageTooLarge(ctx, err)
+	}
+	ctx.Logger().Errorf("message form: %v", err)
+	var timeout net.Error
+	if errors.As(err, &timeout) && timeout.Timeout() {
+		return ctx.JSON(http.StatusRequestTimeout, map[string]string{"error": "The message took too long to upload. Try again.", "code": "upload_timed_out"})
+	}
+	return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid request", "code": "invalid_request"})
+}
+
 func handleComposeNew(ctx *alps.Context) error {
 	// The composer belongs to a login, independently of its From address.
 	// Check it before taking uploads, reading draft UIDs or doing mail work.
@@ -3205,8 +3279,18 @@ func handleComposeNew(ctx *alps.Context) error {
 		})
 	}
 
-	// Before the first FormValue, which is what triggers parsing.
 	ctx.Request.Body = ctx.MaxBytesReader(maxComposeBodyBytes)
+	// Before the first FormValue, which parses the form too, and says nothing
+	// when it cannot: every field then reads as empty, save_as_draft among
+	// them, and the message went on to be sent, to nobody.
+	if err := parseComposeForm(ctx.Request); err != nil {
+		return refuseComposeForm(ctx, err)
+	}
+	defer func() {
+		if ctx.Request.MultipartForm != nil {
+			_ = ctx.Request.MultipartForm.RemoveAll()
+		}
+	}()
 
 	saveAsDraft := ctx.FormValue("save_as_draft") != ""
 	// A draft is saved as the user types, several megabytes of it with its
@@ -3278,12 +3362,14 @@ func handleComposeNew(ctx *alps.Context) error {
 	// or the earlier part the composer named it by. A draft save answers with
 	// it, so the composer can tell which stored part each of its entries became.
 	var sources []map[string]string
+	attachmentBudget := ctx.Session.KnownAttachmentSizeLimit()
 	if raw := ctx.FormValue("signature_images"); raw != "" {
 		images, err := signatureImages(raw, msg.HTML)
 		if err != nil {
 			return alps.NewHTTPError(http.StatusBadRequest, err)
 		}
 		for _, image := range images {
+			attachmentBudget -= int64(len(image.Body))
 			msg.Attachments = append(msg.Attachments, image)
 			sources = append(sources, map[string]string{"signatureCID": image.CID})
 		}
@@ -3342,6 +3428,7 @@ func handleComposeNew(ctx *alps.Context) error {
 			return refuseMissing([]string{uuid})
 		}
 		taken = append(taken, takenUpload{uuid, attachment})
+		attachmentBudget -= attachment.File.Size
 		part := &formAttachment{FileHeader: attachment.File, CID: ctx.FormValue("inline_upload_" + uuid)}
 		if part.CID != "" {
 			t, _ := part.MIMEType()
@@ -3377,13 +3464,36 @@ func handleComposeNew(ctx *alps.Context) error {
 		}
 	}
 
-	prevAttachmentsRaw := ctx.FormValue("prev_attachments")
+	if attachmentBudget < 0 {
+		return respondMessageTooLarge(ctx, errMessageTooLarge)
+	}
+	// Count each path once, in first occurrence order, including alternate
+	// spellings such as 02 and 2. Bound the size of the FETCH command too.
 	var prevAttachments []string
-	for _, p := range strings.Split(prevAttachmentsRaw, ",") {
-		p = strings.TrimSpace(p)
-		if p != "" {
-			prevAttachments = append(prevAttachments, p)
+	var partPaths [][]int
+	seenParts := make(map[string]bool)
+	for raw := range strings.SplitSeq(ctx.FormValue("prev_attachments"), ",") {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
 		}
+		if len(raw) > 256 {
+			return alps.NewHTTPError(http.StatusBadRequest, "invalid part path")
+		}
+		path, err := parsePartPath(raw)
+		if err != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, "invalid part path")
+		}
+		key := formatPartPath(path)
+		if seenParts[key] {
+			continue
+		}
+		if len(partPaths) >= 256 {
+			return respondMessageTooLarge(ctx, errMessageTooLarge)
+		}
+		seenParts[key] = true
+		prevAttachments = append(prevAttachments, key)
+		partPaths = append(partPaths, path)
 	}
 
 	// The parts among them the body shows, by Content-ID: the composer names
@@ -3420,16 +3530,13 @@ func handleComposeNew(ctx *alps.Context) error {
 			if err != nil {
 				return fmt.Errorf("invalid UID: %v", err)
 			}
-			partPaths := make([][]int, len(prevAttachments))
-			for i, pathStr := range prevAttachments {
-				if partPaths[i], err = parsePartPath(pathStr); err != nil {
-					return fmt.Errorf("invalid part path: %v", err)
-				}
-			}
-			// All of them in one read: an autosave carries them every time.
-			headers, bodies, err := messagePartsWithProvider(p, sourcePath.Mailbox, parsedUid, partPaths)
+			// Limit the stored representation before decoding. Allow for
+			// transfer encoding, then charge the actual decoded sizes below.
+			remaining := attachmentBudget
+			storedLimit := min(remaining, provider.MaxPartBytes)*3 + (64 << 10)
+			headers, bodies, err := messagePartsWithProvider(p, sourcePath.Mailbox, parsedUid, partPaths, storedLimit, false)
 			if err != nil {
-				return fmt.Errorf("failed to fetch attachments %s: %v", strings.Join(prevAttachments, ","), err)
+				return fmt.Errorf("failed to fetch attachments: %w", err)
 			}
 			for i, pathStr := range prevAttachments {
 				partPath := partPaths[i]
@@ -3465,7 +3572,11 @@ func handleComposeNew(ctx *alps.Context) error {
 				if decodeErr != nil && !message.IsUnknownCharset(decodeErr) {
 					return fmt.Errorf("failed to decode attachment %s: %v", pathStr, decodeErr)
 				}
-				body, err := io.ReadAll(entity.Body)
+				body, err := io.ReadAll(io.LimitReader(entity.Body, remaining+1))
+				remaining -= int64(len(body))
+				if remaining < 0 {
+					return provider.ErrPartTooLarge
+				}
 				if err != nil {
 					return fmt.Errorf("failed to decode attachment %s: %v", pathStr, err)
 				}
@@ -3502,6 +3613,9 @@ func handleComposeNew(ctx *alps.Context) error {
 			sources = append(sources, partSources...)
 			return nil
 		})
+		if errors.Is(err, provider.ErrPartTooLarge) {
+			return respondMessageTooLarge(ctx, err)
+		}
 		if err != nil {
 			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to fetch previous attachments: " + err.Error()})
 		}
@@ -3569,10 +3683,10 @@ func handleComposeNew(ctx *alps.Context) error {
 		// Content-IDs, and this save replaces it: without the new draft's
 		// structure, its quote named the parts of a draft that is gone.
 		var storedStructure imap.BodyStructure
-		// Whether the answer can say which stored part each upload became.
-		// Without it the composer still names them by id, so they are kept for
-		// its next save.
-		readBack := false
+		// Whether the answer says which stored part each upload became. Without
+		// it the composer still names them by id, so they are kept for its next
+		// save.
+		partsNamed := false
 
 		// The source of each attachment, by the part path WriteTo gives it
 		// (see partPaths).
@@ -3613,7 +3727,7 @@ func handleComposeNew(ctx *alps.Context) error {
 
 			// What a save run again reads back replaces what the one before
 			// it read: added to it, the answer named every part twice.
-			readBack = false
+			partsNamed = false
 			respAttachments = nil
 			storedStructure = nil
 
@@ -3634,35 +3748,49 @@ func handleComposeNew(ctx *alps.Context) error {
 			newMsg, err := p.GetMessageMetadata(drafts.Name(), uid)
 			if err != nil {
 				ctx.Server.Logger().Errorf("Failed to fetch new attachments for draft %v: %v", uid, err)
-			} else if newMsg != nil {
-				readBack = true
-				msgIMAP := providerMessageToIMAP(*newMsg)
-				storedStructure = msgIMAP.BodyStructure
-				stored := func(a IMAPPartNode) map[string]interface{} {
-					path := formatPartPath(a.Path)
-					part := map[string]interface{}{
-						"name":     a.Filename,
-						"size":     a.Size,
-						"type":     a.MIMEType,
-						"partPath": path,
-					}
-					if source, ok := sourceAt[path]; ok {
-						part["source"] = source
-					}
-					return part
+			}
+			var stored IMAPMessage
+			if err == nil && newMsg != nil {
+				stored = providerMessageToIMAP(*newMsg)
+			}
+			if stored.FetchMessageBuffer == nil || stored.BodyStructure == nil {
+				// The draft is stored, but the server does not say what it
+				// holds: its parts are where they were written. Answered
+				// without them, the composer went on naming the parts of the
+				// draft this one replaces, and its next save or send took
+				// other files for them.
+				structure, err := writtenStructure(msg.asStored())
+				if err != nil {
+					return fmt.Errorf("the draft was stored but its parts could not be read: %v", err)
 				}
-				for _, a := range msgIMAP.Attachments() {
-					respAttachments = append(respAttachments, stored(a))
+				stored = IMAPMessage{FetchMessageBuffer: &imapclient.FetchMessageBuffer{BodyStructure: structure}}
+			}
+			partsNamed = true
+			storedStructure = stored.BodyStructure
+			describe := func(a IMAPPartNode) map[string]interface{} {
+				path := formatPartPath(a.Path)
+				part := map[string]interface{}{
+					"name":     a.Filename,
+					"size":     a.Size,
+					"type":     a.MIMEType,
+					"partPath": path,
 				}
-				// The body's images too, marked inline, so that each inline
-				// entry the save carried finds the part it is now stored as.
-				// Left out, such an entry would keep a path the new draft does
-				// not have.
-				for _, a := range msgIMAP.EmbeddedParts() {
-					part := stored(a)
-					part["inline"] = true
-					respAttachments = append(respAttachments, part)
+				if source, ok := sourceAt[path]; ok {
+					part["source"] = source
 				}
+				return part
+			}
+			for _, a := range stored.Attachments() {
+				respAttachments = append(respAttachments, describe(a))
+			}
+			// The body's images too, marked inline, so that each inline
+			// entry the save carried finds the part it is now stored as.
+			// Left out, such an entry would keep a path the new draft does
+			// not have.
+			for _, a := range stored.EmbeddedParts() {
+				part := describe(a)
+				part["inline"] = true
+				respAttachments = append(respAttachments, part)
 			}
 
 			return deleteDraft(p, draftPath)
@@ -3676,7 +3804,7 @@ func handleComposeNew(ctx *alps.Context) error {
 			}
 			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		}
-		inMessage = readBack
+		inMessage = partsNamed
 
 		mailboxesToInvalidate := []string{drafts.Name()}
 		if draftPath != nil && draftPath.Mailbox != drafts.Name() {
@@ -5795,7 +5923,11 @@ func handleSettingsAccounts(ctx *alps.Context) error {
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to load linked accounts: " + err.Error()})
 	}
 
-	return ctx.JSON(http.StatusOK, linkedAccounts)
+	// Report the session's verification separately from the stored list.
+	return ctx.JSON(http.StatusOK, map[string]any{
+		"accounts":          linkedAccounts.Accounts,
+		"link_requires_2fa": !ctx.Session.IsAuthenticated2FA(),
+	})
 }
 
 func handleAddAccount(ctx *alps.Context) error {
@@ -5811,6 +5943,13 @@ func handleAddAccount(ctx *alps.Context) error {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Account linking requires login key to be configured"})
 	}
 
+	if strings.EqualFold(username, ctx.Session.Username()) {
+		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "You cannot link your own account"})
+	}
+	if !ctx.Session.IsAuthenticated2FA() {
+		return respondTwoFactorRequired(ctx)
+	}
+
 	// Linking signs in to the other account with the password given: a
 	// sign-in like one at the login form, which counts against the login
 	// limits for that account and the address it comes from, and gets no
@@ -5824,6 +5963,11 @@ func handleAddAccount(ctx *alps.Context) error {
 		})
 	}
 
+	// A failed confirmation counts against this account. A successful one
+	// continues to the target sign-in, which records this request once.
+	if ok, err := checkCurrentPassword(ctx, ctx.FormValue("current_password"), false); !ok {
+		return err
+	}
 	err := ctx.Session.AddLinkedAccount(username, password, displayName)
 	// A link refused before the password was tried records nothing. Only a
 	// refusal while signing in to the target counts as a bad password. A
@@ -5838,6 +5982,9 @@ func handleAddAccount(ctx *alps.Context) error {
 		default:
 			ctx.Server.RateLimiter.RecordLoginError(ctx.Request)
 		}
+	}
+	if errors.Is(err, alps.ErrLinkNeedsSecondFactor) {
+		return ctx.JSON(http.StatusForbidden, map[string]string{"error": "linked_account_requires_2fa"})
 	}
 	if err != nil {
 		errorMsg := fmt.Sprintf("Failed to add account: %v", err)
@@ -5889,12 +6036,6 @@ func handleSwitchAccount(ctx *alps.Context) error {
 		return alps.NewHTTPError(http.StatusBadRequest, "username required")
 	}
 
-	// Get password before switching (needed for login token and session creation)
-	password, err := ctx.Session.GetLinkedAccountCredentials(targetUsername)
-	if err != nil {
-		return accountSwitchFailure(ctx, err)
-	}
-
 	// Whether the session outlives the browser, as the box said at sign-in.
 	// The login token holds it, and the new account's session and token are
 	// issued the same way.
@@ -5938,12 +6079,6 @@ func handleSwitchAccount(ctx *alps.Context) error {
 			MaxAge:   300, // 5 minutes
 		})
 
-		// Store credentials in session memory for login token creation after 2FA verification
-		// Using session memory instead of IMAP METADATA to avoid logging passwords
-		newSession.SetData("2fa_login_credentials", map[string]string{
-			"username": targetUsername,
-			"password": password,
-		})
 		newSession.SetData(keptSignedInData, kept)
 
 		ctx.Server.Logger().Slog().Info("account switch awaits second factor",
@@ -5986,7 +6121,7 @@ func handleSwitchAccount(ctx *alps.Context) error {
 
 	// Update login token for new account, preserving persistence choice
 	if origUsername != "" {
-		ctx.SetLoginToken(targetUsername, password, newSession.IsAuthenticated2FA(), kept)
+		ctx.SetSessionLoginToken(newSession, kept, nil)
 	}
 
 	return ctx.JSON(http.StatusOK, map[string]interface{}{"ok": true})

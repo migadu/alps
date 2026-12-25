@@ -209,6 +209,7 @@ export const ar = {
       portuguese: 'Português (Portugal)',
       danish: 'Dansk',
       dutch: 'Nederlands',
+      swedish: 'Svenska',
       arabic: 'العربية',
       portugueseBrazil: 'Português (Brasil)',
       russian: 'Русский',
@@ -222,6 +223,9 @@ export const ar = {
     }
   },
   linkedAccounts: {
+    currentPassword: "كلمة مرور الحساب المسجّل الدخول إليه",
+    requiresSecondFactor: "يتطلب هذا الحساب التحقّق بخطوتين. سجّل الدخول إليه مباشرةً.",
+    verifyBeforeLinking: "لربط حساب آخر، أكمِل أولًا التحقّق بخطوتين في هذا الحساب.",
     relinkRequired: "أزل هذا الحساب المرتبط من الإعدادات، ثم اربطه مجددًا بكلمة مروره الحالية.",
     accountNotFound: "لم يعد هذا الحساب مرتبطًا. حدّث قائمة الحسابات.",
     switchSending: "انتظر حتى يكتمل إرسال الرسالة أو تراجع عن الإرسال قبل تبديل الحساب.",

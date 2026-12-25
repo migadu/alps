@@ -25,7 +25,8 @@ func TestHTTP_SwitchRefusalsKeepTheCurrentAccount(t *testing.T) {
 		{"unlinked", func(s *testServer) {}, bobUser, http.StatusNotFound, "account_not_found"},
 		{"password changed", func(s *testServer) {
 			s.addBob()
-			s.expect(s.do("POST", "/accounts", url.Values{"username": {bobUser}, "password": {bobPassword}}), http.StatusOK)
+			s.giveSecondFactor()
+			s.expect(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}}), http.StatusOK)
 			p := filepath.Join(filepath.Dir(s.dir), "passwd")
 			if err := os.WriteFile(p, []byte(testUser+":{PLAIN}"+testPassword+"\n"+bobUser+":{PLAIN}changed\n"), 0600); err != nil {
 				t.Fatal(err)
@@ -88,7 +89,8 @@ func TestHTTP_SwitchPreservesCurrentAccountReconnectFailures(t *testing.T) {
 			s := newTestServerWithOptions(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) { o.Provider = switchCurrentConnectionOptions{o.Provider, mode} })
 			s.addBob()
 			s.expect(s.signInKeeping(true), http.StatusOK)
-			s.expect(s.do("POST", "/accounts", url.Values{"username": {bobUser}, "password": {bobPassword}}), http.StatusOK)
+			s.giveSecondFactor()
+			s.expect(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}}), http.StatusOK)
 			if outage {
 				mode.Store(2)
 			} else {
@@ -124,7 +126,8 @@ func TestHTTP_SwitchWithUnreadablePasswordRequiresRelinking(t *testing.T) {
 	s := newTestServer(t)
 	s.addBob()
 	s.login()
-	s.expect(s.do("POST", "/accounts", url.Values{"username": {bobUser}, "password": {bobPassword}}), http.StatusOK)
+	s.giveSecondFactor()
+	s.expect(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}}), http.StatusOK)
 	store, err := s.store.GetStore()
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +153,8 @@ func TestHTTP_SwitchDuringOutageKeepsCurrentSession(t *testing.T) {
 	s := newTestServerWithOptions(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) { o.Provider = outageOptions{o.Provider, down} })
 	s.addBob()
 	s.login()
-	s.expect(s.do("POST", "/accounts", url.Values{"username": {bobUser}, "password": {bobPassword}}), http.StatusOK)
+	s.giveSecondFactor()
+	s.expect(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}}), http.StatusOK)
 	down.Store(true)
 	r := s.do("POST", "/accounts/switch", url.Values{"username": {bobUser}})
 	s.expect(r, http.StatusServiceUnavailable)

@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'GPG 암호화 켜기/끄기',
     decryptedSuccess: '이 메일의 내용은 GPG로 종단 간 암호화되었습니다.',
+    unsigned: '복호화된 내용에 서명이 없습니다.',
+    signatureVerified: '다음 키로 복호화된 내용의 서명을 확인했습니다.',
+    signatureUnverified: '복호화된 내용의 서명을 확인할 수 없습니다.',
     decryptedFailed: '이 메일은 암호화되어 있지만 서버에서 복호화에 필요한 개인 키를 찾을 수 없습니다.',
     passphraseRequired: 'GPG 암호 문구 필요',
     passphraseSetTitle: 'GPG 암호 문구 설정',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: '기존 GPG 키 쌍 가져오기',
     publicKeyBlock: '공개 키 블록',
     privateKeyBlock: '개인 키 블록',
-    importUnencryptedDesc: '공개 키 블록과 개인 키 블록을 붙여넣으세요(예: "gpg --armor --export-secret-keys"의 출력). 개인 키가 암호 문구로 보호되어 있으면 현재 암호 문구를 입력한 다음 새 암호 문구를 설정하라는 요청이 표시됩니다.',
+    importUnencryptedDesc: '공개 키 블록과 개인 키 블록을 붙여넣으세요(예: "gpg --armor --export-secret-keys"의 출력). 개인 키가 암호 문구로 보호되어 있으면 암호 문구를 입력하라는 요청이 표시되며, 암호 문구는 그대로 유지됩니다. 암호 문구가 없으면 새로 설정하라는 요청이 표시됩니다.',
+    importUnprotectedDesc: '이 개인 키에는 암호 문구가 없습니다. 서버에 저장되므로 키를 보호할 암호 문구를 설정해야 합니다.',
     importIncorrectPassphrase: '개인 키의 암호 문구가 올바르지 않습니다. 다시 시도하세요.',
     importKeysBtn: '키 가져오기',
     purgeConfirm: '서버에서 GPG 키를 영구 삭제할까요? 이전에 암호화된 메일을 더 이상 읽을 수 없게 됩니다.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: '가져오기 실패',
     passphraseMismatch: '암호 문구가 일치하지 않습니다. 다시 시도하세요.',
     missingPublicKeys: '암호화할 수 없습니다. 다음 주소의 공개 키가 없습니다:\n{keys}',
-    attachmentsNotEncryptable: '첨부파일은 암호화할 수 없어 암호화되지 않은 채로 전송됩니다. 첨부파일을 삭제하거나, 첨부파일을 보내려면 암호화를 끄세요.'
+    imageUnreadable: '메시지에 있는 이미지를 읽을 수 없어 메시지가 전송되지 않았습니다. 다시 시도하거나, 이미지를 삭제한 후 다시 삽입하세요.',
+    fileUnreadable: '‘{name}’ 파일을 읽을 수 없어 메시지가 전송되지 않았습니다. 다시 시도하거나, 파일을 삭제한 후 다시 첨부하세요.'
   }
 };

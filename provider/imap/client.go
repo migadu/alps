@@ -1,16 +1,13 @@
 package imap
 
 import (
-	"bufio"
-	"bytes"
 	"crypto/tls"
 	"fmt"
 	"io"
 	"log/slog"
 	"mime"
 	"net"
-	"regexp"
-	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -19,56 +16,29 @@ import (
 	"github.com/migadu/go-imap/imapclient"
 )
 
-// sanitizingWriter wraps an io.Writer and redacts sensitive information from IMAP debug logs
+// go-imap sends both sides of the exchange to the same writer. A LOGIN
+// can span arbitrary writes and server continuations, so trace only phases
+// the caller knows are outside authentication. The reader runs concurrently.
 type sanitizingWriter struct {
-	w io.Writer
-	// Pre-compiled regex patterns for credential redaction
-	loginPattern *regexp.Regexp
-	authPattern  *regexp.Regexp
+	w       io.Writer
+	enabled atomic.Bool
 }
 
 func newSanitizingWriter(w io.Writer) *sanitizingWriter {
-	return &sanitizingWriter{
-		w: w,
-		// Match LOGIN commands: C: <tag> LOGIN username "password" or LOGIN username password
-		loginPattern: regexp.MustCompile(`(?i)(LOGIN\s+\S+\s+)("?[^"\s]+"?|{[0-9]+})`),
-		// Match AUTHENTICATE PLAIN: base64-encoded credentials
-		authPattern: regexp.MustCompile(`(?i)(AUTHENTICATE\s+PLAIN\s+)([A-Za-z0-9+/=]+)`),
-	}
+	return &sanitizingWriter{w: w}
 }
 
-func (sw *sanitizingWriter) Write(p []byte) (n int, err error) {
-	// Process line by line to avoid splitting credentials across buffer boundaries
-	scanner := bufio.NewScanner(bytes.NewReader(p))
-	var sanitized bytes.Buffer
-
-	for scanner.Scan() {
-		line := scanner.Text()
-
-		// Redact LOGIN password (keep username visible for debugging)
-		line = sw.loginPattern.ReplaceAllString(line, `${1}[REDACTED]`)
-
-		// Redact AUTHENTICATE PLAIN credentials
-		line = sw.authPattern.ReplaceAllString(line, `${1}[REDACTED]`)
-
-		// Also redact literal string passwords (IMAP literals: {length}\r\ndata)
-		// If we see a LOGIN command followed by a literal, mark it for redaction
-		if strings.Contains(strings.ToUpper(line), "LOGIN") && strings.Contains(line, "{") {
-			line = regexp.MustCompile(`\{[0-9]+\}`).ReplaceAllString(line, `{REDACTED}`)
-		}
-
-		sanitized.WriteString(line)
-		sanitized.WriteString("\n")
+func (sw *sanitizingWriter) Write(p []byte) (int, error) {
+	if !sw.enabled.Load() {
+		return len(p), nil
 	}
+	return sw.w.Write(p)
+}
 
-	if err := scanner.Err(); err != nil {
-		// If scanning failed, write original data to avoid losing debug info
-		return sw.w.Write(p)
-	}
-
-	// Write sanitized output
-	_, err = sw.w.Write(sanitized.Bytes())
-	return len(p), err // Return original length to satisfy io.Writer contract
+func newTrace(logger *slog.Logger) *sanitizingWriter {
+	trace := newSanitizingWriter(debuglog.NewWriter(logger, "imap"))
+	trace.enabled.Store(true)
+	return trace
 }
 
 // TargetGuard inspects the address a dial actually resolved to. Returning an
@@ -98,21 +68,24 @@ func controlFor(guard TargetGuard) func(network, address string, c syscall.RawCo
 }
 
 func Connect(host string, tls bool, insecure bool, timeout time.Duration, debug bool, guard TargetGuard) (*imapclient.Client, error) {
-	return connect(host, tls, insecure, timeout, debug, guard, nil, nil)
+	// This low-level API leaves authentication to its caller, so only
+	// connection setup is known to be safe to trace.
+	var trace *sanitizingWriter
+	if debug {
+		trace = newTrace(nil)
+		defer trace.enabled.Store(false)
+	}
+	return connect(host, tls, insecure, timeout, trace, guard, nil, nil)
 }
 
 // connect is Connect, with the TLS configuration that presents a client
 // certificate (see clientcert.Config; nil for none) and the handler the
 // client is to give what the server says unasked (see mailboxNews; nil for
 // none).
-func connect(host string, tls bool, insecure bool, timeout time.Duration, debug bool, guard TargetGuard, clientTLS *tls.Config, unilateral *imapclient.UnilateralDataHandler, loggers ...*slog.Logger) (*imapclient.Client, error) {
+func connect(host string, tls bool, insecure bool, timeout time.Duration, trace *sanitizingWriter, guard TargetGuard, clientTLS *tls.Config, unilateral *imapclient.UnilateralDataHandler) (*imapclient.Client, error) {
 	var debugWriter io.Writer
-	if debug {
-		var logger *slog.Logger
-		if len(loggers) > 0 {
-			logger = loggers[0]
-		}
-		debugWriter = newSanitizingWriter(debuglog.NewWriter(logger, "imap"))
+	if trace != nil {
+		debugWriter = trace
 	}
 
 	// Configure timeout for IMAP operations

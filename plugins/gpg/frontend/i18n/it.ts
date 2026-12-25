@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Attiva/disattiva crittografia GPG',
     decryptedSuccess: 'Il contenuto di questo messaggio è stato crittografato end-to-end con GPG.',
+    unsigned: 'Il contenuto decifrato non è firmato.',
+    signatureVerified: 'Firma del contenuto decifrato verificata con la chiave',
+    signatureUnverified: 'Impossibile verificare la firma del contenuto decifrato.',
     decryptedFailed: 'Questo messaggio è crittografato ma non è stata trovata una chiave privata corrispondente sul server per decrittografarlo.',
     passphraseRequired: 'Passphrase GPG richiesta',
     passphraseSetTitle: 'Imposta passphrase GPG',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Importa coppia di chiavi GPG esistente',
     publicKeyBlock: 'Blocco chiave pubblica',
     privateKeyBlock: 'Blocco chiave privata',
-    importUnencryptedDesc: 'Incolla i blocchi della chiave pubblica e privata, ad es. da "gpg --armor --export-secret-keys". Se la chiave privata è protetta da passphrase, ti verrà chiesta la passphrase attuale e poi di impostarne una nuova.',
+    importUnencryptedDesc: 'Incolla i blocchi della chiave pubblica e privata, ad es. da "gpg --armor --export-secret-keys". Se la chiave privata è protetta da passphrase, ti verrà chiesta e resterà la stessa. Se non ne ha una, ti verrà chiesto di impostarla.',
+    importUnprotectedDesc: 'Questa chiave privata non ha una passphrase. Poiché verrà memorizzata sul server, devi impostarne una per proteggerla.',
     importIncorrectPassphrase: 'Passphrase errata per la chiave privata. Riprova.',
     importKeysBtn: 'Importa chiavi',
     purgeConfirm: 'Sei sicuro di voler eliminare permanentemente le tue chiavi GPG dal server? Le email crittografate in passato diventeranno illeggibili.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'Importazione fallita',
     passphraseMismatch: 'Le passphrase non corrispondono. Riprova.',
     missingPublicKeys: 'Impossibile crittografare: chiavi pubbliche mancanti per:\n{keys}',
-    attachmentsNotEncryptable: 'Gli allegati non possono essere crittografati e verrebbero inviati non crittografati. Rimuovi gli allegati o disattiva la crittografia per inviarli.'
+    imageUnreadable: 'Il messaggio non è stato inviato perché non è stato possibile leggere un\'immagine al suo interno. Riprova, oppure rimuovi l\'immagine e inseriscila di nuovo.',
+    fileUnreadable: 'Il messaggio non è stato inviato perché non è stato possibile leggere il file «{name}». Riprova, oppure rimuovi il file e allegalo di nuovo.'
   }
 };

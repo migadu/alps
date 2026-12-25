@@ -1,8 +1,8 @@
 # OpenPGP Encryption (GPG)
 
-The gpg plugin adds OpenPGP encryption to ALPS. It signs and encrypts the body of an outgoing message, and it decrypts encrypted messages in the reader.
+The gpg plugin adds OpenPGP encryption to ALPS. It signs and encrypts an outgoing message, its text, images and attached files, and it decrypts encrypted messages in the reader.
 
-All of the cryptography runs in the browser, with OpenPGP.js 6.3.0. The page loads the library the first time it needs it. The server only stores the user's keyring and hands it back. It never receives the passphrase or an unlocked private key.
+All of the cryptography runs in the browser, with OpenPGP.js 6.3.2. The page loads the library the first time it needs it. The server only stores the user's keyring and hands it back. It never receives the passphrase or an unlocked private key.
 
 Recipients' public keys come from their contacts on the CardDAV server, so the plugin depends on the carddav plugin (see [CDAV.md](CDAV.md)).
 
@@ -31,7 +31,7 @@ A `[plugin.gpg]` section that says `enabled = false` keeps the plugin out. If an
 
 ### The carddav Dependency
 
-The plugin finds recipients' keys through carddav's `/contacts` route. Without carddav, or for a user with no CardDAV server (neither the administrator's nor one of the user's own, see [CDAV.md](CDAV.md#connections-in-settings)), that lookup fails, and every encrypted send to anyone other than yourself stops with an error and is not sent. Generating, importing and reading do not use carddav.
+The plugin finds recipients' keys through carddav's `/contacts` route. Without carddav, or for a user with no CardDAV server (neither the administrator's nor one of the user's own, see [CDAV.md](CDAV.md#connections-in-settings)), that lookup fails, and every encrypted send to anyone other than yourself stops with an error and is not sent. Generating, importing and decrypting work without carddav. Verifying a signature from a contact needs their public key in the address book.
 
 ### The Mail Server
 
@@ -80,7 +80,7 @@ A tab that shows no keypair saves without `replace=1`. If a keypair was stored m
 
 ### Generating a Keypair
 
-**Generate New Keypair** asks for a new passphrase, then asks for it again. If the two differ, ALPS says so and asks again; an empty passphrase cancels. OpenPGP.js then creates the keypair with `type: 'ecc'` and `curve: 'curve25519'`. That gives an OpenPGP v4 key with an Ed25519 primary key for signing and a Curve25519 subkey for encryption.
+**Generate New Keypair** asks for a new passphrase, then asks for it again. If the two differ, ALPS says so and asks again. An empty passphrase is refused in the prompt, and Cancel stops without a keypair. OpenPGP.js then creates the keypair with `type: 'ecc'` and `curve: 'curve25519Legacy'`. That gives an OpenPGP v4 key with an Ed25519 primary key for signing and a Curve25519 subkey for encryption.
 
 - The key does not expire.
 - Its user ID is the account's display name (Settings > Identity) with the account's own address, or the address alone when no display name is set. A login that is not an email address, such as a bare user name, gives no address part, and stands as the name when no display name is set.
@@ -92,9 +92,9 @@ The private key is encrypted with the passphrase before the keyring is saved.
 
 **Import Existing GPG Keypair** takes a pasted public key block and a pasted private key block, for example from `gpg --armor --export-secret-keys`. Both are required, and each must parse as an OpenPGP key.
 
-1. If the private key is protected by a passphrase, ALPS asks for that passphrase and unlocks the key in the browser. A wrong passphrase is asked for again; Cancel ends the import.
-2. You then set a new passphrase, entered twice.
-3. ALPS encrypts the private key with the new passphrase and saves it with the public key block as pasted.
+1. If the private key is protected by a passphrase, ALPS asks for that passphrase and unlocks the key in the browser. A wrong passphrase is asked for again; Cancel ends the import. The key keeps this passphrase. To use another in ALPS, change it in your OpenPGP software before you export the key.
+2. If the private key has no passphrase, you set one, entered twice. ALPS does not store a private key without a passphrase, as whoever can read the account's data on the mail server could then use it.
+3. ALPS encrypts the private key with the passphrase and saves it with the public key block as pasted.
 
 ALPS does not check that the public block holds a public key, or that the two blocks belong to the same key. It saves the public block as pasted and shows it in the tab for you to give to correspondents, so paste the public key of the private key you import.
 
@@ -124,22 +124,24 @@ The plugin adds a lock button, **Toggle GPG Encryption**, to the composer toolba
 
 With the button on, the plugin does the following when the message is sent, after the Undo countdown that follows Send:
 
-1. It refuses to send a message with attachments: *Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.* That covers new uploads and parts carried over from another message: a forward's attachments, a reopened draft's attachments, and, in an HTML reply or forward, the images the quoted message shows inline.
-2. It looks up a public key for every To, Cc and Bcc recipient except your account's own address (see [Finding Recipient Keys](#finding-recipient-keys)).
-3. If any recipient has no key, an alert names them (*Cannot encrypt: Missing public keys for: …*) and nothing is sent.
+1. It looks up a public key for every To, Cc and Bcc recipient except your account's own address (see [Finding Recipient Keys](#finding-recipient-keys)).
+2. If any recipient has no key, an alert names them (*Cannot encrypt: Missing public keys for: …*) and nothing is sent.
+3. It reads the attached files, and the images the message shows in its text (see [Files and Images](#files-and-images)).
 4. It unlocks your private key.
-5. It signs the body with your private key and encrypts it to every recipient's key and to your own.
+5. It signs the text, with those files and images, with your private key and encrypts it all to every recipient's key and to your own.
 6. The message is sent as PGP/MIME, with the encrypted text in place of the original body.
 
-A cancelled passphrase prompt stops the send without a message. Any other error in these steps stops the send with an alert: *No private GPG key is stored. Import or generate one in Settings.* for an account with no private key, *Could not read your GPG keys. Please try again.* when the keyring cannot be read, and *Could not encrypt this message. Please try again.* for anything else. The underlying error is written to the browser console. Whenever the send stops, the composer window comes back with the message as written.
+A cancelled passphrase prompt stops the send without a message. Any other error in these steps stops the send with an alert: *No private GPG key is stored. Import or generate one in Settings.* for an account with no private key, *Could not read your GPG keys. Please try again.* when the keyring cannot be read, *The message was not sent, because the file “…” could not be read. Try again, or remove the file and attach it again.*, or the same about an image in it, when that happens, and *Could not encrypt this message. Please try again.* for anything else. The underlying error is written to the browser console. Whenever the send stops, the composer window comes back with the message as written.
 
 ### Finding Recipient Keys
 
 For each recipient, the plugin takes the bare address (`bob@example.com` from `Bob <bob@example.com>`) and searches the contacts with `GET /contacts?query=<address>`. That is a CardDAV text search on the cards' `FN` or `EMAIL` in every address book the server lists (see [CDAV.md](CDAV.md#address-books-and-calendars)). Its results include every card whose name or addresses contain the address.
 
-From the results, the plugin takes the first card that both has a public key and lists the recipient's address among its email addresses. The address must equal one of the card's addresses, compared bare and without regard to case, so a card for `superbob@example.com` does not qualify for `bob@example.com`.
+The plugin considers cards that have a public key and list the recipient's address among their email addresses. The address must equal one of the card's addresses, compared bare and without regard to case, so a card for `superbob@example.com` does not qualify for `bob@example.com`.
 
-The card's public key is its preferred `KEY` property. In ALPS it is the contact's **Public Key** field. Its value must be an ASCII-armored public key block. A `KEY` in another form, such as a URI or binary data, cannot be read, and the send stops with an error.
+The card's public key is its preferred `KEY` property. In ALPS it is the contact's **Public Key** field. Its value must be an ASCII-armored public key block. The key must have a valid self-certified user ID for that address and a usable encryption key. OpenPGP.js checks certification, expiration and revocation. ALPS skips unusable cards and stops the send if no key qualifies or the qualifying cards disagree on the primary key fingerprint.
+
+A self-certification says the key owner claims the address. ALPS relies on the configured CardDAV service for the key and does not pin fingerprints across lookups. Confirm the fingerprint with the recipient independently before relying on a contact’s key.
 
 Your account's own address, the one you signed in as, is not looked up, because the message is always encrypted to your own key. Any other address of yours, such as an identity's, is looked up like any recipient's.
 
@@ -153,13 +155,23 @@ multipart/encrypted; protocol="application/pgp-encrypted"
   application/octet-stream     the armored message, encrypted.asc
 ```
 
-- What is encrypted is a MIME entity. For a message written in rich text it is a `multipart/alternative` with the plain text and the HTML, so the recipient keeps the formatting; for one in plain text it is a `text/plain` part. The browser builds, signs and encrypts it.
+- What is encrypted is a MIME entity. For a message written in rich text it is a `multipart/alternative` with the plain text and the HTML, so the recipient keeps the formatting; for one in plain text it is a `text/plain` part. Images the HTML shows stand beside the `multipart/alternative` in a `multipart/related`, each under the Content-ID the HTML names. Attached files follow all of it in a `multipart/mixed`, with their names and types. The browser builds, signs and encrypts it.
 - The result is one ASCII-armored `-----BEGIN PGP MESSAGE-----` block. The browser sends it to the server as the message's text, with `pgp_mime=1`, and the server writes the envelope around it. The server refuses, with status `400`, a message so marked that has an HTML body, an attachment, or any text outside the block, and a draft so marked.
 - Your own key is the public half of your unlocked private key. Encrypting to it lets you read the copy in Sent.
 - The copy saved to Sent is the same message, with a Bcc header when it had Bcc recipients.
 - A mail client without PGP/MIME support shows an empty message with two files, one of them `encrypted.asc`. That file can be decrypted with any OpenPGP tool, and gives the MIME entity.
 
 ALPS used to send inline PGP, an armored block in a `text/plain` part. It still reads those messages (see [Inline PGP](#inline-pgp)).
+
+### Files and Images
+
+Everything the composer lists as an attachment is encrypted with the message: new uploads, a forwarded message's files and a reopened draft's. So are the images of a message written in rich text: a signature logo, an image inserted or pasted in the text, and an image shown in a forwarded message.
+
+- An image belongs to the text when the message's HTML refers to it by Content-ID. The composer may list it as an attachment all the same: some mail programs file the images of a text as attachments, and a forward keeps them listed. Any other file is encrypted as an attachment.
+- A reply can carry a part that the message it answers files inline and does not show, such as a PDF. The composer does not list it, so an encrypted reply leaves it out.
+- The browser needs the files themselves. One that a saved draft holds, or the forwarded message, is read back from the mail server when the message is sent, as it is stored there. In a draft, an image of the text is found by its Content-ID, and a file has to have the name the composer lists. One that no draft holds yet is taken from the page it was added in, which no longer has it when it is loaded again before a draft was saved. When a file cannot be read, the send stops, and an alert names it.
+- The request names none of them. The draft that held them is deleted once the message is sent, as after any send, and so is an upload that no draft holds yet.
+- Encryption makes a file about 1.9 times as large. All of them travel in one request, of which the server reads 32 MiB, so about 17 MiB of files and images fit in a message, and less where the mail server's own limit is lower. A larger message is refused with `413 message_too_large`, and one that takes longer to arrive than `read_timeout_sec` with `408 upload_timed_out`. Nothing is sent, and the composer comes back with the message as written.
 
 ---
 
@@ -169,7 +181,9 @@ ALPS used to send inline PGP, an armored block in a `text/plain` part. It still 
 
 For a top-level `multipart/encrypted` message with an `application/pgp-encrypted` control part, the reader fetches the second part and decrypts it in the browser. It accepts both ASCII armor and binary OpenPGP data. The reader decodes the enclosed MIME body, using your preferred view when both plain text and HTML are available. Plain text keeps literal markup. HTML passes through the reader's sanitizer with remote content blocked.
 
-Use the download buttons below the encryption notice to save individual decrypted files. The message's original encrypted parts remain available in the attachment list. The reader keeps the decrypted body and files out of its session cache and out of automatic reply and forward quotes.
+Images the HTML refers to by Content-ID are shown in their place, from the decrypted message. An image the HTML only links to, or in a format browsers do not draw, such as TIFF, is offered as a file instead.
+
+Use the download buttons below the encryption notice to save individual decrypted files, and beside the plain text the images too. The message's original encrypted parts remain available in the attachment list. The reader keeps the decrypted body and files out of its session cache and out of automatic reply and forward quotes.
 
 ### Inline PGP
 
@@ -183,7 +197,9 @@ Before the reader shows a message body, the plugin looks for `-----BEGIN PGP MES
 - An info banner says *The content of this message was end-to-end encrypted with GPG.*
 - If decryption fails, the encrypted text stays as it is, under an error banner that names the cause: *This encrypted message could not be read. It may be damaged.* for a block that does not read, *No private GPG key is stored. Import or generate one in Settings.*, *Could not read your GPG keys. Please try again.*, *Decryption was cancelled.* for a cancelled prompt, *This message was not encrypted to your stored GPG key.* when none of the keys the message names is yours, and *Could not decrypt this message with your GPG key.* for any other failure.
 
-ALPS does not check the signature of a message it decrypts. The banner says only that the content was encrypted, not who sent it.
+The same banner reports the signature separately. It identifies unsigned content, shows the primary key fingerprint when every signature verifies, and warns when a signature cannot be verified. Verification covers only the decrypted content. The outer mail headers and any text around an inline block remain outside that signature.
+
+For a single From address, ALPS checks against the public half of your own key for your account address. For other addresses it searches the configured CardDAV address books by that address while opening encrypted mail. This lookup can take up to five seconds. The same address, self-certification and fingerprint agreement checks apply as on send. OpenPGP.js verifies the signature with that key. If the key is unavailable or the signature does not verify, the decrypted content is still readable.
 
 Only the message reader decrypts. The print view uses the original message.
 
@@ -191,7 +207,7 @@ Only the message reader decrypts. The print view uses the original message.
 
 ## 7. What Is and Is Not Encrypted
 
-The plugin encrypts the message body only, at send time. It replaces the send request's text with the armored message, empties its HTML and marks the request `pgp_mime`. Every other part of the request goes as the composer built it. So the subject, the From, To, Cc and Bcc addresses and the other headers are not encrypted. Attachments are not encrypted either: a send with attachments is refused instead. The plugin does nothing when a draft is saved, so the drafts ALPS saves to the Drafts folder while you write are stored unencrypted.
+The plugin encrypts the message's text, the images it shows and the attached files, their names and types included, at send time. It replaces the send request's text with the armored message, empties its HTML, removes the fields that name the files and images and marks the request `pgp_mime`. Every other part of the request goes as the composer built it. So the subject, the From, To, Cc and Bcc addresses and the other headers are not encrypted. The plugin does nothing when a file is uploaded or a draft is saved, so an uploaded file is on the ALPS server unencrypted until a draft holds it, and the drafts ALPS saves to the Drafts folder while you write, with their files and images, are stored unencrypted until the message is sent or the draft discarded.
 
 The encrypted message also carries, unencrypted, the ID of each key it is encrypted to, Bcc recipients' keys included, so every recipient can see which keys those are.
 
@@ -206,4 +222,4 @@ The plugin's backend is the `/gpg/keys` routes. Everything else is in its fronte
 | Settings tab `gpg` | The **GPG Keys** tab, the `alps-gpg-settings` component, fetched the first time the tab is shown. |
 | `composer:toolbar` | Returns the lock button, which turns `encryptGpg` on or off for the composer window. |
 | `composer:presend` | Returns the `FormData` unchanged while `encryptGpg` is off; otherwise the `FormData` with the encrypted body, or `false` to cancel the send. It reports its own errors in an alert, a cancelled passphrase prompt aside, and returns `false`, rather than rejecting. |
-| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Sets `payload.isHtml = true` and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. |
+| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Sets `payload.isHtml = true`, hands over the images the HTML shows in `payload.inlineParts`, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. |

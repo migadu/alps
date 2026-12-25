@@ -1,10 +1,8 @@
 package maildir
 
 import (
-	"bufio"
 	"sort"
 
-	"github.com/emersion/go-message/textproto"
 	"github.com/migadu/alps/provider"
 )
 
@@ -34,11 +32,12 @@ func (p *Provider) FindByReferences(mailbox string, ids []string) ([]provider.Me
 		if err != nil {
 			continue
 		}
-		h, err := textproto.ReadHeader(bufio.NewReader(f))
+		part, err := readStoredMessage(f)
 		f.Close()
 		if err != nil {
 			continue
 		}
+		h := part.header
 		candidates = append(candidates, candidate{
 			key:        m.Key(),
 			own:        provider.MessageIDs(h.Get("Message-Id")),

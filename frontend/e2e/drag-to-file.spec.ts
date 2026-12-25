@@ -7,7 +7,7 @@
 // ended up, because a row leaving the list is only the page's word for it.
 
 import type { APIRequestContext, Page } from "@playwright/test";
-import { deliver, expect, login, test, toast } from "./fixtures";
+import { apiHeaders, deliver, expect, login, test, toast } from "./fixtures";
 
 /** Every folder created here carries it, so its litter is recognisable. */
 const PREFIX = "e2e-drag-";
@@ -42,7 +42,7 @@ async function setUp(page: Page, what: string): Promise<{ name: string; subject:
 
   await login(page);
   const created = await page.request.post("/mailboxes", {
-    headers: { Origin: new URL(page.url()).origin },
+    headers: apiHeaders,
     form: { name },
   });
   expect(created.ok()).toBe(true);
@@ -57,7 +57,7 @@ async function setUp(page: Page, what: string): Promise<{ name: string; subject:
 test.afterEach(async ({ page }) => {
   for (const name of litter) {
     await page.request
-      .delete(`/mailboxes/${path(name)}`, { headers: { Origin: new URL(page.url()).origin } })
+      .delete(`/mailboxes/${path(name)}`, { headers: apiHeaders })
       .catch(() => null);
   }
   litter.clear();

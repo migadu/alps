@@ -5,11 +5,12 @@
  * one. Pressing it must send, not return early with no toast, no request and
  * the window still open, which reads as a button that does nothing.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, click, mount, record, shadow, waitFor } from './helpers/dom';
 import type { ComposerInstance } from '../src/store/compose-store';
 import { messageOperations } from '../src/services/message-operations';
 import { messageSync } from '../src/services/message-sync';
+import { registry } from '../src/plugin-registry';
 import { replyContext } from '../src/utils/reply-context';
 import '../src/components/alps-floating-composer';
 
@@ -152,6 +153,36 @@ describe('send', () => {
     for (const field of ['in_reply_to', 'references', 'reply_mailbox', 'reply_uid', 'source_mailbox', 'source_uid']) {
       expect(form.has(field)).toBe(false);
     }
+  });
+});
+
+describe('an upload the sent form does not name', () => {
+  const image = { inline: true, inserted: true, contentId: 'pasted@alps', filename: 'pasted.png', uuid: 'u1' };
+  const instance: ComposerInstance = {
+    id: 'c5', to: ['ada@example.com'], subject: 'Hi', text: 'Hello', html: '<p>Hello</p><img src="cid:pasted@alps">', format: 'html', attachments: [image],
+  };
+  let encrypts: boolean;
+  const presend = ({ formData }: { formData: FormData }) => {
+    if (encrypts) formData.delete('attachment-uuids');
+    return formData;
+  };
+  registry.registerHook('composer:presend', presend);
+  afterAll(() => registry.hooks.set('composer:presend', (registry.hooks.get('composer:presend') ?? []).filter(entry => entry.handler !== presend)));
+
+  it.each([[true, ['/attachments/u1']], [false, []]])('is let go once the message is sent: %s', async (left, released) => {
+    encrypts = left;
+    const request = vi.fn(async (_url: string) => new Response('{}'));
+    vi.stubGlobal('fetch', request);
+    vi.spyOn(messageOperations, 'sendDraft').mockResolvedValue(true);
+    const composeStore = storeFor(instance);
+    const toasts = record<CustomEvent>(window, 'show-toast');
+    const el = await mount('alps-floating-composer', { instance, composeStore, i18nStore });
+    await click(shadow(el, '.send-actions alps-button[variant="primary"]'), el);
+    await waitFor(() => toasts.length > 0, 'the undo toast');
+    toasts[0].detail.dismissFn();
+    await waitFor(() => composeStore.closeComposer.mock.calls.length > 0, 'the composer to close after sending');
+    expect(request.mock.calls.map(([url]) => url).filter(url => url.startsWith('/attachments/'))).toEqual(released);
+    vi.unstubAllGlobals();
   });
 });
 

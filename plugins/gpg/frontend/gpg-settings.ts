@@ -40,6 +40,7 @@ export class AlpsGpgSettings extends LitElement {
     @state() private showPurgeConfirm = false;
     private resolvePassphrase: ((pass: string | null) => void) | null = null;
     @state() private passphrasePromptId = 0;
+    @state() private passphrasePromptMessage = '';
 
     static styles = css`
         :host {
@@ -122,8 +123,9 @@ export class AlpsGpgSettings extends LitElement {
         }
     }
 
-    private promptForPassphrase(mode: 'lock' | 'confirm' | 'unlock' = 'lock'): Promise<string | null> {
+    private promptForPassphrase(mode: 'lock' | 'confirm' | 'unlock' = 'lock', message = ''): Promise<string | null> {
         this.passphrasePromptMode = mode;
+        this.passphrasePromptMessage = message;
         // Resolving one step can open the next before Lit renders the hide.
         // Give each invocation a fresh form, including same-mode retries: a
         // reused prompt retains both its passphrase and submit latch.
@@ -151,9 +153,10 @@ export class AlpsGpgSettings extends LitElement {
         }
     }
 
-    private async getConfirmedPassphrase(): Promise<string | null> {
+    /** A new passphrase, entered twice. `message` says why one is needed. */
+    private async getConfirmedPassphrase(message = ''): Promise<string | null> {
         while (true) {
-            const pass = await this.promptForPassphrase('lock');
+            const pass = await this.promptForPassphrase('lock', message);
             if (!pass) return null;
 
             const passConfirm = await this.promptForPassphrase('confirm');
@@ -214,7 +217,6 @@ export class AlpsGpgSettings extends LitElement {
 
         this.generating = true;
         try {
-            // @ts-ignore
             const openpgp = await import('openpgp');
             const settings = readUserSettings();
             const address = ownAddress(settings).trim();
@@ -224,7 +226,7 @@ export class AlpsGpgSettings extends LitElement {
             const name = settings.name?.trim() || (email ? '' : address || 'ALPS User');
             const { privateKey, publicKey } = await openpgp.generateKey({
                 type: 'ecc',
-                curve: 'curve25519',
+                curve: 'curve25519Legacy',
                 userIDs: [{ name, ...(email ? { email } : {}) }],
                 passphrase: pass
             });
@@ -249,7 +251,6 @@ export class AlpsGpgSettings extends LitElement {
         let privateKeyObj: any;
         
         try {
-            // @ts-ignore
             openpgp = await import('openpgp');
             
             // Validate public key
@@ -265,8 +266,11 @@ export class AlpsGpgSettings extends LitElement {
         this.importing = false;
 
         // A standard `gpg --armor --export-secret-keys` export is still encrypted
-        // with the key's existing passphrase. Decrypt it first, otherwise the
-        // re-encryption below fails with "Key packet is already encrypted".
+        // with the key's existing passphrase. Decrypt it first, which shows that
+        // the passphrase is the right one, and keep it: the key is encrypted
+        // with it again below. Only a key without one needs a new passphrase,
+        // as the server must never hold a private key it could read.
+        let pass: string | null;
         if (!privateKeyObj.isDecrypted()) {
             let currentPass = await this.promptForPassphrase('unlock');
             while (currentPass !== null) {
@@ -281,11 +285,11 @@ export class AlpsGpgSettings extends LitElement {
                     currentPass = await this.promptForPassphrase('unlock');
                 }
             }
-            // User cancelled the unlock prompt.
-            if (!privateKeyObj.isDecrypted()) return;
+            pass = currentPass;
+        } else {
+            pass = await this.getConfirmedPassphrase(this.i18nStore?.t('gpg.importUnprotectedDesc') as string);
         }
-
-        const pass = await this.getConfirmedPassphrase();
+        // Cancelled.
         if (!pass) return;
 
         this.importing = true;
@@ -385,6 +389,7 @@ export class AlpsGpgSettings extends LitElement {
                     heading="${this.passphrasePromptMode === 'unlock' ? this.i18nStore?.t('gpg.passphraseRequired') : this.passphrasePromptMode === 'confirm' ? this.i18nStore?.t('gpg.passphraseConfirmTitle') : this.i18nStore?.t('gpg.passphraseSetTitle')}"
                     confirmText="${this.passphrasePromptMode === 'unlock' ? this.i18nStore?.t('gpg.unlock') : this.passphrasePromptMode === 'confirm' ? this.i18nStore?.t('gpg.confirm') : this.i18nStore?.t('gpg.lock')}"
                     cancelText="${this.i18nStore?.t('general.cancel')}"
+                    .message=${this.passphrasePromptMessage}
                     .fields=${[
                         {
                             id: 'passphrase',
@@ -395,7 +400,10 @@ export class AlpsGpgSettings extends LitElement {
                                 : this.i18nStore?.t('gpg.passphraseLockPrompt'),
                             type: 'password',
                             placeholder: this.i18nStore?.t('gpg.passphrase'),
-                            autofocus: true
+                            autofocus: true,
+                            validate: this.passphrasePromptMode === 'unlock'
+                                ? undefined
+                                : (value: string) => value ? null : this.i18nStore?.t('gpg.passphraseMissing')
                         }
                     ]}
                     @submit=${(e: CustomEvent) => this.handlePassphraseSubmit(e.detail.passphrase)}

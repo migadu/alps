@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: '切换 GPG 加密',
     decryptedSuccess: '此消息内容已通过 GPG 进行端到端加密。',
+    unsigned: '解密后的内容未签名。',
+    signatureVerified: '解密后的内容已通过签名验证，所用密钥为',
+    signatureUnverified: '无法验证解密后内容的签名。',
     decryptedFailed: '此消息已加密，但服务器上未找到相匹配的可用于解密的私钥。',
     passphraseRequired: '需要 GPG 加密短语',
     passphraseSetTitle: '设置 GPG 加密短语',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: '导入现有的 GPG 密钥对',
     publicKeyBlock: '公钥块',
     privateKeyBlock: '私钥块',
-    importUnencryptedDesc: '粘贴您的公钥块和私钥块（例如，通过“gpg --armor --export-secret-keys”命令获取）。如果私钥受密码短语保护，系统会先要求您输入当前的密码短语，再设置一个新的密码短语。',
+    importUnencryptedDesc: '粘贴您的公钥块和私钥块（例如，通过“gpg --armor --export-secret-keys”命令获取）。如果私钥受密码短语保护，系统会要求您输入该密码短语，且密码短语保持不变。如果没有密码短语，系统会要求您设置一个。',
+    importUnprotectedDesc: '此私钥没有密码短语。由于它将存储在服务器上，您需要设置一个密码短语来保护它。',
     importIncorrectPassphrase: '私钥的加密短语不正确，请重试。',
     importKeysBtn: '导入密钥',
     purgeConfirm: '您确定要从服务器永久删除您的 GPG 密钥吗？此操作将导致您过去加密的电子邮件无法再被读取。',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: '导入失败',
     passphraseMismatch: '加密短语不匹配，请重试。',
     missingPublicKeys: '无法加密：缺少以下收件人的公钥：\n{keys}',
-    attachmentsNotEncryptable: '附件无法加密，发送时将以明文 (未加密) 形式传输。请移除附件，或关闭加密功能后再发送。'
+    imageUnreadable: '邮件未发送，因为无法读取其中的一张图片。请重试，或移除该图片后重新插入。',
+    fileUnreadable: '邮件未发送，因为无法读取文件“{name}”。请重试，或移除该文件后重新添加。'
   }
 };

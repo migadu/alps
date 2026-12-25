@@ -205,6 +205,7 @@ export const tr = {
       portuguese: 'Português (Portugal)',
       danish: 'Dansk',
       dutch: 'Nederlands',
+      swedish: 'Svenska',
       arabic: 'العربية',
       portugueseBrazil: 'Português (Brasil)',
       russian: 'Русский',
@@ -218,6 +219,9 @@ export const tr = {
     }
   },
   linkedAccounts: {
+    currentPassword: "Oturum açtığınız hesabın parolası",
+    requiresSecondFactor: "Bu hesap iki adımlı doğrulama gerektiriyor. Doğrudan bu hesapta oturum açın.",
+    verifyBeforeLinking: "Başka bir hesap bağlamak için önce bu hesapta iki adımlı doğrulamayı tamamlayın.",
     relinkRequired: "Ayarlarda bu bağlı hesabı kaldırın, ardından güncel parolasıyla yeniden bağlayın.",
     accountNotFound: "Bu hesap artık bağlı değil. Hesap listesini yenileyin.",
     switchSending: "Hesap değiştirmeden önce iletinin gönderilmesini bekleyin veya gönderimi geri alın.",

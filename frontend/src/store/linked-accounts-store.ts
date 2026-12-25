@@ -11,6 +11,7 @@ export interface LinkedAccount {
 
 export interface LinkedAccountsData {
     accounts: LinkedAccount[];
+    link_requires_2fa: boolean;
 }
 
 export class AccountSwitchError extends Error {
@@ -20,6 +21,7 @@ export class AccountSwitchError extends Error {
 
 export class LinkedAccountsStore extends EventTarget {
     private accounts: LinkedAccount[] = [];
+    linkRequires2FA = true;
     private loading = false;
     private initialized = false;
     /**
@@ -37,6 +39,7 @@ export class LinkedAccountsStore extends EventTarget {
         window.addEventListener('session-cleared', () => {
             this.epoch++;
             this.accounts = [];
+            this.linkRequires2FA = true;
             this.initialized = false;
             this.loading = false;
             this.dispatchEvent(new Event('change'));
@@ -66,6 +69,7 @@ export class LinkedAccountsStore extends EventTarget {
                 const data: LinkedAccountsData = await response.json();
                 if (epoch !== this.epoch) return;
                 this.accounts = data.accounts || [];
+                this.linkRequires2FA = data.link_requires_2fa !== false;
                 this.initialized = true;
             } else {
                 Logger.error('Failed to fetch linked accounts');
@@ -80,29 +84,35 @@ export class LinkedAccountsStore extends EventTarget {
         }
     }
 
-    async addAccount(username: string, password: string, displayName: string = '') {
+    async addAccount(username: string, password: string, currentPassword: string, displayName: string = '') {
+        const epoch = this.epoch;
         const formData = new URLSearchParams();
         formData.append('username', username);
         formData.append('password', password);
+        formData.append('current_password', currentPassword);
         formData.append('display_name', displayName);
 
         const response = await fetch('/accounts', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
             body: formData.toString()
         });
 
         if (!response.ok) {
             const data = await response.json().catch(() => ({}));
+            if (epoch === this.epoch && data.error === 'two_factor_required') {
+                this.linkRequires2FA = true;
+                this.dispatchEvent(new Event('change'));
+            }
             throw new Error(data.error || 'Failed to add linked account');
         }
 
-        await this.fetchAccounts();
+        if (epoch === this.epoch) await this.fetchAccounts();
     }
 
     async removeAccount(username: string) {
         const response = await fetch(`/accounts/${encodeURIComponent(username)}`, {
-            method: 'DELETE'
+            method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest' }
         });
 
         if (!response.ok) {

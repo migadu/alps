@@ -1,6 +1,7 @@
 package imap
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -42,5 +43,24 @@ func TestCarriedRawPartsKeepWireBytesOrderAndUnreadFlag(t *testing.T) {
 	}
 	if slices.Contains(msg.Flags, provider.FlagSeen) {
 		t.Errorf("raw carry marked the source read: %v", msg.Flags)
+	}
+}
+
+func TestCarriedRawPartsShareOneReadBudget(t *testing.T) {
+	const raw = "From: Ada <ada@example.test>\r\nSubject: Parts\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n" +
+		"--b\r\nContent-Type: text/plain\r\n\r\nfirst\r\n" +
+		"--b\r\nContent-Type: text/plain\r\n\r\nsecond\r\n--b--\r\n"
+	p := memIMAP(t, &memServer{}, raw)
+	paths := [][]int{{1}, {2}}
+	for _, budget := range []int64{3, 10} {
+		_, bodies, err := p.GetMessagePartsRawLimit("INBOX", IMAPUID(1), paths, budget)
+		if !errors.Is(err, provider.ErrPartTooLarge) || bodies != nil {
+			t.Fatalf("budget %d: got bodies %q, err %v", budget, bodies, err)
+		}
+	}
+	// The refused FETCH was drained and the same connection remains usable.
+	_, bodies, err := p.GetMessagePartsRawLimit("INBOX", IMAPUID(1), paths, 11)
+	if err != nil || len(bodies) != 2 || string(bodies[0]) != "first" || string(bodies[1]) != "second" {
+		t.Fatalf("exact budget: got %q, err %v", bodies, err)
 	}
 }

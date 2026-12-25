@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Slå GPG-kryptering til/fra',
     decryptedSuccess: 'Indholdet af denne besked var end-to-end-krypteret med GPG.',
+    unsigned: 'Det dekrypterede indhold er ikke signeret.',
+    signatureVerified: 'Signaturen på det dekrypterede indhold er bekræftet med nøglen',
+    signatureUnverified: 'Signaturen på det dekrypterede indhold kunne ikke bekræftes.',
     decryptedFailed: 'Denne besked er krypteret, men der blev ikke fundet en matchende privat nøgle på serveren til at dekryptere den.',
     passphraseRequired: 'GPG-adgangssætning påkrævet',
     passphraseSetTitle: 'Angiv GPG-adgangssætning',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Importér eksisterende GPG-nøglepar',
     publicKeyBlock: 'Blok med offentlig nøgle',
     privateKeyBlock: 'Blok med privat nøgle',
-    importUnencryptedDesc: 'Indsæt dine blokke med offentlig og privat nøgle, f.eks. fra "gpg --armor --export-secret-keys". Hvis den private nøgle er beskyttet med en adgangssætning, bliver du bedt om den nuværende adgangssætning og derefter om at angive en ny.',
+    importUnencryptedDesc: 'Indsæt dine blokke med offentlig og privat nøgle, f.eks. fra "gpg --armor --export-secret-keys". Hvis den private nøgle er beskyttet med en adgangssætning, bliver du bedt om den, og den forbliver den samme. Hvis den ikke har nogen, bliver du bedt om at angive en.',
+    importUnprotectedDesc: 'Denne private nøgle har ingen adgangssætning. Da den bliver gemt på serveren, skal du angive en for at beskytte den.',
     importIncorrectPassphrase: 'Forkert adgangssætning til den private nøgle. Prøv igen.',
     importKeysBtn: 'Importér nøgler',
     purgeConfirm: 'Er du sikker på, at du vil slette dine GPG-nøgler permanent fra serveren? Tidligere krypterede e-mails vil ikke længere kunne læses.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'Import mislykkedes',
     passphraseMismatch: 'Adgangssætningerne er ikke ens. Prøv igen.',
     missingPublicKeys: 'Kan ikke kryptere: Der mangler offentlige nøgler for:\n{keys}',
-    attachmentsNotEncryptable: 'Vedhæftede filer kan ikke krypteres og ville blive sendt ukrypteret. Fjern de vedhæftede filer, eller slå kryptering fra for at sende dem.'
+    imageUnreadable: 'Beskeden blev ikke sendt, fordi et billede i den ikke kunne læses. Prøv igen, eller fjern billedet og indsæt det igen.',
+    fileUnreadable: 'Beskeden blev ikke sendt, fordi filen »{name}« ikke kunne læses. Prøv igen, eller fjern filen og vedhæft den igen.'
   }
 };

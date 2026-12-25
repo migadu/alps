@@ -307,7 +307,7 @@ export class AlpsWebauthnSettings extends LitElement {
         this.adding = true;
         this.error = '';
         try {
-            const res = await fetch('/settings/2fa/begin', { method: 'POST' });
+            const res = await fetch('/settings/2fa/begin', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (res.status === 503) {
                 this.error = this.i18nStore?.t('webauthn.errors.load_failed') ?? 'webauthn.errors.load_failed';
                 this.adding = false;

@@ -218,7 +218,11 @@ func (o *Options) CreateFactory(timeout time.Duration, debug bool) provider.Auth
 		}
 
 		news := &mailboxNews{}
-		client, err := connect(address, tls, insecure, timeout, debugMode, guard, clientTLS, news.handler(), o.logger)
+		var trace *sanitizingWriter
+		if debugMode {
+			trace = newTrace(o.logger)
+		}
+		client, err := connect(address, tls, insecure, timeout, trace, guard, clientTLS, news.handler())
 		if err != nil {
 			return nil, err
 		}
@@ -229,11 +233,18 @@ func (o *Options) CreateFactory(timeout time.Duration, debug bool) provider.Auth
 			return nil, fmt.Errorf("IMAP server disables password LOGIN (LOGINDISABLED); check the connection security settings")
 		}
 
+		if trace != nil {
+			trace.enabled.Store(false)
+			fmt.Fprintf(trace.w, "LOGIN %q [REDACTED]\r\n", username)
+		}
 		if err := client.Login(username, password).Wait(); err != nil {
 			client.Logout()
 			return nil, loginError(err)
 		}
 
+		if trace != nil {
+			trace.enabled.Store(true)
+		}
 		p := NewIMAPProvider(client, debugMode).WithAuthservIDs(authservIDs)
 		p.news = news
 		p.responseTimeout = timeout

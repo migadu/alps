@@ -300,7 +300,7 @@ func handleSetupFinish(ctx *alps.Context) error {
 		// before the account had one, and is asked for it before it goes on.
 		ctx.Server.Sessions.RequireSecondFactor(ctx.Session.Username())
 
-		vouchInLoginToken(ctx)
+		vouchInLoginToken(ctx, creds)
 
 		answer := map[string]interface{}{"success": true}
 		if codes != nil {
@@ -319,7 +319,7 @@ func handleSetupFinish(ctx *alps.Context) error {
 // with its password. The token is a cookie of its own beside the session's,
 // and a token for another account says nothing about that account's second
 // factor, whatever this session has just shown about its own.
-func vouchInLoginToken(ctx *alps.Context) {
+func vouchInLoginToken(ctx *alps.Context, creds *UserCredentials) {
 	tokenUser, tokenPass, _, persistent := ctx.GetLoginToken()
 	if tokenUser == "" || tokenPass == "" {
 		return
@@ -327,7 +327,7 @@ func vouchInLoginToken(ctx *alps.Context) {
 	if !strings.EqualFold(tokenUser, ctx.Session.Username()) || !ctx.Session.CheckPassword(tokenPass) {
 		return
 	}
-	ctx.SetLoginToken(tokenUser, tokenPass, true, persistent)
+	ctx.SetSessionLoginToken(ctx.Session, persistent, creds)
 }
 
 // deleteCredentialRequest is the body of a security key removal.
@@ -352,6 +352,10 @@ type deleteCredentialRequest struct {
 // wrong_password (403) and rate_limited (429). Never a 401, which the page
 // takes as the session having ended.
 func confirmCurrentPassword(ctx *alps.Context, password string) (bool, error) {
+	return checkCurrentPassword(ctx, password, true)
+}
+
+func checkCurrentPassword(ctx *alps.Context, password string, recordSuccess bool) (bool, error) {
 	if password == "" {
 		return false, ctx.JSON(http.StatusBadRequest, map[string]string{"error": "password_required"})
 	}
@@ -367,7 +371,9 @@ func confirmCurrentPassword(ctx *alps.Context, password string) (bool, error) {
 	}
 
 	ok := ctx.Session.CheckPassword(password)
-	ctx.Server.RateLimiter.RecordLoginAttempt(ctx.Request, username, ok)
+	if !ok || recordSuccess {
+		ctx.Server.RateLimiter.RecordLoginAttempt(ctx.Request, username, ok)
+	}
 	if !ok {
 		ctx.Server.Logger().Printf("WebAuthn: password confirmation refused for %s", username)
 		return false, ctx.JSON(http.StatusForbidden, map[string]string{"error": "wrong_password"})
@@ -653,7 +659,7 @@ func handleVerifyFinish(ctx *alps.Context) error {
 		}
 		recordKeyUse(ctx, session, record, creds, credential)
 
-		return completeSecondFactor(ctx, session, map[string]interface{}{}, "factor", "security key")
+		return completeSecondFactor(ctx, session, creds, map[string]interface{}{}, "factor", "security key")
 	})
 }
 
@@ -662,7 +668,7 @@ func handleVerifyFinish(ctx *alps.Context) error {
 // app's code or a recovery code: the session is marked as having given it and issued to the browser,
 // and the pending one's cookie and data are cleared. The answer gains success
 // and the username; logged is added to the sign-in's log line.
-func completeSecondFactor(ctx *alps.Context, session *alps.Session, answer map[string]interface{}, logged ...any) error {
+func completeSecondFactor(ctx *alps.Context, session *alps.Session, creds *UserCredentials, answer map[string]interface{}, logged ...any) error {
 	// Success! Mark session as authenticated with 2FA
 	session.SetAuthenticated2FA(true)
 
@@ -702,26 +708,7 @@ func completeSecondFactor(ctx *alps.Context, session *alps.Session, answer map[s
 	}
 	ctx.Server.Logger().Slog().Info("sign-in", append(attrs, logged...)...)
 
-	// Set login token for session restoration after server restart
-	// Retrieve credentials that were stored during initial login from session memory
-	if credData, ok := session.GetData("2fa_login_credentials"); ok {
-		if credentials, ok := credData.(map[string]string); ok {
-			username := credentials["username"]
-			password := credentials["password"]
-			if username != "" && password != "" {
-				ctx.SetLoginToken(username, password, true, persistent)
-				ctx.Server.Logger().Debugf("WebAuthn verify: updated login token for user %s", username)
-			} else {
-				ctx.Server.Logger().Warnf("WebAuthn verify: stored credentials empty for session")
-			}
-		} else {
-			ctx.Server.Logger().Warnf("WebAuthn verify: stored credentials have wrong type")
-		}
-		// Clear stored credentials from session memory
-		session.SetData("2fa_login_credentials", nil)
-	} else {
-		ctx.Server.Logger().Warnf("WebAuthn verify: no stored credentials found in session")
-	}
+	ctx.SetSessionLoginToken(session, persistent, creds)
 
 	answer["success"] = true
 	answer["username"] = session.Username()

@@ -1,6 +1,7 @@
 package alps
 
 import (
+	"maps"
 	"testing"
 	"time"
 )
@@ -35,7 +36,7 @@ func TestSessionManagerCloseWaitsForEvictedSessionTeardown(t *testing.T) {
 	sm, s := attachmentTestSession(t, 128)
 	s.providerLocker.Lock()
 	sm.locker.Lock()
-	sm.evictOldestSession()
+	sm.evictOldest(maps.Keys(sm.sessions), false)
 	sm.locker.Unlock()
 	finished := make(chan struct{})
 	go func() { sm.Close(); close(finished) }()

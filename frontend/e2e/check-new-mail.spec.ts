@@ -7,7 +7,7 @@
 // the arrival until the cache expired.
 
 import type { Browser, Page } from "@playwright/test";
-import { deliver, expect, login, signIn, test } from "./fixtures";
+import { apiHeaders, deliver, expect, login, signIn, test } from "./fixtures";
 
 /** A row in the message list — never the copy of the subject the reader shows. */
 function row(page: Page, subject: string) {
@@ -27,7 +27,7 @@ async function anotherBrowser(browser: Browser): Promise<{ page: Page; close: ()
     page,
     close: async () => {
       await page.goto("about:blank");
-      await page.request.delete("/session");
+      await page.request.delete("/session", { headers: apiHeaders });
       await context.close();
     },
   };

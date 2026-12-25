@@ -48,7 +48,7 @@ func messageFieldContains(m *mailFile, field, query string, body, all bool) bool
 		return false
 	}
 	defer f.Close()
-	entity, err := message.Read(f)
+	entity, err := readMessage(f)
 	if entity == nil || (err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err)) {
 		return false
 	}

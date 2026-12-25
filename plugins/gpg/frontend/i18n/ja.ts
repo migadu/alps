@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'GPG暗号化の切り替え',
     decryptedSuccess: 'このメールの内容はGPGでエンドツーエンド暗号化されていました。',
+    unsigned: '復号した内容に署名はありません。',
+    signatureVerified: '復号した内容の署名を次の鍵で検証しました。',
+    signatureUnverified: '復号した内容の署名を検証できませんでした。',
     decryptedFailed: 'このメールは暗号化されていますが、復号できる秘密鍵がサーバー上に見つかりません。',
     passphraseRequired: 'GPGパスフレーズが必要です',
     passphraseSetTitle: 'GPGパスフレーズを設定',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: '既存のGPG鍵ペアをインポート',
     publicKeyBlock: '公開鍵ブロック',
     privateKeyBlock: '秘密鍵ブロック',
-    importUnencryptedDesc: '公開鍵ブロックと秘密鍵ブロックを貼り付けてください（例：「gpg --armor --export-secret-keys」の出力）。秘密鍵がパスフレーズで保護されている場合は、現在のパスフレーズを入力したあと、新しいパスフレーズを設定します。',
+    importUnencryptedDesc: '公開鍵ブロックと秘密鍵ブロックを貼り付けてください（例：「gpg --armor --export-secret-keys」の出力）。秘密鍵がパスフレーズで保護されている場合は、そのパスフレーズを入力します。パスフレーズは変わりません。保護されていない場合は、パスフレーズを設定します。',
+    importUnprotectedDesc: 'この秘密鍵にはパスフレーズがありません。サーバーに保存されるため、保護用のパスフレーズを設定してください。',
     importIncorrectPassphrase: '秘密鍵のパスフレーズが正しくありません。もう一度お試しください。',
     importKeysBtn: '鍵をインポート',
     purgeConfirm: 'GPG鍵をサーバーから完全に削除しますか？過去の暗号化メールは読めなくなります。',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'インポートに失敗しました',
     passphraseMismatch: 'パスフレーズが一致しません。もう一度お試しください。',
     missingPublicKeys: '暗号化できません。次の宛先の公開鍵がありません：\n{keys}',
-    attachmentsNotEncryptable: '添付ファイルは暗号化できないため、暗号化されずに送信されます。添付ファイルを削除するか、暗号化をオフにして送信してください。'
+    imageUnreadable: 'メッセージ内の画像を読み取れなかったため、送信されませんでした。もう一度お試しいただくか、画像を削除して挿入し直してください。',
+    fileUnreadable: 'ファイル「{name}」を読み取れなかったため、メッセージは送信されませんでした。もう一度お試しいただくか、ファイルを削除して添付し直してください。'
   }
 };

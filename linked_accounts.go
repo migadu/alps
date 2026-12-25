@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/fernet/fernet-go"
@@ -13,12 +14,13 @@ import (
 const linkedAccountsStoreKey = "linked_accounts"
 
 var (
-	ErrNoLinkedAccounts     = errors.New("no linked accounts found")
-	ErrAccountAlreadyLinked = errors.New("account already linked")
-	ErrAccountNotFound      = errors.New("linked account not found")
-	ErrLoginKeyRequired     = errors.New("login key required for account encryption")
-	ErrCannotLinkSelf       = errors.New("cannot link your own account")
-	ErrRelinkRequired       = errors.New("linked account credentials must be re-entered")
+	ErrNoLinkedAccounts      = errors.New("no linked accounts found")
+	ErrAccountAlreadyLinked  = errors.New("account already linked")
+	ErrAccountNotFound       = errors.New("linked account not found")
+	ErrLoginKeyRequired      = errors.New("login key required for account encryption")
+	ErrCannotLinkSelf        = errors.New("cannot link your own account")
+	ErrLinkNeedsSecondFactor = errors.New("account linking requires second-factor verification")
+	ErrRelinkRequired        = errors.New("linked account credentials must be re-entered")
 	// ErrLinkedCredentialsRefused identifies a refusal while signing in to the
 	// account being added, rather than an error in either account's metadata.
 	ErrLinkedCredentialsRefused = errors.New("linked account credentials refused")
@@ -70,6 +72,39 @@ func (s *Session) DecryptPassword(encrypted string) (string, error) {
 	return string(decrypted), nil
 }
 
+// A credential belongs to one directed link. Bind the owner to its
+// mailbox and the target to the exact login that the mail provider takes.
+type linkedCredential struct {
+	Version  int    `json:"version"`
+	Use      string `json:"use"`
+	Owner    string `json:"owner"`
+	Target   string `json:"target"`
+	Password string `json:"password"`
+}
+
+func (s *Session) sealLinkedPassword(target, password string) (string, error) {
+	raw, err := json.Marshal(linkedCredential{
+		Version: 1, Use: "linked_account", Owner: strings.ToLower(s.Address()), Target: strings.ToLower(target), Password: password,
+	})
+	if err != nil {
+		return "", err
+	}
+	return s.EncryptPassword(string(raw))
+}
+
+func (s *Session) openLinkedPassword(target, ciphertext string) (string, error) {
+	raw, err := s.DecryptPassword(ciphertext)
+	if err != nil {
+		return "", err
+	}
+	var c linkedCredential
+	if json.Unmarshal([]byte(raw), &c) != nil || c.Version != 1 || c.Use != "linked_account" ||
+		c.Owner != strings.ToLower(s.Address()) || c.Target != strings.ToLower(target) || c.Password == "" {
+		return "", ErrRelinkRequired
+	}
+	return c.Password, nil
+}
+
 // ErrReverseLinkNotCleared reports that an account was unlinked locally but this
 // account's stored credential could not be removed from the other side. The
 // unlink itself succeeded; the credential is still sitting in the other
@@ -106,8 +141,11 @@ func (s *Session) AddLinkedAccount(username, password, displayName string) error
 	}
 
 	// Prevent linking your own account
-	if username == s.username {
+	if strings.EqualFold(s.manager.addressOf(username), s.Address()) {
 		return ErrCannotLinkSelf
+	}
+	if !s.IsAuthenticated2FA() {
+		return ErrLinkNeedsSecondFactor
 	}
 
 	// Validate credentials by creating a temporary session
@@ -121,6 +159,11 @@ func (s *Session) AddLinkedAccount(username, password, displayName string) error
 	}
 	defer targetSession.Close()
 
+	// The link form cannot verify the other account's second factor.
+	if targetSession.Requires2FA() {
+		return ErrLinkNeedsSecondFactor
+	}
+
 	// Use target session's store for reading/writing METADATA
 	targetStore := targetSession.Store()
 
@@ -132,18 +175,18 @@ func (s *Session) AddLinkedAccount(username, password, displayName string) error
 
 	// Check if account is already linked
 	for _, acc := range accounts.Accounts {
-		if acc.Username == username {
+		if strings.EqualFold(acc.Username, username) {
 			return ErrAccountAlreadyLinked
 		}
 	}
 
 	// Encrypt passwords for both directions
-	targetEncryptedPassword, err := s.EncryptPassword(password)
+	targetEncryptedPassword, err := s.sealLinkedPassword(username, password)
 	if err != nil {
 		return err
 	}
 
-	currentEncryptedPassword, err := s.EncryptPassword(s.password)
+	currentEncryptedPassword, err := targetSession.sealLinkedPassword(s.username, s.password)
 	if err != nil {
 		return err
 	}
@@ -173,7 +216,7 @@ func (s *Session) AddLinkedAccount(username, password, displayName string) error
 	// Check if current account is already in target's list and update/add it
 	found := false
 	for i, acc := range targetAccounts.Accounts {
-		if acc.Username == s.username {
+		if strings.EqualFold(acc.Username, s.username) {
 			// Update existing entry with new encrypted password
 			targetAccounts.Accounts[i].PasswordEnc = currentEncryptedPassword
 			found = true
@@ -258,7 +301,7 @@ func (s *Session) RemoveLinkedAccount(username string) error {
 
 // removeReverseLink deletes this account's entry from the target's METADATA.
 func (s *Session) removeReverseLink(username, encryptedPassword string) error {
-	password, err := s.DecryptPassword(encryptedPassword)
+	password, err := s.openLinkedPassword(username, encryptedPassword)
 	if err != nil {
 		return fmt.Errorf("decrypt stored credential: %w", err)
 	}
@@ -277,7 +320,7 @@ func (s *Session) removeReverseLink(username, encryptedPassword string) error {
 
 	newTargetAccounts := make([]LinkedAccount, 0, len(targetAccounts.Accounts))
 	for _, acc := range targetAccounts.Accounts {
-		if acc.Username != s.username {
+		if !strings.EqualFold(acc.Username, s.username) {
 			newTargetAccounts = append(newTargetAccounts, acc)
 		}
 	}
@@ -320,14 +363,8 @@ func (s *Session) RefreshLinkedCredentials(newPassword string) (failed int) {
 		return 0
 	}
 
-	newEncrypted, err := s.EncryptPassword(newPassword)
-	if err != nil {
-		s.manager.logger.Printf("linked accounts: cannot encrypt the new password: %v", err)
-		return len(accounts.Accounts)
-	}
-
 	for _, acc := range accounts.Accounts {
-		if err := s.refreshOne(acc, newEncrypted); err != nil {
+		if err := s.refreshOne(acc, newPassword); err != nil {
 			s.manager.logger.Printf("linked accounts: could not refresh this account's credential in %s: %v", acc.Username, err)
 			failed++
 		}
@@ -335,10 +372,10 @@ func (s *Session) RefreshLinkedCredentials(newPassword string) (failed int) {
 	return failed
 }
 
-func (s *Session) refreshOne(acc LinkedAccount, newEncrypted string) error {
+func (s *Session) refreshOne(acc LinkedAccount, newPassword string) error {
 	// The peer's own password, which this account stores and which the password
 	// change did not touch.
-	peerPassword, err := s.DecryptPassword(acc.PasswordEnc)
+	peerPassword, err := s.openLinkedPassword(acc.Username, acc.PasswordEnc)
 	if err != nil {
 		return fmt.Errorf("decrypt stored credential: %w", err)
 	}
@@ -357,8 +394,16 @@ func (s *Session) refreshOne(acc LinkedAccount, newEncrypted string) error {
 
 	updated := false
 	for i := range peerAccounts.Accounts {
-		if peerAccounts.Accounts[i].Username == s.username {
-			peerAccounts.Accounts[i].PasswordEnc = newEncrypted
+		reverse := &peerAccounts.Accounts[i]
+		if strings.EqualFold(reverse.Username, s.username) {
+			if _, err := peerSession.openLinkedPassword(reverse.Username, reverse.PasswordEnc); err != nil {
+				return err
+			}
+			sealed, err := peerSession.sealLinkedPassword(reverse.Username, newPassword)
+			if err != nil {
+				return err
+			}
+			reverse.PasswordEnc = sealed
 			updated = true
 			break
 		}
@@ -384,7 +429,7 @@ func (s *Session) GetLinkedAccountCredentials(username string) (password string,
 
 	for _, acc := range accounts.Accounts {
 		if acc.Username == username {
-			password, err := s.DecryptPassword(acc.PasswordEnc)
+			password, err := s.openLinkedPassword(username, acc.PasswordEnc)
 			if err != nil {
 				return "", fmt.Errorf("%w: failed to decrypt password for %s: %v", ErrRelinkRequired, username, err)
 			}

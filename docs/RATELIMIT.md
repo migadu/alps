@@ -4,13 +4,13 @@ ALPS includes a multi-tier rate limiter that limits how often passwords, authent
 
 ## Tiers of Protection
 
-The rate limiter checks three levels, in this order. A request must pass every check to proceed. The username tier applies only to a request that names an account.
+Sign-in names can be up to 512 bytes. A longer name receives HTTP 400 even when the rate limiter is off. The rate limiter checks three levels, in this order. A request must pass every check to proceed. The username tier applies only to a request that names an account.
 
 ### 1. Global Rate Limits
 Protects the server from a large volume of sign-in attempts, regardless of the source IP or target username.
 - **Metric**: Attempts recorded in the last second across all accounts and addresses. Recorded attempts are successes, refused credentials and errors, at every protected endpoint. Requests the limiter refuses are not counted, and neither are sign-in requests that end up without both a username and a password (from the form or from `alps_login_token`). In a cluster every node also counts the attempts its peers report, so the value is one budget for the whole cluster, not a per-node figure.
 - **Config Option**: `global_requests_per_second` (Default: 100)
-- **Response**: Once the limit is reached, every protected request is refused with HTTP 429 and `Retry-After: 1`. On `POST /session` the refusal also carries `"code": "server_busy"`, which no other refusal carries, so the sign-in page says the service is busy rather than that the user tried too often.
+- **Response**: Once the limit is reached, every protected request is refused with HTTP 429 and `Retry-After: 1`. On `POST /session` the refusal also carries `"code": "server_busy"`, also used when a counter table is full, so the sign-in page says the service is busy rather than that the user tried too often.
 
 ### 2. IP-Based Rate Limits
 Tracks the attempts that come from a single IP address. Each address has two counts.
@@ -62,7 +62,7 @@ The per-minute and per-15-minute limits lock nothing. They refuse with a fixed w
 
 ## Responses
 
-When the limiter refuses `POST /session`, ALPS answers HTTP 429 with a `Retry-After` header in whole seconds, rounded up, and the JSON body `{"error": "<English reason>", "retry_after": <seconds>}`. The global limit adds `"code": "server_busy"`. The wait depends on what refused the request:
+When the limiter refuses `POST /session`, ALPS answers HTTP 429 with a `Retry-After` header in whole seconds, rounded up, and the JSON body `{"error": "<English reason>", "retry_after": <seconds>}`. The global limit and a full counter table add `"code": "server_busy"`. The wait depends on what refused the request:
 
 | Refused by | Wait |
 |---|---|
@@ -91,7 +91,7 @@ The same limiter, counts and lockouts guard these requests as well as the sign-i
 | The password plugin's current-password check (`POST /password/change`, see [PASSWORD_CHANGE.md](PASSWORD_CHANGE.md)) | the session's account | `{"error": <reason>, "code": "rate_limited", "retry_after": n}` |
 | The mail-password confirmation asked before a CalDAV or CardDAV connection sends the mail password to a server the user entered (`PUT /settings/dav/caldav` or `/settings/dav/carddav` with `mail_password`, see [CDAV.md](CDAV.md#connections-in-settings)) | the session's account | `{"error": "rate_limited", "reason": <reason>, "retry_after": n}` |
 
-When linking, an account that is already linked counts as a success. A link refused before the password is tried, such as linking the signed-in account to itself, records nothing.
+When linking, a refused confirmation of the signed-in account's password counts against that account and the requesting address. A successful confirmation continues to the other account’s sign-in, so the address is counted once per request. An account that is already linked counts as a success. A link refused before the password is tried, such as linking the signed-in account to itself, records nothing.
 
 ---
 
@@ -119,7 +119,9 @@ Lockouts themselves are not sent: each node locks an address or an account when 
 
 ## Where the State Lives
 
-Counts and lockouts are kept in memory in each ALPS process and never written anywhere. Restarting a node clears them. In a cluster, peers do not resend past attempts, so a restarted node counts only the attempts it records or receives from then on. A sweep every 5 minutes forgets recorded attempts older than 2 hours, which is longer than any limit's window.
+Counts and lockouts are kept in memory in each ALPS process and never written anywhere. Restarting a node clears them. In a cluster, peers do not resend past attempts, so a restarted node counts only the attempts it records or receives from then on. ALPS creates a counter only when it records an attempt. Each counter keeps just the newest attempts needed to reach its threshold. A sweep every 5 minutes retires counts outside their windows and event IDs older than 2 hours.
+
+Each node tracks up to 524,288 addresses and 524,288 account counters, including the separate counters for second factors. When a table is full, an attempt that needs a new counter receives HTTP 429 with a 60-second retry interval. Existing counters and lockouts continue to apply. A node remembers up to 1,048,576 cluster event IDs and ignores additional events with new IDs until space becomes available.
 
 ---
 

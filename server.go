@@ -38,9 +38,10 @@ type Server struct {
 	Scheduler   *Scheduler
 	Options     *Options
 
-	router       *Router
-	plugins      []Plugin
-	closePlugins sync.Once
+	router         *Router
+	plugins        []Plugin
+	closePlugins   sync.Once
+	clusterNotices clusterEventWindow
 
 	WebAuthn *webauthn.WebAuthn // Global WebAuthn instance
 
@@ -56,8 +57,9 @@ type Server struct {
 
 func newServer(logger Logger, options *Options) (*Server, error) {
 	s := &Server{
-		logger:  logger,
-		Options: options,
+		logger:         logger,
+		Options:        options,
+		clusterNotices: clusterEventWindow{started: time.Now()},
 	}
 
 	wa, err := newWebAuthn(logger, options.WebAuthn)
@@ -490,6 +492,7 @@ type Options struct {
 	ProxyProtocolV2From     []*net.IPNet            // TCP peers required to send a PROXY v2 header on the main listener
 	TrustedProxies          []*net.IPNet            // Proxy IPs/CIDRs whose X-Forwarded-Proto/Host headers are trusted (e.g. for CSRF origin computation behind a TLS-terminating reverse proxy)
 	TrustedOrigins          []string                // Additional origins accepted by the CSRF check (e.g. "https://webmail.example.com"), normalized to lowercase without a trailing slash
+	HSTSIncludeSubdomains   bool                    // Extend the HTTPS policy to all subdomains
 	EnforceDomain           string                  // The one domain to open alps under, as "host" or "host:port" in lower case; a page opened under another is redirected there over HTTPS. Empty redirects nothing
 	ReadTimeout             time.Duration           // HTTP read timeout, 0 means use default (10 seconds)
 	WriteTimeout            time.Duration           // HTTP write timeout, 0 means use default (60 seconds)
@@ -579,11 +582,17 @@ func (s *Server) setupMiddleware(router *Router) {
 			if errors.Is(err, ErrSessionExpired) {
 				s.logger.Debugf("Auth middleware: session expired for %s", ctx.Request.URL.Path)
 
+				// Sign-in handles its own token. Signing out, answering a
+				// challenge and loading public assets need no new slot.
+				if isPublic(ctx.Request.Method, ctx.Request.URL.Path) {
+					return next(ctx)
+				}
+
 				// Attempt to restore session from encrypted login token
-				username, password, verified2FA, persistent := ctx.GetLoginToken()
+				username, password, _, persistent := ctx.GetLoginToken()
 				if username != "" && password != "" {
 					s.logger.Debugf("Auth middleware: attempting session restoration from login token for %s", ctx.Request.URL.Path)
-					session, err := ctx.Server.Sessions.Put(username, password)
+					session, err := ctx.RestoreLoginSession()
 					if err != nil {
 						s.logger.Debugf("Auth middleware: session restoration failed for %s: %v", ctx.Request.URL.Path, err)
 						// Only a refusal of the password makes the token no
@@ -594,22 +603,22 @@ func (s *Server) setupMiddleware(router *Router) {
 						// cleared, and a user who came back once the server
 						// was up again had to sign in.
 						var authErr provider.AuthError
-						if !errors.As(err, &authErr) {
+						if !errors.As(err, &authErr) && !errors.Is(err, ErrSessionExpired) {
 							s.logger.Slog().Warn("session not restored",
 								"user", username,
 								"ip", ctx.ClientIP(),
 								"error", err.Error())
-							if isPublic(ctx.Request.Method, ctx.Request.URL.Path) {
-								return next(ctx)
-							}
 							return ctx.JSON(http.StatusServiceUnavailable, map[string]string{"error": "mail_server_unavailable"})
 						}
 						ctx.SetSession(nil)
 						ctx.SetLoginToken("", "", false, false)
 						return handleUnauthenticated(next, ctx)
 					}
-					// Restore WebAuthn 2FA verified state
-					session.SetAuthenticated2FA(verified2FA)
+					if session.needsSecondFactor() {
+						session.Close()
+						ctx.SetSession(nil)
+						return handleUnauthenticated(next, ctx)
+					}
 
 					s.logger.Debugf("Auth middleware: session restored successfully for %s", ctx.Request.URL.Path)
 					s.logger.Slog().Info("session restored",
@@ -629,12 +638,6 @@ func (s *Server) setupMiddleware(router *Router) {
 						Secure:   ctx.IsEffectiveHTTPS(),
 						MaxAge:   -1,
 					})
-					// The restored session takes the same gate as every other:
-					// the request that restored it used to run regardless.
-					if session.needsSecondFactor() {
-						s.logger.Debugf("Auth middleware: restored session needs 2FA for %s", ctx.Request.URL.Path)
-						return handleUnauthenticated(next, ctx)
-					}
 					// Continue with restored session
 					ctx.Session.ping()
 					err = next(ctx)

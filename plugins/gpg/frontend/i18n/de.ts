@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'GPG-Verschlüsselung umschalten',
     decryptedSuccess: 'Der Inhalt dieser Nachricht wurde mit GPG Ende-zu-Ende verschlüsselt.',
+    unsigned: 'Der entschlüsselte Inhalt ist nicht signiert.',
+    signatureVerified: 'Signatur des entschlüsselten Inhalts bestätigt mit dem Schlüssel',
+    signatureUnverified: 'Die Signatur des entschlüsselten Inhalts konnte nicht bestätigt werden.',
     decryptedFailed: 'Diese Nachricht ist verschlüsselt, aber es wurde kein passender privater Schlüssel auf dem Server gefunden, um sie zu entschlüsseln.',
     passphraseRequired: 'GPG-Passphrase erforderlich',
     passphraseSetTitle: 'GPG-Passphrase festlegen',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Vorhandenes GPG-Schlüsselpaar importieren',
     publicKeyBlock: 'Block des öffentlichen Schlüssels',
     privateKeyBlock: 'Block des privaten Schlüssels',
-    importUnencryptedDesc: 'Fügen Sie Ihre öffentlichen und privaten Schlüsselblöcke ein, z. B. aus "gpg --armor --export-secret-keys". Wenn der private Schlüssel mit einer Passphrase geschützt ist, werden Sie nach der aktuellen Passphrase gefragt und anschließend gebeten, eine neue festzulegen.',
+    importUnencryptedDesc: 'Fügen Sie Ihre öffentlichen und privaten Schlüsselblöcke ein, z. B. aus "gpg --armor --export-secret-keys". Wenn der private Schlüssel mit einer Passphrase geschützt ist, werden Sie danach gefragt, und sie bleibt unverändert. Hat er keine, werden Sie gebeten, eine festzulegen.',
+    importUnprotectedDesc: 'Dieser private Schlüssel hat keine Passphrase. Da er auf dem Server gespeichert wird, müssen Sie zu seinem Schutz eine festlegen.',
     importIncorrectPassphrase: 'Falsche Passphrase für den privaten Schlüssel. Bitte versuchen Sie es erneut.',
     importKeysBtn: 'Schlüssel importieren',
     purgeConfirm: 'Sind Sie sicher, dass Sie Ihre GPG-Schlüssel dauerhaft vom Server löschen möchten? Vergangene verschlüsselte E-Mails werden unlesbar.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'Import fehlgeschlagen',
     passphraseMismatch: 'Passphrasen stimmen nicht überein. Bitte versuchen Sie es erneut.',
     missingPublicKeys: 'Verschlüsseln nicht möglich: Fehlende öffentliche Schlüssel für:\n{keys}',
-    attachmentsNotEncryptable: 'Anhänge können nicht verschlüsselt werden und würden unverschlüsselt gesendet. Entfernen Sie die Anhänge oder deaktivieren Sie die Verschlüsselung, um sie zu senden.'
+    imageUnreadable: 'Die Nachricht wurde nicht gesendet, weil ein Bild darin nicht gelesen werden konnte. Versuchen Sie es erneut, oder entfernen Sie das Bild und fügen Sie es neu ein.',
+    fileUnreadable: 'Die Nachricht wurde nicht gesendet, weil die Datei „{name}“ nicht gelesen werden konnte. Versuchen Sie es erneut, oder entfernen Sie die Datei und hängen Sie sie neu an.'
   }
 };

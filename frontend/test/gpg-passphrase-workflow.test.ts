@@ -111,10 +111,28 @@ describe('GPG passphrase steps', () => {
     expect(JSON.parse(saves[0])).toEqual({ public_key: 'public armour', encrypted_private_key: 'encrypted armour' });
   });
 
-  it('can stop an empty step or cancel confirmation, then start again', async () => {
+  it('an empty step says that a passphrase is required and keeps the prompt', async () => {
+    const el = await pane();
+    const finished = el.generateKeys();
+    const first = await prompt(el);
+    await submit(first, '');
+    await first.updateComplete;
+    expect(text(first, '.field-error')).toBe('Passphrase is required to encrypt your new private key.');
+    await submit(first, 'secret');
+    const confirmation = await prompt(el, first);
+    await submit(confirmation, '');
+    await confirmation.updateComplete;
+    expect(text(confirmation, '.field-error')).toBe('Passphrase is required to encrypt your new private key.');
+    await submit(confirmation, 'secret');
+    await finished;
+    expect(pgp.generateKey).toHaveBeenCalledTimes(1);
+    expect(saves).toHaveLength(1);
+  });
+
+  it('can cancel either step, then start again', async () => {
     const el = await pane();
     let finished = el.generateKeys();
-    await submit(await prompt(el), '');
+    (await action(await prompt(el), 0)).click();
     await finished;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('ui-prompt')).toBeNull();
@@ -165,26 +183,70 @@ describe('GPG passphrase steps', () => {
     expect(await finished).toBe('right');
   });
 
-  it('an imported encrypted key can retry its old passphrase and cancel before saving a replacement', async () => {
+  // It asked for the passphrase, and then for a new one, twice, though it had
+  // just been given the one the key is protected with.
+  it('an imported key keeps the passphrase it has, asked for until it is right', async () => {
     const el = await pane();
     el.pubKeyInput = 'public armour';
     el.privKeyInput = 'protected private armour';
     const finished = el.importKeys();
     const first = await prompt(el);
+    expect(first.message).toBe('');
     await submit(first, 'wrong');
     await dismissError(el);
     const retry = await prompt(el);
     expect(retry).not.toBe(first);
     expect((await input(retry)).value).toBe('');
-    await submit(retry, 'old secret');
-    const lock = await prompt(el, retry);
-    await submit(lock, 'replacement');
-    const confirmation = await prompt(el, lock);
-    (await action(confirmation, 0)).click();
+    await submit(retry, 'its passphrase');
     await finished;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('ui-prompt')).toBeNull();
     expect(pgp.decryptKey).toHaveBeenCalledTimes(2);
+    expect(pgp.encryptKey).toHaveBeenCalledTimes(1);
+    expect(pgp.encryptKey).toHaveBeenCalledWith(expect.objectContaining({ passphrase: 'its passphrase' }));
+    expect(saves).toHaveLength(1);
+  });
+
+  it('an import cancelled at the passphrase saves nothing and keeps the pasted keys', async () => {
+    const el = await pane();
+    el.pubKeyInput = 'public armour';
+    el.privKeyInput = 'protected private armour';
+    const finished = el.importKeys();
+    (await action(await prompt(el), 0)).click();
+    await finished;
     expect(pgp.encryptKey).not.toHaveBeenCalled();
     expect(saves).toHaveLength(0);
+    expect(el.privKeyInput).toBe('protected private armour');
+  });
+
+  // The prompt for a new passphrase read as one for a passphrase the key does
+  // not have, and leaving it empty ended the import without a word.
+  it('an imported key without a passphrase is given one, and the prompt says why', async () => {
+    pgp.readPrivateKey.mockResolvedValue({ isDecrypted: () => true });
+    const el = await pane();
+    el.pubKeyInput = 'public armour';
+    el.privKeyInput = 'bare private armour';
+    const finished = el.importKeys();
+    const first = await prompt(el);
+    expect(text(first, '.prompt-message')).toContain('This private key has no passphrase.');
+    await submit(first, '');
+    await first.updateComplete;
+    expect(text(first, '.field-error')).toBe('Passphrase is required to encrypt your new private key.');
+    await submit(first, 'new secret');
+    const confirmation = await prompt(el, first);
+    expect(confirmation.message).toBe('');
+    await submit(confirmation, 'new secret');
+    await finished;
+    expect(pgp.decryptKey).not.toHaveBeenCalled();
+    expect(pgp.encryptKey).toHaveBeenCalledWith(expect.objectContaining({ passphrase: 'new secret' }));
+    expect(saves).toHaveLength(1);
+
+    // Only that import explains itself: a key generated next has no such past.
+    const generating = el.generateKeys();
+    const next = await prompt(el);
+    expect(next.message).toBe('');
+    (await action(next, 0)).click();
+    await generating;
   });
 });
 

@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Aktifkan/Nonaktifkan Enkripsi GPG',
     decryptedSuccess: 'Konten pesan ini dienkripsi secara end-to-end dengan GPG.',
+    unsigned: 'Konten yang didekripsi tidak ditandatangani.',
+    signatureVerified: 'Tanda tangan konten yang didekripsi telah diverifikasi dengan kunci',
+    signatureUnverified: 'Tanda tangan konten yang didekripsi tidak dapat diverifikasi.',
     decryptedFailed: 'Pesan ini terenkripsi, tetapi tidak ada kunci privat yang cocok di server untuk mendekripsinya.',
     passphraseRequired: 'Frasa Sandi GPG Diperlukan',
     passphraseSetTitle: 'Atur Frasa Sandi GPG',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Impor Pasangan Kunci GPG yang Ada',
     publicKeyBlock: 'Blok Kunci Publik',
     privateKeyBlock: 'Blok Kunci Privat',
-    importUnencryptedDesc: 'Tempel blok kunci publik dan privat Anda, mis. dari "gpg --armor --export-secret-keys". Jika kunci privat dilindungi frasa sandi, Anda akan diminta memasukkan frasa sandinya saat ini, lalu mengatur yang baru.',
+    importUnencryptedDesc: 'Tempel blok kunci publik dan privat Anda, mis. dari "gpg --armor --export-secret-keys". Jika kunci privat dilindungi frasa sandi, Anda akan diminta memasukkannya, dan frasa sandi itu tetap sama. Jika tidak, Anda akan diminta mengatur frasa sandi.',
+    importUnprotectedDesc: 'Kunci privat ini tidak memiliki frasa sandi. Karena akan disimpan di server, Anda perlu mengatur frasa sandi untuk melindunginya.',
     importIncorrectPassphrase: 'Frasa sandi untuk kunci privat salah. Coba lagi.',
     importKeysBtn: 'Impor Kunci',
     purgeConfirm: 'Yakin ingin menghapus permanen kunci GPG Anda dari server? Email terenkripsi sebelumnya tidak akan dapat dibaca lagi.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'Impor Gagal',
     passphraseMismatch: 'Frasa sandi tidak cocok. Coba lagi.',
     missingPublicKeys: 'Tidak dapat mengenkripsi: kunci publik tidak ditemukan untuk:\n{keys}',
-    attachmentsNotEncryptable: 'Lampiran tidak dapat dienkripsi dan akan dikirim tanpa enkripsi. Hapus lampiran, atau nonaktifkan enkripsi untuk mengirimnya.'
+    imageUnreadable: 'Pesan tidak dikirim karena gambar di dalamnya tidak dapat dibaca. Coba lagi, atau hapus gambar itu lalu sisipkan kembali.',
+    fileUnreadable: 'Pesan tidak dikirim karena file “{name}” tidak dapat dibaca. Coba lagi, atau hapus file itu lalu lampirkan kembali.'
   }
 };

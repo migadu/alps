@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: '切換 GPG 加密',
     decryptedSuccess: '此郵件的內容已使用 GPG 進行端對端加密。',
+    unsigned: '解密後的內容未簽署。',
+    signatureVerified: '解密後的內容已通過簽章驗證，使用的金鑰為',
+    signatureUnverified: '無法驗證解密後內容的簽章。',
     decryptedFailed: '此郵件已加密，但在伺服器上找不到可解密的對應私密金鑰。',
     passphraseRequired: '需要 GPG 密碼片語',
     passphraseSetTitle: '設定 GPG 密碼片語',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: '匯入現有的 GPG 金鑰組',
     publicKeyBlock: '公開金鑰區塊',
     privateKeyBlock: '私密金鑰區塊',
-    importUnencryptedDesc: '請貼上您的公開金鑰和私密金鑰區塊，例如「gpg --armor --export-secret-keys」的輸出。如果私密金鑰受密碼片語保護，系統會先要求您輸入目前的密碼片語，再設定新的密碼片語。',
+    importUnencryptedDesc: '請貼上您的公開金鑰和私密金鑰區塊，例如「gpg --armor --export-secret-keys」的輸出。如果私密金鑰受密碼片語保護，系統會要求您輸入該密碼片語，且密碼片語維持不變。如果沒有密碼片語，系統會要求您設定一個。',
+    importUnprotectedDesc: '此私密金鑰沒有密碼片語。由於它將儲存在伺服器上，您需要設定一個密碼片語來保護它。',
     importIncorrectPassphrase: '私密金鑰的密碼片語不正確。請重試。',
     importKeysBtn: '匯入金鑰',
     purgeConfirm: '確定要從伺服器永久刪除您的 GPG 金鑰嗎？過去加密的郵件將無法再閱讀。',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: '匯入失敗',
     passphraseMismatch: '密碼片語不相符。請重試。',
     missingPublicKeys: '無法加密：缺少下列對象的公開金鑰：\n{keys}',
-    attachmentsNotEncryptable: '附件無法加密，將以未加密的方式傳送。請移除附件，或關閉加密以傳送附件。'
+    imageUnreadable: '郵件未傳送，因為無法讀取其中的一張圖片。請再試一次，或移除該圖片後重新插入。',
+    fileUnreadable: '郵件未傳送，因為無法讀取檔案「{name}」。請再試一次，或移除該檔案後重新附加。'
   }
 };

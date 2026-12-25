@@ -6,6 +6,7 @@ import { Logger } from '../utils/logger';
 import { appendReplyFields } from '../utils/reply-context';
 import { cleanSignature, hostedImage, SIGNATURE_ATTRIBUTE, signatureHasLayout, signatureImage, signatureMarkup, signatureText } from '../utils/signature';
 import { cidReferencesOf, withoutCidReferences } from '../utils/html-sanitizer';
+import { attachmentPartUrl } from '../utils/attachment-url';
 import { DraftFlushError } from '../utils/draft-flush-error';
 import { canonicalRecipient } from '../utils/address-display';
 import { findIdentity, identityAddress, sameAddress } from '../utils/identities';
@@ -180,11 +181,33 @@ const leftOutBy = (saved: ComposerInstance): any[] => {
 };
 
 /** A deleted image left out of a successful save or send was never
- * consumed by the server. Until then it can still be restored by Undo. */
-export function releaseOmittedUploads(saved: ComposerInstance) {
-  if (saved.attachments?.some(a => a.inline && a.uuid)) {
-    for (const a of leftOutBy(saved)) if (a.uuid) void deleteAttachment(a.uuid);
-  }
+ * consumed by the server. Until then it can still be restored by Undo.
+ * `sent` is the form that went out, where a presend hook may have changed it:
+ * an encrypted message names no upload, as its images are inside it. */
+export function releaseOmittedUploads(saved: ComposerInstance, sent?: FormData) {
+  const named = new Set(sent
+    ? String(sent.get('attachment-uuids') ?? '').split(',')
+    : postedAttachments(saved).map(a => a.uuid));
+  for (const a of saved.attachments || []) if (a.uuid && !named.has(a.uuid)) void deleteAttachment(a.uuid);
+}
+
+/** The file of an attachment added in this page, an inserted image among
+ * them, until a draft holds it. A symbol keeps the File out of local storage. */
+export const localFile = Symbol('localFile');
+
+/**
+ * Where an attachment of the composer's is read from: itself, a signature's
+ * image as a data URL and one just added as its file, or the URL of the stored
+ * part it is. Undefined for one only the server has, an upload no draft holds
+ * yet.
+ */
+export function attachmentSource(c: ComposerInstance, attachment: any): File | string | undefined {
+  if (attachment?.signatureImage && signatureImage(attachment.signatureImage)) return attachment.signatureImage;
+  if (attachment?.[localFile]) return attachment[localFile];
+  // The saved draft holds every part, renumbered. Until there is one, the
+  // parts are those of the message the composer was opened from.
+  const holder = c.draftUid ? { mailbox: c.draftMailbox, uid: c.draftUid } : c.quoteSource;
+  return attachmentPartUrl(holder?.mailbox || '', holder?.uid, { Path: attachment?.partPath }) || undefined;
 }
 
 /**

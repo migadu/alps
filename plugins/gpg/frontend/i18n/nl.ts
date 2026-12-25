@@ -12,6 +12,9 @@ export default {
         decryptionFailed: 'Dit bericht kon niet met je GPG-sleutel worden ontsleuteld.',
         toggleEncryption: 'GPG-versleuteling in- of uitschakelen',
         decryptedSuccess: 'De inhoud van dit bericht was end-to-end versleuteld met GPG.',
+    unsigned: 'De ontsleutelde inhoud is niet ondertekend.',
+    signatureVerified: 'Handtekening van de ontsleutelde inhoud geverifieerd met sleutel',
+    signatureUnverified: 'De handtekening van de ontsleutelde inhoud kon niet worden geverifieerd.',
         decryptedFailed: 'Dit bericht is versleuteld, maar er is op de server geen bijpassende privésleutel gevonden om het te ontsleutelen.',
         passphraseRequired: 'GPG-wachtwoordzin vereist',
         passphraseSetTitle: 'GPG-wachtwoordzin instellen',
@@ -39,7 +42,8 @@ export default {
         importExistingKeys: 'Bestaand GPG-sleutelpaar importeren',
         publicKeyBlock: 'Blok publieke sleutel',
         privateKeyBlock: 'Blok privésleutel',
-        importUnencryptedDesc: 'Plak je blokken met publieke en privésleutel, bijvoorbeeld uit "gpg --armor --export-secret-keys". Als de privésleutel met een wachtwoordzin is beveiligd, wordt je gevraagd om de huidige wachtwoordzin in te voeren en daarna een nieuwe in te stellen.',
+        importUnencryptedDesc: 'Plak je blokken met publieke en privésleutel, bijvoorbeeld uit "gpg --armor --export-secret-keys". Als de privésleutel met een wachtwoordzin is beveiligd, wordt je gevraagd die in te voeren; de wachtwoordzin blijft hetzelfde. Heeft de sleutel er geen, dan wordt je gevraagd er een in te stellen.',
+        importUnprotectedDesc: 'Deze privésleutel heeft geen wachtwoordzin. Omdat de sleutel op de server wordt opgeslagen, moet je er een instellen om hem te beveiligen.',
         importIncorrectPassphrase: 'Onjuiste wachtwoordzin voor de privésleutel. Probeer het opnieuw.',
         importKeysBtn: 'Sleutels importeren',
         purgeConfirm: 'Weet je zeker dat je je GPG-sleutels permanent van de server wilt verwijderen? Eerder versleutelde e-mails worden dan onleesbaar.',
@@ -51,6 +55,7 @@ export default {
         importFailedTitle: 'Import mislukt',
         passphraseMismatch: 'De wachtwoordzinnen komen niet overeen. Probeer het opnieuw.',
         missingPublicKeys: 'Versleutelen niet mogelijk. Publieke sleutels ontbreken voor:\n{keys}',
-        attachmentsNotEncryptable: 'Bijlagen kunnen niet worden versleuteld en zouden onversleuteld worden verzonden. Verwijder de bijlagen of schakel versleuteling uit om ze te verzenden.'
+        imageUnreadable: 'Het bericht is niet verzonden, omdat een afbeelding erin niet kon worden gelezen. Probeer het opnieuw, of verwijder de afbeelding en voeg deze opnieuw in.',
+        fileUnreadable: 'Het bericht is niet verzonden, omdat het bestand “{name}” niet kon worden gelezen. Probeer het opnieuw, of verwijder het bestand en voeg het opnieuw bij.'
     }
 };

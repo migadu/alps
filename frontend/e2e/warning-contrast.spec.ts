@@ -1,4 +1,4 @@
-import { expect, login, resetSettings, test } from './fixtures';
+import { apiHeaders, expect, login, resetSettings, test } from './fixtures';
 
 test.afterEach(async ({ page }) => { await page.goto('about:blank'); await resetSettings(); });
 
@@ -10,7 +10,7 @@ test('warning text stays readable on the surfaces of every applied theme', async
     ['pixel', '#f4f4f4', '#1a1c2c'],
   ]) {
     for (const mode of ['light', 'dark']) {
-      expect((await page.request.put('/settings', { data: { ui: { themeMode: mode, colorFamily: family } } })).ok()).toBe(true);
+      expect((await page.request.put('/settings', { headers: apiHeaders, data: { ui: { themeMode: mode, colorFamily: family } } })).ok()).toBe(true);
       await page.reload();
       await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--bg-primary'))).toBe(mode === 'light' ? light : dark);
       const ratios = await page.evaluate(() => {

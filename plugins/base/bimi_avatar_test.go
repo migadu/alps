@@ -197,3 +197,153 @@ func TestHTTP_BIMIAvatarRemembersOnlyAnswers(t *testing.T) {
 		})
 	}
 }
+
+func TestHTTP_BIMIAvatarCachePermissionsAndSize(t *testing.T) {
+	n := &bimiNetwork{}
+	healthy(n)
+	stubBIMINetwork(t, n)
+	s := newTestServer(t)
+	s.login()
+
+	s.expect(s.do("GET", "/bimi/avatar?domain=brand.test", nil), http.StatusOK)
+	dir := filepath.Join(os.TempDir(), "alps-avatars")
+	info, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o700 {
+		t.Errorf("alps-avatars permissions = %04o, want 0700", perm)
+	}
+
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("cached files = %v, %v", files, err)
+	}
+	file, err := files[0].Info()
+	if err != nil || file.Mode().Perm() != 0o600 {
+		t.Fatalf("want a private cache file, got %v, %v", file, err)
+	}
+
+	// Only complete logos up to 1 MiB can be served and cached.
+	oversized := `<svg xmlns="http://www.w3.org/2000/svg">` + strings.Repeat("x", (1<<20)+100) + `</svg>`
+	n.fetch = func(string) (*http.Response, error) { return logoResponse(http.StatusOK, oversized), nil }
+	s.expect(s.do("GET", "/bimi/avatar?domain=huge.test", nil), http.StatusNotFound)
+	healthy(n)
+	s.expect(s.do("GET", "/bimi/avatar?domain=huge.test", nil), http.StatusNotFound)
+}
+
+func TestHTTP_BIMIAvatarValidatesDNSNames(t *testing.T) {
+	n := &bimiNetwork{}
+	healthy(n)
+	stubBIMINetwork(t, n)
+	s := newTestServer(t)
+	s.login()
+	for _, query := range []string{
+		"domain=brand..test", "domain=-brand.test", "domain=brand.test&selector=a.b",
+		"domain=brand.test&selector=" + strings.Repeat("a", 64),
+		"domain=brand.test&selector=../other", "domain=127.0.0.1",
+	} {
+		s.expect(s.do("GET", "/bimi/avatar?"+query, nil), http.StatusBadRequest)
+	}
+	if n.lookups != 0 {
+		t.Fatalf("made %d lookups for invalid names", n.lookups)
+	}
+	s.expect(s.do("GET", "/bimi/avatar?domain=bücher.test&selector=brand-1", nil), http.StatusOK)
+	s.expect(s.do("GET", "/bimi/avatar?domain=XN--BCHER-KVA.TEST&selector=Brand-1", nil), http.StatusOK)
+	if n.lookups != 2 {
+		t.Fatalf("wanted one DMARC and one BIMI lookup, got %d", n.lookups)
+	}
+}
+
+func TestHTTP_BIMIAvatarSkipsASymlinkedCache(t *testing.T) {
+	n := &bimiNetwork{}
+	healthy(n)
+	stubBIMINetwork(t, n)
+	dir := t.TempDir()
+	if err := os.Symlink(dir, filepath.Join(os.TempDir(), "alps-avatars")); err != nil {
+		t.Skip(err)
+	}
+	s := newTestServer(t)
+	s.login()
+	s.expect(s.do("GET", "/bimi/avatar?domain=brand.test", nil), http.StatusOK)
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatalf("expected an empty directory, got %v, %v", files, err)
+	}
+}
+
+func TestBIMICacheBoundsSlotsAndChecksFullKey(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	dir := filepath.Join(os.TempDir(), "alps-avatars")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	root, err := openBIMICache(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if info, err := root.Stat("."); err != nil || info.Mode().Perm() != 0700 {
+		t.Fatalf("want a private directory after upgrade, got %v, %v", info, err)
+	}
+
+	slots := map[string]bimiCache{}
+	var first, second bimiCache
+	for i := 0; i < 8192; i++ {
+		entry := newBIMICache(root, "default", fmt.Sprintf("brand%d.test", i))
+		if other, ok := slots[entry.slot]; ok {
+			first, second = other, entry
+		}
+		slots[entry.slot] = entry
+	}
+	if len(slots) > 4096 || first.key == second.key {
+		t.Fatalf("got %d distinct slots, want at most 4096", len(slots))
+	}
+	first.write(bimiLogoFound, []byte(bimiLogo))
+	if answer, _ := second.read(); answer != bimiMiss {
+		t.Fatal("wanted a cache miss for the other brand")
+	}
+	second.write(bimiNoLogo, nil)
+	if answer, _ := first.read(); answer != bimiMiss {
+		t.Fatal("the first brand must be fetched again")
+	}
+	if answer, _ := second.read(); answer != bimiNoLogo {
+		t.Fatal("wanted the new negative entry")
+	}
+	ageAvatarCache(t, 8*24*time.Hour)
+	if err := cleanupBIMIAvatars(); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatalf("cache after cleanup = %v, %v", files, err)
+	}
+}
+
+func TestHTTP_BIMIAvatarSVGValidation(t *testing.T) {
+	n := &bimiNetwork{}
+	healthy(n)
+	stubBIMINetwork(t, n)
+	s := newTestServer(t)
+	s.login()
+
+	n.fetch = func(string) (*http.Response, error) {
+		return logoResponse(http.StatusOK, `<html><body>not an svg</body></html>`), nil
+	}
+	s.expect(s.do("GET", "/bimi/avatar?domain=html.test", nil), http.StatusNotFound)
+	healthy(n)
+	s.expect(s.do("GET", "/bimi/avatar?domain=html.test", nil), http.StatusNotFound)
+
+	// A logo already on disk is held to the same standard as a new one.
+	root, err := openBIMICache(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	newBIMICache(root, "default", "brand.test").write(bimiLogoFound, []byte(`<svg><path>`))
+	for i := 0; i < 2; i++ {
+		r := s.do("GET", "/bimi/avatar?domain=brand.test", nil)
+		s.expect(r, http.StatusOK)
+		if string(r.body) != bimiLogo || r.header.Get("Content-Disposition") != `inline; filename="avatar.svg"` {
+			t.Fatalf("unexpected logo response %q, %q", r.body, r.header.Get("Content-Disposition"))
+		}
+	}
+}

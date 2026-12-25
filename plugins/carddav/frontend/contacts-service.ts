@@ -122,11 +122,11 @@ class ContactsService {
     return res.json();
   }
 
-  async fetchContacts(query: string = '') {
+  async fetchContacts(query: string = '', timeoutMs = 300_000) {
     const url = query ? `/contacts?query=${encodeURIComponent(query)}` : '/contacts';
     // Full vCards, including photos and keys, can take minutes to load. Match
     // the backend's five-minute discovery, DAV and HTTP response deadline.
-    const res = await fetchWithTimeout(url, {}, 300_000);
+    const res = await fetchWithTimeout(url, {}, timeoutMs);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       throw new HttpStatusError(res.status, data.error || 'contacts_unavailable');

@@ -207,6 +207,7 @@ export const nl: TranslationDictionary = {
             portuguese: 'Português (Portugal)',
             danish: 'Dansk',
             dutch: 'Nederlands',
+            swedish: 'Svenska',
             arabic: 'العربية',
             portugueseBrazil: 'Português (Brasil)',
             russian: 'Русский',
@@ -220,6 +221,9 @@ export const nl: TranslationDictionary = {
         }
     },
     linkedAccounts: {
+        currentPassword: "Wachtwoord van het account waarmee je bent aangemeld",
+        requiresSecondFactor: "Dit account vereist verificatie in twee stappen. Meld je rechtstreeks aan bij dit account.",
+        verifyBeforeLinking: "Voltooi eerst de verificatie in twee stappen voor dit account om een ander account te koppelen.",
         relinkRequired: 'Verwijder dit gekoppelde account in de instellingen en koppel het vervolgens opnieuw met het huidige wachtwoord.',
         accountNotFound: 'Dit account is niet langer gekoppeld. Vernieuw de accountlijst.',
         switchSending: "Wacht tot het bericht is verzonden of maak de verzending ongedaan voordat je van account wisselt.",

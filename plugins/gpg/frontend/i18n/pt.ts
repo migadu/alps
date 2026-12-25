@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Alternar encriptação GPG',
     decryptedSuccess: 'O conteúdo desta mensagem foi encriptado ponta a ponta com GPG.',
+    unsigned: 'O conteúdo decifrado não está assinado.',
+    signatureVerified: 'Assinatura do conteúdo decifrado verificada com a chave',
+    signatureUnverified: 'Não foi possível verificar a assinatura do conteúdo decifrado.',
     decryptedFailed: 'Esta mensagem está encriptada, mas não foi encontrada no servidor nenhuma chave privada correspondente para a desencriptar.',
     passphraseRequired: 'Frase de acesso GPG necessária',
     passphraseSetTitle: 'Definir frase de acesso GPG',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Importar par de chaves GPG existente',
     publicKeyBlock: 'Bloco de chave pública',
     privateKeyBlock: 'Bloco de chave privada',
-    importUnencryptedDesc: 'Cole os blocos de chave pública e privada, por ex. de "gpg --armor --export-secret-keys". Se a chave privada estiver protegida por uma frase de acesso, ser-lhe-á pedida a frase atual e, em seguida, que defina uma nova.',
+    importUnencryptedDesc: 'Cole os blocos de chave pública e privada, por ex. de "gpg --armor --export-secret-keys". Se a chave privada estiver protegida por uma frase de acesso, esta ser-lhe-á pedida e mantém-se a mesma. Se não tiver nenhuma, ser-lhe-á pedido que defina uma.',
+    importUnprotectedDesc: 'Esta chave privada não tem frase de acesso. Como vai ser guardada no servidor, tem de definir uma para a proteger.',
     importIncorrectPassphrase: 'Frase de acesso incorreta para a chave privada. Por favor, tente novamente.',
     importKeysBtn: 'Importar chaves',
     purgeConfirm: 'Tem a certeza de que pretende eliminar permanentemente as suas chaves GPG do servidor? Os e-mails encriptados no passado tornar-se-ão ilegíveis.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'Falha na importação',
     passphraseMismatch: 'As frases de acesso não coincidem. Por favor, tente novamente.',
     missingPublicKeys: 'Não é possível encriptar: faltam chaves públicas para:\n{keys}',
-    attachmentsNotEncryptable: 'Os anexos não podem ser encriptados e seriam enviados sem encriptação. Remova os anexos ou desative a encriptação para os enviar.'
+    imageUnreadable: 'A mensagem não foi enviada porque não foi possível ler uma imagem nela contida. Tente novamente ou remova a imagem e volte a inseri-la.',
+    fileUnreadable: 'A mensagem não foi enviada porque não foi possível ler o ficheiro «{name}». Tente novamente ou remova o ficheiro e volte a anexá-lo.'
   }
 };

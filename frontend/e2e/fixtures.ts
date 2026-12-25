@@ -20,6 +20,13 @@ const SORA_ADMIN_URL = process.env.SORA_ADMIN_URL ?? "http://127.0.0.1:8903";
 const SORA_ADMIN_KEY = process.env.SORA_ADMIN_KEY ?? "e2e-admin-key-not-a-secret";
 const DAV_URL = process.env.DAV_URL ?? "http://127.0.0.1:8906";
 
+// Direct page.request calls run outside the browser, even after the tab
+// has gone to about:blank. Give writes the same origin and header as the app.
+export const apiHeaders = {
+  Origin: new URL(process.env.ALPS_URL ?? "http://127.0.0.1:8900").origin,
+  "X-Requested-With": "XMLHttpRequest",
+};
+
 export const USER = {
   address: process.env.E2E_USER ?? "alice@example.test",
   password: process.env.E2E_PASSWORD ?? "alice-e2e-password",

@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Basculer le chiffrement GPG',
     decryptedSuccess: 'Le contenu de ce message a été chiffré de bout en bout avec GPG.',
+    unsigned: 'Le contenu déchiffré n’est pas signé.',
+    signatureVerified: 'Signature du contenu déchiffré vérifiée avec la clé',
+    signatureUnverified: 'Impossible de vérifier la signature du contenu déchiffré.',
     decryptedFailed: 'Ce message est chiffré mais aucune clé privée correspondante n\'a été trouvée sur le serveur pour le déchiffrer.',
     passphraseRequired: 'Mot de passe GPG requis',
     passphraseSetTitle: 'Définir le mot de passe GPG',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Importer une paire de clés GPG existante',
     publicKeyBlock: 'Bloc de clé publique',
     privateKeyBlock: 'Bloc de clé privée',
-    importUnencryptedDesc: 'Collez vos blocs de clé publique et privée, par ex. issus de "gpg --armor --export-secret-keys". Si la clé privée est protégée par un mot de passe, il vous sera demandé son mot de passe actuel, puis d\'en définir un nouveau.',
+    importUnencryptedDesc: 'Collez vos blocs de clé publique et privée, par ex. issus de "gpg --armor --export-secret-keys". Si la clé privée est protégée par un mot de passe, il vous sera demandé et restera le même. Si elle n\'en a pas, il vous sera demandé d\'en définir un.',
+    importUnprotectedDesc: 'Cette clé privée n\'a pas de mot de passe. Comme elle sera stockée sur le serveur, vous devez en définir un pour la protéger.',
     importIncorrectPassphrase: 'Mot de passe incorrect pour la clé privée. Veuillez réessayer.',
     importKeysBtn: 'Importer les clés',
     purgeConfirm: 'Êtes-vous sûr de vouloir supprimer définitivement vos clés GPG du serveur ? Les anciens e-mails chiffrés deviendront illisibles.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'Échec de l\'importation',
     passphraseMismatch: 'Les mots de passe ne correspondent pas. Veuillez réessayer.',
     missingPublicKeys: 'Impossible de chiffrer : clés publiques manquantes pour :\n{keys}',
-    attachmentsNotEncryptable: 'Les pièces jointes ne peuvent pas être chiffrées et seraient envoyées non chiffrées. Supprimez les pièces jointes ou désactivez le chiffrement pour les envoyer.'
+    imageUnreadable: 'Le message n\'a pas été envoyé, car une image qu\'il contient n\'a pas pu être lue. Réessayez, ou supprimez l\'image et insérez-la de nouveau.',
+    fileUnreadable: 'Le message n\'a pas été envoyé, car le fichier « {name} » n\'a pas pu être lu. Réessayez, ou supprimez le fichier et joignez-le de nouveau.'
   }
 };

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'lit';
-const pgp = vi.hoisted(() => ({ readPrivateKey: vi.fn(), readMessage: vi.fn(), decrypt: vi.fn(), decryptKey: vi.fn() }));
+import { registry } from '../src/plugin-registry';
+const pgp = vi.hoisted(() => ({ readKey: vi.fn(), readPrivateKey: vi.fn(), readMessage: vi.fn(), decrypt: vi.fn(), decryptKey: vi.fn() }));
 vi.mock('openpgp', () => pgp);
 import { clearCachedPrivateKey, handleReaderContent } from '../../plugins/gpg/frontend/gpg-crypto';
+import { sanitizeMessageHTML } from '../src/utils/html-sanitizer';
 import { waitFor } from './helpers/dom';
 const content = '-----BEGIN PGP MESSAGE-----\nx\n-----END PGP MESSAGE-----';
 const i18nStore = { t: (key: string) => key };
@@ -139,6 +141,50 @@ describe('PGP/MIME', () => {
     expect([...wrapper!.querySelectorAll('alps-button')].map(b => b.textContent?.trim())).toEqual(['a.txt', 'b.txt']);
   });
 
+  describe('with images in its HTML', () => {
+    const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+    const image = (id: string, name: string, type = 'image/png') => [
+      '--rel', `Content-Type: ${type}`, `Content-ID: <${id}>`, `Content-Disposition: inline; filename="${name}"`,
+      'Content-Transfer-Encoding: base64', '', pixel,
+    ];
+    const entity = [
+      'Content-Type: multipart/related; boundary=rel', '',
+      '--rel', 'Content-Type: multipart/alternative; boundary=alt', '',
+      '--alt', 'Content-Type: text/plain', '', 'Hello',
+      '--alt', 'Content-Type: text/html', '',
+      '<p>Hello <img src="cid:logo@x"><img src="cid:scan@x"> <a href="cid:linked@x">chart</a></p><table background="cid:back@x"></table>', '--alt--', '',
+      ...image('logo@x', 'logo.png'), ...image('linked@x', 'linked.png'), ...image('back@x', 'back.png'), ...image('scan@x', 'scan.tiff', 'image/tiff'), ...image('unseen@x', 'unseen.png'), '--rel--', '',
+    ].join('\r\n');
+
+    async function read(preferredView: string) {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/mailboxes/INBOX/messages/7/raw?part=2'
+        ? new Response(new Uint8Array([0xc1, 0, 255])) : new Response('{"encrypted_private_key":"key"}')));
+      pgp.decrypt.mockResolvedValue({ data: new TextEncoder().encode(entity) });
+      const payload: ReturnType<typeof mimePayload> & { inlineParts?: Map<string, string> } = { ...mimePayload(), preferredView } as any;
+      const body = await handleReaderContent(payload);
+      const el = document.createElement('div');
+      render(payload.banners, el);
+      return { body, inlineParts: payload.inlineParts, downloads: [...el.querySelectorAll('alps-button')].map(b => b.textContent?.trim()) };
+    }
+
+    it('hands the reader each one the HTML shows, and offers the rest as files', async () => {
+      const { body, inlineParts, downloads } = await read('html');
+
+      expect([...inlineParts!]).toEqual(['logo@x', 'back@x'].map(id => [id, `data:image/png;base64,${pixel}`]));
+      // A link to an image does not show it, and no browser draws a TIFF: as
+      // files they can at least be opened.
+      expect(downloads).toEqual(['linked.png', 'scan.tiff', 'unseen.png']);
+      const shown = new DOMParser().parseFromString(
+        sanitizeMessageHTML(body, { mailbox: 'INBOX', messageUid: '7', allowRemoteResources: false, inlineParts }), 'text/html');
+      expect(shown.querySelector('img')?.getAttribute('src')).toBe(`data:image/png;base64,${pixel}`);
+      expect(shown.querySelector('table')?.getAttribute('background')).toBe(`data:image/png;base64,${pixel}`);
+    });
+
+    it('offers them all as files beside the plain text', async () => {
+      expect((await read('text')).downloads).toEqual(['logo.png', 'linked.png', 'back.png', 'scan.tiff', 'unseen.png']);
+    });
+  });
+
   it('discards decrypted output if the session ends while decrypting', async () => {
     const bytes = new Uint8Array([0xc1, 0, 255]);
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/mailboxes/INBOX/messages/7/raw?part=2'
@@ -163,5 +209,64 @@ describe('PGP/MIME', () => {
     render(payload.banners, el);
     expect(el.textContent).toContain('gpg.messageUnreadable');
     expect(pgp.readPrivateKey).not.toHaveBeenCalled();
+  });
+});
+
+describe('the signature of decrypted content', () => {
+  const sender = { Mailbox: 'Ada', Host: 'example.com' };
+  const key = {
+    users: [{ userID: { email: 'ada@example.com' } }],
+    isPrivate: () => false,
+    getPrimaryUser: vi.fn(async () => ({})),
+    verifyPrimaryKey: vi.fn(async () => {}),
+    getFingerprint: () => '0123456789abcdef0123456789abcdef01234567',
+  };
+  beforeEach(() => {
+    registry.setEnabledPlugins(['carddav', 'gpg']);
+    pgp.readKey.mockResolvedValue(key);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(
+      url.startsWith('/contacts?')
+        ? { contacts: [{ email: 'ada@example.com', public_key: 'ADA-KEY' }] }
+        : { encrypted_private_key: 'key' },
+    ))));
+  });
+  afterEach(() => registry.setEnabledPlugins(null));
+
+  async function read(from = [sender]) {
+    const payload = { content, i18nStore, banners: [], message: { Envelope: { From: from } } };
+    expect(await handleReaderContent(payload)).toBe('clear');
+    const el = document.createElement('div');
+    render(payload.banners, el);
+    expect(el.textContent).toContain('gpg.decryptedSuccess');
+    return el.textContent;
+  }
+
+  it('distinguishes unsigned content', async () => {
+    pgp.decrypt.mockResolvedValue({ data: 'clear', signatures: [] });
+    expect(await read()).toContain('gpg.unsigned');
+  });
+
+  it('uses the key for the single From address and waits for verification', async () => {
+    pgp.decrypt.mockResolvedValue({ data: 'clear', signatures: [{ verified: Promise.resolve(true) }] });
+    const text = await read();
+    expect(pgp.decrypt).toHaveBeenCalledWith(expect.objectContaining({ verificationKeys: [key] }));
+    expect(text).toContain('gpg.signatureVerified');
+    expect(text).toContain(key.getFingerprint());
+  });
+
+  it('keeps the plaintext readable when any signature fails', async () => {
+    pgp.decrypt.mockImplementation(async () => ({ data: 'clear', signatures: [
+      { verified: Promise.resolve(true) }, { verified: Promise.reject(new Error('invalid')) },
+    ] }));
+    expect(await read()).toContain('gpg.signatureUnverified');
+  });
+
+  it('requires an unambiguous sender and a matching key', async () => {
+    pgp.decrypt.mockResolvedValue({ data: 'clear', signatures: [{ verified: Promise.resolve(true) }] });
+    expect(await read([sender, sender])).toContain('gpg.signatureUnverified');
+    expect(pgp.readKey).not.toHaveBeenCalled();
+    key.getPrimaryUser.mockRejectedValueOnce(new Error('revoked user ID'));
+    expect(await read()).toContain('gpg.signatureUnverified');
+    expect(pgp.decrypt).toHaveBeenLastCalledWith(expect.objectContaining({ verificationKeys: [] }));
   });
 });

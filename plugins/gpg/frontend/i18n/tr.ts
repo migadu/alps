@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'GPG Şifrelemesini Aç/Kapat',
     decryptedSuccess: 'Bu iletinin içeriği GPG ile uçtan uca şifrelenmişti.',
+    unsigned: 'Şifresi çözülen içerik imzalanmamış.',
+    signatureVerified: 'Şifresi çözülen içeriğin imzası şu anahtarla doğrulandı',
+    signatureUnverified: 'Şifresi çözülen içeriğin imzası doğrulanamadı.',
     decryptedFailed: 'Bu ileti şifreli, ancak sunucuda şifresini çözecek eşleşen bir özel anahtar bulunamadı.',
     passphraseRequired: 'GPG Anahtar Parolası Gerekli',
     passphraseSetTitle: 'GPG Anahtar Parolası Belirle',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Mevcut GPG Anahtar Çiftini İçe Aktar',
     publicKeyBlock: 'Açık Anahtar Bloğu',
     privateKeyBlock: 'Özel Anahtar Bloğu',
-    importUnencryptedDesc: 'Açık ve özel anahtar bloklarınızı yapıştırın; ör. "gpg --armor --export-secret-keys" çıktısından. Özel anahtar bir anahtar parolasıyla korunuyorsa önce mevcut anahtar parolası istenir, ardından yeni bir tane belirlemeniz istenir.',
+    importUnencryptedDesc: 'Açık ve özel anahtar bloklarınızı yapıştırın; ör. "gpg --armor --export-secret-keys" çıktısından. Özel anahtar bir anahtar parolasıyla korunuyorsa bu anahtar parolası istenir ve aynı kalır. Anahtar parolası yoksa bir tane belirlemeniz istenir.',
+    importUnprotectedDesc: 'Bu özel anahtarın anahtar parolası yok. Sunucuda saklanacağı için onu korumak üzere bir anahtar parolası belirlemeniz gerekir.',
     importIncorrectPassphrase: 'Özel anahtarın anahtar parolası yanlış. Tekrar deneyin.',
     importKeysBtn: 'Anahtarları İçe Aktar',
     purgeConfirm: 'GPG anahtarlarınızı sunucudan kalıcı olarak silmek istediğinize emin misiniz? Daha önce şifrelenmiş e-postalar okunamaz hâle gelir.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'İçe Aktarma Başarısız',
     passphraseMismatch: 'Anahtar parolaları eşleşmiyor. Tekrar deneyin.',
     missingPublicKeys: 'Şifrelenemiyor: Şu adresler için açık anahtar eksik:\n{keys}',
-    attachmentsNotEncryptable: 'Ekler şifrelenemez ve şifrelenmeden gönderilir. Ekleri kaldırın veya ekleri göndermek için şifrelemeyi kapatın.'
+    imageUnreadable: 'İletideki bir resim okunamadığı için ileti gönderilmedi. Tekrar deneyin veya resmi kaldırıp yeniden ekleyin.',
+    fileUnreadable: '“{name}” dosyası okunamadığı için ileti gönderilmedi. Tekrar deneyin veya dosyayı kaldırıp yeniden ekleyin.'
   }
 };

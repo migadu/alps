@@ -1,6 +1,7 @@
 package alpsbase
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
@@ -86,12 +87,12 @@ func TestHTTP_SwitchingHonoursOnlyTrustTurnedOnUnderTheRules(t *testing.T) {
 	s := newTestServer(t)
 	bob := s.addBob()
 	s.login()
-	s.expect(s.do("POST", "/accounts", url.Values{"username": {bobUser}, "password": {bobPassword}, "display_name": {"Bob"}}), http.StatusOK)
+	s.giveSecondFactor()
+	s.expect(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}, "display_name": {"Bob"}}), http.StatusOK)
 
 	if err := bob.Put("webauthn", trustFromBefore("bob's key")); err != nil {
 		t.Fatal(err)
 	}
-	s.giveSecondFactor()
 	if !s.switchToBob() {
 		t.Fatal("trust from before the rules let the switch skip Bob's key")
 	}
@@ -168,4 +169,138 @@ func TestHTTP_TurningTrustOnMarksIt(t *testing.T) {
 	if _, marked := record["trust_linked_accounts_version"]; marked || record["trust_linked_accounts"] != false {
 		t.Fatalf("stored %v", record)
 	}
+}
+
+// A new link requires a sign-in to the target account. A target with a
+// second factor has to initiate the link from its own verified session.
+func TestHTTP_LinkingAnAccountWith2FARequiresSecondFactor(t *testing.T) {
+	s := newTestServer(t)
+	bob := s.addBob()
+	if err := bob.Put("webauthn", webAuthnRecord(true, "bob's key")); err != nil {
+		t.Fatal(err)
+	}
+
+	s.withWebAuthn()
+	s.login()
+	s.enrolKey(newSoftKey(t), "ada's key")
+
+	r := s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}, "display_name": {"Bob"}})
+	s.expectRefusal(r, http.StatusForbidden, "linked_account_requires_2fa")
+	if linked, err := s.signedInSession().GetLinkedAccounts(); err != nil || len(linked.Accounts) != 0 {
+		t.Errorf("expected no changes to the current account: %v, %v", linked, err)
+	}
+	var stored alps.LinkedAccounts
+	if err := bob.Get("linked_accounts", &stored); err == nil && len(stored.Accounts) > 0 {
+		t.Fatal("expected no changes to Bob's links")
+	}
+}
+
+func TestHTTP_LinkingRequiresTheInitiatorsSecondFactor(t *testing.T) {
+	s := newTestServer(t)
+	bob := s.addBob()
+	s.withWebAuthn()
+	s.login()
+	link := func() response {
+		return s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}})
+	}
+	expectVerification := func(want bool) {
+		t.Helper()
+		r := s.do("GET", "/accounts", nil)
+		s.expect(r, http.StatusOK)
+		var got struct {
+			Required bool `json:"link_requires_2fa"`
+		}
+		r.json(t, &got)
+		if got.Required != want {
+			t.Fatalf("link_requires_2fa = %v, want %v", got.Required, want)
+		}
+	}
+
+	expectVerification(true)
+	s.expectRefusal(link(), http.StatusForbidden, "two_factor_required")
+	for _, store := range []provider.Store{s.signedInSession().Store(), bob} {
+		var links alps.LinkedAccounts
+		if err := provider.GetFresh(store, "linked_accounts", &links); !errors.Is(err, provider.ErrNoStoreEntry) {
+			t.Fatalf("expected no linked accounts record, got %v, %v", links, err)
+		}
+	}
+
+	s.enrolKey(newSoftKey(t), "laptop")
+	expectVerification(false)
+	s.expect(link(), http.StatusOK)
+}
+
+func TestHTTP_LinkingConfirmsTheCurrentPassword(t *testing.T) {
+	s := newTestServer(t)
+	s.addBob()
+	s.login()
+	s.giveSecondFactor()
+	link := func(confirm string) response {
+		return s.do("POST", "/accounts", url.Values{"current_password": {confirm}, "username": {bobUser}, "password": {bobPassword}})
+	}
+	s.expectRefusal(link(""), http.StatusBadRequest, "password_required")
+	s.expectRefusal(link("wrong"), http.StatusForbidden, "wrong_password")
+	s.expect(link(testPassword), http.StatusOK)
+}
+
+func TestHTTP_LegacyLinksCanBeRemovedAndRequireRelinkingForSwitches(t *testing.T) {
+	s := newTestServer(t)
+	bob := s.addBob()
+	if err := bob.Put("webauthn", webAuthnRecord(true, "bob's key")); err != nil {
+		t.Fatal(err)
+	}
+	s.withWebAuthn()
+	s.login()
+	s.enrolKey(newSoftKey(t), "ada's key")
+	ada := s.signedInSession()
+	bare, err := ada.EncryptPassword(bobPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ada.Store().Put("linked_accounts", map[string]any{"accounts": []map[string]any{{"username": bobUser, "password_enc": bare}}}); err != nil {
+		t.Fatal(err)
+	}
+	s.expectRefusal(s.do("POST", "/accounts/switch", url.Values{"username": {bobUser}}), http.StatusConflict, "relink_required")
+	s.expect(s.do("DELETE", "/accounts/"+url.PathEscape(bobUser), nil), http.StatusOK)
+	if linked, err := ada.GetLinkedAccounts(); err != nil || len(linked.Accounts) != 0 {
+		t.Errorf("expected link removed locally: %v, %v", linked, err)
+	}
+}
+
+func TestHTTP_LinkingChecksTheCurrentAccountsEnrolment(t *testing.T) {
+	s := newTestServer(t)
+	s.addBob()
+	s.signInBeforeKeys(false, "laptop")
+	link := func() response {
+		return s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}})
+	}
+	s.expect(link(), http.StatusForbidden)
+	s.giveSecondFactor()
+	s.expect(link(), http.StatusOK)
+}
+
+func TestHTTP_LinkingAnAccountWithAnAuthenticatorApp(t *testing.T) {
+	s := newTestServer(t)
+	bob := s.addBob()
+	if err := bob.Put("webauthn", map[string]any{"enabled": true, "totp": map[string]string{"secret_enc": "sealed"}}); err != nil {
+		t.Fatal(err)
+	}
+	s.login()
+	s.giveSecondFactor()
+	s.expectRefusal(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}}), http.StatusForbidden, "linked_account_requires_2fa")
+}
+
+func TestHTTP_LinkingConfirmationUsesTheSignedInAccountsLimits(t *testing.T) {
+	s, config := newLimitedServer(t, nil)
+	s.addBob()
+	s.login()
+	s.giveSecondFactor()
+	link := func(confirm string) response {
+		return s.do("POST", "/accounts", url.Values{"current_password": {confirm}, "username": {bobUser}, "password": {bobPassword}})
+	}
+	for i := 0; i < config.UsernameFailsPerQuarter; i++ {
+		s.expectRefusal(link("wrong"), http.StatusForbidden, "wrong_password")
+	}
+	s.expectRefusal(link(testPassword), http.StatusTooManyRequests, "rate_limited")
+	s.expect(s.do("POST", "/session", map[string]string{"username": bobUser, "password": bobPassword}), http.StatusOK)
 }

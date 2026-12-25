@@ -192,6 +192,16 @@ var noticeDictionaries = map[string]noticeWords{
 		wasNotYou: "Ako to niste bili vi, neko drugi zna vašu lozinku. Promenite je odmah. Drugi korak mu nije dozvolio ulaz u veb-poštu, ali ne štiti druge programe za poštu, koji se prijavljuju samo lozinkom.",
 		footer:    "%s je stavio ovu poruku u vaše prijemno sanduče. Dobijate najviše jednu ovakvu poruku dnevno.",
 	},
+	"sv": {
+		subject:   "En inloggning till din brevlåda stoppades i det andra steget",
+		lead:      "Någon loggade in på %s med rätt lösenord men stoppades sedan i det andra steget: koderna som angavs var fel.",
+		when:      "Tid",
+		from:      "IP-adress",
+		browser:   "Webbläsare",
+		wasYou:    "Om det var du behöver du inte göra något.",
+		wasNotYou: "Om det inte var du känner någon annan till ditt lösenord. Byt det nu. Det andra steget höll personen utanför webbmejlen, men det skyddar inte andra e-postprogram, som loggar in med bara lösenordet.",
+		footer:    "%s har lagt det här meddelandet i din inkorg. Du får högst ett sådant meddelande om dagen.",
+	},
 	"tr": {
 		subject:   "Posta kutunuzdaki bir oturum açma girişimi ikinci adımda durduruldu",
 		lead:      "Birisi %s hesabında doğru parolayla oturum açtı ve ardından ikinci adımda durduruldu: girilen kodlar yanlıştı.",

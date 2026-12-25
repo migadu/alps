@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Alternar cifrado GPG',
     decryptedSuccess: 'El contenido de este mensaje fue cifrado de extremo a extremo con GPG.',
+    unsigned: 'El contenido descifrado no está firmado.',
+    signatureVerified: 'Firma del contenido descifrado verificada con la clave',
+    signatureUnverified: 'No se pudo verificar la firma del contenido descifrado.',
     decryptedFailed: 'Este mensaje está cifrado pero no se encontró una clave privada coincidente en el servidor para descifrarlo.',
     passphraseRequired: 'Contraseña GPG requerida',
     passphraseSetTitle: 'Establecer contraseña GPG',
@@ -40,7 +43,8 @@ export default {
     importExistingKeys: 'Importar par de claves GPG existente',
     publicKeyBlock: 'Bloque de clave pública',
     privateKeyBlock: 'Bloque de clave privada',
-    importUnencryptedDesc: 'Pega tus bloques de clave pública y privada, p. ej. de "gpg --armor --export-secret-keys". Si la clave privada está protegida con contraseña, se te pedirá su contraseña actual y luego que establezcas una nueva.',
+    importUnencryptedDesc: 'Pega tus bloques de clave pública y privada, p. ej. de "gpg --armor --export-secret-keys". Si la clave privada está protegida con contraseña, se te pedirá y seguirá siendo la misma. Si no tiene, se te pedirá que establezcas una.',
+    importUnprotectedDesc: 'Esta clave privada no tiene contraseña. Como se almacenará en el servidor, debes establecer una para protegerla.',
     importIncorrectPassphrase: 'Contraseña incorrecta para la clave privada. Por favor, inténtalo de nuevo.',
     importKeysBtn: 'Importar claves',
     purgeConfirm: '¿Estás seguro de que quieres eliminar permanentemente tus claves GPG del servidor? Los correos electrónicos cifrados en el pasado se volverán ilegibles.',
@@ -52,6 +56,7 @@ export default {
     importFailedTitle: 'Importación fallida',
     passphraseMismatch: 'Las contraseñas no coinciden. Por favor, inténtalo de nuevo.',
     missingPublicKeys: 'No se puede cifrar: faltan claves públicas para:\n{keys}',
-    attachmentsNotEncryptable: 'Los archivos adjuntos no se pueden cifrar y se enviarían sin cifrar. Elimina los archivos adjuntos o desactiva el cifrado para enviarlos.'
+    imageUnreadable: 'El mensaje no se ha enviado porque no se ha podido leer una imagen que contiene. Inténtalo de nuevo, o elimina la imagen y vuelve a insertarla.',
+    fileUnreadable: 'El mensaje no se ha enviado porque no se ha podido leer el archivo «{name}». Inténtalo de nuevo, o elimina el archivo y vuelve a adjuntarlo.'
   }
 };
