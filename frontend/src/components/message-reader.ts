@@ -2054,7 +2054,7 @@ export class MessageReader extends LitElement {
             if (encrypted) {
               // Keep decrypted mail in the sandbox. Remote requests cannot
               // be enabled for this body, even for a trusted sender.
-              content = sanitizeMessageHTML(content, { mailbox, messageUid: message.UID, allowRemoteResources: false });
+              content = sanitizeMessageHTML(content, { mailbox, messageUid: message.UID, allowRemoteResources: false, inlineParts: payload.inlineParts });
             } else {
               hasHtml = true;
               content = sanitize(content);

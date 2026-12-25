@@ -4,12 +4,15 @@ import { registry } from '../../../frontend/src/plugin-registry';
 import { contactsService } from '../../carddav/frontend/contacts-service';
 import { parseMimeEntity } from '../../../frontend/src/utils/email-parser';
 import { attachmentPartUrl } from '../../../frontend/src/utils/attachment-url';
-import { escapeHtml } from '../../../frontend/src/utils/html-sanitizer';
+import { cidReferencesOf, escapeHtml } from '../../../frontend/src/utils/html-sanitizer';
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
+import { inlineImageSource, postedAttachments } from '../../../frontend/src/store/compose-store';
+import type { ComposerInstance } from '../../../frontend/src/store/compose-store';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
 import '../../../frontend/src/components/ui-prompt';
-import { mimeEntity } from './gpg-mime';
+import { base64Lines, mimeEntity } from './gpg-mime';
+import type { EnclosedImage } from './gpg-mime';
 
 function promptForPassphrase(errorMsg?: string, i18nStore?: any): Promise<string | null> {
     return new Promise((resolve) => {
@@ -198,15 +201,45 @@ async function senderKey(openpgp: KeyReader, privateKey: PrivateKey, from?: { Ma
     }
 }
 
+/**
+ * An image of the message's text, read to be encrypted with it. Most often it
+ * is a part of the saved draft by now, which the server decodes; one not saved
+ * yet is still in this page.
+ */
+async function readImage(composer: ComposerInstance, image: any): Promise<EnclosedImage> {
+    try {
+        const source = inlineImageSource(composer, image);
+        if (!source) throw new Error('Neither this page nor a draft holds it.');
+        const about = { contentId: String(image.contentId ?? ''), filename: image.filename || image.name || 'image' };
+        if (typeof source !== 'string') {
+            return { ...about, type: source.type, content: new Uint8Array(await source.arrayBuffer()) };
+        }
+        const [, type, data] = /^data:([^;,]+);base64,(.*)$/.exec(source) ?? [];
+        if (data) return { ...about, type, content: Uint8Array.from(atob(data), c => c.charCodeAt(0)) };
+        const response = await fetchWithTimeout(source);
+        if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+        return {
+            ...about,
+            type: response.headers.get('Content-Type') || image.type || '',
+            content: new Uint8Array(await response.arrayBuffer()),
+        };
+    } catch (error) {
+        console.error('Reading an image to encrypt failed:', error);
+        throw new GPGFailure('gpg.imageUnreadable');
+    }
+}
+
 export async function handlePresend(payload: any) {
     const { instance, formData, composer } = payload;
     if (!instance.encryptGpg) return formData; // Do nothing if not encrypting
 
-    // Only the message body is encrypted here; attachments travel as separate
-    // form fields and would be sent (and stored in Sent) in cleartext. Refuse to
-    // send rather than silently leak them under the guise of an encrypted message.
-    const hasAttachments = !!(formData.get('attachment-uuids') || formData.get('prev_attachments') || formData.get('signature_images'));
-    if (hasAttachments) {
+    // The message body and the images it shows are encrypted here; files travel
+    // as separate form fields and would be sent (and stored in Sent) in
+    // cleartext. Refuse to send rather than silently leak them under the guise
+    // of an encrypted message. Without HTML nothing shows an image, and the
+    // server would write one as a file.
+    const attachments = postedAttachments(instance);
+    if (attachments.some(a => !a.inline || !formData.get('html'))) {
         const msg = composer?.i18nStore?.t('gpg.attachmentsNotEncryptable') as string;
         alert(msg || 'Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.');
         return false; // Abort send
@@ -284,15 +317,18 @@ export async function handlePresend(payload: any) {
             return false; // Abort send
         }
 
+        const images = await Promise.all(attachments.map(a => readImage(instance, a)));
+
         // We also want to encrypt to ourselves so we can read it in Sent folder
         const privateKey = await getPrivateKey(openpgp, composer.i18nStore);
         const myPubKey = privateKey.toPublic();
         publicKeys.push(myPubKey);
         encryptionUserIDs.push({});
 
-        // The text, and the HTML of a message written in rich text, as one
-        // MIME entity: the recipient's client reads from it which is which.
-        const entity = mimeEntity(formData.get('text') as string || '', formData.get('html') as string || '');
+        // The text, and the HTML of a message written in rich text with the
+        // images it shows, as one MIME entity: the recipient's client reads
+        // from it which is which.
+        const entity = mimeEntity(formData.get('text') as string || '', formData.get('html') as string || '', images);
         const message = await openpgp.createMessage({ binary: entity });
 
         // Use our private key to sign the message
@@ -308,6 +344,9 @@ export async function handlePresend(payload: any) {
         // and refuses to send it with anything readable beside it.
         formData.set('text', encrypted as string);
         formData.set('html', '');
+        for (const name of new Set<string>(formData.keys())) {
+            if (imageFields.test(name)) formData.delete(name);
+        }
         formData.set('pgp_mime', '1');
 
         return formData;
@@ -319,6 +358,10 @@ export async function handlePresend(payload: any) {
         return false; // Prevent sending
     }
 }
+
+// The fields that name a message's images to the server (see
+// appendAttachmentFields). An encrypted message has them inside it.
+const imageFields = /^(?:signature_images|attachment-uuids|prev_attachments|inline_attachments|inline_upload_.*)$/;
 
 const armorStart = '-----BEGIN PGP MESSAGE-----';
 const armorEnd = '-----END PGP MESSAGE-----';
@@ -385,16 +428,30 @@ function downloadPart(name: string, content: ArrayBuffer | Uint8Array | string) 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// The formats browsers draw. An image in any other is left to be downloaded.
+const drawnImage = /^image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml)$/i;
+
 async function mimeBody(bytes: Uint8Array, payload: any) {
     const entity = await parseMimeEntity(bytes);
-    const downloads = entity.attachments.map(part => {
+    const showsHtml = !!entity.html && (payload.preferredView !== 'text' || !entity.text);
+    // The images the HTML shows, for the reader to put in their place. The
+    // rest is offered as files, and all of it beside the plain text.
+    const shown = showsHtml ? cidReferencesOf(entity.html!) : new Set<string>();
+    const inlineParts = new Map<string, string>();
+    const files = entity.attachments.filter(part => {
+        const id = part.contentId?.replace(/^<|>$/g, '');
+        if (!id || !shown.has(id) || !drawnImage.test(part.mimeType)) return true;
+        const content = typeof part.content === 'string' ? new TextEncoder().encode(part.content) : new Uint8Array(part.content);
+        inlineParts.set(id, `data:${part.mimeType.toLowerCase()};base64,${base64Lines(content).join('')}`);
+        return false;
+    });
+    const downloads = files.map(part => {
         const name = part.filename || payload.i18nStore?.t('messageReader.unknownAttachment');
         return html`<alps-button icon="downloadSimple" title=${payload.i18nStore?.t('attachment.download')}
             @click=${() => downloadPart(name, part.content)}><bdi>${name}</bdi></alps-button>`;
     });
-    const body = entity.html && (payload.preferredView !== 'text' || !entity.text)
-        ? entity.html : escapeHtml(entity.text ?? '').replace(/\r?\n/g, '<br/>');
-    return { body, downloads };
+    const body = showsHtml ? entity.html! : escapeHtml(entity.text ?? '').replace(/\r?\n/g, '<br/>');
+    return { body, downloads, inlineParts };
 }
 
 export async function handleReaderContent(payload: any) {
@@ -448,8 +505,10 @@ export async function handleReaderContent(payload: any) {
             const replacement = isHtmlBody(text) ? text : escapeHtml(text).replace(/\n/g, '<br/>');
             body = content.slice(0, inline.start) + replacement + content.slice(inline.end);
         } else {
-            ({ body, downloads } = await mimeBody(data, payload));
+            let inlineParts: Map<string, string>;
+            ({ body, downloads, inlineParts } = await mimeBody(data, payload));
             if (session !== sessionEpoch) return content;
+            payload.inlineParts = inlineParts;
         }
         payload.banners.push(html`
           <alps-banner boxed variant=${status === 'gpg.signatureUnverified' ? 'warning' : 'info'} icon="lock">

@@ -8,6 +8,9 @@ export interface SanitizeOptions {
   messageUid: string;
   allowRemoteResources: boolean;
   messageStructure?: any;
+  /** The images of a message decrypted in the browser, as `data:` URLs by
+   * Content-ID. The server cannot serve them: it holds only the encrypted part. */
+  inlineParts?: ReadonlyMap<string, string>;
   onRemoteResourceBlocked?: () => void;
   /** Part URLs the caller wrote into the markup itself, for the frame to load. */
   partUrls?: string[];
@@ -725,6 +728,8 @@ export function sanitizeMessageHTML(rawHtml: string, options: SanitizeOptions): 
 
   /** Where the part a `cid:` URL names is served from; null when there is no such part. */
   const partUrl = (value: string): string | null => {
+    const enclosed = options.inlineParts?.get(cidOf(value).replace(/^<|>$/g, ''));
+    if (enclosed) return enclosed;
     const partPath = options.messageStructure ? findPartPathByCID(options.messageStructure, cidOf(value)) : null;
     return partPath ? `${partsPath}?part=${partPath}` : null;
   };

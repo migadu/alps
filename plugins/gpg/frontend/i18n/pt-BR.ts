@@ -56,6 +56,7 @@ export default {
     importFailedTitle: 'Falha na importação',
     passphraseMismatch: 'As frases secretas não coincidem. Tente novamente.',
     missingPublicKeys: 'Não é possível criptografar: faltam chaves públicas para:\n{keys}',
+    imageUnreadable: 'A mensagem não foi enviada porque não foi possível ler uma imagem nela. Tente novamente ou remova a imagem e insira-a de novo.',
     attachmentsNotEncryptable: 'Os anexos não podem ser criptografados e seriam enviados sem criptografia. Remova os anexos ou desative a criptografia para enviá-los.'
   }
 };

@@ -56,6 +56,7 @@ export default {
     importFailedTitle: 'Importen misslyckades',
     passphraseMismatch: 'Lösenfraserna är inte likadana. Försök igen.',
     missingPublicKeys: 'Kan inte kryptera: publik nyckel saknas för\n{keys}',
+    imageUnreadable: 'Meddelandet skickades inte, eftersom en bild i det inte kunde läsas. Försök igen, eller ta bort bilden och infoga den igen.',
     attachmentsNotEncryptable: 'Bilagor kan inte krypteras och skulle skickas okrypterade. Ta bort bilagorna, eller stäng av krypteringen för att skicka dem.'
   }
 };

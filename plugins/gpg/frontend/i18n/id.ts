@@ -56,6 +56,7 @@ export default {
     importFailedTitle: 'Impor Gagal',
     passphraseMismatch: 'Frasa sandi tidak cocok. Coba lagi.',
     missingPublicKeys: 'Tidak dapat mengenkripsi: kunci publik tidak ditemukan untuk:\n{keys}',
+    imageUnreadable: 'Pesan tidak dikirim karena gambar di dalamnya tidak dapat dibaca. Coba lagi, atau hapus gambar itu lalu sisipkan kembali.',
     attachmentsNotEncryptable: 'Lampiran tidak dapat dienkripsi dan akan dikirim tanpa enkripsi. Hapus lampiran, atau nonaktifkan enkripsi untuk mengirimnya.'
   }
 };

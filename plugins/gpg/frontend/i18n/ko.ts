@@ -56,6 +56,7 @@ export default {
     importFailedTitle: '가져오기 실패',
     passphraseMismatch: '암호 문구가 일치하지 않습니다. 다시 시도하세요.',
     missingPublicKeys: '암호화할 수 없습니다. 다음 주소의 공개 키가 없습니다:\n{keys}',
+    imageUnreadable: '메시지에 있는 이미지를 읽을 수 없어 메시지가 전송되지 않았습니다. 다시 시도하거나, 이미지를 삭제한 후 다시 삽입하세요.',
     attachmentsNotEncryptable: '첨부파일은 암호화할 수 없어 암호화되지 않은 채로 전송됩니다. 첨부파일을 삭제하거나, 첨부파일을 보내려면 암호화를 끄세요.'
   }
 };

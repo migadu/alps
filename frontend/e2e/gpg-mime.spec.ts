@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import type { Locator } from '@playwright/test';
 import { createMessage, decrypt, decryptKey, encrypt, generateKey, readKey, readMessage, readPrivateKey } from 'openpgp';
 import { appendMessage, createAccount, deleteAccount, expect, signInAs, test, toast, waitForSent } from './fixtures';
 
@@ -128,6 +129,92 @@ test('a rich-text message is sent encrypted as PGP/MIME, and read back from Sent
     const body = reader.frameLocator('.reader-iframe').locator('body');
     await expect(body.locator('strong')).toHaveText('krypterat');
     await expect(body).toContainText('Use a <br> tag. Hälsningar');
+  } finally {
+    await deleteAccount(account.address);
+  }
+});
+
+test('images in the text are encrypted with it, and shown in the copy in Sent', async ({ page }) => {
+  const account = { address: `gpg-images-${Date.now()}@example.test`, password: 'gpg-browser-password-123' };
+  const { privateKey, publicKey } = await generateKey({
+    type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ email: account.address }], passphrase: 'test key passphrase',
+  });
+  const subject = `PGP MIME images ${Date.now()}`;
+  await createAccount(account);
+  try {
+    await signInAs(page, account.address, account.password);
+    const saved = await page.request.post('/gpg/keys', {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { public_key: publicKey, encrypted_private_key: privateKey },
+    });
+    expect(saved.ok()).toBe(true);
+
+    /** Pastes a picture of that width into an editor, as a file. */
+    const paste = (editor: Locator, name: string, width: number) => editor.evaluate(async (el, { name, width }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = 40;
+      canvas.getContext('2d')!.fillRect(0, 0, width, 40);
+      const blob = await new Promise<Blob>(resolve => canvas.toBlob(b => resolve(b!)));
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File([blob], name, { type: 'image/png' }));
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, composed: true, cancelable: true }));
+    }, { name, width });
+
+    await page.goto('/#/settings/identity');
+    const settings = page.locator('settings-window');
+    await settings.getByRole('radiogroup', { name: 'Signature' }).getByRole('radio', { name: 'Formatted' }).click();
+    await settings.locator('.ProseMirror').click();
+    await paste(settings.locator('.ProseMirror'), 'logo.png', 120);
+    await expect(settings.locator('.ProseMirror img[src]')).toHaveJSProperty('naturalWidth', 120);
+    await expect(settings).toContainText('Autosaved');
+    await settings.locator('.close-btn').click();
+
+    await page.locator('alps-folder-list alps-create-button').click();
+    const composer = page.locator('alps-floating-composer');
+    const to = composer.locator('alps-address-input input').first();
+    await to.fill(account.address);
+    await to.press('Enter');
+    await composer.getByPlaceholder('Subject').fill(subject);
+    const editor = composer.locator('.ProseMirror');
+    await editor.press('ControlOrMeta+Home');
+    await editor.pressSequentially('See the chart: ');
+    // The upload ends in a draft save: both images are parts of the draft then.
+    const draft = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/messages' && r.ok());
+    await paste(editor, 'skärmbild.png', 200);
+    await draft;
+    await expect(editor.locator('img[src]')).toHaveCount(2);
+    await composer.getByRole('button', { name: 'Toggle GPG Encryption' }).click();
+    await composer.locator('.send-actions').getByRole('button', { name: 'Send', exact: true }).click();
+    await toast(page, 'Message is being sent').locator('.dismiss-btn').click();
+    const prompt = page.locator('ui-prompt');
+    await prompt.locator('input').fill('test key passphrase');
+    await prompt.getByRole('button', { name: 'Unlock' }).click();
+
+    const { data } = await waitForSent(m => m.data.includes(subject), 20_000);
+    expect(data).toMatch(/^Content-Type: multipart\/encrypted;/im);
+    for (const readable of ['image/png', 'skärmbild', 'skarmbild', 'signature.png', 'Content-Id: ', 'See the chart']) {
+      expect(data.toLowerCase()).not.toContain(readable.toLowerCase());
+    }
+    const block = data.slice(data.indexOf('-----BEGIN PGP MESSAGE-----'), data.indexOf('-----END PGP MESSAGE-----') + 27);
+    const opened = await decrypt({
+      message: await readMessage({ armoredMessage: block }),
+      decryptionKeys: await decryptKey({ privateKey: await readPrivateKey({ armoredKey: privateKey }), passphrase: 'test key passphrase' }),
+    });
+    expect(opened.data).toMatch(/^Content-Type: multipart\/related; type="multipart\/alternative";/);
+    expect(String(opened.data).match(/^Content-ID: <[^>]+@alps>/gm)).toHaveLength(2);
+    expect(opened.data).toContain("filename*=UTF-8''sk%C3%A4rmbild.png");
+
+    await expect(composer).toHaveCount(0);
+    await page.locator('alps-folder-list .folder-item[title="Sent"]').click();
+    await page.locator('alps-message-list .message-item').filter({ hasText: subject }).click();
+    const reader = page.locator('alps-message-reader');
+    await expect(reader.locator('alps-banner')).toContainText(['end-to-end encrypted with GPG']);
+    const images = reader.frameLocator('.reader-iframe').locator('body img');
+    await expect(images).toHaveCount(2);
+    await expect(images.nth(0)).toHaveJSProperty('naturalWidth', 200);
+    await expect(images.nth(1)).toHaveJSProperty('naturalWidth', 120);
+    await expect(reader.locator('.gpg-downloads')).toHaveCount(0);
   } finally {
     await deleteAccount(account.address);
   }
