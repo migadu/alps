@@ -22,6 +22,7 @@ export class SettingsAccounts extends LitElement {
     linkedAccountsStore!: LinkedAccountsStore;
 
     @state() private showPassword = false;
+    @state() private showCurrentPassword = false;
     @state() private isSubmitting = false;
     @state() private error = '';
     @state() private showAddForm = false;
@@ -161,6 +162,7 @@ export class SettingsAccounts extends LitElement {
     private closeForm() {
         this.showAddForm = false;
         this.showPassword = false;
+        this.showCurrentPassword = false;
         this.error = '';
     }
 
@@ -210,7 +212,9 @@ export class SettingsAccounts extends LitElement {
             window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.i18nStore?.t('linkedAccounts.addedSuccess') } }));
         } catch (err: any) {
             const code = err.message;
-            if (code === 'linked_account_requires_2fa') {
+            if (code === 'two_factor_required') {
+                this.error = '';
+            } else if (code === 'linked_account_requires_2fa') {
                 this.error = this.i18nStore.t('linkedAccounts.requiresSecondFactor');
             } else if (['wrong_password', 'password_required', 'rate_limited'].includes(code)) {
                 this.error = this.i18nStore.t(`webauthn.errors.${code}`);
@@ -317,9 +321,13 @@ export class SettingsAccounts extends LitElement {
                         <div class="form-row">
                             ${renderIcon('key')}
                             <input id="link-account-current-password" class="field" dir="ltr" name="current_password"
-                                autocomplete="section-owner current-password" type="password"
-                                required spellcheck="false" autocapitalize="none" enterkeyhint="next" aria-invalid="false"
+                                autocomplete="section-owner current-password" type=${this.showCurrentPassword ? 'text' : 'password'}
+                                required autocorrect="off" spellcheck="false" autocapitalize="none" enterkeyhint="next" aria-invalid="false"
                                 @invalid=${this.syncFieldValidity} @blur=${this.syncFieldValidity} @input=${this.syncFieldValidity}>
+                            <alps-icon-btn icon=${this.showCurrentPassword ? 'eyeSlash' : 'eye'}
+                                ?disabled=${this.isSubmitting}
+                                title=${this.i18nStore?.t(this.showCurrentPassword ? 'general.hidePassword' : 'general.showPassword')}
+                                @click=${() => this.showCurrentPassword = !this.showCurrentPassword}></alps-icon-btn>
                         </div>
                     </div>
                     <div class="field-group">
