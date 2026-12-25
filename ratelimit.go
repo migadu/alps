@@ -99,6 +99,10 @@ type RateLimiter struct {
 	globalTS []time.Time                // Global request timestamps
 	seen     map[string]time.Time       // cluster event ID -> when first applied
 
+	// Both counters and cluster event IDs have a fixed capacity.
+	maxKeys   int
+	maxEvents int
+
 	// Cleanup ticker
 	cleanupTicker *time.Ticker
 	cleanupDone   chan struct{}
@@ -108,7 +112,11 @@ type RateLimiter struct {
 // NewRateLimiter creates a new rate limiter with the given configuration
 func NewRateLimiter(config RateLimitConfig, logger Logger, broadcaster ClusterBroadcaster) *RateLimiter {
 	rl := &RateLimiter{
-		config:        config,
+		config: config,
+		// Room for an hour of distinct names and two hours of event IDs
+		// at the default global limit, including the cleanup interval.
+		maxKeys:       1 << 19,
+		maxEvents:     1 << 20,
 		logger:        logger,
 		broadcaster:   broadcaster,
 		ipMap:         make(map[string]*rateLimitEntry),
