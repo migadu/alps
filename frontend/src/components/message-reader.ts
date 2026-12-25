@@ -28,7 +28,7 @@ import { MessageCache, type CachedMessage } from '../utils/message-cache';
 import { sanitizeMessageHTML, sanitizeQuotedHTML } from '../utils/html-sanitizer';
 import { formatAddrs, generateQuote } from '../utils/email-quote';
 import { replyContext } from '../utils/reply-context';
-import { inlinePartsOf } from '../utils/attachment-utils';
+import { carriedParts } from '../utils/attachment-utils';
 import { composeContext, ComposeStore } from '../store/compose-store';
 import { Logger } from '../utils/logger';
 import { mailboxOf, messageKey } from '../utils/message-key';
@@ -232,16 +232,7 @@ export class MessageReader extends LitElement {
 
       // A forward carries the original's attachments; a reply does not. Both
       // carry the inline parts the quote shows: see inlinePartsOf.
-      const forwarded = action === 'forward' ? this.attachments.map(a => ({
-        name: a.Filename || 'attachment',
-        size: a.Size || 0,
-        type: a.MIMEType || 'application/octet-stream',
-        partPath: a.Path ? a.Path.join('.') : undefined
-      })) : [];
-      const attachments = [
-        ...forwarded,
-        ...inlinePartsOf(this.message.BodyStructure, quotedHtml).filter(part => !forwarded.some(a => a.partPath === part.partPath)),
-      ];
+      const attachments = carriedParts(action === 'forward' ? this.attachments : [], this.message.BodyStructure, quotedHtml);
 
       const reply = action === 'reply' || action === 'replyAll' ? replyContext(this.message, this.message.Mailbox || this.mailbox) : {};
 
@@ -2473,16 +2464,7 @@ export class MessageReader extends LitElement {
 
       // A forward carries the original's attachments; a reply does not. Both
       // carry the inline parts the quote shows: see inlinePartsOf.
-      const forwarded = action === 'forward' ? item.attachments.map(a => ({
-        name: a.Filename || 'attachment',
-        size: a.Size || 0,
-        type: a.MIMEType || 'application/octet-stream',
-        partPath: a.Path ? a.Path.join('.') : undefined
-      })) : [];
-      const attachments = [
-        ...forwarded,
-        ...inlinePartsOf(item.message.BodyStructure, quotedHtml).filter(part => !forwarded.some(a => a.partPath === part.partPath)),
-      ];
+      const attachments = carriedParts(action === 'forward' ? item.attachments : [], item.message.BodyStructure, quotedHtml);
 
       const reply = action === 'reply' || action === 'replyAll' ? replyContext(item.message, item.mailbox) : {};
 
@@ -2677,21 +2659,12 @@ export class MessageReader extends LitElement {
       textBody = htmlToPlainText(rawMessageHtml);
     }
 
-    const files = (itemAttachments || []).map((a: any) => ({
-      name: a.Filename || 'attachment',
-      size: a.Size || 0,
-      type: a.MIMEType || 'application/octet-stream',
-      partPath: a.Path ? a.Path.join('.') : undefined
-    }));
-    // And the draft's own images, which the server's attachment list leaves
-    // out as the body's: the parts its HTML shows, by the draft's paths, as a
-    // reply carries the ones its quote shows (see inlinePartsOf). Left out,
-    // the next save, which builds the new draft's parts from this one, stored
-    // the draft without them, and a send delivered it with broken images.
-    const attachments = [
-      ...files,
-      ...inlinePartsOf(msg.BodyStructure, rawMessageHtml || '').filter(part => !files.some((f: any) => f.partPath === part.partPath)),
-    ];
+    // The draft's files, and its own images, which the server's attachment list
+    // leaves out as the body's: the parts its HTML shows, by the draft's paths,
+    // as a reply carries the ones its quote shows (see inlinePartsOf). Left
+    // out, the next save, which builds the new draft's parts from this one,
+    // stored the draft without them, and a send delivered it with broken images.
+    const attachments = carriedParts(itemAttachments || [], msg.BodyStructure, rawMessageHtml || '');
 
     const settings = this.settingsStore?.getState();
     if (asNew) {

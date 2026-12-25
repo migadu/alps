@@ -124,7 +124,7 @@ The plugin adds a lock button, **Toggle GPG Encryption**, to the composer toolba
 
 With the button on, the plugin does the following when the message is sent, after the Undo countdown that follows Send:
 
-1. It refuses to send a message with attached files: *Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.* That covers new uploads and files carried over from another message: a forward's attachments and a reopened draft's. The images a rich-text message shows in its text are not files, and are encrypted with it (see [Images in the Text](#images-in-the-text)).
+1. It refuses to send a message with attached files: *Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.* That covers new uploads and files carried over from another message: a forward's attachments and a reopened draft's. The images a rich-text message shows in its text do not count as files, and are encrypted with it (see [Images in the Text](#images-in-the-text)).
 2. It looks up a public key for every To, Cc and Bcc recipient except your account's own address (see [Finding Recipient Keys](#finding-recipient-keys)).
 3. If any recipient has no key, an alert names them (*Cannot encrypt: Missing public keys for: …*) and nothing is sent.
 4. It reads the images the message shows in its text.
@@ -168,7 +168,9 @@ ALPS used to send inline PGP, an armored block in a `text/plain` part. It still 
 
 A signature logo, an image inserted or pasted in the text, and an image shown in a forwarded message are encrypted with the text, in a message written in rich text.
 
-- The browser needs the images themselves. One that a saved draft holds, or the forwarded message, is read back from the mail server when the message is sent. One that no draft holds yet is taken from the composer. An inserted image is lost to it when the page is loaded again before a draft was saved: the send then stops, and the image has to be inserted again.
+- An image is one of these when the message's HTML refers to it by Content-ID. The composer may list it as an attachment all the same: some mail programs file the images of a text as attachments, and a forward keeps them listed. Any other file stops the send, also one the text links to.
+- A reply can carry a part that the message it answers files inline and does not show, such as a PDF. The composer does not list it, so an encrypted reply leaves it out.
+- The browser needs the images themselves. One that a saved draft holds, or the forwarded message, is read back from the mail server when the message is sent. In a draft it is found by its Content-ID, and the send stops if the draft does not hold it. One that no draft holds yet is taken from the composer. An inserted image is lost to it when the page is loaded again before a draft was saved: the send then stops, and the image has to be inserted again.
 - The request names none of them. The draft that held them is deleted once the message is sent, as after any send, and so is an uploaded image that no draft holds yet.
 - Encryption makes an image about 1.9 times as large. All of them travel in one request, of which the server reads 32 MiB, so about 17 MiB of images fit in a message, and less where the mail server's own limit is lower. A larger message is refused with `413 message_too_large`, and one that takes longer to arrive than `read_timeout_sec` with `408 upload_timed_out`. Nothing is sent, and the composer comes back with the message as written.
 
@@ -180,7 +182,7 @@ A signature logo, an image inserted or pasted in the text, and an image shown in
 
 For a top-level `multipart/encrypted` message with an `application/pgp-encrypted` control part, the reader fetches the second part and decrypts it in the browser. It accepts both ASCII armor and binary OpenPGP data. The reader decodes the enclosed MIME body, using your preferred view when both plain text and HTML are available. Plain text keeps literal markup. HTML passes through the reader's sanitizer with remote content blocked.
 
-Images the HTML refers to by Content-ID are shown in their place, from the decrypted message. An image in a format browsers do not draw, such as TIFF, is offered as a file instead.
+Images the HTML refers to by Content-ID are shown in their place, from the decrypted message. An image the HTML only links to, or in a format browsers do not draw, such as TIFF, is offered as a file instead.
 
 Use the download buttons below the encryption notice to save individual decrypted files, and beside the plain text the images too. The message's original encrypted parts remain available in the attachment list. The reader keeps the decrypted body and files out of its session cache and out of automatic reply and forward quotes.
 

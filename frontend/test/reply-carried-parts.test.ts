@@ -78,6 +78,12 @@ afterEach(() => {
 
 /** What the composer is opened with for `action` on the message. */
 async function answer(action: string): Promise<{ name: string; partPath: string; inline?: boolean }[]> {
+  return (await carried(action)).map((a: any) => ({
+    name: a.name, partPath: a.partPath, ...(a.inline && { inline: true }),
+  }));
+}
+
+async function carried(action: string): Promise<any[]> {
   installResizeObserver();
   installScrollIntoView();
   installMatchMedia();
@@ -94,9 +100,7 @@ async function answer(action: string): Promise<{ name: string; partPath: string;
   await waitFor(() => el.rawMessageHtml === html, 'the HTML body');
   void el._handleAction(action);
   await waitFor(() => openComposer.mock.calls.length > 0, 'the composer to open');
-  return openComposer.mock.calls[0][0].attachments.map((a: any) => ({
-    name: a.name, partPath: a.partPath, ...(a.inline && { inline: true }),
-  }));
+  return openComposer.mock.calls[0][0].attachments;
 }
 
 describe('the parts an answer carries', () => {
@@ -116,6 +120,14 @@ describe('the parts an answer carries', () => {
       { name: 'chart.png', partPath: '1.2', inline: true },
     ]);
   });
+});
+
+// An encrypted message can hold an image its text shows and no other file: a
+// file the quote shows is told from the rest by the Content-ID it shows it by.
+it('a forward names the files its quote shows by their Content-IDs', async () => {
+  expect((await carried('forward')).map(a => [a.name, a.contentId])).toEqual([
+    ['logo.png', 'logo@remote.test'], ['report.pdf', undefined], ['chart.png', 'chart@remote.test'],
+  ]);
 });
 
 // A draft's own images are its embedded parts, which the server's attachment

@@ -219,3 +219,76 @@ test('images in the text are encrypted with it, and shown in the copy in Sent', 
     await deleteAccount(account.address);
   }
 });
+
+test('an encrypted reply or forward holds the images its quote shows, and no file nobody saw', async ({ page }) => {
+  const account = { address: `gpg-quote-${Date.now()}@example.test`, password: 'gpg-browser-password-123' };
+  const { privateKey, publicKey } = await generateKey({
+    type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ email: account.address }], passphrase: 'test key passphrase',
+  });
+  const key = await decryptKey({ privateKey: await readPrivateKey({ armoredKey: privateKey }), passphrase: 'test key passphrase' });
+  // The image has no Content-Disposition: the server lists it as a file, and
+  // the text shows it. The report is filed inline and shown nowhere.
+  const chart = [
+    'Content-Type: image/png; name="chart.png"', 'Content-ID: <chart@remote.test>', 'Content-Transfer-Encoding: base64', '',
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+  ];
+  const report = [
+    'Content-Type: application/pdf; name="report.pdf"', 'Content-ID: <report@remote.test>',
+    'Content-Disposition: inline; filename="report.pdf"', 'Content-Transfer-Encoding: base64', '', 'JVBERi0xLjQK',
+  ];
+  const original = (subject: string, ...parts: string[][]) => [
+    `From: ${account.address}`, `To: ${account.address}`, `Subject: ${subject}`, `Date: ${new Date().toUTCString()}`,
+    `Message-ID: <${Date.now()}.${parts.length}@remote.test>`, 'MIME-Version: 1.0', 'Content-Type: multipart/related; boundary="rel"', '',
+    '--rel', 'Content-Type: text/html; charset=utf-8', '', '<p>Figures <img src="cid:chart@remote.test"></p>',
+    ...parts.flatMap(part => ['--rel', ...part]), '--rel--', '',
+  ].join('\r\n');
+  const stamp = Date.now();
+  await createAccount(account);
+  try {
+    await appendMessage(original(`Report ${stamp}`, chart, report), 'INBOX', account);
+    await appendMessage(original(`Chart ${stamp}`, chart), 'INBOX', account);
+    await signInAs(page, account.address, account.password);
+    const saved = await page.request.post('/gpg/keys', {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { public_key: publicKey, encrypted_private_key: privateKey },
+    });
+    expect(saved.ok()).toBe(true);
+    const reader = page.locator('alps-message-reader');
+    const composer = page.locator('alps-floating-composer');
+
+    /** Answers a message of the inbox with encryption on, and opens what was sent. */
+    const answer = async (action: 'Reply' | 'Forward', subject: string, chips: RegExp[], locked: boolean) => {
+      await page.locator('alps-message-list .message-item').filter({ hasText: subject }).last().click();
+      await expect(reader.frameLocator('.reader-iframe').locator('img')).toHaveJSProperty('naturalWidth', 1);
+      if (action === 'Forward') await reader.locator('alps-icon-btn.more-btn').first().click();
+      await reader.getByRole('button', { name: action, exact: true }).first().click();
+      await expect(composer.locator('alps-attachment-pill')).toHaveText(chips);
+      if (action === 'Forward') {
+        const to = composer.locator('alps-address-input input').first();
+        await to.fill(account.address);
+        await to.press('Enter');
+      }
+      await composer.getByRole('button', { name: 'Toggle GPG Encryption' }).click();
+      await composer.locator('.send-actions').getByRole('button', { name: 'Send', exact: true }).click();
+      await toast(page, 'Message is being sent').locator('.dismiss-btn').click();
+      if (locked) {
+        await page.locator('ui-prompt input').fill('test key passphrase');
+        await page.locator('ui-prompt').getByRole('button', { name: 'Unlock' }).click();
+      }
+      const { data } = await waitForSent(m => m.data.includes(subject), 20_000);
+      await expect(composer).toHaveCount(0);
+      const block = data.slice(data.indexOf('-----BEGIN PGP MESSAGE-----'), data.indexOf('-----END PGP MESSAGE-----') + 27);
+      return String((await decrypt({ message: await readMessage({ armoredMessage: block }), decryptionKeys: key })).data);
+    };
+
+    const reply = await answer('Reply', `Report ${stamp}`, [], true);
+    expect(reply).toContain('Content-ID: <chart@remote.test>');
+    expect(reply).not.toMatch(/report\.pdf|application\/pdf/);
+
+    const forward = await answer('Forward', `Chart ${stamp}`, [/chart\.png/], false);
+    expect(forward).toContain('Content-ID: <chart@remote.test>');
+    expect(forward).toContain('filename="chart.png"');
+  } finally {
+    await deleteAccount(account.address);
+  }
+});

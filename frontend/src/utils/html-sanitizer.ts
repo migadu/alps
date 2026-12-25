@@ -128,6 +128,20 @@ export function cidReferencesOf(html: string): Set<string> {
 }
 
 /**
+ * The Content-IDs of the images a message is shown with: those
+ * sanitizeMessageHTML finds the part of, an img's source and a background. One
+ * the markup only links to, or names in a srcset, is not among them.
+ */
+export function cidImagesOf(html: string): Set<string> {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const urls = [
+    ...Array.from(doc.querySelectorAll('img[src]'), el => el.getAttribute('src')!),
+    ...Array.from(doc.querySelectorAll('[background]'), el => el.getAttribute('background')!),
+  ];
+  return new Set(urls.map(cidFromUrl).filter((id): id is string => !!id));
+}
+
+/**
  * Retained HTML without references to inline parts a committed plain-text
  * save left out. For a failed image upload, remove its whole element too,
  * so even the alt text disappears with the preview.

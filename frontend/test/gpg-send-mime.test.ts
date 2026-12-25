@@ -125,8 +125,15 @@ describe('an encrypted message with images in its text', () => {
     expect([...form.entries()]).toEqual([['text', armored], ['html', ''], ['pgp_mime', '1']]);
   });
 
+  const png = () => new Response(bytes, { headers: { 'Content-Type': 'image/png' } });
+  /** Draft 9 as the server reads it, holding an image of each Content-ID, from part 2 on. */
+  const draftOf = (...ids: string[]) => () => new Response(JSON.stringify({ Message: { BodyStructure: {
+    Children: [{ Type: 'text', Subtype: 'html' }, ...ids.map(id => ({ Type: 'image', Subtype: 'png', ID: `<${id}>` }))],
+  } } }));
+
   it('reads an image back from the saved draft that holds it', async () => {
-    stored['/mailboxes/Drafts/messages/9/raw?part=2'] = () => new Response(bytes, { headers: { 'Content-Type': 'image/png' } });
+    stored['/mailboxes/Drafts/messages/9?view=html'] = draftOf('pasted@alps');
+    stored['/mailboxes/Drafts/messages/9/raw?part=2'] = png;
     const { form, entity } = await send('', '<img src="cid:pasted@alps">', {
       draftMailbox: 'Drafts', draftUid: '9',
       attachments: [{ inline: true, inserted: true, contentId: 'pasted@alps', name: 'pasted.png', type: 'image/png', partPath: '2' }],
@@ -134,6 +141,27 @@ describe('an encrypted message with images in its text', () => {
 
     expect(enclosed(entity)).toEqual([{ id: '<pasted@alps>', name: 'pasted.png', type: 'image/png', disposition: 'inline', content: pixel }]);
     expect([...form.keys()]).toEqual(['text', 'html', 'pgp_mime']);
+  });
+
+  it('finds it there by its Content-ID, when the save could not say where its parts went', async () => {
+    // The first image was part 2 of the draft before this one.
+    const html = '<img src="cid:first@alps"><img src="cid:second@alps">';
+    stored['/mailboxes/Drafts/messages/9?view=html'] = draftOf('second@alps', 'first@alps');
+    stored['/mailboxes/Drafts/messages/9/raw?part=2'] = () => new Response('second', { headers: { 'Content-Type': 'image/png' } });
+    stored['/mailboxes/Drafts/messages/9/raw?part=3'] = () => new Response('first', { headers: { 'Content-Type': 'image/png' } });
+    const second = new File(['second'], 'second.png', { type: 'image/png' });
+    const draft = { draftMailbox: 'Drafts', draftUid: '9', attachments: [
+      { inline: true, inserted: true, contentId: 'first@alps', name: 'first.png', type: 'image/png', partPath: '2' },
+      { inline: true, inserted: true, contentId: 'second@alps', filename: 'second.png', uuid: 'u2', [previewFile]: second },
+    ] };
+    const { entity } = await send('', html, draft);
+    expect(enclosed(entity).map(part => [part.id, atob(part.content)])).toEqual([['<first@alps>', 'first'], ['<second@alps>', 'second']]);
+
+    // And a draft without it sends nothing, rather than what is in its place.
+    stored['/mailboxes/Drafts/messages/9?view=html'] = draftOf('second@alps', 'other@alps');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await presend('', html, draft)).toBe(false);
+    expect(alerts).toEqual(['gpg.imageUnreadable']);
   });
 
   it('takes a forwarded image from the message it quotes, until a draft holds it', async () => {
@@ -181,9 +209,39 @@ describe('an encrypted message with images in its text', () => {
     expect(fetch).not.toHaveBeenCalledWith('/gpg/keys', expect.anything());
   });
 
-  it('is still refused with a file attached', async () => {
-    const file = { name: 'notes.txt', type: 'text/plain', partPath: '3' };
-    expect(await presend('Hej', '<p>Hej</p><img src="cid:logo@alps">', { attachments: [logo, file] })).toBe(false);
+  it('takes a forwarded image its text shows, though it is listed as a file', async () => {
+    stored['/mailboxes/INBOX/messages/4/raw?part=2'] = png;
+    const { entity } = await send('', '<blockquote><img src="cid:chart@remote.test"></blockquote>', {
+      quoteSource: { mailbox: 'INBOX', uid: '4' },
+      attachments: [{ contentId: 'chart@remote.test', name: 'chart.png', type: 'image/png', partPath: '2' }],
+    });
+
+    expect(enclosed(entity)).toMatchObject([{ id: '<chart@remote.test>', disposition: 'inline' }]);
+  });
+
+  it('leaves out what a reply carries of the message it answers and does not show', async () => {
+    // The composer lists none of these, so nobody has seen that they are there.
+    const { form, entity } = await send('Hej', '<p>Hej</p><blockquote>Figures <img src="cid:logo@alps"></blockquote>', {
+      quoteSource: { mailbox: 'INBOX', uid: '4' },
+      attachments: [
+        logo,
+        { inline: true, contentId: 'report@remote.test', name: 'report.pdf', type: 'application/pdf', partPath: '3' },
+        { inline: true, contentId: 'unseen@remote.test', name: 'unseen.png', type: 'image/png', partPath: '4' },
+      ],
+    });
+
+    expect(enclosed(entity).map(part => part.name)).toEqual(['signature.png']);
+    expect([...form.keys()]).toEqual(['text', 'html', 'pgp_mime']);
+  });
+
+  it.each([
+    ['a file', { name: 'notes.txt', type: 'text/plain', partPath: '3' }],
+    ['an image attached as a file', { name: 'photo.png', type: 'image/png', partPath: '3' }],
+    ['an image attached as a file, and gone from the text', { contentId: 'gone@x', name: 'photo.png', type: 'image/png', partPath: '3' }],
+    ['a file the text links to', { inline: true, contentId: 'report@x', name: 'report.pdf', type: 'application/pdf', partPath: '3' }],
+  ])('is still refused with %s', async (_what, file) => {
+    const html = '<p>Hej <a href="cid:report@x">report</a></p><img src="cid:logo@alps">';
+    expect(await presend('Hej', html, { attachments: [logo, file] })).toBe(false);
     expect(alerts).toEqual(['gpg.attachmentsNotEncryptable']);
   });
 });

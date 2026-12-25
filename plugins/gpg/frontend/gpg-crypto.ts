@@ -4,8 +4,10 @@ import { registry } from '../../../frontend/src/plugin-registry';
 import { contactsService } from '../../carddav/frontend/contacts-service';
 import { parseMimeEntity } from '../../../frontend/src/utils/email-parser';
 import { attachmentPartUrl } from '../../../frontend/src/utils/attachment-url';
-import { cidReferencesOf, escapeHtml } from '../../../frontend/src/utils/html-sanitizer';
+import { cidImagesOf, cidReferencesOf, escapeHtml } from '../../../frontend/src/utils/html-sanitizer';
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
+import { encodeMailboxPath } from '../../../frontend/src/utils/folders';
+import { inlinePartsOf } from '../../../frontend/src/utils/attachment-utils';
 import { inlineImageSource, postedAttachments } from '../../../frontend/src/store/compose-store';
 import type { ComposerInstance } from '../../../frontend/src/store/compose-store';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
@@ -201,32 +203,51 @@ async function senderKey(openpgp: KeyReader, privateKey: PrivateKey, from?: { Ma
     }
 }
 
+const bareId = (id: unknown): string => String(id ?? '').replace(/^<|>$/g, '');
+
 /**
- * An image of the message's text, read to be encrypted with it. Most often it
- * is a part of the saved draft by now, which the server decodes; one not saved
- * yet is still in this page.
+ * The images of the message's text, read to be encrypted with it. Most often
+ * they are parts of the saved draft by now, which the server decodes; one not
+ * saved yet is still in this page.
+ *
+ * A part of the draft is found by its Content-ID. Each save numbers the parts
+ * afresh, and one that could store the draft and not read it back leaves the
+ * composer with the numbers of the draft before, where another image may be.
  */
-async function readImage(composer: ComposerInstance, image: any): Promise<EnclosedImage> {
+async function readImages(composer: ComposerInstance, images: any[], html: string): Promise<EnclosedImage[]> {
     try {
-        const source = inlineImageSource(composer, image);
-        if (!source) throw new Error('Neither this page nor a draft holds it.');
-        const about = { contentId: String(image.contentId ?? ''), filename: image.filename || image.name || 'image' };
-        if (typeof source !== 'string') {
-            return { ...about, type: source.type, content: new Uint8Array(await source.arrayBuffer()) };
+        let current = images;
+        if (composer.draftUid && images.some(image => image.partPath)) {
+            const response = await fetchWithTimeout(`/mailboxes/${encodeMailboxPath(composer.draftMailbox!)}/messages/${composer.draftUid}?view=html`);
+            if (!response.ok) throw new Error(`The server answered ${response.status} for the draft.`);
+            const parts = inlinePartsOf((await response.json()).Message?.BodyStructure, html);
+            current = images.map(image => image.partPath
+                ? { ...image, partPath: parts.find(part => part.contentId === bareId(image.contentId))?.partPath }
+                : image);
         }
-        const [, type, data] = /^data:([^;,]+);base64,(.*)$/.exec(source) ?? [];
-        if (data) return { ...about, type, content: Uint8Array.from(atob(data), c => c.charCodeAt(0)) };
-        const response = await fetchWithTimeout(source);
-        if (!response.ok) throw new Error(`The server answered ${response.status}.`);
-        return {
-            ...about,
-            type: response.headers.get('Content-Type') || image.type || '',
-            content: new Uint8Array(await response.arrayBuffer()),
-        };
+        return await Promise.all(current.map(image => readImage(composer, image)));
     } catch (error) {
-        console.error('Reading an image to encrypt failed:', error);
+        console.error('Reading the images to encrypt failed:', error);
         throw new GPGFailure('gpg.imageUnreadable');
     }
+}
+
+async function readImage(composer: ComposerInstance, image: any): Promise<EnclosedImage> {
+    const source = inlineImageSource(composer, image);
+    if (!source) throw new Error('Neither this page nor a draft holds an image.');
+    const about = { contentId: bareId(image.contentId), filename: image.filename || image.name || 'image' };
+    if (typeof source !== 'string') {
+        return { ...about, type: source.type, content: new Uint8Array(await source.arrayBuffer()) };
+    }
+    const [, type, data] = /^data:([^;,]+);base64,(.*)$/.exec(source) ?? [];
+    if (data) return { ...about, type, content: Uint8Array.from(atob(data), c => c.charCodeAt(0)) };
+    const response = await fetchWithTimeout(source);
+    if (!response.ok) throw new Error(`The server answered ${response.status} for an image.`);
+    return {
+        ...about,
+        type: response.headers.get('Content-Type') || image.type || '',
+        content: new Uint8Array(await response.arrayBuffer()),
+    };
 }
 
 export async function handlePresend(payload: any) {
@@ -236,10 +257,15 @@ export async function handlePresend(payload: any) {
     // The message body and the images it shows are encrypted here; files travel
     // as separate form fields and would be sent (and stored in Sent) in
     // cleartext. Refuse to send rather than silently leak them under the guise
-    // of an encrypted message. Without HTML nothing shows an image, and the
-    // server would write one as a file.
-    const attachments = postedAttachments(instance);
-    if (attachments.some(a => !a.inline || !formData.get('html'))) {
+    // of an encrypted message.
+    const bodyHtml = formData.get('html') as string || '';
+    const named = cidReferencesOf(bodyHtml);
+    // A reply also carries what the message it answers files as part of its
+    // body and never shows, a PDF among them. The composer does not list it,
+    // so it is left out: nobody has seen that it would be sent.
+    const attachments = postedAttachments(instance).filter(a => !a.inline || !a.contentId || named.has(bareId(a.contentId)));
+    const isImage = (a: any) => a.inserted || /^image\//i.test(a.type ?? '');
+    if (attachments.some(a => !named.has(bareId(a.contentId)) || !isImage(a))) {
         const msg = composer?.i18nStore?.t('gpg.attachmentsNotEncryptable') as string;
         alert(msg || 'Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.');
         return false; // Abort send
@@ -317,7 +343,7 @@ export async function handlePresend(payload: any) {
             return false; // Abort send
         }
 
-        const images = await Promise.all(attachments.map(a => readImage(instance, a)));
+        const images = await readImages(instance, attachments, bodyHtml);
 
         // We also want to encrypt to ourselves so we can read it in Sent folder
         const privateKey = await getPrivateKey(openpgp, composer.i18nStore);
@@ -328,7 +354,7 @@ export async function handlePresend(payload: any) {
         // The text, and the HTML of a message written in rich text with the
         // images it shows, as one MIME entity: the recipient's client reads
         // from it which is which.
-        const entity = mimeEntity(formData.get('text') as string || '', formData.get('html') as string || '', images);
+        const entity = mimeEntity(formData.get('text') as string || '', bodyHtml, images);
         const message = await openpgp.createMessage({ binary: entity });
 
         // Use our private key to sign the message
@@ -436,11 +462,11 @@ async function mimeBody(bytes: Uint8Array, payload: any) {
     const showsHtml = !!entity.html && (payload.preferredView !== 'text' || !entity.text);
     // The images the HTML shows, for the reader to put in their place. The
     // rest is offered as files, and all of it beside the plain text.
-    const shown = showsHtml ? cidReferencesOf(entity.html!) : new Set<string>();
+    const shown = showsHtml ? cidImagesOf(entity.html!) : new Set<string>();
     const inlineParts = new Map<string, string>();
     const files = entity.attachments.filter(part => {
-        const id = part.contentId?.replace(/^<|>$/g, '');
-        if (!id || !shown.has(id) || !drawnImage.test(part.mimeType)) return true;
+        const id = bareId(part.contentId);
+        if (!shown.has(id) || !drawnImage.test(part.mimeType)) return true;
         const content = typeof part.content === 'string' ? new TextEncoder().encode(part.content) : new Uint8Array(part.content);
         inlineParts.set(id, `data:${part.mimeType.toLowerCase()};base64,${base64Lines(content).join('')}`);
         return false;

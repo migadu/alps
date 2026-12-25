@@ -151,8 +151,9 @@ describe('PGP/MIME', () => {
       'Content-Type: multipart/related; boundary=rel', '',
       '--rel', 'Content-Type: multipart/alternative; boundary=alt', '',
       '--alt', 'Content-Type: text/plain', '', 'Hello',
-      '--alt', 'Content-Type: text/html', '', '<p>Hello <img src="cid:logo@x"><img src="cid:scan@x"></p>', '--alt--', '',
-      ...image('logo@x', 'logo.png'), ...image('scan@x', 'scan.tiff', 'image/tiff'), ...image('unseen@x', 'unseen.png'), '--rel--', '',
+      '--alt', 'Content-Type: text/html', '',
+      '<p>Hello <img src="cid:logo@x"><img src="cid:scan@x"> <a href="cid:linked@x">chart</a></p><table background="cid:back@x"></table>', '--alt--', '',
+      ...image('logo@x', 'logo.png'), ...image('linked@x', 'linked.png'), ...image('back@x', 'back.png'), ...image('scan@x', 'scan.tiff', 'image/tiff'), ...image('unseen@x', 'unseen.png'), '--rel--', '',
     ].join('\r\n');
 
     async function read(preferredView: string) {
@@ -169,16 +170,18 @@ describe('PGP/MIME', () => {
     it('hands the reader each one the HTML shows, and offers the rest as files', async () => {
       const { body, inlineParts, downloads } = await read('html');
 
-      expect([...inlineParts!]).toEqual([['logo@x', `data:image/png;base64,${pixel}`]]);
-      // No browser draws a TIFF: as a file it can at least be opened.
-      expect(downloads).toEqual(['scan.tiff', 'unseen.png']);
+      expect([...inlineParts!]).toEqual(['logo@x', 'back@x'].map(id => [id, `data:image/png;base64,${pixel}`]));
+      // A link to an image does not show it, and no browser draws a TIFF: as
+      // files they can at least be opened.
+      expect(downloads).toEqual(['linked.png', 'scan.tiff', 'unseen.png']);
       const shown = new DOMParser().parseFromString(
         sanitizeMessageHTML(body, { mailbox: 'INBOX', messageUid: '7', allowRemoteResources: false, inlineParts }), 'text/html');
       expect(shown.querySelector('img')?.getAttribute('src')).toBe(`data:image/png;base64,${pixel}`);
+      expect(shown.querySelector('table')?.getAttribute('background')).toBe(`data:image/png;base64,${pixel}`);
     });
 
     it('offers them all as files beside the plain text', async () => {
-      expect((await read('text')).downloads).toEqual(['logo.png', 'scan.tiff', 'unseen.png']);
+      expect((await read('text')).downloads).toEqual(['logo.png', 'linked.png', 'back.png', 'scan.tiff', 'unseen.png']);
     });
   });
 
