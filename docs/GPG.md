@@ -145,7 +145,7 @@ Your account's own address, the one you signed in as, is not looked up, because 
 
 ### The Encrypted Message
 
-- When you compose in HTML, the text encrypted is the message's HTML source; otherwise it is the plain text.
+- The text encrypted is the plain text of the message. When you compose in rich text, the recipient gets the plain-text version, without its formatting: inline PGP cannot say that its content is HTML.
 - Your own key is the public half of your unlocked private key. Encrypting to it lets you read the copy in Sent.
 - The result is one ASCII-armored `-----BEGIN PGP MESSAGE-----` block, signed and encrypted. It replaces the text body, and the HTML body is dropped.
 - The message goes out as a single `text/plain` part (inline PGP), and the copy saved to Sent is the same message, with a Bcc header when it had Bcc recipients.
@@ -164,7 +164,7 @@ Use the download buttons below the encryption notice to save individual decrypte
 
 Before the reader shows a message body, the plugin looks for `-----BEGIN PGP MESSAGE-----` in it. If it finds one, it takes the text from there to the first `-----END PGP MESSAGE-----` after it; without such a line, the body is shown as it is, with no banner. It reads that block as an OpenPGP message, and only a block that reads leads it to unlock your private key and decrypt the block. The decrypted text replaces the block, and the message is then shown as HTML. Text around the block is kept.
 
-- Decrypted text that contains `<html`, `<body`, `<p>`, `<div` or `<br` is shown as HTML. Any other text is HTML-escaped, with its line breaks kept.
+- Decrypted text that is an HTML body, opening with a block tag such as `<p dir="auto">` and ending with a tag, is shown as HTML. Earlier versions of ALPS encrypted rich text that way. Any other text is HTML-escaped, with its line breaks kept, so text that only mentions a tag is shown as written.
 - Either way, the result then goes through the reader's HTML sanitizer, as any HTML message does.
 
 ### Decryption status
