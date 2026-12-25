@@ -52,7 +52,11 @@ func TestCSRFMiddleware(t *testing.T) {
 		{"POST Invalid Origin", http.MethodPost, "https://evil.com", "", http.StatusForbidden},
 		{"POST Valid Referer", http.MethodPost, "", "http://example.com/path", http.StatusOK},
 		{"POST Invalid Referer", http.MethodPost, "", "https://evil.com/path", http.StatusForbidden},
-		{"POST Missing Headers (Allowed)", http.MethodPost, "", "", http.StatusOK},
+		{"POST Missing Headers (Rejected)", http.MethodPost, "", "", http.StatusForbidden},
+		{"PUT Missing Headers", http.MethodPut, "", "", http.StatusForbidden},
+		{"DELETE Missing Headers", http.MethodDelete, "", "", http.StatusForbidden},
+		{"PATCH Missing Headers", http.MethodPatch, "", "", http.StatusForbidden},
+		{"POST Origin precedes Referer", http.MethodPost, "https://evil.com", "http://example.com/", http.StatusForbidden},
 		{"POST Localhost Mismatch", http.MethodPost, "http://localhost:3000", "", http.StatusOK},
 	}
 
@@ -60,6 +64,7 @@ func TestCSRFMiddleware(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(tt.method, "/", nil)
 			req.Host = "example.com"
+			req.Header.Set("Content-Type", "application/json")
 			if stringsContainsLocalhost(tt.name) {
 				req.Host = "localhost:8080"
 			}
@@ -77,13 +82,51 @@ func TestCSRFMiddleware(t *testing.T) {
 			err := handler(ctx)
 			if tt.expectedStatus == http.StatusForbidden {
 				var httpErr *HTTPError
-				assert.ErrorAs(t, err, &httpErr)
-				assert.Equal(t, http.StatusForbidden, httpErr.Code)
+				if assert.ErrorAs(t, err, &httpErr) {
+					assert.Equal(t, http.StatusForbidden, httpErr.Code)
+				}
 			} else {
 				assert.NoError(t, err)
 				assert.Equal(t, http.StatusOK, w.Code)
 			}
 		})
+	}
+}
+
+func TestCSRFMiddlewareRequiresAnAPIRequest(t *testing.T) {
+	server := &Server{logger: &NilLogger{}}
+	handler := CSRFMiddleware(func(ctx *Context) error { return nil })
+	for _, tc := range []struct {
+		contentType, header, value string
+		allowed                    bool
+	}{
+		{"application/json; charset=utf-8", "", "", true},
+		{"application/jsonp", "", "", false},
+		{"application/x-www-form-urlencoded", "", "", false},
+		{"application/x-www-form-urlencoded", "X-Requested-With", "XMLHttpRequest", true},
+		{"multipart/form-data; boundary=b", "", "", false},
+		{"multipart/form-data; boundary=b", "X-Alps-Account", "user", true},
+		{"text/plain", "", "", false},
+		{"", "", "", false},
+		{"", "X-Requested-With", "XMLHttpRequest", true},
+	} {
+		for _, method := range []string{"POST", "PUT", "DELETE", "PATCH"} {
+			req := httptest.NewRequest(method, "/session", nil)
+			req.Header.Set("Origin", "http://example.com")
+			req.Header.Set("Content-Type", tc.contentType)
+			if tc.header != "" {
+				req.Header.Set(tc.header, tc.value)
+			}
+			err := handler(NewContext(httptest.NewRecorder(), req, server))
+			if tc.allowed {
+				assert.NoError(t, err, "%s %+v", method, tc)
+			} else {
+				var httpErr *HTTPError
+				if assert.ErrorAs(t, err, &httpErr, "%s %+v", method, tc) {
+					assert.Equal(t, http.StatusForbidden, httpErr.Code)
+				}
+			}
+		}
 	}
 }
 
@@ -300,6 +343,7 @@ func TestCSRFMiddlewareBehindProxy(t *testing.T) {
 			}
 			req := httptest.NewRequest(http.MethodPost, "/", nil)
 			req.Host = "example.com"
+			req.Header.Set("Content-Type", "application/json")
 			req.RemoteAddr = tt.remoteAddr
 			if tt.xfProto != "" {
 				req.Header.Set("X-Forwarded-Proto", tt.xfProto)
@@ -422,6 +466,8 @@ func TestAWrappedHTTPErrorKeepsItsStatus(t *testing.T) {
 	})
 
 	req := httptest.NewRequest(http.MethodPut, "/events/standup.ics", nil)
+	req.Header.Set("Origin", "http://example.com")
+	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "The event was changed elsewhere") {
