@@ -49,13 +49,17 @@ export class ComposeAccountChangedError extends Error {
 }
 
 function postMessageForm(form: FormData, account: string | null) {
+  // A message sent encrypted has its files in it, several megabytes to send
+  // before the server can answer: it gets a second more for each megabit.
+  let size = 0;
+  for (const value of form.values()) size += typeof value === 'string' ? value.length : value.size;
   // Keep the login out of the MIME fields and independent of a presend
   // hook that builds a replacement form. Header values must be ASCII.
   return fetchWithTimeout('/messages', {
     method: 'POST',
     headers: { 'X-Alps-Account': encodeURIComponent(account ?? '') },
     body: form,
-  });
+  }, 25_000 + Math.round(size / 125));
 }
 
 /** A complete message refused by the server's delivery or draft size limit. */
