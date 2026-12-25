@@ -22,7 +22,7 @@ vi.mock('openpgp', () => ({
 const { handlePresend } = await import('../../plugins/gpg/frontend/gpg-crypto');
 const { mimeEntity } = await import('../../plugins/gpg/frontend/gpg-mime');
 const { parseMimeEntity } = await import('../src/utils/email-parser');
-const { appendAttachmentFields, previewFile } = await import('../src/store/compose-store');
+const { appendAttachmentFields, localFile } = await import('../src/store/compose-store');
 
 const me = 'me@example.com';
 
@@ -45,7 +45,7 @@ function presend(text: string, html?: string, more: Partial<ComposerInstance> = 
   if (html !== undefined) formData.set('html', html);
   const instance = { id: 'c1', encryptGpg: true, to: [me], text, html, format: html === undefined ? 'text' : 'html', ...more } as ComposerInstance;
   appendAttachmentFields(formData, instance);
-  return handlePresend({ instance, formData, composer: { i18nStore: { t: (key: string) => key } } });
+  return handlePresend({ instance, formData, composer: { i18nStore: { t: (key: string, params?: { name?: string }) => params?.name ? `${key} ${params.name}` : key } } });
 }
 
 async function send(text: string, html?: string, more?: Partial<ComposerInstance>) {
@@ -90,7 +90,13 @@ it('keeps every line of the entity short, and its line breaks CRLF', () => {
   expect(entity).toContain(btoa('one\r\ntwo\r\nthree'));
 });
 
-describe('an encrypted message with images in its text', () => {
+it('is encrypted whoever it is to, and never handed back as it was written', async () => {
+  const { form } = await send('Hej', '<p>Hej</p>', { to: [], cc: [], bcc: [] });
+
+  expect([...form.entries()]).toEqual([['text', armored], ['html', ''], ['pgp_mime', '1']]);
+});
+
+describe('an encrypted message with images and files', () => {
   const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
   const bytes = Uint8Array.from(atob(pixel), c => c.charCodeAt(0));
   const logo = {
@@ -130,6 +136,10 @@ describe('an encrypted message with images in its text', () => {
   const draftOf = (...ids: string[]) => () => new Response(JSON.stringify({ Message: { BodyStructure: {
     Children: [{ Type: 'text', Subtype: 'html' }, ...ids.map(id => ({ Type: 'image', Subtype: 'png', ID: `<${id}>` }))],
   } } }));
+  /** Draft 9 with files of those names, from part 2 on. */
+  const draftWith = (...names: string[]) => () => new Response(JSON.stringify({
+    Message: { BodyStructure: { Children: [] } }, Attachments: names.map((Filename, i) => ({ Path: [i + 2], Filename })),
+  }));
 
   it('reads an image back from the saved draft that holds it', async () => {
     stored['/mailboxes/Drafts/messages/9?view=html'] = draftOf('pasted@alps');
@@ -152,7 +162,7 @@ describe('an encrypted message with images in its text', () => {
     const second = new File(['second'], 'second.png', { type: 'image/png' });
     const draft = { draftMailbox: 'Drafts', draftUid: '9', attachments: [
       { inline: true, inserted: true, contentId: 'first@alps', name: 'first.png', type: 'image/png', partPath: '2' },
-      { inline: true, inserted: true, contentId: 'second@alps', filename: 'second.png', uuid: 'u2', [previewFile]: second },
+      { inline: true, inserted: true, contentId: 'second@alps', filename: 'second.png', uuid: 'u2', [localFile]: second },
     ] };
     const { entity } = await send('', html, draft);
     expect(enclosed(entity).map(part => [part.id, atob(part.content)])).toEqual([['<first@alps>', 'first'], ['<second@alps>', 'second']]);
@@ -177,7 +187,7 @@ describe('an encrypted message with images in its text', () => {
   it('takes an image not yet in a draft from the browser', async () => {
     const file = new File([bytes], 'skärmbild (1) 100%.png', { type: 'image/png' });
     const { form, entity } = await send('', '<img src="cid:pasted@alps">', {
-      attachments: [{ inline: true, inserted: true, contentId: 'pasted@alps', filename: file.name, uuid: 'u1', [previewFile]: file }],
+      attachments: [{ inline: true, inserted: true, contentId: 'pasted@alps', filename: file.name, uuid: 'u1', [localFile]: file }],
     });
 
     expect(enclosed(entity)[0]).toMatchObject({ id: '<pasted@alps>', name: file.name, content: pixel });
@@ -234,27 +244,113 @@ describe('an encrypted message with images in its text', () => {
     expect([...form.keys()]).toEqual(['text', 'html', 'pgp_mime']);
   });
 
-  it.each([
-    ['a file', { name: 'notes.txt', type: 'text/plain', partPath: '3' }],
-    ['an image attached as a file', { name: 'photo.png', type: 'image/png', partPath: '3' }],
-    ['an image attached as a file, and gone from the text', { contentId: 'gone@x', name: 'photo.png', type: 'image/png', partPath: '3' }],
-    ['a file the text links to', { inline: true, contentId: 'report@x', name: 'report.pdf', type: 'application/pdf', partPath: '3' }],
-  ])('is still refused with %s', async (_what, file) => {
-    const html = '<p>Hej <a href="cid:report@x">report</a></p><img src="cid:logo@alps">';
-    expect(await presend('Hej', html, { attachments: [logo, file] })).toBe(false);
-    expect(alerts).toEqual(['gpg.attachmentsNotEncryptable']);
+  it('holds an attached file beside its text, and leaves none of it in the request', async () => {
+    const file = new File(['remember the milk'], 'notes.txt', { type: 'text/plain' });
+    const { form, entity, raw } = await send('Hej', undefined, { attachments: [{ filename: file.name, size: 17, uuid: 'u1', [localFile]: file }] });
+
+    expect(entity.text?.trim()).toBe('Hej');
+    expect(enclosed(entity)).toEqual([{ id: undefined, name: 'notes.txt', type: 'text/plain', disposition: 'attachment', content: btoa('remember the milk') }]);
+    expect(raw).toMatch(/^Content-Type: multipart\/mixed; boundary=/);
+    expect([...form.entries()]).toEqual([['text', armored], ['html', ''], ['pgp_mime', '1']]);
   });
 
-  it('refuses an attached image file even when the HTML has an empty cid: URL', async () => {
-    const file = { name: 'photo.png', type: 'image/png', partPath: '3' };
-    expect(await presend('Hej', '<img src="cid:">', { attachments: [file] })).toBe(false);
-    expect(alerts).toEqual(['gpg.attachmentsNotEncryptable']);
+  it('keeps the images of its text beside the HTML, and its files after both', async () => {
+    const html = '<p>Hej</p><img src="cid:logo@alps">';
+    const file = new File(['%PDF-1.4'], 'report.pdf', { type: 'application/pdf' });
+    const { entity, raw } = await send('Hej', html, { attachments: [{ filename: file.name, uuid: 'u1', [localFile]: file }, logo] });
+
+    expect(entity.html?.trim()).toBe(html);
+    expect(entity.text?.trim()).toBe('Hej');
+    expect(enclosed(entity).map(part => [part.name, part.disposition])).toEqual([['signature.png', 'inline'], ['report.pdf', 'attachment']]);
+    const order = ['multipart/mixed', 'multipart/related', 'multipart/alternative; boundary', 'text/html', 'image/png', '--alps-encrypted-related--', 'application/pdf'];
+    expect(order.map(what => raw.indexOf(what)).every((at, i, all) => at > (all[i - 1] ?? -1))).toBe(true);
+  });
+
+  it('reads a file back from the saved draft that holds it, as it is stored', async () => {
+    const latin = Uint8Array.from([0x63, 0x61, 0x66, 0xe9]);
+    stored['/mailboxes/Drafts/messages/9?view=html'] = draftWith('notes.txt', 'café.txt');
+    stored['/mailboxes/Drafts/messages/9/raw?part=3'] = () => new Response(latin, { headers: { 'Content-Type': 'text/plain; charset=iso-8859-1' } });
+    const { form, entity, raw } = await send('Hej', '<p>Hej</p>', {
+      draftMailbox: 'Drafts', draftUid: '9', attachments: [{ name: 'café.txt', type: 'text/plain', partPath: '3' }],
+    });
+
+    expect(enclosed(entity)).toMatchObject([{ name: 'café.txt', disposition: 'attachment', content: btoa(String.fromCharCode(...latin)) }]);
+    expect(raw).toContain('Content-Type: text/plain; charset=iso-8859-1\r\n');
+    expect([...form.keys()]).toEqual(['text', 'html', 'pgp_mime']);
+  });
+
+  it('finds a file there by its name, when it is not the part the composer has it as', async () => {
+    // notes.txt was part 2 of the draft before this one.
+    stored['/mailboxes/Drafts/messages/9?view=html'] = draftWith('ledger.txt', 'notes.txt');
+    stored['/mailboxes/Drafts/messages/9/raw?part=2'] = () => new Response('ledger');
+    stored['/mailboxes/Drafts/messages/9/raw?part=3'] = () => new Response('notes');
+    const draft = { draftMailbox: 'Drafts', draftUid: '9', attachments: [{ name: 'notes.txt', type: 'text/plain', partPath: '2' }] };
+    const { entity } = await send('Hej', undefined, draft);
+    expect(enclosed(entity).map(part => [part.name, atob(part.content)])).toEqual([['notes.txt', 'notes']]);
+
+    // Two of that name, and neither where it should be: nothing is sent.
+    stored['/mailboxes/Drafts/messages/9?view=html'] = draftWith('ledger.txt', 'notes.txt', 'notes.txt');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await presend('Hej', undefined, draft)).toBe(false);
+    expect(alerts).toEqual(['gpg.fileUnreadable notes.txt']);
+  });
+
+  it('takes a forwarded file from the message it quotes, until a draft holds it', async () => {
+    stored['/mailboxes/INBOX/messages/4/raw?part=2'] = () => new Response('From: ada@x\r\n\r\nHej', { headers: { 'Content-Type': 'message/rfc822' } });
+    const { entity } = await send('', '<p>See below.</p>', {
+      quoteSource: { mailbox: 'INBOX', uid: '4', structure: {} },
+      attachments: [{ name: 'Old letter.eml', type: 'message/rfc822', partPath: '2' }],
+    });
+
+    expect(enclosed(entity)).toEqual([{
+      id: undefined, name: 'Old letter.eml', type: 'message/rfc822', disposition: 'attachment', content: btoa('From: ada@x\r\n\r\nHej'),
+    }]);
+  });
+
+  it.each([
+    ['attached as a file', { name: 'photo.png', type: 'image/png', partPath: '3' }, 'attachment'],
+    ['attached as a file, and gone from the text', { contentId: 'gone@x', name: 'photo.png', type: 'image/png', partPath: '3' }, 'attachment'],
+    ['the text links to, listed as a file', { contentId: 'report@x', name: 'report.pdf', type: 'application/pdf', partPath: '3' }, 'attachment'],
+    ['the text links to, filed as part of it', { inline: true, contentId: 'report@x', name: 'report.pdf', type: 'application/pdf', partPath: '3' }, 'inline'],
+  ])('holds what is %s', async (_what, file, disposition) => {
+    stored['/mailboxes/INBOX/messages/4/raw?part=3'] = () => new Response('content', { headers: { 'Content-Type': file.type } });
+    // An empty cid: URL names nothing.
+    const html = '<p>Hej <a href="cid:report@x">report</a></p><img src="cid:logo@alps"><img src="cid:">';
+    const { entity } = await send('Hej', html, { quoteSource: { mailbox: 'INBOX', uid: '4' }, attachments: [logo, file] });
+
+    expect(enclosed(entity).map(part => [part.name, part.id, part.disposition])).toEqual([
+      ['signature.png', '<logo@alps>', 'inline'], [file.name, 'contentId' in file ? `<${file.contentId}>` : undefined, disposition],
+    ]);
+  });
+
+  it('is not sent when a file cannot be read, and names it before asking for the passphrase', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const gone = new File([''], 'moved.txt');
+    gone.arrayBuffer = async () => { throw new DOMException('The file is gone.', 'NotFoundError'); };
+    for (const [attachment, more] of [
+      // The draft does not hold it.
+      [{ name: 'notes.txt', partPath: '2' }, { draftMailbox: 'Drafts', draftUid: '9' }],
+      // Uploaded and not in a draft yet, by a page since loaded again.
+      [{ filename: 'notes.txt', uuid: 'u1' }, {}],
+      [{ filename: 'moved.txt', uuid: 'u1', [localFile]: gone }, {}],
+    ] as const) {
+      alerts = [];
+      stored['/mailboxes/Drafts/messages/9?view=html'] = draftWith('ledger.txt');
+      expect(await presend('Hej', undefined, { ...more, attachments: [attachment] })).toBe(false);
+      expect(alerts).toEqual([`gpg.fileUnreadable ${'name' in attachment ? attachment.name : attachment.filename}`]);
+    }
+    expect(fetch).not.toHaveBeenCalledWith('/gpg/keys', expect.anything());
+  });
+
+  it('writes a saved web page as a file, not as parts of the message', () => {
+    const page = { contentId: '', type: 'multipart/related', filename: 'page.mht', content: bytes };
+    expect(new TextDecoder().decode(mimeEntity('Hej', '', [], [page]))).toContain('Content-Type: application/octet-stream\r\n');
   });
 
   it('falls back to image.type when an unsaved File has no type', async () => {
     const file = new File([bytes], 'photo.png', { type: '' });
     const { entity } = await send('', '<img src="cid:pasted@alps">', {
-      attachments: [{ inline: true, inserted: true, contentId: 'pasted@alps', filename: file.name, type: 'image/png', uuid: 'u1', [previewFile]: file }],
+      attachments: [{ inline: true, inserted: true, contentId: 'pasted@alps', filename: file.name, type: 'image/png', uuid: 'u1', [localFile]: file }],
     });
 
     expect(enclosed(entity)[0]).toMatchObject({ id: '<pasted@alps>', type: 'image/png', content: pixel });

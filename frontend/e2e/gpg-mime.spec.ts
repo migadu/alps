@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
-import type { Locator } from '@playwright/test';
+import type { Locator, Request } from '@playwright/test';
 import { createMessage, decrypt, decryptKey, encrypt, generateKey, readKey, readMessage, readPrivateKey } from 'openpgp';
-import { appendMessage, createAccount, deleteAccount, expect, signInAs, test, toast, waitForSent } from './fixtures';
+import { allowConsoleErrors, appendMessage, createAccount, deleteAccount, expect, signInAs, test, toast, waitForSent } from './fixtures';
 
 test('the reader decrypts the MIME entity inside multipart/encrypted', async ({ page }) => {
   const account = { address: `gpg-mime-${Date.now()}@example.test`, password: 'gpg-browser-password-123' };
@@ -288,6 +288,99 @@ test('an encrypted reply or forward holds the images its quote shows, and no fil
     const forward = await answer('Forward', `Chart ${stamp}`, [/chart\.png/], false);
     expect(forward).toContain('Content-ID: <chart@remote.test>');
     expect(forward).toContain('filename="chart.png"');
+  } finally {
+    await deleteAccount(account.address);
+  }
+});
+
+test('attached files are encrypted with the message, and downloaded from the copy in Sent', async ({ page }) => {
+  const account = { address: `gpg-files-${Date.now()}@example.test`, password: 'gpg-browser-password-123' };
+  const { privateKey, publicKey } = await generateKey({
+    type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ email: account.address }], passphrase: 'test key passphrase',
+  });
+  const key = await decryptKey({ privateKey: await readPrivateKey({ armoredKey: privateKey }), passphrase: 'test key passphrase' });
+  const stamp = Date.now();
+  const report = Buffer.from(Array.from({ length: 5000 }, (_, i) => i % 256));
+  await createAccount(account);
+  try {
+    await signInAs(page, account.address, account.password);
+    const saved = await page.request.post('/gpg/keys', {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { public_key: publicKey, encrypted_private_key: privateKey },
+    });
+    expect(saved.ok()).toBe(true);
+    const composer = page.locator('alps-floating-composer');
+    const reader = page.locator('alps-message-reader');
+    const savesDraft = (request: Request) => request.method() === 'POST' && new URL(request.url()).pathname === '/messages'
+      && !!request.postDataBuffer()?.includes('name="save_as_draft"');
+
+    const write = async (subject: string) => {
+      await page.locator('alps-folder-list alps-create-button').click();
+      const to = composer.locator('alps-address-input input').first();
+      await to.fill(account.address);
+      await to.press('Enter');
+      await composer.getByPlaceholder('Subject').fill(subject);
+      await composer.locator('.ProseMirror').click();
+      await composer.locator('.ProseMirror').pressSequentially('The report is attached.');
+    };
+    const attach = async (...files: { name: string; mimeType: string; buffer: Buffer }[]) => {
+      const chooser = page.waitForEvent('filechooser');
+      await composer.getByRole('button', { name: 'Attach Files' }).click();
+      await (await chooser).setFiles(files);
+      await expect(composer.locator('alps-attachment-pill')).toHaveCount(files.length);
+    };
+    /** Sends what is written with encryption on, and opens what the SMTP server received. */
+    const send = async (subject: string, locked: boolean) => {
+      await composer.getByRole('button', { name: 'Toggle GPG Encryption' }).click();
+      await composer.locator('.send-actions').getByRole('button', { name: 'Send', exact: true }).click();
+      await toast(page, 'Message is being sent').locator('.dismiss-btn').click();
+      if (locked) {
+        await page.locator('ui-prompt input').fill('test key passphrase');
+        await page.locator('ui-prompt').getByRole('button', { name: 'Unlock' }).click();
+      }
+      const { data } = await waitForSent(m => m.data.includes(subject), 20_000);
+      await expect(composer).toHaveCount(0);
+      expect(data).toMatch(/^Content-Type: multipart\/encrypted;/im);
+      expect(data).not.toMatch(/report\.pdf|application\/pdf|notes|text\/plain|multipart\/mixed/i);
+      const block = data.slice(data.indexOf('-----BEGIN PGP MESSAGE-----'), data.indexOf('-----END PGP MESSAGE-----') + 27);
+      return String((await decrypt({ message: await readMessage({ armoredMessage: block }), decryptionKeys: key })).data);
+    };
+
+    // The upload ends in a draft save, and both files are read back from it.
+    const fromDraft = `PGP MIME files ${stamp}`;
+    await write(fromDraft);
+    const draft = page.waitForResponse(r => savesDraft(r.request()) && !!r.request().postDataBuffer()?.includes('attachment-uuids') && r.ok());
+    await attach(
+      { name: 'report.pdf', mimeType: 'application/pdf', buffer: report },
+      { name: 'años — notes.txt', mimeType: 'text/plain', buffer: Buffer.from('remember the milk') },
+    );
+    await draft;
+    const opened = await send(fromDraft, true);
+    expect(opened).toMatch(/^Content-Type: multipart\/mixed;/);
+    expect(opened).toMatch(/Content-Disposition: attachment;\r?\n filename="report\.pdf"/);
+
+    await page.locator('alps-folder-list .folder-item[title="Sent"]').click();
+    await page.locator('alps-message-list .message-item').filter({ hasText: fromDraft }).click();
+    await expect(reader.locator('alps-banner')).toContainText(['end-to-end encrypted with GPG']);
+    await expect(reader.frameLocator('.reader-iframe').locator('body')).toContainText('The report is attached.');
+    await expect(reader.locator('.gpg-downloads alps-button')).toHaveText(['report.pdf', 'años — notes.txt']);
+    const download = page.waitForEvent('download');
+    await reader.locator('.gpg-downloads').getByRole('button', { name: /report\.pdf/ }).click();
+    expect(await readFile(await (await download).path())).toEqual(report);
+
+    // Without a saved draft, the file is taken from the page it was added in.
+    allowConsoleErrors(page, /Failed to save draft|status of 500/);
+    await page.route('**/messages', route => savesDraft(route.request())
+      ? route.fulfill({ status: 500, json: { error: 'no draft is saved here' } }) : route.fallback());
+    const fromPage = `PGP MIME unsaved ${stamp}`;
+    await write(fromPage);
+    const refused = page.waitForResponse(r => savesDraft(r.request()) && !!r.request().postDataBuffer()?.includes('attachment-uuids'));
+    await attach({ name: 'report.pdf', mimeType: 'application/pdf', buffer: report });
+    await refused;
+    const uploads = page.waitForRequest(r => r.method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/attachments/'));
+    expect(await send(fromPage, false)).toContain(report.toString('base64').slice(0, 76));
+    // The message names no upload, so the page has the server drop it.
+    await uploads;
   } finally {
     await deleteAccount(account.address);
   }

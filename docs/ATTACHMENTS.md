@@ -12,7 +12,7 @@ Hover over an inline image or select it to reveal a handle at its bottom-right c
 
 Use the paperclip or drop a file outside the body to attach it separately. In plain text all dropped files are attachments. Switching a rich message to plain text leaves embedded images out of the next save or send. Switch back before saving to keep them.
 
-Images inserted in the composer use the same uploads and size limits as attached files. For each new image the composer posts `inline_upload_<uuid>` with its Content-ID alongside `attachment-uuids`. The HTML refers to the image by `cid:`. ALPS writes the image as an inline part of `multipart/related` and returns its part path when the draft is saved. Subsequent saves and sends use that path and keep the Content-ID. A message sent encrypted has its images inside it instead ([GPG.md](GPG.md#images-in-the-text)).
+Images inserted in the composer use the same uploads and size limits as attached files. For each new image the composer posts `inline_upload_<uuid>` with its Content-ID alongside `attachment-uuids`. The HTML refers to the image by `cid:`. ALPS writes the image as an inline part of `multipart/related` and returns its part path when the draft is saved. Subsequent saves and sends use that path and keep the Content-ID. A message sent encrypted has its files and images inside it instead ([GPG.md](GPG.md#files-and-images)).
 
 A [signature logo](ARCHITECTURE.md#message-signatures) is already stored with the signature. Its image data travels in `signature_images` on the first draft save or send. After a save it uses the stored part path just like other inline images.
 

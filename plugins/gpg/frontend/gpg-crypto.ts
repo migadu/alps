@@ -8,13 +8,13 @@ import { cidImagesOf, cidReferencesOf, escapeHtml } from '../../../frontend/src/
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
 import { encodeMailboxPath } from '../../../frontend/src/utils/folders';
 import { inlinePartsOf } from '../../../frontend/src/utils/attachment-utils';
-import { inlineImageSource, postedAttachments } from '../../../frontend/src/store/compose-store';
+import { attachmentSource, postedAttachments } from '../../../frontend/src/store/compose-store';
 import type { ComposerInstance } from '../../../frontend/src/store/compose-store';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
 import '../../../frontend/src/components/ui-prompt';
 import { base64Lines, mimeEntity } from './gpg-mime';
-import type { EnclosedImage } from './gpg-mime';
+import type { EnclosedPart } from './gpg-mime';
 
 function promptForPassphrase(errorMsg?: string, i18nStore?: any): Promise<string | null> {
     return new Promise((resolve) => {
@@ -90,9 +90,12 @@ function remember(key: any, epoch: number): any {
 
 class GPGFailure extends Error {
     readonly translationKey: string;
-    constructor(translationKey: string, options?: ErrorOptions) {
+    /** What the translation is filled in with. */
+    readonly params?: Record<string, string>;
+    constructor(translationKey: string, options?: ErrorOptions & { params?: Record<string, string> }) {
         super(translationKey, options);
         this.translationKey = translationKey;
+        this.params = options?.params;
     }
 }
 
@@ -208,47 +211,82 @@ async function senderKey(openpgp: KeyReader, privateKey: PrivateKey, from?: { Ma
 
 const bareId = (id: unknown): string => String(id ?? '').replace(/^<|>$/g, '');
 
+const nameOf = (attachment: any): string => attachment.filename || attachment.name || '';
+
 /**
- * The images of the message's text, read to be encrypted with it. Most often
- * they are parts of the saved draft by now, which the server decodes; one not
- * saved yet is still in this page.
- *
- * A part of the draft is found by its Content-ID. Each save numbers the parts
- * afresh, and one that could store the draft and not read it back leaves the
- * composer with the numbers of the draft before, where another image may be.
+ * Whether the message's text holds an attachment, under the Content-ID its
+ * HTML names: an image it shows, listed as a file or not, or a part filed as
+ * the body's that it links to. Any other is a file beside the text.
  */
-async function readImages(composer: ComposerInstance, images: any[], html: string): Promise<EnclosedImage[]> {
-    try {
-        let current = images;
-        if (composer.draftUid && images.some(image => image.partPath)) {
-            const response = await fetchWithTimeout(`/mailboxes/${encodeMailboxPath(composer.draftMailbox!)}/messages/${composer.draftUid}?view=html`);
-            if (!response.ok) throw new Error(`The server answered ${response.status} for the draft.`);
-            const parts = inlinePartsOf((await response.json()).Message?.BodyStructure, html);
-            current = images.map(image => image.partPath
-                ? { ...image, partPath: parts.find(part => part.contentId === bareId(image.contentId))?.partPath }
-                : image);
-        }
-        return await Promise.all(current.map(image => readImage(composer, image)));
-    } catch (error) {
-        console.error('Reading the images to encrypt failed:', error);
-        throw new GPGFailure('gpg.imageUnreadable', { cause: error });
-    }
+function inText(attachment: any, named: Set<string>): boolean {
+    return !!attachment.inline
+        || (named.has(bareId(attachment.contentId)) && /^image\//i.test(attachment.type ?? ''));
 }
 
-async function readImage(composer: ComposerInstance, image: any): Promise<EnclosedImage> {
-    const source = inlineImageSource(composer, image);
-    if (!source) throw new Error('Neither this page nor a draft holds an image.');
-    const about = { contentId: bareId(image.contentId), filename: image.filename || image.name || 'image' };
+/**
+ * The message's files and the images of its text, read to be encrypted with
+ * it. Most often they are parts of the saved draft by now, which the server
+ * decodes; one not saved yet is still in this page.
+ */
+async function readAttachments(composer: ComposerInstance, attachments: any[], html: string): Promise<EnclosedPart[]> {
+    // What the draft holds, once for all of them.
+    let draft: Promise<any> | undefined;
+    const readDraft = () => draft ??= fetchWithTimeout(
+        `/mailboxes/${encodeMailboxPath(composer.draftMailbox!)}/messages/${composer.draftUid}?view=html`,
+    ).then(response => {
+        if (!response.ok) throw new Error(`The server answered ${response.status} for the draft.`);
+        return response.json();
+    });
+    return Promise.all(attachments.map(async attachment => {
+        try {
+            if (attachment.inline && !bareId(attachment.contentId)) throw new Error('Nothing says where the text shows this part.');
+            const partPath = composer.draftUid && attachment.partPath
+                ? partInDraft(await readDraft(), attachment, html)
+                : attachment.partPath;
+            return await readAttachment(composer, { ...attachment, partPath });
+        } catch (error) {
+            console.error('Reading an attachment to encrypt failed:', error);
+            if (attachment.inline && (attachment.inserted || /^image\//i.test(attachment.type ?? ''))) {
+                throw new GPGFailure('gpg.imageUnreadable', { cause: error });
+            }
+            throw new GPGFailure('gpg.fileUnreadable', { cause: error, params: { name: nameOf(attachment) || 'attachment' } });
+        }
+    }));
+}
+
+/**
+ * Where a draft, as the server reads it, holds an attachment. Each save
+ * numbers the parts afresh, so the number the composer has for one is checked
+ * against the draft before what is there is sent: a part the HTML names is
+ * found by its Content-ID, and a file has to have the name the composer lists.
+ */
+function partInDraft(draft: any, attachment: any, html: string): string {
+    const id = bareId(attachment.contentId);
+    let path = id && inlinePartsOf(draft.Message?.BodyStructure, html).find(part => part.contentId === id)?.partPath;
+    if (!path && !attachment.inline) {
+        const named: string[] = (draft.Attachments ?? [])
+            .filter((file: any) => (file.Filename || 'attachment') === (nameOf(attachment) || 'attachment'))
+            .map((file: any) => (file.Path ?? []).join('.'));
+        path = named.find(at => at === attachment.partPath) ?? (named.length === 1 ? named[0] : undefined);
+    }
+    if (!path) throw new Error('The draft does not hold an attachment the message lists.');
+    return path;
+}
+
+async function readAttachment(composer: ComposerInstance, attachment: any): Promise<EnclosedPart> {
+    const source = attachmentSource(composer, attachment);
+    if (!source) throw new Error('Neither this page nor a draft holds an attachment.');
+    const about = { contentId: bareId(attachment.contentId), filename: nameOf(attachment) || (attachment.inline ? 'image' : 'attachment') };
     if (typeof source !== 'string') {
-        return { ...about, type: source.type || image.type || '', content: new Uint8Array(await source.arrayBuffer()) };
+        return { ...about, type: source.type || attachment.type || '', content: new Uint8Array(await source.arrayBuffer()) };
     }
     const [, type, data] = /^data:([^;,]+);base64,(.*)$/.exec(source) ?? [];
     if (data) return { ...about, type, content: Uint8Array.from(atob(data), c => c.charCodeAt(0)) };
     const response = await fetchWithTimeout(source);
-    if (!response.ok) throw new Error(`The server answered ${response.status} for an image.`);
+    if (!response.ok) throw new Error(`The server answered ${response.status} for an attachment.`);
     return {
         ...about,
-        type: response.headers.get('Content-Type') || image.type || '',
+        type: response.headers.get('Content-Type') || attachment.type || '',
         content: new Uint8Array(await response.arrayBuffer()),
     };
 }
@@ -257,22 +295,15 @@ export async function handlePresend(payload: any) {
     const { instance, formData, composer } = payload;
     if (!instance.encryptGpg) return formData; // Do nothing if not encrypting
 
-    // The message body and the images it shows are encrypted here; files travel
-    // as separate form fields and would be sent (and stored in Sent) in
-    // cleartext. Refuse to send rather than silently leak them under the guise
-    // of an encrypted message.
+    // The files and the images of the message travel as separate form fields,
+    // and would be sent (and stored in Sent) in cleartext. They are read here
+    // and encrypted with the text, and their fields are removed below.
     const bodyHtml = formData.get('html') as string || '';
     const named = cidReferencesOf(bodyHtml);
     // A reply also carries what the message it answers files as part of its
     // body and never shows, a PDF among them. The composer does not list it,
     // so it is left out: nobody has seen that it would be sent.
     const attachments = postedAttachments(instance).filter(a => !a.inline || !bareId(a.contentId) || named.has(bareId(a.contentId)));
-    const isImage = (a: any) => a.inserted || /^image\//i.test(a.type ?? '');
-    if (attachments.some(a => !bareId(a.contentId) || !named.has(bareId(a.contentId)) || !isImage(a))) {
-        const msg = composer?.i18nStore?.t('gpg.attachmentsNotEncryptable') as string;
-        alert(msg || 'Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.');
-        return false; // Abort send
-    }
 
     try {
         const openpgp = await import('openpgp');
@@ -280,10 +311,6 @@ export async function handlePresend(payload: any) {
         const cc = instance.cc || [];
         const bcc = instance.bcc || [];
         const recipients = [...to, ...cc, ...bcc];
-
-        if (recipients.length === 0) {
-            return formData;
-        }
 
         // Fetch all contacts to find public keys
         const publicKeys: Key[] = [];
@@ -346,7 +373,9 @@ export async function handlePresend(payload: any) {
             return false; // Abort send
         }
 
-        const images = await readImages(instance, attachments, bodyHtml);
+        const enclosed = await readAttachments(instance, attachments, bodyHtml);
+        const images = enclosed.filter((_part, i) => inText(attachments[i], named));
+        const files = enclosed.filter((_part, i) => !inText(attachments[i], named));
 
         // We also want to encrypt to ourselves so we can read it in Sent folder
         const privateKey = await getPrivateKey(openpgp, composer.i18nStore);
@@ -354,10 +383,10 @@ export async function handlePresend(payload: any) {
         publicKeys.push(myPubKey);
         encryptionUserIDs.push({});
 
-        // The text, and the HTML of a message written in rich text with the
-        // images it shows, as one MIME entity: the recipient's client reads
-        // from it which is which.
-        const entity = mimeEntity(formData.get('text') as string || '', bodyHtml, images);
+        // The text, the HTML of a message written in rich text with the images
+        // it shows, and the attached files, as one MIME entity: the
+        // recipient's client reads from it which is which.
+        const entity = mimeEntity(formData.get('text') as string || '', bodyHtml, images, files);
         const message = await openpgp.createMessage({ binary: entity });
 
         // Use our private key to sign the message
@@ -374,7 +403,7 @@ export async function handlePresend(payload: any) {
         formData.set('text', encrypted as string);
         formData.set('html', '');
         for (const name of new Set<string>(formData.keys())) {
-            if (imageFields.test(name)) formData.delete(name);
+            if (attachmentFields.test(name)) formData.delete(name);
         }
         formData.set('pgp_mime', '1');
 
@@ -383,14 +412,14 @@ export async function handlePresend(payload: any) {
     } catch (e: any) {
         if (e instanceof GPGFailure && e.translationKey === 'gpg.passphraseCancelled') return false;
         console.error('GPG encryption failed:', e);
-        alert(composer?.i18nStore?.t(e instanceof GPGFailure ? e.translationKey : 'gpg.encryptionFailed'));
+        alert(composer?.i18nStore?.t(e instanceof GPGFailure ? e.translationKey : 'gpg.encryptionFailed', e instanceof GPGFailure ? e.params : undefined));
         return false; // Prevent sending
     }
 }
 
-// The fields that name a message's images to the server (see
+// The fields that name a message's files and images to the server (see
 // appendAttachmentFields). An encrypted message has them inside it.
-const imageFields = /^(?:signature_images|attachment-uuids|prev_attachments|inline_attachments|inline_upload_.*)$/;
+const attachmentFields = /^(?:signature_images|attachment-uuids|prev_attachments|inline_attachments|inline_upload_.*)$/;
 
 const armorStart = '-----BEGIN PGP MESSAGE-----';
 const armorEnd = '-----END PGP MESSAGE-----';

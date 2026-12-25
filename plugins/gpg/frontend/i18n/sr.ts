@@ -57,6 +57,6 @@ export default {
     passphraseMismatch: 'Lozinke se ne poklapaju. Pokušajte ponovo.',
     missingPublicKeys: 'Nije moguće kriptovati poruku: Nedostaju javni ključevi za:\n{keys}',
     imageUnreadable: 'Poruka nije poslata jer nije bilo moguće pročitati sliku u njoj. Pokušajte ponovo ili uklonite sliku i umetnite je ponovo.',
-    attachmentsNotEncryptable: 'Prilozi se ne mogu kriptovati i bili bi poslati nekriptovani. Uklonite priloge ili isključite kriptovanje da biste ih poslali.'
+    fileUnreadable: 'Poruka nije poslata jer nije bilo moguće pročitati datoteku „{name}“. Pokušajte ponovo ili uklonite datoteku i priložite je ponovo.'
   }
 };

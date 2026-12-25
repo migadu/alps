@@ -57,6 +57,6 @@ export default {
     passphraseMismatch: 'Passphrasen stimmen nicht überein. Bitte versuchen Sie es erneut.',
     missingPublicKeys: 'Verschlüsseln nicht möglich: Fehlende öffentliche Schlüssel für:\n{keys}',
     imageUnreadable: 'Die Nachricht wurde nicht gesendet, weil ein Bild darin nicht gelesen werden konnte. Versuchen Sie es erneut, oder entfernen Sie das Bild und fügen Sie es neu ein.',
-    attachmentsNotEncryptable: 'Anhänge können nicht verschlüsselt werden und würden unverschlüsselt gesendet. Entfernen Sie die Anhänge oder deaktivieren Sie die Verschlüsselung, um sie zu senden.'
+    fileUnreadable: 'Die Nachricht wurde nicht gesendet, weil die Datei „{name}“ nicht gelesen werden konnte. Versuchen Sie es erneut, oder entfernen Sie die Datei und hängen Sie sie neu an.'
   }
 };

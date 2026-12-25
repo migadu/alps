@@ -191,23 +191,23 @@ export function releaseOmittedUploads(saved: ComposerInstance, sent?: FormData) 
   for (const a of saved.attachments || []) if (a.uuid && !named.has(a.uuid)) void deleteAttachment(a.uuid);
 }
 
-/** The file of an image inserted in this page, until the first draft save.
- * A symbol keeps the File out of local storage. */
-export const previewFile = Symbol('previewFile');
+/** The file of an attachment added in this page, an inserted image among
+ * them, until a draft holds it. A symbol keeps the File out of local storage. */
+export const localFile = Symbol('localFile');
 
 /**
- * Where an inline image of the composer's is read from: the image itself, a
- * signature's as a data URL and one just inserted as its file, or the URL of
- * the stored part it is. Undefined for one only the server has, an upload no
- * draft holds yet.
+ * Where an attachment of the composer's is read from: itself, a signature's
+ * image as a data URL and one just added as its file, or the URL of the stored
+ * part it is. Undefined for one only the server has, an upload no draft holds
+ * yet.
  */
-export function inlineImageSource(c: ComposerInstance, image: any): File | string | undefined {
-  if (image?.signatureImage && signatureImage(image.signatureImage)) return image.signatureImage;
-  if (image?.[previewFile]) return image[previewFile];
+export function attachmentSource(c: ComposerInstance, attachment: any): File | string | undefined {
+  if (attachment?.signatureImage && signatureImage(attachment.signatureImage)) return attachment.signatureImage;
+  if (attachment?.[localFile]) return attachment[localFile];
   // The saved draft holds every part, renumbered. Until there is one, the
   // parts are those of the message the composer was opened from.
   const holder = c.draftUid ? { mailbox: c.draftMailbox, uid: c.draftUid } : c.quoteSource;
-  return attachmentPartUrl(holder?.mailbox || '', holder?.uid, { Path: image?.partPath }) || undefined;
+  return attachmentPartUrl(holder?.mailbox || '', holder?.uid, { Path: attachment?.partPath }) || undefined;
 }
 
 /**
