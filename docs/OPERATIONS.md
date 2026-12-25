@@ -393,6 +393,8 @@ ALPS restricts itself after it has read its configuration, certificates and logo
 
 If ALPS falls back to standard error, it grants no extra access for `[logging] output`. If a directory replaces the log file between opening it and checking it for unveil(2), startup stops.
 
+With Go's built-in resolver, ALPS reads the system's service names before it hides `/etc/services`, so `[server] addr` can still use a named port such as `:www`.
+
 The temp directory must exist before ALPS starts: without it, `-pledge` stops startup. Give ALPS one of its own with `temp_dir`, or all of `/tmp` stays visible to it.
 
 In a chroot(8), the paths are those inside it. `/etc/ssl/cert.pem`, which ALPS reads before it restricts itself, must be there too, or no TLS connection to a mail server can be verified.

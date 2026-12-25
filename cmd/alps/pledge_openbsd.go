@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"mime"
+	"net"
 	"os"
 	"time"
 
@@ -49,6 +50,7 @@ func restrictProcess(mode, tempDir string, logger alps.Logger) error {
 	}
 	_ = time.Now().Local().String()
 	_ = mime.TypeByExtension(".html")
+	_, _ = net.LookupPort("tcp", "http") // /etc/services for a named port in [server] addr
 
 	type entry struct{ path, perm string }
 	unveils := []entry{

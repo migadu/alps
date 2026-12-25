@@ -157,6 +157,33 @@ func TestPledgeKeepsTheFileTypes(t *testing.T) {
 	}
 }
 
+func TestPledgeKeepsNamedListenerPorts(t *testing.T) {
+	if dir, child := pledgedChild(); child {
+		// The Go resolver reads /etc/services itself, even on a system where
+		// the dns promise lets libc keep reading it.
+		net.DefaultResolver.PreferGo = true
+		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), nil); err != nil {
+			t.Fatal(err)
+		}
+		addr, err := net.ResolveTCPAddr("tcp", ":www")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if addr.Port != 80 {
+			t.Errorf("www resolved to port %d, want 80", addr.Port)
+		}
+		return
+	}
+	// OpenBSD lists www in /etc/services. Go's built-in list has only http.
+	resolver := &net.Resolver{PreferGo: true}
+	if port, err := resolver.LookupPort(t.Context(), "tcp", "www"); err != nil || port != 80 {
+		t.Skip("no www 80/tcp in /etc/services")
+	}
+	if out, err := runPledgedChild(t, pledgeTestDir(t)); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
 func TestPledgeKeepsTheNetwork(t *testing.T) {
 	if dir, child := pledgedChild(); child {
 		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), nil); err != nil {
