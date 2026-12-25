@@ -96,6 +96,10 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      # Nothing else here compiles the files that only OpenBSD builds.
+      - name: Vet for OpenBSD
+        run: GOOS=openbsd go vet ./cmd/alps
+
       - name: Go tests
         run: go test ./...
 
