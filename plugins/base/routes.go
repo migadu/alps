@@ -31,6 +31,7 @@ import (
 	"github.com/migadu/alps/internal/safego"
 	"github.com/migadu/alps/provider"
 	"github.com/migadu/go-imap"
+	"github.com/migadu/go-imap/imapclient"
 	"github.com/migadu/go-smtp"
 )
 
@@ -3682,10 +3683,10 @@ func handleComposeNew(ctx *alps.Context) error {
 		// Content-IDs, and this save replaces it: without the new draft's
 		// structure, its quote named the parts of a draft that is gone.
 		var storedStructure imap.BodyStructure
-		// Whether the answer can say which stored part each upload became.
-		// Without it the composer still names them by id, so they are kept for
-		// its next save.
-		readBack := false
+		// Whether the answer says which stored part each upload became. Without
+		// it the composer still names them by id, so they are kept for its next
+		// save.
+		partsNamed := false
 
 		// The source of each attachment, by the part path WriteTo gives it
 		// (see partPaths).
@@ -3726,7 +3727,7 @@ func handleComposeNew(ctx *alps.Context) error {
 
 			// What a save run again reads back replaces what the one before
 			// it read: added to it, the answer named every part twice.
-			readBack = false
+			partsNamed = false
 			respAttachments = nil
 			storedStructure = nil
 
@@ -3747,35 +3748,49 @@ func handleComposeNew(ctx *alps.Context) error {
 			newMsg, err := p.GetMessageMetadata(drafts.Name(), uid)
 			if err != nil {
 				ctx.Server.Logger().Errorf("Failed to fetch new attachments for draft %v: %v", uid, err)
-			} else if newMsg != nil {
-				readBack = true
-				msgIMAP := providerMessageToIMAP(*newMsg)
-				storedStructure = msgIMAP.BodyStructure
-				stored := func(a IMAPPartNode) map[string]interface{} {
-					path := formatPartPath(a.Path)
-					part := map[string]interface{}{
-						"name":     a.Filename,
-						"size":     a.Size,
-						"type":     a.MIMEType,
-						"partPath": path,
-					}
-					if source, ok := sourceAt[path]; ok {
-						part["source"] = source
-					}
-					return part
+			}
+			var stored IMAPMessage
+			if err == nil && newMsg != nil {
+				stored = providerMessageToIMAP(*newMsg)
+			}
+			if stored.FetchMessageBuffer == nil || stored.BodyStructure == nil {
+				// The draft is stored, but the server does not say what it
+				// holds: its parts are where they were written. Answered
+				// without them, the composer went on naming the parts of the
+				// draft this one replaces, and its next save or send took
+				// other files for them.
+				structure, err := writtenStructure(msg.asStored())
+				if err != nil {
+					return fmt.Errorf("the draft was stored but its parts could not be read: %v", err)
 				}
-				for _, a := range msgIMAP.Attachments() {
-					respAttachments = append(respAttachments, stored(a))
+				stored = IMAPMessage{FetchMessageBuffer: &imapclient.FetchMessageBuffer{BodyStructure: structure}}
+			}
+			partsNamed = true
+			storedStructure = stored.BodyStructure
+			describe := func(a IMAPPartNode) map[string]interface{} {
+				path := formatPartPath(a.Path)
+				part := map[string]interface{}{
+					"name":     a.Filename,
+					"size":     a.Size,
+					"type":     a.MIMEType,
+					"partPath": path,
 				}
-				// The body's images too, marked inline, so that each inline
-				// entry the save carried finds the part it is now stored as.
-				// Left out, such an entry would keep a path the new draft does
-				// not have.
-				for _, a := range msgIMAP.EmbeddedParts() {
-					part := stored(a)
-					part["inline"] = true
-					respAttachments = append(respAttachments, part)
+				if source, ok := sourceAt[path]; ok {
+					part["source"] = source
 				}
+				return part
+			}
+			for _, a := range stored.Attachments() {
+				respAttachments = append(respAttachments, describe(a))
+			}
+			// The body's images too, marked inline, so that each inline
+			// entry the save carried finds the part it is now stored as.
+			// Left out, such an entry would keep a path the new draft does
+			// not have.
+			for _, a := range stored.EmbeddedParts() {
+				part := describe(a)
+				part["inline"] = true
+				respAttachments = append(respAttachments, part)
 			}
 
 			return deleteDraft(p, draftPath)
@@ -3789,7 +3804,7 @@ func handleComposeNew(ctx *alps.Context) error {
 			}
 			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		}
-		inMessage = readBack
+		inMessage = partsNamed
 
 		mailboxesToInvalidate := []string{drafts.Name()}
 		if draftPath != nil && draftPath.Mailbox != drafts.Name() {
