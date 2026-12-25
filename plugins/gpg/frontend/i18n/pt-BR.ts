@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Ativar/desativar criptografia GPG',
     decryptedSuccess: 'O conteúdo desta mensagem foi criptografado de ponta a ponta com GPG.',
+    unsigned: 'O conteúdo descriptografado não está assinado.',
+    signatureVerified: 'Assinatura do conteúdo descriptografado verificada com a chave',
+    signatureUnverified: 'Não foi possível verificar a assinatura do conteúdo descriptografado.',
     decryptedFailed: 'Esta mensagem está criptografada, mas nenhuma chave privada correspondente foi encontrada no servidor para descriptografá-la.',
     passphraseRequired: 'Frase secreta GPG necessária',
     passphraseSetTitle: 'Definir frase secreta GPG',

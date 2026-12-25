@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Alternar cifrado GPG',
     decryptedSuccess: 'El contenido de este mensaje fue cifrado de extremo a extremo con GPG.',
+    unsigned: 'El contenido descifrado no está firmado.',
+    signatureVerified: 'Firma del contenido descifrado verificada con la clave',
+    signatureUnverified: 'No se pudo verificar la firma del contenido descifrado.',
     decryptedFailed: 'Este mensaje está cifrado pero no se encontró una clave privada coincidente en el servidor para descifrarlo.',
     passphraseRequired: 'Contraseña GPG requerida',
     passphraseSetTitle: 'Establecer contraseña GPG',

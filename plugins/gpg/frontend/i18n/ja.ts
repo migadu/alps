@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'GPG暗号化の切り替え',
     decryptedSuccess: 'このメールの内容はGPGでエンドツーエンド暗号化されていました。',
+    unsigned: '復号した内容に署名はありません。',
+    signatureVerified: '復号した内容の署名を次の鍵で検証しました。',
+    signatureUnverified: '復号した内容の署名を検証できませんでした。',
     decryptedFailed: 'このメールは暗号化されていますが、復号できる秘密鍵がサーバー上に見つかりません。',
     passphraseRequired: 'GPGパスフレーズが必要です',
     passphraseSetTitle: 'GPGパスフレーズを設定',

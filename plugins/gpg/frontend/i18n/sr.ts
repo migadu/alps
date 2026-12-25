@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Uključi/isključi GPG šifrovanje',
     decryptedSuccess: 'Sadržaj ove poruke je šifrovan s kraja na kraj pomoću GPG-a.',
+    unsigned: 'Dešifrovani sadržaj nije potpisan.',
+    signatureVerified: 'Potpis dešifrovanog sadržaja potvrđen je ključem',
+    signatureUnverified: 'Nije moguće potvrditi potpis dešifrovanog sadržaja.',
     decryptedFailed: 'Ova poruka je kriptovana, ali na serveru nije pronađen odgovarajući privatni ključ za njeno dekriptovanje.',
     passphraseRequired: 'GPG lozinka je obavezna',
     passphraseSetTitle: 'Postavi GPG lozinku',

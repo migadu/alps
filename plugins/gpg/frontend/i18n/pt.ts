@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Alternar encriptação GPG',
     decryptedSuccess: 'O conteúdo desta mensagem foi encriptado ponta a ponta com GPG.',
+    unsigned: 'O conteúdo decifrado não está assinado.',
+    signatureVerified: 'Assinatura do conteúdo decifrado verificada com a chave',
+    signatureUnverified: 'Não foi possível verificar a assinatura do conteúdo decifrado.',
     decryptedFailed: 'Esta mensagem está encriptada, mas não foi encontrada no servidor nenhuma chave privada correspondente para a desencriptar.',
     passphraseRequired: 'Frase de acesso GPG necessária',
     passphraseSetTitle: 'Definir frase de acesso GPG',

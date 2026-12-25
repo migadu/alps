@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: '切換 GPG 加密',
     decryptedSuccess: '此郵件的內容已使用 GPG 進行端對端加密。',
+    unsigned: '解密後的內容未簽署。',
+    signatureVerified: '解密後的內容已通過簽章驗證，使用的金鑰為',
+    signatureUnverified: '無法驗證解密後內容的簽章。',
     decryptedFailed: '此郵件已加密，但在伺服器上找不到可解密的對應私密金鑰。',
     passphraseRequired: '需要 GPG 密碼片語',
     passphraseSetTitle: '設定 GPG 密碼片語',

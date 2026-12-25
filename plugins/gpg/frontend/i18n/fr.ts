@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Basculer le chiffrement GPG',
     decryptedSuccess: 'Le contenu de ce message a été chiffré de bout en bout avec GPG.',
+    unsigned: 'Le contenu déchiffré n’est pas signé.',
+    signatureVerified: 'Signature du contenu déchiffré vérifiée avec la clé',
+    signatureUnverified: 'Impossible de vérifier la signature du contenu déchiffré.',
     decryptedFailed: 'Ce message est chiffré mais aucune clé privée correspondante n\'a été trouvée sur le serveur pour le déchiffrer.',
     passphraseRequired: 'Mot de passe GPG requis',
     passphraseSetTitle: 'Définir le mot de passe GPG',

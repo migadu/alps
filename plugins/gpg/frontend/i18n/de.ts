@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'GPG-Verschlüsselung umschalten',
     decryptedSuccess: 'Der Inhalt dieser Nachricht wurde mit GPG Ende-zu-Ende verschlüsselt.',
+    unsigned: 'Der entschlüsselte Inhalt ist nicht signiert.',
+    signatureVerified: 'Signatur des entschlüsselten Inhalts bestätigt mit dem Schlüssel',
+    signatureUnverified: 'Die Signatur des entschlüsselten Inhalts konnte nicht bestätigt werden.',
     decryptedFailed: 'Diese Nachricht ist verschlüsselt, aber es wurde kein passender privater Schlüssel auf dem Server gefunden, um sie zu entschlüsseln.',
     passphraseRequired: 'GPG-Passphrase erforderlich',
     passphraseSetTitle: 'GPG-Passphrase festlegen',

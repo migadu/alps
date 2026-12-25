@@ -43,6 +43,7 @@ test('the reader decrypts the MIME entity inside multipart/encrypted', async ({ 
     await prompt.getByRole('button', { name: 'Unlock' }).click();
     const reader = page.locator('alps-message-reader');
     await expect(reader.locator('alps-banner')).toContainText(['end-to-end encrypted with GPG']);
+    await expect(reader.locator('alps-banner')).toContainText(['The decrypted content is unsigned.']);
     const body = reader.frameLocator('.reader-iframe').locator('body');
     await expect(body).toHaveText('A café with <p>literal tags</p>.');
     expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('literal tags');
@@ -121,6 +122,9 @@ test('a rich-text message is sent encrypted as PGP/MIME, and read back from Sent
     await page.locator('alps-message-list .message-item').filter({ hasText: subject }).click();
     const reader = page.locator('alps-message-reader');
     await expect(reader.locator('alps-banner')).toContainText(['end-to-end encrypted with GPG']);
+    await expect(reader.locator('alps-banner')).toContainText(['Signature on the decrypted content verified']);
+    const fingerprint = (await readKey({ armoredKey: publicKey })).getFingerprint();
+    await expect(reader.locator('alps-banner bdi')).toHaveText(fingerprint);
     const body = reader.frameLocator('.reader-iframe').locator('body');
     await expect(body.locator('strong')).toHaveText('krypterat');
     await expect(body).toContainText('Use a <br> tag. Hälsningar');

@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Toggle GPG Encryption',
     decryptedSuccess: 'The content of this message was end-to-end encrypted with GPG.',
+    unsigned: 'The decrypted content is unsigned.',
+    signatureVerified: 'Signature on the decrypted content verified with key',
+    signatureUnverified: 'Could not verify the signature on the decrypted content.',
     decryptedFailed: 'This message is encrypted, but no matching private key was found on the server to decrypt it.',
     passphraseRequired: 'GPG Passphrase Required',
     passphraseSetTitle: 'Set GPG Passphrase',

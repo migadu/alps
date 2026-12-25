@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Aktifkan/Nonaktifkan Enkripsi GPG',
     decryptedSuccess: 'Konten pesan ini dienkripsi secara end-to-end dengan GPG.',
+    unsigned: 'Konten yang didekripsi tidak ditandatangani.',
+    signatureVerified: 'Tanda tangan konten yang didekripsi telah diverifikasi dengan kunci',
+    signatureUnverified: 'Tanda tangan konten yang didekripsi tidak dapat diverifikasi.',
     decryptedFailed: 'Pesan ini terenkripsi, tetapi tidak ada kunci privat yang cocok di server untuk mendekripsinya.',
     passphraseRequired: 'Frasa Sandi GPG Diperlukan',
     passphraseSetTitle: 'Atur Frasa Sandi GPG',

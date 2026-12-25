@@ -217,7 +217,6 @@ export class AlpsGpgSettings extends LitElement {
 
         this.generating = true;
         try {
-            // @ts-ignore
             const openpgp = await import('openpgp');
             const settings = readUserSettings();
             const address = ownAddress(settings).trim();
@@ -227,7 +226,7 @@ export class AlpsGpgSettings extends LitElement {
             const name = settings.name?.trim() || (email ? '' : address || 'ALPS User');
             const { privateKey, publicKey } = await openpgp.generateKey({
                 type: 'ecc',
-                curve: 'curve25519',
+                curve: 'curve25519Legacy',
                 userIDs: [{ name, ...(email ? { email } : {}) }],
                 passphrase: pass
             });
@@ -252,7 +251,6 @@ export class AlpsGpgSettings extends LitElement {
         let privateKeyObj: any;
         
         try {
-            // @ts-ignore
             openpgp = await import('openpgp');
             
             // Validate public key
