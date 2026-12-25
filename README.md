@@ -39,7 +39,7 @@ Run the alps backend server:
 
     go run ./cmd/alps -config config.toml
 
-ALPS listens on `[server] addr`, default `:1323`. `alps -version` prints the version, commit and build date.
+ALPS listens on `[server] addr`, default `:1323`. `alps -version` prints the version, commit and build date. On OpenBSD, `-pledge enforce` restricts the process with pledge(2) and unveil(2) ([Operating ALPS](docs/OPERATIONS.md#8-restricting-the-process-on-openbsd)).
 
 ### Building
 

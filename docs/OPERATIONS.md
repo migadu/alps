@@ -1,6 +1,6 @@
 # Operating ALPS
 
-ALPS runs as a single process with no database. Sessions live in its memory, each account's state lives on the mail server, and only a few files are written to local disk. This document is the operator's runbook: the signals ALPS handles and how it shuts down, what a restart loses and how to upgrade, what ALPS writes to disk and where, the service files shipped in `dist/`, how to check the version, the startup order and exit status, and the outbound connections the host must allow. Building ALPS is covered in the [README](../README.md#building), and every configuration key is listed in [CONFIGURATION.md](CONFIGURATION.md).
+ALPS runs as a single process with no database. Sessions live in its memory, each account's state lives on the mail server, and only a few files are written to local disk. This document is the operator's runbook: the signals ALPS handles and how it shuts down, what a restart loses and how to upgrade, what ALPS writes to disk and where, the service files shipped in `dist/`, how to check the version, the startup order and exit status, the outbound connections the host must allow, and how ALPS restricts itself on OpenBSD. Building ALPS is covered in the [README](../README.md#building), and every configuration key is listed in [CONFIGURATION.md](CONFIGURATION.md).
 
 ## Table of Contents
 1. [Signals and Graceful Shutdown](#1-signals-and-graceful-shutdown)
@@ -10,6 +10,7 @@ ALPS runs as a single process with no database. Sessions live in its memory, eac
 5. [Checking the Version](#5-checking-the-version)
 6. [Startup and Exit Status](#6-startup-and-exit-status)
 7. [Outbound Connections](#7-outbound-connections)
+8. [Restricting the Process on OpenBSD](#8-restricting-the-process-on-openbsd)
 
 ---
 
@@ -280,15 +281,16 @@ ALPS starts in this order:
 4. It sets up the server (the SMTP server URL and the mail provider) and loads the plugins. Here a `[plugin.caldav] server` without a scheme is discovered through DNS, and the global CalDAV and CardDAV `server` each get one `OPTIONS` request, with a 10-second timeout ([CDAV.md](CDAV.md#sanity-checks)). A plugin that `enabled` keeps out is not set up, so its `server` is neither read nor contacted ([CONFIGURATION.md](CONFIGURATION.md#9-plugins-pluginname)).
 5. It sets up WebAuthn.
 6. With `[tls] enabled = true`, it loads the certificate pair, or sets up Let's Encrypt. With S3 storage, it first checks that the bucket can be reached, with up to 5 attempts within 30 seconds; the error that stops startup carries the cause of the last attempt's failure, such as an access refusal. With Let's Encrypt, it then starts the ACME HTTP-01 listener on `acme_http_addr`. A listener that cannot bind is logged as `ACME HTTP-01 handler error` and does not stop ALPS.
-7. It logs `Starting server on <addr>` and starts the HTTP or HTTPS listener on `[server] addr`.
+7. With `-pledge`, on OpenBSD, it [restricts itself](#8-restricting-the-process-on-openbsd).
+8. It logs `Starting server on <addr>` and starts the HTTP or HTTPS listener on `[server] addr`.
 
 ### Exit Status
 
 | Status | When |
 | :--- | :--- |
 | `0` | `-version`, `-h`, or the end of a shutdown after SIGINT or SIGTERM. |
-| `1` | `-config` is missing; the configuration cannot be read, parsed or validated; or a startup step fails: the cluster, the server setup (the mail provider, the SMTP server URL, a plugin), WebAuthn, TLS (including an S3 bucket that cannot be reached), or the listener on `[server] addr` (for example, when the address is already in use). Also when that listener fails later, or panics. A failed step releases what the steps before it set up before ALPS exits: the TLS manager and the server are closed, and a node that has joined the cluster leaves it, as in a [shutdown](#sigint-and-sigterm). |
-| `2` | An unknown flag. ALPS prints its usage. Go also exits with status 2 after an unrecovered panic or on SIGQUIT, and prints the trace on standard error. ALPS recovers a panic on any goroutine of its own, and in any request's handler, and logs it at error level as `recovered from a panic`, with where it happened in `in` and the stack in `stack`, so such an exit is a panic on a goroutine a library started. |
+| `1` | `-config` is missing; the configuration cannot be read, parsed or validated; `-pledge` is given on another system than OpenBSD, or with a [configuration it does not work with](#what-it-does-not-work-with); or a startup step fails: the cluster, the server setup (the mail provider, the SMTP server URL, a plugin), WebAuthn, TLS (including an S3 bucket that cannot be reached), the restriction with `-pledge`, or the listener on `[server] addr` (for example, when the address is already in use). Also when that listener fails later, or panics. A failed step releases what the steps before it set up before ALPS exits: the TLS manager and the server are closed, and a node that has joined the cluster leaves it, as in a [shutdown](#sigint-and-sigterm). |
+| `2` | An unknown flag, or a `-pledge` mode other than `enforce` and `test`. ALPS prints its usage. Go also exits with status 2 after an unrecovered panic or on SIGQUIT, and prints the trace on standard error. ALPS recovers a panic on any goroutine of its own, and in any request's handler, and logs it at error level as `recovered from a panic`, with where it happened in `in` and the stack in `stack`, so such an exit is a panic on a goroutine a library started. |
 
 Errors found before the log is opened, such as `Error: -config flag is required`, `Error loading config file: ...` and `Error generating options: ...`, are written to standard error. Later fatal errors go to the `[logging]` output. Under the systemd unit, standard error goes to the journal. Under the FreeBSD script, it goes to `alps.log`.
 
@@ -366,3 +368,52 @@ Besides resolving host names, ALPS makes these lookups itself:
 - For BIMI logos: TXT `_dmarc.<domain>` and `<selector>._bimi.<domain>`.
 - At startup, for a `[plugin.caldav] server` given without a scheme: SRV `_caldavs._tcp.<domain>`, and the TXT record of the same name for the path ([CDAV.md](CDAV.md#caldav-auto-discovery)). If discovery fails, the CalDAV plugin loads without a global server.
 - At sign-in, with `[provider.multi] autodiscover = true` and a domain listed in `autodiscover_domains`: SRV `_imaps._tcp.<domain>`, then `_imap._tcp.<domain>`. An answer is kept for 15 minutes, and a lookup that fails or finds no usable record for 30 seconds ([CONFIGURATION.md](CONFIGURATION.md)).
+
+---
+
+## 8. Restricting the Process on OpenBSD
+
+On OpenBSD, ALPS can give up what it does not need while it serves, with pledge(2) and unveil(2). It is off unless asked for on the command line:
+
+```sh
+alps -config /etc/alps/config.toml -pledge enforce
+```
+
+ALPS restricts itself after it has read its configuration, certificates and logo, and just before it starts the listener on `[server] addr`. It then logs `pledge: enforce mode, pledge and unveil in effect`. If it cannot, it logs `pledge: ...` with the cause and exits with status 1. From then on:
+
+- It can use the network and the files below. It cannot start a program or open a unix socket. The promises are `stdio rpath wpath cpath inet dns`.
+- It writes no core file, since one would hold the passwords of the sessions.
+- It sees only these paths. Any other, `config.toml` included, does not exist for it:
+
+| Path | Access |
+| :--- | :--- |
+| `/etc/resolv.conf`, `/etc/hosts` | Read |
+| The [temp directory](#the-temp-directory) | Read, write, create and delete |
+| The `[logging] output` file, when there is one | Write and create, so that SIGHUP opens a new file after a rotation |
+
+The temp directory must exist before ALPS starts: without it, `-pledge` stops startup. Give ALPS one of its own with `temp_dir`, or all of `/tmp` stays visible to it.
+
+In a chroot(8), the paths are those inside it. `/etc/ssl/cert.pem`, which ALPS reads before it restricts itself, must be there too, or no TLS connection to a mail server can be verified.
+
+### What It Does Not Work With
+
+With `-pledge`, ALPS refuses to start when the configuration has one of these, and names it:
+
+- `[logging] output = "syslog"`, which needs a unix socket;
+- `[tls] provider = "letsencrypt"`, which keeps certificates in `cache_dir`. `provider = "file"` works;
+- `[cluster]`, which has not been tested with it;
+- the maildir provider, alone or as a backend of `multi`, which needs the maildirs and the password file;
+- a `command` that changes passwords, in `[plugin.password.options]` or in a backend of `multi`, while the plugin is enabled. An `endpoint` works.
+
+### Finding What Is Missing
+
+A system call outside the promises ends ALPS with SIGABRT, and every session with it. `-pledge test` restricts ALPS in the same way, but such a call fails with `ENOSYS` instead. Run a new version or a changed configuration with it first.
+
+Neither mode logs what was refused, and a hidden file only looks like a missing one. ktrace(1) shows both:
+
+```sh
+ktrace -t pn -f alps.ktrace alps -config /etc/alps/config.toml -pledge test
+kdump -f alps.ktrace
+```
+
+A `PLDG` line is a call outside the promises, with the promise it needs. The `NAMI` lines are the paths ALPS looked up.
