@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: '切换 GPG 加密',
     decryptedSuccess: '此消息内容已通过 GPG 进行端到端加密。',
+    unsigned: '解密后的内容未签名。',
+    signatureVerified: '解密后的内容已通过签名验证，所用密钥为',
+    signatureUnverified: '无法验证解密后内容的签名。',
     decryptedFailed: '此消息已加密，但服务器上未找到相匹配的可用于解密的私钥。',
     passphraseRequired: '需要 GPG 加密短语',
     passphraseSetTitle: '设置 GPG 加密短语',

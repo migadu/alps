@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'تشغيل تشفير GPG أو إيقافه',
     decryptedSuccess: 'كان محتوى هذه الرسالة مشفّرًا تشفيرًا تامًا بين الطرفين باستخدام GPG.',
+    unsigned: 'المحتوى المفكوك تشفيره غير موقّع.',
+    signatureVerified: 'تم التحقق من توقيع المحتوى المفكوك تشفيره باستخدام المفتاح',
+    signatureUnverified: 'تعذّر التحقق من توقيع المحتوى المفكوك تشفيره.',
     decryptedFailed: 'هذه الرسالة مشفّرة، لكن لم يُعثَر على الخادم على مفتاح خاص مطابق لفك تشفيرها.',
     passphraseRequired: 'عبارة مرور GPG مطلوبة',
     passphraseSetTitle: 'تعيين عبارة مرور GPG',

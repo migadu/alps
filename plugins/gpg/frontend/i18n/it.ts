@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Attiva/disattiva crittografia GPG',
     decryptedSuccess: 'Il contenuto di questo messaggio è stato crittografato end-to-end con GPG.',
+    unsigned: 'Il contenuto decifrato non è firmato.',
+    signatureVerified: 'Firma del contenuto decifrato verificata con la chiave',
+    signatureUnverified: 'Impossibile verificare la firma del contenuto decifrato.',
     decryptedFailed: 'Questo messaggio è crittografato ma non è stata trovata una chiave privata corrispondente sul server per decrittografarlo.',
     passphraseRequired: 'Passphrase GPG richiesta',
     passphraseSetTitle: 'Imposta passphrase GPG',

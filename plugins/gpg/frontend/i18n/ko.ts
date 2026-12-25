@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'GPG 암호화 켜기/끄기',
     decryptedSuccess: '이 메일의 내용은 GPG로 종단 간 암호화되었습니다.',
+    unsigned: '복호화된 내용에 서명이 없습니다.',
+    signatureVerified: '다음 키로 복호화된 내용의 서명을 확인했습니다.',
+    signatureUnverified: '복호화된 내용의 서명을 확인할 수 없습니다.',
     decryptedFailed: '이 메일은 암호화되어 있지만 서버에서 복호화에 필요한 개인 키를 찾을 수 없습니다.',
     passphraseRequired: 'GPG 암호 문구 필요',
     passphraseSetTitle: 'GPG 암호 문구 설정',

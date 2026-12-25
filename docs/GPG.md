@@ -2,7 +2,7 @@
 
 The gpg plugin adds OpenPGP encryption to ALPS. It signs and encrypts the body of an outgoing message, and it decrypts encrypted messages in the reader.
 
-All of the cryptography runs in the browser, with OpenPGP.js 6.3.0. The page loads the library the first time it needs it. The server only stores the user's keyring and hands it back. It never receives the passphrase or an unlocked private key.
+All of the cryptography runs in the browser, with OpenPGP.js 6.3.2. The page loads the library the first time it needs it. The server only stores the user's keyring and hands it back. It never receives the passphrase or an unlocked private key.
 
 Recipients' public keys come from their contacts on the CardDAV server, so the plugin depends on the carddav plugin (see [CDAV.md](CDAV.md)).
 
@@ -31,7 +31,7 @@ A `[plugin.gpg]` section that says `enabled = false` keeps the plugin out. If an
 
 ### The carddav Dependency
 
-The plugin finds recipients' keys through carddav's `/contacts` route. Without carddav, or for a user with no CardDAV server (neither the administrator's nor one of the user's own, see [CDAV.md](CDAV.md#connections-in-settings)), that lookup fails, and every encrypted send to anyone other than yourself stops with an error and is not sent. Generating, importing and reading do not use carddav.
+The plugin finds recipients' keys through carddav's `/contacts` route. Without carddav, or for a user with no CardDAV server (neither the administrator's nor one of the user's own, see [CDAV.md](CDAV.md#connections-in-settings)), that lookup fails, and every encrypted send to anyone other than yourself stops with an error and is not sent. Generating, importing and decrypting work without carddav. Verifying a signature from a contact needs their public key in the address book.
 
 ### The Mail Server
 
@@ -80,7 +80,7 @@ A tab that shows no keypair saves without `replace=1`. If a keypair was stored m
 
 ### Generating a Keypair
 
-**Generate New Keypair** asks for a new passphrase, then asks for it again. If the two differ, ALPS says so and asks again. An empty passphrase is refused in the prompt, and Cancel stops without a keypair. OpenPGP.js then creates the keypair with `type: 'ecc'` and `curve: 'curve25519'`. That gives an OpenPGP v4 key with an Ed25519 primary key for signing and a Curve25519 subkey for encryption.
+**Generate New Keypair** asks for a new passphrase, then asks for it again. If the two differ, ALPS says so and asks again. An empty passphrase is refused in the prompt, and Cancel stops without a keypair. OpenPGP.js then creates the keypair with `type: 'ecc'` and `curve: 'curve25519Legacy'`. That gives an OpenPGP v4 key with an Ed25519 primary key for signing and a Curve25519 subkey for encryption.
 
 - The key does not expire.
 - Its user ID is the account's display name (Settings > Identity) with the account's own address, or the address alone when no display name is set. A login that is not an email address, such as a bare user name, gives no address part, and stands as the name when no display name is set.
@@ -137,9 +137,11 @@ A cancelled passphrase prompt stops the send without a message. Any other error 
 
 For each recipient, the plugin takes the bare address (`bob@example.com` from `Bob <bob@example.com>`) and searches the contacts with `GET /contacts?query=<address>`. That is a CardDAV text search on the cards' `FN` or `EMAIL` in every address book the server lists (see [CDAV.md](CDAV.md#address-books-and-calendars)). Its results include every card whose name or addresses contain the address.
 
-From the results, the plugin takes the first card that both has a public key and lists the recipient's address among its email addresses. The address must equal one of the card's addresses, compared bare and without regard to case, so a card for `superbob@example.com` does not qualify for `bob@example.com`.
+The plugin considers cards that have a public key and list the recipient's address among their email addresses. The address must equal one of the card's addresses, compared bare and without regard to case, so a card for `superbob@example.com` does not qualify for `bob@example.com`.
 
-The card's public key is its preferred `KEY` property. In ALPS it is the contact's **Public Key** field. Its value must be an ASCII-armored public key block. A `KEY` in another form, such as a URI or binary data, cannot be read, and the send stops with an error.
+The card's public key is its preferred `KEY` property. In ALPS it is the contact's **Public Key** field. Its value must be an ASCII-armored public key block. The key must have a valid self-certified user ID for that address and a usable encryption key. OpenPGP.js checks certification, expiration and revocation. ALPS skips unusable cards and stops the send if no key qualifies or the qualifying cards disagree on the primary key fingerprint.
+
+A self-certification says the key owner claims the address. ALPS relies on the configured CardDAV service for the key and does not pin fingerprints across lookups. Confirm the fingerprint with the recipient independently before relying on a contact’s key.
 
 Your account's own address, the one you signed in as, is not looked up, because the message is always encrypted to your own key. Any other address of yours, such as an identity's, is looked up like any recipient's.
 
@@ -183,7 +185,9 @@ Before the reader shows a message body, the plugin looks for `-----BEGIN PGP MES
 - An info banner says *The content of this message was end-to-end encrypted with GPG.*
 - If decryption fails, the encrypted text stays as it is, under an error banner that names the cause: *This encrypted message could not be read. It may be damaged.* for a block that does not read, *No private GPG key is stored. Import or generate one in Settings.*, *Could not read your GPG keys. Please try again.*, *Decryption was cancelled.* for a cancelled prompt, *This message was not encrypted to your stored GPG key.* when none of the keys the message names is yours, and *Could not decrypt this message with your GPG key.* for any other failure.
 
-ALPS does not check the signature of a message it decrypts. The banner says only that the content was encrypted, not who sent it.
+The same banner reports the signature separately. It identifies unsigned content, shows the primary key fingerprint when every signature verifies, and warns when a signature cannot be verified. Verification covers only the decrypted content. The outer mail headers and any text around an inline block remain outside that signature.
+
+For a single From address, ALPS checks against the public half of your own key for your account address. For other addresses it searches the configured CardDAV address books by that address while opening encrypted mail. This lookup can take up to five seconds. The same address, self-certification and fingerprint agreement checks apply as on send. OpenPGP.js verifies the signature with that key. If the key is unavailable or the signature does not verify, the decrypted content is still readable.
 
 Only the message reader decrypts. The print view uses the original message.
 

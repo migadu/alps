@@ -140,6 +140,15 @@ describe('an encrypted message to an address that other contacts contain', () =>
     expect(openpgp.encrypt).not.toHaveBeenCalled();
   });
 
+  it('requires matching cards to agree on the key fingerprint', async () => {
+    addressBook([
+      { email: 'ada@example.com', public_key: 'ADA-KEY' },
+      { email: 'ada@example.com', public_key: 'OTHER-KEY' },
+    ]);
+    expect(await send(['ada@example.com'])).toBe(false);
+    expect(openpgp.encrypt).not.toHaveBeenCalled();
+  });
+
   it('encrypts to the contact the address belongs to, past one that only contains it, in any case', async () => {
     addressBook([
       { name: 'Super Bob', email: 'superbob@example.com', public_key: 'SUPERBOB-KEY' },

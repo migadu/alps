@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'GPG Şifrelemesini Aç/Kapat',
     decryptedSuccess: 'Bu iletinin içeriği GPG ile uçtan uca şifrelenmişti.',
+    unsigned: 'Şifresi çözülen içerik imzalanmamış.',
+    signatureVerified: 'Şifresi çözülen içeriğin imzası şu anahtarla doğrulandı',
+    signatureUnverified: 'Şifresi çözülen içeriğin imzası doğrulanamadı.',
     decryptedFailed: 'Bu ileti şifreli, ancak sunucuda şifresini çözecek eşleşen bir özel anahtar bulunamadı.',
     passphraseRequired: 'GPG Anahtar Parolası Gerekli',
     passphraseSetTitle: 'GPG Anahtar Parolası Belirle',

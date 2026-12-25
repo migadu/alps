@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Slå GPG-kryptering til/fra',
     decryptedSuccess: 'Indholdet af denne besked var end-to-end-krypteret med GPG.',
+    unsigned: 'Det dekrypterede indhold er ikke signeret.',
+    signatureVerified: 'Signaturen på det dekrypterede indhold er bekræftet med nøglen',
+    signatureUnverified: 'Signaturen på det dekrypterede indhold kunne ikke bekræftes.',
     decryptedFailed: 'Denne besked er krypteret, men der blev ikke fundet en matchende privat nøgle på serveren til at dekryptere den.',
     passphraseRequired: 'GPG-adgangssætning påkrævet',
     passphraseSetTitle: 'Angiv GPG-adgangssætning',

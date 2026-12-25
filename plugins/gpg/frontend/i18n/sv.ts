@@ -13,6 +13,9 @@ export default {
 
     toggleEncryption: 'Slå på eller av GPG-kryptering',
     decryptedSuccess: 'Meddelandets innehåll var krypterat hela vägen med GPG.',
+    unsigned: 'Det dekrypterade innehållet är inte signerat.',
+    signatureVerified: 'Signaturen för det dekrypterade innehållet har verifierats med nyckeln',
+    signatureUnverified: 'Det gick inte att verifiera signaturen för det dekrypterade innehållet.',
     decryptedFailed: 'Meddelandet är krypterat, men det finns ingen privat nyckel på servern som kan dekryptera det.',
     passphraseRequired: 'GPG-lösenfras krävs',
     passphraseSetTitle: 'Välj GPG-lösenfras',
