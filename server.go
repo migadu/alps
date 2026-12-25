@@ -38,9 +38,10 @@ type Server struct {
 	Scheduler   *Scheduler
 	Options     *Options
 
-	router       *Router
-	plugins      []Plugin
-	closePlugins sync.Once
+	router         *Router
+	plugins        []Plugin
+	closePlugins   sync.Once
+	clusterNotices clusterEventWindow
 
 	WebAuthn *webauthn.WebAuthn // Global WebAuthn instance
 
@@ -56,8 +57,9 @@ type Server struct {
 
 func newServer(logger Logger, options *Options) (*Server, error) {
 	s := &Server{
-		logger:  logger,
-		Options: options,
+		logger:         logger,
+		Options:        options,
+		clusterNotices: clusterEventWindow{started: time.Now()},
 	}
 
 	wa, err := newWebAuthn(logger, options.WebAuthn)

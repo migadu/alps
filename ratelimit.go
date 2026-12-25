@@ -677,7 +677,7 @@ func getClientIP(r *http.Request, trustedProxies []*net.IPNet) string {
 	return remoteIPStr
 }
 
-// newEventID returns a random ID for one cluster rate-limit event.
+// newEventID returns a random ID for one cluster event.
 func newEventID() string {
 	var b [16]byte
 	_, _ = rand.Read(b[:])

@@ -184,3 +184,19 @@ func TestCluster_EnrolmentNoticeWindow(t *testing.T) {
 	assert.Equal(t, http.StatusOK, n.inbox(s))
 	assert.Equal(t, 1, n.reads(), "only sign-in should read the record")
 }
+
+func TestCluster_NoticeWindowStartsFreshAndStaysBounded(t *testing.T) {
+	now := time.Now().UTC()
+	w := clusterEventWindow{started: now}
+	prior := clusterEvent{ID: newEventID(), Timestamp: now.Add(-time.Millisecond)}
+	assert.False(t, w.accept(prior, now), "a notice from before this node started")
+	for range maxClusterNotices {
+		if !w.accept(clusterEvent{ID: newEventID(), Timestamp: now}, now) {
+			t.Fatal("fresh notice declined before reaching capacity")
+		}
+	}
+	assert.False(t, w.accept(clusterEvent{ID: newEventID(), Timestamp: now}, now))
+	later := now.Add(time.Minute)
+	assert.True(t, w.accept(clusterEvent{ID: newEventID(), Timestamp: later}, later))
+	assert.Len(t, w.seen, 1)
+}
