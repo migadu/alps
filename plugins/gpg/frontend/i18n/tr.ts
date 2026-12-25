@@ -57,6 +57,6 @@ export default {
     passphraseMismatch: 'Anahtar parolaları eşleşmiyor. Tekrar deneyin.',
     missingPublicKeys: 'Şifrelenemiyor: Şu adresler için açık anahtar eksik:\n{keys}',
     imageUnreadable: 'İletideki bir resim okunamadığı için ileti gönderilmedi. Tekrar deneyin veya resmi kaldırıp yeniden ekleyin.',
-    attachmentsNotEncryptable: 'Ekler şifrelenemez ve şifrelenmeden gönderilir. Ekleri kaldırın veya ekleri göndermek için şifrelemeyi kapatın.'
+    fileUnreadable: '“{name}” dosyası okunamadığı için ileti gönderilmedi. Tekrar deneyin veya dosyayı kaldırıp yeniden ekleyin.'
   }
 };

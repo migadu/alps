@@ -1,9 +1,11 @@
 // Base64 has no "-", so no line of a part can be taken for one of these.
 const boundary = 'alps-encrypted-body';
 const relatedBoundary = 'alps-encrypted-related';
+const mixedBoundary = 'alps-encrypted-mixed';
 
-/** An image the HTML shows, which refers to it by its Content-ID. */
-export interface EnclosedImage {
+/** A file or an image that is encrypted with the message. */
+export interface EnclosedPart {
+    /** What the HTML refers to it by, or empty. */
     contentId: string;
     /** Its media type, with a charset where it has one. */
     type: string;
@@ -43,14 +45,16 @@ function filenameParameter(name: string): string {
 }
 
 /**
- * An image's part. A quoted image comes with the type and the Content-ID its
- * sender gave it, so what cannot stand in a header is left out, as the server
- * leaves it out of a message that is not encrypted.
+ * The part of a file or an image. One carried from another message comes with
+ * the type and the Content-ID its sender gave it, so what cannot stand in a
+ * header is left out, as the server leaves it out of a message that is not
+ * encrypted. Nor can a file be a multipart, which would be read as parts of
+ * the message: browsers call a saved web page one.
  */
-function imagePart({ contentId, type, filename, content }: EnclosedImage): string {
+function enclosedPart(disposition: 'inline' | 'attachment', { contentId, type, filename, content }: EnclosedPart): string {
     const headers = [
-        `Content-Type: ${/^[\w.+-]+\/[\w.+-]+(?:; ?charset="?[\w.:-]+"?)?$/.test(type) ? type : 'application/octet-stream'}`,
-        `Content-Disposition: inline;\r\n ${filenameParameter(filename)}`,
+        `Content-Type: ${/^(?!multipart\/)[\w.+-]+\/[\w.+-]+(?:; ?charset="?[\w.:-]+"?)?$/i.test(type) ? type : 'application/octet-stream'}`,
+        `Content-Disposition: ${disposition};\r\n ${filenameParameter(filename)}`,
     ];
     if (/^[\x21-\x7e]{1,900}$/.test(contentId) && !/[<>]/.test(contentId)) headers.push(`Content-ID: <${contentId}>`);
     return part(headers, content);
@@ -71,13 +75,18 @@ function multipart(contentType: string, separator: string, parts: string[]): str
  * The MIME entity that is encrypted into a PGP/MIME message (RFC 3156): the
  * plain text and, for a message written in rich text, its HTML beside it. It
  * says what each is, which a bare encrypted text cannot. The images the HTML
- * shows stand beside the two, where a client looks a `cid:` reference up.
+ * shows stand beside the two, where a client looks a `cid:` reference up, and
+ * the attached files after all of it.
  */
-export function mimeEntity(text: string, html: string, images: EnclosedImage[] = []): Uint8Array {
+export function mimeEntity(text: string, html: string, images: EnclosedPart[] = [], files: EnclosedPart[] = []): Uint8Array {
     let entity = textPart('text/plain', text);
     if (html) entity = multipart('multipart/alternative', boundary, [entity, textPart('text/html', html)]);
     if (html && images.length) {
-        entity = multipart('multipart/related; type="multipart/alternative"', relatedBoundary, [entity, ...images.map(imagePart)]);
+        entity = multipart('multipart/related; type="multipart/alternative"', relatedBoundary,
+            [entity, ...images.map(image => enclosedPart('inline', image))]);
+    }
+    if (files.length) {
+        entity = multipart('multipart/mixed', mixedBoundary, [entity, ...files.map(file => enclosedPart('attachment', file))]);
     }
     return new TextEncoder().encode(entity);
 }

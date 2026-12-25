@@ -1,6 +1,6 @@
 # OpenPGP Encryption (GPG)
 
-The gpg plugin adds OpenPGP encryption to ALPS. It signs and encrypts the body of an outgoing message, and it decrypts encrypted messages in the reader.
+The gpg plugin adds OpenPGP encryption to ALPS. It signs and encrypts an outgoing message, its text, images and attached files, and it decrypts encrypted messages in the reader.
 
 All of the cryptography runs in the browser, with OpenPGP.js 6.3.2. The page loads the library the first time it needs it. The server only stores the user's keyring and hands it back. It never receives the passphrase or an unlocked private key.
 
@@ -124,15 +124,14 @@ The plugin adds a lock button, **Toggle GPG Encryption**, to the composer toolba
 
 With the button on, the plugin does the following when the message is sent, after the Undo countdown that follows Send:
 
-1. It refuses to send a message with attached files: *Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.* That covers new uploads and files carried over from another message: a forward's attachments and a reopened draft's. The images a rich-text message shows in its text do not count as files, and are encrypted with it (see [Images in the Text](#images-in-the-text)).
-2. It looks up a public key for every To, Cc and Bcc recipient except your account's own address (see [Finding Recipient Keys](#finding-recipient-keys)).
-3. If any recipient has no key, an alert names them (*Cannot encrypt: Missing public keys for: …*) and nothing is sent.
-4. It reads the images the message shows in its text.
-5. It unlocks your private key.
-6. It signs the body, with those images, with your private key and encrypts it to every recipient's key and to your own.
-7. The message is sent as PGP/MIME, with the encrypted text in place of the original body.
+1. It looks up a public key for every To, Cc and Bcc recipient except your account's own address (see [Finding Recipient Keys](#finding-recipient-keys)).
+2. If any recipient has no key, an alert names them (*Cannot encrypt: Missing public keys for: …*) and nothing is sent.
+3. It reads the attached files, and the images the message shows in its text (see [Files and Images](#files-and-images)).
+4. It unlocks your private key.
+5. It signs the text, with those files and images, with your private key and encrypts it all to every recipient's key and to your own.
+6. The message is sent as PGP/MIME, with the encrypted text in place of the original body.
 
-A cancelled passphrase prompt stops the send without a message. Any other error in these steps stops the send with an alert: *No private GPG key is stored. Import or generate one in Settings.* for an account with no private key, *Could not read your GPG keys. Please try again.* when the keyring cannot be read, *The message was not sent, because an image in it could not be read. Try again, or remove the image and insert it again.* when that happens, and *Could not encrypt this message. Please try again.* for anything else. The underlying error is written to the browser console. Whenever the send stops, the composer window comes back with the message as written.
+A cancelled passphrase prompt stops the send without a message. Any other error in these steps stops the send with an alert: *No private GPG key is stored. Import or generate one in Settings.* for an account with no private key, *Could not read your GPG keys. Please try again.* when the keyring cannot be read, *The message was not sent, because the file “…” could not be read. Try again, or remove the file and attach it again.*, or the same about an image in it, when that happens, and *Could not encrypt this message. Please try again.* for anything else. The underlying error is written to the browser console. Whenever the send stops, the composer window comes back with the message as written.
 
 ### Finding Recipient Keys
 
@@ -156,7 +155,7 @@ multipart/encrypted; protocol="application/pgp-encrypted"
   application/octet-stream     the armored message, encrypted.asc
 ```
 
-- What is encrypted is a MIME entity. For a message written in rich text it is a `multipart/alternative` with the plain text and the HTML, so the recipient keeps the formatting; for one in plain text it is a `text/plain` part. Images the HTML shows stand beside the `multipart/alternative` in a `multipart/related`, each under the Content-ID the HTML names. The browser builds, signs and encrypts it.
+- What is encrypted is a MIME entity. For a message written in rich text it is a `multipart/alternative` with the plain text and the HTML, so the recipient keeps the formatting; for one in plain text it is a `text/plain` part. Images the HTML shows stand beside the `multipart/alternative` in a `multipart/related`, each under the Content-ID the HTML names. Attached files follow all of it in a `multipart/mixed`, with their names and types. The browser builds, signs and encrypts it.
 - The result is one ASCII-armored `-----BEGIN PGP MESSAGE-----` block. The browser sends it to the server as the message's text, with `pgp_mime=1`, and the server writes the envelope around it. The server refuses, with status `400`, a message so marked that has an HTML body, an attachment, or any text outside the block, and a draft so marked.
 - Your own key is the public half of your unlocked private key. Encrypting to it lets you read the copy in Sent.
 - The copy saved to Sent is the same message, with a Bcc header when it had Bcc recipients.
@@ -164,15 +163,15 @@ multipart/encrypted; protocol="application/pgp-encrypted"
 
 ALPS used to send inline PGP, an armored block in a `text/plain` part. It still reads those messages (see [Inline PGP](#inline-pgp)).
 
-### Images in the Text
+### Files and Images
 
-A signature logo, an image inserted or pasted in the text, and an image shown in a forwarded message are encrypted with the text, in a message written in rich text.
+Everything the composer lists as an attachment is encrypted with the message: new uploads, a forwarded message's files and a reopened draft's. So are the images of a message written in rich text: a signature logo, an image inserted or pasted in the text, and an image shown in a forwarded message.
 
-- An image is one of these when the message's HTML refers to it by Content-ID. The composer may list it as an attachment all the same: some mail programs file the images of a text as attachments, and a forward keeps them listed. Any other file stops the send, also one the text links to.
+- An image belongs to the text when the message's HTML refers to it by Content-ID. The composer may list it as an attachment all the same: some mail programs file the images of a text as attachments, and a forward keeps them listed. Any other file is encrypted as an attachment.
 - A reply can carry a part that the message it answers files inline and does not show, such as a PDF. The composer does not list it, so an encrypted reply leaves it out.
-- The browser needs the images themselves. One that a saved draft holds, or the forwarded message, is read back from the mail server when the message is sent. In a draft it is found by its Content-ID, and the send stops if the draft does not hold it. One that no draft holds yet is taken from the composer. An inserted image is lost to it when the page is loaded again before a draft was saved: the send then stops, and the image has to be inserted again.
-- The request names none of them. The draft that held them is deleted once the message is sent, as after any send, and so is an uploaded image that no draft holds yet.
-- Encryption makes an image about 1.9 times as large. All of them travel in one request, of which the server reads 32 MiB, so about 17 MiB of images fit in a message, and less where the mail server's own limit is lower. A larger message is refused with `413 message_too_large`, and one that takes longer to arrive than `read_timeout_sec` with `408 upload_timed_out`. Nothing is sent, and the composer comes back with the message as written.
+- The browser needs the files themselves. One that a saved draft holds, or the forwarded message, is read back from the mail server when the message is sent, as it is stored there. In a draft, an image of the text is found by its Content-ID, and a file has to have the name the composer lists. One that no draft holds yet is taken from the page it was added in, which no longer has it when it is loaded again before a draft was saved. When a file cannot be read, the send stops, and an alert names it.
+- The request names none of them. The draft that held them is deleted once the message is sent, as after any send, and so is an upload that no draft holds yet.
+- Encryption makes a file about 1.9 times as large. All of them travel in one request, of which the server reads 32 MiB, so about 17 MiB of files and images fit in a message, and less where the mail server's own limit is lower. A larger message is refused with `413 message_too_large`, and one that takes longer to arrive than `read_timeout_sec` with `408 upload_timed_out`. Nothing is sent, and the composer comes back with the message as written.
 
 ---
 
@@ -208,7 +207,7 @@ Only the message reader decrypts. The print view uses the original message.
 
 ## 7. What Is and Is Not Encrypted
 
-The plugin encrypts the message body only, with the images it shows, at send time. It replaces the send request's text with the armored message, empties its HTML, removes the fields that name the images and marks the request `pgp_mime`. Every other part of the request goes as the composer built it. So the subject, the From, To, Cc and Bcc addresses and the other headers are not encrypted. Attached files are not encrypted either: a send with them is refused instead. The plugin does nothing when a file is uploaded or a draft is saved, so the drafts ALPS saves to the Drafts folder while you write, and the images in them, are stored unencrypted until the message is sent or the draft discarded.
+The plugin encrypts the message's text, the images it shows and the attached files, their names and types included, at send time. It replaces the send request's text with the armored message, empties its HTML, removes the fields that name the files and images and marks the request `pgp_mime`. Every other part of the request goes as the composer built it. So the subject, the From, To, Cc and Bcc addresses and the other headers are not encrypted. The plugin does nothing when a file is uploaded or a draft is saved, so an uploaded file is on the ALPS server unencrypted until a draft holds it, and the drafts ALPS saves to the Drafts folder while you write, with their files and images, are stored unencrypted until the message is sent or the draft discarded.
 
 The encrypted message also carries, unencrypted, the ID of each key it is encrypted to, Bcc recipients' keys included, so every recipient can see which keys those are.
 

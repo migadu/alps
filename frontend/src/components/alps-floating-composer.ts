@@ -3,8 +3,8 @@ import { customElement, eventOptions, property, state } from 'lit/decorators.js'
 import { consume } from '@lit/context';
 import {
   appendAttachmentFields, appendSenderFields, bccRecipients, composeContext,
-  discardedInlineAfterSave, draftContentKey, incompleteSender, inlineImageSource, keptAfterSave,
-  postedAttachments, previewFile, quoteSourceAfterSave, recoverUploads, releaseOmittedUploads,
+  attachmentSource, discardedInlineAfterSave, draftContentKey, incompleteSender, keptAfterSave, localFile,
+  postedAttachments, quoteSourceAfterSave, recoverUploads, releaseOmittedUploads,
   recipientField, reconcileSavedAttachments, uploadGone,
 } from '../store/compose-store';
 import type { ComposerInstance, ComposeStore } from '../store/compose-store';
@@ -1389,7 +1389,7 @@ export class AlpsFloatingComposer extends LitElement {
 
   private _imageSource = (id: string): File | string | undefined => {
     const c = this.composeStore.getComposer(this.instance.id) ?? this.instance;
-    return inlineImageSource(c, c.attachments?.find(a => a.inline && a.contentId === id));
+    return attachmentSource(c, c.attachments?.find(a => a.inline && a.contentId === id));
   };
 
   private _pickImages() {
@@ -1440,7 +1440,8 @@ export class AlpsFloatingComposer extends LitElement {
         const currentAttachments = composer?.attachments || [];
         const contentId = inline && imageTypes.includes(file.type) ? tempId + '@alps' : '';
         const newAttachment = {
-          ...(contentId && { inline: true, inserted: true, contentId, [previewFile]: file }),
+          ...(contentId && { inline: true, inserted: true, contentId }),
+          [localFile]: file,
           _tempId: tempId,
           filename: file.name,
           size: file.size,

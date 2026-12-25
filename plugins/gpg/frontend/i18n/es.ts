@@ -57,6 +57,6 @@ export default {
     passphraseMismatch: 'Las contraseñas no coinciden. Por favor, inténtalo de nuevo.',
     missingPublicKeys: 'No se puede cifrar: faltan claves públicas para:\n{keys}',
     imageUnreadable: 'El mensaje no se ha enviado porque no se ha podido leer una imagen que contiene. Inténtalo de nuevo, o elimina la imagen y vuelve a insertarla.',
-    attachmentsNotEncryptable: 'Los archivos adjuntos no se pueden cifrar y se enviarían sin cifrar. Elimina los archivos adjuntos o desactiva el cifrado para enviarlos.'
+    fileUnreadable: 'El mensaje no se ha enviado porque no se ha podido leer el archivo «{name}». Inténtalo de nuevo, o elimina el archivo y vuelve a adjuntarlo.'
   }
 };

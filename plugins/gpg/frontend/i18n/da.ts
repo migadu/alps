@@ -57,6 +57,6 @@ export default {
     passphraseMismatch: 'Adgangssætningerne er ikke ens. Prøv igen.',
     missingPublicKeys: 'Kan ikke kryptere: Der mangler offentlige nøgler for:\n{keys}',
     imageUnreadable: 'Beskeden blev ikke sendt, fordi et billede i den ikke kunne læses. Prøv igen, eller fjern billedet og indsæt det igen.',
-    attachmentsNotEncryptable: 'Vedhæftede filer kan ikke krypteres og ville blive sendt ukrypteret. Fjern de vedhæftede filer, eller slå kryptering fra for at sende dem.'
+    fileUnreadable: 'Beskeden blev ikke sendt, fordi filen »{name}« ikke kunne læses. Prøv igen, eller fjern filen og vedhæft den igen.'
   }
 };

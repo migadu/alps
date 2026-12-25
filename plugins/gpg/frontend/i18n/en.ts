@@ -57,6 +57,6 @@ export default {
     passphraseMismatch: 'Passphrases do not match. Please try again.',
     missingPublicKeys: 'Cannot encrypt: Missing public keys for:\n{keys}',
     imageUnreadable: 'The message was not sent, because an image in it could not be read. Try again, or remove the image and insert it again.',
-    attachmentsNotEncryptable: 'Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.'
+    fileUnreadable: 'The message was not sent, because the file “{name}” could not be read. Try again, or remove the file and attach it again.'
   }
 };
