@@ -21,6 +21,8 @@ With `[cluster] enabled = true` (default `false`), the ALPS nodes join one gossi
 2. **Login rate-limit events.** With rate limiting on (the default), every attempt a node records (a success, refused credentials or an error) is sent to all the other nodes, so the limits and lockouts apply across the whole cluster. A node can receive the same event more than once, but it counts it only once. See [RATELIMIT.md](RATELIMIT.md#cluster-synchronization).
 3. **Security-key enrolment notices.** When an account enrols a security key on one node, that node tells the others. The account's sessions on those nodes then read the account's WebAuthn record on their next request. Without the notice they would wait for their periodic read, which a session in use makes at most once a minute. The notice only prompts the read, and the record on the mail server decides. If a notice is lost, the periodic read still finds the key. See [WEBAUTHN.md](WEBAUTHN.md).
 
+Enrolment notices include an event ID and a UTC timestamp. A node accepts each ID once, for up to a minute, and ignores notices dated before it started or more than a few seconds ahead of its clock. Keep node clocks synchronized. If an older node sends a notice without these fields, clocks differ or 4,096 recent IDs are already being tracked, the periodic read still picks up the change. The normal cluster key authenticates these fields along with the rest of the notice.
+
 The cluster carries nothing else:
 
 - Sessions, uploaded attachments and event streams stay on the node that holds them (see [Node-Local State](#5-node-local-state-and-session-affinity)).

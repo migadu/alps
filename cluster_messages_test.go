@@ -151,3 +151,69 @@ func TestCluster_MessagesReachWhatTheyAreFor(t *testing.T) {
 	n.server.RateLimiter = nil
 	n.server.HandleClusterMessage(sender.sent[0])
 }
+
+// A notice can travel both directly and by gossip. Only the first delivery
+// prompts a read, and a distinct enrolment prompts another one.
+func TestCluster_EnrolmentNoticeAppliedOnce(t *testing.T) {
+	n := newTestNode(t, &rawStore{entries: map[string]string{}}, newFakeClock())
+	s := n.open(nodeUser)
+	for i := 0; i < 2; i++ {
+		data, err := encodeSecondFactorMessage(nodeUser)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			n.server.HandleClusterMessage(data)
+			assert.Equal(t, http.StatusOK, n.inbox(s))
+			assert.Equal(t, i+2, n.reads())
+		}
+	}
+}
+
+func TestCluster_EnrolmentNoticeWindow(t *testing.T) {
+	n := newTestNode(t, &rawStore{entries: map[string]string{}}, newFakeClock())
+	s := n.open(nodeUser)
+	for _, ts := range []time.Time{{}, time.Now().Add(-2 * time.Minute), time.Now().Add(2 * time.Minute)} {
+		data, err := json.Marshal(map[string]any{"username": nodeUser, "timestamp": ts, "id": newEventID()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.server.HandleClusterMessage(append([]byte{clusterMessageSecondFactor}, data...))
+	}
+	n.server.HandleClusterMessage(append([]byte{clusterMessageSecondFactor}, `{"username":"ada@example.com"}`...))
+	assert.Equal(t, http.StatusOK, n.inbox(s))
+	assert.Equal(t, 1, n.reads(), "only sign-in should read the record")
+}
+
+func TestCluster_EnrolmentNoticeAllowsSmallClockSkew(t *testing.T) {
+	n := newTestNode(t, &rawStore{entries: map[string]string{}}, newFakeClock())
+	s := n.open(nodeUser)
+	ahead := clusterEvent{ID: newEventID(), Timestamp: time.Now().UTC().Add(2 * time.Second)}
+	data, err := json.Marshal(secondFactorMessage{clusterEvent: ahead, Username: nodeUser})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := append([]byte{clusterMessageSecondFactor}, data...)
+	n.server.HandleClusterMessage(msg)
+	assert.Equal(t, http.StatusOK, n.inbox(s))
+	assert.Equal(t, 2, n.reads(), "notice slightly ahead of local clock should be accepted")
+	n.server.HandleClusterMessage(msg)
+	assert.Equal(t, http.StatusOK, n.inbox(s))
+	assert.Equal(t, 2, n.reads(), "replayed notice should be ignored")
+}
+
+func TestCluster_NoticeWindowStartsFreshAndStaysBounded(t *testing.T) {
+	now := time.Now().UTC()
+	w := clusterEventWindow{started: now}
+	prior := clusterEvent{ID: newEventID(), Timestamp: now.Add(-time.Millisecond)}
+	assert.False(t, w.accept(prior, now), "a notice from before this node started")
+	for range maxClusterNotices {
+		if !w.accept(clusterEvent{ID: newEventID(), Timestamp: now}, now) {
+			t.Fatal("fresh notice declined before reaching capacity")
+		}
+	}
+	assert.False(t, w.accept(clusterEvent{ID: newEventID(), Timestamp: now}, now))
+	later := now.Add(time.Minute)
+	assert.True(t, w.accept(clusterEvent{ID: newEventID(), Timestamp: later}, later))
+	assert.Len(t, w.seen, 1)
+}
