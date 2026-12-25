@@ -242,3 +242,76 @@ func TestHTTP_BrowserSessionTokenHasServerLifetime(t *testing.T) {
 		}
 	})
 }
+
+// A browser with a current proof of its second factor can reclaim a slot
+// at capacity. An older proof still needs a challenge and must wait.
+func TestHTTP_RestoreAtSessionLimit(t *testing.T) {
+	for _, limit := range []string{"account", "global"} {
+		for _, path := range []string{"middleware", "sign-in"} {
+			t.Run(limit+"/"+path, func(t *testing.T) {
+				s := newTestServerWithOptions(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) {
+					if limit == "account" {
+						o.MaxSessionsPerUser = 1
+					} else {
+						o.MaxSessions = 1
+					}
+				})
+				s.withWebAuthn()
+				s.login()
+				s.enrolKey(newSoftKey(t), "first")
+				issued := s.sessionToken()
+
+				restore := func() response {
+					s.forgetSession()
+					if path == "middleware" {
+						return s.do("GET", "/mailboxes/INBOX", nil)
+					}
+					return s.do("POST", "/session", map[string]string{})
+				}
+
+				s.expect(restore(), http.StatusOK)
+				if _, err := s.server.Sessions.Get(issued); err == nil {
+					t.Fatal("the previous session still occupies a slot")
+				}
+				current := s.signedInSession()
+				if !current.IsAuthenticated2FA() || current.GetSessionDuration() <= 5*time.Minute {
+					t.Fatal("a verified restore should have the signed-in idle window")
+				}
+
+				s.putWebAuthn(webAuthnRecord(false, "replacement"))
+				s.expect(restore(), http.StatusServiceUnavailable)
+				if _, err := s.server.Sessions.Get(current.Token()); err != nil {
+					t.Fatalf("the signed-in browser lost its session: %v", err)
+				}
+			})
+		}
+	}
+}
+
+// An explicit sign-in needs one slot. Signing out needs none. The expired
+// cookie accompanying either request should not cost another browser a slot.
+func TestHTTP_ExplicitSessionRequestsAtCapacity(t *testing.T) {
+	for _, method := range []string{"POST", "DELETE"} {
+		t.Run(method, func(t *testing.T) {
+			s := newTestServerWithOptions(t, "smtp://127.0.0.1:1", alps.NewLogger(), func(o *alps.Options) {
+				o.MaxSessionsPerUser = 2
+			})
+			s.login()
+			first := s.sessionToken()
+			other := s.anotherBrowser()
+			other.login()
+			s.forgetSession()
+			s.expect(s.do(method, "/session", map[string]string{}), http.StatusOK)
+			if _, err := s.server.Sessions.Get(other.sessionToken()); err != nil {
+				t.Fatal("the more recent browser lost its session")
+			}
+			_, err := s.server.Sessions.Get(first)
+			if method == "DELETE" && err != nil {
+				t.Fatal("signing out with an expired cookie evicted a session")
+			}
+			if method == "POST" && err == nil {
+				t.Fatal("signing in should replace the oldest session")
+			}
+		})
+	}
+}
