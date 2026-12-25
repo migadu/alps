@@ -448,6 +448,20 @@ test("the preferred event calendar survives reload and can be overridden", async
   await page.reload();
   await expect(preferredRow.getByRole("img", { name: "Default for new events" })).toBeVisible();
 
+  // A task made from a date starts in it too, and so does one made in Tasks.
+  await page.locator("calendar-month-view").getByRole("button", { name: "Add event on Tuesday, June 16, 2026" }).press("Enter");
+  await page.locator("calendar-page calendar-event-editor").getByRole("radio", { name: "Event", exact: true }).press("ArrowRight");
+  const task = page.locator("calendar-page task-panel");
+  await expect(task.locator("#task-list option:checked")).toHaveText(preferred);
+  await task.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(task).toHaveCount(0);
+  await page.goto("/#/tasks/all");
+  await page.locator("tasks-page alps-create-button").click();
+  await expect(page.locator("tasks-page task-panel #task-list option:checked")).toHaveText(preferred);
+  await page.locator("tasks-page task-panel").getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.goto("/#/calendar/month/2026-06");
+  await expect(preferredRow).toBeVisible();
+
   await page.locator("calendar-page alps-create-button").click();
   const modal = page.locator("calendar-page calendar-event-editor");
   const picker = modal.getByLabel("Calendar", { exact: true });

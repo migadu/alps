@@ -52,18 +52,19 @@ describe('the calendar page', () => {
     const calendars = [
         { name: 'Work', description: '', path: '/cal/work/', components: ['VEVENT', 'VTODO'] },
         { name: 'Reminders', description: '', path: '/cal/reminders/', components: ['VTODO'] },
+        { name: 'Meetings', description: '', path: '/cal/meetings/', components: ['VEVENT'] },
     ];
     const rent = task('rent', { due: '2026-09-15T00:00:00Z', allDay: true });
     const passport = task('passport', {
         due: '2026-09-16T00:00:00Z', allDay: true, calendarPath: '/cal/reminders/', path: '/cal/reminders/passport.ics',
     });
 
-    async function calendarPage(tasks: TaskData[] = [rent, passport]) {
+    async function calendarPage(tasks: TaskData[] = [rent, passport], props: Record<string, unknown> = {}) {
         vi.spyOn(calendarService, 'fetchCalendars').mockResolvedValue({ calendars });
         const events = vi.spyOn(calendarService, 'fetchEvents').mockResolvedValue({ events: [] });
         const fetchTasks = vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks, calendars: [], failedCalendars: 0 });
         window.location.hash = '#/calendar/month/2026-09';
-        const el = await mount<El>('calendar-page', { i18nStore });
+        const el = await mount<El>('calendar-page', { i18nStore, ...props });
         await vi.waitFor(() => expect(el.loading).toBe(false));
         return { el, events, fetchTasks };
     }
@@ -199,6 +200,20 @@ describe('the calendar page', () => {
 
         panel.dispatchEvent(new CustomEvent('close'));
         expect(el.openTask).toBeUndefined();
+    });
+
+    it.each([
+        ['/cal/reminders/', '/cal/reminders/'],
+        ['/cal/meetings/', '/cal/work/'],
+        ['', '/cal/work/'],
+    ])('starts a new task in the default calendar, or in the first list when that takes no tasks: %s', async (preferred, expected) => {
+        const settingsStore = Object.assign(new EventTarget(), {
+            getState: () => ({ defaultEventCalendar: preferred, calendarOrder: [] }), updateSettings: vi.fn(),
+        });
+        const { el } = await calendarPage([], { settingsStore });
+        await el.openNewItem({ date: new Date(2026, 8, 16), allDay: true }, 'task');
+        await el.updateComplete;
+        expect(shadow<El>(el, 'task-panel').calendarPath).toBe(expected);
     });
 
     it('completes a task from Agenda without opening the panel and refreshes the list', async () => {

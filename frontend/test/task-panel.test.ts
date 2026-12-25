@@ -317,6 +317,32 @@ describe('the task panel, editing', () => {
         expect([el.title, el.dirty]).toEqual(['other', false]);
     });
 
+    it('adopts a late default list until the user picks one, and falls back if that list turns read-only', async () => {
+        const el = await panel({ task: undefined, editing: true, defaultList: '' });
+        expect([el.calendarPath, el.dirty]).toEqual(['/cal/work/', false]);
+
+        el.defaultList = '/cal/home/';
+        await el.updateComplete;
+        expect([el.calendarPath, el.dirty]).toEqual(['/cal/home/', false]);
+
+        const picker = shadow<El>(el, '#task-list');
+        await picker.updateComplete;
+        const select = picker.shadowRoot!.querySelector('select')!;
+        select.value = '/cal/work/';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        await el.updateComplete;
+        expect(el.calendarPath).toBe('/cal/work/');
+
+        el.defaultList = '/cal/home/';
+        el.lists = [...lists];
+        await el.updateComplete;
+        expect(el.calendarPath).toBe('/cal/work/');
+
+        el.lists = [{ ...lists[0], readOnly: true }, lists[1]];
+        await el.updateComplete;
+        expect(el.calendarPath).toBe('/cal/home/');
+    });
+
     it('on a phone starts a new task in its title, not on the back arrow', async () => {
         const el = await panel({ task: undefined, editing: true, back: true });
         await waitFor(() => el.shadowRoot?.activeElement?.id === 'task-title', 'the title focused');
@@ -346,10 +372,10 @@ describe('the tasks page and its panel', () => {
     const milk = task('milk');
     const bread = task('bread');
 
-    async function tasksPage(tasks: TaskData[] = [milk, bread]) {
+    async function tasksPage(tasks: TaskData[] = [milk, bread], props: Record<string, unknown> = {}) {
         const fetchTasks = vi.spyOn(tasksService, 'fetchTasks').mockResolvedValue({ tasks, calendars: lists, failedCalendars: 0 });
         window.location.hash = '#/tasks/all';
-        const el = await mount<El>('tasks-page', { i18nStore });
+        const el = await mount<El>('tasks-page', { i18nStore, ...props });
         await waitFor(() => !el.loading, 'the tasks');
         await el.updateComplete;
         return { el, fetchTasks };
@@ -395,6 +421,37 @@ describe('the tasks page and its panel', () => {
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         await waitFor(() => !el.shadowRoot?.querySelector('task-panel'), 'the panel closed');
         expect(el.openTask).toBeUndefined();
+    });
+
+    it.each([
+        ['no list is open', '', '/cal/home/'],
+        ['another list is open', '/cal/work/', '/cal/work/'],
+        ['a read-only list is open', '/cal/shared/', '/cal/home/'],
+    ])('starts a new task in the default calendar unless a list that takes it is open: %s', async (_, selectedCalendar, expected) => {
+        const settingsStore = Object.assign(new EventTarget(), { getState: () => ({ defaultEventCalendar: '/cal/home/' }) });
+        const { el } = await tasksPage([], { settingsStore });
+        el.lists = [...lists, { name: 'Shared', description: '', path: '/cal/shared/', readOnly: true }];
+        el.selectedCalendar = selectedCalendar;
+        await el.openCreate();
+        await el.updateComplete;
+        expect(shadow<El>(el, 'task-panel').calendarPath).toBe(expected);
+    });
+
+    it('updates a new task panel when settings load the default calendar', async () => {
+        const state = { defaultEventCalendar: '' };
+        const settingsStore = Object.assign(new EventTarget(), { getState: () => state });
+        const { el } = await tasksPage([], { settingsStore });
+        await el.openCreate();
+        await el.updateComplete;
+        const opened = shadow<El>(el, 'task-panel');
+        await opened.updateComplete;
+        expect([opened.calendarPath, opened.dirty]).toEqual(['/cal/work/', false]);
+
+        state.defaultEventCalendar = '/cal/home/';
+        settingsStore.dispatchEvent(new Event('change'));
+        await el.updateComplete;
+        await opened.updateComplete;
+        expect([opened.calendarPath, opened.dirty]).toEqual(['/cal/home/', false]);
     });
 
     it('opens Add Task in the form, and closes a new task on Cancel', async () => {

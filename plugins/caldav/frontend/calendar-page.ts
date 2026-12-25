@@ -3680,6 +3680,7 @@ export class CalendarPage extends LitElement {
                         ?back=${this.isMobile}
                         ?pending=${this.completingTask === this.openTask?.path}
                         .lists=${this.taskLists}
+                        .defaultList=${defaultEventCalendar}
                         .scheduling=${this.scheduling}
                         @edit=${() => { this.taskPanelEditing = true; }}
                         @cancel-edit=${() => {
