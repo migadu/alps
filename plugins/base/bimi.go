@@ -25,6 +25,7 @@ func sanitizeSVG(raw []byte) []byte {
 	}
 	d := xml.NewDecoder(bytes.NewReader(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))))
 	depth := 0
+	inStyle := 0
 	seenRoot := false
 	for {
 		start := d.InputOffset()
@@ -47,9 +48,13 @@ func sanitizeSVG(raw []byte) []byte {
 			if depth > 128 || (t.Name.Space != "" && t.Name.Space != "http://www.w3.org/2000/svg") {
 				return nil
 			}
-			switch strings.ToLower(t.Name.Local) {
-			case "script", "foreignobject", "animate", "animatemotion", "animatetransform", "animatecolor", "set", "discard":
+			local := strings.ToLower(t.Name.Local)
+			switch local {
+			case "script", "foreignobject", "animate", "animatemotion", "animatetransform", "animatecolor", "set", "discard",
+				"handler", "listener", "iframe", "embed", "object", "audio", "video", "animation", "prefetch":
 				return nil
+			case "style":
+				inStyle++
 			}
 			attrs := make(map[xml.Name]bool, len(t.Attr))
 			for _, attr := range t.Attr {
@@ -61,11 +66,24 @@ func sanitizeSVG(raw []byte) []byte {
 				if (name == "href" || name == "src") && !strings.HasPrefix(attr.Value, "#") {
 					return nil
 				}
+				if name == "style" {
+					if !isSafeSVGStyle(attr.Value) {
+						return nil
+					}
+				} else if !hasOnlyLocalFuncIRI(attr.Value) {
+					return nil
+				}
 			}
 		case xml.EndElement:
+			if strings.ToLower(t.Name.Local) == "style" && inStyle > 0 {
+				inStyle--
+			}
 			depth--
 		case xml.CharData:
 			if depth == 0 && len(bytes.TrimSpace(t)) != 0 {
+				return nil
+			}
+			if inStyle > 0 && !isSafeSVGStyle(string(t)) {
 				return nil
 			}
 		case xml.Directive:
@@ -76,6 +94,96 @@ func sanitizeSVG(raw []byte) []byte {
 			}
 		}
 	}
+}
+
+func isSafeSVGStyle(css string) bool {
+	if strings.ContainsRune(css, '\\') {
+		return false
+	}
+	var stripped strings.Builder
+	for i := 0; i < len(css); {
+		if i+1 < len(css) && css[i] == '/' && css[i+1] == '*' {
+			end := strings.Index(css[i+2:], "*/")
+			if end < 0 {
+				return false
+			}
+			i += end + 4
+			continue
+		}
+		stripped.WriteByte(css[i])
+		i++
+	}
+	clean := stripped.String()
+	lower := strings.ToLower(clean)
+	for _, banned := range []string{"@import", "expression(", "behavior:", "-moz-binding"} {
+		if strings.Contains(lower, banned) {
+			return false
+		}
+	}
+	return hasOnlyLocalFuncIRI(clean)
+}
+
+func isCSSSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'
+}
+
+func isCSSIdentChar(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'
+}
+
+func hasOnlyLocalFuncIRI(s string) bool {
+	lower := strings.ToLower(s)
+	for pos := 0; pos < len(lower); {
+		idx := strings.Index(lower[pos:], "url(")
+		if idx < 0 {
+			return true
+		}
+		at := pos + idx
+		if at > 0 && isCSSIdentChar(lower[at-1]) {
+			pos = at + 4
+			continue
+		}
+		i := at + 4
+		for i < len(s) && isCSSSpace(s[i]) {
+			i++
+		}
+		var quote byte
+		if i < len(s) && (s[i] == '\'' || s[i] == '"') {
+			quote = s[i]
+			i++
+			for i < len(s) && isCSSSpace(s[i]) {
+				i++
+			}
+		}
+		if i >= len(s) || s[i] != '#' {
+			return false
+		}
+		i++
+		idStart := i
+		for i < len(s) && s[i] != ')' && s[i] != '\'' && s[i] != '"' && !isCSSSpace(s[i]) {
+			i++
+		}
+		if i == idStart {
+			return false
+		}
+		for i < len(s) && isCSSSpace(s[i]) {
+			i++
+		}
+		if quote != 0 {
+			if i >= len(s) || s[i] != quote {
+				return false
+			}
+			i++
+			for i < len(s) && isCSSSpace(s[i]) {
+				i++
+			}
+		}
+		if i >= len(s) || s[i] != ')' {
+			return false
+		}
+		pos = i + 1
+	}
+	return true
 }
 
 func serveBIMILogo(ctx *alps.Context, data []byte) error {

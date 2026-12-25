@@ -49,6 +49,14 @@ func TestSanitizeSVGRequiresOneStaticLogo(t *testing.T) {
 		`<svg><use href="data:text/html,hi"/></svg>`,
 		`<svg><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://example.org"/></svg>`,
 		`<svg><a href="jav&#97;script:alert(1)"/></svg>`,
+		`<svg><handler/></svg>`,
+		`<svg><listener/></svg>`,
+		`<svg><style>@import url("https://example.org/a.css");</style></svg>`,
+		`<svg><style><![CDATA[@import "https://example.org/a.css";]]></style></svg>`,
+		`<svg><rect style="background-image:url(https://example.org/x)"/></svg>`,
+		`<svg><rect style="background:ur/**/l(https://example.org/x)"/></svg>`,
+		`<svg><rect style="background:\75rl(https://example.org/x)"/></svg>`,
+		`<svg><rect fill="url(https://example.org/grad#g)"/></svg>`,
 		`<svg>` + strings.Repeat("x", 1<<20) + `</svg>`,
 	} {
 		if got := sanitizeSVG([]byte(raw)); got != nil {
@@ -58,6 +66,8 @@ func TestSanitizeSVGRequiresOneStaticLogo(t *testing.T) {
 	for _, raw := range []string{
 		`<?xml version="1.0" encoding="UTF-8"?>` + bimiLogo,
 		`<svg><defs><path id="letter"/></defs><use href="#letter"/></svg>`,
+		`<svg><defs><linearGradient id="g"/></defs><rect fill="url(#g)"/></svg>`,
+		`<svg><style>.a{fill:#000;clip-path:url(#c)}</style><rect class="a"/></svg>`,
 	} {
 		if got := string(sanitizeSVG([]byte(raw))); got != raw {
 			t.Errorf("changed %q", raw)
