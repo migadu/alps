@@ -317,3 +317,33 @@ func TestBIMICacheBoundsSlotsAndChecksFullKey(t *testing.T) {
 		t.Fatalf("cache after cleanup = %v, %v", files, err)
 	}
 }
+
+func TestHTTP_BIMIAvatarSVGValidation(t *testing.T) {
+	n := &bimiNetwork{}
+	healthy(n)
+	stubBIMINetwork(t, n)
+	s := newTestServer(t)
+	s.login()
+
+	n.fetch = func(string) (*http.Response, error) {
+		return logoResponse(http.StatusOK, `<html><body>not an svg</body></html>`), nil
+	}
+	s.expect(s.do("GET", "/bimi/avatar?domain=html.test", nil), http.StatusNotFound)
+	healthy(n)
+	s.expect(s.do("GET", "/bimi/avatar?domain=html.test", nil), http.StatusNotFound)
+
+	// A logo already on disk is held to the same standard as a new one.
+	root, err := openBIMICache(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	newBIMICache(root, "default", "brand.test").write(bimiLogoFound, []byte(`<svg><path>`))
+	for i := 0; i < 2; i++ {
+		r := s.do("GET", "/bimi/avatar?domain=brand.test", nil)
+		s.expect(r, http.StatusOK)
+		if string(r.body) != bimiLogo || r.header.Get("Content-Disposition") != `inline; filename="avatar.svg"` {
+			t.Fatalf("unexpected logo response %q, %q", r.body, r.header.Get("Content-Disposition"))
+		}
+	}
+}
