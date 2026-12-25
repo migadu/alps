@@ -52,6 +52,6 @@ export default {
     importFailedTitle: '导入失败',
     passphraseMismatch: '加密短语不匹配，请重试。',
     missingPublicKeys: '无法加密：缺少以下收件人的公钥：\n{keys}',
-    attachmentsNotEncryptable: '附件无法通过内嵌式 PGP 进行加密，发送时将以明文 (未加密) 形式传输。请移除附件，或关闭加密功能后再发送。'
+    attachmentsNotEncryptable: '附件无法加密，发送时将以明文 (未加密) 形式传输。请移除附件，或关闭加密功能后再发送。'
   }
 };

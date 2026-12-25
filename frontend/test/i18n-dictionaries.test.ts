@@ -432,7 +432,7 @@ describe('the language picker', () => {
  */
 const LATIN_IN_CYRILLIC = new Set([
   // Protocols, standards and formats, spelled as their specifications spell them.
-  '2FA', 'ASCII', 'CalDAV', 'CardDAV', 'DAV', 'DKIM', 'DMARC', 'GPG', 'HTML', 'HTTPS', 'PGP', 'SPF', 'URL', 'WebAuthn',
+  '2FA', 'ASCII', 'CalDAV', 'CardDAV', 'DAV', 'DKIM', 'DMARC', 'GPG', 'HTML', 'HTTPS', 'SPF', 'URL', 'WebAuthn',
   // The Message-ID header ("ID поруке").
   'ID',
   // What the user types or copies: example addresses, a URL, a command.
@@ -505,7 +505,7 @@ describe('Serbian Cyrillic in its own script', () => {
   it('catches a Latin word, even beside an allowed name or inside a Cyrillic word', () => {
     expect(strayLatin('Увек додај мене у BCC')).toEqual(['BCC']);
     expect(strayLatin('Недостају параметри фасцикле или uid')).toEqual(['uid']);
-    expect(strayLatin('Прилози се не могу криптовати inline PGP-ом')).toEqual(['inline']);
+    expect(strayLatin('Прилози се не могу криптовати inline GPG-ом')).toEqual(['inline']);
     expect(strayLatin('Cc:')).toEqual(['Cc:']);
     // "Цц" spelled with a Latin "c": it looks right, and it is a Latin letter.
     expect(strayLatin('Цc')).toEqual(['c']);

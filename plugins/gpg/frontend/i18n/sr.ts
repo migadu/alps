@@ -52,6 +52,6 @@ export default {
     importFailedTitle: 'Uvoz nije uspeo',
     passphraseMismatch: 'Lozinke se ne poklapaju. Pokušajte ponovo.',
     missingPublicKeys: 'Nije moguće kriptovati poruku: Nedostaju javni ključevi za:\n{keys}',
-    attachmentsNotEncryptable: 'Prilozi se ne mogu kriptovati PGP-om u telu poruke i bili bi poslati nekriptovani. Uklonite priloge ili isključite kriptovanje da biste ih poslali.'
+    attachmentsNotEncryptable: 'Prilozi se ne mogu kriptovati i bili bi poslati nekriptovani. Uklonite priloge ili isključite kriptovanje da biste ih poslali.'
   }
 };

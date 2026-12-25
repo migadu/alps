@@ -597,3 +597,104 @@ func TestOutgoingMessage_NoLineExceedsTheRFC5322Limit(t *testing.T) {
 		})
 	}
 }
+
+const armoredMessage = "-----BEGIN PGP MESSAGE-----\n\nwcBMA0ZZ\nabcd==\n=njUN\n-----END PGP MESSAGE-----\n"
+
+// An encrypted message is laid out as RFC 3156 says, so that the recipient's
+// client decrypts it and reads the entity inside for what it is. Its armor
+// arrives as the browser made it, and nothing else is in the message.
+func TestOutgoingMessage_AnEncryptedMessageIsPGPMIME(t *testing.T) {
+	for name, text := range map[string]string{
+		"as openpgp writes it":   armoredMessage,
+		"as a form carries it":   strings.ReplaceAll(armoredMessage, "\n", "\r\n"),
+		"without its last break": strings.TrimSpace(armoredMessage),
+	} {
+		t.Run(name, func(t *testing.T) {
+			msg := outgoing()
+			msg.PGPMIME = true
+			msg.Text = text
+			h, _, raw := render(t, msg)
+
+			mediaType, params, err := h.ContentType()
+			if err != nil || mediaType != "multipart/encrypted" || params["protocol"] != "application/pgp-encrypted" {
+				t.Errorf("Content-Type = %q, %v, %v", mediaType, params, err)
+			}
+			if subject, _ := h.Subject(); subject != "Notes on the Engine" {
+				t.Errorf("Subject = %q", subject)
+			}
+			if got := structure(t, raw); got != "multipart/encrypted[application/pgp-encrypted application/octet-stream;inline]" {
+				t.Errorf("structure = %s", got)
+			}
+
+			e, err := message.Read(strings.NewReader(raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			mr := e.MultipartReader()
+			for i, want := range []string{"Version: 1", strings.ReplaceAll(strings.TrimSpace(armoredMessage), "\n", "\r\n")} {
+				p, err := mr.NextPart()
+				if err != nil {
+					t.Fatal(err)
+				}
+				body, _ := io.ReadAll(p.Body)
+				if strings.TrimSpace(string(body)) != want {
+					t.Errorf("part %d = %q, want %q", i+1, body, want)
+				}
+			}
+			if strings.Contains(strings.ReplaceAll(raw, "\r\n", ""), "\n") {
+				t.Error("a line ends without its CR")
+			}
+			if strings.Contains(raw, "hidden@example.com") {
+				t.Error("sent message contains Bcc")
+			}
+			var storedBuf bytes.Buffer
+			if _, err := msg.asStored().WriteTo(&storedBuf); err != nil {
+				t.Fatal(err)
+			}
+			stored := storedBuf.String()
+			if got := structure(t, stored); got != "multipart/encrypted[application/pgp-encrypted application/octet-stream;inline]" {
+				t.Errorf("stored structure = %s", got)
+			}
+			if !strings.Contains(stored, "hidden@example.com") {
+				t.Error("stored message omits Bcc")
+			}
+		})
+	}
+}
+
+// A message marked as encrypted carries nothing readable beside the encrypted
+// block: it is not written at all.
+func TestOutgoingMessage_AnEncryptedMessageCarriesNothingReadable(t *testing.T) {
+	for name, mutate := range map[string]func(*OutgoingMessage){
+		"plain text":          func(m *OutgoingMessage) { m.Text = "text body" },
+		"no text":             func(m *OutgoingMessage) { m.Text = "" },
+		"text before":         func(m *OutgoingMessage) { m.Text = "Hello\n" + m.Text },
+		"text after":          func(m *OutgoingMessage) { m.Text += "Regards" },
+		"text between blocks": func(m *OutgoingMessage) { m.Text += "Hello\n" + m.Text },
+		"text in the block":   func(m *OutgoingMessage) { m.Text = strings.Replace(m.Text, "abcd", "Grüße", 1) },
+		"text on begin line": func(m *OutgoingMessage) {
+			m.Text = strings.Replace(m.Text, pgpMessageStart, pgpMessageStart+" secret", 1)
+		},
+		"text on end line": func(m *OutgoingMessage) { m.Text = strings.Replace(m.Text, pgpMessageEnd, "secret "+pgpMessageEnd, 1) },
+		"one line":         func(m *OutgoingMessage) { m.Text = pgpMessageStart + "secret" + pgpMessageEnd },
+		"stray cr":         func(m *OutgoingMessage) { m.Text = strings.Replace(m.Text, "abcd==\n", "abcd==\r\r\n", 1) },
+		"a line too long":  func(m *OutgoingMessage) { m.Text = strings.Replace(m.Text, "abcd", strings.Repeat("a", 999), 1) },
+		"a public key":     func(m *OutgoingMessage) { m.Text = strings.ReplaceAll(m.Text, "MESSAGE", "PUBLIC KEY BLOCK") },
+		"an HTML body":     func(m *OutgoingMessage) { m.HTML = "<p>html body</p>" },
+		"a file":           func(m *OutgoingMessage) { m.Attachments = []Attachment{memAttachment{name: "notes.txt"}} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			msg := outgoing()
+			msg.PGPMIME = true
+			msg.Text = armoredMessage
+			mutate(msg)
+			var buf bytes.Buffer
+			if _, err := msg.WriteTo(&buf); !errors.Is(err, errNotPGPMIME) {
+				t.Errorf("err = %v", err)
+			}
+			if buf.Len() > 0 {
+				t.Errorf("wrote %q", buf.String())
+			}
+		})
+	}
+}

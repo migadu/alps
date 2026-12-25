@@ -52,6 +52,6 @@ export default {
     importFailedTitle: '匯入失敗',
     passphraseMismatch: '密碼片語不相符。請重試。',
     missingPublicKeys: '無法加密：缺少下列對象的公開金鑰：\n{keys}',
-    attachmentsNotEncryptable: '內嵌 PGP 無法加密附件，附件將以未加密的方式傳送。請移除附件，或關閉加密以傳送附件。'
+    attachmentsNotEncryptable: '附件無法加密，將以未加密的方式傳送。請移除附件，或關閉加密以傳送附件。'
   }
 };

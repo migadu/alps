@@ -124,12 +124,12 @@ The plugin adds a lock button, **Toggle GPG Encryption**, to the composer toolba
 
 With the button on, the plugin does the following when the message is sent, after the Undo countdown that follows Send:
 
-1. It refuses to send a message with attachments: *Attachments cannot be encrypted with inline PGP and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.* That covers new uploads and parts carried over from another message: a forward's attachments, a reopened draft's attachments, and, in an HTML reply or forward, the images the quoted message shows inline.
+1. It refuses to send a message with attachments: *Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.* That covers new uploads and parts carried over from another message: a forward's attachments, a reopened draft's attachments, and, in an HTML reply or forward, the images the quoted message shows inline.
 2. It looks up a public key for every To, Cc and Bcc recipient except your account's own address (see [Finding Recipient Keys](#finding-recipient-keys)).
 3. If any recipient has no key, an alert names them (*Cannot encrypt: Missing public keys for: …*) and nothing is sent.
 4. It unlocks your private key.
 5. It signs the body with your private key and encrypts it to every recipient's key and to your own.
-6. The message is sent with the encrypted text in place of the original body.
+6. The message is sent as PGP/MIME, with the encrypted text in place of the original body.
 
 A cancelled passphrase prompt stops the send without a message. Any other error in these steps stops the send with an alert: *No private GPG key is stored. Import or generate one in Settings.* for an account with no private key, *Could not read your GPG keys. Please try again.* when the keyring cannot be read, and *Could not encrypt this message. Please try again.* for anything else. The underlying error is written to the browser console. Whenever the send stops, the composer window comes back with the message as written.
 
@@ -145,10 +145,21 @@ Your account's own address, the one you signed in as, is not looked up, because 
 
 ### The Encrypted Message
 
-- The text encrypted is the plain text of the message. When you compose in rich text, the recipient gets the plain-text version, without its formatting: inline PGP cannot say that its content is HTML.
+The message goes out as PGP/MIME ([RFC 3156](https://www.rfc-editor.org/rfc/rfc3156)), whether it was written in rich text or plain text:
+
+```
+multipart/encrypted; protocol="application/pgp-encrypted"
+  application/pgp-encrypted    "Version: 1"
+  application/octet-stream     the armored message, encrypted.asc
+```
+
+- What is encrypted is a MIME entity. For a message written in rich text it is a `multipart/alternative` with the plain text and the HTML, so the recipient keeps the formatting; for one in plain text it is a `text/plain` part. The browser builds, signs and encrypts it.
+- The result is one ASCII-armored `-----BEGIN PGP MESSAGE-----` block. The browser sends it to the server as the message's text, with `pgp_mime=1`, and the server writes the envelope around it. The server refuses, with status `400`, a message so marked that has an HTML body, an attachment, or any text outside the block, and a draft so marked.
 - Your own key is the public half of your unlocked private key. Encrypting to it lets you read the copy in Sent.
-- The result is one ASCII-armored `-----BEGIN PGP MESSAGE-----` block, signed and encrypted. It replaces the text body, and the HTML body is dropped.
-- The message goes out as a single `text/plain` part (inline PGP), and the copy saved to Sent is the same message, with a Bcc header when it had Bcc recipients.
+- The copy saved to Sent is the same message, with a Bcc header when it had Bcc recipients.
+- A mail client without PGP/MIME support shows an empty message with two files, one of them `encrypted.asc`. That file can be decrypted with any OpenPGP tool, and gives the MIME entity.
+
+ALPS used to send inline PGP, an armored block in a `text/plain` part. It still reads those messages (see [Inline PGP](#inline-pgp)).
 
 ---
 
@@ -180,7 +191,7 @@ Only the message reader decrypts. The print view uses the original message.
 
 ## 7. What Is and Is Not Encrypted
 
-The plugin encrypts the message body only, at send time. It replaces the send request's text with the armored message and empties its HTML. Every other part of the request goes as the composer built it. So the subject, the From, To, Cc and Bcc addresses and the other headers are not encrypted. Attachments are not encrypted either: a send with attachments is refused instead. The plugin does nothing when a draft is saved, so the drafts ALPS saves to the Drafts folder while you write are stored unencrypted.
+The plugin encrypts the message body only, at send time. It replaces the send request's text with the armored message, empties its HTML and marks the request `pgp_mime`. Every other part of the request goes as the composer built it. So the subject, the From, To, Cc and Bcc addresses and the other headers are not encrypted. Attachments are not encrypted either: a send with attachments is refused instead. The plugin does nothing when a draft is saved, so the drafts ALPS saves to the Drafts folder while you write are stored unencrypted.
 
 The encrypted message also carries, unencrypted, the ID of each key it is encrypted to, Bcc recipients' keys included, so every recipient can see which keys those are.
 

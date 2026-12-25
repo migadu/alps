@@ -52,6 +52,6 @@ export default {
     importFailedTitle: 'Import Failed',
     passphraseMismatch: 'Passphrases do not match. Please try again.',
     missingPublicKeys: 'Cannot encrypt: Missing public keys for:\n{keys}',
-    attachmentsNotEncryptable: 'Attachments cannot be encrypted with inline PGP and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.'
+    attachmentsNotEncryptable: 'Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.'
   }
 };

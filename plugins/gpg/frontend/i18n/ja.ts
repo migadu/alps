@@ -52,6 +52,6 @@ export default {
     importFailedTitle: 'インポートに失敗しました',
     passphraseMismatch: 'パスフレーズが一致しません。もう一度お試しください。',
     missingPublicKeys: '暗号化できません。次の宛先の公開鍵がありません：\n{keys}',
-    attachmentsNotEncryptable: 'インラインPGPでは添付ファイルを暗号化できないため、暗号化されずに送信されます。添付ファイルを削除するか、暗号化をオフにして送信してください。'
+    attachmentsNotEncryptable: '添付ファイルは暗号化できないため、暗号化されずに送信されます。添付ファイルを削除するか、暗号化をオフにして送信してください。'
   }
 };

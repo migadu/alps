@@ -94,6 +94,11 @@ type OutgoingMessage struct {
 	Text        string
 	HTML        string
 	Attachments []Attachment
+
+	// PGPMIME says that Text is an armored OpenPGP message holding a whole
+	// MIME entity, which the browser encrypted: the message is written as
+	// PGP/MIME (RFC 3156). See checkPGPMIME for what it cannot carry beside it.
+	PGPMIME bool
 }
 
 // partPaths is where WriteTo puts each of msg.Attachments, in the same order:
@@ -333,6 +338,13 @@ func (msg *OutgoingMessage) write(w io.Writer, stored bool) (int64, error) {
 	// Use a counting writer to track bytes written
 	cw := &countingWriter{w: w}
 
+	if msg.PGPMIME {
+		if err := msg.writePGPMIME(cw, h); err != nil {
+			return cw.n, err
+		}
+		return cw.n, nil
+	}
+
 	hasHTML := msg.HTML != ""
 
 	if len(msg.Attachments) == 0 && !hasHTML {
@@ -527,6 +539,105 @@ func (msg *OutgoingMessage) writeRelated(w io.Writer, h mail.Header, images, fil
 	}
 	if err := root.Close(); err != nil {
 		return fmt.Errorf("failed to close mail writer: %v", err)
+	}
+	return nil
+}
+
+const (
+	pgpMessageStart = "-----BEGIN PGP MESSAGE-----"
+	pgpMessageEnd   = "-----END PGP MESSAGE-----"
+)
+
+var errNotPGPMIME = errors.New("an encrypted message holds one armored OpenPGP message, and nothing beside it")
+
+// checkPGPMIME refuses a message marked as encrypted that would carry
+// anything readable: a body beside the encrypted one, a file, or text around
+// the armored block. Armor is short lines of ASCII, so it needs no encoding of
+// its own; a line that is neither is not armor.
+func (msg *OutgoingMessage) checkPGPMIME() error {
+	text := strings.TrimSpace(msg.Text)
+	if msg.HTML != "" || len(msg.Attachments) > 0 ||
+		strings.Count(text, "-----BEGIN ") != 1 || strings.Count(text, "-----END ") != 1 {
+		return errNotPGPMIME
+	}
+	var first, last string
+	lines := 0
+	for line := range strings.Lines(text) {
+		line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+		if len(line) > 998 {
+			return errNotPGPMIME
+		}
+		for _, c := range []byte(line) {
+			if c != '\t' && (c < ' ' || c > '~') {
+				return errNotPGPMIME
+			}
+		}
+		if lines == 0 {
+			first = line
+		}
+		last = line
+		lines++
+	}
+	if lines < 2 || first != pgpMessageStart || last != pgpMessageEnd {
+		return errNotPGPMIME
+	}
+	return nil
+}
+
+// writePGPMIME writes an encrypted message as RFC 3156 lays it out:
+//
+//	multipart/encrypted
+//	  application/pgp-encrypted   the version of the format, always 1
+//	  application/octet-stream    the armored message
+//
+// The recipient's client decrypts the second part to a MIME entity, which says
+// what its content is. The names and descriptions are for a client that knows
+// nothing of PGP/MIME, and lists the two parts as files.
+func (msg *OutgoingMessage) writePGPMIME(w io.Writer, h mail.Header) error {
+	if err := msg.checkPGPMIME(); err != nil {
+		return err
+	}
+	h.SetContentType("multipart/encrypted", map[string]string{"protocol": "application/pgp-encrypted"})
+	mw, err := message.CreateWriter(w, h.Header)
+	if err != nil {
+		return fmt.Errorf("failed to create mail writer: %v", err)
+	}
+
+	var version message.Header
+	version.SetContentType("application/pgp-encrypted", nil)
+	version.Set("Content-Description", "PGP/MIME version identification")
+	if err := writeASCIIPart(mw, version, "Version: 1\r\n"); err != nil {
+		return err
+	}
+
+	// The browser's form gives CRLF line breaks and other callers may not.
+	armored := strings.ReplaceAll(strings.TrimSpace(msg.Text), "\r\n", "\n")
+	armored = strings.ReplaceAll(armored, "\n", "\r\n") + "\r\n"
+	var encrypted message.Header
+	encrypted.SetContentType("application/octet-stream", map[string]string{"name": "encrypted.asc"})
+	encrypted.SetContentDisposition("inline", map[string]string{"filename": "encrypted.asc"})
+	encrypted.Set("Content-Description", "OpenPGP encrypted message")
+	if err := writeASCIIPart(mw, encrypted, armored); err != nil {
+		return err
+	}
+
+	if err := mw.Close(); err != nil {
+		return fmt.Errorf("failed to close mail writer: %v", err)
+	}
+	return nil
+}
+
+// writeASCIIPart writes a part whose body is short lines of ASCII, as it is.
+func writeASCIIPart(parent *message.Writer, h message.Header, body string) error {
+	pw, err := parent.CreatePart(h)
+	if err != nil {
+		return fmt.Errorf("failed to create part: %v", err)
+	}
+	if _, err := io.WriteString(pw, body); err != nil {
+		return fmt.Errorf("failed to write part: %v", err)
+	}
+	if err := pw.Close(); err != nil {
+		return fmt.Errorf("failed to close part: %v", err)
 	}
 	return nil
 }
