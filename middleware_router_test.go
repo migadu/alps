@@ -1,6 +1,7 @@
 package alps
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -61,6 +62,42 @@ func TestSecurityHeadersAppliedToStaticAssets(t *testing.T) {
 				"DNS-prefetch header must be set on %q", path)
 		})
 	}
+}
+
+func TestSecurityHeadersIncludeHSTSOnHTTPS(t *testing.T) {
+	_, proxy, _ := net.ParseCIDR("10.0.0.0/8")
+	server := &Server{logger: &NilLogger{}, Options: &Options{TrustedProxies: []*net.IPNet{proxy}}}
+	router := NewRouter(server)
+	router.GET("/api/thing", func(ctx *Context) error {
+		return ctx.String(http.StatusOK, "ok")
+	})
+	router.StaticFS("", http.FS(fstest.MapFS{"app.js": &fstest.MapFile{Data: []byte("console.log(1)")}}))
+
+	for _, tc := range []struct {
+		name, scheme, peer, forwarded, want string
+	}{
+		{"direct TLS", "https", "192.0.2.1:123", "", "max-age=63072000"},
+		{"trusted proxy", "http", "10.0.0.1:123", "https", "max-age=63072000"},
+		{"direct HTTP", "http", "192.0.2.1:123", "", ""},
+		{"untrusted peer", "http", "192.0.2.1:123", "https", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, path := range []string{"/api/thing", "/app.js"} {
+				req := httptest.NewRequest(http.MethodGet, tc.scheme+"://webmail.example.com"+path, nil)
+				req.RemoteAddr = tc.peer
+				req.Header.Set("X-Forwarded-Proto", tc.forwarded)
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, req)
+				assert.Equal(t, http.StatusOK, w.Code)
+				assert.Equal(t, tc.want, w.Header().Get("Strict-Transport-Security"), path)
+			}
+		})
+	}
+
+	server.Options.HSTSIncludeSubdomains = true
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://webmail.example.com/app.js", nil))
+	assert.Equal(t, "max-age=63072000; includeSubDomains", w.Header().Get("Strict-Transport-Security"))
 }
 
 // TestBuildNamedOnEveryAnswer: the frontend a tab loaded is named on every

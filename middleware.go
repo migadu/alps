@@ -427,6 +427,13 @@ func setSecurityHeaders(h http.Header) {
 // ServeHTTP implements http.Handler.
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	setSecurityHeaders(w.Header())
+	if NewContext(w, req, r.server).IsEffectiveHTTPS() {
+		policy := "max-age=63072000"
+		if r.server != nil && r.server.Options != nil && r.server.Options.HSTSIncludeSubdomains {
+			policy += "; includeSubDomains"
+		}
+		w.Header().Set("Strict-Transport-Security", policy)
+	}
 	if r.build != "" {
 		// A tab left open for days finds out here that the frontend it is
 		// running is no longer the one being served. It rides on calls the

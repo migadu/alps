@@ -490,6 +490,7 @@ type Options struct {
 	ProxyProtocolV2From     []*net.IPNet            // TCP peers required to send a PROXY v2 header on the main listener
 	TrustedProxies          []*net.IPNet            // Proxy IPs/CIDRs whose X-Forwarded-Proto/Host headers are trusted (e.g. for CSRF origin computation behind a TLS-terminating reverse proxy)
 	TrustedOrigins          []string                // Additional origins accepted by the CSRF check (e.g. "https://webmail.example.com"), normalized to lowercase without a trailing slash
+	HSTSIncludeSubdomains   bool                    // Extend the HTTPS policy to all subdomains
 	EnforceDomain           string                  // The one domain to open alps under, as "host" or "host:port" in lower case; a page opened under another is redirected there over HTTPS. Empty redirects nothing
 	ReadTimeout             time.Duration           // HTTP read timeout, 0 means use default (10 seconds)
 	WriteTimeout            time.Duration           // HTTP write timeout, 0 means use default (60 seconds)
