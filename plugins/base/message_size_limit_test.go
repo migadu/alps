@@ -100,6 +100,22 @@ func TestHTTP_ComposeDeduplicatesAndBoundsCarriedAttachments(t *testing.T) {
 	s.expect(s.do("POST", "/messages", form), http.StatusRequestEntityTooLarge)
 }
 
+func TestHTTP_MaildirHeaderBudgetAppliesToReaderAndDownload(t *testing.T) {
+	s := newTestServer(t)
+	s.login()
+	raw := "Content-Type: multipart/mixed; boundary=b\r\n\r\n" +
+		"--b\r\nContent-Type: message/rfc822\r\n\r\n" +
+		"X: " + strings.Repeat("x", provider.MaxPartHeaderBytes-6) + "\r\n\r\nbody\r\n--b--\r\n"
+	_, uid, _, err := s.store.AppendMessage("INBOX", rawMessage(raw), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/mailboxes/INBOX/messages/" + uid.String()
+	for _, suffix := range []string{"", "/raw?part=1.1"} {
+		s.expect(s.do(http.MethodGet, path+suffix, nil), http.StatusRequestEntityTooLarge)
+	}
+}
+
 // The reader's budget includes charset conversion. The original file is
 // available for download in full, even with a warm reader cache.
 func TestHTTP_OversizedReaderTextIsAnAttachment(t *testing.T) {
