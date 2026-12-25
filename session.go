@@ -1812,10 +1812,10 @@ func (sm *SessionManager) evictOldestAttachment() bool {
 // Put connects to the mail provider and creates a new session. If authentication
 // fails, the error will be of type AuthError.
 func (sm *SessionManager) Put(username, password string) (*Session, error) {
-	return sm.put(username, password, time.Time{})
+	return sm.put(username, password, time.Time{}, "")
 }
 
-func (sm *SessionManager) put(username, password string, signedIn time.Time) (*Session, error) {
+func (sm *SessionManager) put(username, password string, signedIn time.Time, verifiedFactorID string) (*Session, error) {
 	// Connect to provider for authentication check
 	p, err := sm.connectProvider(username, password)
 	if err != nil {
@@ -1886,8 +1886,10 @@ func (sm *SessionManager) put(username, password string, signedIn time.Time) (*S
 	if !s.absoluteDeadline.IsZero() && !time.Now().Before(s.absoluteDeadline) {
 		return nil, ErrSessionExpired
 	}
-	requires2FA := s.factorID != ""
-	s.requires2FA.Store(requires2FA)
+	// Only a restore can bring proof of the current factors. Check it
+	// before deciding whether this session needs a pending slot.
+	s.requires2FA.Store(s.factorID != "")
+	s.authenticated2FA.Store(verifiedFactorID != "" && verifiedFactorID == s.factorID)
 	s.noteSecondFactorRead()
 
 	sm.locker.Lock()
@@ -1895,13 +1897,14 @@ func (sm *SessionManager) put(username, password string, signedIn time.Time) (*S
 
 	// Make room within the account first. That can satisfy both limits.
 	account := strings.ToLower(s.Address())
+	pending := s.pendingSecondFactor()
 	for sm.maxSessionsPerUser > 0 && len(sm.userSessions[account]) >= sm.maxSessionsPerUser {
-		if err := sm.evictOldest(slices.Values(sm.userSessions[account]), requires2FA); err != nil {
+		if err := sm.evictOldest(slices.Values(sm.userSessions[account]), pending); err != nil {
 			return nil, err
 		}
 	}
 	for sm.maxSessions > 0 && len(sm.sessions) >= sm.maxSessions {
-		if err := sm.evictOldest(maps.Keys(sm.sessions), requires2FA); err != nil {
+		if err := sm.evictOldest(maps.Keys(sm.sessions), pending); err != nil {
 			return nil, err
 		}
 	}
@@ -2082,7 +2085,7 @@ func (sm *SessionManager) SwitchAccount(currentSession *Session, targetUsername 
 	}
 
 	// Create new session with the linked account
-	newSession, err := sm.put(targetUsername, password, currentSession.signedIn)
+	newSession, err := sm.put(targetUsername, password, currentSession.signedIn, "")
 	if err != nil {
 		var authErr provider.AuthError
 		if errors.As(err, &authErr) {

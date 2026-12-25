@@ -448,12 +448,11 @@ func (c *Context) RestoreLoginSession() (*Session, error) {
 	if t.Username == "" || t.Password == "" {
 		return nil, ErrSessionExpired
 	}
-	session, err := c.Server.Sessions.put(t.Username, t.Password, t.SignedIn)
-	if err != nil {
-		return nil, err
+	var verifiedFactorID string
+	if t.Verified2FA {
+		verifiedFactorID = t.FactorID
 	}
-	session.SetAuthenticated2FA(t.Verified2FA && t.FactorID != "" && t.FactorID == session.factorID)
-	return session, nil
+	return c.Server.Sessions.put(t.Username, t.Password, t.SignedIn, verifiedFactorID)
 }
 
 func (c *Context) loginToken() loginToken {

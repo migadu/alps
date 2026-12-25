@@ -82,6 +82,8 @@ func TestHTTP_ARestoreThroughAnOutageKeepsTheToken(t *testing.T) {
 func TestHTTP_ARefusedTokenIsCleared(t *testing.T) {
 	s := newTestServer(t)
 	s.login()
+	other := s.anotherBrowser()
+	other.login()
 	passwd := filepath.Join(filepath.Dir(s.dir), "passwd")
 	if err := os.WriteFile(passwd, []byte(testUser+":{PLAIN}changed elsewhere\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -89,8 +91,10 @@ func TestHTTP_ARefusedTokenIsCleared(t *testing.T) {
 	s.forgetSession()
 
 	s.expect(s.do("GET", "/mailboxes/INBOX", nil), http.StatusUnauthorized)
-	for _, name := range []string{"alps_login_token", "alps_has_login_token"} {
-		if contains(s.cookieNames(), name) {
+	other.forgetSession()
+	other.expect(other.do("POST", "/session", map[string]string{}), http.StatusUnauthorized)
+	for _, name := range []string{"alps_session", "alps_logged_in", "alps_login_token", "alps_has_login_token"} {
+		if contains(s.cookieNames(), name) || contains(other.cookieNames(), name) {
 			t.Errorf("the browser still holds %s", name)
 		}
 	}
@@ -202,12 +206,16 @@ func TestHTTP_ReplacedSecondFactorRequiresVerificationOnRestore(t *testing.T) {
 	// Both ways of restoring a session require the new key.
 	b.forgetSession()
 	b.expect(b.do("GET", "/mailboxes/INBOX", nil), http.StatusUnauthorized)
+	b.forgetSession()
 	r = b.do("POST", "/session", map[string]string{})
 	b.expect(r, http.StatusOK)
 	var got map[string]any
 	r.json(t, &got)
 	if got["requires_2fa"] != true {
 		t.Fatal("token sign-in should ask for the new key")
+	}
+	if names := b.cookieNames(); contains(names, "alps_session") || !contains(names, "alps_2fa_pending") {
+		t.Fatal("the pending challenge should replace the expired session cookie")
 	}
 }
 

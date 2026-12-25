@@ -91,7 +91,7 @@ Reissuing a token after a restore, factor enrolment, password change or account 
 
 ### Session Restoration
 
-ALPS tries a restore only when the browser sends an `alps_session` cookie that names no in-memory session (for example, the server restarted, or the session reached one of its limits). It reads `alps_login_token`, decrypts it with `login_key`, and the outcome is one of these:
+ALPS tries an automatic restore on a protected request when the browser sends an `alps_session` cookie that names no in-memory session. It reads `alps_login_token`, decrypts it with `login_key` and checks the account's current factors before applying the [session caps](#session-lifetime). A token with matching verification can replace the least recently used signed-in browser when all slots are taken. A restore still awaiting verification must leave those browsers in place and may receive a 503 until a slot opens.
 
 1. **Success**: a new in-memory session is opened with the token's credentials, a new `alps_session` and `alps_logged_in` are issued with the token's persistence choice, any `alps_2fa_pending` cookie is cleared, and the request proceeds. The login token itself is not rewritten.
 2. **Second factor needed**: the restored session goes through the same second-factor check as any other. If the account requires a second factor and the token has no matching verification, ALPS closes the attempted session and answers 401. The user signs in again with the password and a current factor.
@@ -99,7 +99,7 @@ ALPS tries a restore only when the browser sends an `alps_session` cookie that n
 4. **Mail server unavailable**: the mail server cannot be reached, or a session cannot be opened for another reason (for example, the account's security-key record cannot be read). Every cookie is kept, the request gets 503 `{"error":"mail_server_unavailable"}`, and the next request tries again.
 5. **No usable token**: there is no token, or it cannot be decrypted, or its deadline has passed. The session cookies are cleared along with an unusable token cookie, and the request gets 401.
 
-Whatever the outcome, the public paths (`POST` and `DELETE /session`, `/webauthn/verify*` and plugin assets) still reach their handlers.
+Public requests to sign in, sign out, verify a second factor or load plugin assets skip automatic restoration. A sign-in opens at most one session and signing out with an expired session cookie opens none.
 
 Separately, `POST /session` with an empty username and password signs in from the token. It keeps the token's persistence choice, goes through the login rate limits like a normal sign-in (see [RATELIMIT.md](RATELIMIT.md)), asks for the second factor unless the token records verification for the current factors, and answers 400 `Missing credentials` when there is no usable token.
 
