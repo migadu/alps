@@ -14,6 +14,8 @@ import (
 	"github.com/emersion/go-message"
 	"github.com/emersion/go-message/mail"
 	"github.com/migadu/alps/provider"
+	"github.com/migadu/go-imap"
+	"github.com/migadu/go-imap/imapserver"
 	"github.com/migadu/go-smtp"
 )
 
@@ -127,6 +129,17 @@ func (msg *OutgoingMessage) partPaths() []string {
 		paths[i] = strconv.Itoa(n + 2)
 	}
 	return paths
+}
+
+// writtenStructure is the structure of the message msg writes, as an IMAP
+// server that stored it would give it: its parts are at the paths partPaths
+// says.
+func writtenStructure(msg provider.OutgoingMessageWriter) (imap.BodyStructure, error) {
+	var written bytes.Buffer
+	if _, err := msg.WriteTo(&written); err != nil {
+		return nil, err
+	}
+	return imapserver.ExtractBodyStructure(&written), nil
 }
 
 // countingWriter wraps an io.Writer and counts bytes written
