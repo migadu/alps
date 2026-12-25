@@ -283,7 +283,7 @@ func run() int {
 	httpServer.RegisterOnShutdown(safego.Func("ending the event streams", safego.Log(logger.Slog()), s.EndEventStreams))
 
 	if pledgeMode != "" {
-		if err := restrictProcess(pledgeMode, os.TempDir(), config.Logging.Output); err != nil {
+		if err := restrictProcess(pledgeMode, os.TempDir(), logger); err != nil {
 			logger.Errorf("pledge: %v", err)
 			return 1
 		}

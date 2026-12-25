@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/migadu/alps"
 	"golang.org/x/sys/unix"
 )
 
@@ -23,7 +24,7 @@ const pledgeSupported = true
 // With pledgeTest it fails with ENOSYS, and the kernel logs nothing: only
 // ktrace(1) shows it. A path that is not unveiled does not exist, in either
 // mode.
-func restrictProcess(mode, tempDir, logOutput string) error {
+func restrictProcess(mode, tempDir string, logger alps.Logger) error {
 	promises := "stdio rpath wpath cpath inet dns"
 	if mode == pledgeTest {
 		promises += " error"
@@ -55,12 +56,15 @@ func restrictProcess(mode, tempDir, logOutput string) error {
 		{"/etc/hosts", "r"},
 		{tempDir, "rwc"},
 	}
-	switch logOutput {
-	case "", "stdout", "stderr":
-	default:
-		// The file alone, not its directory. unveil(2) remembers a file by its
-		// name, so SIGHUP opens a new one after a rotation.
-		unveils = append(unveils, entry{logOutput, "wc"})
+	if path := alps.LogFilePath(logger); path != "" {
+		// Only the file the logger opened. It may have been moved aside
+		// for rotation since then. unveil(2) remembers it by name.
+		if info, err := os.Stat(path); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("checking the log file: %w", err)
+		} else if info != nil && info.IsDir() {
+			return fmt.Errorf("the log file %s is now a directory", path)
+		}
+		unveils = append(unveils, entry{path, "wc"})
 	}
 	for _, u := range unveils {
 		if err := unix.Unveil(u.path, u.perm); err != nil {

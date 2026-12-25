@@ -389,7 +389,9 @@ ALPS restricts itself after it has read its configuration, certificates and logo
 | :--- | :--- |
 | `/etc/resolv.conf`, `/etc/hosts` | Read |
 | The [temp directory](#the-temp-directory) | Read, write, create and delete |
-| The `[logging] output` file, when there is one | Write and create, so that SIGHUP opens a new file after a rotation |
+| The log file ALPS opened | Write and create, so that SIGHUP opens a new file after a rotation |
+
+If ALPS falls back to standard error, it grants no extra access for `[logging] output`. If a directory replaces the log file between opening it and checking it for unveil(2), startup stops.
 
 The temp directory must exist before ALPS starts: without it, `-pledge` stops startup. Give ALPS one of its own with `temp_dir`, or all of `/tmp` stays visible to it.
 

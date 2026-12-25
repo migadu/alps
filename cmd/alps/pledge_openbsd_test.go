@@ -54,9 +54,19 @@ func pledgeTestDir(t *testing.T) string {
 
 func TestPledgeHidesFiles(t *testing.T) {
 	if dir, child := pledgedChild(); child {
-		tmp, log := filepath.Join(dir, "tmp"), filepath.Join(dir, "alps.log")
-		if err := restrictProcess(pledgeEnforce, tmp, log); err != nil {
+		tmp := filepath.Join(dir, "tmp")
+		var config Config
+		config.Logging.Output = filepath.Join(dir, "alps.log")
+		logger := config.ToLogger()
+		// Rotation can also happen during startup, before the lock.
+		if err := os.Rename(config.Logging.Output, config.Logging.Output+".0"); err != nil {
 			t.Fatal(err)
+		}
+		if err := restrictProcess(pledgeEnforce, tmp, logger); err != nil {
+			t.Fatal(err)
+		}
+		if reopened, err := logger.Reopen(); err != nil || !reopened {
+			t.Errorf("reopening the log: reopened=%v err=%v", reopened, err)
 		}
 		if _, err := os.ReadFile(filepath.Join(dir, "config.toml")); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("reading the config file: %v, want it hidden", err)
@@ -85,11 +95,52 @@ func TestPledgeHidesFiles(t *testing.T) {
 	}
 }
 
+// After a fallback to stderr there is no log file to reopen.
+func TestPledgeKeepsFilesHiddenAfterLogFallback(t *testing.T) {
+	if dir, child := pledgedChild(); child {
+		var config Config
+		config.Logging.Output = dir
+		logger := config.ToLogger()
+		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), logger); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "other.log"), nil, 0o600); err == nil {
+			t.Error("a file outside the temp directory can be written")
+		}
+		return
+	}
+	if out, err := runPledgedChild(t, pledgeTestDir(t)); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+func TestPledgeChecksTheLogIsStillAFile(t *testing.T) {
+	if dir, child := pledgedChild(); child {
+		var config Config
+		path := filepath.Join(dir, "alps.log")
+		config.Logging.Output = path
+		logger := config.ToLogger()
+		if err := os.Rename(path, path+".0"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), logger); err == nil || !strings.Contains(err.Error(), path) {
+			t.Errorf("a directory in place of the log file: %v", err)
+		}
+		return
+	}
+	if out, err := runPledgedChild(t, pledgeTestDir(t)); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
 // The system's file types are read before they are hidden, so that a file has
 // the same type with -pledge as without it.
 func TestPledgeKeepsTheFileTypes(t *testing.T) {
 	if dir, child := pledgedChild(); child {
-		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), ""); err != nil {
+		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), nil); err != nil {
 			t.Fatal(err)
 		}
 		// One that OpenBSD's list has and Go's own does not.
@@ -108,7 +159,7 @@ func TestPledgeKeepsTheFileTypes(t *testing.T) {
 
 func TestPledgeKeepsTheNetwork(t *testing.T) {
 	if dir, child := pledgedChild(); child {
-		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), ""); err != nil {
+		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), nil); err != nil {
 			t.Fatal(err)
 		}
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -131,7 +182,7 @@ func TestPledgeKeepsTheNetwork(t *testing.T) {
 
 func TestPledgeEnforceEndsTheProcess(t *testing.T) {
 	if dir, child := pledgedChild(); child {
-		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), ""); err != nil {
+		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), nil); err != nil {
 			t.Fatal(err)
 		}
 		_, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM, 0)
@@ -154,21 +205,21 @@ func TestPledgeEnforceEndsTheProcess(t *testing.T) {
 func TestPledgeNeedsTheTempDirectory(t *testing.T) {
 	// Refused before anything is restricted, so no child is needed.
 	dir := t.TempDir()
-	if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "missing"), ""); !errors.Is(err, fs.ErrNotExist) {
+	if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "missing"), nil); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a missing temp directory: %v", err)
 	}
 	file := filepath.Join(dir, "file")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := restrictProcess(pledgeEnforce, file, ""); err == nil {
+	if err := restrictProcess(pledgeEnforce, file, nil); err == nil {
 		t.Error("a file is taken for the temp directory")
 	}
 }
 
 func TestPledgeTestFailsTheCall(t *testing.T) {
 	if dir, child := pledgedChild(); child {
-		if err := restrictProcess(pledgeTest, filepath.Join(dir, "tmp"), ""); err != nil {
+		if err := restrictProcess(pledgeTest, filepath.Join(dir, "tmp"), nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM, 0); err != unix.ENOSYS {

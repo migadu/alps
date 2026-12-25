@@ -200,6 +200,15 @@ func (l *logger) SetLevel(level slog.Level) {
 	l.level.Set(level)
 }
 
+// LogFilePath returns the path an ALPS logger reopens on SIGHUP. It is empty
+// for other destinations, including a fallback to stderr.
+func LogFilePath(l Logger) string {
+	if log, ok := l.(*logger); ok && log.file != nil {
+		return log.file.path
+	}
+	return ""
+}
+
 func (l *logger) Reopen() (bool, error) {
 	if l.file == nil {
 		return false, nil
