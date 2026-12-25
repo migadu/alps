@@ -15,8 +15,12 @@ export interface Answer {
 /** Null when there was no answer at all: offline, or a dropped connection. */
 export async function post(url: string, init: RequestInit = {}): Promise<Answer | null> {
   let response: Response;
+  const headers = new Headers(init.headers);
+  if (!headers.has('X-Requested-With')) {
+    headers.set('X-Requested-With', 'XMLHttpRequest');
+  }
   try {
-    response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, ...init, method: 'POST' });
+    response = await fetch(url, { ...init, headers, method: 'POST' });
   } catch {
     return null;
   }
