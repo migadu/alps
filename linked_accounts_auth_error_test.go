@@ -10,6 +10,22 @@ import (
 	"github.com/migadu/alps/provider"
 )
 
+func TestLinkedAccounts_OnlyVerifiedSessionsSignInToTheTarget(t *testing.T) {
+	var key fernet.Key
+	if err := key.Generate(); err != nil {
+		t.Fatal(err)
+	}
+	sm := newSessionManager(func(_, _ string) (provider.MailProvider, error) {
+		t.Fatal("only a session that completed its second factor can sign in to the target")
+		return nil, nil
+	}, nil, &NilLogger{}, 0, false, &key, time.Minute, 0, 0, 0, 0, 0, 0)
+	defer sm.Close()
+	s := &Session{manager: sm, username: "primary@example.com"}
+	if err := s.AddLinkedAccount("target@example.com", "password", "Target"); !errors.Is(err, ErrLinkNeedsSecondFactor) {
+		t.Fatalf("expected a second-factor requirement, got %v", err)
+	}
+}
+
 func TestLinkedAccounts_TargetCredentialRefusalKeepsItsCause(t *testing.T) {
 	cause := errors.New("LOGIN refused")
 	for _, refused := range []bool{false, true} {

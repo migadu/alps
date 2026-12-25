@@ -22,6 +22,21 @@ afterEach(() => {
 });
 
 describe('settings-accounts link form', () => {
+  it('offers second-factor setup before collecting passwords in a password-only session', async () => {
+    const store = Object.assign(makeStore(), { linkRequires2FA: true });
+    const el = await mount<El>('settings-accounts', {
+      i18nStore: new I18nStore(),
+      linkedAccountsStore: store,
+    });
+    shadow<HTMLElement>(el, 'alps-button').click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('form')).toBeNull();
+    expect(shadow(el, 'alps-banner').textContent).toContain('two-step verification');
+    expect(shadow(el, 'a').getAttribute('href')).toBe('#/settings/webauthn');
+    // Returning after adding a key in Settings refreshes the session's permission.
+    expect(store.fetchAccounts).toHaveBeenCalled();
+  });
+
   it('renders associated labels for all fields and focuses username on open', async () => {
     const el = await mount<El>('settings-accounts', {
       i18nStore: new I18nStore(),

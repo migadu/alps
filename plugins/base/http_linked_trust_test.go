@@ -1,6 +1,7 @@
 package alpsbase
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
@@ -192,6 +193,27 @@ func TestHTTP_LinkingAnAccountWith2FARequiresSecondFactor(t *testing.T) {
 	if err := bob.Get("linked_accounts", &stored); err == nil && len(stored.Accounts) > 0 {
 		t.Fatal("expected no changes to Bob's links")
 	}
+}
+
+func TestHTTP_LinkingRequiresTheInitiatorsSecondFactor(t *testing.T) {
+	s := newTestServer(t)
+	bob := s.addBob()
+	s.withWebAuthn()
+	s.login()
+	link := func() response {
+		return s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}})
+	}
+
+	s.expectRefusal(link(), http.StatusForbidden, "two_factor_required")
+	for _, store := range []provider.Store{s.signedInSession().Store(), bob} {
+		var links alps.LinkedAccounts
+		if err := provider.GetFresh(store, "linked_accounts", &links); !errors.Is(err, provider.ErrNoStoreEntry) {
+			t.Fatalf("expected no linked accounts record, got %v, %v", links, err)
+		}
+	}
+
+	s.enrolKey(newSoftKey(t), "laptop")
+	s.expect(link(), http.StatusOK)
 }
 
 func TestHTTP_LinkingConfirmsTheCurrentPassword(t *testing.T) {
