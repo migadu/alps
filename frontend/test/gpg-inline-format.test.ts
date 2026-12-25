@@ -58,6 +58,7 @@ describe('the text of a decrypted block', () => {
     '<ul><li><p dir="auto">one</p></li></ul>',
     '<h2 dir="auto">Title</h2><p dir="auto">Hej</p>\n',
     '<blockquote>quoted</blockquote>',
+    '<br><br><div class="alps-signature">-- <br>Johan</div>',
     '<!DOCTYPE html>\n<html><body>Hej</body></html>',
   ])('is shown as HTML when it is an HTML body: %s', async (data) => {
     expect(await read(data)).toBe(data);

@@ -238,24 +238,12 @@ export async function handlePresend(payload: any) {
         const myPubKey = privateKey.toPublic();
         publicKeys.push(myPubKey);
 
-        // Encrypt the text/html content
-        let textContent = formData.get('text') as string || '';
-        let htmlContent = formData.get('html') as string || '';
+        // Inline PGP is a block in a text/plain part, and nothing in it can
+        // say that the text inside is HTML: a recipient was shown the source,
+        // tags and all. The composer writes the plain text of a rich-text
+        // message beside its HTML, and that is what is encrypted.
+        const message = await openpgp.createMessage({ text: formData.get('text') as string || '' });
 
-        // If there's HTML, we should probably encrypt it? Standard PGP inline is text only.
-        // PGP/MIME handles multipart but is much harder to assemble manually.
-        // For inline, we'll encrypt the raw message. 
-        // If it's HTML, we might lose formatting if the receiver doesn't support PGP inline HTML.
-        // Let's just encrypt whatever format is chosen.
-        let msgToEncrypt = '';
-        if (instance.format === 'html' && htmlContent) {
-            msgToEncrypt = htmlContent;
-        } else {
-            msgToEncrypt = textContent;
-        }
-
-        const message = await openpgp.createMessage({ text: msgToEncrypt });
-        
         // Use our private key to sign the message
         const encrypted = await openpgp.encrypt({
             message,
@@ -280,6 +268,16 @@ export async function handlePresend(payload: any) {
 
 const armorStart = '-----BEGIN PGP MESSAGE-----';
 const armorEnd = '-----END PGP MESSAGE-----';
+
+// ALPS used to encrypt the HTML source of a rich-text message, and those
+// messages are still in Sent and in recipients' mail. Such a text is an HTML
+// body from end to end: it opens with a block tag or a line break, attributes
+// and all, and closes with a tag. A text that only mentions a tag is text.
+const htmlBodyStart = /^\s*<(?:!doctype\s+html|(?:html|head|body|div|p|h[1-6]|ul|ol|blockquote|pre|table|hr|br)(?=[\s/>]))[^>]*>/i;
+
+function isHtmlBody(text: string): boolean {
+    return htmlBodyStart.test(text) && text.trimEnd().endsWith('>');
+}
 
 function inlineBlock(content: string) {
     const start = content.indexOf(armorStart);
@@ -384,8 +382,7 @@ export async function handleReaderContent(payload: any) {
         let downloads: TemplateResult[] = [];
         if (inline) {
             const text = String(data);
-            const isHtml = /<html|<body|<p>|<div|<br/.test(text);
-            const replacement = isHtml ? text : escapeHtml(text).replace(/\n/g, '<br/>');
+            const replacement = isHtmlBody(text) ? text : escapeHtml(text).replace(/\n/g, '<br/>');
             body = content.slice(0, inline.start) + replacement + content.slice(inline.end);
         } else {
             ({ body, downloads } = await mimeBody(data, payload));
