@@ -73,8 +73,9 @@ debug = false
 # session the server has lost (after a restart, for one) can be restored
 # without a new sign-in, and "Stay signed in after closing the browser" can
 # keep a sign-in for up to 30 days (see docs/SESSIONS.md). Without it, no
-# login token is issued and no session is restored. A login token is accepted
-# for at most 30 days after it was issued. An invalid key stops startup.
+# login token is issued and no session is restored. All restores respect the
+# original absolute_session_hours deadline. Without "Stay signed in", the
+# token lasts at most session_minutes. An invalid key stops startup.
 # login_key is also required for linked accounts: without it, linking an
 # account is refused, because the linked accounts' passwords are stored
 # encrypted with this key. In the same way it encrypts the separate CalDAV and

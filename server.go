@@ -581,10 +581,10 @@ func (s *Server) setupMiddleware(router *Router) {
 				s.logger.Debugf("Auth middleware: session expired for %s", ctx.Request.URL.Path)
 
 				// Attempt to restore session from encrypted login token
-				username, password, verified2FA, persistent := ctx.GetLoginToken()
+				username, password, _, persistent := ctx.GetLoginToken()
 				if username != "" && password != "" {
 					s.logger.Debugf("Auth middleware: attempting session restoration from login token for %s", ctx.Request.URL.Path)
-					session, err := ctx.Server.Sessions.Put(username, password)
+					session, err := ctx.RestoreLoginSession()
 					if err != nil {
 						s.logger.Debugf("Auth middleware: session restoration failed for %s: %v", ctx.Request.URL.Path, err)
 						// Only a refusal of the password makes the token no
@@ -595,7 +595,7 @@ func (s *Server) setupMiddleware(router *Router) {
 						// cleared, and a user who came back once the server
 						// was up again had to sign in.
 						var authErr provider.AuthError
-						if !errors.As(err, &authErr) {
+						if !errors.As(err, &authErr) && !errors.Is(err, ErrSessionExpired) {
 							s.logger.Slog().Warn("session not restored",
 								"user", username,
 								"ip", ctx.ClientIP(),
@@ -609,8 +609,11 @@ func (s *Server) setupMiddleware(router *Router) {
 						ctx.SetLoginToken("", "", false, false)
 						return handleUnauthenticated(next, ctx)
 					}
-					// Restore WebAuthn 2FA verified state
-					session.SetAuthenticated2FA(verified2FA)
+					if session.needsSecondFactor() {
+						session.Close()
+						ctx.SetSession(nil)
+						return handleUnauthenticated(next, ctx)
+					}
 
 					s.logger.Debugf("Auth middleware: session restored successfully for %s", ctx.Request.URL.Path)
 					s.logger.Slog().Info("session restored",
@@ -630,12 +633,6 @@ func (s *Server) setupMiddleware(router *Router) {
 						Secure:   ctx.IsEffectiveHTTPS(),
 						MaxAge:   -1,
 					})
-					// The restored session takes the same gate as every other:
-					// the request that restored it used to run regardless.
-					if session.needsSecondFactor() {
-						s.logger.Debugf("Auth middleware: restored session needs 2FA for %s", ctx.Request.URL.Path)
-						return handleUnauthenticated(next, ctx)
-					}
 					// Continue with restored session
 					ctx.Session.ping()
 					err = next(ctx)

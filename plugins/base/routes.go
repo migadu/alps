@@ -1944,10 +1944,9 @@ func handleLogin(ctx *alps.Context) error {
 
 	// Check if we're restoring from a login token (session restoration)
 	restoredFromToken := false
-	tokenVerified2FA := false
 	if username == "" && password == "" {
 		var tokenKept bool
-		username, password, tokenVerified2FA, tokenKept = ctx.GetLoginToken()
+		username, password, _, tokenKept = ctx.GetLoginToken()
 		restoredFromToken = username != "" && password != ""
 		// A sign-in from the token has no box of its own: the token keeps
 		// the one ticked or not at the password.
@@ -1984,7 +1983,13 @@ func handleLogin(ctx *alps.Context) error {
 
 	if username != "" && password != "" {
 		// Create session to validate credentials and check 2FA status
-		s, err := ctx.Server.Sessions.Put(username, password)
+		var s *alps.Session
+		var err error
+		if restoredFromToken {
+			s, err = ctx.RestoreLoginSession()
+		} else {
+			s, err = ctx.Server.Sessions.Put(username, password)
+		}
 		var authErr provider.AuthError
 		refused := errors.As(err, &authErr)
 
@@ -2037,9 +2042,6 @@ func handleLogin(ctx *alps.Context) error {
 
 		// The second factor is asked for when the account has one, unless the
 		// token that restored the session says it was given.
-		if restoredFromToken {
-			s.SetAuthenticated2FA(tokenVerified2FA)
-		}
 		enabled := s.Requires2FA() && !s.IsAuthenticated2FA()
 		if enabled {
 			// 2FA required - store temporary session token and redirect to WebAuthn verification
@@ -2058,14 +2060,6 @@ func handleLogin(ctx *alps.Context) error {
 			// sign-in's box and no other.
 			s.SetData(keptSignedInData, kept)
 
-			// Store credentials temporarily in session memory for login token creation after 2FA verification
-			// This enables session restoration after server restart for 2FA users
-			// Using session memory instead of IMAP METADATA to avoid logging passwords
-			s.SetData("2fa_login_credentials", map[string]string{
-				"username": username,
-				"password": password,
-			})
-
 			ctx.Server.Logger().Slog().Info("sign-in awaits second factor",
 				"user", username,
 				"ip", ctx.ClientIP(),
@@ -2077,7 +2071,7 @@ func handleLogin(ctx *alps.Context) error {
 		// Always create encrypted login token to enable session restoration after server restart
 		// The token says whether 2FA was done. It used to say yes here, and
 		// restored a session past a second factor turned on later.
-		ctx.SetLoginToken(username, password, s.IsAuthenticated2FA(), kept)
+		ctx.SetSessionLoginToken(s, kept, nil)
 
 		// Set session cookie: persistent if "remember me" checked, browser session otherwise
 		ctx.SetSessionWithExpiry(s, kept)
@@ -5889,12 +5883,6 @@ func handleSwitchAccount(ctx *alps.Context) error {
 		return alps.NewHTTPError(http.StatusBadRequest, "username required")
 	}
 
-	// Get password before switching (needed for login token and session creation)
-	password, err := ctx.Session.GetLinkedAccountCredentials(targetUsername)
-	if err != nil {
-		return accountSwitchFailure(ctx, err)
-	}
-
 	// Whether the session outlives the browser, as the box said at sign-in.
 	// The login token holds it, and the new account's session and token are
 	// issued the same way.
@@ -5938,12 +5926,6 @@ func handleSwitchAccount(ctx *alps.Context) error {
 			MaxAge:   300, // 5 minutes
 		})
 
-		// Store credentials in session memory for login token creation after 2FA verification
-		// Using session memory instead of IMAP METADATA to avoid logging passwords
-		newSession.SetData("2fa_login_credentials", map[string]string{
-			"username": targetUsername,
-			"password": password,
-		})
 		newSession.SetData(keptSignedInData, kept)
 
 		ctx.Server.Logger().Slog().Info("account switch awaits second factor",
@@ -5986,7 +5968,7 @@ func handleSwitchAccount(ctx *alps.Context) error {
 
 	// Update login token for new account, preserving persistence choice
 	if origUsername != "" {
-		ctx.SetLoginToken(targetUsername, password, newSession.IsAuthenticated2FA(), kept)
+		ctx.SetSessionLoginToken(newSession, kept, nil)
 	}
 
 	return ctx.JSON(http.StatusOK, map[string]interface{}{"ok": true})

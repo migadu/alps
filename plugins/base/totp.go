@@ -257,7 +257,7 @@ func handleTOTPFinish(ctx *alps.Context) error {
 		// login token says that it was given.
 		ctx.Session.SetAuthenticated2FA(true)
 		ctx.Server.Sessions.RequireSecondFactor(ctx.Session.Username())
-		vouchInLoginToken(ctx)
+		vouchInLoginToken(ctx, creds)
 
 		answer := map[string]interface{}{"success": true}
 		if codes != nil {
@@ -431,6 +431,6 @@ func handleVerifyTOTP(ctx *alps.Context) error {
 		}
 
 		secondFactorGiven(ctx, session)
-		return completeSecondFactor(ctx, session, map[string]interface{}{}, "factor", "authenticator app")
+		return completeSecondFactor(ctx, session, creds, map[string]interface{}{}, "factor", "authenticator app")
 	})
 }

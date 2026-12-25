@@ -22,7 +22,7 @@ When SMTP has accepted a message, ALPS can finish filing it in IMAP after the br
 | --- | --- | --- | --- |
 | `alps_session` | The token that names the in-memory session | No (HttpOnly) | 30 days when the user ticked "Stay signed in after closing the browser", otherwise until the browser closes |
 | `alps_logged_in` | `1`, telling the page a session was issued | Yes | Same as `alps_session` |
-| `alps_login_token` | The encrypted login token (only with `login_key`) | No (HttpOnly) | 30 days when the user ticked "Stay signed in after closing the browser", otherwise until the browser closes |
+| `alps_login_token` | The encrypted login token (only with `login_key`) | No (HttpOnly) | Until the [token deadline](#token-lifetime) when the user ticked "Stay signed in after closing the browser", otherwise until the browser closes |
 | `alps_has_login_token` | `1`, telling the page a login token was issued. It is set only once the token itself is written: without `login_key`, or when the token cannot be encrypted, a sign-in clears both cookies instead | Yes | Same as `alps_login_token` |
 | `alps_2fa_pending` | The token of a session waiting for its second factor | No (HttpOnly) | 5 minutes |
 
@@ -67,7 +67,7 @@ Because ALPS stores Session objects in memory, **all sessions are lost if the AL
 
 ### The `alps_login_token`
 
-If you configure a `login_key` in the `[server]` section of `config.toml`, ALPS writes a second cookie, `alps_login_token`, at every successful sign-in, whatever the sign-in box says (the box only sets the cookie's expiry). For an account that signs in with a security key, the token is written only once the key or a recovery code has been given, not at the password step.
+If you configure a `login_key` in the `[server]` section of `config.toml`, ALPS writes a second cookie, `alps_login_token`, at every successful sign-in, whether or not the user ticks the box. For an account that signs in with a security key, the token is written only once the key or a recovery code has been given, not at the password step.
 
 The key is 32 random bytes, encoded as standard or URL-safe base64, or as 64 hexadecimal characters. One way to generate it:
 
@@ -77,49 +77,42 @@ openssl rand -base64 32
 
 A value that does not decode to 32 bytes stops ALPS at startup with `Error generating options: invalid login key`.
 
-The token is the JSON `{Version, Username, Password, Verified2FA, Persistent}`:
-- `Version`: the token format, currently 1. A token with a version below 1 is read as one whose second factor was not given.
-- `Username` and `Password`: the credentials the session is opened again with.
-- `Verified2FA`: whether the sign-in gave its second factor.
-- `Persistent`: the sign-in page's "Stay signed in after closing the browser" box (sent as the `remember-me` field).
-
-**This payload is encrypted and signed with `login_key` (Fernet)**. It cannot be read or changed in the browser.
+The JSON payload is encrypted and authenticated with `login_key` (Fernet). Version 2 holds the username and password, the original password sign-in time, the persistence choice, whether the second factor was given and a fingerprint of the enrolled security keys and authenticator app. Older tokens require signing in again after upgrade. Upgrade all nodes together.
 
 ### Token Lifetime
 
-A login token is refused 30 days after it was written, whether or not the box was ticked. Ordinary use does not extend it: a restore issues `alps_session` and `alps_logged_in` again (with a fresh 30-day expiry when kept) but leaves the token unchanged. A fresh token is written only by:
-- a sign-in (`POST /session`, including one made from the token itself);
-- giving the second factor at sign-in;
-- enrolling a security key, when the browser already holds a valid token;
-- a password change through the password plugin, when the token is for the same user (see [PASSWORD_CHANGE.md](PASSWORD_CHANGE.md));
-- an account switch (see [Account Switching](#account-switching)).
+The login token can restore a session until the earliest applicable limit, measured from the original password sign-in.
 
-A kept sign-in therefore lasts at most 30 days from the last of these. After that, once the in-memory session ends, the user signs in again.
+- Every token respects `absolute_session_hours` (7 days by default). A restored session and an account switch keep that same absolute deadline.
+- With **Stay signed in after closing the browser** off, the token lasts at most `session_minutes` (30 minutes by default). This limit applies to restoration even if the browser keeps a session cookie across restarts. An active in-memory session still follows the user's idle setting.
+- With the box ticked, the token lasts up to 30 days, subject to the absolute deadline above.
+
+Reissuing a token after a restore, factor enrolment, password change or account switch keeps its original sign-in time. Restoring from a token also checks the current factors. Adding, removing or replacing a security key or authenticator app means an older token cannot vouch for the new set. Using a key or entering a fresh code leaves the fingerprint unchanged.
 
 ### Session Restoration
 
 ALPS tries a restore only when the browser sends an `alps_session` cookie that names no in-memory session (for example, the server restarted, or the session reached one of its limits). It reads `alps_login_token`, decrypts it with `login_key`, and the outcome is one of these:
 
 1. **Success**: a new in-memory session is opened with the token's credentials, a new `alps_session` and `alps_logged_in` are issued with the token's persistence choice, any `alps_2fa_pending` cookie is cleared, and the request proceeds. The login token itself is not rewritten.
-2. **Second factor needed**: the restored session goes through the same second-factor check as any other. If the token does not say the second factor was given and the account has a security key, the request gets 401, and the user signs in again with the password and the key.
+2. **Second factor needed**: the restored session goes through the same second-factor check as any other. If the account requires a second factor and the token has no matching verification, ALPS closes the attempted session and answers 401. The user signs in again with the password and a current factor.
 3. **Password refused**: the mail server refuses the token's password. `alps_session`, `alps_logged_in`, `alps_login_token` and `alps_has_login_token` are cleared, and the request gets 401.
 4. **Mail server unavailable**: the mail server cannot be reached, or a session cannot be opened for another reason (for example, the account's security-key record cannot be read). Every cookie is kept, the request gets 503 `{"error":"mail_server_unavailable"}`, and the next request tries again.
-5. **No usable token**: there is no token, or it cannot be decrypted, or it is more than 30 days old. The session cookies are cleared along with an unusable token cookie, and the request gets 401.
+5. **No usable token**: there is no token, or it cannot be decrypted, or its deadline has passed. The session cookies are cleared along with an unusable token cookie, and the request gets 401.
 
 Whatever the outcome, the public paths (`POST` and `DELETE /session`, `/webauthn/verify*` and plugin assets) still reach their handlers.
 
-Separately, `POST /session` with an empty username and password signs in from the token. It keeps the token's persistence choice, goes through the login rate limits like a normal sign-in (see [RATELIMIT.md](RATELIMIT.md)), asks for the second factor unless the token records that it was given, and answers 400 `Missing credentials` when there is no usable token.
+Separately, `POST /session` with an empty username and password signs in from the token. It keeps the token's persistence choice, goes through the login rate limits like a normal sign-in (see [RATELIMIT.md](RATELIMIT.md)), asks for the second factor unless the token records verification for the current factors, and answers 400 `Missing credentials` when there is no usable token.
 
 ### Changing the Key
 
-`login_key` encrypts three things: the login tokens, the passwords stored in each account's `linked_accounts` entry, and the separate CalDAV and CardDAV passwords users save in Settings ([CDAV.md](CDAV.md#connections-in-settings)). Login tokens expire 30 days after they were written. Linked-account credentials and DAV passwords do not expire.
+`login_key` encrypts three things: the login tokens, the passwords stored in each account's `linked_accounts` entry, and the separate CalDAV and CardDAV passwords users save in Settings ([CDAV.md](CDAV.md#connections-in-settings)). Login tokens have a [limited lifetime](#token-lifetime). Linked-account credentials and DAV passwords do not expire.
 
 > [!WARNING]
 > Rotating or changing `login_key` makes every login token unreadable, so users sign in again. It also makes every stored linked-account credential unreadable, so switching to a linked account fails with 409 `relink_required`. To repair a link, the user removes the linked account and adds it again (adding an account that is still listed is refused with `This account is already linked`). Removing it after a rotation cannot clear the copy stored in the other account and returns the warning `reverse_link_not_cleared`, but adding it again rewrites both sides. A saved separate CalDAV or CardDAV password becomes unreadable too: the connection's requests fail, without falling back to the mail password, until the user enters the password again in Settings.
 
 ### "Stay signed in after closing the browser"
 
-The box on the sign-in page decides only whether the cookies that hold a session outlive the browser. Ticked, `alps_session`, `alps_login_token` and the two cookies the page reads beside them (`alps_logged_in`, `alps_has_login_token`) carry a 30-day expiry. Unticked, they are session cookies, and the browser drops them when it closes. The box is off unless the user ticks it.
+Ticking the box lets the cookies outlive the browser and gives the token the longer [restoration window](#token-lifetime). The session cookie and its hint carry a 30-day expiry. The token and its hint expire at the token deadline. With the box off (the default), all four are browser-session cookies.
 
 It does not override auto-logout: with an auto-logout time set in Settings, an idle tab still signs itself out (`DELETE /session`, which clears all four cookies), whatever the box says.
 
@@ -169,7 +162,7 @@ Because a session holds the mail connection of one account, a switch opens a new
 
 The target account's security key is skipped only when both hold: the target account has "Trust Linked Accounts" turned on, as [WEBAUTHN.md](WEBAUTHN.md#account-switching-with-2fa) describes, and the session being switched from has itself given its second factor. Otherwise the switch waits for the target's key: the current session is closed at once and its `alps_session` and `alps_logged_in` cookies are cleared, an `alps_2fa_pending` cookie (5 minutes) is set for the target account's pending session, and the answer is `{"requires_2fa":true}`. The new account's session cookie and login token are issued only once its key or a recovery code is given within that window. Until then the browser keeps the login token of the account it switched from, if it held a valid one.
 
-The switch takes the persistence choice from the browser's login token. If the browser holds a valid token, the new account's `alps_session`, `alps_logged_in` and login token follow the choice made at sign-in. A session can outlive its token: one restored on day 29, for example, can run up to `absolute_session_hours` more. If the token is no longer valid by the time of the switch, the switch clears it and issues the new account's cookies as browser-session cookies. A switch that completes at once then writes no login token. A switch that waits for the target's security key writes one, as a browser-session cookie, once the key or a recovery code is given.
+The switch takes the persistence choice from the browser's login token. If the browser holds a valid token, the new account's `alps_session`, `alps_logged_in` and login token follow the choice made at sign-in. An active session can outlive its token within the original absolute deadline. If the token is no longer valid by the time of the switch, the switch clears it and issues the new account's cookies as browser-session cookies. A switch that completes at once then writes no login token. A switch that waits for the target's security key issues a browser-session token with the original sign-in time once verification succeeds.
 
 Afterwards ALPS holds mail connections for this browser only for the account it switched to: that session's main connection and, when used, its background one. Linking, unlinking and a password change sign in to the other accounts briefly and close those sessions when done. While open, those sessions count against `max_sessions` and `max_sessions_per_user` like any other.
 

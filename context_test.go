@@ -291,9 +291,8 @@ func TestContextSetLoginToken(t *testing.T) {
 	assert.True(t, persistent)
 }
 
-// A token says whether 2FA was done at the sign-in that issued it, and one
-// from before the format said so is read as not verified: it said 2FA was
-// done at every sign-in.
+// New tokens preserve the sign-in's verification flag. Older formats
+// without the original sign-in time require a fresh sign-in.
 func TestContextLoginTokenSaysWhether2FAWasDone(t *testing.T) {
 	var key fernet.Key
 	if err := key.Generate(); err != nil {
@@ -325,7 +324,11 @@ func TestContextLoginTokenSaysWhether2FAWasDone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assert.False(t, read(&http.Cookie{Name: "alps_login_token", Value: string(earlier)}))
+	req := httptest.NewRequest("GET", "/", nil)
+	req.AddCookie(&http.Cookie{Name: "alps_login_token", Value: string(earlier)})
+	username, _, verified, _ := NewContext(httptest.NewRecorder(), req, server).GetLoginToken()
+	assert.Empty(t, username)
+	assert.False(t, verified)
 }
 
 // Dummy logger for tests
