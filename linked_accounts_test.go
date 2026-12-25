@@ -161,6 +161,7 @@ func TestLinkedAccounts_ALinkMadeFromAnotherSessionIsKept(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer ada.Close()
+			ada.SetAuthenticated2FA(true)
 			if err := ada.AddLinkedAccount("bob@example.com", "bob's password", "Bob"); err != nil {
 				t.Fatal(err)
 			}
@@ -179,6 +180,7 @@ func TestLinkedAccounts_ALinkMadeFromAnotherSessionIsKept(t *testing.T) {
 			assert.Equal(t, append(linked(before), "ada@example.com"), linked(now),
 				"the accounts B's session lists once A has linked B")
 
+			bob.SetAuthenticated2FA(true)
 			if err := bob.AddLinkedAccount("dave@example.com", "dave's password", "Dave"); err != nil {
 				t.Fatal(err)
 			}
@@ -220,6 +222,7 @@ func TestLinkedAccounts_StoredCredentialIsBoundToOwnerAndTarget(t *testing.T) {
 	}
 	defer sm.Close()
 	const target = "bob@example.com"
+	ada.SetAuthenticated2FA(true)
 	if err := ada.AddLinkedAccount(target, "bob's secret", "Bob"); err != nil {
 		t.Fatal(err)
 	}

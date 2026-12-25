@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LinkedAccountsStore } from '../src/store/linked-accounts-store';
 
 const answer = (usernames: string[]) =>
-  new Response(JSON.stringify({ accounts: usernames.map(username => ({ username })) }), {
+  new Response(JSON.stringify({ accounts: usernames.map(username => ({ username })), link_requires_2fa: false }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   });
@@ -35,6 +35,7 @@ describe('across a sign-out', () => {
     const store = new LinkedAccountsStore();
     await store.fetchAccounts();
     expect(names(store)).toEqual(['ada@work.example']);
+    expect(store.linkRequires2FA).toBe(false);
     expect(store.isInitialized()).toBe(true);
 
     const changes = vi.fn();
@@ -42,9 +43,21 @@ describe('across a sign-out', () => {
     window.dispatchEvent(new CustomEvent('session-cleared'));
 
     expect(names(store)).toEqual([]);
+    expect(store.linkRequires2FA).toBe(true);
     // What the menu and the settings page ask before they fetch.
     expect(store.isInitialized()).toBe(false);
     expect(changes).toHaveBeenCalled();
+  });
+
+  it('updates the link form when the server asks for the current session’s second factor', async () => {
+    const fetch = vi.fn(async () => answer([]));
+    vi.stubGlobal('fetch', fetch);
+    const store = new LinkedAccountsStore();
+    await store.fetchAccounts();
+    expect(store.linkRequires2FA).toBe(false);
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'two_factor_required' }), { status: 403 }));
+    await expect(store.addAccount('bob@example.com', 'other', 'owner')).rejects.toThrow('two_factor_required');
+    expect(store.linkRequires2FA).toBe(true);
   });
 
   it('drops a read that answers after the session it was made for has ended', async () => {

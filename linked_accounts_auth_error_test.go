@@ -45,6 +45,7 @@ func TestLinkedAccounts_TargetCredentialRefusalKeepsItsCause(t *testing.T) {
 				return nil, connectError
 			}, nil, &NilLogger{}, 0, false, &key, time.Minute, 0, 0, 0, 0, 0, 0)
 			s := &Session{manager: sm, username: "primary@example.com"}
+			s.SetAuthenticated2FA(true)
 			err := s.AddLinkedAccount("target@example.com", "provided password", "Target")
 			if errors.Is(err, ErrLinkedCredentialsRefused) != refused {
 				t.Errorf("credential-refusal marker on %v, want %v", err, refused)

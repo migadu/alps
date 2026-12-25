@@ -1,4 +1,5 @@
 import { createAccount, deleteAccount, expect, signInAs, test } from "./fixtures";
+import { enrolAuthenticator } from "./authenticator";
 
 test("Link Account submits the visible credentials even when fill events stay inside the field", async ({ page }) => {
   const id = Date.now();
@@ -12,6 +13,13 @@ test("Link Account submits the visible credentials even when fill events stay in
       await page.evaluate(() => { location.hash = "#/settings/accounts"; });
       const panel = page.locator("settings-accounts");
       const link = panel.getByRole("button", { name: "Link Account" });
+      await link.click();
+      await expect(panel.locator("alps-banner")).toContainText("two-step verification");
+      await expect(panel.locator("form")).toHaveCount(0);
+      await panel.getByRole("link", { name: "2FA / WebAuthn" }).click();
+      await expect(page.locator("alps-webauthn-settings")).toBeVisible();
+      await enrolAuthenticator(page);
+      await page.evaluate(() => { location.hash = "#/settings/accounts"; });
       await link.click();
       const email = panel.getByPlaceholder("Email Address");
       const password = panel.locator("#link-account-password");
@@ -42,6 +50,7 @@ test("Link Account validates the fields, clears them on cancel and submits once 
   await createAccount(owner);
   try {
     await signInAs(page, owner.address, owner.password);
+    await enrolAuthenticator(page);
     await page.evaluate(() => { location.hash = "#/settings/accounts"; });
     const panel = page.locator("settings-accounts");
     const link = panel.getByRole("button", { name: "Link Account" });

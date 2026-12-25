@@ -10,6 +10,7 @@ import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
 import { renderIcon } from '../utils/ui';
 import './alps-button';
+import './alps-banner';
 import './alps-loader';
 
 @customElement('settings-accounts')
@@ -137,7 +138,8 @@ export class SettingsAccounts extends LitElement {
             if (!this.isConnected) return;
             this.i18nStore?.addEventListener('change', this._handleStoreChange);
             this.linkedAccountsStore?.addEventListener('change', this._handleStoreChange);
-            if (this.linkedAccountsStore && !this.linkedAccountsStore.isInitialized()) {
+            // The session may just have completed setup in the 2FA pane.
+            if (this.linkedAccountsStore && (!this.linkedAccountsStore.isInitialized() || this.linkedAccountsStore.linkRequires2FA)) {
                 this.linkedAccountsStore.fetchAccounts();
             }
         });
@@ -152,7 +154,7 @@ export class SettingsAccounts extends LitElement {
     private openForm() {
         this.showAddForm = true;
         void this.updateComplete.then(() => {
-            this.renderRoot.querySelector<HTMLInputElement>('#link-account-username')?.focus();
+            this.renderRoot.querySelector<HTMLElement>('#link-account-username, a[href="#/settings/webauthn"]')?.focus();
         });
     }
 
@@ -267,13 +269,19 @@ export class SettingsAccounts extends LitElement {
                 </div>
 
                 ${!this.showAddForm ? html`
-                    <alps-button variant="normal" @click=${this.openForm}>
+                    <alps-button variant="normal" ?disabled=${isLoading} @click=${this.openForm}>
                         ${this.i18nStore?.t('linkedAccounts.addTitle')}
                     </alps-button>
                 ` : ''}
             </alps-setting-group>
 
-            ${this.showAddForm ? html`
+            ${this.showAddForm && this.linkedAccountsStore.linkRequires2FA ? html`
+                <alps-banner boxed icon="lock">
+                    <span>${this.i18nStore.t('linkedAccounts.verifyBeforeLinking')}
+                        <a href="#/settings/webauthn">${this.i18nStore.t('settings.categories.webauthn')}</a>
+                    </span>
+                </alps-banner>
+            ` : this.showAddForm ? html`
             <alps-setting-group 
                 label="${this.i18nStore?.t('linkedAccounts.addTitle')}"
                 description="${this.i18nStore?.t('linkedAccounts.description')}">

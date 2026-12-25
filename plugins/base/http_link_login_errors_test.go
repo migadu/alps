@@ -100,6 +100,7 @@ func linkErrorsServer(t *testing.T, minute, failures int) (*testServer, *atomic.
 	})
 	addLinkTarget(t, s)
 	s.login()
+	s.giveSecondFactor()
 	return s, mode
 }
 

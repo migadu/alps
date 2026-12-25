@@ -87,12 +87,12 @@ func TestHTTP_SwitchingHonoursOnlyTrustTurnedOnUnderTheRules(t *testing.T) {
 	s := newTestServer(t)
 	bob := s.addBob()
 	s.login()
+	s.giveSecondFactor()
 	s.expect(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}, "display_name": {"Bob"}}), http.StatusOK)
 
 	if err := bob.Put("webauthn", trustFromBefore("bob's key")); err != nil {
 		t.Fatal(err)
 	}
-	s.giveSecondFactor()
 	if !s.switchToBob() {
 		t.Fatal("trust from before the rules let the switch skip Bob's key")
 	}
@@ -203,7 +203,20 @@ func TestHTTP_LinkingRequiresTheInitiatorsSecondFactor(t *testing.T) {
 	link := func() response {
 		return s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}})
 	}
+	expectVerification := func(want bool) {
+		t.Helper()
+		r := s.do("GET", "/accounts", nil)
+		s.expect(r, http.StatusOK)
+		var got struct {
+			Required bool `json:"link_requires_2fa"`
+		}
+		r.json(t, &got)
+		if got.Required != want {
+			t.Fatalf("link_requires_2fa = %v, want %v", got.Required, want)
+		}
+	}
 
+	expectVerification(true)
 	s.expectRefusal(link(), http.StatusForbidden, "two_factor_required")
 	for _, store := range []provider.Store{s.signedInSession().Store(), bob} {
 		var links alps.LinkedAccounts
@@ -213,6 +226,7 @@ func TestHTTP_LinkingRequiresTheInitiatorsSecondFactor(t *testing.T) {
 	}
 
 	s.enrolKey(newSoftKey(t), "laptop")
+	expectVerification(false)
 	s.expect(link(), http.StatusOK)
 }
 
@@ -220,6 +234,7 @@ func TestHTTP_LinkingConfirmsTheCurrentPassword(t *testing.T) {
 	s := newTestServer(t)
 	s.addBob()
 	s.login()
+	s.giveSecondFactor()
 	link := func(confirm string) response {
 		return s.do("POST", "/accounts", url.Values{"current_password": {confirm}, "username": {bobUser}, "password": {bobPassword}})
 	}
@@ -271,6 +286,7 @@ func TestHTTP_LinkingAnAccountWithAnAuthenticatorApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.login()
+	s.giveSecondFactor()
 	s.expectRefusal(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}}), http.StatusForbidden, "linked_account_requires_2fa")
 }
 
@@ -278,6 +294,7 @@ func TestHTTP_LinkingConfirmationUsesTheSignedInAccountsLimits(t *testing.T) {
 	s, config := newLimitedServer(t, nil)
 	s.addBob()
 	s.login()
+	s.giveSecondFactor()
 	link := func(confirm string) response {
 		return s.do("POST", "/accounts", url.Values{"current_password": {confirm}, "username": {bobUser}, "password": {bobPassword}})
 	}

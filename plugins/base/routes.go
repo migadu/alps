@@ -5869,7 +5869,11 @@ func handleSettingsAccounts(ctx *alps.Context) error {
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to load linked accounts: " + err.Error()})
 	}
 
-	return ctx.JSON(http.StatusOK, linkedAccounts)
+	// Report the session's verification separately from the stored list.
+	return ctx.JSON(http.StatusOK, map[string]any{
+		"accounts":          linkedAccounts.Accounts,
+		"link_requires_2fa": !ctx.Session.IsAuthenticated2FA(),
+	})
 }
 
 func handleAddAccount(ctx *alps.Context) error {
@@ -5887,6 +5891,9 @@ func handleAddAccount(ctx *alps.Context) error {
 
 	if strings.EqualFold(username, ctx.Session.Username()) {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "You cannot link your own account"})
+	}
+	if !ctx.Session.IsAuthenticated2FA() {
+		return respondTwoFactorRequired(ctx)
 	}
 
 	// Linking signs in to the other account with the password given: a

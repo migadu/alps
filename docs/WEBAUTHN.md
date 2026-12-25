@@ -163,7 +163,7 @@ ALPS has an account switcher that moves between linked accounts without asking f
 
 `POST /accounts/switch` into an account that has a second factor, when trust does not waive it (see below), ends the current session at once and clears its cookie. It answers `{"requires_2fa": true}` and sets `alps_2fa_pending` for the target account for 5 minutes. The target account's key, its authenticator app's code, or one of its recovery codes, completes the switch. Leaving the key page does not return to the account switched from: its session has already ended, and the browser goes back to the sign-in page.
 
-The **"Trust Linked Accounts"** setting can waive the prompt when switching over an existing link. [Creating a link](SESSIONS.md#linked-accounts) requires the signed-in account’s current password and its second factor when enabled. The other account must be able to sign in with its password alone. If both accounts already use a second factor, sign in to each directly.
+The **"Trust Linked Accounts"** setting can waive the prompt when switching over an existing link. [Creating a link](SESSIONS.md#linked-accounts) always requires a session that has completed two-step verification and confirmation of the signed-in account’s password. The other account must be able to sign in with its password alone. If both accounts already use a second factor, sign in to each directly.
 
 ### How Trust Linked Accounts Works
 

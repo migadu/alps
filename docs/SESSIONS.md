@@ -134,7 +134,9 @@ In **Settings > Linked Accounts**, choose **Link Account**. Enter the other acco
 
 Account linking requires `[server] login_key`. Without it, `POST /accounts` answers 400 `Account linking requires login key to be configured`.
 
-The signed-in account must have completed its second factor if it has one. The form confirms its password (`current_password`) and signs in to the other account with the login and password given. Both checks use the [login rate limits](RATELIMIT.md).
+The signed-in session must have completed two-step verification. If you have only signed in with a password, **Link Account** takes you to the setup instructions. Add a security key or authenticator app in **Settings > 2FA / WebAuthn**, then return to **Linked Accounts**. Completing setup verifies this session. If the account already has a second factor, sign in with it.
+
+`GET /accounts` reports `link_requires_2fa` for the current session. Until verification, `POST /accounts` returns 403 `two_factor_required` before either password is checked. Once verified, the form confirms the current password (`current_password`) and signs in to the other account with the login and password given. Both checks use the [login rate limits](RATELIMIT.md).
 
 The form cannot verify the other account's second factor. If that account has a security key or authenticator app, the request returns 403 `linked_account_requires_2fa` and neither account gains a link. If only one account uses a second factor, start from that account after completing sign-in. When both accounts already have a second factor, use separate sign-ins. Creating or recreating a link between them is currently unavailable. Enrolling a second factor after linking still allows switching subject to the [account's verification settings](WEBAUTHN.md#account-switching-with-2fa).
 

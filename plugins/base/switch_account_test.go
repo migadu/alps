@@ -42,6 +42,7 @@ func TestSwitchAccount2FACookieClearing(t *testing.T) {
 	}), http.StatusOK)
 
 	// Link targetUser to testUser
+	s.giveSecondFactor()
 	linkRes := s.do("POST", "/accounts", url.Values{
 		"current_password": {testPassword},
 		"username":         {targetUser},

@@ -144,6 +144,9 @@ func (s *Session) AddLinkedAccount(username, password, displayName string) error
 	if strings.EqualFold(s.manager.addressOf(username), s.Address()) {
 		return ErrCannotLinkSelf
 	}
+	if !s.IsAuthenticated2FA() {
+		return ErrLinkNeedsSecondFactor
+	}
 
 	// Validate credentials by creating a temporary session
 	targetSession, err := s.manager.Put(username, password)
@@ -156,19 +159,9 @@ func (s *Session) AddLinkedAccount(username, password, displayName string) error
 	}
 	defer targetSession.Close()
 
-	// Only the initiating session has had a chance to prove a second
-	// factor. Check both accounts before writing either side of the link.
+	// The link form cannot verify the other account's second factor.
 	if targetSession.Requires2FA() {
 		return ErrLinkNeedsSecondFactor
-	}
-	if !s.IsAuthenticated2FA() {
-		enabled, err := s.webAuthnEnabled()
-		if err != nil {
-			return err
-		}
-		if enabled || s.Requires2FA() {
-			return ErrLinkNeedsSecondFactor
-		}
 	}
 
 	// Use target session's store for reading/writing METADATA

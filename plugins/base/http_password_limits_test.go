@@ -67,6 +67,7 @@ func TestHTTP_LinkingCountsAgainstTheLoginLimits(t *testing.T) {
 	s, config := newLimitedServer(t, nil)
 	addLinkTarget(t, s)
 	s.expect(s.do("POST", "/session", map[string]string{"username": testUser, "password": testPassword}), http.StatusOK)
+	s.giveSecondFactor()
 
 	for i := 0; i < config.UsernameFailsPerQuarter; i++ {
 		s.expect(s.link("wrong"), http.StatusBadRequest)
@@ -89,6 +90,7 @@ func TestHTTP_LinkingStillWorksUnderTheLimits(t *testing.T) {
 	s, config := newLimitedServer(t, nil)
 	addLinkTarget(t, s)
 	s.expect(s.do("POST", "/session", map[string]string{"username": testUser, "password": testPassword}), http.StatusOK)
+	s.giveSecondFactor()
 
 	for i := 0; i < config.UsernameFailsPerQuarter-1; i++ {
 		s.expect(s.link("wrong"), http.StatusBadRequest)

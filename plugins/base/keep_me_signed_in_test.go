@@ -143,6 +143,7 @@ func TestHTTP_TheSecondFactorFollowsTheLastSignInsChoice(t *testing.T) {
 func (s *testServer) linkBob(kept bool) {
 	s.t.Helper()
 	s.expect(s.signInKeeping(kept), http.StatusOK)
+	s.giveSecondFactor()
 	s.expect(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {bobUser}, "password": {bobPassword}, "display_name": {"Bob"}}), http.StatusOK)
 }
 

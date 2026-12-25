@@ -16,7 +16,7 @@
 // shares one account with one password (`fixtures.USER`), and changing it would
 // break `signIn` for every later spec.
 
-import { createHmac } from "node:crypto";
+import { appCode } from "./authenticator";
 import type { Browser, Locator, Page } from "@playwright/test";
 import { allowConsoleErrors, createAccount, deleteAccount, expect, signInAs, test, toast } from "./fixtures";
 
@@ -558,27 +558,6 @@ test.describe("with a security key", () => {
     expect(finishes).toHaveLength(1);
   });
 });
-
-/**
- * The code an authenticator app shows for `secret` (RFC 6238: HMAC-SHA-1, six
- * digits, a 30 second step), `stepsAway` steps from now. Worked out here as an
- * app works it out, from nothing but the setup key the dialog shows.
- */
-function appCode(secret: string, stepsAway = 0): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const letter of secret.replace(/\s+/g, "").toUpperCase()) {
-    const value = alphabet.indexOf(letter);
-    if (value < 0) throw new Error(`not a setup key: ${secret}`);
-    bits += value.toString(2).padStart(5, "0");
-  }
-  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + stepsAway));
-  const mac = createHmac("sha1", key).update(counter).digest();
-  const at = mac[mac.length - 1] & 0x0f;
-  return String((mac.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, "0");
-}
 
 test("an authenticator app is added in settings, asked for on a page of its own, and removed", async ({
   page,

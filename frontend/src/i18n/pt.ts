@@ -214,6 +214,7 @@ export const pt = {
   linkedAccounts: {
     currentPassword: "Palavra-passe da conta com sessão iniciada",
     requiresSecondFactor: "Esta conta exige validação em dois passos. Inicie sessão diretamente nessa conta.",
+    verifyBeforeLinking: "Para associar outra conta, conclua primeiro a validação em dois passos nesta conta.",
     relinkRequired: "Remova esta conta associada nas definições e volte a associá-la com a palavra-passe atual.",
     accountNotFound: "Esta conta já não está associada. Atualize a lista de contas.",
     switchSending: "Aguarde o fim do envio da mensagem ou anule o envio antes de mudar de conta.",
