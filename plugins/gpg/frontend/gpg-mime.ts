@@ -76,7 +76,7 @@ function multipart(contentType: string, separator: string, parts: string[]): str
 export function mimeEntity(text: string, html: string, images: EnclosedImage[] = []): Uint8Array {
     let entity = textPart('text/plain', text);
     if (html) entity = multipart('multipart/alternative', boundary, [entity, textPart('text/html', html)]);
-    if (images.length) {
+    if (html && images.length) {
         entity = multipart('multipart/related; type="multipart/alternative"', relatedBoundary, [entity, ...images.map(imagePart)]);
     }
     return new TextEncoder().encode(entity);

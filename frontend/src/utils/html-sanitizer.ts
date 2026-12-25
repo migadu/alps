@@ -120,7 +120,10 @@ export function cidReferencesOf(html: string): Set<string> {
       if (value === null) continue;
       const urls = name === 'srcset' ? parseSrcset(value).map((c) => c.url) : [value];
       for (const url of urls) {
-        if (isCidUrl(url)) ids.add(cidOf(url).replace(/^<|>$/g, ''));
+        if (isCidUrl(url)) {
+          const id = cidOf(url).replace(/^<|>$/g, '');
+          if (id) ids.add(id);
+        }
       }
     }
   }

@@ -3285,6 +3285,11 @@ func handleComposeNew(ctx *alps.Context) error {
 	if err := parseComposeForm(ctx.Request); err != nil {
 		return refuseComposeForm(ctx, err)
 	}
+	defer func() {
+		if ctx.Request.MultipartForm != nil {
+			_ = ctx.Request.MultipartForm.RemoveAll()
+		}
+	}()
 
 	saveAsDraft := ctx.FormValue("save_as_draft") != ""
 	// A draft is saved as the user types, several megabytes of it with its

@@ -244,4 +244,27 @@ describe('an encrypted message with images in its text', () => {
     expect(await presend('Hej', html, { attachments: [logo, file] })).toBe(false);
     expect(alerts).toEqual(['gpg.attachmentsNotEncryptable']);
   });
+
+  it('refuses an attached image file even when the HTML has an empty cid: URL', async () => {
+    const file = { name: 'photo.png', type: 'image/png', partPath: '3' };
+    expect(await presend('Hej', '<img src="cid:">', { attachments: [file] })).toBe(false);
+    expect(alerts).toEqual(['gpg.attachmentsNotEncryptable']);
+  });
+
+  it('falls back to image.type when an unsaved File has no type', async () => {
+    const file = new File([bytes], 'photo.png', { type: '' });
+    const { entity } = await send('', '<img src="cid:pasted@alps">', {
+      attachments: [{ inline: true, inserted: true, contentId: 'pasted@alps', filename: file.name, type: 'image/png', uuid: 'u1', [previewFile]: file }],
+    });
+
+    expect(enclosed(entity)[0]).toMatchObject({ id: '<pasted@alps>', type: 'image/png', content: pixel });
+  });
+
+  it('does not wrap a plain-text entity in multipart/related when html is empty', () => {
+    const raw = new TextDecoder().decode(mimeEntity('plain', '', [
+      { contentId: 'a@alps', type: 'image/png', filename: 'a.png', content: bytes },
+    ]));
+    expect(raw).not.toContain('multipart/related');
+    expect(raw).toContain('Content-Type: text/plain; charset=utf-8');
+  });
 });

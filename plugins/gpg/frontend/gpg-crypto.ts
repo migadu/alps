@@ -90,7 +90,10 @@ function remember(key: any, epoch: number): any {
 
 class GPGFailure extends Error {
     readonly translationKey: string;
-    constructor(translationKey: string) { super(translationKey); this.translationKey = translationKey; }
+    constructor(translationKey: string, options?: ErrorOptions) {
+        super(translationKey, options);
+        this.translationKey = translationKey;
+    }
 }
 
 async function getPrivateKey(openpgp: any, i18nStore?: any): Promise<any> {
@@ -228,7 +231,7 @@ async function readImages(composer: ComposerInstance, images: any[], html: strin
         return await Promise.all(current.map(image => readImage(composer, image)));
     } catch (error) {
         console.error('Reading the images to encrypt failed:', error);
-        throw new GPGFailure('gpg.imageUnreadable');
+        throw new GPGFailure('gpg.imageUnreadable', { cause: error });
     }
 }
 
@@ -237,7 +240,7 @@ async function readImage(composer: ComposerInstance, image: any): Promise<Enclos
     if (!source) throw new Error('Neither this page nor a draft holds an image.');
     const about = { contentId: bareId(image.contentId), filename: image.filename || image.name || 'image' };
     if (typeof source !== 'string') {
-        return { ...about, type: source.type, content: new Uint8Array(await source.arrayBuffer()) };
+        return { ...about, type: source.type || image.type || '', content: new Uint8Array(await source.arrayBuffer()) };
     }
     const [, type, data] = /^data:([^;,]+);base64,(.*)$/.exec(source) ?? [];
     if (data) return { ...about, type, content: Uint8Array.from(atob(data), c => c.charCodeAt(0)) };
@@ -263,9 +266,9 @@ export async function handlePresend(payload: any) {
     // A reply also carries what the message it answers files as part of its
     // body and never shows, a PDF among them. The composer does not list it,
     // so it is left out: nobody has seen that it would be sent.
-    const attachments = postedAttachments(instance).filter(a => !a.inline || !a.contentId || named.has(bareId(a.contentId)));
+    const attachments = postedAttachments(instance).filter(a => !a.inline || !bareId(a.contentId) || named.has(bareId(a.contentId)));
     const isImage = (a: any) => a.inserted || /^image\//i.test(a.type ?? '');
-    if (attachments.some(a => !named.has(bareId(a.contentId)) || !isImage(a))) {
+    if (attachments.some(a => !bareId(a.contentId) || !named.has(bareId(a.contentId)) || !isImage(a))) {
         const msg = composer?.i18nStore?.t('gpg.attachmentsNotEncryptable') as string;
         alert(msg || 'Attachments cannot be encrypted and would be sent unencrypted. Remove the attachments, or turn off encryption to send them.');
         return false; // Abort send
