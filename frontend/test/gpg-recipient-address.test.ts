@@ -9,7 +9,14 @@ import { waitFor } from './helpers/dom';
 
 /** Stands in for openpgp: a key is its armour, and the ciphertext names the keys it was made for. */
 const openpgp = vi.hoisted(() => ({
-  readKey: vi.fn(async ({ armoredKey }: { armoredKey: string }) => ({ armoredKey })),
+  readKey: vi.fn(async ({ armoredKey }: { armoredKey: string }) => ({
+    armoredKey,
+    isPrivate: () => false,
+    users: [{ userID: { email: armoredKey === 'BOB-KEY' ? 'Bob@Example.com' : 'ada@example.com' } }],
+    getPrimaryUser: vi.fn(async () => ({})),
+    getEncryptionKey: vi.fn(async () => ({})),
+    getFingerprint: () => armoredKey,
+  })),
   readPrivateKey: vi.fn(async ({ armoredKey }: { armoredKey: string }) => ({
     armoredKey,
     isDecrypted: (): boolean => true,
@@ -32,6 +39,7 @@ let queries: string[];
 let alerts: string[];
 
 beforeEach(() => {
+  openpgp.encrypt.mockClear();
   localStorage.clear();
   queries = [];
   alerts = [];
@@ -116,10 +124,6 @@ describe('an encrypted message to an address that other contacts contain', () =>
   /** Names the addresses without a key, as the dictionaries' template does. */
   const missing = { t: (key: string) => (key === 'gpg.missingPublicKeys' ? 'missing:\n{keys}' : key) };
 
-  beforeEach(() => {
-    openpgp.encrypt.mockClear();
-  });
-
   it('does not encrypt to a contact whose address only contains the recipient\'s', async () => {
     addressBook([{ name: 'Super Bob', email: 'superbob@example.com', public_key: 'SUPERBOB-KEY' }]);
 
@@ -203,4 +207,34 @@ it('treats signature images like other attachments for inline encryption', async
   formData.set('signature_images', '{"logo@alps":"data:image/png;base64,..."}');
   expect(await handlePresend({ instance: { encryptGpg: true }, formData, composer: { i18nStore } })).toBe(false);
   expect(alerts).toEqual(['gpg.attachmentsNotEncryptable']);
+});
+
+it('refuses a contact public key that has no valid encryption key (expired or revoked)', async () => {
+  const key = await openpgp.readKey({ armoredKey: 'ADA-KEY' });
+  key.getEncryptionKey.mockRejectedValueOnce(new Error('Key is expired'));
+  openpgp.readKey.mockResolvedValueOnce(key);
+
+  expect(await send(['ada@example.com'])).toBe(false);
+  expect(key.getEncryptionKey).toHaveBeenCalled();
+  expect(openpgp.encrypt).not.toHaveBeenCalled();
+});
+
+it('requires a self-certified user ID for the exact recipient', async () => {
+  const key = await openpgp.readKey({ armoredKey: 'ADA-KEY' });
+  key.users[0].userID.email = 'other@example.com';
+  openpgp.readKey.mockResolvedValueOnce(key);
+  expect(await send(['ada@example.com'])).toBe(false);
+
+  key.users.push({ userID: { email: 'Ada@Example.com' } });
+  key.getPrimaryUser.mockRejectedValueOnce(new Error('User ID is revoked'));
+  openpgp.readKey.mockResolvedValueOnce(key);
+  expect(await send(['ada@example.com'])).toBe(false);
+  expect(key.getPrimaryUser).toHaveBeenCalledWith(undefined, { email: 'Ada@Example.com' });
+  expect(openpgp.encrypt).not.toHaveBeenCalled();
+
+  openpgp.readKey.mockResolvedValueOnce(key);
+  expect(await send(['ada@example.com'])).toBeInstanceOf(FormData);
+  expect(openpgp.encrypt).toHaveBeenCalledWith(expect.objectContaining({
+    encryptionUserIDs: [{ email: 'Ada@Example.com' }, {}],
+  }));
 });
