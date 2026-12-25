@@ -61,9 +61,10 @@ async function endImapConnections(address: string): Promise<void> {
  * touched whatever the answer.
  */
 async function signInStatus(address: string, password: string): Promise<number> {
-  const response = await fetch(new URL("/session", test.info().project.use.baseURL), {
+  const url = new URL("/session", test.info().project.use.baseURL);
+  const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Origin: url.origin },
     body: JSON.stringify({ username: address, password }),
   });
   return response.status;

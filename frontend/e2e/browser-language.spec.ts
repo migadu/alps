@@ -11,7 +11,7 @@
 // German does.
 
 import type { Page } from "@playwright/test";
-import { expect, login, resetSettings, test } from "./fixtures";
+import { apiHeaders, expect, login, resetSettings, test } from "./fixtures";
 
 test.use({ locale: "de-DE" });
 
@@ -24,7 +24,7 @@ test.beforeEach(async () => {
 test.afterEach(async ({ page }) => {
   await page.goto("about:blank");
   await resetSettings();
-  await page.request.delete("/session");
+  await page.request.delete("/session", { headers: apiHeaders });
 });
 
 const html = (page: Page) => page.locator("html");

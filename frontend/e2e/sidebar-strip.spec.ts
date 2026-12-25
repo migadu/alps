@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { allowConsoleErrors, deliver, expect, login, removeContact, seedContact, setDocked, test } from "./fixtures";
+import { apiHeaders, allowConsoleErrors, deliver, expect, login, removeContact, seedContact, setDocked, test } from "./fixtures";
 
 const PAGES = [
   { name: "Mail", route: "/#/mailbox/INBOX", icons: ".folder-strip .folder-item svg", label: ".folder-name" },
@@ -150,8 +150,7 @@ test("docked at its narrowest, every sidebar shortens its names and keeps its co
   await deliver({ subject: `Narrow ${stamp}` });
   await seedContact({ uid: contact, name: "Narrow Sidebar", email: "narrow@example.test", lines: [`CATEGORIES:${LONG}`] });
   await login(page);
-  const headers = { Origin: new URL(page.url()).origin };
-  expect((await page.request.post("/mailboxes", { headers, form: { name: folder } })).ok()).toBe(true);
+  expect((await page.request.post("/mailboxes", { headers: apiHeaders, form: { name: folder } })).ok()).toBe(true);
   await page.reload();
   await setDocked(page, true);
   try {
@@ -182,7 +181,7 @@ test("docked at its narrowest, every sidebar shortens its names and keeps its co
     }
   } finally {
     await page.goto("/#/mailbox/INBOX");
-    await page.request.delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(folder))}`).catch(() => null);
+    await page.request.delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(folder))}`, { headers: apiHeaders }).catch(() => null);
     await removeContact(contact).catch(() => null);
   }
 });

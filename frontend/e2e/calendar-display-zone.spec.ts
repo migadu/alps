@@ -1,4 +1,4 @@
-import { allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedEvent, test, toast } from './fixtures';
+import { apiHeaders, allowConsoleErrors, expect, login, readCalendarObject, removeCalendarObject, seedEvent, test, toast } from './fixtures';
 
 test.use({ timezoneId: 'America/New_York' });
 
@@ -44,7 +44,7 @@ test('a saved display zone places events on its own days and keeps all-day dates
     await expect(grid.locator('.all-day-cell .event-chip').filter({ hasText: allDay.summary })).toHaveCount(0);
     expect(await readCalendarObject(midnight.uid)).toBe(originalCalendar);
   } finally {
-    const restored = await page.request.put('/settings', { data: { calendar_display_zone: original } });
+    const restored = await page.request.put('/settings', { headers: apiHeaders, data: { calendar_display_zone: original } });
     expect(restored.ok()).toBe(true);
     for (const event of [summer, midnight, allDay]) await removeCalendarObject(event.uid);
   }
@@ -67,7 +67,7 @@ test('new timed events start in the saved calendar zone and let the author choos
     return readCalendarObject(uid);
   };
   try {
-    const changed = await page.request.put('/settings', { data: { calendar_display_zone: 'Europe/Berlin' } });
+    const changed = await page.request.put('/settings', { headers: apiHeaders, data: { calendar_display_zone: 'Europe/Berlin' } });
     expect(changed.ok()).toBe(true);
     await page.goto('/#/calendar/month/2026-10');
     await page.reload();
@@ -116,7 +116,7 @@ test('new timed events start in the saved calendar zone and let the author choos
     expect(allDay).toContain('DTSTART;VALUE=DATE:20260329');
     expect(allDay).toContain('DTEND;VALUE=DATE:20260330');
   } finally {
-    const restored = await page.request.put('/settings', { data: { calendar_display_zone: original } });
+    const restored = await page.request.put('/settings', { headers: apiHeaders, data: { calendar_display_zone: original } });
     expect(restored.ok()).toBe(true);
     for (const uid of savedObjects) await removeCalendarObject(uid);
   }
@@ -132,7 +132,7 @@ test('the editor shows and saves an existing timed event in the saved calendar z
   // 09:00 in Berlin, the display zone; 03:00 in this New York browser.
   await seedEvent({ ...event, dtstart: '20261210T080000Z', dtend: '20261210T090000Z' });
   try {
-    const changed = await page.request.put('/settings', { data: { calendar_display_zone: 'Europe/Berlin' } });
+    const changed = await page.request.put('/settings', { headers: apiHeaders, data: { calendar_display_zone: 'Europe/Berlin' } });
     expect(changed.ok()).toBe(true);
     await page.goto('/#/calendar/day/2026-12-10');
     await page.reload();
@@ -157,7 +157,7 @@ test('the editor shows and saves an existing timed event in the saved calendar z
     expect(stored).toMatch(/DTSTART:20261210T083000Z\r?\n/);
     expect(stored).toMatch(/DTEND:20261210T093000Z\r?\n/);
   } finally {
-    const restored = await page.request.put('/settings', { data: { calendar_display_zone: original } });
+    const restored = await page.request.put('/settings', { headers: apiHeaders, data: { calendar_display_zone: original } });
     expect(restored.ok()).toBe(true);
     await removeCalendarObject(event.uid);
   }

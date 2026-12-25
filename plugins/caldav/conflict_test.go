@@ -338,6 +338,7 @@ func (h *harness) do(method, p string, body any) response {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if method != http.MethodGet {
+		req.Header.Set("X-Requested-With", "XMLHttpRequest")
 		req.Header.Set("Origin", h.url)
 	}
 	res, err := h.client.Do(req)

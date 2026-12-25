@@ -83,7 +83,7 @@ Every response, static files included, carries the security headers (`Content-Se
 With `[server] enforce_domain` set, `Router.ServeHTTP` first redirects a page opened under any other domain ([TLS.md](TLS.md#6-one-domain)). It does so ahead of the routes, because the frontend's files do not pass through the middleware below.
 
 API routes pass through a middleware chain:
-1. State-changing requests (POST, PUT, DELETE, PATCH) get the CSRF origin check, which honours `[server] trusted_proxies` and `trusted_origins`.
+1. State-changing requests (POST, PUT, DELETE, PATCH) require a matching `Origin` or, if absent, `Referer`. The check honours `[server] trusted_proxies` and `trusted_origins`. They also need `Content-Type: application/json`, `X-Requested-With: XMLHttpRequest` or the composer’s `X-Alps-Account` header.
 2. The session middleware looks up the cookie, restores a session from `alps_login_token` where it can, and applies the second-factor check.
 3. The plugin's handler runs.
 

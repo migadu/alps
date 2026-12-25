@@ -160,6 +160,7 @@ func TestSessionRoutesWithoutASession(t *testing.T) {
 		http.MethodDelete: http.StatusOK,
 	} {
 		req := httptest.NewRequest(method, "http://example.com/session", nil)
+		req.Header.Set("X-Requested-With", "XMLHttpRequest")
 		req.Header.Set("Origin", "http://example.com")
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)

@@ -46,6 +46,7 @@ class HeldUpload {
   status = 0;
   responseText = '';
   open() {}
+  setRequestHeader = vi.fn();
   send() { HeldUpload.all.push(this); }
   abort() { this.onabort?.(); }
   progress(percent: number) {

@@ -198,6 +198,7 @@ wait
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	req.Header.Set("Origin", s.url)
 	returned := make(chan error, 1)
 	go func() {

@@ -11,7 +11,7 @@
 // when it was not.
 
 import type { Locator, Page } from "@playwright/test";
-import { deliver, expect, login, mailboxElsewhere, test, toast } from "./fixtures";
+import { apiHeaders, deliver, expect, login, mailboxElsewhere, test, toast } from "./fixtures";
 
 /** The six special-use folders, in the fixed order the sidebar renders them,
  * spelled as the UI displays them (INBOX shows as "Inbox"). */
@@ -121,7 +121,7 @@ test.afterEach(async ({ page }) => {
   const names = [...litter].sort((a, b) => b.length - a.length);
   litter.clear();
   for (const name of names) {
-    await page.request.delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(name))}`).catch(() => null);
+    await page.request.delete(`/mailboxes/${encodeURIComponent(encodeURIComponent(name))}`, { headers: apiHeaders }).catch(() => null);
   }
 });
 

@@ -102,7 +102,7 @@ Route paths are `net/http` `ServeMux` path patterns, registered as `"<METHOD> <p
 
 Every route a plugin registers runs behind the router's middleware:
 
-1. The CSRF check of `Origin`/`Referer` for `POST`, `PUT`, `PATCH` and `DELETE` (see [CONFIGURATION.md](CONFIGURATION.md) for `trusted_origins` and `trusted_proxies`). `GET` requests are not checked, so a route that changes anything uses one of the other methods.
+1. For `POST`, `PUT`, `PATCH` and `DELETE`, the CSRF check requires an accepted `Origin` or, in its absence, an accepted `Referer` (see [CONFIGURATION.md](CONFIGURATION.md) for `trusted_origins` and `trusted_proxies`). Send `Content-Type: application/json` for JSON and `X-Requested-With: XMLHttpRequest` for other requests, including those without a body. The composer supplies `X-Alps-Account` instead. `GET` requests are not checked, so a route that changes anything uses one of the other methods.
 2. The session check. A request without a signed-in session, or whose session still needs its second factor, is answered `401 {"error":"Unauthorized","code":"401"}` before the handler runs. Inside a plugin handler `ctx.Session` is therefore set.
 
 Read a JSON body with `ctx.BindJSON(&v)`, which reads at most 1 MiB (`alps.MaxJSONBodyBytes`; `ctx.BindJSONLimit(&v, limit)` takes another limit). Answer its error with `ctx.RespondBindError(err)`, which sends `413 {"error":"payload_too_large"}` or `400 {"error":"invalid_json"}`.

@@ -9,7 +9,7 @@
 // the page is patched with the flags that changed.
 
 import type { Browser, Page } from "@playwright/test";
-import { deliver, expect, login, signIn, test } from "./fixtures";
+import { apiHeaders, deliver, expect, login, signIn, test } from "./fixtures";
 
 /** The list row carrying a subject: `starred` and `unread` are on its classes. */
 function row(page: Page, subject: string) {
@@ -37,7 +37,7 @@ async function flagElsewhere(browser: Browser, subject: string, flags: string[],
     });
     expect(flagged.ok(), "the other client's flag write").toBe(true);
     await page.goto("about:blank");
-    await page.request.delete("/session");
+    await page.request.delete("/session", { headers: apiHeaders });
   } finally {
     await context.close();
   }

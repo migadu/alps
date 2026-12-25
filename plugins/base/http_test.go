@@ -195,6 +195,9 @@ func (s *testServer) do(method, path string, body any, headers ...string) respon
 		req.Header.Set("Content-Type", contentType)
 	}
 	if method != http.MethodGet {
+		if contentType != "application/json" {
+			req.Header.Set("X-Requested-With", "XMLHttpRequest")
+		}
 		req.Header.Set("Origin", s.url)
 	}
 	if method == http.MethodPost && path == "/messages" {
@@ -312,6 +315,15 @@ func TestHTTP_EverythingElseNeedsASession(t *testing.T) {
 		s.expect(s.do("GET", path, nil), http.StatusUnauthorized)
 	}
 	s.expect(s.do("POST", "/mailboxes", url.Values{"name": {"Receipts"}}), http.StatusUnauthorized)
+}
+
+func TestHTTP_SignInRequiresOriginAndAPIHeaders(t *testing.T) {
+	s := newTestServer(t)
+	credentials := url.Values{"username": {testUser}, "password": {testPassword}}
+	s.expect(s.do("POST", "/session", credentials, "Origin", ""), http.StatusForbidden)
+	s.expect(s.do("POST", "/session", credentials, "X-Requested-With", ""), http.StatusForbidden)
+	s.expect(s.do("GET", "/session", nil), http.StatusUnauthorized)
+	s.expect(s.do("POST", "/session", credentials), http.StatusOK)
 }
 
 func TestHTTP_RefusesAForeignOrigin(t *testing.T) {

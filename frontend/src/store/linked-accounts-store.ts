@@ -94,7 +94,7 @@ export class LinkedAccountsStore extends EventTarget {
 
         const response = await fetch('/accounts', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
             body: formData.toString()
         });
 
@@ -112,7 +112,7 @@ export class LinkedAccountsStore extends EventTarget {
 
     async removeAccount(username: string) {
         const response = await fetch(`/accounts/${encodeURIComponent(username)}`, {
-            method: 'DELETE'
+            method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest' }
         });
 
         if (!response.ok) {

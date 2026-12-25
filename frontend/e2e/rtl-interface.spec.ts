@@ -7,12 +7,12 @@
 // jsdom lays nothing out, so where things land is checked here.
 
 import type { Locator, Page } from "@playwright/test";
-import { expect, login, resetSettings, test } from "./fixtures";
+import { apiHeaders, expect, login, resetSettings, test } from "./fixtures";
 
 test.afterEach(async ({ page }) => {
   await page.goto("about:blank");
   await resetSettings();
-  await page.request.delete("/session");
+  await page.request.delete("/session", { headers: apiHeaders });
 });
 
 const html = (page: Page) => page.locator("html");
@@ -144,7 +144,7 @@ test("switching back to English mirrors the page back without a reload", async (
 test("the sign-in fields keep an address left to right in Arabic", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await useLanguage(page, "ar");
-  await page.request.delete("/session");
+  await page.request.delete("/session", { headers: apiHeaders });
   await page.goto("/#/login");
 
   const username = page.locator("#username");

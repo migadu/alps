@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { expect, login, resetDav, resetSettings, seedCalendarObject, test } from './fixtures';
+import { apiHeaders, expect, login, resetDav, resetSettings, seedCalendarObject, test } from './fixtures';
 
 test.afterEach(async ({ page }) => {
   await page.goto('about:blank');
@@ -83,7 +83,7 @@ for (const forcedColors of ['none', 'active'] as const) {
 for (const language of ['de', 'hi', 'ko', 'ar']) {
   test(`translated From and recipient labels share space without overlap in ${language}`, async ({ page }) => {
     await login(page);
-    expect((await page.request.put('/settings', { data: { language } })).ok()).toBe(true);
+    expect((await page.request.put('/settings', { headers: apiHeaders, data: { language } })).ok()).toBe(true);
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await page.locator('alps-folder-list alps-create-button').click();

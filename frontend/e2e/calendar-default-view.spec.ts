@@ -1,4 +1,4 @@
-import { expect, login, test } from './fixtures';
+import { apiHeaders, expect, login, test } from './fixtures';
 
 test('a saved default applies to the bare Calendar address while direct links keep their view', async ({ page }) => {
   await login(page);
@@ -25,7 +25,7 @@ test('a saved default applies to the bare Calendar address while direct links ke
     await expect(page).toHaveURL(/#\/calendar\/day\/2026-09-16$/);
     await expect(page.getByRole('radio', { name: 'Day', exact: true })).toBeChecked();
   } finally {
-    const restored = await page.request.put('/settings', { data: { calendar_default_view: original } });
+    const restored = await page.request.put('/settings', { headers: apiHeaders, data: { calendar_default_view: original } });
     expect(restored.ok()).toBe(true);
   }
 });

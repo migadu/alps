@@ -321,7 +321,7 @@ trusted_origins = ["https://webmail.example.com"]
 
 The browser's `Origin` must match an entry exactly (scheme + host + port). Note that this covers only the CSRF check; without `X-Forwarded-Proto` from a trusted proxy, cookies are still issued without `Secure`, so prefer the forwarded-header setup where possible.
 
-Do **not** work around the mismatch by rewriting the `Origin` header in the proxy (`proxy_set_header Origin http://$host;`). The CSRF check compares the `Origin` the browser sent with the expected origin, so the proxy must pass `Origin` through unchanged.
+Do **not** work around the mismatch by rewriting the `Origin` header in the proxy (`proxy_set_header Origin http://$host;`). The CSRF check compares the `Origin` the browser sent with the expected origin, so the proxy must pass `Origin` through unchanged. If the browser sends no `Origin`, ALPS checks `Referer` instead. A request that changes state returns 403 when both are missing. Preserve the [API request headers](PLUGINS.md) as well, including `Content-Type`, `X-Requested-With` and `X-Alps-Account`.
 
 ### Uploads, the Event Stream and Caching
 

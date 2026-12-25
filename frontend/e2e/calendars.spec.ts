@@ -8,7 +8,7 @@
 // the server's answers and the read after each agree, or this fails.
 
 import type { Locator, Page } from "@playwright/test";
-import { allowConsoleErrors, expect, login, readCalendarObject, resetDav, resetSettings, seedCalendarObject, seedEvent, test } from "./fixtures";
+import { apiHeaders, allowConsoleErrors, expect, login, readCalendarObject, resetDav, resetSettings, seedCalendarObject, seedEvent, test } from "./fixtures";
 
 const run = Date.now();
 
@@ -386,7 +386,7 @@ test("the account's default duration applies to a new timed event", async ({ pag
     await expect(modal.getByLabel("Start Time", { exact: true })).toHaveValue(/^0?9:00(?:\s*AM)?$/i);
     await expect(modal.getByLabel("End Time", { exact: true })).toHaveValue(/^0?9:45(?:\s*AM)?$/i);
   } finally {
-    const restored = await page.request.put("/settings", { data: { calendar_event_duration: original } });
+    const restored = await page.request.put("/settings", { headers: apiHeaders, data: { calendar_event_duration: original } });
     expect(restored.ok()).toBe(true);
   }
 });

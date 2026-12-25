@@ -164,7 +164,7 @@ export class AlpsHeader extends LitElement {
     noteSignOut();
 
     try {
-      await fetch('/session', { method: 'DELETE' });
+      await fetch('/session', { method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
     } catch (err) {
       Logger.error('Sign-out request failed; ending the session locally anyway', err);
     }

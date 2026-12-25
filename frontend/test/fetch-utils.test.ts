@@ -52,6 +52,19 @@ describe('fetchWithTimeout', () => {
     vi.useRealTimers();
   });
 
+  it('marks form and empty writes while preserving caller headers', async () => {
+    fetchMock.mockResolvedValue(answer(200));
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const headers = { Accept: 'application/json' };
+      await fetchWithTimeout('/thing', { method, headers, body: method === 'POST' ? new FormData() : undefined });
+      const sent = new Headers(fetchMock.mock.lastCall![1].headers);
+      expect(sent.get('X-Requested-With')).toBe('XMLHttpRequest');
+      expect(sent.get('Accept')).toBe('application/json');
+      expect(sent.has('Content-Type')).toBe(false);
+      expect(headers).toEqual({ Accept: 'application/json' });
+    }
+  });
+
   it('retries a GET that met a 502, 503 or 504, and returns what followed', async () => {
     for (const status of [502, 503, 504]) {
       fetchMock.mockReset();

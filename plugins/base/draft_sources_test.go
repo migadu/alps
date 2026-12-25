@@ -47,6 +47,7 @@ func (s *testServer) uploadAs(name, content, mimeType string) string {
 		s.t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	req.Header.Set("Origin", s.url)
 	res, err := s.client.Do(req)
 	if err != nil {

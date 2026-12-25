@@ -1,9 +1,9 @@
-import { expect, login, resetSettings, test } from './fixtures';
+import { apiHeaders, expect, login, resetSettings, test } from './fixtures';
 
 test.afterEach(async ({ page }) => {
   await page.goto('about:blank');
   await resetSettings();
-  await page.request.delete('/session');
+  await page.request.delete('/session', { headers: apiHeaders });
 });
 
 test('input icons keep their space when the value and interface have different directions', async ({ page }) => {
