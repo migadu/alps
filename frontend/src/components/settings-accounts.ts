@@ -197,16 +197,24 @@ export class SettingsAccounts extends LitElement {
         const data = new FormData(e.currentTarget as HTMLFormElement);
         const username = String(data.get('username') ?? '').trim();
         const password = String(data.get('password') ?? '');
-        if (!username || !password) return;
+        const currentPassword = String(data.get('current_password') ?? '');
+        if (!username || !password || !currentPassword) return;
         this.isSubmitting = true;
         this.error = '';
 
         try {
-            await this.linkedAccountsStore.addAccount(username, password, String(data.get('display_name') ?? ''));
+            await this.linkedAccountsStore.addAccount(username, password, currentPassword, String(data.get('display_name') ?? ''));
             this.closeForm();
             window.dispatchEvent(new CustomEvent('show-toast', { detail: { message: this.i18nStore?.t('linkedAccounts.addedSuccess') } }));
         } catch (err: any) {
-            this.error = err.message || this.i18nStore?.t('linkedAccounts.addError');
+            const code = err.message;
+            if (code === 'linked_account_requires_2fa') {
+                this.error = this.i18nStore.t('linkedAccounts.requiresSecondFactor');
+            } else if (['wrong_password', 'password_required', 'rate_limited'].includes(code)) {
+                this.error = this.i18nStore.t(`webauthn.errors.${code}`);
+            } else {
+                this.error = code || this.i18nStore?.t('linkedAccounts.addError');
+            }
         } finally {
             this.isSubmitting = false;
         }
@@ -294,6 +302,16 @@ export class SettingsAccounts extends LitElement {
                                 ?disabled=${this.isSubmitting}
                                 title=${this.i18nStore?.t(this.showPassword ? 'general.hidePassword' : 'general.showPassword')}
                                 @click=${() => this.showPassword = !this.showPassword}></alps-icon-btn>
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="link-account-current-password">${this.i18nStore.t('linkedAccounts.currentPassword')}</label>
+                        <div class="form-row">
+                            ${renderIcon('key')}
+                            <input id="link-account-current-password" class="field" dir="ltr" name="current_password"
+                                autocomplete="section-owner current-password" type="password"
+                                required spellcheck="false" autocapitalize="none" enterkeyhint="next" aria-invalid="false"
+                                @invalid=${this.syncFieldValidity} @blur=${this.syncFieldValidity} @input=${this.syncFieldValidity}>
                         </div>
                     </div>
                     <div class="field-group">

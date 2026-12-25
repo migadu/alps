@@ -91,7 +91,7 @@ The same limiter, counts and lockouts guard these requests as well as the sign-i
 | The password plugin's current-password check (`POST /password/change`, see [PASSWORD_CHANGE.md](PASSWORD_CHANGE.md)) | the session's account | `{"error": <reason>, "code": "rate_limited", "retry_after": n}` |
 | The mail-password confirmation asked before a CalDAV or CardDAV connection sends the mail password to a server the user entered (`PUT /settings/dav/caldav` or `/settings/dav/carddav` with `mail_password`, see [CDAV.md](CDAV.md#connections-in-settings)) | the session's account | `{"error": "rate_limited", "reason": <reason>, "retry_after": n}` |
 
-When linking, an account that is already linked counts as a success. A link refused before the password is tried, such as linking the signed-in account to itself, records nothing.
+When linking, a refused confirmation of the signed-in account's password counts against that account and the requesting address. A successful confirmation continues to the other account’s sign-in, so the address is counted once per request. An account that is already linked counts as a success. A link refused before the password is tried, such as linking the signed-in account to itself, records nothing.
 
 ---
 

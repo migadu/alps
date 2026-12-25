@@ -219,6 +219,8 @@ export const tr = {
     }
   },
   linkedAccounts: {
+    currentPassword: "Oturum açtığınız hesabın parolası",
+    requiresSecondFactor: "Bu hesap iki adımlı doğrulama gerektiriyor. Doğrudan bu hesapta oturum açın.",
     relinkRequired: "Ayarlarda bu bağlı hesabı kaldırın, ardından güncel parolasıyla yeniden bağlayın.",
     accountNotFound: "Bu hesap artık bağlı değil. Hesap listesini yenileyin.",
     switchSending: "Hesap değiştirmeden önce iletinin gönderilmesini bekleyin veya gönderimi geri alın.",

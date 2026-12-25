@@ -5885,6 +5885,10 @@ func handleAddAccount(ctx *alps.Context) error {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Account linking requires login key to be configured"})
 	}
 
+	if strings.EqualFold(username, ctx.Session.Username()) {
+		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "You cannot link your own account"})
+	}
+
 	// Linking signs in to the other account with the password given: a
 	// sign-in like one at the login form, which counts against the login
 	// limits for that account and the address it comes from, and gets no
@@ -5898,6 +5902,11 @@ func handleAddAccount(ctx *alps.Context) error {
 		})
 	}
 
+	// A failed confirmation counts against this account. A successful one
+	// continues to the target sign-in, which records this request once.
+	if ok, err := checkCurrentPassword(ctx, ctx.FormValue("current_password"), false); !ok {
+		return err
+	}
 	err := ctx.Session.AddLinkedAccount(username, password, displayName)
 	// A link refused before the password was tried records nothing. Only a
 	// refusal while signing in to the target counts as a bad password. A
@@ -5912,6 +5921,9 @@ func handleAddAccount(ctx *alps.Context) error {
 		default:
 			ctx.Server.RateLimiter.RecordLoginError(ctx.Request)
 		}
+	}
+	if errors.Is(err, alps.ErrLinkNeedsSecondFactor) {
+		return ctx.JSON(http.StatusForbidden, map[string]string{"error": "linked_account_requires_2fa"})
 	}
 	if err != nil {
 		errorMsg := fmt.Sprintf("Failed to add account: %v", err)

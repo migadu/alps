@@ -215,6 +215,8 @@ export const de: TranslationDictionary = {
     },
   },
   linkedAccounts: {
+    currentPassword: "Passwort des angemeldeten Kontos",
+    requiresSecondFactor: "Dieses Konto erfordert eine Bestätigung in zwei Schritten. Melden Sie sich direkt bei diesem Konto an.",
     relinkRequired: "Entfernen Sie dieses verknüpfte Konto in den Einstellungen und verknüpfen Sie es erneut mit dem aktuellen Passwort.",
     accountNotFound: "Dieses Konto ist nicht mehr verknüpft. Aktualisieren Sie die Kontoliste.",
     switchSending: "Warten Sie, bis die Nachricht gesendet wurde, oder brechen Sie den Versand ab, bevor Sie das Konto wechseln.",

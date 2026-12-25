@@ -213,6 +213,8 @@ export const es = {
     },
   },
   linkedAccounts: {
+    currentPassword: "Contraseña de la cuenta con la que has iniciado sesión",
+    requiresSecondFactor: "Esta cuenta requiere verificación en dos pasos. Inicia sesión directamente en ella.",
     relinkRequired: "Elimina esta cuenta vinculada en los ajustes y vuelve a vincularla con su contraseña actual.",
     accountNotFound: "Esta cuenta ya no está vinculada. Actualiza la lista de cuentas.",
     switchSending: "Espera a que se envíe el mensaje o deshaz el envío antes de cambiar de cuenta.",

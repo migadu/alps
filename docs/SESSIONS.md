@@ -130,13 +130,17 @@ Behind a load balancer, route each browser to the same node (session affinity), 
 
 ## Linked Accounts
 
-In **Settings > Linked Accounts**, choose **Link Account**, enter the other account’s login and password or fill them with a password manager, then press **Enter** or choose **Link Account**. The display name is optional. **Cancel** clears the form.
+In **Settings > Linked Accounts**, choose **Link Account**. Enter the other account’s login and password, confirm the signed-in account's own password, then press **Enter** or choose **Link Account**. The display name is optional. **Cancel** clears the form.
 
 Account linking requires `[server] login_key`. Without it, `POST /accounts` answers 400 `Account linking requires login key to be configured`.
 
-Adding an account signs in to it with the password given. This counts against the login rate limits for that account and the client address, like a sign-in at the login form (see [RATELIMIT.md](RATELIMIT.md)).
+The signed-in account must have completed its second factor if it has one. The form confirms its password (`current_password`) and signs in to the other account with the login and password given. Both checks use the [login rate limits](RATELIMIT.md).
 
-A link is stored in both accounts: each account's `linked_accounts` entry holds the other account's username and its password, encrypted with `login_key`. A switch reads the target's credential from the current account's entry.
+The form cannot verify the other account's second factor. If that account has a security key or authenticator app, the request returns 403 `linked_account_requires_2fa` and neither account gains a link. If only one account uses a second factor, start from that account after completing sign-in. When both accounts already have a second factor, use separate sign-ins. Creating or recreating a link between them is currently unavailable. Enrolling a second factor after linking still allows switching subject to the [account's verification settings](WEBAUTHN.md#account-switching-with-2fa).
+
+Each side of a link stores the login for the other account in `linked_accounts` and a credential encrypted with `login_key`. Each credential binds its password to the owner, target login and account-linking purpose. Password changes refresh each reverse credential separately.
+
+**On upgrade**, a link saved before these account bindings requires relinking. Switching with it returns 409 `relink_required`, even when the target trusts linked accounts. Remove the old link in each account's settings and add it again where supported. Removing an older link clears that account's own entry only. Upgrade all nodes together.
 
 Removing a link also removes this account's entry from the other account. If that cannot be done, the link is still removed here, and the answer carries the warning `reverse_link_not_cleared`.
 

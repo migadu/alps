@@ -219,6 +219,8 @@ export const ptBR = {
     }
   },
   linkedAccounts: {
+    currentPassword: "Senha da conta conectada",
+    requiresSecondFactor: "Esta conta exige verificação em duas etapas. Faça login diretamente nela.",
     relinkRequired: "Remova esta conta vinculada nas configurações e vincule-a novamente com a senha atual.",
     accountNotFound: "Esta conta não está mais vinculada. Atualize a lista de contas.",
     switchSending: "Aguarde o envio da mensagem ou desfaça o envio antes de trocar de conta.",

@@ -214,6 +214,8 @@ export const sr = {
     },
   },
   linkedAccounts: {
+    currentPassword: "Lozinka naloga na koji ste prijavljeni",
+    requiresSecondFactor: "Ovaj nalog zahteva potvrdu u dva koraka. Prijavite se direktno na njega.",
     relinkRequired: "Uklonite ovaj povezani nalog u podešavanjima, zatim ga ponovo povežite sa trenutnom lozinkom.",
     accountNotFound: "Ovaj nalog više nije povezan. Osvežite listu naloga.",
     switchSending: "Sačekajte da se poruka pošalje ili poništite slanje pre promene naloga.",

@@ -218,6 +218,8 @@ export const ja = {
     }
   },
   linkedAccounts: {
+    currentPassword: "ログイン中のアカウントのパスワード",
+    requiresSecondFactor: "このアカウントには 2 段階認証が必要です。このアカウントに直接ログインしてください。",
     relinkRequired: "設定でこの連携アカウントを削除し、現在のパスワードで再度連携してください。",
     accountNotFound: "このアカウントはリンクされていません。アカウント一覧を更新してください。",
     switchSending: "アカウントを切り替える前に、メッセージの送信が完了するまで待つか、送信を取り消してください。",

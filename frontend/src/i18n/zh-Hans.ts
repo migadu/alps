@@ -220,6 +220,8 @@ export const zhHans: TranslationDictionary = {
     }
   },
   linkedAccounts: {
+    currentPassword: "当前登录账户的密码",
+    requiresSecondFactor: "此账户需要两步验证。请直接登录该账户。",
     relinkRequired: "请在设置中移除此关联账户，然后使用当前密码重新关联。",
     accountNotFound: "此账户已解除关联。请刷新账户列表。",
     switchSending: "请等待邮件发送完毕或撤销发送后再切换账户。",

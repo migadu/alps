@@ -218,6 +218,8 @@ export const zhHant = {
     }
   },
   linkedAccounts: {
+    currentPassword: "目前登入帳戶的密碼",
+    requiresSecondFactor: "此帳戶需要兩步驟驗證。請直接登入該帳戶。",
     relinkRequired: "請在設定中移除此連結帳號，然後使用目前的密碼重新連結。",
     accountNotFound: "此帳號已解除連結。請重新整理帳號清單。",
     switchSending: "請等候郵件傳送完畢或復原傳送後再切換帳號。",

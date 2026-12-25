@@ -80,10 +80,11 @@ export class LinkedAccountsStore extends EventTarget {
         }
     }
 
-    async addAccount(username: string, password: string, displayName: string = '') {
+    async addAccount(username: string, password: string, currentPassword: string, displayName: string = '') {
         const formData = new URLSearchParams();
         formData.append('username', username);
         formData.append('password', password);
+        formData.append('current_password', currentPassword);
         formData.append('display_name', displayName);
 
         const response = await fetch('/accounts', {

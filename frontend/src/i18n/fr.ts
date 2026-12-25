@@ -213,6 +213,8 @@ export const fr = {
     },
   },
   linkedAccounts: {
+    currentPassword: "Mot de passe du compte connecté",
+    requiresSecondFactor: "Ce compte nécessite une validation en deux étapes. Connectez-vous directement à ce compte.",
     relinkRequired: "Supprimez ce compte associé dans les paramètres, puis associez-le à nouveau avec son mot de passe actuel.",
     accountNotFound: "Ce compte n’est plus associé. Actualisez la liste des comptes.",
     switchSending: "Attendez la fin de l’envoi ou annulez-le avant de changer de compte.",
