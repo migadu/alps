@@ -151,3 +151,36 @@ func TestCluster_MessagesReachWhatTheyAreFor(t *testing.T) {
 	n.server.RateLimiter = nil
 	n.server.HandleClusterMessage(sender.sent[0])
 }
+
+// A notice can travel both directly and by gossip. Only the first delivery
+// prompts a read, and a distinct enrolment prompts another one.
+func TestCluster_EnrolmentNoticeAppliedOnce(t *testing.T) {
+	n := newTestNode(t, &rawStore{entries: map[string]string{}}, newFakeClock())
+	s := n.open(nodeUser)
+	for i := 0; i < 2; i++ {
+		data, err := encodeSecondFactorMessage(nodeUser)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			n.server.HandleClusterMessage(data)
+			assert.Equal(t, http.StatusOK, n.inbox(s))
+			assert.Equal(t, i+2, n.reads())
+		}
+	}
+}
+
+func TestCluster_EnrolmentNoticeWindow(t *testing.T) {
+	n := newTestNode(t, &rawStore{entries: map[string]string{}}, newFakeClock())
+	s := n.open(nodeUser)
+	for _, ts := range []time.Time{{}, time.Now().Add(-2 * time.Minute), time.Now().Add(2 * time.Minute)} {
+		data, err := json.Marshal(map[string]any{"username": nodeUser, "timestamp": ts, "id": newEventID()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.server.HandleClusterMessage(append([]byte{clusterMessageSecondFactor}, data...))
+	}
+	n.server.HandleClusterMessage(append([]byte{clusterMessageSecondFactor}, `{"username":"ada@example.com"}`...))
+	assert.Equal(t, http.StatusOK, n.inbox(s))
+	assert.Equal(t, 1, n.reads(), "only sign-in should read the record")
+}
