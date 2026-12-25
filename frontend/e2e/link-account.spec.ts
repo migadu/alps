@@ -14,7 +14,7 @@ test("Link Account submits the visible credentials even when fill events stay in
       const link = panel.getByRole("button", { name: "Link Account" });
       await link.click();
       const email = panel.getByPlaceholder("Email Address");
-      const password = panel.locator('input[type="password"]');
+      const password = panel.locator("#link-account-password");
       // A fill tool can change the native value without sending a composed input.
       await email.evaluate((field: HTMLInputElement, address) => {
         field.value = address;
@@ -23,6 +23,7 @@ test("Link Account submits the visible credentials even when fill events stay in
       await password.evaluate((field: HTMLInputElement, value) => {
         field.value = value;
       }, other.password);
+      await panel.locator("#link-account-current-password").fill(owner.password);
       await expect(link).toBeEnabled();
       await link.click();
       await expect(panel.locator(".account-list")).toContainText(other.address);
@@ -46,7 +47,7 @@ test("Link Account validates the fields, clears them on cancel and submits once 
     const link = panel.getByRole("button", { name: "Link Account" });
     await link.click();
     const email = panel.getByPlaceholder("Email Address");
-    const password = panel.locator('input[type="password"]');
+    const password = panel.locator("#link-account-password");
     const posts: string[] = [];
     await page.route("**/accounts", async route => {
       if (route.request().method() !== "POST") return route.continue();
@@ -64,9 +65,14 @@ test("Link Account validates the fields, clears them on cancel and submits once 
     await email.fill("other@example.test");
     await password.fill("second");
     await password.press("Enter");
+    const current = panel.locator("#link-account-current-password");
+    await expect(current).toBeFocused();
+    await current.fill(owner.password);
+    await current.press("Enter");
     await expect(panel.locator("form")).toHaveCount(0);
     expect(posts).toHaveLength(1);
     expect(new URLSearchParams(posts[0]).get("password")).toBe("second");
+    expect(new URLSearchParams(posts[0]).get("current_password")).toBe(owner.password);
   } finally {
     await deleteAccount(owner.address);
   }

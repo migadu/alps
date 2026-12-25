@@ -35,6 +35,20 @@ func TestSwitchAccount2FACookieClearing(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Log in as testUser
+	s.expect(s.do("POST", "/session", map[string]string{
+		"username": testUser,
+		"password": testPassword,
+	}), http.StatusOK)
+
+	// Link targetUser to testUser
+	linkRes := s.do("POST", "/accounts", url.Values{
+		"current_password": {testPassword},
+		"username":         {targetUser},
+		"password":         {targetPassword},
+	})
+	s.expect(linkRes, http.StatusOK)
+
 	// Enable 2FA on target user via its store
 	store, err := targetStore.GetStore()
 	if err != nil {
@@ -47,19 +61,6 @@ func TestSwitchAccount2FACookieClearing(t *testing.T) {
 	if err := store.Put("webauthn", webAuthnRecord); err != nil {
 		t.Fatal(err)
 	}
-
-	// Log in as testUser
-	s.expect(s.do("POST", "/session", map[string]string{
-		"username": testUser,
-		"password": testPassword,
-	}), http.StatusOK)
-
-	// Link targetUser to testUser
-	linkRes := s.do("POST", "/accounts", url.Values{
-		"username": {targetUser},
-		"password": {targetPassword},
-	})
-	s.expect(linkRes, http.StatusOK)
 
 	// Switch to targetUser which requires 2FA
 	switchRes := s.do("POST", "/accounts/switch", url.Values{

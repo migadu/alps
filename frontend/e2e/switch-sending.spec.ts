@@ -13,7 +13,7 @@ async function linked(page: Page, run: (owner: string, other: string) => Promise
     await createAccount(other);
     try {
       await signInAs(page, owner.address, owner.password);
-      const link = await page.request.post("/accounts", { form: { username: other.address, password: other.password } });
+      const link = await page.request.post("/accounts", { form: { username: other.address, password: other.password, current_password: owner.password } });
       expect(link.ok()).toBeTruthy();
       await page.reload();
       await expect(account(page)).toHaveText(owner.address);

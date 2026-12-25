@@ -56,7 +56,7 @@ func addLinkTarget(t *testing.T, s *testServer) {
 
 func (s *testServer) link(password string) response {
 	s.t.Helper()
-	return s.do("POST", "/accounts", url.Values{"username": {linkTarget}, "password": {password}})
+	return s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {linkTarget}, "password": {password}})
 }
 
 // Linking signs in to the other account with the password given, and counts
@@ -106,7 +106,7 @@ func TestHTTP_LinkingYourOwnAccountCountsAgainstNothing(t *testing.T) {
 	s.expect(s.do("POST", "/session", map[string]string{"username": testUser, "password": testPassword}), http.StatusOK)
 
 	for i := 0; i < config.UsernameFailsPerQuarter; i++ {
-		s.expect(s.do("POST", "/accounts", url.Values{"username": {testUser}, "password": {"wrong"}}), http.StatusBadRequest)
+		s.expect(s.do("POST", "/accounts", url.Values{"current_password": {testPassword}, "username": {testUser}, "password": {"wrong"}}), http.StatusBadRequest)
 	}
 	s.expect(s.do("POST", "/session", map[string]string{"username": testUser, "password": testPassword}), http.StatusOK)
 }

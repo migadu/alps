@@ -38,6 +38,7 @@ describe('settings-accounts link form', () => {
     expect(el.shadowRoot!.querySelector('label[for="link-account-username"]')?.textContent?.trim()).toBeTruthy();
     expect(el.shadowRoot!.querySelector('label[for="link-account-password"]')?.textContent?.trim()).toBeTruthy();
     expect(el.shadowRoot!.querySelector('label[for="link-account-display-name"]')?.textContent?.trim()).toBeTruthy();
+    expect(shadow<HTMLInputElement>(el, '#link-account-current-password').required).toBe(true);
     expect(el.shadowRoot!.activeElement).toBe(username);
     expect(username.getAttribute('autocorrect')).toBe('off');
     expect(username.getAttribute('enterkeyhint')).toBe('next');
@@ -60,11 +61,14 @@ describe('settings-accounts link form', () => {
     const password = shadow<HTMLInputElement>(el, '#link-account-password');
     username.value = 'other@example.test';
     password.value = 'secret';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(addAccount).not.toHaveBeenCalled();
+    shadow<HTMLInputElement>(el, '#link-account-current-password').value = 'owner-secret';
 
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await el.updateComplete;
 
-    expect(addAccount).toHaveBeenCalledExactlyOnceWith('other@example.test', 'secret', '');
+    expect(addAccount).toHaveBeenCalledExactlyOnceWith('other@example.test', 'secret', 'owner-secret', '');
     const submit = shadow<El>(el, 'alps-button[type="submit"]');
     const cancel = shadow<El>(el, 'alps-button[variant="text"]');
     const toggle = shadow<El>(el, 'alps-icon-btn');
@@ -102,6 +106,7 @@ describe('settings-accounts link form', () => {
     expect(username.getAttribute('aria-invalid')).toBe('false');
 
     password.value = 'wrong';
+    shadow<HTMLInputElement>(el, '#link-account-current-password').value = 'owner-secret';
     shadow<HTMLFormElement>(el, 'form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await flush();
     await el.updateComplete;
@@ -114,5 +119,6 @@ describe('settings-accounts link form', () => {
     expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
     expect(shadow<HTMLInputElement>(el, '#link-account-username').value).toBe('');
     expect(shadow<HTMLInputElement>(el, '#link-account-password').value).toBe('');
+    expect(shadow<HTMLInputElement>(el, '#link-account-current-password').value).toBe('');
   });
 });
