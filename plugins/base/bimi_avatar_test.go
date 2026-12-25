@@ -270,3 +270,50 @@ func TestHTTP_BIMIAvatarSkipsASymlinkedCache(t *testing.T) {
 		t.Fatalf("expected an empty directory, got %v, %v", files, err)
 	}
 }
+
+func TestBIMICacheBoundsSlotsAndChecksFullKey(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	dir := filepath.Join(os.TempDir(), "alps-avatars")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	root, err := openBIMICache(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if info, err := root.Stat("."); err != nil || info.Mode().Perm() != 0700 {
+		t.Fatalf("want a private directory after upgrade, got %v, %v", info, err)
+	}
+
+	slots := map[string]bimiCache{}
+	var first, second bimiCache
+	for i := 0; i < 8192; i++ {
+		entry := newBIMICache(root, "default", fmt.Sprintf("brand%d.test", i))
+		if other, ok := slots[entry.slot]; ok {
+			first, second = other, entry
+		}
+		slots[entry.slot] = entry
+	}
+	if len(slots) > 4096 || first.key == second.key {
+		t.Fatalf("got %d distinct slots, want at most 4096", len(slots))
+	}
+	first.write(bimiLogoFound, []byte(bimiLogo))
+	if answer, _ := second.read(); answer != bimiMiss {
+		t.Fatal("wanted a cache miss for the other brand")
+	}
+	second.write(bimiNoLogo, nil)
+	if answer, _ := first.read(); answer != bimiMiss {
+		t.Fatal("the first brand must be fetched again")
+	}
+	if answer, _ := second.read(); answer != bimiNoLogo {
+		t.Fatal("wanted the new negative entry")
+	}
+	ageAvatarCache(t, 8*24*time.Hour)
+	if err := cleanupBIMIAvatars(); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatalf("cache after cleanup = %v, %v", files, err)
+	}
+}
