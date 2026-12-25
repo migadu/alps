@@ -3260,6 +3260,7 @@ func handleComposeNew(ctx *alps.Context) error {
 		References: ctx.FormValue("references"),
 		ReplyTo:    ctx.FormValue("reply_to"),
 		MessageID:  ctx.FormValue("message_id"),
+		PGPMIME:    ctx.FormValue("pgp_mime") != "",
 	}
 
 	if _, err := replyToAddress(msg.ReplyTo); err != nil {
@@ -3503,6 +3504,19 @@ func handleComposeNew(ctx *alps.Context) error {
 		})
 		if err != nil {
 			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to fetch previous attachments: " + err.Error()})
+		}
+	}
+
+	// A message sent as encrypted goes encrypted or not at all: refused here,
+	// with its uploads given back, before anything is sent. The writer refuses
+	// it too. A draft is not one: the composer opens it again to be edited.
+	if msg.PGPMIME {
+		err := msg.checkPGPMIME()
+		if saveAsDraft {
+			err = errors.New("a draft cannot be saved as an encrypted message")
+		}
+		if err != nil {
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 		}
 	}
 
