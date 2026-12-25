@@ -1,7 +1,6 @@
 package maildir
 
 import (
-	"bufio"
 	"sort"
 	"strconv"
 	"strings"
@@ -9,7 +8,6 @@ import (
 
 	"github.com/emersion/go-message"
 	"github.com/emersion/go-message/mail"
-	"github.com/emersion/go-message/textproto"
 )
 
 // sortSearchMessages follows the account's date/filing-order preference.
@@ -45,10 +43,10 @@ func (p *Provider) sortSearchMessages(messages []*mailFile, order string) {
 // messageDate uses Date when valid, otherwise the Maildir key's delivery time.
 func messageDate(m *mailFile) time.Time {
 	if f, err := m.Open(); err == nil {
-		h, err := textproto.ReadHeader(bufio.NewReader(f))
+		part, err := readStoredMessage(f)
 		f.Close()
 		if err == nil {
-			header := mail.Header{Header: message.Header{Header: h}}
+			header := mail.Header{Header: message.Header{Header: part.header}}
 			if date, err := header.Date(); err == nil && !date.IsZero() {
 				return date
 			}

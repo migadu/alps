@@ -60,7 +60,7 @@ func joinBody(segments []bodySegment, preferHTML bool) (text string, isHTML bool
 // encoding undone and its charset converted where alps knows them, else as it
 // is stored, as /raw answers it. It reports false for a part the server did
 // not send (nil), and for one nothing could be read of.
-func segmentText(headerData, bodyData []byte) (string, bool) {
+func segmentText(headerData, bodyData []byte, remaining int64) (string, bool) {
 	if headerData == nil || bodyData == nil {
 		return "", false
 	}
@@ -72,11 +72,12 @@ func segmentText(headerData, bodyData []byte) (string, bool) {
 	if err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err) {
 		return "", false
 	}
-	text, err := io.ReadAll(entity.Body)
-	if err != nil && len(text) == 0 {
+	text, err := io.ReadAll(io.LimitReader(entity.Body, remaining+1))
+	if int64(len(text)) > remaining || err != nil && len(text) == 0 {
 		return "", false
 	}
-	return strings.ToValidUTF8(string(text), "\uFFFD"), true
+	decoded := strings.ToValidUTF8(string(text), "\uFFFD")
+	return decoded, int64(len(decoded)) <= remaining
 }
 
 func blankSegment(s bodySegment) bool {

@@ -2354,7 +2354,11 @@ func doRequestMail(ctx *alps.Context, f func(provider.MailProvider) error) error
 }
 
 func handleGetPart(ctx *alps.Context, raw bool) error {
-	return getPart(ctx, raw, "")
+	err := getPart(ctx, raw, "")
+	if errors.Is(err, provider.ErrPartTooLarge) {
+		return respondMessageTooLarge(ctx, err)
+	}
+	return err
 }
 
 // getPart is handleGetPart. insteadView is the view to open the message in,
@@ -2496,7 +2500,7 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 
 	limitStr := ctx.QueryParam("limit")
 	var limit int64
-	if limitStr != "" {
+	if raw && limitStr != "" {
 		parsedLimit, err := strconv.ParseInt(limitStr, 10, 64)
 		if err == nil && parsedLimit > 0 {
 			limit = parsedLimit
@@ -2593,7 +2597,14 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 						}
 					}
 				}
-				providerMsg, headerData, bodyData, err = downloadPartWithProvider(p, mbox.Name(), uid, partPath, limit, stored)
+				fetchLimit := limit
+				if fetchLimit <= 0 || fetchLimit > provider.MaxPartBytes {
+					fetchLimit = provider.MaxPartBytes + 1
+				}
+				providerMsg, headerData, bodyData, err = downloadPartWithProvider(p, mbox.Name(), uid, partPath, fetchLimit, stored)
+				if int64(len(bodyData)) > provider.MaxPartBytes {
+					return provider.ErrPartTooLarge
+				}
 			case reading && (tempMsg == nil || readsPartsWith(p, also)):
 				// The structure came from the cache: the verdict and the
 				// References are read with the part, in the same FETCH. So
@@ -2606,14 +2617,17 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 				// encoding alps does not know, for a decoding nothing here
 				// used. The text is decoded below, where one that cannot be
 				// is left out of the answer.
-				providerMsg, headerData, bodyData, err = p.GetMessagePartRaw(mbox.Name(), uid, partPath, 0)
+				providerMsg, headerData, bodyData, err = p.GetMessagePartRaw(mbox.Name(), uid, partPath, provider.MaxReaderBytes+1)
 			}
 			if err != nil {
 				return err
 			}
+			if !raw && len(bodyData) > provider.MaxReaderBytes {
+				bodyData = nil
+			}
 			if len(alsoHeaders) < len(also) && len(restPaths) > 0 {
 				// The provider reads one part at a time.
-				alsoHeaders, alsoBodies, err = messagePartsWithProvider(p, mbox.Name(), uid, restPaths)
+				alsoHeaders, alsoBodies, err = messagePartsWithProvider(p, mbox.Name(), uid, restPaths, provider.MaxReaderBytes-int64(len(bodyData)), true)
 				if err != nil {
 					return err
 				}
@@ -2639,7 +2653,7 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 
 			// Cache the raw bytes using provider type so we can recreate fresh
 			// readers, unless the part is above the session cache's limit.
-			if int64(len(headerData)+len(bodyData)) <= ctx.Server.Options.CacheMaxPartBytes() {
+			if bodyData != nil && int64(len(headerData)+len(bodyData)) <= ctx.Server.Options.CacheMaxPartBytes() {
 				cache.Set(msgCacheKey, CachedMessagePart{
 					Message:      providerMsg,
 					HeaderData:   headerData,
@@ -2752,7 +2766,8 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 		if renderText {
 			transferOnly.Set("Content-Type", h.Get("Content-Type"))
 		}
-		entity, err := message.New(message.Header{Header: transferOnly}, bytes.NewReader(bodyData))
+		stored := bytes.NewReader(bodyData)
+		entity, err := message.New(message.Header{Header: transferOnly}, stored)
 		// Unknown charsets or transfer encodings leave the bytes as far as
 		// they could be decoded, as for the reader's fallback.
 		if err != nil && !message.IsUnknownEncoding(err) && !message.IsUnknownCharset(err) {
@@ -2763,9 +2778,18 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 			charset = "utf-8"
 		}
 
-		decodedBody, err := io.ReadAll(entity.Body)
-		if err != nil {
-			return fmt.Errorf("failed to decode message body: %v", err)
+		// Check transformed files before committing a 200, then stream the
+		// same decode to the client without keeping a second file in memory.
+		length := int64(len(bodyData))
+		if entity.Body != stored {
+			length, err = io.Copy(io.Discard, entity.Body)
+			if err != nil {
+				return fmt.Errorf("failed to decode message body: %w", err)
+			}
+			entity, err = message.New(message.Header{Header: transferOnly}, bytes.NewReader(bodyData))
+			if err != nil && !message.IsUnknownEncoding(err) && !message.IsUnknownCharset(err) {
+				return err
+			}
 		}
 
 		responseType := mimeType
@@ -2773,7 +2797,7 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 			responseType = mime.FormatMediaType(mimeType, map[string]string{"charset": charset})
 		}
 		ctx.Response.Header().Set("Content-Type", responseType)
-		ctx.Response.Header().Set("Content-Length", fmt.Sprintf("%d", len(decodedBody)))
+		ctx.Response.Header().Set("Content-Length", strconv.FormatInt(length, 10))
 		setRawPartCaching(ctx.Response.Header(), etag)
 
 		// Get filename from Content-Disposition or Content-Type params
@@ -2794,7 +2818,7 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 		}
 
 		ctx.Response.WriteHeader(http.StatusOK)
-		_, err = ctx.Response.Write(decodedBody)
+		_, err = io.Copy(ctx.Response, entity.Body)
 		return err
 	}
 
@@ -2829,13 +2853,15 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 		segments := make([]bodySegment, 0, len(bodyParts))
 		headers := append([][]byte{headerData}, restHeaders...)
 		bodies := append([][]byte{bodyData}, restBodies...)
+		remaining := int64(provider.MaxReaderBytes)
 		for i, p := range bodyParts {
-			text, ok := segmentText(headers[i], bodies[i])
+			text, ok := segmentText(headers[i], bodies[i], remaining)
 			if !ok {
 				ctx.Server.Logger().Debugf("Message %s/%s part %v left out of the body: it could not be read", mbox.Name(), uidStr, p.path)
 				unread[formatPartPath(p.path)] = true
 				continue
 			}
+			remaining -= int64(len(text))
 			segments = append(segments, bodySegment{text: text, html: p.html})
 		}
 		text, isHTML := joinBody(segments, preferHTML)
@@ -2847,6 +2873,9 @@ func getPart(ctx *alps.Context, raw bool, insteadView string) error {
 	default:
 		if text, err := partText(headerData, bodyData); err == nil {
 			body = &text
+		} else if errors.Is(err, provider.ErrPartTooLarge) {
+			unread[formatPartPath(partPath)] = true
+			body = new(string) // An omitted Body would ask /raw for the same text.
 		} else {
 			ctx.Server.Logger().Debugf("Message %s/%s part %v sent without its text: %v", mbox.Name(), uidStr, partPath, err)
 		}
@@ -2983,7 +3012,7 @@ func bodyImagesToRead(msg *IMAPMessage, held func(path []int) bool, limit int64)
 		if !ok || single.ID == "" || !strings.EqualFold(single.Type, "image") {
 			return true
 		}
-		if size := int64(single.Size); total+size <= limit && !held(path) {
+		if size := int64(single.Size); len(paths) < maxBodyParts && total+size <= limit && !held(path) {
 			total += size
 			paths = append(paths, append([]int(nil), path...))
 		}
@@ -2995,6 +3024,9 @@ func bodyImagesToRead(msg *IMAPMessage, held func(path []int) bool, limit int64)
 // partText is a part's body for the reader: the transfer encoding undone,
 // and a text in a charset alps knows converted to UTF-8.
 func partText(headerData, bodyData []byte) (string, error) {
+	if bodyData == nil || len(bodyData) > provider.MaxReaderBytes {
+		return "", provider.ErrPartTooLarge
+	}
 	h, err := textproto.ReadHeader(bufio.NewReader(bytes.NewReader(headerData)))
 	if err != nil {
 		return "", fmt.Errorf("failed to read part header: %v", err)
@@ -3003,7 +3035,10 @@ func partText(headerData, bodyData []byte) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to create message reader: %v", err)
 	}
-	text, err := io.ReadAll(entity.Body)
+	text, err := io.ReadAll(io.LimitReader(entity.Body, provider.MaxReaderBytes+1))
+	if len(text) > provider.MaxReaderBytes {
+		return "", provider.ErrPartTooLarge
+	}
 	if err != nil {
 		return "", fmt.Errorf("failed to decode message body: %v", err)
 	}
@@ -3283,12 +3318,14 @@ func handleComposeNew(ctx *alps.Context) error {
 	// or the earlier part the composer named it by. A draft save answers with
 	// it, so the composer can tell which stored part each of its entries became.
 	var sources []map[string]string
+	attachmentBudget := ctx.Session.KnownAttachmentSizeLimit()
 	if raw := ctx.FormValue("signature_images"); raw != "" {
 		images, err := signatureImages(raw, msg.HTML)
 		if err != nil {
 			return alps.NewHTTPError(http.StatusBadRequest, err)
 		}
 		for _, image := range images {
+			attachmentBudget -= int64(len(image.Body))
 			msg.Attachments = append(msg.Attachments, image)
 			sources = append(sources, map[string]string{"signatureCID": image.CID})
 		}
@@ -3347,6 +3384,7 @@ func handleComposeNew(ctx *alps.Context) error {
 			return refuseMissing([]string{uuid})
 		}
 		taken = append(taken, takenUpload{uuid, attachment})
+		attachmentBudget -= attachment.File.Size
 		part := &formAttachment{FileHeader: attachment.File, CID: ctx.FormValue("inline_upload_" + uuid)}
 		if part.CID != "" {
 			t, _ := part.MIMEType()
@@ -3382,13 +3420,36 @@ func handleComposeNew(ctx *alps.Context) error {
 		}
 	}
 
-	prevAttachmentsRaw := ctx.FormValue("prev_attachments")
+	if attachmentBudget < 0 {
+		return respondMessageTooLarge(ctx, errMessageTooLarge)
+	}
+	// Count each path once, in first occurrence order, including alternate
+	// spellings such as 02 and 2. Bound the size of the FETCH command too.
 	var prevAttachments []string
-	for _, p := range strings.Split(prevAttachmentsRaw, ",") {
-		p = strings.TrimSpace(p)
-		if p != "" {
-			prevAttachments = append(prevAttachments, p)
+	var partPaths [][]int
+	seenParts := make(map[string]bool)
+	for raw := range strings.SplitSeq(ctx.FormValue("prev_attachments"), ",") {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
 		}
+		if len(raw) > 256 {
+			return alps.NewHTTPError(http.StatusBadRequest, "invalid part path")
+		}
+		path, err := parsePartPath(raw)
+		if err != nil {
+			return alps.NewHTTPError(http.StatusBadRequest, "invalid part path")
+		}
+		key := formatPartPath(path)
+		if seenParts[key] {
+			continue
+		}
+		if len(partPaths) >= 256 {
+			return respondMessageTooLarge(ctx, errMessageTooLarge)
+		}
+		seenParts[key] = true
+		prevAttachments = append(prevAttachments, key)
+		partPaths = append(partPaths, path)
 	}
 
 	// The parts among them the body shows, by Content-ID: the composer names
@@ -3425,16 +3486,13 @@ func handleComposeNew(ctx *alps.Context) error {
 			if err != nil {
 				return fmt.Errorf("invalid UID: %v", err)
 			}
-			partPaths := make([][]int, len(prevAttachments))
-			for i, pathStr := range prevAttachments {
-				if partPaths[i], err = parsePartPath(pathStr); err != nil {
-					return fmt.Errorf("invalid part path: %v", err)
-				}
-			}
-			// All of them in one read: an autosave carries them every time.
-			headers, bodies, err := messagePartsWithProvider(p, sourcePath.Mailbox, parsedUid, partPaths)
+			// Limit the stored representation before decoding. Allow for
+			// transfer encoding, then charge the actual decoded sizes below.
+			remaining := attachmentBudget
+			storedLimit := min(remaining, provider.MaxPartBytes)*3 + (64 << 10)
+			headers, bodies, err := messagePartsWithProvider(p, sourcePath.Mailbox, parsedUid, partPaths, storedLimit, false)
 			if err != nil {
-				return fmt.Errorf("failed to fetch attachments %s: %v", strings.Join(prevAttachments, ","), err)
+				return fmt.Errorf("failed to fetch attachments: %w", err)
 			}
 			for i, pathStr := range prevAttachments {
 				partPath := partPaths[i]
@@ -3470,7 +3528,11 @@ func handleComposeNew(ctx *alps.Context) error {
 				if decodeErr != nil && !message.IsUnknownCharset(decodeErr) {
 					return fmt.Errorf("failed to decode attachment %s: %v", pathStr, decodeErr)
 				}
-				body, err := io.ReadAll(entity.Body)
+				body, err := io.ReadAll(io.LimitReader(entity.Body, remaining+1))
+				remaining -= int64(len(body))
+				if remaining < 0 {
+					return provider.ErrPartTooLarge
+				}
 				if err != nil {
 					return fmt.Errorf("failed to decode attachment %s: %v", pathStr, err)
 				}
@@ -3507,6 +3569,9 @@ func handleComposeNew(ctx *alps.Context) error {
 			sources = append(sources, partSources...)
 			return nil
 		})
+		if errors.Is(err, provider.ErrPartTooLarge) {
+			return respondMessageTooLarge(ctx, err)
+		}
 		if err != nil {
 			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to fetch previous attachments: " + err.Error()})
 		}

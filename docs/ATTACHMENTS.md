@@ -27,7 +27,9 @@ When a user attaches a file while composing an email:
 5. **Send**: A send names its uploads in `attachment-uuids` too. While the request runs, the uploads are taken out of the session and its budgets, and written into the message. Once the SMTP server has accepted the message, they are removed when the request ends. If the send fails, they are given back to the session for the next try, or removed if the session has ended in the meantime.
 6. **Remove/Discard**: When the user removes an uploaded file from the composer, or discards the draft, the composer sends `DELETE /attachments/{uuid}`. The server takes the upload out of the session and its budgets, and deletes its file once no other upload from the same request holds it. Removing a file that is still uploading aborts that request instead.
 
-Parts carried from a saved draft, or from a message being replied to, forwarded or edited as new, are read from the IMAP server at save or send time. They never pass through `/attachments` and do not count against the attachment budgets.
+Parts carried from a saved draft, or from a message being replied to, forwarded or edited as new, are read from the IMAP server at save or send time. They never pass through `/attachments`. A save or send counts each distinct carried part once, together with new uploads and signature images, against the per-composer limit. The limit applies after transfer and charset decoding. ALPS fetches at most 256 carried parts, with at most three times the remaining budget plus 64 KiB for the stored representation (the calculation uses at most 64 MiB of remaining budget). A message that exceeds these limits gets HTTP 413 before it is saved or sent.
+
+ALPS buffers at most 64 MiB per fetched part or whole-message body, with up to 1 MiB for headers in one fetch. Maildir applies the 1 MiB limit while reading each message and MIME part header, including the headers of attached messages, and again while writing the requested header with CRLF line endings. A larger download gets HTTP 413. The transfer decoder streams the bytes to the response.
 
 Downloads undo the MIME transfer encoding while preserving the file's stored bytes, including
 text line endings and character encoding. Text downloads are read as stored over IMAP so that
@@ -80,8 +82,8 @@ Each stored upload counts against all three budgets. A request whose files toget
 
 ### 1. Per-Composer Limit (`max_attachment_mib`)
 - **Default**: 32 MiB
-- **Scope**: The uploads one session holds for one composer (`composer_id`).
-- **Description**: The server refuses (400) an upload that would take the uploads this session holds for that composer over this limit. It counts pending uploads only: parts already written into a saved draft, and parts carried from another message, are not counted. The web composer checks the whole message: before uploading, it adds up all of its attachments, uploads and carried parts alike, and compares the total with the `MaxAttachmentMiB` value the server reports.
+- **Scope**: The uploads one session holds for one composer (`composer_id`), and the combined attachment size when saving or sending.
+- **Description**: The server refuses (400) an upload that would take the uploads this session holds for that composer over this limit. At upload time the server counts pending uploads only. At save or send time it includes the carried parts in the request too. The web composer checks the whole message: before uploading, it adds up all of its attachments, uploads and carried parts alike, and compares the total with the `MaxAttachmentMiB` value the server reports.
 
 The effective limit, the one the server enforces and `/session` and `/settings` report, is the smaller of this setting and the attachment space available under the account's advertised IMAP `APPENDLIMIT` and SMTP `SIZE`. ALPS reads a global IMAP limit or the `STATUS` limits of existing Drafts and Sent mailboxes. ALPS reserves 64 KiB for body/headers and accounts for base64 line wrapping. For example, a 25 MiB message limit permits about 18 MiB of attachments. The reported MiB value can be fractional.
 
