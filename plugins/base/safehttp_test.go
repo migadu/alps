@@ -26,6 +26,10 @@ func TestIsDisallowedIP(t *testing.T) {
 		"100.64.0.1", "100.127.255.254", "192.0.0.8", "198.18.0.1", "198.19.255.255", "240.0.0.1", "255.255.255.255",
 		// IPv4-mapped IPv6 spellings of the above
 		"::ffff:127.0.0.1", "::ffff:10.0.0.1", "::ffff:169.254.169.254",
+		// IPv6 transition, NAT64, site-local, discard, benchmarking, documentation
+		"64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "64:ff9b:1::1",
+		"2002:7f00:1::1", "2001::1", "::7f00:1",
+		"100::1", "2001:2::1", "2001:db8::1", "fec0::1",
 	}
 	for _, s := range blocked {
 		if !isDisallowedIP(net.ParseIP(s)) {
@@ -33,7 +37,7 @@ func TestIsDisallowedIP(t *testing.T) {
 		}
 	}
 	allowed := []string{
-		"8.8.8.8", "93.184.216.34", "2606:4700:4700::1111",
+		"8.8.8.8", "93.184.216.34", "2606:4700:4700::1111", "2001:4860:4860::8888", "::ffff:8.8.8.8",
 		// just outside the blocked ranges
 		"100.63.255.255", "100.128.0.1", "172.32.0.1", "198.20.0.1", "192.0.1.1", "1.0.0.1",
 	}
@@ -56,6 +60,7 @@ func TestSafeDialControl(t *testing.T) {
 		{"tcp6", "[2606:4700:4700::1111]:443", true},
 		{"tcp4", "127.0.0.1:80", false},
 		{"tcp6", "[::1]:80", false},
+		{"tcp6", "[64:ff9b::1]:443", false},
 		{"tcp4", "169.254.169.254:80", false},
 		{"udp4", "8.8.8.8:53", false},
 		{"tcp4", "not-an-ip:80", false},
