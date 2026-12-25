@@ -120,7 +120,7 @@ The unlocked key is held only in the page's memory, never in `sessionStorage` or
 
 ## 5. Sending Encrypted Mail
 
-The plugin adds a lock button, **Toggle GPG Encryption**, to the composer toolbar. It is off in every new composer window, replies included. A composer window that the page restores after a reload keeps the setting it had. While it is off, the plugin leaves the message alone.
+The plugin adds a lock button, **Toggle GPG Encryption**, to the composer toolbar. It is on when you reply, or reply to all, to a message the reader decrypted, and off in every other new composer window: a new message, a forward, a draft opened from its folder, and a reply to a message that was not encrypted or could not be decrypted. A draft does not record the setting, so check the button when you reopen a reply that is to be encrypted. A composer window that the page restores after a reload keeps the setting it had. While the button is off, the plugin leaves the message alone.
 
 With the button on, the plugin does the following when the message is sent, after the Undo countdown that follows Send:
 
@@ -226,4 +226,4 @@ The plugin's backend is the `/gpg/keys` routes. Everything else is in its fronte
 | Settings tab `gpg` | The **GPG Keys** tab, the `alps-gpg-settings` component, fetched the first time the tab is shown. |
 | `composer:toolbar` | Returns the lock button, which turns `encryptGpg` on or off for the composer window. |
 | `composer:presend` | Returns the `FormData` unchanged while `encryptGpg` is off; otherwise the `FormData` with the encrypted body, or `false` to cancel the send. It reports its own errors in an alert, a cancelled passphrase prompt aside, and returns `false`, rather than rejecting. |
-| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Sets `payload.isHtml = true` and `payload.blockRemoteContent = true`, hands over the images the HTML shows in `payload.inlineParts`, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. |
+| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Sets `payload.isHtml = true` and `payload.blockRemoteContent = true`, hands over the images the HTML shows in `payload.inlineParts`, sets `payload.replyWith` so that a reply opens with the lock on, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. |
