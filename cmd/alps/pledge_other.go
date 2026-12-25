@@ -2,10 +2,10 @@
 
 package main
 
-import "fmt"
+import "errors"
+
+const pledgeSupported = false
 
 func restrictProcess(mode, tempDir, logOutput string) error {
-	return fmt.Errorf("-pledge is only supported on OpenBSD")
+	return errors.New("pledge(2) and unveil(2) are only on OpenBSD")
 }
-
-func pledgeSelfTest(logf func(string, ...interface{})) {}

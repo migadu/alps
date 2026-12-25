@@ -56,7 +56,12 @@ func run() int {
 	)
 	flag.StringVar(&configFile, "config", "", "path to TOML configuration file")
 	flag.BoolVar(&printVersion, "version", false, "print version information and exit")
-	flag.StringVar(&pledgeMode, "pledge", "", "OpenBSD only: enforce or test, to pledge(2) and unveil(2) before serving")
+	// A Func, so that an empty value is an error and not a server without the
+	// protection it was asked for.
+	flag.Func("pledge", "restrict the process with pledge(2) and unveil(2) before serving, on OpenBSD only; `mode` is enforce or test", func(value string) (err error) {
+		pledgeMode, err = parsePledgeMode(value)
+		return err
+	})
 
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "usage: alps -config <path-to-config.toml>\n")
@@ -86,6 +91,12 @@ func run() int {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error generating options: %v\n", err)
 		return 1
+	}
+	if pledgeMode != "" {
+		if err := checkPledge(config, &options); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			return 1
+		}
 	}
 	// A binary built without the version linked in (go build, go run) shows
 	// none rather than "unknown".
@@ -277,10 +288,6 @@ func run() int {
 			return 1
 		}
 		logger.Infof("pledge: %s mode, pledge and unveil in effect", pledgeMode)
-		if pledgeMode == "selftest" {
-			pledgeSelfTest(logger.Infof)
-			return 1
-		}
 	}
 
 	listenerErrors := make(chan error, 1)
