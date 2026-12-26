@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -161,6 +162,10 @@ enabled = true
 	// session's cleanup then waits up to 5 seconds for LOGOUT.
 	time.Sleep(time.Second)
 	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		if errors.Is(err, os.ErrProcessDone) {
+			exited = true
+			t.Fatalf("alps ended before the second SIGTERM: %v\n%s", <-done, logs())
+		}
 		t.Fatalf("second SIGTERM: %v", err)
 	}
 	select {
