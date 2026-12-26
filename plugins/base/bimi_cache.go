@@ -42,7 +42,7 @@ const (
 // Work through the opened directory for startup, requests and cleanup. An
 // unavailable or unsuitable directory simply leaves lookups uncached.
 func openBIMICache(op bimiCacheOp) (*os.Root, error) {
-	temp, err := os.OpenRoot(os.TempDir())
+	temp, err := openBIMITempDir()
 	if err != nil {
 		return nil, err
 	}
