@@ -125,7 +125,7 @@ The plugin adds a lock button, **Toggle GPG Encryption**, to the composer toolba
 With the button on, the plugin does the following when the message is sent, after the Undo countdown that follows Send:
 
 1. It looks up a public key for every To, Cc and Bcc recipient except your account's own address (see [Finding Recipient Keys](#finding-recipient-keys)).
-2. If any recipient has no key, an alert names them (*Cannot encrypt: Missing public keys for: …*) and nothing is sent.
+2. If any recipient has no key, an alert names them (*Cannot encrypt: Missing public keys for: …*) and the contact field a key goes into, and nothing is sent.
 3. It reads the attached files, and the images the message shows in its text (see [Files and Images](#files-and-images)).
 4. It unlocks your private key.
 5. It signs the text, with those files and images, with your private key and encrypts it all to every recipient's key and to your own.
@@ -224,9 +224,9 @@ In an HTML body, only a block that stands in the message's running text is decry
 - An info banner says *The content of this message was end-to-end encrypted with GPG.*
 - If decryption fails, the encrypted text stays as it is, under an error banner that names the cause: *This encrypted message could not be read. It may be damaged.* for a block that does not read, *No private GPG key is stored. Import or generate one in Settings.*, *Could not read your GPG keys. Please try again.*, *Decryption was cancelled.* for a cancelled prompt, *This message was not encrypted to your stored GPG key.* when none of the keys the message names is yours, and *Could not decrypt this message with your GPG key.* for any other failure.
 
-The same banner reports the signature separately. It identifies unsigned content, shows the primary key fingerprint when every signature verifies, and warns when a signature cannot be verified. Verification covers only the decrypted content. The outer mail headers and any text around an inline block remain outside that signature.
+The same banner reports the signature separately. It identifies unsigned content, shows the primary key fingerprint when every signature verifies, and warns when a signature cannot be verified. When the contacts hold no usable key for the sender, there is nothing to check a signature with, and the banner says that instead, as information and not as a warning: like unsigned content, it is neither confirmed nor refuted. Verification covers only the decrypted content. The outer mail headers and any text around an inline block remain outside that signature.
 
-For a single From address, ALPS checks against the public half of your own key for your account address. For other addresses it searches the configured CardDAV address books by that address while opening encrypted mail. This lookup can take up to five seconds. The same address, self-certification and fingerprint agreement checks apply as on send. OpenPGP.js verifies the signature with that key. If the key is unavailable or the signature does not verify, the decrypted content is still readable.
+For a single From address, ALPS checks against the public half of your own key for your account address. For other addresses it searches the configured CardDAV address books by that address while opening encrypted mail. This lookup can take up to five seconds. The same address, self-certification and fingerprint agreement checks apply as on send. OpenPGP.js verifies the signature with that key. If the key is unavailable or the signature does not verify, the decrypted content is still readable. An address book that cannot be read, or contacts that hold different keys for the address, leave the signature unverified.
 
 Only the message reader decrypts. The print view uses the original message.
 

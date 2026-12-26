@@ -204,7 +204,8 @@ async function contactKey(openpgp: KeyReader, address: string, use: 'encrypt' | 
     return keyInCards(openpgp, result.contacts ?? [], address, use);
 }
 
-/** The key the cards hold for the address, if one qualifies and no other does. */
+/** The key the cards hold for the address, if one qualifies and no other does:
+ * undefined when none qualifies, and null when they disagree. */
 export async function keyInCards(openpgp: KeyReader, cards: ContactPayload[], address: string, use: 'encrypt' | 'verify') {
     let match: { key: Key; user: UserID } | undefined;
     for (const card of cards) {
@@ -216,7 +217,7 @@ export async function keyInCards(openpgp: KeyReader, cards: ContactPayload[], ad
             if (!user) continue;
             if (use === 'verify') await key.verifyPrimaryKey(undefined, user);
             // Duplicate cards are fine if they agree on the key.
-            if (match && match.key.getFingerprint() !== key.getFingerprint()) return;
+            if (match && match.key.getFingerprint() !== key.getFingerprint()) return null;
             match = { key, user };
         } catch {
             // A malformed or unusable key does not qualify this card.
@@ -253,23 +254,27 @@ export function handleAttachedKeys(payload: any): void {
     if (message) offerKey(payload, storedKeyFiles(payload.mailbox || message.Mailbox, message.UID, message.BodyStructure));
 }
 
-async function senderKey(openpgp: KeyReader, privateKey: PrivateKey, from?: Mailbox[]) {
+/** The key a signature is checked with. `missing` when the contacts were read
+ * and hold none for the sender, which the user can do something about. */
+async function senderKey(openpgp: KeyReader, privateKey: PrivateKey, from?: Mailbox[]): Promise<{ key?: Key; missing?: boolean }> {
     const address = senderAddress(from);
-    if (!address) return;
+    if (!address) return {};
     try {
         if (address.toLowerCase() === ownAddress(readUserSettings()).trim().toLowerCase()) {
             const key = privateKey.toPublic();
             const user = await certifiedUser(key, address);
-            if (!user) return;
+            if (!user) return {};
             await key.verifyPrimaryKey(undefined, user);
-            return key;
+            return { key };
         }
         if (registry.activePlugins?.has('carddav')) {
-            return (await contactKey(openpgp, address, 'verify'))?.key;
+            const match = await contactKey(openpgp, address, 'verify');
+            return { key: match?.key, missing: match === undefined };
         }
     } catch {
         // A missing address book or unusable key leaves the signature unverified.
     }
+    return {};
 }
 
 export const bareId = (id: unknown): string => String(id ?? '').replace(/^<|>$/g, '');
@@ -720,7 +725,7 @@ export async function handleReaderContent(payload: any) {
         if (session !== sessionEpoch) return content;
         requireOwnKey(message, privateKey);
 
-        const key = await senderKey(openpgp, privateKey, payload.message?.Envelope?.From);
+        const { key, missing } = await senderKey(openpgp, privateKey, payload.message?.Envelope?.From);
         if (session !== sessionEpoch) return content;
         const { data, signatures = [] } = await openpgp.decrypt({
             message, decryptionKeys: privateKey, verificationKeys: key ? [key] : [],
@@ -731,7 +736,9 @@ export async function handleReaderContent(payload: any) {
         const results = await Promise.allSettled(signatures.map(signature => signature.verified));
         if (session !== sessionEpoch) return content;
         const verified = key && results.length > 0 && results.every(r => r.status === 'fulfilled' && r.value === true);
-        const status = !results.length ? 'gpg.unsigned' : verified ? 'gpg.signatureVerified' : 'gpg.signatureUnverified';
+        const status = !results.length ? 'gpg.unsigned'
+            : verified ? 'gpg.signatureVerified'
+            : missing ? 'gpg.signatureNoKey' : 'gpg.signatureUnverified';
         let body: string;
         let downloads: TemplateResult[] = [];
         let keyFiles: KeyFile[] = [];

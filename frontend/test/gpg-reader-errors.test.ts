@@ -266,7 +266,51 @@ describe('the signature of decrypted content', () => {
     expect(await read([sender, sender])).toContain('gpg.signatureUnverified');
     expect(pgp.readKey).not.toHaveBeenCalled();
     key.getPrimaryUser.mockRejectedValueOnce(new Error('revoked user ID'));
-    expect(await read()).toContain('gpg.signatureUnverified');
+    expect(await read()).toContain('gpg.signatureNoKey');
     expect(pgp.decrypt).toHaveBeenLastCalledWith(expect.objectContaining({ verificationKeys: [] }));
+  });
+
+  describe('says that the sender has no key in the contacts', () => {
+    const contacts = (answer: () => Response) => vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      url.startsWith('/contacts?') ? answer() : new Response('{"encrypted_private_key":"key"}')));
+    beforeEach(() => {
+      pgp.decrypt.mockImplementation(async () => ({ data: 'clear', signatures: [{ verified: Promise.reject(new Error('no key')) }] }));
+    });
+
+    it('when there is no contact, or one without a key', async () => {
+      for (const cards of [[], [{ email: 'ada@example.com' }]]) {
+        contacts(() => new Response(JSON.stringify({ contacts: cards })));
+        const text = await read();
+        expect(text).toContain('gpg.signatureNoKey');
+        expect(text).not.toContain('gpg.signatureUnverified');
+      }
+    });
+
+    it('but not when the contacts could not be read, or there are none to read', async () => {
+      contacts(() => new Response('{}', { status: 503 }));
+      expect(await read()).toContain('gpg.signatureUnverified');
+      registry.setEnabledPlugins(['gpg']);
+      expect(await read()).toContain('gpg.signatureUnverified');
+    });
+
+    it('but not when two contacts hold different keys for the sender', async () => {
+      const card = { email: 'ada@example.com', public_key: 'ADA-KEY' };
+      contacts(() => new Response(JSON.stringify({ contacts: [card, card] })));
+      pgp.readKey.mockResolvedValueOnce(key).mockResolvedValueOnce({ ...key, getFingerprint: () => 'another' });
+      expect(await read()).toContain('gpg.signatureUnverified');
+    });
+
+    it('as a notice, and a signature that fails with the key as a warning', async () => {
+      const variant = async () => {
+        const payload = { content, i18nStore, banners: [], message: { Envelope: { From: [sender] } } };
+        await handleReaderContent(payload);
+        const el = document.createElement('div');
+        render(payload.banners, el);
+        return el.querySelector('alps-banner')!.getAttribute('variant');
+      };
+      expect(await variant()).toBe('warning');
+      contacts(() => new Response('{"contacts":[]}'));
+      expect(await variant()).toBe('info');
+    });
   });
 });
