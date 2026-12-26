@@ -96,11 +96,52 @@ describe('a message with an encrypted block in its HTML', () => {
   it.each([
     ['the reader', () => el.loadRemoteResources()],
     ['its card', () => el.loadRemoteResourcesForItem(el.threadItems[0])],
-  ])('stays decrypted when %s loads its remote content', async (_name, load) => {
-    expect(el.hasRemoteResources).toBe(true);
+  ])('keeps remote content blocked on a decrypted message via %s', async (_name, load) => {
+    expect(el.hasRemoteResources).toBe(false);
     load();
     expect(el.content).toContain('The engine runs on cards.');
-    expect(el.content).toContain('/proxy?url=');
+    expect(el.content).not.toContain('/proxy?url=');
     expect(el.threadItems[0].content).toBe(el.content);
+  });
+});
+
+describe('a non-decrypted reader:content hook', () => {
+  it.each([
+    ['the reader', (reader: El) => reader.loadRemoteResources()],
+    ['its card', (reader: El) => reader.loadRemoteResourcesForItem(reader.threadItems[0])],
+  ])('keeps the hook output when %s loads its remote content, while quoting starts from the received HTML', async (_name, load) => {
+    const plainHtml = '<p>See below.</p><p><img src="https://remote.test/logo.png"></p>';
+    const hook = (payload: any) => (typeof payload.content === 'string' && payload.isHtml
+      ? payload.content.replace('See below.', 'Rewritten by hook.')
+      : undefined);
+    registry.registerHook('reader:content', hook);
+    try {
+      cleanup();
+      MessageCache.clear();
+      MessageCache.set('INBOX', '5', 'html', {
+        Message: message, Part: { Path: [1], MIMEType: 'text/html' }, Attachments: [],
+        RawHtml: plainHtml, HasHTML: true, HasText: false,
+      });
+      const reader = await mount<El>('alps-message-reader', {
+        settingsStore, i18nStore, composeStore: { openComposer },
+        mailbox: 'INBOX', mailboxes: [{ Name: 'INBOX', Attrs: [] }], messages: [message], message,
+      });
+      await waitFor(() => !!reader.content && !reader.loading, 'the body');
+      expect(reader.hasRemoteResources).toBe(true);
+      expect(reader.content).toContain('Rewritten by hook.');
+
+      load(reader);
+      expect(reader.content).toContain('Rewritten by hook.');
+      expect(reader.content).not.toContain('See below.');
+      expect(reader.content).toContain('/proxy?url=');
+      expect(reader.threadItems[0].content).toBe(reader.content);
+
+      void reader._handleAction('reply');
+      await waitFor(() => openComposer.mock.calls.length > 0, 'the composer to open');
+      expect(openComposer.mock.calls[0][0].html).toContain('See below.');
+      expect(openComposer.mock.calls[0][0].html).not.toContain('Rewritten by hook.');
+    } finally {
+      registry.hooks.set('reader:content', (registry.hooks.get('reader:content') ?? []).filter(entry => entry.handler !== hook));
+    }
   });
 });
