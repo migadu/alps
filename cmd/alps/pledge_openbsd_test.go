@@ -41,18 +41,6 @@ func runPledgedChild(t *testing.T, dir string) (string, error) {
 	return string(out), err
 }
 
-func pledgeTestDir(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(dir, "tmp"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("secret"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return dir
-}
-
 func TestPledgeHidesFiles(t *testing.T) {
 	if dir, child := pledgedChild(); child {
 		tmp := filepath.Join(dir, "tmp")

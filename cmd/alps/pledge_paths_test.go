@@ -10,20 +10,44 @@ import (
 	"testing"
 )
 
-func TestPledgeKeepsTheLogVisibleFromTheFirstUnveil(t *testing.T) {
-	t.Setenv("ZONEINFO", "")
+func pledgeTestDir(t *testing.T) string {
+	t.Helper()
+	// The log path must have no symbolic links, even when the test
+	// runner reaches its temp directory through one.
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := filepath.Join(dir, "rotated.log")
-	paths, err := pledgePaths(t.TempDir(), log, nil)
-	if err != nil {
+	if err := os.Mkdir(filepath.Join(dir, "tmp"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if len(paths) == 0 || paths[0] != (unveilPath{log, "wc"}) {
-		t.Errorf("a SIGHUP must be able to reopen the log after every unveil, got %v", paths)
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
 	}
+	return dir
+}
+
+func TestPledgeKeepsTheLogVisibleFromTheFirstUnveil(t *testing.T) {
+	t.Setenv("ZONEINFO", "")
+	check := func(t *testing.T) {
+		dir := pledgeTestDir(t)
+		log := filepath.Join(dir, "rotated.log")
+		paths, err := pledgePaths(filepath.Join(dir, "tmp"), log, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(paths) == 0 || paths[0] != (unveilPath{log, "wc"}) {
+			t.Errorf("a SIGHUP must be able to reopen the log after every unveil, got %v", paths)
+		}
+	}
+	t.Run("default temp directory", check)
+	link := filepath.Join(t.TempDir(), "linked")
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", link)
+	t.Setenv("GOTMPDIR", link)
+	t.Run("symlinked temp directory", check)
 }
 
 func TestPledgeLogPathUsesRealNames(t *testing.T) {
