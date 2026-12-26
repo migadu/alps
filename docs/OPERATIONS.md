@@ -288,7 +288,7 @@ ALPS starts in this order:
 | :--- | :--- |
 | `0` | `-version`, `-h`, or the end of a shutdown after SIGINT or SIGTERM. |
 | `1` | `-config` is missing; the configuration cannot be read, parsed or validated; `-pledge` is given on another system than OpenBSD, or with a [configuration it does not work with](#what-it-does-not-work-with); or a startup step fails: the cluster, the server setup (the mail provider, the SMTP server URL, a plugin), WebAuthn, TLS (including an S3 bucket that cannot be reached), the restriction with `-pledge`, or the listener on `[server] addr` (for example, when the address is already in use). Also when that listener fails later, or panics. A failed step releases what the steps before it set up before ALPS exits: the TLS manager and the server are closed, and a node that has joined the cluster leaves it, as in a [shutdown](#sigint-and-sigterm). |
-| `2` | An unknown flag, or a `-pledge` mode other than `enforce` and `test`. ALPS prints its usage. Go also exits with status 2 after an unrecovered panic or on SIGQUIT, and prints the trace on standard error. ALPS recovers a panic on any goroutine of its own, and in any request's handler, and logs it at error level as `recovered from a panic`, with where it happened in `in` and the stack in `stack`, so such an exit is a panic on a goroutine a library started. |
+| `2` | A positional argument, an unknown flag, or a `-pledge` mode other than `enforce` and `test`. ALPS prints its usage. Go also exits with status 2 after an unrecovered panic or on SIGQUIT, and prints the trace on standard error. ALPS recovers a panic on any goroutine of its own, and in any request's handler, and logs it at error level as `recovered from a panic`, with where it happened in `in` and the stack in `stack`, so such an exit is a panic on a goroutine a library started. |
 
 Errors found before the log is opened, such as `Error: -config flag is required`, `Error loading config file: ...` and `Error generating options: ...`, are written to standard error. Later fatal errors go to the `[logging]` output. Under the systemd unit, standard error goes to the journal. Under the FreeBSD script, it goes to `alps.log`.
 
@@ -393,7 +393,7 @@ If ALPS falls back to standard error, it grants no extra access for `[logging] o
 
 With Go's built-in resolver, ALPS reads the system's service names before it hides `/etc/services`, so `[server] addr` can still use a named port such as `:www`.
 
-The temp directory must exist before ALPS starts: without it, `-pledge` stops startup. Give ALPS one of its own with `temp_dir`, or all of `/tmp` stays visible to it.
+With `-pledge`, startup stops if ALPS cannot set `TMPDIR` from `[server] temp_dir` or if the temp directory does not exist. Give ALPS one of its own with `temp_dir`, or all of `/tmp` stays visible to it.
 
 In a chroot(8), the paths are those inside it. `/etc/ssl/cert.pem`, which ALPS reads before it restricts itself, must be there too, or no TLS connection to a mail server can be verified.
 

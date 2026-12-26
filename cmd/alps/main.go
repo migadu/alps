@@ -69,6 +69,12 @@ func run() int {
 	}
 
 	flag.Parse()
+	// Parsing stops at the first positional argument. Every flag must be read.
+	if flag.NArg() != 0 {
+		fmt.Fprintln(os.Stderr, "Error: unexpected argument (alps accepts only flags)")
+		flag.Usage()
+		return 2
+	}
 
 	if printVersion {
 		fmt.Printf("alps %s (%s) built at %s\n", version, commit, date)
@@ -92,22 +98,26 @@ func run() int {
 		fmt.Fprintf(os.Stderr, "Error generating options: %v\n", err)
 		return 1
 	}
-	if pledgeMode != "" {
-		if err := checkPledge(config, &options); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-			return 1
-		}
-	}
 	// A binary built without the version linked in (go build, go run) shows
 	// none rather than "unknown".
 	if version != "unknown" {
 		options.Version = version
 	}
 
-	// Apply config file values
+	// With -pledge, unveil must use the configured temp directory.
 	if config.Server.TempDir != "" {
 		if err := os.Setenv("TMPDIR", config.Server.TempDir); err != nil {
+			if pledgeMode != "" {
+				fmt.Fprintf(os.Stderr, "Error: failed to set TMPDIR from [server] temp_dir: %v\n", err)
+				return 1
+			}
 			fmt.Fprintf(os.Stderr, "Warning: failed to set TMPDIR: %v\n", err)
+		}
+	}
+	if pledgeMode != "" {
+		if err := checkPledge(config, &options); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			return 1
 		}
 	}
 

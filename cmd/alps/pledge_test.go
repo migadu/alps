@@ -1,9 +1,69 @@
 package main
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
+
+func pledgeTestBinary(t *testing.T) string {
+	t.Helper()
+	if binary := os.Getenv("ALPS_TEST_BINARY"); binary != "" {
+		return binary
+	}
+	binary := filepath.Join(t.TempDir(), "alps.exe")
+	if out, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	return binary
+}
+
+func TestPledgeStartup(t *testing.T) {
+	binary := pledgeTestBinary(t)
+	// The invalid port keeps even an unrestricted server from listening.
+	const config = `[server]
+addr = "127.0.0.1:80000"
+temp_dir = "private\u0000"
+[smtp]
+server = "smtps://smtp.example.test"
+[provider.imap]
+server = "imaps://imap.example.test"
+[plugin.base]
+enabled = true
+`
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		args   []string
+		status int
+		want   string
+	}{
+		{"empty argument", []string{"", "-pledge", "enforce"}, 2, "unexpected argument"},
+		{"positional argument", []string{"extra"}, 2, "unexpected argument"},
+		{"enforce", []string{"-pledge", "enforce"}, 1, "Error: failed to set TMPDIR"},
+		{"test", []string{"-pledge", "test"}, 1, "Error: failed to set TMPDIR"},
+		{"off", nil, 1, "Warning: failed to set TMPDIR"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := append([]string{"-config", path}, tc.args...)
+			cmd := exec.Command(binary, args...)
+			cmd.Env = append(os.Environ(), "TMPDIR="+t.TempDir())
+			out, err := cmd.CombinedOutput()
+			if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != tc.status || !strings.Contains(string(out), tc.want) {
+				t.Fatalf("startup: %v, want exit %d and %q\n%s", err, tc.status, tc.want, out)
+			}
+			if strings.Contains(string(out), "Starting server on") != (tc.args == nil) {
+				t.Fatalf("only the unpledged server should reach the listener:\n%s", out)
+			}
+		})
+	}
+}
 
 func TestPledgeMode(t *testing.T) {
 	for value, ok := range map[string]bool{"enforce": true, "test": true, "": false, "Enforce": false, "selftest": false} {
