@@ -45,7 +45,7 @@ Each account has at most one keypair. The keyring is a JSON object with two armo
 
 | Field | Content |
 | --- | --- |
-| `public_key` | The public key block, as shown in Settings for you to give to correspondents. |
+| `public_key` | The public key block, which Settings copies for you to give to correspondents. |
 | `encrypted_private_key` | The private key block, encrypted with the user's passphrase. |
 
 ### Where It Is Kept
@@ -72,7 +72,7 @@ Each route answers `401` without a session. When the mail server cannot be reach
 
 ## 3. Managing Your Key (Settings > GPG Keys)
 
-The plugin adds a **GPG Keys** tab to Settings. With no keypair stored, the tab offers **Generate New Keypair** and **Import Existing GPG Keypair**. With one stored, it shows the public key block and **Purge Keypair**. To replace a keypair, purge it first.
+The plugin adds a **GPG Keys** tab to Settings. With no keypair stored, the tab offers **Generate New Keypair** and **Import Existing GPG Keypair**. With one stored, it shows the public key's fingerprint, a button that copies the public key block, and **Purge Keypair**. To replace a keypair, purge it first.
 
 If the keyring cannot be read (an error answer, or none in time), the tab says *Could not load the GPG keys.* and offers only **Try again**, never Generate or Import.
 
@@ -96,7 +96,7 @@ The private key is encrypted with the passphrase before the keyring is saved.
 2. If the private key has no passphrase, you set one, entered twice. ALPS does not store a private key without a passphrase, as whoever can read the account's data on the mail server could then use it.
 3. ALPS encrypts the private key with the passphrase and saves it with the public key block as pasted.
 
-ALPS does not check that the public block holds a public key, or that the two blocks belong to the same key. It saves the public block as pasted and shows it in the tab for you to give to correspondents, so paste the public key of the private key you import.
+ALPS does not check that the public block holds a public key, or that the two blocks belong to the same key. It saves the public block as pasted, and the tab copies it as saved for you to give to correspondents, so paste the public key of the private key you import.
 
 ### Purging the Keypair
 
@@ -139,7 +139,7 @@ For each recipient, the plugin takes the bare address (`bob@example.com` from `B
 
 The plugin considers cards that have a public key and list the recipient's address among their email addresses. The address must equal one of the card's addresses, compared bare and without regard to case, so a card for `superbob@example.com` does not qualify for `bob@example.com`.
 
-The card's public key is its preferred `KEY` property. In ALPS it is the contact's **Public Key** field. Its value must be an ASCII-armored public key block. The key must have a valid self-certified user ID for that address and a usable encryption key. OpenPGP.js checks certification, expiration and revocation. ALPS skips unusable cards and stops the send if no key qualifies or the qualifying cards disagree on the primary key fingerprint.
+The card's public key is its preferred `KEY` property. In ALPS it is the contact's **Public Key** field, which the contact's page shows as the key's fingerprint, with a button that copies the key. Its value must be an ASCII-armored public key block. The key must have a valid self-certified user ID for that address and a usable encryption key. OpenPGP.js checks certification, expiration and revocation. ALPS skips unusable cards and stops the send if no key qualifies or the qualifying cards disagree on the primary key fingerprint.
 
 A self-certification says the key owner claims the address. ALPS relies on the configured CardDAV service for the key and does not pin fingerprints across lookups. Confirm the fingerprint with the recipient independently before relying on a contact’s key.
 

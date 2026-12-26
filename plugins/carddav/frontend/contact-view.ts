@@ -13,6 +13,7 @@ import '../../../frontend/src/components/alps-select';
 import '../../../frontend/src/components/alps-textarea';
 import '../../../frontend/src/components/alps-avatar';
 import '../../../frontend/src/components/alps-detail-panel';
+import '../../../frontend/src/components/alps-public-key';
 import '../../../frontend/src/components/alps-popup';
 import '../../../frontend/src/components/ui-confirm';
 import { popupStyles } from '../../../frontend/src/components/alps-popup';
@@ -927,7 +928,12 @@ export class AlpsContactView extends LitElement {
             ${this.renderDetailRow(this.i18nStore?.t('contacts.birthday'), this.formattedBirthday)}
             ${this.renderDetailRow(this.i18nStore?.t('contacts.url'), this.contact.url)}
             ${this.renderDetailRow(this.i18nStore?.t('contacts.notes'), this.contact.note)}
-            ${this.renderDetailRow(this.i18nStore?.t('contacts.publicKey') || 'Public Key', this.contact.public_key)}
+            ${this.contact.public_key ? html`
+              <div class="detail-group">
+                <div class="group-label">${this.i18nStore?.t('contacts.publicKey') || 'Public Key'}</div>
+                <alps-public-key class="group-value" dir="ltr" .value=${this.contact.public_key}></alps-public-key>
+              </div>
+            ` : ''}
           </div>
         `}
         `}

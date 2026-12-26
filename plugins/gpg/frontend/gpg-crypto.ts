@@ -5,6 +5,7 @@ import { contactsService, type ContactPayload } from '../../carddav/frontend/con
 import { parseMimeEntity } from '../../../frontend/src/utils/email-parser';
 import { attachmentPartUrl } from '../../../frontend/src/utils/attachment-url';
 import { cidImagesOf, cidReferencesOf, escapeHtml } from '../../../frontend/src/utils/html-sanitizer';
+import { shownFingerprint } from '../../../frontend/src/utils/bidi';
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
 import { encodeMailboxPath } from '../../../frontend/src/utils/folders';
 import { inlinePartsOf } from '../../../frontend/src/utils/attachment-utils';
@@ -206,11 +207,6 @@ function senderAddress(from?: Mailbox[]): string | undefined {
     if (from?.length !== 1 || !from[0]?.Mailbox || !from[0]?.Host) return;
     const address = from[0].Mailbox + '@' + from[0].Host;
     return /^[^<>@\s]+@[^<>@\s]+$/.test(address) ? address : undefined;
-}
-
-/** A key's fingerprint, which may wrap between its groups. */
-export function shownFingerprint(fingerprint: string): TemplateResult {
-    return html`<bdi dir="ltr">${fingerprint.match(/.{1,8}/g)?.map(group => html`${group}<wbr>`)}</bdi>`;
 }
 
 /** Puts the notice that offers to save the sender's key over the message. It

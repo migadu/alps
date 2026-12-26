@@ -1,4 +1,4 @@
-import{A as e,C as t,S as n,at as r,c as i,d as a,f as o,it as s,nt as c,o as l,p as u,r as d,rt as f,s as p,t as ee,u as m,w as h,x as g,y as _}from"./index-BmEG3PF9.js";import{S as v,T as y,b,d as x,f as S,h as C,u as w,y as T}from"./lit-B0-dox5c.js";import{a as E,d as D,f as O,n as k,p as te,t as A,u as j,x as M}from"./alps-loader-Dxa_nA33.js";import{E as N,h as P,i as F}from"./settings-store-DqpLgFrh.js";import{a as ne,i as re,r as ie}from"./alps-input-DuuKWOiB.js";import"./alps-button-CIuEUxIL.js";import"./alps-textarea-7GbAGX8T.js";import"./alps-detail-panel-DRWX5CwB.js";import"./ui-confirm-CnXaxVAJ.js";import{v as ae}from"./flags-3sDNmop5.js";import{c as I,l as L,n as R,o as z}from"./fetch-utils-B6S2UmY_.js";var B=`All Contacts`,V=`Favorites`,H=class extends T{constructor(...e){super(...e),this.contacts=[],this.uniqueCategories=[],this.selectedCategory=``,this.filterQuery=``,this.activeKebabMenu=null,this.sidebarScrolled=!1}static{this.styles=[k,t,n,y`
+import{A as e,C as t,S as n,at as r,c as i,d as a,f as o,it as s,nt as c,o as l,p as u,r as d,rt as f,s as p,t as ee,u as m,w as h,x as g,y as _}from"./index-CUxkP1YE.js";import{S as v,T as y,b,d as x,f as S,h as C,u as w,y as T}from"./lit-B0-dox5c.js";import{a as E,d as D,f as O,n as k,p as te,t as A,u as j,x as M}from"./alps-loader-Dxa_nA33.js";import{E as N,h as P,i as F}from"./settings-store-DJkLMfWg.js";import{a as ne,i as re,r as ie}from"./alps-input-DuuKWOiB.js";import"./alps-button-CIuEUxIL.js";import"./alps-textarea-7GbAGX8T.js";import"./alps-detail-panel-C4nimSy5.js";import"./alps-public-key-Bp69fbDE.js";import"./ui-confirm-CnXaxVAJ.js";import{v as ae}from"./flags-BpDUDDtI.js";import{c as I,l as L,n as R,o as z}from"./fetch-utils-B6S2UmY_.js";var B=`All Contacts`,V=`Favorites`,H=class extends T{constructor(...e){super(...e),this.contacts=[],this.uniqueCategories=[],this.selectedCategory=``,this.filterQuery=``,this.activeKebabMenu=null,this.sidebarScrolled=!1}static{this.styles=[k,t,n,y`
     :host {
       display: flex;
       flex-direction: column;
@@ -865,7 +865,12 @@ import{A as e,C as t,S as n,at as r,c as i,d as a,f as o,it as s,nt as c,o as l,
             ${this.renderDetailRow(this.i18nStore?.t(`contacts.birthday`),this.formattedBirthday)}
             ${this.renderDetailRow(this.i18nStore?.t(`contacts.url`),this.contact.url)}
             ${this.renderDetailRow(this.i18nStore?.t(`contacts.notes`),this.contact.note)}
-            ${this.renderDetailRow(this.i18nStore?.t(`contacts.publicKey`)||`Public Key`,this.contact.public_key)}
+            ${this.contact.public_key?v`
+              <div class="detail-group">
+                <div class="group-label">${this.i18nStore?.t(`contacts.publicKey`)||`Public Key`}</div>
+                <alps-public-key class="group-value" dir="ltr" .value=${this.contact.public_key}></alps-public-key>
+              </div>
+            `:``}
           </div>
         `}
         `}

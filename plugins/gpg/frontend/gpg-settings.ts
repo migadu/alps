@@ -8,6 +8,7 @@ import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/alps-input';
 import '../../../frontend/src/components/alps-textarea';
 import '../../../frontend/src/components/alps-loader';
+import '../../../frontend/src/components/alps-public-key';
 import '../../../frontend/src/components/alps-setting-group';
 import '../../../frontend/src/components/ui-prompt';
 import '../../../frontend/src/components/ui-confirm';
@@ -74,13 +75,14 @@ export class AlpsGpgSettings extends LitElement {
             gap: 12px;
         }
         .key-info {
-            font-family: monospace;
             background: var(--bg-secondary);
-            padding: 16px;
+            padding: 12px 16px;
             border-radius: var(--radius-sm, 4px);
-            word-break: break-all;
-            white-space: pre-wrap;
-            font-size: 12px;
+            font-size: 14px;
+        }
+        .key-label {
+            color: var(--text-muted);
+            font-size: 13px;
         }
         .load-error {
             display: flex;
@@ -349,7 +351,10 @@ export class AlpsGpgSettings extends LitElement {
                 </alps-setting-group>
             ` : this.keyring ? html`
                 <alps-setting-group label="${this.i18nStore?.t('settings.gpg')}" description="${this.i18nStore?.t('gpg.keyStoredSecurely')}">
-                    <div class="key-info">${this.keyring.public_key}</div>
+                    <div class="key-info">
+                        <div class="key-label">${this.i18nStore?.t('gpg.publicKey')}</div>
+                        <alps-public-key dir="ltr" .value=${this.keyring.public_key}></alps-public-key>
+                    </div>
 
                     <div class="actions">
                         <alps-button variant="danger" @click=${() => this.showPurgeConfirm = true}>${this.i18nStore?.t('gpg.purgeKeys')}</alps-button>

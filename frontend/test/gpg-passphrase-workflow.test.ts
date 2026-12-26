@@ -504,7 +504,7 @@ describe('reading the keypair', () => {
     answer = 'ok';
     shadow<El>(el, 'alps-button').click();
     await waitFor(() => !el.loading && !!el.shadowRoot?.querySelector('.key-info'), 'the keypair');
-    expect(text(el, '.key-info')).toBe('public armour');
+    expect(shadow<El>(el, 'alps-public-key').value).toBe('public armour');
     expect(buttons(el)).toEqual(['Purge Keypair']);
   });
 
@@ -577,7 +577,7 @@ describe('saving a keypair the page did not show', () => {
     expect(keyring).toEqual({ public_key: 'stored elsewhere', encrypted_private_key: 'OTHER-KEY' });
     await waitFor(() => !el.loading, 'the read after the refusal');
     await el.updateComplete;
-    expect(text(el, '.key-info')).toBe('stored elsewhere');
+    expect(shadow<El>(el, 'alps-public-key').value).toBe('stored elsewhere');
     if (method === 'generate') expect(alerts).toEqual(['Failed to generate keys: 409 Conflict']);
     else expect(el.importError).toBe('Import failed: 409 Conflict');
   });
@@ -589,7 +589,7 @@ describe('saving a keypair the page did not show', () => {
     expect(keyring).toEqual({ public_key: 'public armour', encrypted_private_key: 'encrypted armour' });
     expect(alerts).toEqual([]);
     await el.updateComplete;
-    expect(text(el, '.key-info')).toBe('public armour');
+    expect(shadow<El>(el, 'alps-public-key').value).toBe('public armour');
   });
 
   it('a save over the keypair the page shows asks to replace it', async () => {
