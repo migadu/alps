@@ -422,7 +422,7 @@ Calendars can read named time zones while ALPS serves requests. If you set `ZONE
 
 Install [plugin assets](PLUGINS.md#configuration-and-per-user-data) before starting ALPS. Use real directories for the path from the working directory through `assets`. With `-pledge`, ALPS rejects a symbolic link in that path even if its target is missing. A plugin can omit the directory entirely. You can update individual files in place. Restart ALPS if you add or replace an asset directory.
 
-With Go's built-in resolver, ALPS reads the system's service names before it hides `/etc/services`, so `[server] addr` can still use a named port such as `:www`.
+ALPS can start without `/etc/resolv.conf` or `/etc/hosts`. With `-pledge`, startup stops if either path resolves to a directory. With Go's built-in resolver, ALPS reads the system's service names before it hides `/etc/services`, so `[server] addr` can still use a named port such as `:www`.
 
 With `-pledge`, ALPS checks the temp directory before opening the log or setting up the BIMI cache. Startup stops if ALPS cannot set `TMPDIR` from `[server] temp_dir` or if the path does not resolve to an existing directory below the process's root. This also applies inside a chroot. Give ALPS one of its own with `temp_dir`, or all of `/tmp` stays visible to it.
 

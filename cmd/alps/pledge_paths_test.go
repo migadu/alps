@@ -123,12 +123,47 @@ func TestPledgeResolverFilesInAChroot(t *testing.T) {
 	if paths, err := pledgeResolverPaths(etc); err != nil || !slices.Equal(paths, want) {
 		t.Errorf("empty /etc: want %v, got %v, %v", want, paths, err)
 	}
+	for _, p := range want {
+		if err := os.WriteFile(p.path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if paths, err := pledgeResolverPaths(etc); err != nil || !slices.Equal(paths, want) {
+		t.Errorf("installed resolver files: want %v, got %v, %v", want, paths, err)
+	}
 	file := filepath.Join(root, "file")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pledgeResolverPaths(file); err == nil {
 		t.Error("accepted a regular file in place of /etc")
+	}
+}
+
+func TestPledgeResolverAccessStaysLimitedToFiles(t *testing.T) {
+	for _, name := range []string{"resolv.conf", "hosts"} {
+		t.Run(name, func(t *testing.T) {
+			etc := t.TempDir()
+			path := filepath.Join(etc, name)
+			check := func() {
+				t.Helper()
+				paths, err := pledgeResolverPaths(etc)
+				if err == nil || !strings.Contains(err.Error(), path) || len(paths) != 0 {
+					t.Errorf("want an error naming %q and no resolver paths, got %v, %v", path, paths, err)
+				}
+			}
+			if err := os.Mkdir(path, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			check()
+			if err := os.Rename(path, path+".d"); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(name+".d", path); err != nil {
+				t.Fatal(err)
+			}
+			check()
+		})
 	}
 }
 

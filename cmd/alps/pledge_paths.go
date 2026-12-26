@@ -81,10 +81,20 @@ func pledgeResolverPaths(etc string) ([]unveilPath, error) {
 	if !info.IsDir() {
 		return nil, fmt.Errorf("the resolver path %q must be a directory", etc)
 	}
-	return []unveilPath{
-		{filepath.Join(etc, "resolv.conf"), "r"},
-		{filepath.Join(etc, "hosts"), "r"},
-	}, nil
+	var paths []unveilPath
+	for _, name := range []string{"resolv.conf", "hosts"} {
+		path := filepath.Join(etc, name)
+		// Follow links as unveil does. Resolver access is for individual files.
+		info, err := os.Stat(path)
+		if err != nil && !os.IsNotExist(err) {
+			return nil, fmt.Errorf("checking the resolver file: %w", err)
+		}
+		if err == nil && info.IsDir() {
+			return nil, fmt.Errorf("the resolver file %q is a directory", path)
+		}
+		paths = append(paths, unveilPath{path, "r"})
+	}
+	return paths, nil
 }
 
 // Check every path before the first unveil(2) changes the filesystem view.
