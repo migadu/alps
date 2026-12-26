@@ -55,9 +55,22 @@ type bimiNetwork struct {
 	lookups int
 }
 
+// ageAvatarCache and cleanupBIMIAvatars act on every file in the cache.
+// Check where Go will look before touching anything.
+func isolateBIMICache(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("TMPDIR", dir)
+	t.Setenv("TMP", dir)
+	t.Setenv("TEMP", dir)
+	if got := os.TempDir(); got != dir {
+		t.Fatalf("temp directory = %q, want %q", got, dir)
+	}
+}
+
 func stubBIMINetwork(t *testing.T, n *bimiNetwork) {
 	t.Helper()
-	t.Setenv("TMPDIR", t.TempDir())
+	isolateBIMICache(t)
 	oldLookup, oldFetch := lookupTXT, fetchBIMILogo
 	lookupTXT = func(name string) ([]string, error) {
 		n.lookups++
@@ -70,6 +83,46 @@ func stubBIMINetwork(t *testing.T, n *bimiNetwork) {
 func healthy(n *bimiNetwork) {
 	n.lookup = answers(records(dmarcReject...), records(bimiRecord...))
 	n.fetch = logo
+}
+
+func TestBIMICacheCleanupLeavesTheOriginalCacheAlone(t *testing.T) {
+	// Simulate an existing cache under both Unix and Windows temp settings.
+	oldFile := func(dir string) string {
+		t.Helper()
+		if err := os.Mkdir(filepath.Join(dir, bimiCacheDir), 0700); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, bimiCacheDir, "old.bimi")
+		if err := os.WriteFile(path, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		when := time.Now().Add(-8 * 24 * time.Hour)
+		if err := os.Chtimes(path, when, when); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	parent := t.TempDir()
+	original := oldFile(parent)
+	t.Setenv("TMPDIR", parent)
+	t.Setenv("TMP", parent)
+	t.Setenv("TEMP", parent)
+	stubBIMINetwork(t, &bimiNetwork{})
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		if dir := os.Getenv(name); dir == parent || dir != os.TempDir() {
+			t.Fatalf("%s = %q, want the isolated test directory", name, dir)
+		}
+	}
+	local := oldFile(os.TempDir())
+	if err := cleanupBIMIAvatars(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(original); err != nil {
+		t.Errorf("original cache: %v", err)
+	}
+	if _, err := os.Stat(local); !os.IsNotExist(err) {
+		t.Errorf("test cache file should be gone, got %v", err)
+	}
 }
 
 // ageAvatarCache moves every cached entry d into the past.
@@ -198,7 +251,7 @@ func TestHTTP_BIMIAvatarRemembersOnlyAnswers(t *testing.T) {
 	}
 }
 
-func TestHTTP_BIMIAvatarCachePermissionsAndSize(t *testing.T) {
+func TestHTTP_BIMIAvatarCacheCreationAndSize(t *testing.T) {
 	n := &bimiNetwork{}
 	healthy(n)
 	stubBIMINetwork(t, n)
@@ -210,21 +263,9 @@ func TestHTTP_BIMIAvatarCachePermissionsAndSize(t *testing.T) {
 		t.Fatalf("want no cache before the first lookup, got %v", err)
 	}
 	s.expect(s.do("GET", "/bimi/avatar?domain=brand.test", nil), http.StatusOK)
-	info, err := os.Stat(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if perm := info.Mode().Perm(); perm != 0o700 {
-		t.Errorf("alps-avatars permissions = %04o, want 0700", perm)
-	}
-
 	files, err := os.ReadDir(dir)
 	if err != nil || len(files) != 1 {
 		t.Fatalf("cached files = %v, %v", files, err)
-	}
-	file, err := files[0].Info()
-	if err != nil || file.Mode().Perm() != 0o600 {
-		t.Fatalf("want a private cache file, got %v, %v", file, err)
 	}
 
 	// Only complete logos up to 1 MiB can be served and cached.
@@ -275,7 +316,7 @@ func TestHTTP_BIMIAvatarSkipsASymlinkedCache(t *testing.T) {
 }
 
 func TestBIMICacheBoundsSlotsAndChecksFullKey(t *testing.T) {
-	t.Setenv("TMPDIR", t.TempDir())
+	isolateBIMICache(t)
 	dir := filepath.Join(os.TempDir(), "alps-avatars")
 	root, err := openBIMICache(bimiLookup)
 	if err != nil {

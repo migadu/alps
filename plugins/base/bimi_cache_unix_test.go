@@ -9,6 +9,26 @@ import (
 	"testing"
 )
 
+func TestHTTP_BIMICacheStartsPrivate(t *testing.T) {
+	n := &bimiNetwork{}
+	healthy(n)
+	stubBIMINetwork(t, n)
+	s := newTestServer(t)
+	s.login()
+	s.expect(s.do("GET", "/bimi/avatar?domain=brand.test", nil), http.StatusOK)
+	dir := filepath.Join(os.TempDir(), bimiCacheDir)
+	if info, err := os.Stat(dir); err != nil || info.Mode().Perm() != 0700 {
+		t.Fatalf("want a private cache directory, got %v, %v", info, err)
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("cached files = %v, %v", files, err)
+	}
+	if file, err := files[0].Info(); err != nil || file.Mode().Perm() != 0600 {
+		t.Fatalf("want a private cache file, got %v, %v", file, err)
+	}
+}
+
 func TestHTTP_BIMICachePermissionsChangeOnlyAtStartup(t *testing.T) {
 	n := &bimiNetwork{}
 	healthy(n)
