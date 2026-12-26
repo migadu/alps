@@ -145,6 +145,17 @@ A self-certification says the key owner claims the address. ALPS relies on the c
 
 Your account's own address, the one you signed in as, is not looked up, because the message is always encrypted to your own key. Any other address of yours, such as an identity's, is looked up like any recipient's.
 
+### Saving a Key From a Message
+
+ALPS does not save keys on its own. When a message carries a public key for the address it is from, a notice above the message shows the key's fingerprint and **Save Key**, which writes the key to the **Public Key** field of the sender's contact. With no contact for the address, one is created with the sender's name.
+
+- A From address can be forged, and a key in the message proves nothing about it. Check the fingerprint with the sender in another way, such as by phone, before you save the key.
+- The key can be attached to the message or, in an encrypted one, be among its decrypted files. ALPS looks in files of the type `application/pgp-keys` and in files whose name ends in `.asc`, up to five files of 512 KiB each, in ASCII armor or in binary. It reads them after the message is shown.
+- A key is offered only if encrypting can use it: it must have a valid self-certified user ID for the From address and a usable encryption key. For a file with several keys, that is the first such key, and only that one is saved. A private key is never offered.
+- There is no notice when encrypting finds the key already, for a message from yourself or one of your identities, for one with several From addresses, or without a CardDAV server.
+- When the contact holds another key, or one that can no longer be used, the notice says so, and **Replace Key** asks before it removes that key. If several contacts with the address hold another key, all of them get the new one, because encrypting stops when they disagree.
+- Only the key changes in a contact. If the contact was changed elsewhere in the meantime, nothing is written, and the notice says that the key could not be saved.
+
 ### The Encrypted Message
 
 The message goes out as PGP/MIME ([RFC 3156](https://www.rfc-editor.org/rfc/rfc3156)), whether it was written in rich text or plain text:
@@ -226,4 +237,4 @@ The plugin's backend is the `/gpg/keys` routes. Everything else is in its fronte
 | Settings tab `gpg` | The **GPG Keys** tab, the `alps-gpg-settings` component, fetched the first time the tab is shown. |
 | `composer:toolbar` | Returns the lock button, which turns `encryptGpg` on or off for the composer window. |
 | `composer:presend` | Returns the `FormData` unchanged while `encryptGpg` is off; otherwise the `FormData` with the encrypted body, or `false` to cancel the send. It reports its own errors in an alert, a cancelled passphrase prompt aside, and returns `false`, rather than rejecting. |
-| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Sets `payload.isHtml = true` and `payload.blockRemoteContent = true`, hands over the images the HTML shows in `payload.inlineParts`, sets `payload.replyWith` so that a reply opens with the lock on, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. |
+| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Sets `payload.isHtml = true` and `payload.blockRemoteContent = true`, hands over the images the HTML shows in `payload.inlineParts`, sets `payload.replyWith` so that a reply opens with the lock on, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. A second handler adds the `gpg-key-notice` for a public key attached to the message; the first adds it for one among the decrypted files. |

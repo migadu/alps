@@ -1,7 +1,7 @@
 import { html, type TemplateResult } from 'lit';
 import type { Key, PrivateKey, UserID } from 'openpgp';
 import { registry } from '../../../frontend/src/plugin-registry';
-import { contactsService } from '../../carddav/frontend/contacts-service';
+import { contactsService, type ContactPayload } from '../../carddav/frontend/contacts-service';
 import { parseMimeEntity } from '../../../frontend/src/utils/email-parser';
 import { attachmentPartUrl } from '../../../frontend/src/utils/attachment-url';
 import { cidImagesOf, cidReferencesOf, escapeHtml } from '../../../frontend/src/utils/html-sanitizer';
@@ -12,9 +12,11 @@ import { attachmentSource, postedAttachments } from '../../../frontend/src/store
 import type { ComposerInstance } from '../../../frontend/src/store/compose-store';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
+import { findIdentity, sameAddress } from '../../../frontend/src/utils/identities';
 import '../../../frontend/src/components/ui-prompt';
 import { base64Lines, mimeEntity } from './gpg-mime';
 import type { EnclosedPart } from './gpg-mime';
+import { enclosedKeyFiles, storedKeyFiles, type KeyFile } from './gpg-attached-keys';
 
 function promptForPassphrase(errorMsg?: string, i18nStore?: any): Promise<string | null> {
     return new Promise((resolve) => {
@@ -142,7 +144,7 @@ async function getPrivateKey(openpgp: any, i18nStore?: any): Promise<any> {
 }
 
 /** Whether `address` is one of a card's addresses, the first or another, compared bare and in any case. */
-function cardHasAddress(card: { email?: string; emails?: { value?: string }[] }, address: string): boolean {
+export function cardHasAddress(card: { email?: string; emails?: { value?: string }[] }, address: string): boolean {
     const bare = (value: string) => (parseWrittenAddress(value).email || value).trim().toLowerCase();
     const wanted = bare(address);
     return [card.email, ...(card.emails ?? []).map((e) => e.value)]
@@ -160,25 +162,33 @@ async function certifiedUser(key: Key, address: string): Promise<UserID | undefi
     return user;
 }
 
+/** The user ID mail to the address is encrypted for with this key. Throws for
+ * a key with no current, usable encryption key; checks the primary key too. */
+export async function encryptionUser(key: Key, address: string): Promise<UserID | undefined> {
+    const user = await certifiedUser(key, address);
+    if (user) await key.getEncryptionKey(undefined, undefined, user);
+    return user;
+}
+
 type KeyReader = Pick<typeof import('openpgp'), 'readKey'>;
 
 async function contactKey(openpgp: KeyReader, address: string, use: 'encrypt' | 'verify') {
     // Decryption can still succeed without a key from the address book.
     const result = await contactsService.fetchContacts(address, use === 'verify' ? 5_000 : undefined);
+    return keyInCards(openpgp, result.contacts ?? [], address, use);
+}
+
+/** The key the cards hold for the address, if one qualifies and no other does. */
+export async function keyInCards(openpgp: KeyReader, cards: ContactPayload[], address: string, use: 'encrypt' | 'verify') {
     let match: { key: Key; user: UserID } | undefined;
-    for (const card of result.contacts ?? []) {
+    for (const card of cards) {
         if (!card.public_key || !cardHasAddress(card, address)) continue;
         try {
             const key = await openpgp.readKey({ armoredKey: card.public_key });
             if (key.isPrivate()) continue;
-            const user = await certifiedUser(key, address);
+            const user = await (use === 'encrypt' ? encryptionUser : certifiedUser)(key, address);
             if (!user) continue;
-            if (use === 'encrypt') {
-                // Checks the primary key and chooses a current, usable encryption key.
-                await key.getEncryptionKey(undefined, undefined, user);
-            } else {
-                await key.verifyPrimaryKey(undefined, user);
-            }
+            if (use === 'verify') await key.verifyPrimaryKey(undefined, user);
             // Duplicate cards are fine if they agree on the key.
             if (match && match.key.getFingerprint() !== key.getFingerprint()) return;
             match = { key, user };
@@ -189,10 +199,41 @@ async function contactKey(openpgp: KeyReader, address: string, use: 'encrypt' | 
     return match;
 }
 
-async function senderKey(openpgp: KeyReader, privateKey: PrivateKey, from?: { Mailbox: string; Host: string }[]) {
+type Mailbox = { Name?: string; Mailbox: string; Host: string };
+
+/** The one address a message is from, if it names one and only one. */
+function senderAddress(from?: Mailbox[]): string | undefined {
     if (from?.length !== 1 || !from[0]?.Mailbox || !from[0]?.Host) return;
     const address = from[0].Mailbox + '@' + from[0].Host;
-    if (!/^[^<>@\s]+@[^<>@\s]+$/.test(address)) return;
+    return /^[^<>@\s]+@[^<>@\s]+$/.test(address) ? address : undefined;
+}
+
+/** A key's fingerprint, which may wrap between its groups. */
+export function shownFingerprint(fingerprint: string): TemplateResult {
+    return html`<bdi dir="ltr">${fingerprint.match(/.{1,8}/g)?.map(group => html`${group}<wbr>`)}</bdi>`;
+}
+
+/** Puts the notice that offers to save the sender's key over the message. It
+ * stays empty unless one of the files holds a key that is not saved yet. */
+function offerKey(payload: any, files: KeyFile[]): void {
+    const from: Mailbox[] | undefined = payload.message?.Envelope?.From;
+    const address = senderAddress(from);
+    if (!files.length || !address || !registry.activePlugins?.has('carddav')) return;
+    const settings = readUserSettings();
+    if (sameAddress(address, ownAddress(settings)) || findIdentity(settings.identities, address)) return;
+    payload.banners ??= [];
+    payload.banners.push(html`<gpg-key-notice .address=${address} .name=${from![0].Name ?? ''} .files=${files}></gpg-key-notice>`);
+}
+
+/** Offers a key attached to a message that is not encrypted. */
+export function handleAttachedKeys(payload: any): void {
+    const message = payload?.message;
+    if (message) offerKey(payload, storedKeyFiles(payload.mailbox || message.Mailbox, message.UID, message.BodyStructure));
+}
+
+async function senderKey(openpgp: KeyReader, privateKey: PrivateKey, from?: Mailbox[]) {
+    const address = senderAddress(from);
+    if (!address) return;
     try {
         if (address.toLowerCase() === ownAddress(readUserSettings()).trim().toLowerCase()) {
             const key = privateKey.toPublic();
@@ -536,7 +577,7 @@ async function mimeBody(bytes: Uint8Array, payload: any) {
             @click=${() => downloadPart(name, part.content)}><bdi>${name}</bdi></alps-button>`;
     });
     const body = showsHtml ? entity.html! : textAsHtml(entity.text ?? '');
-    return { body, downloads, inlineParts };
+    return { body, downloads, inlineParts, keyFiles: enclosedKeyFiles(entity.attachments) };
 }
 
 export async function handleReaderContent(payload: any) {
@@ -585,6 +626,7 @@ export async function handleReaderContent(payload: any) {
         const status = !results.length ? 'gpg.unsigned' : verified ? 'gpg.signatureVerified' : 'gpg.signatureUnverified';
         let body: string;
         let downloads: TemplateResult[] = [];
+        let keyFiles: KeyFile[] = [];
         if (inline) {
             const text = String(data);
             const before = content.slice(0, inline.start);
@@ -594,7 +636,7 @@ export async function handleReaderContent(payload: any) {
                 + (payload.isHtml ? after : textAsHtml(after.trimEnd()));
         } else {
             let inlineParts: Map<string, string>;
-            ({ body, downloads, inlineParts } = await mimeBody(data, payload));
+            ({ body, downloads, inlineParts, keyFiles } = await mimeBody(data, payload));
             if (session !== sessionEpoch) return content;
             payload.inlineParts = inlineParts;
         }
@@ -602,11 +644,12 @@ export async function handleReaderContent(payload: any) {
           <alps-banner boxed variant=${status === 'gpg.signatureUnverified' ? 'warning' : 'info'} icon="lock">
             <span>${payload.i18nStore?.t('gpg.decryptedSuccess')}
               ${payload.i18nStore?.t(status)}
-              ${verified ? html`<bdi dir="ltr">${key.getFingerprint().match(/.{1,8}/g)?.map(group => html`${group}<wbr>`)}</bdi>` : ''}
+              ${verified ? shownFingerprint(key.getFingerprint()) : ''}
             </span>
           </alps-banner>
           ${downloads.length ? html`<div class="gpg-downloads">${downloads}</div>` : ''}
         `);
+        offerKey(payload, keyFiles);
         payload.isHtml = true;
         payload.blockRemoteContent = true;
         // The answer to an encrypted message is encrypted too, unless the
