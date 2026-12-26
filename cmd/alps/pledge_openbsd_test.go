@@ -246,8 +246,12 @@ func TestPledgeNeedsTheTempDirectory(t *testing.T) {
 
 func TestPledgeTestFailsTheCall(t *testing.T) {
 	if dir, child := pledgedChild(); child {
-		if err := restrictProcess(pledgeTest, filepath.Join(dir, "tmp"), nil); err != nil {
+		tmp := filepath.Join(dir, "tmp")
+		if err := restrictProcess(pledgeTest, tmp, nil); err != nil {
 			t.Fatal(err)
+		}
+		if err := os.Chmod(tmp, 0o700); !errors.Is(err, unix.ENOSYS) {
+			t.Errorf("changing permissions after startup: %v, want ENOSYS", err)
 		}
 		if _, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM, 0); err != unix.ENOSYS {
 			t.Fatalf("opening a unix socket: %v, want ENOSYS", err)
@@ -262,13 +266,15 @@ func TestPledgeTestFailsTheCall(t *testing.T) {
 // The server itself, under -pledge enforce: it serves, reopens its log after a
 // rotation and shuts down with status 0.
 func TestPledgedServer(t *testing.T) {
-	binary := os.Getenv("ALPS_TEST_BINARY")
+	binary := pledgeTestBinary(t)
 	dir := pledgeTestDir(t)
-	if binary == "" {
-		binary = filepath.Join(dir, "alps")
-		if out, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
-			t.Fatalf("build: %v\n%s", err, out)
-		}
+	// Older releases left this directory to be made private at startup.
+	cache := filepath.Join(dir, "tmp", "alps-avatars")
+	if err := os.Mkdir(cache, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(cache, 0o755); err != nil {
+		t.Fatal(err)
 	}
 	free, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -332,6 +338,9 @@ enabled = true
 	waitFor("answer", serves)
 	if !logged("pledge: enforce mode")() {
 		t.Error("the log does not say that pledge is in effect")
+	}
+	if info, err := os.Stat(cache); err != nil || info.Mode().Perm() != 0o700 {
+		t.Errorf("want a private BIMI cache before serving, got %v, %v", info, err)
 	}
 
 	if err := os.Rename(log, log+".0"); err != nil {

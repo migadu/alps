@@ -205,8 +205,11 @@ func TestHTTP_BIMIAvatarCachePermissionsAndSize(t *testing.T) {
 	s := newTestServer(t)
 	s.login()
 
-	s.expect(s.do("GET", "/bimi/avatar?domain=brand.test", nil), http.StatusOK)
 	dir := filepath.Join(os.TempDir(), "alps-avatars")
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("want no cache before the first lookup, got %v", err)
+	}
+	s.expect(s.do("GET", "/bimi/avatar?domain=brand.test", nil), http.StatusOK)
 	info, err := os.Stat(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -274,17 +277,11 @@ func TestHTTP_BIMIAvatarSkipsASymlinkedCache(t *testing.T) {
 func TestBIMICacheBoundsSlotsAndChecksFullKey(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	dir := filepath.Join(os.TempDir(), "alps-avatars")
-	if err := os.Mkdir(dir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	root, err := openBIMICache(true)
+	root, err := openBIMICache(bimiLookup)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if info, err := root.Stat("."); err != nil || info.Mode().Perm() != 0700 {
-		t.Fatalf("want a private directory after upgrade, got %v, %v", info, err)
-	}
 
 	slots := map[string]bimiCache{}
 	var first, second bimiCache
@@ -333,7 +330,7 @@ func TestHTTP_BIMIAvatarSVGValidation(t *testing.T) {
 	s.expect(s.do("GET", "/bimi/avatar?domain=html.test", nil), http.StatusNotFound)
 
 	// A logo already on disk is held to the same standard as a new one.
-	root, err := openBIMICache(true)
+	root, err := openBIMICache(bimiLookup)
 	if err != nil {
 		t.Fatal(err)
 	}

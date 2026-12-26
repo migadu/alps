@@ -287,7 +287,7 @@ func handleBIMIAvatar(ctx *alps.Context) error {
 		}
 	}
 
-	root, err := openBIMICache(true)
+	root, err := openBIMICache(bimiLookup)
 	if err == nil {
 		defer root.Close()
 	}

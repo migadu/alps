@@ -118,7 +118,7 @@ The file is removed once every attachment stored from it is gone: sent, saved in
 
 ### The BIMI Logo Cache
 
-The first [BIMI](#bimi-logos) lookup creates `<temp directory>/alps-avatars` with mode 0700. On Unix, ALPS also changes its own existing 0755 directory to 0700. It skips caching if that directory belongs to another user, is writable by other users, or is a symbolic link. Each file is written with mode 0600 and renamed into place when complete.
+The first [BIMI](#bimi-logos) lookup creates `<temp directory>/alps-avatars` with mode 0700. On Unix, ALPS changes its own existing 0755 directory to 0700 at startup, before any OpenBSD restrictions take effect. It leaves symbolic links, directories owned by another user and directories writable by others alone. Once ALPS is serving, both lookups and hourly cleanup skip a directory that is no longer private. Each file is written with mode 0600 and renamed into place when complete.
 
 The cache holds up to 4096 entries across logos, negative answers and temporary failures. The first three hex digits of the SHA-256 of `<selector>:<domain>` choose the file. The full digest identifies the entry. Two domains assigned to the same file replace one another, so either may need a fresh lookup. Each file can have one temporary file while being written. Allow up to 1 MiB per logo plus a 33-byte header.
 
