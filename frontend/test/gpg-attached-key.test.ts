@@ -67,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   clearCachedPrivateKey();
   registry.setEnabledPlugins(null);
   vi.unstubAllGlobals();
@@ -93,6 +94,12 @@ async function over(msg: any): Promise<Notice | null> {
   const payload = { message: msg, mailbox: 'INBOX', banners: [], i18nStore };
   handleAttachedKeys(payload);
   return notice(payload);
+}
+
+/** Signs in as an account with these settings, until the test ends. */
+function signIn(settings: Record<string, unknown>) {
+  localStorage.setItem('alps_active_user', 'me@example.com');
+  localStorage.setItem('alps_settings_me@example.com', JSON.stringify({ loginUsername: 'me@example.com', ...settings }));
 }
 
 const button = (el: Notice) => el.shadowRoot!.querySelector<HTMLElement>('alps-button')!;
@@ -168,6 +175,15 @@ describe('a public key attached to a message', () => {
     expect(bar().variant).toBe('success');
   });
 
+  it('is offered for one of the user\'s other addresses, which encrypting looks up as any other', async () => {
+    signIn({ identities: [{ id: '1', name: 'Ada', address }] });
+    const el = (await over(message()))!;
+    await waitFor(() => !!button(el), 'the offer');
+    button(el).click();
+    await waitFor(() => text(el).includes('gpg.keySaved'), 'the key to be saved');
+    expect(writes[0]).toMatchObject({ url: '/contacts/create', body: { email: address } });
+  });
+
   it('is not offered when encrypting finds it already', async () => {
     cards = [{ path: 'a.vcf', etag: 'v1', name: 'Ada', email: address, public_key: ada.publicKey.armor() }];
     const el = (await over(message()))!;
@@ -223,6 +239,11 @@ describe('a public key attached to a message', () => {
 });
 
 describe('no key is offered', () => {
+  it('for the address of the account, whose own key encrypting always uses', async () => {
+    signIn({ loginAddress: 'Ada@example.com' });
+    expect(await over(message())).toBeNull();
+  });
+
   it('for another address than the one the message is from', async () => {
     file = stranger.publicKey.armor();
     const el = (await over(message()))!;
