@@ -434,12 +434,39 @@ function isHtmlBody(text: string): boolean {
     return htmlBodyStart.test(text) && text.trimEnd().endsWith('>');
 }
 
-function inlineBlock(content: string) {
+function inlineBlock(content: string, isHtml: boolean) {
     const start = content.indexOf(armorStart);
     if (start < 0) return;
-    const end = content.indexOf(armorEnd, start);
-    if (end < 0) return;
-    return { start, end: end + armorEnd.length };
+    const armorEndsAt = content.indexOf(armorEnd, start);
+    if (armorEndsAt < 0) return;
+    const end = armorEndsAt + armorEnd.length;
+    if (isHtml && !standsAsText(content, start, end)) return;
+    return { start, end };
+}
+
+// What these elements hold is not a part of the message's running text: a
+// link's, a control's, a drawing's, or what is not shown as text at all.
+const notRunningText = 'a, button, select, option, datalist, textarea, title, style, script, template, noscript, iframe, object, noembed, noframes, xmp, svg, math';
+
+/**
+ * Whether what is between `start` and `end` in the HTML is text of the
+ * message, and not a part of a tag, such as an attribute's value, or of a
+ * comment. The HTML parser decides, with a mark of its own in that place.
+ */
+function standsAsText(html: string, start: number, end: number): boolean {
+    let mark = 'alps-block';
+    while (html.includes(mark)) mark = `alps-${Math.random().toString(36).slice(2)}`;
+    const doc = new DOMParser().parseFromString(html.slice(0, start) + mark + html.slice(end), 'text/html');
+    const texts = doc.createTreeWalker(doc, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+        if (texts.currentNode.nodeValue!.includes(mark)) return !texts.currentNode.parentElement?.closest(notRunningText);
+    }
+    return false;
+}
+
+/** Plain text as HTML that shows it as written, its line breaks kept. */
+function textAsHtml(text: string): string {
+    return escapeHtml(text).replace(/\r?\n/g, '<br/>');
 }
 
 function paramOf(params: Record<string, unknown> | undefined, name: string): string | undefined {
@@ -508,14 +535,14 @@ async function mimeBody(bytes: Uint8Array, payload: any) {
         return html`<alps-button icon="downloadSimple" title=${payload.i18nStore?.t('attachment.download')}
             @click=${() => downloadPart(name, part.content)}><bdi>${name}</bdi></alps-button>`;
     });
-    const body = showsHtml ? entity.html! : escapeHtml(entity.text ?? '').replace(/\r?\n/g, '<br/>');
+    const body = showsHtml ? entity.html! : textAsHtml(entity.text ?? '');
     return { body, downloads, inlineParts };
 }
 
 export async function handleReaderContent(payload: any) {
     const content = payload.content;
     if (typeof content !== 'string') return content;
-    const inline = inlineBlock(content);
+    const inline = inlineBlock(content, !!payload.isHtml);
     if (!inline && !isPgpMime(payload.message?.BodyStructure)) return content;
 
     const epoch = keyEpoch;
@@ -560,8 +587,11 @@ export async function handleReaderContent(payload: any) {
         let downloads: TemplateResult[] = [];
         if (inline) {
             const text = String(data);
-            const replacement = isHtmlBody(text) ? text : escapeHtml(text).replace(/\n/g, '<br/>');
-            body = content.slice(0, inline.start) + replacement + content.slice(inline.end);
+            const before = content.slice(0, inline.start);
+            const after = content.slice(inline.end);
+            body = (payload.isHtml ? before : textAsHtml(before))
+                + (isHtmlBody(text) ? text : textAsHtml(text))
+                + (payload.isHtml ? after : textAsHtml(after.trimEnd()));
         } else {
             let inlineParts: Map<string, string>;
             ({ body, downloads, inlineParts } = await mimeBody(data, payload));
@@ -578,6 +608,7 @@ export async function handleReaderContent(payload: any) {
           ${downloads.length ? html`<div class="gpg-downloads">${downloads}</div>` : ''}
         `);
         payload.isHtml = true;
+        payload.blockRemoteContent = true;
         return body;
     } catch (e) {
         console.error('Decryption failed:', e);

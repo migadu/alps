@@ -48,7 +48,11 @@ interface ThreadMessageItem {
   mimeType: string;
   loading: boolean;
   attachments: any[];
+  /** The message's HTML as it was received: what a quote or an edit starts from. */
   rawMessageHtml: string;
+  /** The HTML shown in its place, before it is sanitized: a plugin may have
+   * replaced a part of it, such as an encrypted block with its text. */
+  shownHtml?: string;
   hasHtml: boolean;
   hasText: boolean;
   activeBanners: any[];
@@ -447,6 +451,7 @@ export class MessageReader extends LitElement {
   @state() private allowRemoteResources = false;
   @state() private hasRemoteResources = false;
   @state() private rawMessageHtml = '';
+  private shownHtml = '';
   @state() private isScrolled = false;
   @state() private threadItems: ThreadMessageItem[] = [];
   @state() private _isThread = false;
@@ -1167,6 +1172,7 @@ export class MessageReader extends LitElement {
         this.content = '';
         this.mimeType = '';
         this.rawMessageHtml = '';
+        this.shownHtml = '';
         this.loading = false;
         this.loadFailed = false;
         this.allowRemoteResources = false;
@@ -1489,18 +1495,20 @@ export class MessageReader extends LitElement {
    * for the currently viewed message. Re-sanitizes the raw HTML with the restriction lifted.
    */
   private loadRemoteResources() {
+    // Nothing is held back that may be loaded: see `blockRemote`.
+    if (!this.hasRemoteResources) return;
     this.allowRemoteResources = true;
     // Guarded on `this.message`, not just the HTML. The banner this runs from
     // renders only alongside an open message, so it is true today — but that is
     // a promise about a render arm kept in another method, and the sanitizer
     // builds every `cid:` image URL out of this UID: broken, it silently mints
     // `/messages/undefined/raw?part=…` for each inline image.
-    if (this.message && this.rawMessageHtml) {
+    if (this.message && this.shownHtml) {
       // Reset BEFORE re-sanitizing, so the count reflects this pass. Left at
       // `true` from the blocked pass, the "load remote content" banner stayed
       // on screen after the user had already loaded it.
       this.hasRemoteResources = false;
-      this.content = sanitizeMessageHTML(this.rawMessageHtml, {
+      this.content = sanitizeMessageHTML(this.shownHtml, {
         mailbox: this.mailboxOfMessage(this.message),
         messageUid: this.message.UID,
         allowRemoteResources: this.allowRemoteResources,
@@ -1633,6 +1641,7 @@ export class MessageReader extends LitElement {
       this.content = '';
       this.mimeType = '';
       this.rawMessageHtml = '';
+      this.shownHtml = '';
       this.loading = true;
       this.loadFailed = false;
       this.activeBanners = [];
@@ -2001,14 +2010,18 @@ export class MessageReader extends LitElement {
       let mimeType = item.mimeType;
       let content = item.content;
       let rawMessageHtml = item.rawMessageHtml;
+      let shownHtml = item.shownHtml;
       let activeBanners = item.activeBanners;
       let hasRemoteResources = item.hasRemoteResources;
+      // Set by a plugin for a body it decrypted, in which nothing remote is
+      // loaded: not for a user who always loads it, and not on request.
+      let blockRemote = false;
       const sanitize = (html: string) => sanitizeMessageHTML(html, {
         mailbox: mailbox,
         messageUid: message?.UID,
-        allowRemoteResources: item.allowRemoteResources,
+        allowRemoteResources: item.allowRemoteResources && !blockRemote,
         messageStructure: message?.BodyStructure,
-        onRemoteResourceBlocked: () => { hasRemoteResources = true; }
+        onRemoteResourceBlocked: () => { if (!blockRemote) hasRemoteResources = true; }
       });
 
       // An encrypted multipart has no readable outer body. Give its structure
@@ -2023,11 +2036,13 @@ export class MessageReader extends LitElement {
           const hookResults = await registry.invokeHookAsync('reader:content', payload);
           if (!current()) return;
           rawMessageHtml = read.RawHtml;
+          shownHtml = read.RawHtml;
           for (const res of hookResults) {
-            if (res && typeof res === 'string') rawMessageHtml = res;
+            if (res && typeof res === 'string') shownHtml = res;
           }
           activeBanners = payload.banners || [];
-          content = sanitize(rawMessageHtml);
+          blockRemote = !!payload.blockRemoteContent;
+          content = sanitize(shownHtml);
         } else if (read.RawText !== undefined || encrypted) {
           // Plain text has nothing remote to load. Kept from an HTML pass, the
           // flag offered "Load remote content" over the text.
@@ -2040,6 +2055,7 @@ export class MessageReader extends LitElement {
             if (typeof res === 'string') content = res;
           }
           activeBanners = payload.banners || [];
+          blockRemote = !!payload.blockRemoteContent;
           if (payload.isHtml) {
             mimeType = 'text/html';
             if (encrypted) {
@@ -2072,6 +2088,7 @@ export class MessageReader extends LitElement {
       item.mimeType = mimeType;
       item.content = content;
       item.rawMessageHtml = rawMessageHtml;
+      item.shownHtml = shownHtml;
       item.activeBanners = activeBanners;
       item.hasRemoteResources = hasRemoteResources;
       item.loadFailed = bodyFailed;
@@ -2165,10 +2182,11 @@ export class MessageReader extends LitElement {
   }
 
   private loadRemoteResourcesForItem(item: ThreadMessageItem) {
+    if (!item.hasRemoteResources) return;
     item.allowRemoteResources = true;
-    if (item.message && item.rawMessageHtml) {
+    if (item.message && item.shownHtml) {
       item.hasRemoteResources = false;
-      item.content = sanitizeMessageHTML(item.rawMessageHtml, {
+      item.content = sanitizeMessageHTML(item.shownHtml, {
         mailbox: item.mailbox,
         messageUid: item.message.UID,
         allowRemoteResources: item.allowRemoteResources,
@@ -2360,6 +2378,7 @@ export class MessageReader extends LitElement {
     this.content = item.content;
     this.mimeType = item.mimeType;
     this.rawMessageHtml = item.rawMessageHtml;
+    this.shownHtml = item.shownHtml ?? '';
     this.attachments = item.attachments;
     this.hasHtml = item.hasHtml;
     this.hasText = item.hasText;

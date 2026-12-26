@@ -187,10 +187,14 @@ Use the download buttons below the encryption notice to save individual decrypte
 
 ### Inline PGP
 
-Before the reader shows a message body, the plugin looks for `-----BEGIN PGP MESSAGE-----` in it. If it finds one, it takes the text from there to the first `-----END PGP MESSAGE-----` after it; without such a line, the body is shown as it is, with no banner. It reads that block as an OpenPGP message, and only a block that reads leads it to unlock your private key and decrypt the block. The decrypted text replaces the block, and the message is then shown as HTML. Text around the block is kept.
+Before the reader shows a message body, the plugin looks for `-----BEGIN PGP MESSAGE-----` in it. If it finds one, it takes the text from there to the first `-----END PGP MESSAGE-----` after it; without such a line, the body is shown as it is, with no banner. It reads that block as an OpenPGP message, and only a block that reads leads it to unlock your private key and decrypt the block. The decrypted text replaces the block, and the message is then shown as HTML. Text around the block is kept, and in a plain-text body it is shown as written.
+
+In an HTML body, only a block that stands in the message's running text is decrypted. One anywhere else, such as in a tag, a comment, a link or a form control, is left as it is, with no banner, and your key is not asked for.
 
 - Decrypted text that is an HTML body, opening with a block tag such as `<p dir="auto">` and ending with a tag, is shown as HTML. Earlier versions of ALPS encrypted rich text that way. Any other text is HTML-escaped, with its line breaks kept, so text that only mentions a tag is shown as written.
 - Either way, the result then goes through the reader's HTML sanitizer, as any HTML message does.
+- Remote content is blocked in the whole message, the text around the block included, as in PGP/MIME. The reader does not offer to load it, and **Always load** under **Show Remote Content** does not apply.
+- The decrypted text stays in the reader. A reply, a forward, **Edit as New** and **Edit Draft** start from an HTML body as it was received, with the block still encrypted. A reply to or a forward of a plain-text body with a block quotes none of it.
 
 ### Decryption status
 
@@ -222,4 +226,4 @@ The plugin's backend is the `/gpg/keys` routes. Everything else is in its fronte
 | Settings tab `gpg` | The **GPG Keys** tab, the `alps-gpg-settings` component, fetched the first time the tab is shown. |
 | `composer:toolbar` | Returns the lock button, which turns `encryptGpg` on or off for the composer window. |
 | `composer:presend` | Returns the `FormData` unchanged while `encryptGpg` is off; otherwise the `FormData` with the encrypted body, or `false` to cancel the send. It reports its own errors in an alert, a cancelled passphrase prompt aside, and returns `false`, rather than rejecting. |
-| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Sets `payload.isHtml = true`, hands over the images the HTML shows in `payload.inlineParts`, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. |
+| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Sets `payload.isHtml = true` and `payload.blockRemoteContent = true`, hands over the images the HTML shows in `payload.inlineParts`, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. |
