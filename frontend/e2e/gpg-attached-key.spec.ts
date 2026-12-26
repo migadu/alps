@@ -48,7 +48,7 @@ test("a key attached to a message is saved to the sender's contact, and mail is 
 
     // Another key is not put in its place without asking.
     await open(`Second key ${stamp}`);
-    await expect(notice).toContainText('is not the one in their contact');
+    await expect(notice).toContainText('is not the one in the contact');
     await notice.getByRole('button', { name: 'Replace Key' }).click();
     const question = notice.locator('ui-confirm');
     await expect(question).toContainText('The key in their contact now is removed.');
@@ -60,7 +60,7 @@ test("a key attached to a message is saved to the sender's contact, and mail is 
 
     // Opened again, there is nothing left to save.
     await open(`First key ${stamp}`);
-    await expect(notice).toContainText('is not the one in their contact');
+    await expect(notice).toContainText('is not the one in the contact');
     await open(`Second key ${stamp}`);
     await expect(page.locator('alps-message-reader')).toContainText('My key is attached.');
     await expect(notice.locator('alps-banner')).toHaveCount(0);

@@ -248,6 +248,19 @@ export class AlpsButton extends LitElement {
       --loader-size: var(--btn-icon-size, 18px);
     }
 
+    /* A spinner no icon made room for does not make the button taller. Where
+       the button is to keep its width too, as in a bar whose text would wrap
+       anew, --btn-spinner-position: absolute puts it in the middle, over the
+       text that --btn-busy-text: transparent hides. */
+    .icon-container.added {
+      position: var(--btn-spinner-position, static);
+      margin-block: -4px;
+    }
+
+    .icon-container.added + .content {
+      color: var(--btn-busy-text, inherit);
+    }
+
     /* On the accent fill the logo colour would vanish: the spinner takes the
        button's white text instead. */
     :host([variant="primary"]) alps-loader {
@@ -297,7 +310,7 @@ export class AlpsButton extends LitElement {
         part="button"
       >
         ${this.spinning || this.busy ? html`
-          <span class="icon-container"><alps-loader></alps-loader></span>
+          <span class="icon-container ${this.icon ? '' : 'added'}"><alps-loader></alps-loader></span>
         ` : this.icon ? html`
           <span class="icon-container">
             ${renderIcon(this.icon as any)}
