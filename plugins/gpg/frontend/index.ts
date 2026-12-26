@@ -1,6 +1,7 @@
 import { html } from 'lit';
 import { registry } from '../../../frontend/src/plugin-registry';
-import { handlePresend, handleReaderContent } from './gpg-crypto.ts';
+import { handleAttachedKeys, handlePresend, handleReaderContent } from './gpg-crypto.ts';
+import './gpg-key-notice.ts';
 
 // Register Settings Tab
 registry.registerSettingsTab({
@@ -32,3 +33,4 @@ registry.registerHook('composer:toolbar', (payload: any) => {
 // Register Crypto Hooks
 registry.registerHook('composer:presend', handlePresend, 'gpg');
 registry.registerHook('reader:content', handleReaderContent, 'gpg');
+registry.registerHook('reader:content', handleAttachedKeys, 'gpg');
