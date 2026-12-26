@@ -3621,15 +3621,11 @@ func handleComposeNew(ctx *alps.Context) error {
 		}
 	}
 
-	// A message sent as encrypted goes encrypted or not at all: refused here,
-	// with its uploads given back, before anything is sent. The writer refuses
-	// it too. A draft is not one: the composer opens it again to be edited.
+	// A message marked as encrypted is sent, or stored as a draft, encrypted
+	// or not at all: refused here, with its uploads given back, before
+	// anything is written. The writer refuses it too.
 	if msg.PGPMIME {
-		err := msg.checkPGPMIME()
-		if saveAsDraft {
-			err = errors.New("a draft cannot be saved as an encrypted message")
-		}
-		if err != nil {
+		if err := msg.checkPGPMIME(); err != nil {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 		}
 	}
