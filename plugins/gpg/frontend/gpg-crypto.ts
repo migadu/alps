@@ -609,6 +609,9 @@ export async function handleReaderContent(payload: any) {
         `);
         payload.isHtml = true;
         payload.blockRemoteContent = true;
+        // The answer to an encrypted message is encrypted too, unless the
+        // user turns the lock off.
+        payload.replyWith = { encryptGpg: true };
         return body;
     } catch (e) {
         console.error('Decryption failed:', e);
