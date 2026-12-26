@@ -38,6 +38,7 @@ import '../src/components/alps-floating-composer';
 import '../src/components/message-reader';
 import '../../plugins/gpg/frontend/index';
 import { clearCachedPrivateKey } from '../../plugins/gpg/frontend/gpg-crypto';
+import { isUnlocking } from '../../plugins/gpg/frontend/gpg-drafts';
 import { registry } from '../src/plugin-registry';
 import { ComposeStore, localFile } from '../src/store/compose-store';
 import { DraftFlushError } from '../src/utils/draft-flush-error';
@@ -451,6 +452,17 @@ describe('the lock of a reply that quotes an encrypted message', () => {
     question()!.dispatchEvent(new CustomEvent('confirm'));
     await flush();
     expect(now().encryptGpg).toBe(true);
+  });
+
+  it('closes the question and releases the lock button when the session is cleared', async () => {
+    const { id, el } = await quoting();
+    lock(el).click();
+    await waitFor(() => !!question(), 'the question');
+    expect(isUnlocking(id)).toBe(true);
+    window.dispatchEvent(new CustomEvent('session-cleared'));
+    await flush();
+    expect(question()).toBeNull();
+    expect(isUnlocking(id)).toBe(false);
   });
 
   it('has the images of the quote read from the quoted message, once the page no longer holds them', async () => {

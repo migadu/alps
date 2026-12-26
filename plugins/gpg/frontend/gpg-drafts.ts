@@ -143,11 +143,14 @@ function confirmUnlock(i18nStore: any): Promise<boolean> {
         dialog.isDanger = true;
         dialog.dismissible = true;
         const answer = (agreed: boolean) => () => {
+            window.removeEventListener('session-cleared', onCleared);
             dialog.remove();
             resolve(agreed);
         };
-        dialog.addEventListener('confirm', answer(true));
-        dialog.addEventListener('cancel', answer(false));
+        const onCleared = answer(false);
+        window.addEventListener('session-cleared', onCleared, { once: true });
+        dialog.addEventListener('confirm', answer(true), { once: true });
+        dialog.addEventListener('cancel', answer(false), { once: true });
         document.body.appendChild(dialog);
     });
 }
