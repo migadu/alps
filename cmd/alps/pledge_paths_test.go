@@ -106,6 +106,32 @@ func TestPledgeNeedsATempDirectoryBelowRoot(t *testing.T) {
 	}
 }
 
+func TestPledgeResolverFilesInAChroot(t *testing.T) {
+	root := t.TempDir()
+	etc := filepath.Join(root, "etc")
+	if paths, err := pledgeResolverPaths(etc); err != nil || len(paths) != 0 {
+		t.Errorf("without /etc: want no resolver paths, got %v, %v", paths, err)
+	}
+	if err := os.Mkdir(etc, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Either file may be installed or replaced after startup.
+	want := []unveilPath{
+		{filepath.Join(etc, "resolv.conf"), "r"},
+		{filepath.Join(etc, "hosts"), "r"},
+	}
+	if paths, err := pledgeResolverPaths(etc); err != nil || !slices.Equal(paths, want) {
+		t.Errorf("empty /etc: want %v, got %v, %v", want, paths, err)
+	}
+	file := filepath.Join(root, "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pledgeResolverPaths(file); err == nil {
+		t.Error("accepted a regular file in place of /etc")
+	}
+}
+
 func TestPledgeZoneSourcesAreReadOnly(t *testing.T) {
 	dir := t.TempDir()
 	archive := filepath.Join(dir, "zones.zip")

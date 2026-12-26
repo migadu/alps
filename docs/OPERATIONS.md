@@ -385,7 +385,7 @@ ALPS restricts itself after it has read its configuration, certificates and logo
 
 | Path | Access |
 | :--- | :--- |
-| `/etc/resolv.conf`, `/etc/hosts` | Read |
+| `/etc/resolv.conf` and `/etc/hosts` when `/etc` exists at startup | Read |
 | `/usr/share/zoneinfo` when present, and the directory or archive named by `ZONEINFO` | Read |
 | Each loaded plugin's existing `plugins/<name>/public/assets` directory | Read |
 | The [temp directory](#the-temp-directory) | Read, write, create and delete |

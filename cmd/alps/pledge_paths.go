@@ -68,14 +68,33 @@ func checkPledgeLog(path string, opened bool) error {
 	return nil
 }
 
+// unveil(2) needs the parent directory to exist, even when the files
+// themselves can appear later. A minimal chroot may have no /etc.
+func pledgeResolverPaths(etc string) ([]unveilPath, error) {
+	info, err := os.Stat(etc)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("checking the resolver directory: %w", err)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("the resolver path %q must be a directory", etc)
+	}
+	return []unveilPath{
+		{filepath.Join(etc, "resolv.conf"), "r"},
+		{filepath.Join(etc, "hosts"), "r"},
+	}, nil
+}
+
 // Check every path before the first unveil(2) changes the filesystem view.
 func pledgePaths(tempDir, logPath string, plugins []string) ([]unveilPath, error) {
 	if err := checkPledgeTempDir(tempDir); err != nil {
 		return nil, err
 	}
-	paths := []unveilPath{
-		{"/etc/resolv.conf", "r"},
-		{"/etc/hosts", "r"},
+	paths, err := pledgeResolverPaths("/etc")
+	if err != nil {
+		return nil, err
 	}
 
 	// Warming time.Local covers the server's own zone. Calendars load other
