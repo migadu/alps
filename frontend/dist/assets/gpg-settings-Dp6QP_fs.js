@@ -1,5 +1,5 @@
 const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/openpgp-7ptK92FR.js","assets/rolldown-runtime-XKyaHtl9.js"])))=>i.map(i=>d[i]);
-import{S as e,T as t,f as n,h as r,o as i,u as a,y as o}from"./lit-B0-dox5c.js";import{i as s}from"./fetch-utils-B6S2UmY_.js";import{a as c,s as l,t as u}from"./alps-loader-Dxa_nA33.js";import"./alps-button-CIuEUxIL.js";import"./alps-input-DuuKWOiB.js";import"./alps-textarea-7GbAGX8T.js";import{T as d}from"./index-BmEG3PF9.js";import"./ui-confirm-CnXaxVAJ.js";import{m as f,p}from"./settings-store-DqpLgFrh.js";var m=class extends o{constructor(...e){super(...e),this.loading=!0,this.loadFailed=!1,this.generating=!1,this.importing=!1,this.importError=``,this.keyring=null,this.pubKeyInput=``,this.privKeyInput=``,this.viewState=`default`,this.showPassphrasePrompt=!1,this.passphrasePromptMode=`lock`,this.showPurgeConfirm=!1,this.resolvePassphrase=null,this.passphrasePromptId=0,this.passphrasePromptMessage=``,this.resolveError=null}static{this.styles=t`
+import{S as e,T as t,f as n,h as r,o as i,u as a,y as o}from"./lit-B0-dox5c.js";import{i as s}from"./fetch-utils-B6S2UmY_.js";import{a as c,s as l,t as u}from"./alps-loader-Dxa_nA33.js";import"./alps-button-CIuEUxIL.js";import"./alps-input-DuuKWOiB.js";import"./alps-textarea-7GbAGX8T.js";import"./alps-public-key-Bp69fbDE.js";import{T as d}from"./index-CUxkP1YE.js";import"./ui-confirm-CnXaxVAJ.js";import{m as f,p}from"./settings-store-DJkLMfWg.js";var m=class extends o{constructor(...e){super(...e),this.loading=!0,this.loadFailed=!1,this.generating=!1,this.importing=!1,this.importError=``,this.keyring=null,this.pubKeyInput=``,this.privKeyInput=``,this.viewState=`default`,this.showPassphrasePrompt=!1,this.passphrasePromptMode=`lock`,this.showPurgeConfirm=!1,this.resolvePassphrase=null,this.passphrasePromptId=0,this.passphrasePromptMessage=``,this.resolveError=null}static{this.styles=t`
         :host {
             display: block;
         }
@@ -31,13 +31,14 @@ import{S as e,T as t,f as n,h as r,o as i,u as a,y as o}from"./lit-B0-dox5c.js";
             gap: 12px;
         }
         .key-info {
-            font-family: monospace;
             background: var(--bg-secondary);
-            padding: 16px;
+            padding: 12px 16px;
             border-radius: var(--radius-sm, 4px);
-            word-break: break-all;
-            white-space: pre-wrap;
-            font-size: 12px;
+            font-size: 14px;
+        }
+        .key-label {
+            color: var(--text-muted);
+            font-size: 13px;
         }
         .load-error {
             display: flex;
@@ -63,7 +64,10 @@ import{S as e,T as t,f as n,h as r,o as i,u as a,y as o}from"./lit-B0-dox5c.js";
                 </alps-setting-group>
             `:this.keyring?e`
                 <alps-setting-group label="${this.i18nStore?.t(`settings.gpg`)}" description="${this.i18nStore?.t(`gpg.keyStoredSecurely`)}">
-                    <div class="key-info">${this.keyring.public_key}</div>
+                    <div class="key-info">
+                        <div class="key-label">${this.i18nStore?.t(`gpg.publicKey`)}</div>
+                        <alps-public-key dir="ltr" .value=${this.keyring.public_key}></alps-public-key>
+                    </div>
 
                     <div class="actions">
                         <alps-button variant="danger" @click=${()=>this.showPurgeConfirm=!0}>${this.i18nStore?.t(`gpg.purgeKeys`)}</alps-button>
