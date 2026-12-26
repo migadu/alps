@@ -25,7 +25,7 @@ import './alps-tag';
 import { folderActions, messageActionsStyles, PREDEFINED_LABELS, renderMessageActions } from './message-actions';
 import './alps-banner';
 import { MessageCache, type CachedMessage } from '../utils/message-cache';
-import { sanitizeMessageHTML, sanitizeQuotedHTML } from '../utils/html-sanitizer';
+import { cidReferencesOf, sanitizeMessageHTML, sanitizeQuotedHTML } from '../utils/html-sanitizer';
 import { formatAddrs, generateQuote } from '../utils/email-quote';
 import { replyContext } from '../utils/reply-context';
 import { carriedParts } from '../utils/attachment-utils';
@@ -42,13 +42,23 @@ import './alps-thread-card';
 import { motionStyles, scrollOptions } from '../utils/motion';
 
 
+/** What a plugin has a reply quote in place of the message as it was received. */
+interface ReplyQuote {
+  html?: string;
+  /** The text, when there is no HTML. */
+  text?: string;
+  /** The images the HTML shows, as entries of the composer's attachments. */
+  attachments?: any[];
+}
+
 interface ThreadMessageItem {
   message: any;
   content: string;
   mimeType: string;
   loading: boolean;
   attachments: any[];
-  /** The message's HTML as it was received: what a quote or an edit starts from. */
+  /** The message's HTML as it was received: what a quote or an edit starts
+   * from, unless a plugin gave a reply another (see `quote`). */
   rawMessageHtml: string;
   /** The HTML shown in its place, before it is sanitized: a plugin may have
    * replaced a part of it, such as an encrypted block with its text. */
@@ -58,6 +68,8 @@ interface ThreadMessageItem {
   activeBanners: any[];
   /** What a plugin has a reply to it start with (see the reader:content hook). */
   replyWith?: Partial<ComposerInstance>;
+  /** What a reply to it quotes instead, from the same hook. */
+  quote?: ReplyQuote;
   allowRemoteResources: boolean;
   hasRemoteResources: boolean;
   isSent: boolean;
@@ -185,6 +197,31 @@ export class MessageReader extends LitElement {
   }
 
   /**
+   * The body a reply or a forward quotes: the message as it was received. A
+   * reply quotes what a plugin gave for it instead, if one did, with `images`
+   * to pick the ones the quote still shows. A forward does not: it opens
+   * without what the plugin sets for a reply, such as the lock.
+   */
+  private quotedBody(
+    action: 'reply' | 'replyAll' | 'forward',
+    from: Pick<ThreadMessageItem, 'mimeType' | 'content' | 'rawMessageHtml' | 'hasHtml' | 'quote'>,
+  ): { text: string; html: string; hasHtml: boolean; images?: (quotedHtml: string) => any[] } {
+    const quote = action === 'forward' ? undefined : from.quote;
+    if (quote) {
+      const { html = '', text = '', attachments = [] } = quote;
+      return {
+        html, text: html ? htmlToPlainText(html) : text, hasHtml: !!html,
+        images: quotedHtml => {
+          const shown = cidReferencesOf(quotedHtml);
+          return attachments.filter(a => shown.has(a.contentId));
+        },
+      };
+    }
+    const text = from.mimeType === 'text/plain' ? from.content : from.rawMessageHtml ? htmlToPlainText(from.rawMessageHtml) : '';
+    return { text, html: from.rawMessageHtml, hasHtml: from.hasHtml };
+  }
+
+  /**
    * Handles user actions triggered from the toolbar or menus.
    * For compose actions (reply/forward), it gathers the message body and metadata,
    * generates a quoted reply block, and opens the composer.
@@ -217,12 +254,9 @@ export class MessageReader extends LitElement {
       // From the body on screen. An HTML message used to be asked for again in
       // its text view first, for a `RawText` that answer never carries: the
       // composer waited on a round trip whose result was always thrown away.
-      let textBody = '';
-      if (this.mimeType === 'text/plain') {
-        textBody = this.content;
-      } else if (this.rawMessageHtml) {
-        textBody = htmlToPlainText(this.rawMessageHtml);
-      }
+      const quoted = this.quotedBody(action, {
+        mimeType: this.mimeType, content: this.content, rawMessageHtml: this.rawMessageHtml, hasHtml: this.hasHtml, quote: this.quote,
+      });
 
       const dateFormat = this.settingsStore?.getState()?.dateFormat || 'auto';
       const hourFormat = String(this.settingsStore?.getState()?.hourFormat || 'auto');
@@ -231,9 +265,9 @@ export class MessageReader extends LitElement {
       const { subject, to, cc, quotedText, quotedHtml } = generateQuote(
         action,
         this.message,
-        textBody,
-        this.rawMessageHtml,
-        this.hasHtml,
+        quoted.text,
+        quoted.html,
+        quoted.hasHtml,
         dateFormat,
         hourFormat,
         self
@@ -241,7 +275,8 @@ export class MessageReader extends LitElement {
 
       // A forward carries the original's attachments; a reply does not. Both
       // carry the inline parts the quote shows: see inlinePartsOf.
-      const attachments = carriedParts(action === 'forward' ? this.attachments : [], this.message.BodyStructure, quotedHtml);
+      const attachments = quoted.images?.(quotedHtml)
+        ?? carriedParts(action === 'forward' ? this.attachments : [], this.message.BodyStructure, quotedHtml);
 
       const reply = action === 'reply' || action === 'replyAll'
         ? { ...replyContext(this.message, this.message.Mailbox || this.mailbox), ...this.replyWith } : {};
@@ -454,6 +489,7 @@ export class MessageReader extends LitElement {
   @state() private loadFailed = false;
   @state() private activeBanners: any[] = [];
   private replyWith?: Partial<ComposerInstance>;
+  private quote?: ReplyQuote;
   @state() private attachments: any[] = [];
   @state() private allowRemoteResources = false;
   @state() private hasRemoteResources = false;
@@ -1188,6 +1224,7 @@ export class MessageReader extends LitElement {
         this.hasText = false;
         this.activeBanners = [];
         this.replyWith = undefined;
+        this.quote = undefined;
         this.threadItems = [];
       } else {
         // By key, not UID: a search of all mailboxes lists the same UID from
@@ -1654,6 +1691,7 @@ export class MessageReader extends LitElement {
       this.loadFailed = false;
       this.activeBanners = [];
       this.replyWith = undefined;
+      this.quote = undefined;
       this.allowRemoteResources = this.settingsStore?.getState().showRemoteContent === 'always';
       this.hasRemoteResources = false;
       this.threadItems = [];
@@ -2024,6 +2062,7 @@ export class MessageReader extends LitElement {
       let shownHtml = item.shownHtml;
       let activeBanners = item.activeBanners;
       let replyWith = item.replyWith;
+      let quote = item.quote;
       let hasRemoteResources = item.hasRemoteResources;
       // Set by a plugin for a body it decrypted, in which nothing remote is
       // loaded: not for a user who always loads it, and not on request.
@@ -2037,7 +2076,7 @@ export class MessageReader extends LitElement {
       });
 
       // An encrypted multipart has no readable outer body. Give its structure
-      // to the enabled reader plugins without caching or quoting their output.
+      // to the enabled reader plugins without caching their output.
       const encrypted = !read.Part && message.BodyStructure?.Subtype?.toLowerCase() === 'encrypted';
       if ((read.Part || encrypted) && !bodyFailed) {
         mimeType = read.Part?.MIMEType || read.Part?.MimeType || 'text/plain';
@@ -2055,6 +2094,7 @@ export class MessageReader extends LitElement {
           activeBanners = payload.banners || [];
           blockRemote = !!payload.blockRemoteContent;
           replyWith = payload.replyWith;
+          quote = payload.quote;
           content = sanitize(shownHtml);
         } else if (read.RawText !== undefined || encrypted) {
           // Plain text has nothing remote to load. Kept from an HTML pass, the
@@ -2070,6 +2110,7 @@ export class MessageReader extends LitElement {
           activeBanners = payload.banners || [];
           blockRemote = !!payload.blockRemoteContent;
           replyWith = payload.replyWith;
+          quote = payload.quote;
           if (payload.isHtml) {
             mimeType = 'text/html';
             if (encrypted) {
@@ -2105,6 +2146,7 @@ export class MessageReader extends LitElement {
       item.shownHtml = shownHtml;
       item.activeBanners = activeBanners;
       item.replyWith = replyWith;
+      item.quote = quote;
       item.hasRemoteResources = hasRemoteResources;
       item.loadFailed = bodyFailed;
       item.stale = false;
@@ -2400,6 +2442,7 @@ export class MessageReader extends LitElement {
     this.hasText = item.hasText;
     this.activeBanners = item.activeBanners;
     this.replyWith = item.replyWith;
+    this.quote = item.quote;
     this.allowRemoteResources = item.allowRemoteResources;
     this.hasRemoteResources = item.hasRemoteResources;
     this.loadFailed = !!item.loadFailed;
@@ -2476,12 +2519,7 @@ export class MessageReader extends LitElement {
         return;
       }
       // From the card's body, as the toolbar's reply is (see _handleAction).
-      let textBody = '';
-      if (item.mimeType === 'text/plain') {
-        textBody = item.content;
-      } else if (item.rawMessageHtml) {
-        textBody = htmlToPlainText(item.rawMessageHtml);
-      }
+      const quoted = this.quotedBody(action, item);
 
       const dateFormat = this.settingsStore?.getState()?.dateFormat || 'auto';
       const hourFormat = String(this.settingsStore?.getState()?.hourFormat || 'auto');
@@ -2490,9 +2528,9 @@ export class MessageReader extends LitElement {
       const { subject, to, cc, quotedText, quotedHtml } = generateQuote(
         action,
         item.message,
-        textBody,
-        item.rawMessageHtml,
-        item.hasHtml,
+        quoted.text,
+        quoted.html,
+        quoted.hasHtml,
         dateFormat,
         hourFormat,
         self
@@ -2500,7 +2538,8 @@ export class MessageReader extends LitElement {
 
       // A forward carries the original's attachments; a reply does not. Both
       // carry the inline parts the quote shows: see inlinePartsOf.
-      const attachments = carriedParts(action === 'forward' ? item.attachments : [], item.message.BodyStructure, quotedHtml);
+      const attachments = quoted.images?.(quotedHtml)
+        ?? carriedParts(action === 'forward' ? item.attachments : [], item.message.BodyStructure, quotedHtml);
 
       const reply = action === 'reply' || action === 'replyAll'
         ? { ...replyContext(item.message, item.mailbox), ...item.replyWith } : {};

@@ -122,6 +122,8 @@ The unlocked key is held only in the page's memory, never in `sessionStorage` or
 
 The plugin adds a lock button, **Toggle GPG Encryption**, to the composer toolbar. It is on when you reply, or reply to all, to a message the reader decrypted, and when you open an encrypted draft. It is off in every other new composer window: a new message, a forward, a draft that is not encrypted, and a reply to a message that was not encrypted or could not be decrypted. A composer window that the page restores after a reload keeps the setting it had. While the button is on, the draft is encrypted too (see [Drafts](#drafts)). While it is off, the plugin leaves the message alone.
 
+A reply to a PGP/MIME message quotes its decrypted text (see [Replies](#replies)). Turning the lock off in such a reply asks first, because the quote would then be saved and sent readable. The same question comes in an encrypted draft that answers a message, when it is opened again: the draft does not say whether the message it answers was encrypted.
+
 With the button on, the plugin does the following when the message is sent, after the Undo countdown that follows Send:
 
 1. It looks up a public key for every To, Cc and Bcc recipient except your account's own address (see [Finding Recipient Keys](#finding-recipient-keys)).
@@ -206,7 +208,16 @@ For a top-level `multipart/encrypted` message with an `application/pgp-encrypted
 
 Images the HTML refers to by Content-ID are shown in their place, from the decrypted message. An image the HTML only links to, or in a format browsers do not draw, such as TIFF, is offered as a file instead.
 
-Use the download buttons below the encryption notice to save individual decrypted files, and beside the plain text the images too. The message's original encrypted parts remain available in the attachment list. The reader keeps the decrypted body and files out of its session cache and out of automatic reply and forward quotes.
+Use the download buttons below the encryption notice to save individual decrypted files, and beside the plain text the images too. The message's original encrypted parts remain available in the attachment list. The reader keeps the decrypted body and files out of its session cache.
+
+### Replies
+
+A reply, or reply to all, to a PGP/MIME message quotes what the reader shows of it, the HTML or the plain text, as a reply to any message does. It opens with the lock on, so the quote is encrypted with it, in the draft and in the message that is sent.
+
+- The images the quoted HTML shows go with the quote. They stay in the page, and are not uploaded while the lock is on. After a reload, before a draft is stored, they are read from the quoted message again, which takes the key.
+- Attached files are not carried, as in any reply.
+- A forward quotes nothing of the message, and opens with the lock off. It carries the encrypted parts as files.
+- A message that could not be decrypted is not quoted.
 
 ### Inline PGP
 
@@ -217,7 +228,7 @@ In an HTML body, only a block that stands in the message's running text is decry
 - Decrypted text that is an HTML body, opening with a block tag such as `<p dir="auto">` and ending with a tag, is shown as HTML. Earlier versions of ALPS encrypted rich text that way. Any other text is HTML-escaped, with its line breaks kept, so text that only mentions a tag is shown as written.
 - Either way, the result then goes through the reader's HTML sanitizer, as any HTML message does.
 - Remote content is blocked in the whole message, the text around the block included, as in PGP/MIME. The reader does not offer to load it, and **Always load** under **Show Remote Content** does not apply.
-- The decrypted text stays in the reader. A reply, a forward, **Edit as New** and, on a draft with an inline block, **Edit Draft** start from an HTML body as it was received, with the block still encrypted. A reply to or a forward of a plain-text body with a block quotes none of it.
+- The decrypted text of a block stays in the reader. A reply, a forward, **Edit as New** and, on a draft with an inline block, **Edit Draft** start from an HTML body as it was received, with the block still encrypted. A reply to or a forward of a plain-text body with a block quotes none of it.
 
 ### Decryption status
 
@@ -240,7 +251,7 @@ Some of a message is readable elsewhere while you write it:
 
 - An uploaded file is on the ALPS server unencrypted until a draft holds it. The composer saves the draft as soon as the upload ends, and the page then deletes the upload.
 - A draft saved before the lock was turned on was stored readable. The next save replaces it.
-- The browser keeps the text of an open composer window in its local storage, so that it survives a reload, until the window is closed. The contents of the files are not kept there.
+- The browser keeps the text of an open composer window in its local storage, so that it survives a reload, until the window is closed. In a reply to an encrypted message, that includes the text it quotes. The contents of the files are not kept there.
 
 The encrypted message also carries, unencrypted, the ID of each key it is encrypted to, Bcc recipients' keys included, so every recipient can see which keys those are.
 
@@ -253,8 +264,8 @@ The plugin's backend is the `/gpg/keys` routes. Everything else is in its fronte
 | Registration | What the plugin does |
 | --- | --- |
 | Settings tab `gpg` | The **GPG Keys** tab, the `alps-gpg-settings` component, fetched the first time the tab is shown. |
-| `composer:toolbar` | Returns the lock button, which turns `encryptGpg` on or off for the composer window. Turning it off uploads the files of an encrypted draft first, and the button is disabled meanwhile. |
+| `composer:toolbar` | Returns the lock button, which turns `encryptGpg` on or off for the composer window. Turning it off asks first when `quotesEncrypted` is set, and then uploads the files of an encrypted draft. The button is disabled meanwhile. |
 | `composer:presave` | Does nothing while `encryptGpg` is off; otherwise returns the `FormData` with the body encrypted to the user's own key, and sets `payload.enclosed` to the files in it. Returns `false`, once it has said why, when the draft cannot be encrypted. |
 | `composer:presend` | Returns the `FormData` unchanged while `encryptGpg` is off; otherwise the `FormData` with the encrypted body, or `false` to cancel the send. It reports its own errors in an alert, a cancelled passphrase prompt aside, and returns `false`, rather than rejecting. |
-| `reader:draft` | For a PGP/MIME draft, returns its decrypted text, HTML and files, with `encryptGpg: true`, or `false`, once it has said why, when it cannot be decrypted. |
-| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Asks for no passphrase when `payload.quiet` is set. Sets `payload.isHtml = true` and `payload.blockRemoteContent = true`, hands over the images the HTML shows in `payload.inlineParts`, sets `payload.replyWith` so that a reply opens with the lock on, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. A second handler adds the `gpg-key-notice` for a public key attached to the message; the first adds it for one among the decrypted files. |
+| `reader:draft` | For a PGP/MIME draft, returns its decrypted text, HTML and files, with `encryptGpg: true`, and `quotesEncrypted: true` when the draft answers a message, or `false`, once it has said why, when it cannot be decrypted. |
+| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Asks for no passphrase when `payload.quiet` is set. Sets `payload.isHtml = true` and `payload.blockRemoteContent = true`, hands over the images the HTML shows in `payload.inlineParts`, sets `payload.replyWith` so that a reply opens with the lock on and, for PGP/MIME, `payload.quote` to what it quotes, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. A second handler adds the `gpg-key-notice` for a public key attached to the message; the first adds it for one among the decrypted files. |

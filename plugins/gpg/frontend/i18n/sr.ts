@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'Poruku nije moguće dešifrovati vašim GPG ključem.',
 
     toggleEncryption: 'Uključi/isključi GPG šifrovanje',
+    replyUnlockTitle: 'Isključiti šifrovanje?',
+    replyUnlockConfirm: 'Ovaj odgovor možda citira tekst šifrovane poruke. Bez šifrovanja se ceo odgovor čuva i šalje u čitljivom obliku.',
+    replyUnlock: 'Isključi',
     decryptedSuccess: 'Sadržaj ove poruke je šifrovan s kraja na kraj pomoću GPG-a.',
     unsigned: 'Dešifrovani sadržaj nije potpisan.',
     signatureVerified: 'Potpis dešifrovanog sadržaja potvrđen je ključem',

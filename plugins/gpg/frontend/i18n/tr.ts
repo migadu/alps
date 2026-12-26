@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'Bu iletinin şifresi GPG anahtarınızla çözülemedi.',
 
     toggleEncryption: 'GPG Şifrelemesini Aç/Kapat',
+    replyUnlockTitle: 'Şifreleme Kapatılsın mı?',
+    replyUnlockConfirm: 'Bu yanıt, şifrelenmiş bir iletiden alıntı içeriyor olabilir. Şifreleme kapalıyken yanıtın tamamı okunabilir biçimde kaydedilir ve gönderilir.',
+    replyUnlock: 'Kapat',
     decryptedSuccess: 'Bu iletinin içeriği GPG ile uçtan uca şifrelenmişti.',
     unsigned: 'Şifresi çözülen içerik imzalanmamış.',
     signatureVerified: 'Şifresi çözülen içeriğin imzası şu anahtarla doğrulandı',

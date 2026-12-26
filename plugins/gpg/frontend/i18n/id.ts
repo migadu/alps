@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'Pesan ini tidak dapat didekripsi dengan kunci GPG Anda.',
 
     toggleEncryption: 'Aktifkan/Nonaktifkan Enkripsi GPG',
+    replyUnlockTitle: 'Nonaktifkan Enkripsi?',
+    replyUnlockConfirm: 'Balasan ini mungkin mengutip teks dari pesan terenkripsi. Tanpa enkripsi, seluruhnya disimpan dan dikirim dalam bentuk yang dapat dibaca.',
+    replyUnlock: 'Nonaktifkan',
     decryptedSuccess: 'Konten pesan ini dienkripsi secara end-to-end dengan GPG.',
     unsigned: 'Konten yang didekripsi tidak ditandatangani.',
     signatureVerified: 'Tanda tangan konten yang didekripsi telah diverifikasi dengan kunci',

@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'GPG 키로 이 메시지를 복호화하지 못했습니다.',
 
     toggleEncryption: 'GPG 암호화 켜기/끄기',
+    replyUnlockTitle: '암호화를 끌까요?',
+    replyUnlockConfirm: '이 답장에는 암호화된 메시지의 내용이 인용되어 있을 수 있습니다. 암호화를 끄면 답장 전체가 읽을 수 있는 상태로 저장되고 전송됩니다.',
+    replyUnlock: '끄기',
     decryptedSuccess: '이 메일의 내용은 GPG로 종단 간 암호화되었습니다.',
     unsigned: '복호화된 내용에 서명이 없습니다.',
     signatureVerified: '다음 키로 복호화된 내용의 서명을 확인했습니다.',

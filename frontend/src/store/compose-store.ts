@@ -433,6 +433,8 @@ export interface ComposerInstance {
   attachments?: any[];
   /** The gpg plugin's lock: the message is sent, and its draft stored, encrypted. */
   encryptGpg?: boolean;
+  /** It may quote an encrypted message: the user is asked before the lock goes off. */
+  quotesEncrypted?: boolean;
   quoteSource?: QuoteSource;
   /** Inline resources a committed text save deliberately left out. */
   discardedInlineIds?: string[];
