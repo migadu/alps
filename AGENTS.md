@@ -185,3 +185,12 @@ Several agents often share one clone.
 - Never use `git stash`: the stash is shared by every worktree.
 - Read `git status` and `git diff` before staging. A file may hold someone else's uncommitted work.
 - Before pushing, fetch, and rebase if `origin/main` has moved.
+- When your PR is merged, remove the worktree you made for it. Run `git status --ignored` in it
+  first and move anything worth keeping, then `git worktree remove <path>`. Never add `--force`: if
+  git refuses, report why. Leave worktrees you did not create.
+- Keep logs, PR drafts and one-off scripts in your scratch directory, not in the worktree's `build/`
+  or `tmp/`, and delete large files there when you finish.
+- If you are not changing frontend dependencies, link `frontend/node_modules` to the main checkout's
+  copy. Never run `npm install` or `npm ci` through that link.
+- Use the shared Go build cache. If you must set your own `GOCACHE`, delete it when you finish.
+  Never run `go clean -cache`: other agents may be building from it.
