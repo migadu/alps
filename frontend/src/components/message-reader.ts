@@ -1489,6 +1489,8 @@ export class MessageReader extends LitElement {
    * for the currently viewed message. Re-sanitizes the raw HTML with the restriction lifted.
    */
   private loadRemoteResources() {
+    // Nothing is held back that may be loaded: see `blockRemote`.
+    if (!this.hasRemoteResources) return;
     this.allowRemoteResources = true;
     // Guarded on `this.message`, not just the HTML. The banner this runs from
     // renders only alongside an open message, so it is true today — but that is
@@ -2003,12 +2005,15 @@ export class MessageReader extends LitElement {
       let rawMessageHtml = item.rawMessageHtml;
       let activeBanners = item.activeBanners;
       let hasRemoteResources = item.hasRemoteResources;
+      // Set by a plugin for a body it decrypted, in which nothing remote is
+      // loaded: not for a user who always loads it, and not on request.
+      let blockRemote = false;
       const sanitize = (html: string) => sanitizeMessageHTML(html, {
         mailbox: mailbox,
         messageUid: message?.UID,
-        allowRemoteResources: item.allowRemoteResources,
+        allowRemoteResources: item.allowRemoteResources && !blockRemote,
         messageStructure: message?.BodyStructure,
-        onRemoteResourceBlocked: () => { hasRemoteResources = true; }
+        onRemoteResourceBlocked: () => { if (!blockRemote) hasRemoteResources = true; }
       });
 
       // An encrypted multipart has no readable outer body. Give its structure
@@ -2027,6 +2032,7 @@ export class MessageReader extends LitElement {
             if (res && typeof res === 'string') rawMessageHtml = res;
           }
           activeBanners = payload.banners || [];
+          blockRemote = !!payload.blockRemoteContent;
           content = sanitize(rawMessageHtml);
         } else if (read.RawText !== undefined || encrypted) {
           // Plain text has nothing remote to load. Kept from an HTML pass, the
@@ -2040,6 +2046,7 @@ export class MessageReader extends LitElement {
             if (typeof res === 'string') content = res;
           }
           activeBanners = payload.banners || [];
+          blockRemote = !!payload.blockRemoteContent;
           if (payload.isHtml) {
             mimeType = 'text/html';
             if (encrypted) {
@@ -2165,6 +2172,7 @@ export class MessageReader extends LitElement {
   }
 
   private loadRemoteResourcesForItem(item: ThreadMessageItem) {
+    if (!item.hasRemoteResources) return;
     item.allowRemoteResources = true;
     if (item.message && item.rawMessageHtml) {
       item.hasRemoteResources = false;
