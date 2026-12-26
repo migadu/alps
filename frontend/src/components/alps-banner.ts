@@ -149,6 +149,9 @@ export class AlpsBanner extends LitElement {
     ::slotted(alps-button) {
       --btn-padding: 4px 10px;
       --btn-font-size: 12px;
+      /* At work, it keeps its size, and the bar with it. */
+      --btn-spinner-position: absolute;
+      --btn-busy-text: transparent;
     }
 
     @media (max-width: 768px) {
