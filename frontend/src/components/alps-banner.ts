@@ -47,11 +47,11 @@ export class AlpsBanner extends LitElement {
     }
 
     .banner.privacy {
-      background: color-mix(in srgb, light-dark(#facc15, var(--warning, #f59e0b)) 22%, var(--bg-primary, #ffffff));
+      background: color-mix(in oklab, light-dark(#facc15, var(--warning, #f59e0b)) 22%, var(--bg-primary, #ffffff));
     }
 
     .banner.encryption {
-      background: color-mix(in srgb, var(--accent-color, #2563eb) 22%, var(--bg-primary, #ffffff));
+      background: color-mix(in oklab, var(--accent-color, #2563eb) 22%, var(--bg-primary, #ffffff));
     }
 
     .banner.privacy ::slotted(alps-button),
@@ -63,17 +63,17 @@ export class AlpsBanner extends LitElement {
     /* Towards the error colour: a dark theme's warning alone is the tint of
        the privacy bar, which can be right below. */
     .banner.warning {
-      background: color-mix(in srgb, color-mix(in srgb, var(--warning, #f59e0b) 50%, var(--error, #ef4444)) 22%, var(--bg-primary, #ffffff));
+      background: color-mix(in oklab, color-mix(in oklab, var(--warning, #f59e0b) 50%, var(--error, #ef4444)) 22%, var(--bg-primary, #ffffff));
     }
 
     .banner.success {
-      background: color-mix(in srgb, var(--success, #16a34a) 22%, var(--bg-primary, #ffffff));
+      background: color-mix(in oklab, var(--success, #16a34a) 22%, var(--bg-primary, #ffffff));
     }
 
     .banner.error {
-      background: var(--error-surface, color-mix(in srgb, var(--error, #ef4444) 12%, var(--bg-primary, #ffffff)));
+      background: var(--error-surface, color-mix(in oklab, var(--error, #ef4444) 12%, var(--bg-primary, #ffffff)));
       border-color: var(--error-border, var(--error, #ef4444));
-      color: var(--error-text, color-mix(in srgb, var(--error, #ef4444) 55%, var(--text-primary, #111827)));
+      color: var(--error-text, color-mix(in oklab, var(--error, #ef4444) 55%, var(--text-primary, #111827)));
     }
 
     :host([boxed]) {
@@ -93,21 +93,21 @@ export class AlpsBanner extends LitElement {
     }
 
     :host([boxed]) .banner.warning {
-      background: color-mix(in srgb, var(--warning, #8f4f00) 12%, transparent);
-      border-color: color-mix(in srgb, var(--warning, #8f4f00) 30%, transparent);
+      background: color-mix(in oklab, var(--warning, #8f4f00) 12%, transparent);
+      border-color: color-mix(in oklab, var(--warning, #8f4f00) 30%, transparent);
       color: var(--warning, #8f4f00);
     }
 
     :host([boxed]) .banner.success {
-      background: color-mix(in srgb, var(--success, #16a34a) 12%, transparent);
-      border-color: color-mix(in srgb, var(--success, #16a34a) 30%, transparent);
+      background: color-mix(in oklab, var(--success, #16a34a) 12%, transparent);
+      border-color: color-mix(in oklab, var(--success, #16a34a) 30%, transparent);
       color: var(--success, #16a34a);
     }
 
     :host([boxed]) .banner.error {
-      background: var(--error-surface, color-mix(in srgb, var(--error, #ef4444) 12%, var(--bg-primary, #ffffff)));
-      border-color: color-mix(in srgb, var(--error-border, var(--error, #ef4444)) 30%, transparent);
-      color: var(--error-text, color-mix(in srgb, var(--error, #ef4444) 55%, var(--text-primary, #111827)));
+      background: var(--error-surface, color-mix(in oklab, var(--error, #ef4444) 12%, var(--bg-primary, #ffffff)));
+      border-color: color-mix(in oklab, var(--error-border, var(--error, #ef4444)) 30%, transparent);
+      color: var(--error-text, color-mix(in oklab, var(--error, #ef4444) 55%, var(--text-primary, #111827)));
     }
 
     /* On a narrow screen too: a box is read, where a bar is a line to glance at,

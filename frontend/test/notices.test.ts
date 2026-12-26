@@ -59,7 +59,7 @@ describe('alps-banner boxed', () => {
 
   it('is tinted as its variant', async () => {
     const el = await mount<HTMLElement>('alps-banner', { boxed: true, variant: 'success' });
-    expect(paintOf(shadow(el, '.banner'), 'background')).toBe('color-mix(in srgb, #16a34a 12%, transparent)');
+    expect(paintOf(shadow(el, '.banner'), 'background')).toBe('color-mix(in oklab, #16a34a 12%, transparent)');
     expect(paintOf(shadow(el, '.banner'), 'color')).toBe('#16a34a');
   });
 
@@ -77,7 +77,7 @@ describe('alps-banner boxed', () => {
   it('is a bar when not boxed', async () => {
     const el = await mount<HTMLElement>('alps-banner', { variant: 'success' });
     expect(paintOf(shadow(el, '.banner'), 'border-radius')).toBe('');
-    expect(paintOf(shadow(el, '.banner'), 'background')).toBe('color-mix(in srgb, #16a34a 22%, #ffffff)');
+    expect(paintOf(shadow(el, '.banner'), 'background')).toBe('color-mix(in oklab, #16a34a 22%, #ffffff)');
   });
 });
 
@@ -91,7 +91,12 @@ describe('an alps-banner bar', () => {
       const el = await mount<HTMLElement>('alps-banner', { variant });
       const bar = shadow(el, '.banner');
       expect(paintOf(bar, 'border-inline-start'), variant).toBe('');
-      tints.add(paintOf(bar, 'background'));
+      const bg = paintOf(bar, 'background');
+      if (variant !== 'info') {
+        expect(bg, variant).toContain('in oklab');
+        expect(bg, variant).not.toContain('in srgb');
+      }
+      tints.add(bg);
     }
     expect(tints.size).toBe(variants.length);
   });
