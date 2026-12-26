@@ -12,13 +12,41 @@ import (
 func pledgeTestBinary(t *testing.T) string {
 	t.Helper()
 	if binary := os.Getenv("ALPS_TEST_BINARY"); binary != "" {
-		return binary
+		// TestPledgedServer starts the child in its own directory. Resolve
+		// relative paths here, leaving bare names for exec.Command to find.
+		if filepath.IsAbs(binary) || filepath.Base(binary) == binary {
+			return binary
+		}
+		path, err := filepath.Abs(binary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return path
 	}
 	binary := filepath.Join(t.TempDir(), "alps.exe")
 	if out, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
 	return binary
+}
+
+func TestPledgeBinaryOverride(t *testing.T) {
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	absolute := filepath.Join(dir, "alps")
+	for override, want := range map[string]string{
+		"./alps":      absolute,
+		"../bin/alps": filepath.Join(dir, "..", "bin", "alps"),
+		absolute:      absolute,
+		"alps":        "alps",
+	} {
+		t.Setenv("ALPS_TEST_BINARY", override)
+		if got := pledgeTestBinary(t); got != want {
+			t.Errorf("ALPS_TEST_BINARY=%q: got %q, want %q", override, got, want)
+		}
+	}
 }
 
 func TestPledgeStartup(t *testing.T) {
