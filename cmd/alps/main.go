@@ -306,6 +306,13 @@ func run() int {
 // serveUntilSignal runs serve, and returns once it fails or the process gets
 // SIGINT or SIGTERM. A further signal is dropped until stop is called.
 func serveUntilSignal(logger alps.Logger, serve func() error) (stop func(), err error) {
+	// Before serve starts: from the first request on, a signal has sessions to
+	// close, and one that nothing handles ends the process without that. Once
+	// subscribed, a further signal finds the channel full and is dropped.
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+	stop = func() { signal.Stop(sigs) }
+
 	listenerErrors := make(chan error, 1)
 	go func() {
 		// A panic here is the listener's failure: the server shuts down as
@@ -321,11 +328,6 @@ func serveUntilSignal(logger alps.Logger, serve func() error) (stop func(), err 
 			listenerErrors <- err
 		}
 	}()
-
-	// Once subscribed, a further signal finds the channel full and is dropped.
-	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
-	stop = func() { signal.Stop(sigs) }
 
 	select {
 	case err = <-listenerErrors:

@@ -32,7 +32,7 @@ SIGHUP does nothing else:
 
 ### SIGINT and SIGTERM
 
-Either signal starts a graceful shutdown, which takes these steps in order:
+While ALPS is starting, before the listener on `[server] addr` opens, either signal ends the process at once. From then on, it starts a graceful shutdown, which takes these steps in order:
 
 1. **HTTP.** The listener on `[server] addr` closes, and with Let's Encrypt so does the ACME HTTP-01 listener on `acme_http_addr`, so new connections are refused, and idle keep-alive connections are closed. Open `/events` streams are ended. Requests in progress on both listeners get up to 30 seconds together to finish. The connections of a request still running after that are closed, and ALPS logs `HTTP server shutdown: context deadline exceeded`.
 2. **Let's Encrypt.** With `[tls] provider = "letsencrypt"`, the certificate warm loop stops, waiting up to 5 seconds for it. With S3 storage, the certificate sync worker also stops, waiting up to 10 seconds.
