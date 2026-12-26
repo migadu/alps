@@ -349,8 +349,8 @@ describe('opening a composer', () => {
     const cell = '<td style="padding:4px">Ada</td>';
     signIn('ada', { signature: {
       text: 'Ada',
-      html: `<table><tbody><tr onclick="bad()">${cell}<td><img src="https://example.org/logo.png"><img src="${src}">`
-        + '<img src="file:///logo.png"><a href="javascript:bad()">!</a></td></tr></tbody></table><script>bad()</script>',
+      html: `<table><tbody><tr onclick="unsafe()">${cell}<td><img src="https://example.org/logo.png"><img src="${src}">`
+        + '<img src="file:///logo.png"><a href="javascript:unsafe()">!</a></td></tr></tbody></table><script>unsafe()</script>',
     } });
     const store = makeStore();
     store.openComposer();
@@ -361,7 +361,8 @@ describe('opening a composer', () => {
     expect(c.html).toContain('<img src="https://example.org/logo.png">');
     expect(c.attachments).toHaveLength(1);
     expect(c.html).toContain(`<img src="cid:${c.attachments![0].contentId}">`);
-    expect(c.html).not.toMatch(/bad|script|file:|data:/);
+    // No word here that the random ID in the image's cid: could spell.
+    expect(c.html).not.toMatch(/unsafe|script|file:|data:/);
   });
 
   it('adds no signature to a draft being reopened, and reuses its window', () => {
