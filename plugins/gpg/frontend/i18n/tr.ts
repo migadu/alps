@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: 'Anahtar parolaları eşleşmiyor. Tekrar deneyin.',
     missingPublicKeys: 'Şifrelenemiyor: Şu adresler için açık anahtar eksik:\n{keys}',
     imageUnreadable: 'İletideki bir resim okunamadığı için ileti gönderilmedi. Tekrar deneyin veya resmi kaldırıp yeniden ekleyin.',
-    fileUnreadable: '“{name}” dosyası okunamadığı için ileti gönderilmedi. Tekrar deneyin veya dosyayı kaldırıp yeniden ekleyin.'
+    fileUnreadable: '“{name}” dosyası okunamadığı için ileti gönderilmedi. Tekrar deneyin veya dosyayı kaldırıp yeniden ekleyin.',
+    keyLocked: 'Bu ileti şifrelenmiş ve GPG anahtarınız kilitli.',
+    draftNotSaved: 'Taslak kaydedilmedi.',
+    draftFileUnreadable: '“{name}” dosyası okunamadı. Tekrar deneyin veya dosyayı kaldırıp yeniden ekleyin.',
+    draftKeyLocked: 'Taslak kaydedilmedi. İçinde şifrelenmiş dosyalar var ve GPG anahtarınız kilitli.'
   }
 };

@@ -171,7 +171,7 @@ describe('an encrypted message with images and files', () => {
     stored['/mailboxes/Drafts/messages/9?view=html'] = draftOf('second@alps', 'other@alps');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await presend('', html, draft)).toBe(false);
-    expect(alerts).toEqual(['gpg.imageUnreadable']);
+    expect(alerts).toEqual(['gpg.imageUnreadable first.png']);
   });
 
   it('takes a forwarded image from the message it quotes, until a draft holds it', async () => {
@@ -214,7 +214,7 @@ describe('an encrypted message with images and files', () => {
     ]) {
       alerts = [];
       expect(await presend('', '<img src="cid:pasted@alps">', more)).toBe(false);
-      expect(alerts).toEqual(['gpg.imageUnreadable']);
+      expect(alerts).toEqual(['gpg.imageUnreadable pasted.png']);
     }
     expect(fetch).not.toHaveBeenCalledWith('/gpg/keys', expect.anything());
   });

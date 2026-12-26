@@ -9,7 +9,7 @@ import { shownFingerprint } from '../../../frontend/src/utils/bidi';
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
 import { encodeMailboxPath } from '../../../frontend/src/utils/folders';
 import { inlinePartsOf } from '../../../frontend/src/utils/attachment-utils';
-import { attachmentSource, postedAttachments } from '../../../frontend/src/store/compose-store';
+import { attachmentSource, localFile, postedAttachments } from '../../../frontend/src/store/compose-store';
 import type { ComposerInstance } from '../../../frontend/src/store/compose-store';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
@@ -62,6 +62,9 @@ function promptForPassphrase(errorMsg?: string, i18nStore?: any): Promise<string
 // storage, nullifying the passphrase protection on the at-rest key.
 let cachedPrivateKey: any = null;
 
+// The public half of the stored key, which takes no passphrase to read.
+let cachedPublicKey: any = null;
+
 // Moves when the key is forgotten or the session ends. A read or unlock
 // already underway must not restore the key that was just discarded.
 let keyEpoch = 0;
@@ -72,6 +75,7 @@ let sessionEpoch = 0;
 export function clearCachedPrivateKey(): void {
     keyEpoch++;
     cachedPrivateKey = null;
+    cachedPublicKey = null;
     try {
         sessionStorage.removeItem('gpg_private_key');
     } catch (e) { /* ignore */ }
@@ -91,7 +95,7 @@ function remember(key: any, epoch: number): any {
     return key;
 }
 
-class GPGFailure extends Error {
+export class GPGFailure extends Error {
     readonly translationKey: string;
     /** What the translation is filled in with. */
     readonly params?: Record<string, string>;
@@ -102,24 +106,45 @@ class GPGFailure extends Error {
     }
 }
 
-async function getPrivateKey(openpgp: any, i18nStore?: any): Promise<any> {
-    if (cachedPrivateKey) return cachedPrivateKey;
+/** The user's private key as it is stored, locked with its passphrase. */
+async function storedPrivateKey(openpgp: any): Promise<any> {
     const epoch = keyEpoch;
-
     let keyring: any;
-    let privateKey: any;
     try {
         const res = await fetchWithTimeout('/gpg/keys');
         if (!res.ok) throw new Error(`Keyring read failed: ${res.status}`);
         keyring = await res.json();
         if (epoch !== keyEpoch) throw new Error('The keyring changed.');
         if (!keyring.encrypted_private_key) throw new GPGFailure('gpg.noPrivateKey');
-        privateKey = await openpgp.readPrivateKey({ armoredKey: keyring.encrypted_private_key });
+        return await openpgp.readPrivateKey({ armoredKey: keyring.encrypted_private_key });
     } catch (error) {
         if (error instanceof GPGFailure) throw error;
         console.error('GPG keyring read failed:', error);
         throw new GPGFailure('gpg.keyringUnreadable');
     }
+}
+
+/**
+ * The key to encrypt to for the user alone. It is the public half of the
+ * private key, and not the public key stored beside it: what is encrypted to
+ * it can be decrypted with the key that is there.
+ */
+export async function ownPublicKey(openpgp: any): Promise<any> {
+    if (cachedPrivateKey) return cachedPrivateKey.toPublic();
+    if (cachedPublicKey) return cachedPublicKey;
+    const epoch = keyEpoch;
+    const key = (await storedPrivateKey(openpgp)).toPublic();
+    if (epoch === keyEpoch) cachedPublicKey = key;
+    return key;
+}
+
+/** The user's private key, unlocked. With `ask` false the passphrase is not
+ * asked for, and a key that is locked is a failure. */
+export async function getPrivateKey(openpgp: any, i18nStore?: any, ask = true): Promise<any> {
+    if (cachedPrivateKey) return cachedPrivateKey;
+    if (!ask) throw new GPGFailure('gpg.keyLocked');
+    const epoch = keyEpoch;
+    const privateKey = await storedPrivateKey(openpgp);
 
     if (!privateKey.isDecrypted()) {
         let errorMsg: string | undefined;
@@ -246,7 +271,7 @@ async function senderKey(openpgp: KeyReader, privateKey: PrivateKey, from?: Mail
     }
 }
 
-const bareId = (id: unknown): string => String(id ?? '').replace(/^<|>$/g, '');
+export const bareId = (id: unknown): string => String(id ?? '').replace(/^<|>$/g, '');
 
 const nameOf = (attachment: any): string => attachment.filename || attachment.name || '';
 
@@ -260,12 +285,19 @@ function inText(attachment: any, named: Set<string>): boolean {
         || (named.has(bareId(attachment.contentId)) && /^image\//i.test(attachment.type ?? ''));
 }
 
+/** How a key that is locked is asked for, if it may be. */
+export interface Asking {
+    ask?: boolean;
+    i18nStore?: any;
+}
+
 /**
  * The message's files and the images of its text, read to be encrypted with
  * it. Most often they are parts of the saved draft by now, which the server
- * decodes; one not saved yet is still in this page.
+ * decodes; one not saved yet is still in this page, and so is one that is
+ * inside an encrypted draft, until the page is loaded again.
  */
-async function readAttachments(composer: ComposerInstance, attachments: any[], html: string): Promise<EnclosedPart[]> {
+async function readAttachments(composer: ComposerInstance, attachments: any[], html: string, asking: Asking): Promise<EnclosedPart[]> {
     // What the draft holds, once for all of them.
     let draft: Promise<any> | undefined;
     const readDraft = () => draft ??= fetchWithTimeout(
@@ -274,17 +306,24 @@ async function readAttachments(composer: ComposerInstance, attachments: any[], h
         if (!response.ok) throw new Error(`The server answered ${response.status} for the draft.`);
         return response.json();
     });
+    let inside: Promise<Entity> | undefined;
     return Promise.all(attachments.map(async attachment => {
         try {
+            if (attachment.enclosed && !attachment[localFile]) {
+                const entity = await (inside ??= openStored(composer.draftMailbox!, composer.draftUid!, asking));
+                return enclosedIn(entity, attachment);
+            }
             if (attachment.inline && !bareId(attachment.contentId)) throw new Error('Nothing says where the text shows this part.');
             const partPath = composer.draftUid && attachment.partPath
                 ? partInDraft(await readDraft(), attachment, html)
                 : attachment.partPath;
             return await readAttachment(composer, { ...attachment, partPath });
         } catch (error) {
+            // The key's own failure, which is not about this file.
+            if (error instanceof GPGFailure) throw error;
             console.error('Reading an attachment to encrypt failed:', error);
             if (attachment.inline && (attachment.inserted || /^image\//i.test(attachment.type ?? ''))) {
-                throw new GPGFailure('gpg.imageUnreadable', { cause: error });
+                throw new GPGFailure('gpg.imageUnreadable', { cause: error, params: { name: nameOf(attachment) || 'image' } });
             }
             throw new GPGFailure('gpg.fileUnreadable', { cause: error, params: { name: nameOf(attachment) || 'attachment' } });
         }
@@ -310,6 +349,27 @@ function partInDraft(draft: any, attachment: any, html: string): string {
     return path;
 }
 
+/** What an encrypted draft holds of an attachment: by the Content-ID the draft
+ * was saved with, or, in a draft from another program, by its name alone. */
+export function enclosedIn(entity: Entity, attachment: any): EnclosedPart {
+    const only = (parts: Entity['attachments']) => parts.length === 1 ? parts[0] : undefined;
+    const part = only(entity.attachments.filter(part => bareId(part.contentId) === attachment.enclosed))
+        ?? only(entity.attachments.filter(part => part.filename === nameOf(attachment)));
+    if (!part) throw new GPGFailure('gpg.draftFileUnreadable', { params: { name: nameOf(attachment) || 'attachment' } });
+    return {
+        contentId: bareId(attachment.contentId),
+        type: part.mimeType,
+        filename: nameOf(attachment) || (attachment.inline ? 'image' : 'attachment'),
+        content: contentOf(part),
+    };
+}
+
+export type Entity = Awaited<ReturnType<typeof parseMimeEntity>>;
+
+export function contentOf(part: { content: ArrayBuffer | Uint8Array | string }): Uint8Array<ArrayBuffer> {
+    return typeof part.content === 'string' ? new TextEncoder().encode(part.content) : new Uint8Array(part.content);
+}
+
 async function readAttachment(composer: ComposerInstance, attachment: any): Promise<EnclosedPart> {
     const source = attachmentSource(composer, attachment);
     if (!source) throw new Error('Neither this page nor a draft holds an attachment.');
@@ -328,19 +388,46 @@ async function readAttachment(composer: ComposerInstance, attachment: any): Prom
     };
 }
 
+/** An attachment of the composer's, what is in it, and whether the message's
+ * text holds it or it is a file beside the text. */
+interface ReadAttachment {
+    attachment: any;
+    part: EnclosedPart;
+    inText: boolean;
+}
+
+/**
+ * The files and the images of a message that is to be encrypted. They travel
+ * as separate form fields, and would be sent and stored readable: they are
+ * read here to be encrypted with the text, and sealForm removes the fields.
+ *
+ * A reply also carries what the message it answers files as part of its
+ * body and never shows, a PDF among them. The composer does not list it,
+ * so it is left out: nobody has seen that it would be sent.
+ */
+export async function readEnclosed(instance: ComposerInstance, html: string, asking: Asking): Promise<ReadAttachment[]> {
+    const named = cidReferencesOf(html);
+    const attachments = postedAttachments(instance).filter(a => !a.inline || !bareId(a.contentId) || named.has(bareId(a.contentId)));
+    const parts = await readAttachments(instance, attachments, html, asking);
+    return attachments.map((attachment, i) => ({ attachment, part: parts[i], inText: inText(attachment, named) }));
+}
+
+/** Puts the encrypted message in the place of all that could be read. The
+ * server writes the PGP/MIME envelope around it, and refuses to send or store
+ * it with anything readable beside it. */
+export function sealForm(formData: FormData, encrypted: string): FormData {
+    formData.set('text', encrypted);
+    formData.set('html', '');
+    for (const name of new Set<string>(formData.keys())) {
+        if (attachmentFields.test(name)) formData.delete(name);
+    }
+    formData.set('pgp_mime', '1');
+    return formData;
+}
+
 export async function handlePresend(payload: any) {
     const { instance, formData, composer } = payload;
     if (!instance.encryptGpg) return formData; // Do nothing if not encrypting
-
-    // The files and the images of the message travel as separate form fields,
-    // and would be sent (and stored in Sent) in cleartext. They are read here
-    // and encrypted with the text, and their fields are removed below.
-    const bodyHtml = formData.get('html') as string || '';
-    const named = cidReferencesOf(bodyHtml);
-    // A reply also carries what the message it answers files as part of its
-    // body and never shows, a PDF among them. The composer does not list it,
-    // so it is left out: nobody has seen that it would be sent.
-    const attachments = postedAttachments(instance).filter(a => !a.inline || !bareId(a.contentId) || named.has(bareId(a.contentId)));
 
     try {
         const openpgp = await import('openpgp');
@@ -410,9 +497,10 @@ export async function handlePresend(payload: any) {
             return false; // Abort send
         }
 
-        const enclosed = await readAttachments(instance, attachments, bodyHtml);
-        const images = enclosed.filter((_part, i) => inText(attachments[i], named));
-        const files = enclosed.filter((_part, i) => !inText(attachments[i], named));
+        const bodyHtml = formData.get('html') as string || '';
+        const enclosed = await readEnclosed(instance, bodyHtml, { i18nStore: composer.i18nStore });
+        const images = enclosed.filter(({ inText }) => inText).map(({ part }) => part);
+        const files = enclosed.filter(({ inText }) => !inText).map(({ part }) => part);
 
         // We also want to encrypt to ourselves so we can read it in Sent folder
         const privateKey = await getPrivateKey(openpgp, composer.i18nStore);
@@ -435,16 +523,7 @@ export async function handlePresend(payload: any) {
             format: 'armored'
         });
 
-        // The server writes the PGP/MIME envelope around the encrypted text,
-        // and refuses to send it with anything readable beside it.
-        formData.set('text', encrypted as string);
-        formData.set('html', '');
-        for (const name of new Set<string>(formData.keys())) {
-            if (attachmentFields.test(name)) formData.delete(name);
-        }
-        formData.set('pgp_mime', '1');
-
-        return formData;
+        return sealForm(formData, encrypted as string);
 
     } catch (e: any) {
         if (e instanceof GPGFailure && e.translationKey === 'gpg.passphraseCancelled') return false;
@@ -517,7 +596,7 @@ function paramOf(params: Record<string, unknown> | undefined, name: string): str
 
 // RFC 3156 puts the version in part 1 and the encrypted MIME entity in
 // part 2. A filename alone does not identify a PGP/MIME message.
-function isPgpMime(structure: any): boolean {
+export function isPgpMime(structure: any): boolean {
     const parts = structure?.Children;
     const protocol = paramOf(structure?.Extended?.Params, 'protocol');
     return structure?.Subtype?.toLowerCase() === 'encrypted'
@@ -527,7 +606,7 @@ function isPgpMime(structure: any): boolean {
         && parts[1]?.Type?.toLowerCase() === 'application' && parts[1]?.Subtype?.toLowerCase() === 'octet-stream';
 }
 
-async function readCiphertext(mailbox: string, uid: string) {
+async function readCiphertext(mailbox: string, uid: string): Promise<Ciphertext> {
     const url = attachmentPartUrl(mailbox, uid, { Path: [2] });
     if (!url) throw new GPGFailure('gpg.messageUnreadable');
     const response = await fetchWithTimeout(url);
@@ -538,6 +617,48 @@ async function readCiphertext(mailbox: string, uid: string) {
         return { armoredMessage: decoder.decode(bytes).trim() };
     }
     return { binaryMessage: bytes };
+}
+
+type Ciphertext = { armoredMessage: string } | { binaryMessage: Uint8Array };
+
+async function readEncrypted(openpgp: any, input: Ciphertext | Promise<Ciphertext>): Promise<any> {
+    try {
+        return await openpgp.readMessage(await input);
+    } catch {
+        throw new GPGFailure('gpg.messageUnreadable');
+    }
+}
+
+/** Refuses a message that names the keys it is encrypted to, none of them the user's. */
+function requireOwnKey(message: any, privateKey: any): void {
+    const recipients: string[] = message.getEncryptionKeyIDs?.().map((id: any) => id.toHex()) ?? [];
+    const ownKeys: string[] = privateKey.getKeyIDs?.().map((id: any) => id.toHex()) ?? [];
+    if (recipients.length && ownKeys.length && !recipients.some(id => /^0+$/.test(id) || ownKeys.includes(id))) {
+        throw new GPGFailure('gpg.noMatchingKey');
+    }
+}
+
+/**
+ * What is inside a PGP/MIME message on the server, for the composer. Whoever
+ * wrote it, it is opened as the user's own draft, so no signature is checked.
+ * The key comes first: a locked one that may not be asked for costs nothing.
+ */
+export async function openStored(mailbox: string, uid: string, { ask = true, i18nStore }: Asking): Promise<Entity> {
+    const session = sessionEpoch;
+    const openpgp = await import('openpgp');
+    const privateKey = await getPrivateKey(openpgp, i18nStore, ask);
+    const message = await readEncrypted(openpgp, readCiphertext(mailbox, uid));
+    requireOwnKey(message, privateKey);
+    let data: Uint8Array;
+    try {
+        ({ data } = await openpgp.decrypt({ message, decryptionKeys: privateKey, format: 'binary' }) as { data: Uint8Array });
+    } catch (error) {
+        throw new GPGFailure('gpg.decryptionFailed', { cause: error });
+    }
+    const entity = await parseMimeEntity(data);
+    // Signed out meanwhile: nothing of it is the next user's to see.
+    if (session !== sessionEpoch) throw new GPGFailure('gpg.passphraseCancelled');
+    return entity;
 }
 
 function downloadPart(name: string, content: ArrayBuffer | Uint8Array | string) {
@@ -563,8 +684,7 @@ async function mimeBody(bytes: Uint8Array, payload: any) {
     const files = entity.attachments.filter(part => {
         const id = bareId(part.contentId);
         if (!shown.has(id) || !drawnImage.test(part.mimeType)) return true;
-        const content = typeof part.content === 'string' ? new TextEncoder().encode(part.content) : new Uint8Array(part.content);
-        inlineParts.set(id, `data:${part.mimeType.toLowerCase()};base64,${base64Lines(content).join('')}`);
+        inlineParts.set(id, `data:${part.mimeType.toLowerCase()};base64,${base64Lines(contentOf(part)).join('')}`);
         return false;
     });
     const downloads = files.map(part => {
@@ -586,27 +706,18 @@ export async function handleReaderContent(payload: any) {
     const session = sessionEpoch;
     payload.banners ??= [];
     try {
+        // A read of the reader's own, such as that of a draft just saved from
+        // its composer, asks for nothing.
+        if (payload.quiet && !cachedPrivateKey) throw new GPGFailure('gpg.keyLocked');
         const openpgp = await import('openpgp');
-        let message;
-        try {
-            if (epoch !== keyEpoch) return content;
-            const input = inline
-                ? { armoredMessage: content.slice(inline.start, inline.end) }
-                : await readCiphertext(payload.mailbox, payload.message.UID);
-            message = input.binaryMessage
-                ? await openpgp.readMessage({ binaryMessage: input.binaryMessage })
-                : await openpgp.readMessage({ armoredMessage: input.armoredMessage });
-        } catch {
-            throw new GPGFailure('gpg.messageUnreadable');
-        }
         if (epoch !== keyEpoch) return content;
-        const privateKey = await getPrivateKey(openpgp, payload.i18nStore);
+        const message = await readEncrypted(openpgp, inline
+            ? { armoredMessage: content.slice(inline.start, inline.end) }
+            : readCiphertext(payload.mailbox, payload.message.UID));
+        if (epoch !== keyEpoch) return content;
+        const privateKey = await getPrivateKey(openpgp, payload.i18nStore, !payload.quiet);
         if (session !== sessionEpoch) return content;
-        const recipients: string[] = message.getEncryptionKeyIDs?.().map((id: any) => id.toHex()) ?? [];
-        const ownKeys: string[] = privateKey.getKeyIDs?.().map((id: any) => id.toHex()) ?? [];
-        if (recipients.length && ownKeys.length && !recipients.some(id => /^0+$/.test(id) || ownKeys.includes(id))) {
-            throw new GPGFailure('gpg.noMatchingKey');
-        }
+        requireOwnKey(message, privateKey);
 
         const key = await senderKey(openpgp, privateKey, payload.message?.Envelope?.From);
         if (session !== sessionEpoch) return content;
@@ -653,7 +764,7 @@ export async function handleReaderContent(payload: any) {
         payload.replyWith = { encryptGpg: true };
         return body;
     } catch (e) {
-        console.error('Decryption failed:', e);
+        if (!(e instanceof GPGFailure && e.translationKey === 'gpg.keyLocked')) console.error('Decryption failed:', e);
         payload.banners.push(html`
           <alps-banner variant="error" icon="lock">
             <span>${payload.i18nStore?.t(e instanceof GPGFailure ? e.translationKey : 'gpg.decryptionFailed')}</span>

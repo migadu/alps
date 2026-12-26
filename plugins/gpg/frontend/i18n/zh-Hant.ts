@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: '密碼片語不相符。請重試。',
     missingPublicKeys: '無法加密：缺少下列對象的公開金鑰：\n{keys}',
     imageUnreadable: '郵件未傳送，因為無法讀取其中的一張圖片。請再試一次，或移除該圖片後重新插入。',
-    fileUnreadable: '郵件未傳送，因為無法讀取檔案「{name}」。請再試一次，或移除該檔案後重新附加。'
+    fileUnreadable: '郵件未傳送，因為無法讀取檔案「{name}」。請再試一次，或移除該檔案後重新附加。',
+    keyLocked: '此郵件已加密，而您的 GPG 金鑰已鎖定。',
+    draftNotSaved: '草稿未儲存。',
+    draftFileUnreadable: '無法讀取檔案「{name}」。請再試一次，或移除該檔案後重新附加。',
+    draftKeyLocked: '草稿未儲存。其中包含加密檔案，而您的 GPG 金鑰已鎖定。'
   }
 };

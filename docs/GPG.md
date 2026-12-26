@@ -108,7 +108,7 @@ Saving a new keypair, by generating or importing, and purging also make that bro
 
 ## 4. Unlocking the Private Key
 
-The first operation that needs your private key fetches the keyring with `GET /gpg/keys` and asks for the passphrase. That is an encrypted send, once the recipients' keys are found, or opening an encrypted message. A wrong passphrase is asked for again. Cancel stops the operation.
+The first operation that needs your private key fetches the keyring with `GET /gpg/keys` and asks for the passphrase. That is an encrypted send, once the recipients' keys are found, opening an encrypted message, or **Edit Draft** on an encrypted draft. Saving an encrypted draft does not ask, except to read back the files of an earlier one after the page was loaded again (see [Drafts](#drafts)). A wrong passphrase is asked for again. Cancel stops the operation.
 
 The unlocked key is held only in the page's memory, never in `sessionStorage` or `localStorage`. Each browser tab unlocks it separately. It is forgotten when:
 
@@ -120,7 +120,7 @@ The unlocked key is held only in the page's memory, never in `sessionStorage` or
 
 ## 5. Sending Encrypted Mail
 
-The plugin adds a lock button, **Toggle GPG Encryption**, to the composer toolbar. It is on when you reply, or reply to all, to a message the reader decrypted, and off in every other new composer window: a new message, a forward, a draft opened from its folder, and a reply to a message that was not encrypted or could not be decrypted. A draft does not record the setting, so check the button when you reopen a reply that is to be encrypted. A composer window that the page restores after a reload keeps the setting it had. While the button is off, the plugin leaves the message alone.
+The plugin adds a lock button, **Toggle GPG Encryption**, to the composer toolbar. It is on when you reply, or reply to all, to a message the reader decrypted, and when you open an encrypted draft. It is off in every other new composer window: a new message, a forward, a draft that is not encrypted, and a reply to a message that was not encrypted or could not be decrypted. A composer window that the page restores after a reload keeps the setting it had. While the button is on, the draft is encrypted too (see [Drafts](#drafts)). While it is off, the plugin leaves the message alone.
 
 With the button on, the plugin does the following when the message is sent, after the Undo countdown that follows Send:
 
@@ -167,7 +167,7 @@ multipart/encrypted; protocol="application/pgp-encrypted"
 ```
 
 - What is encrypted is a MIME entity. For a message written in rich text it is a `multipart/alternative` with the plain text and the HTML, so the recipient keeps the formatting; for one in plain text it is a `text/plain` part. Images the HTML shows stand beside the `multipart/alternative` in a `multipart/related`, each under the Content-ID the HTML names. Attached files follow all of it in a `multipart/mixed`, with their names and types. The browser builds, signs and encrypts it.
-- The result is one ASCII-armored `-----BEGIN PGP MESSAGE-----` block. The browser sends it to the server as the message's text, with `pgp_mime=1`, and the server writes the envelope around it. The server refuses, with status `400`, a message so marked that has an HTML body, an attachment, or any text outside the block, and a draft so marked.
+- The result is one ASCII-armored `-----BEGIN PGP MESSAGE-----` block. The browser sends it to the server as the message's text, with `pgp_mime=1`, and the server writes the envelope around it. The server refuses, with status `400`, a message so marked that has an HTML body, an attachment, or any text outside the block. A draft is held to the same.
 - Your own key is the public half of your unlocked private key. Encrypting to it lets you read the copy in Sent.
 - The copy saved to Sent is the same message, with a Bcc header when it had Bcc recipients.
 - A mail client without PGP/MIME support shows an empty message with two files, one of them `encrypted.asc`. That file can be decrypted with any OpenPGP tool, and gives the MIME entity.
@@ -180,9 +180,21 @@ Everything the composer lists as an attachment is encrypted with the message: ne
 
 - An image belongs to the text when the message's HTML refers to it by Content-ID. The composer may list it as an attachment all the same: some mail programs file the images of a text as attachments, and a forward keeps them listed. Any other file is encrypted as an attachment.
 - A reply can carry a part that the message it answers files inline and does not show, such as a PDF. The composer does not list it, so an encrypted reply leaves it out.
-- The browser needs the files themselves. One that a saved draft holds, or the forwarded message, is read back from the mail server when the message is sent, as it is stored there. In a draft, an image of the text is found by its Content-ID, and a file has to have the name the composer lists. One that no draft holds yet is taken from the page it was added in, which no longer has it when it is loaded again before a draft was saved. When a file cannot be read, the send stops, and an alert names it.
+- The browser needs the files themselves. One that a saved draft holds, or the forwarded message, is read back from the mail server when the message is sent, as it is stored there. One inside an encrypted draft is in the page already (see [Drafts](#drafts)). In a draft, an image of the text is found by its Content-ID, and a file has to have the name the composer lists. One that no draft holds yet is taken from the page it was added in, which no longer has it when it is loaded again before a draft was saved. When a file cannot be read, the send stops, and an alert names it.
 - The request names none of them. The draft that held them is deleted once the message is sent, as after any send, and so is an upload that no draft holds yet.
 - Encryption makes a file about 1.9 times as large. All of them travel in one request, of which the server reads 32 MiB, so about 17 MiB of files and images fit in a message, and less where the mail server's own limit is lower. A larger message is refused with `413 message_too_large`, and one that takes longer to arrive than `read_timeout_sec` with `408 upload_timed_out`. Nothing is sent, and the composer comes back with the message as written.
+
+### Drafts
+
+While the lock is on, ALPS stores the draft encrypted as well: its text, its images and its files, in one PGP/MIME message like the one that is sent. It is encrypted to your own key alone and is not signed. That takes only the public half of the key, so saving asks for no passphrase.
+
+- The subject, the recipients and the sender of the draft stay readable, as those of a sent message do.
+- A draft that cannot be encrypted is not stored. The window stays open, and a notice says why: there is no key, the keyring cannot be read, or a file cannot be read. ALPS never stores a readable draft instead.
+- Turning the lock on or off counts as a change to the message, so the next save stores the draft the other way and removes the copy before it. To turn it off, the page first uploads the files the encrypted draft holds. If an upload fails, the lock stays on.
+- **Edit Draft** decrypts the draft and opens it with its text, its formatting, its images and its files, and with the lock on. If the draft cannot be decrypted, or you cancel the passphrase, no window opens and the draft stays as it is. It opens any PGP/MIME draft encrypted to your key, one from another mail program among them, and other programs with PGP/MIME support can open the drafts ALPS stores. A signature on a draft is not checked.
+- The server cannot take a file out of an encrypted draft. So the page keeps the files while the window is open, and encrypts and sends them all again with each save.
+- When the page is loaded again, it no longer has the files, and has to decrypt the stored draft to save them with the next one. While your key is locked, the autosave does not interrupt you: a notice says that the draft is not saved and offers **Unlock**. **Save & close** asks for the passphrase itself. A draft without files or images is saved without it.
+- An encrypted draft counts against the same size limits as an encrypted message.
 
 ---
 
@@ -205,7 +217,7 @@ In an HTML body, only a block that stands in the message's running text is decry
 - Decrypted text that is an HTML body, opening with a block tag such as `<p dir="auto">` and ending with a tag, is shown as HTML. Earlier versions of ALPS encrypted rich text that way. Any other text is HTML-escaped, with its line breaks kept, so text that only mentions a tag is shown as written.
 - Either way, the result then goes through the reader's HTML sanitizer, as any HTML message does.
 - Remote content is blocked in the whole message, the text around the block included, as in PGP/MIME. The reader does not offer to load it, and **Always load** under **Show Remote Content** does not apply.
-- The decrypted text stays in the reader. A reply, a forward, **Edit as New** and **Edit Draft** start from an HTML body as it was received, with the block still encrypted. A reply to or a forward of a plain-text body with a block quotes none of it.
+- The decrypted text stays in the reader. A reply, a forward, **Edit as New** and, on a draft with an inline block, **Edit Draft** start from an HTML body as it was received, with the block still encrypted. A reply to or a forward of a plain-text body with a block quotes none of it.
 
 ### Decryption status
 
@@ -222,7 +234,13 @@ Only the message reader decrypts. The print view uses the original message.
 
 ## 7. What Is and Is Not Encrypted
 
-The plugin encrypts the message's text, the images it shows and the attached files, their names and types included, at send time. It replaces the send request's text with the armored message, empties its HTML, removes the fields that name the files and images and marks the request `pgp_mime`. Every other part of the request goes as the composer built it. So the subject, the From, To, Cc and Bcc addresses and the other headers are not encrypted. The plugin does nothing when a file is uploaded or a draft is saved, so an uploaded file is on the ALPS server unencrypted until a draft holds it, and the drafts ALPS saves to the Drafts folder while you write, with their files and images, are stored unencrypted until the message is sent or the draft discarded.
+The plugin encrypts the message's text, the images it shows and the attached files, their names and types included, when a draft is saved and when the message is sent. It replaces the request's text with the armored message, empties its HTML, removes the fields that name the files and images and marks the request `pgp_mime`. Every other part of the request goes as the composer built it. So the subject, the From, To, Cc and Bcc addresses and the other headers are not encrypted.
+
+Some of a message is readable elsewhere while you write it:
+
+- An uploaded file is on the ALPS server unencrypted until a draft holds it. The composer saves the draft as soon as the upload ends, and the page then deletes the upload.
+- A draft saved before the lock was turned on was stored readable. The next save replaces it.
+- The browser keeps the text of an open composer window in its local storage, so that it survives a reload, until the window is closed. The contents of the files are not kept there.
 
 The encrypted message also carries, unencrypted, the ID of each key it is encrypted to, Bcc recipients' keys included, so every recipient can see which keys those are.
 
@@ -235,6 +253,8 @@ The plugin's backend is the `/gpg/keys` routes. Everything else is in its fronte
 | Registration | What the plugin does |
 | --- | --- |
 | Settings tab `gpg` | The **GPG Keys** tab, the `alps-gpg-settings` component, fetched the first time the tab is shown. |
-| `composer:toolbar` | Returns the lock button, which turns `encryptGpg` on or off for the composer window. |
+| `composer:toolbar` | Returns the lock button, which turns `encryptGpg` on or off for the composer window. Turning it off uploads the files of an encrypted draft first, and the button is disabled meanwhile. |
+| `composer:presave` | Does nothing while `encryptGpg` is off; otherwise returns the `FormData` with the body encrypted to the user's own key, and sets `payload.enclosed` to the files in it. Returns `false`, once it has said why, when the draft cannot be encrypted. |
 | `composer:presend` | Returns the `FormData` unchanged while `encryptGpg` is off; otherwise the `FormData` with the encrypted body, or `false` to cancel the send. It reports its own errors in an alert, a cancelled passphrase prompt aside, and returns `false`, rather than rejecting. |
-| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Sets `payload.isHtml = true` and `payload.blockRemoteContent = true`, hands over the images the HTML shows in `payload.inlineParts`, sets `payload.replyWith` so that a reply opens with the lock on, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. A second handler adds the `gpg-key-notice` for a public key attached to the message; the first adds it for one among the decrypted files. |
+| `reader:draft` | For a PGP/MIME draft, returns its decrypted text, HTML and files, with `encryptGpg: true`, or `false`, once it has said why, when it cannot be decrypted. |
+| `reader:content` | Returns the decrypted MIME body or replaces the first inline block. Asks for no passphrase when `payload.quiet` is set. Sets `payload.isHtml = true` and `payload.blockRemoteContent = true`, hands over the images the HTML shows in `payload.inlineParts`, sets `payload.replyWith` so that a reply opens with the lock on, and adds the notice and any file downloads to `payload.banners`. On failure, keeps the original body and adds an error banner. A second handler adds the `gpg-key-notice` for a public key attached to the message; the first adds it for one among the decrypted files. |

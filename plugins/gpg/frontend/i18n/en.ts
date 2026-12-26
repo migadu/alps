@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: 'Passphrases do not match. Please try again.',
     missingPublicKeys: 'Cannot encrypt: Missing public keys for:\n{keys}',
     imageUnreadable: 'The message was not sent, because an image in it could not be read. Try again, or remove the image and insert it again.',
-    fileUnreadable: 'The message was not sent, because the file “{name}” could not be read. Try again, or remove the file and attach it again.'
+    fileUnreadable: 'The message was not sent, because the file “{name}” could not be read. Try again, or remove the file and attach it again.',
+    keyLocked: 'This message is encrypted, and your GPG key is locked.',
+    draftNotSaved: 'The draft is not saved.',
+    draftFileUnreadable: 'The file “{name}” could not be read. Try again, or remove the file and attach it again.',
+    draftKeyLocked: 'The draft is not saved. It has encrypted files, and your GPG key is locked.'
   }
 };

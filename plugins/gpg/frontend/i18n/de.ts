@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: 'Passphrasen stimmen nicht überein. Bitte versuchen Sie es erneut.',
     missingPublicKeys: 'Verschlüsseln nicht möglich: Fehlende öffentliche Schlüssel für:\n{keys}',
     imageUnreadable: 'Die Nachricht wurde nicht gesendet, weil ein Bild darin nicht gelesen werden konnte. Versuchen Sie es erneut, oder entfernen Sie das Bild und fügen Sie es neu ein.',
-    fileUnreadable: 'Die Nachricht wurde nicht gesendet, weil die Datei „{name}“ nicht gelesen werden konnte. Versuchen Sie es erneut, oder entfernen Sie die Datei und hängen Sie sie neu an.'
+    fileUnreadable: 'Die Nachricht wurde nicht gesendet, weil die Datei „{name}“ nicht gelesen werden konnte. Versuchen Sie es erneut, oder entfernen Sie die Datei und hängen Sie sie neu an.',
+    keyLocked: 'Diese Nachricht ist verschlüsselt, und Ihr GPG-Schlüssel ist gesperrt.',
+    draftNotSaved: 'Der Entwurf ist nicht gespeichert.',
+    draftFileUnreadable: 'Die Datei „{name}“ konnte nicht gelesen werden. Versuchen Sie es erneut, oder entfernen Sie die Datei und hängen Sie sie neu an.',
+    draftKeyLocked: 'Der Entwurf ist nicht gespeichert. Er enthält verschlüsselte Dateien, und Ihr GPG-Schlüssel ist gesperrt.'
   }
 };

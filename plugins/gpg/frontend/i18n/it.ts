@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: 'Le passphrase non corrispondono. Riprova.',
     missingPublicKeys: 'Impossibile crittografare: chiavi pubbliche mancanti per:\n{keys}',
     imageUnreadable: 'Il messaggio non è stato inviato perché non è stato possibile leggere un\'immagine al suo interno. Riprova, oppure rimuovi l\'immagine e inseriscila di nuovo.',
-    fileUnreadable: 'Il messaggio non è stato inviato perché non è stato possibile leggere il file «{name}». Riprova, oppure rimuovi il file e allegalo di nuovo.'
+    fileUnreadable: 'Il messaggio non è stato inviato perché non è stato possibile leggere il file «{name}». Riprova, oppure rimuovi il file e allegalo di nuovo.',
+    keyLocked: 'Questo messaggio è cifrato e la tua chiave GPG è bloccata.',
+    draftNotSaved: 'La bozza non è stata salvata.',
+    draftFileUnreadable: 'Non è stato possibile leggere il file «{name}». Riprova, oppure rimuovi il file e allegalo di nuovo.',
+    draftKeyLocked: 'La bozza non è stata salvata. Contiene file cifrati e la tua chiave GPG è bloccata.'
   }
 };
