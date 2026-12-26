@@ -12,7 +12,8 @@ import (
 // even in tests that never request an avatar. Set the environment once in
 // TestMain, before any parallel tests start.
 func Run(m *testing.M) {
-	dir, err := os.MkdirTemp("", "alps-test-")
+	// Match testing.T.TempDir when Go has a separate scratch directory.
+	dir, err := os.MkdirTemp(os.Getenv("GOTMPDIR"), "alps-test-")
 	if err != nil {
 		panic(err)
 	}

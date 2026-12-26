@@ -35,7 +35,8 @@ func runPledgedChild(t *testing.T, dir string) (string, error) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(binary, "-test.run=^"+t.Name()+"$")
-	cmd.Env = append(os.Environ(), "ALPS_PLEDGE_TEST_DIR="+dir, "GOTRACEBACK=none")
+	// The parent cleans up even if the child aborts or unveil hides its scratch directory.
+	cmd.Env = append(os.Environ(), "ALPS_PLEDGE_TEST_DIR="+dir, "GOTMPDIR="+dir, "GOTRACEBACK=none")
 	cmd.Dir = dir // where a core file would go
 	out, err := cmd.CombinedOutput()
 	return string(out), err

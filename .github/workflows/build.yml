@@ -76,9 +76,9 @@ jobs:
           done
 
       # Windows chooses the temp directory from TMP or TEMP, ignoring TMPDIR.
-      - name: Test BIMI cache isolation on Windows
+      - name: Test temp directory and BIMI cache isolation on Windows
         if: runner.os == 'Windows'
-        run: go test -run '^TestBIMICache' ./plugins/base
+        run: go test -run '^Test(BIMICache|RunUsesGOTMPDIR)' ./internal/testtemp ./plugins/base
 
   test:
     name: Test
