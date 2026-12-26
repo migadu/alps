@@ -578,6 +578,7 @@ export async function handleReaderContent(payload: any) {
           ${downloads.length ? html`<div class="gpg-downloads">${downloads}</div>` : ''}
         `);
         payload.isHtml = true;
+        payload.blockRemoteContent = true;
         return body;
     } catch (e) {
         console.error('Decryption failed:', e);
