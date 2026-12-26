@@ -81,6 +81,8 @@ describe('the message around a block', () => {
     ['a style sheet', `<style>${block}</style><p>Hello</p>`],
     ['a form control', `<textarea>${block}</textarea>`],
     ['a drawing', `<svg><text>${block}</text></svg>`],
+    ['an object', `<object>${block}</object><p>Hello</p>`],
+    ['a datalist', `<datalist><option>${block}</option></datalist><p>Hello</p>`],
   ])('is shown as received, and no key is asked for, when the block is in %s', async (_name, content) => {
     expect(await read(content, true)).toEqual({ body: content, banners: 0 });
     expect(fetch).not.toHaveBeenCalled();

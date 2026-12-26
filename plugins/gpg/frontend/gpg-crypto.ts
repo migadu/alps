@@ -446,7 +446,7 @@ function inlineBlock(content: string, isHtml: boolean) {
 
 // What these elements hold is not a part of the message's running text: a
 // link's, a control's, a drawing's, or what is not shown as text at all.
-const notRunningText = 'a, button, select, textarea, title, style, script, template, noscript, iframe, noembed, noframes, xmp, svg, math';
+const notRunningText = 'a, button, select, option, datalist, textarea, title, style, script, template, noscript, iframe, object, noembed, noframes, xmp, svg, math';
 
 /**
  * Whether what is between `start` and `end` in the HTML is text of the
