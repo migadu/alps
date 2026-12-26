@@ -146,7 +146,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  document.querySelectorAll('ui-prompt').forEach(prompt => prompt.remove());
+  document.querySelectorAll('ui-prompt, ui-confirm').forEach(dialog => dialog.remove());
   clearCachedPrivateKey();
   MessageCache.clear();
   registry.setEnabledPlugins(null);
@@ -407,6 +407,68 @@ describe('the lock', () => {
   });
 });
 
+describe('the lock of a reply that quotes an encrypted message', () => {
+  const lock = (el: El) => el.shadowRoot!.querySelector('alps-icon-btn[icon="lock"]') as El;
+  const question = () => document.querySelector('ui-confirm') as El | null;
+  const quoting = () => compose({
+    format: 'html', html: '<p>Yes.</p><blockquote><img src="cid:chart@remote.test"></blockquote>', text: 'Yes.', quotesEncrypted: true,
+    quoteSource: { mailbox: 'INBOX', uid: '7', structure: pgpMime },
+    attachments: [{
+      filename: 'chart.png', size: 6, type: 'image/png', inline: true, contentId: 'chart@remote.test', enclosed: 'chart@remote.test',
+      [localFile]: file('chart.png', 'pixels', 'image/png'),
+    }],
+  });
+
+  it('goes off only after a question', async () => {
+    const { el, now } = await quoting();
+    lock(el).click();
+    await waitFor(() => !!question(), 'the question');
+    expect(question()!.message).toBe('gpg.replyUnlockConfirm');
+    question()!.dispatchEvent(new CustomEvent('cancel'));
+    await flush();
+    expect(question()).toBeNull();
+    expect(now().encryptGpg).toBe(true);
+    expect(uploaded.size).toBe(0);
+
+    lock(el).click();
+    await waitFor(() => !!question(), 'the question');
+    question()!.dispatchEvent(new CustomEvent('confirm'));
+    await waitFor(() => now().encryptGpg === false, 'the lock to go off');
+    expect(await Promise.all([...uploaded.values()].map(f => f.text()))).toEqual(['pixels']);
+    expect(now().attachments).toMatchObject([{ uuid: 'up1', inline: true, contentId: 'chart@remote.test' }]);
+
+    // Turned on, it asks nothing.
+    lock(el).click();
+    expect(now().encryptGpg).toBe(true);
+    expect(question()).toBeNull();
+  });
+
+  it('stays on in a message that is being sent by the time of the answer', async () => {
+    const { store, id, el, now } = await quoting();
+    lock(el).click();
+    await waitFor(() => !!question(), 'the question');
+    store.updateComposer(id, { isSending: true });
+    question()!.dispatchEvent(new CustomEvent('confirm'));
+    await flush();
+    expect(now().encryptGpg).toBe(true);
+  });
+
+  it('has the images of the quote read from the quoted message, once the page no longer holds them', async () => {
+    const entity = [
+      'Content-Type: multipart/related; boundary="rel"', '', '--rel', 'Content-Type: text/html', '', '<img src="cid:chart@remote.test">',
+      '--rel', 'Content-Type: image/png; name="chart.png"', 'Content-ID: <chart@remote.test>', 'Content-Transfer-Encoding: base64', '',
+      btoa('pixels'), '--rel--', '',
+    ].join('\r\n');
+    parts['/mailboxes/INBOX/messages/7/raw?part=2'] = () => new Response(`${begin}\n\n${Buffer.from(entity).toString('hex')}\n-----END PGP MESSAGE-----\n`);
+    const { store, id, el, now } = await quoting();
+    store.updateComposer(id, { attachments: now().attachments!.map(({ ...a }) => { delete a[localFile as any]; return a; }) });
+    const saving = el._saveDraft(true);
+    await answerPrompt('right');
+    expect(await saving).toBe(true);
+    expect((await inside(last())).files).toEqual([['chart.png', 'pixels']]);
+  });
+});
+
 describe('after the page is loaded again', () => {
   /** The window as the next page restores it, over the draft the last one stored. */
   async function restored() {
@@ -602,6 +664,21 @@ describe('Edit Draft', () => {
     expect(await inside(last())).toMatchObject({
       html: '<p>Hi <b>Ada</b> <img src="cid:chart@alps"></p>', files: [['chart.png', 'pixels'], ['notes.txt', 'milk']],
     });
+  });
+
+  it('asks before the lock goes off in an answer, whose quote may have been encrypted', async () => {
+    await storedDraft();
+    const store = newStore();
+    const el = await reader(store);
+    await answerPrompt('right');
+    await waitFor(() => !el.loading && !!el.content, 'the draft');
+    await el._handleEditDraft();
+    expect(store.getState().activeComposers[0].quotesEncrypted).toBe(true);
+
+    store.closeComposer(store.getState().activeComposers[0].id);
+    el.threadItems[0].message = { ...message, Envelope: { ...message.Envelope, InReplyTo: [] } };
+    await el._handleEditDraft(el.threadItems[0]);
+    expect(store.getState().activeComposers[0].quotesEncrypted).toBeUndefined();
   });
 
   it('opens a plain-text one as plain text, line for line', async () => {
