@@ -152,7 +152,7 @@ ALPS does not save keys on its own. When a message carries a public key for the 
 - A From address can be forged, and a key in the message proves nothing about it. Check the fingerprint with the sender in another way, such as by phone, before you save the key.
 - The key can be attached to the message or, in an encrypted one, be among its decrypted files. ALPS looks in files of the type `application/pgp-keys` and in files whose name ends in `.asc`, up to five files of 512 KiB each, in ASCII armor or in binary. It reads them after the message is shown.
 - A key is offered only if encrypting can use it: it must have a valid self-certified user ID for the From address and a usable encryption key. For a file with several keys, that is the first such key, and only that one is saved. A private key is never offered.
-- There is no notice when encrypting finds the key already, for a message from yourself or one of your identities, for one with several From addresses, or without a CardDAV server.
+- There is no notice when encrypting finds the key already, for a message from your account's own address, for one with several From addresses, or without a CardDAV server. A message from one of your identities is treated as any other, because encrypting looks that address up too.
 - When the contact holds another key, or one that can no longer be used, the notice says so, and **Replace Key** asks before it removes that key. If several contacts with the address hold another key, all of them get the new one, because encrypting stops when they disagree.
 - Only the key changes in a contact. If the contact was changed elsewhere in the meantime, nothing is written, and the notice says that the key could not be saved.
 
