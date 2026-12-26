@@ -9,7 +9,7 @@ import '../../../frontend/src/components/alps-banner';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/ui-confirm';
 import { contactsService, type ContactPayload } from '../../carddav/frontend/contacts-service';
-import type { KeyFile } from './gpg-attached-keys';
+import { maxKeyFileSize, type KeyFile } from './gpg-attached-keys';
 import { cardHasAddress, encryptionUser, keyInCards, shownFingerprint } from './gpg-crypto';
 
 async function readFile(file: KeyFile): Promise<Uint8Array> {
@@ -31,6 +31,7 @@ async function keyFor(address: string, files: KeyFile[]): Promise<Key | undefine
             console.error('Reading an attached key failed:', error);
             continue;
         }
+        if (bytes.length > maxKeyFileSize) continue;
         let keys: Key[];
         try {
             const text = new TextDecoder().decode(bytes);

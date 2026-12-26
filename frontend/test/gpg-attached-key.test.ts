@@ -236,4 +236,13 @@ describe('no key is offered', () => {
     registry.setEnabledPlugins(['carddav', 'gpg'], ['gpg']);
     expect(await over(message())).toBeNull();
   });
+
+  it('when the fetched bytes exceed the size limit and BODYSTRUCTURE omitted Size', async () => {
+    file = new Uint8Array(512 * 1024 + 1);
+    const el = (await over(message({ ...keyPart, Size: undefined })))!;
+    await waitFor(() => vi.mocked(fetch).mock.calls.length > 0, 'the file to be read');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(text(el)).toBe('');
+    expect(contactReads()).toBe(0);
+  });
 });
