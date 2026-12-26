@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { renderIcon } from '../utils/ui';
 
-export type BannerVariant = 'info' | 'privacy' | 'warning' | 'error' | 'success';
+export type BannerVariant = 'info' | 'privacy' | 'encryption' | 'warning' | 'error' | 'success';
 
 @customElement('alps-banner')
 export class AlpsBanner extends LitElement {
@@ -15,6 +15,11 @@ export class AlpsBanner extends LitElement {
    * wraps, and each variant is tinted.
    */
   @property({ type: Boolean, reflect: true }) boxed = false;
+  /**
+   * A bar to be read to its end, such as one with a key's fingerprint: its
+   * text wraps on a narrow screen too, where another bar's is cut short.
+   */
+  @property({ type: Boolean, reflect: true }) wraps = false;
   /** Whether anything is in the action slot: without, its margin would take
    * room from the message, and pull centred text off the middle. */
   @state() private hasActions = false;
@@ -45,26 +50,30 @@ export class AlpsBanner extends LitElement {
       background: color-mix(in srgb, light-dark(#facc15, var(--warning, #f59e0b)) 22%, var(--bg-primary, #ffffff));
     }
 
-    .banner.privacy ::slotted(alps-button) {
+    .banner.encryption {
+      background: color-mix(in srgb, var(--accent-color, #2563eb) 22%, var(--bg-primary, #ffffff));
+    }
+
+    .banner.privacy ::slotted(alps-button),
+    .banner.encryption ::slotted(alps-button),
+    .banner.warning ::slotted(alps-button) {
       --btn-normal-bg: var(--bg-primary, #ffffff);
     }
 
+    /* Towards the error colour: a dark theme's warning alone is the tint of
+       the privacy bar, which can be right below. */
     .banner.warning {
-      border-inline-start: 3px solid var(--warning, #f59e0b);
-      padding-inline-start: 13px;
+      background: color-mix(in srgb, color-mix(in srgb, var(--warning, #f59e0b) 50%, var(--error, #ef4444)) 22%, var(--bg-primary, #ffffff));
     }
 
     .banner.success {
-      border-inline-start: 3px solid var(--success, #16a34a);
-      padding-inline-start: 13px;
+      background: color-mix(in srgb, var(--success, #16a34a) 22%, var(--bg-primary, #ffffff));
     }
 
     .banner.error {
       background: var(--error-surface, color-mix(in srgb, var(--error, #ef4444) 12%, var(--bg-primary, #ffffff)));
       border-color: var(--error-border, var(--error, #ef4444));
-      border-inline-start: 3px solid var(--error-border, var(--error, #ef4444));
       color: var(--error-text, color-mix(in srgb, var(--error, #ef4444) 55%, var(--text-primary, #111827)));
-      padding-inline-start: 13px;
     }
 
     :host([boxed]) {
@@ -101,8 +110,10 @@ export class AlpsBanner extends LitElement {
       color: var(--error-text, color-mix(in srgb, var(--error, #ef4444) 55%, var(--text-primary, #111827)));
     }
 
-    /* On a narrow screen too: a box is read, where a bar is a line to glance at. */
-    :host([boxed]) .content {
+    /* On a narrow screen too: a box is read, where a bar is a line to glance at,
+       unless it says otherwise. */
+    :host([boxed]) .content,
+    :host([wraps]) .content {
       display: flex;
       white-space: normal;
       overflow: visible;

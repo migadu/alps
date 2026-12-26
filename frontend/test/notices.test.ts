@@ -77,6 +77,22 @@ describe('alps-banner boxed', () => {
   it('is a bar when not boxed', async () => {
     const el = await mount<HTMLElement>('alps-banner', { variant: 'success' });
     expect(paintOf(shadow(el, '.banner'), 'border-radius')).toBe('');
-    expect(paintOf(shadow(el, '.banner'), 'border-inline-start')).toBe('3px solid #16a34a');
+    expect(paintOf(shadow(el, '.banner'), 'background')).toBe('color-mix(in srgb, #16a34a 22%, #ffffff)');
+  });
+});
+
+describe('an alps-banner bar', () => {
+  afterEach(cleanup);
+
+  it('is told apart by its tint, with no edge at its side', async () => {
+    const variants = ['info', 'privacy', 'encryption', 'warning', 'success', 'error'];
+    const tints = new Set<string>();
+    for (const variant of variants) {
+      const el = await mount<HTMLElement>('alps-banner', { variant });
+      const bar = shadow(el, '.banner');
+      expect(paintOf(bar, 'border-inline-start'), variant).toBe('');
+      tints.add(paintOf(bar, 'background'));
+    }
+    expect(tints.size).toBe(variants.length);
   });
 });
