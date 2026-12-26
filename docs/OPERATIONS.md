@@ -381,15 +381,21 @@ ALPS restricts itself after it has read its configuration, certificates and logo
 
 - It can use the network and the files below. It cannot start a program or open a unix socket. The promises are `stdio rpath wpath cpath inet dns`.
 - It writes no core file, since one would hold the passwords of the sessions.
-- It sees only these paths. Any other, `config.toml` included, does not exist for it:
+- It sees the paths below. Directory permissions cover their contents. Keep `config.toml`, private keys and other secrets outside these directories.
 
 | Path | Access |
 | :--- | :--- |
 | `/etc/resolv.conf`, `/etc/hosts` | Read |
+| `/usr/share/zoneinfo` when present, and the directory or archive named by `ZONEINFO` | Read |
+| Each loaded plugin's existing `plugins/<name>/public/assets` directory | Read |
 | The [temp directory](#the-temp-directory) | Read, write, create and delete |
 | The log file ALPS opened | Write and create, so that SIGHUP opens a new file after a rotation |
 
-If ALPS falls back to standard error, it grants no extra access for `[logging] output`. If a directory replaces the log file between opening it and checking it for unveil(2), startup stops.
+ALPS unveils the log file first so SIGHUP can reopen it throughout startup. If ALPS falls back to standard error, it grants no extra access for `[logging] output`. If a directory replaces the log file between opening it and checking it for unveil(2), startup stops.
+
+Calendars can read named time zones while ALPS serves requests. If you set `ZONEINFO`, use a dedicated directory or an uncompressed `.zip` archive. ALPS stops at startup if the configured path is missing or has the wrong type. A chroot without system zones can still use the data built into ALPS.
+
+Install [plugin assets](PLUGINS.md#configuration-and-per-user-data) before starting ALPS. Use real directories for the path from the working directory through `assets`. With `-pledge`, ALPS rejects a symbolic link in that path. You can update individual files in place. Restart ALPS if you add or replace an asset directory.
 
 With Go's built-in resolver, ALPS reads the system's service names before it hides `/etc/services`, so `[server] addr` can still use a named port such as `:www`.
 

@@ -25,7 +25,7 @@ const pledgeSupported = true
 // With pledgeTest it fails with ENOSYS, and the kernel logs nothing: only
 // ktrace(1) shows it. A path that is not unveiled does not exist, in either
 // mode.
-func restrictProcess(mode, tempDir string, logger alps.Logger) error {
+func restrictProcess(mode, tempDir string, logger alps.Logger, plugins ...string) error {
 	promises := "stdio rpath wpath cpath inet dns"
 	if mode == pledgeTest {
 		promises += " error"
@@ -52,21 +52,9 @@ func restrictProcess(mode, tempDir string, logger alps.Logger) error {
 	_ = mime.TypeByExtension(".html")
 	_, _ = net.LookupPort("tcp", "http") // /etc/services for a named port in [server] addr
 
-	type entry struct{ path, perm string }
-	unveils := []entry{
-		{"/etc/resolv.conf", "r"},
-		{"/etc/hosts", "r"},
-		{tempDir, "rwc"},
-	}
-	if path := alps.LogFilePath(logger); path != "" {
-		// Only the file the logger opened. It may have been moved aside
-		// for rotation since then. unveil(2) remembers it by name.
-		if info, err := os.Stat(path); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("checking the log file: %w", err)
-		} else if info != nil && info.IsDir() {
-			return fmt.Errorf("the log file %s is now a directory", path)
-		}
-		unveils = append(unveils, entry{path, "wc"})
+	unveils, err := pledgePaths(tempDir, alps.LogFilePath(logger), plugins)
+	if err != nil {
+		return err
 	}
 	for _, u := range unveils {
 		if err := unix.Unveil(u.path, u.perm); err != nil {

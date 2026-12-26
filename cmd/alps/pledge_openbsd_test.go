@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"mime"
 	"net"
@@ -92,6 +93,75 @@ func TestPledgeHidesFiles(t *testing.T) {
 	}
 	if out, err := runPledgedChild(t, pledgeTestDir(t)); err != nil {
 		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+// Exercise the SIGHUP operation between calls without racing a real signal.
+func TestPledgeReopensTheLogThroughoutSetup(t *testing.T) {
+	if dir, child := pledgedChild(); child {
+		var config Config
+		path := filepath.Join(dir, "alps.log")
+		config.Logging.Output = path
+		logger := config.ToLogger()
+		if err := os.Rename(path, path+".0"); err != nil {
+			t.Fatal(err)
+		}
+		paths, err := pledgePaths(filepath.Join(dir, "tmp"), path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, u := range paths {
+			if err := unix.Unveil(u.path, u.perm); err != nil {
+				t.Fatal(err)
+			}
+			if ok, err := logger.Reopen(); err != nil || !ok {
+				t.Fatalf("reopen after unveiling %q: reopened=%v err=%v", u.path, ok, err)
+			}
+		}
+		return
+	}
+	if out, err := runPledgedChild(t, pledgeTestDir(t)); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+func TestPledgePluginAssetsAreReadOnly(t *testing.T) {
+	const asset = "plugins/base/public/assets/icon.txt"
+	const sibling = "plugins/base/public/other.txt"
+	const disabled = "plugins/disabled/public/assets/icon.txt"
+	if dir, child := pledgedChild(); child {
+		if err := restrictProcess(pledgeEnforce, filepath.Join(dir, "tmp"), nil, "base"); err != nil {
+			t.Fatal(err)
+		}
+		if data, err := os.ReadFile(asset); err != nil || string(data) != "icon" {
+			t.Fatalf("read plugin asset: %q, %v", data, err)
+		}
+		if err := os.WriteFile(asset, nil, 0o600); err == nil {
+			t.Error("plugin asset is writable")
+		}
+		for _, hidden := range []string{sibling, disabled} {
+			if _, err := os.ReadFile(hidden); !os.IsNotExist(err) {
+				t.Errorf("reading %q: %v, want it hidden", hidden, err)
+			}
+		}
+		return
+	}
+	dir := pledgeTestDir(t)
+	for _, path := range []string{asset, sibling, disabled} {
+		writePluginFile(t, filepath.Join(dir, path))
+	}
+	if out, err := runPledgedChild(t, dir); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+func writePluginFile(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("icon"), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -268,6 +338,7 @@ func TestPledgeTestFailsTheCall(t *testing.T) {
 func TestPledgedServer(t *testing.T) {
 	binary := pledgeTestBinary(t)
 	dir := pledgeTestDir(t)
+	writePluginFile(t, filepath.Join(dir, "plugins/base/public/assets/icon.txt"))
 	// Older releases left this directory to be made private at startup.
 	cache := filepath.Join(dir, "tmp", "alps-avatars")
 	if err := os.Mkdir(cache, 0o755); err != nil {
@@ -341,6 +412,15 @@ enabled = true
 	}
 	if info, err := os.Stat(cache); err != nil || info.Mode().Perm() != 0o700 {
 		t.Errorf("want a private BIMI cache before serving, got %v, %v", info, err)
+	}
+	resp, err := http.Get("http://" + addr + "/plugins/base/assets/icon.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil || resp.StatusCode != http.StatusOK || string(data) != "icon" {
+		t.Errorf("plugin asset: %s %q, %v", resp.Status, data, err)
 	}
 
 	if err := os.Rename(log, log+".0"); err != nil {

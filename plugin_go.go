@@ -12,12 +12,18 @@ func (p *goPlugin) Name() string {
 	return p.p.Name
 }
 
+// PluginAssetDir is the directory a GoPlugin serves from disk, relative to
+// the server's working directory.
+func PluginAssetDir(name string) string {
+	return PluginDir + "/" + name + "/public/assets"
+}
+
 func (p *goPlugin) SetRoutes(group *Group) {
 	for _, r := range p.p.routes {
 		group.Add(r.Method, r.Path, r.Handler)
 	}
 
-	group.Static("/plugins/"+p.p.Name+"/assets", PluginDir+"/"+p.p.Name+"/public/assets")
+	group.Static("/plugins/"+p.p.Name+"/assets", PluginAssetDir(p.p.Name))
 }
 
 func (p *goPlugin) Close() error {
