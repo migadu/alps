@@ -275,38 +275,18 @@ func run() int {
 		logger.Infof("pledge: %s mode, pledge and unveil in effect", pledgeMode)
 	}
 
-	listenerErrors := make(chan error, 1)
-	go func() {
-		// A panic here is the listener's failure: the server shuts down as
-		// for any other, rather than the process ending on the spot.
-		defer func() {
-			if v := recover(); v != nil {
-				p := safego.Recovered("the HTTP listener", v)
-				safego.Log(logger.Slog())(p)
-				listenerErrors <- p
-			}
-		}()
-		logger.Infof("Starting server on %s", config.Server.Addr)
-		err := serveMain(httpServer, options.ProxyProtocolV2From, logger)
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			listenerErrors <- err
-		}
-	}()
-
-	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+	exitCode := 0
 	// Not deferred here: deferred calls run last in, first out, so a defer at
 	// this point would end the subscription before the certificate manager,
 	// the sessions and the cluster are shut down, and a second signal would
-	// then kill the process part way through. Once subscribed, a further
-	// signal finds the channel full and is dropped.
-	stopShutdownSignals = func() { signal.Stop(sigs) }
-	exitCode := 0
-	select {
-	case err := <-listenerErrors:
+	// then kill the process part way through.
+	stopShutdownSignals, err = serveUntilSignal(logger, func() error {
+		logger.Infof("Starting server on %s", config.Server.Addr)
+		return serveMain(httpServer, options.ProxyProtocolV2From, logger)
+	})
+	if err != nil {
 		logger.Errorf("HTTP listener failed: %v", err)
 		exitCode = 1
-	case <-sigs:
 	}
 
 	ctx, cancel := context.WithDeadline(context.Background(),
@@ -321,6 +301,37 @@ func run() int {
 	cancel()
 
 	return exitCode
+}
+
+// serveUntilSignal runs serve, and returns once it fails or the process gets
+// SIGINT or SIGTERM. A further signal is dropped until stop is called.
+func serveUntilSignal(logger alps.Logger, serve func() error) (stop func(), err error) {
+	listenerErrors := make(chan error, 1)
+	go func() {
+		// A panic here is the listener's failure: the server shuts down as
+		// for any other, rather than the process ending on the spot.
+		defer func() {
+			if v := recover(); v != nil {
+				p := safego.Recovered("the HTTP listener", v)
+				safego.Log(logger.Slog())(p)
+				listenerErrors <- p
+			}
+		}()
+		if err := serve(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			listenerErrors <- err
+		}
+	}()
+
+	// Once subscribed, a further signal finds the channel full and is dropped.
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+	stop = func() { signal.Stop(sigs) }
+
+	select {
+	case err = <-listenerErrors:
+	case <-sigs:
+	}
+	return stop, err
 }
 
 // serveMain reads the PROXY header below TLS. ServeTLS still owns the TLS
