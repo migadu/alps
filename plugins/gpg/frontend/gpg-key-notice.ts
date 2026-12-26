@@ -96,14 +96,10 @@ export class GpgKeyNotice extends LitElement {
         :host {
             display: block;
         }
-        alps-banner {
-            margin: 12px 16px 0;
-        }
-        /* On a line of its own, to be read out and compared. */
+        /* In one piece, to be read out and compared: after the text where there
+           is room, or else on a line of its own. */
         .fingerprint {
-            display: block;
-            margin-block-start: 4px;
-            color: var(--text-primary, #111827);
+            display: inline-block;
         }
     `;
 
@@ -191,18 +187,18 @@ export class GpgKeyNotice extends LitElement {
         const { offer } = this;
         if (!offer) return nothing;
         if (this.outcome === 'saved') {
-            return html`<alps-banner boxed variant="success" icon="key" role="status"><span>${this.sentence('gpg.keySaved')}</span></alps-banner>`;
+            return html`<alps-banner wraps variant="success" role="status"><span>${this.sentence('gpg.keySaved')}</span></alps-banner>`;
         }
         return html`
-            <alps-banner boxed variant=${offer.replaces ? 'warning' : 'info'} icon="key">
-                <span>${this.sentence(offer.replaces ? 'gpg.attachedKeyDiffers' : 'gpg.attachedKey')}
+            <alps-banner wraps variant=${offer.replaces ? 'warning' : 'encryption'}>
+                <span>${this.t(offer.replaces ? 'gpg.attachedKeyDiffers' : 'gpg.attachedKey')}
                     <span class="fingerprint">${shownFingerprint(offer.key.getFingerprint())}</span></span>
-                <alps-button slot="action" ?busy=${this.busy}
+                <alps-button slot="action" variant="normal" ?busy=${this.busy}
                     @click=${() => { if (offer.replaces) this.confirming = true; else void this.save(); }}>
                     ${this.t(offer.replaces ? 'gpg.replaceKey' : 'gpg.saveKey')}</alps-button>
             </alps-banner>
             ${this.outcome === 'failed' ? html`
-                <alps-banner boxed variant="error" icon="key" role="alert"><span>${this.t('gpg.keySaveFailed')}</span></alps-banner>` : nothing}
+                <alps-banner wraps variant="error" role="alert"><span>${this.t('gpg.keySaveFailed')}</span></alps-banner>` : nothing}
             ${this.confirming ? html`
                 <ui-confirm dismissible isDanger .heading=${this.t('gpg.replaceKeyTitle')} .confirmText=${this.t('gpg.replaceKey')}
                     @cancel=${() => { this.confirming = false; }} @confirm=${() => this.save()}>

@@ -154,6 +154,20 @@ describe('a public key attached to a message', () => {
     expect(writes[0].body.changed_from.public_key).toBe(other.publicKey.armor());
   });
 
+  it('is offered in a bar, as remote content is, that is not cut short', async () => {
+    const el = (await over(message()))!;
+    await waitFor(() => !!button(el), 'the offer');
+    const bar = () => el.shadowRoot!.querySelector<Notice>('alps-banner')!;
+    expect(bar().boxed).toBe(false);
+    expect(bar().variant).toBe('encryption');
+    expect(bar().wraps).toBe(true);
+
+    button(el).click();
+    await waitFor(() => text(el).includes('gpg.keySaved'), 'the key to be saved');
+    expect(bar().boxed).toBe(false);
+    expect(bar().variant).toBe('success');
+  });
+
   it('is not offered when encrypting finds it already', async () => {
     cards = [{ path: 'a.vcf', etag: 'v1', name: 'Ada', email: address, public_key: ada.publicKey.armor() }];
     const el = (await over(message()))!;
