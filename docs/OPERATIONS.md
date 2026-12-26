@@ -391,15 +391,17 @@ ALPS restricts itself after it has read its configuration, certificates and logo
 | The [temp directory](#the-temp-directory) | Read, write, create and delete |
 | The log file ALPS opened | Write and create, so that SIGHUP opens a new file after a rotation |
 
+Use a log file path without symbolic links, including in its parent directories. ALPS checks the path before opening the log and again before unveil(2). Rotate the file by moving it aside and sending SIGHUP. Keep the same filename and directory for the new log.
+
 ALPS unveils the log file first so SIGHUP can reopen it throughout startup. If ALPS falls back to standard error, it grants no extra access for `[logging] output`. If a directory replaces the log file between opening it and checking it for unveil(2), startup stops.
 
 Calendars can read named time zones while ALPS serves requests. If you set `ZONEINFO`, use a dedicated directory or an uncompressed `.zip` archive. ALPS stops at startup if the configured path is missing or has the wrong type. A chroot without system zones can still use the data built into ALPS.
 
-Install [plugin assets](PLUGINS.md#configuration-and-per-user-data) before starting ALPS. Use real directories for the path from the working directory through `assets`. With `-pledge`, ALPS rejects a symbolic link in that path. You can update individual files in place. Restart ALPS if you add or replace an asset directory.
+Install [plugin assets](PLUGINS.md#configuration-and-per-user-data) before starting ALPS. Use real directories for the path from the working directory through `assets`. With `-pledge`, ALPS rejects a symbolic link in that path even if its target is missing. A plugin can omit the directory entirely. You can update individual files in place. Restart ALPS if you add or replace an asset directory.
 
 With Go's built-in resolver, ALPS reads the system's service names before it hides `/etc/services`, so `[server] addr` can still use a named port such as `:www`.
 
-With `-pledge`, startup stops if ALPS cannot set `TMPDIR` from `[server] temp_dir` or if the temp directory does not exist. Give ALPS one of its own with `temp_dir`, or all of `/tmp` stays visible to it.
+With `-pledge`, ALPS checks the temp directory before opening the log or setting up the BIMI cache. Startup stops if ALPS cannot set `TMPDIR` from `[server] temp_dir` or if the path does not resolve to an existing directory below the process's root. This also applies inside a chroot. Give ALPS one of its own with `temp_dir`, or all of `/tmp` stays visible to it.
 
 In a chroot(8), the paths are those inside it. `/etc/ssl/cert.pem`, which ALPS reads before it restricts itself, must be there too, or no TLS connection to a mail server can be verified.
 

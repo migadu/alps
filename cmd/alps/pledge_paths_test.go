@@ -6,18 +6,79 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
 func TestPledgeKeepsTheLogVisibleFromTheFirstUnveil(t *testing.T) {
 	t.Setenv("ZONEINFO", "")
-	log := filepath.Join(t.TempDir(), "rotated.log")
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := filepath.Join(dir, "rotated.log")
 	paths, err := pledgePaths(t.TempDir(), log, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(paths) == 0 || paths[0] != (unveilPath{log, "wc"}) {
 		t.Errorf("a SIGHUP must be able to reopen the log after every unveil, got %v", paths)
+	}
+}
+
+func TestPledgeLogPathUsesRealNames(t *testing.T) {
+	t.Setenv("ZONEINFO", "")
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("logs", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("logs/today.log", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		"current.log": "logs/today.log",
+		"next.log":    "logs/tomorrow.log",
+		"current":     "logs",
+	} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, path := range []string{"current.log", "next.log", "current/today.log", "current/tomorrow.log", "current/../app.log"} {
+		if err := checkPledgeLog(path, false); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+			t.Errorf("before opening %q: want a symbolic link error, got %v", path, err)
+		}
+		if _, err := pledgePaths(t.TempDir(), path, nil); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+			t.Errorf("log path %q: want a symbolic link error, got %v", path, err)
+		}
+	}
+	if err := checkPledgeLog("logs", false); err != nil {
+		t.Errorf("a directory should still fall back to stderr: %v", err)
+	}
+	// A regular log may be between rotation and reopening.
+	for _, path := range []string{"logs/today.log", "logs/tomorrow.log", "./logs/../app.log"} {
+		paths, err := pledgePaths(t.TempDir(), path, nil)
+		if err != nil || len(paths) == 0 || paths[0] != (unveilPath{path, "wc"}) {
+			t.Errorf("log path %q: %v, %v", path, paths, err)
+		}
+	}
+}
+
+func TestPledgeNeedsATempDirectoryBelowRoot(t *testing.T) {
+	t.Setenv("ZONEINFO", "")
+	dir := t.TempDir()
+	link := filepath.Join(dir, "root")
+	if err := os.Symlink("/", link); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir("/")
+	for _, path := range []string{"/", ".", link} {
+		if _, err := pledgePaths(path, "", nil); err == nil || !strings.Contains(err.Error(), "temp directory") {
+			t.Errorf("temp directory %q: want a temp directory error, got %v", path, err)
+		}
+	}
+	if _, err := pledgePaths(dir, "", nil); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -98,5 +159,29 @@ func TestPledgeKeepsAssetPathsInsideThePlugin(t *testing.T) {
 		if _, err := pledgePaths(t.TempDir(), "", []string{name}); err == nil {
 			t.Errorf("accepted asset directory for %q", name)
 		}
+	}
+}
+
+func TestPledgeChecksLinksEvenWhenAssetsAreMissing(t *testing.T) {
+	t.Setenv("ZONEINFO", "")
+	t.Chdir(t.TempDir())
+	for _, tc := range []struct{ name, link, target string }{
+		{"leaf", "public/assets", "missing"},
+		{"parent", "public", "missing"},
+		{"empty", "public", t.TempDir()},
+	} {
+		path := filepath.Join("plugins", tc.name, tc.link)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(tc.target, path); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pledgePaths(t.TempDir(), "", []string{tc.name}); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+			t.Errorf("asset path %q: want a symbolic link error, got %v", path, err)
+		}
+	}
+	if _, err := pledgePaths(t.TempDir(), "", []string{"absent"}); err != nil {
+		t.Errorf("optional assets: %v", err)
 	}
 }

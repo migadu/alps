@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/migadu/alps"
@@ -34,7 +35,17 @@ func checkPledge(config *Config, options *alps.Options) error {
 	if unsupported := pledgeUnsupported(config, options); len(unsupported) > 0 {
 		return fmt.Errorf("-pledge does not work with %s", strings.Join(unsupported, ", or with "))
 	}
-	return nil
+	// Check before the logger and the BIMI cache use these paths. Check the
+	// active paths again just before unveil, after the rest of startup.
+	if err := checkPledgeTempDir(os.TempDir()); err != nil {
+		return err
+	}
+	switch config.Logging.Output {
+	case "", "stdout", "stderr":
+		return nil
+	default:
+		return checkPledgeLog(config.Logging.Output, false)
+	}
 }
 
 // pledgeUnsupported names what in the configuration does not work under

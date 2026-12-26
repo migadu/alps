@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"mime"
 	"net"
-	"os"
 	"time"
 
 	"github.com/migadu/alps"
@@ -31,18 +30,6 @@ func restrictProcess(mode, tempDir string, logger alps.Logger, plugins ...string
 		promises += " error"
 	}
 
-	// A directory made after unveil(2) stays hidden, and with it every upload.
-	if info, err := os.Stat(tempDir); err != nil {
-		return fmt.Errorf("the temp directory must exist: %w", err)
-	} else if !info.IsDir() {
-		return fmt.Errorf("the temp directory %s is not a directory", tempDir)
-	}
-
-	// SIGABRT would write a core file, with the passwords of the sessions.
-	if err := unix.Setrlimit(unix.RLIMIT_CORE, &unix.Rlimit{}); err != nil {
-		return fmt.Errorf("turning core files off: %w", err)
-	}
-
 	// Files Go reads when they are first needed: read them now, while they are
 	// still visible.
 	if _, err := x509.SystemCertPool(); err != nil {
@@ -55,6 +42,10 @@ func restrictProcess(mode, tempDir string, logger alps.Logger, plugins ...string
 	unveils, err := pledgePaths(tempDir, alps.LogFilePath(logger), plugins)
 	if err != nil {
 		return err
+	}
+	// SIGABRT would write a core file, with the passwords of the sessions.
+	if err := unix.Setrlimit(unix.RLIMIT_CORE, &unix.Rlimit{}); err != nil {
+		return fmt.Errorf("turning core files off: %w", err)
 	}
 	for _, u := range unveils {
 		if err := unix.Unveil(u.path, u.perm); err != nil {

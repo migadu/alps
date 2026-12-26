@@ -1,5 +1,3 @@
-//go:build unix
-
 package main
 
 import (
@@ -14,8 +12,67 @@ import (
 
 type unveilPath struct{ path, perm string }
 
+// A directory made after unveil(2) stays hidden, and with it every upload.
+// Compare the directory itself so aliases of the process's root count too.
+func checkPledgeTempDir(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("the temp directory must exist: %w", err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("the temp directory %s is not a directory", path)
+	}
+	root, err := os.Stat("/")
+	if err != nil {
+		return err
+	}
+	if os.SameFile(info, root) {
+		return fmt.Errorf("the temp directory %q must be below the filesystem root", path)
+	}
+	return nil
+}
+
+// pledgeLstat stops at the first symbolic link, including a dangling one.
+// Inspect the original components in order, even before a "..".
+func pledgeLstat(path string) (os.FileInfo, error) {
+	for i := 1; i < len(path); i++ {
+		if !os.IsPathSeparator(path[i]) {
+			continue
+		}
+		info, err := os.Lstat(path[:i])
+		if err != nil || info.Mode()&os.ModeSymlink != 0 {
+			return info, err
+		}
+	}
+	return os.Lstat(path)
+}
+
+func checkPledgeLog(path string, opened bool) error {
+	info, err := pledgeLstat(path)
+	if err != nil {
+		// Before open the logger can fall back to stderr. After open a
+		// rotation can leave the file absent until the next SIGHUP.
+		if !opened || os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("checking the log file: %w", err)
+	}
+	// unveil follows a link to its current target. Rotation must keep
+	// using the same name in the same directory.
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("the log path %q must not use a symbolic link", path)
+	}
+	if opened && info.IsDir() {
+		return fmt.Errorf("the log file %s is now a directory", path)
+	}
+	return nil
+}
+
 // Check every path before the first unveil(2) changes the filesystem view.
 func pledgePaths(tempDir, logPath string, plugins []string) ([]unveilPath, error) {
+	if err := checkPledgeTempDir(tempDir); err != nil {
+		return nil, err
+	}
 	paths := []unveilPath{
 		{"/etc/resolv.conf", "r"},
 		{"/etc/hosts", "r"},
@@ -57,31 +114,25 @@ func pledgePaths(tempDir, logPath string, plugins []string) ([]unveilPath, error
 			return nil, fmt.Errorf("invalid plugin name %q", name)
 		}
 		dir := alps.PluginAssetDir(name)
-		resolved, err := filepath.EvalSymlinks(dir)
+		info, err := pledgeLstat(dir)
 		if os.IsNotExist(err) {
 			continue
 		}
 		if err != nil {
 			return nil, fmt.Errorf("checking plugin assets: %w", err)
 		}
-		if resolved != dir {
+		if info.Mode()&os.ModeSymlink != 0 {
 			return nil, fmt.Errorf("plugin asset directory %q must not use symbolic links", dir)
 		}
-		if info, err := os.Stat(dir); err != nil {
-			return nil, fmt.Errorf("checking plugin assets: %w", err)
-		} else if !info.IsDir() {
+		if !info.IsDir() {
 			return nil, fmt.Errorf("plugin assets %q must be a directory", dir)
 		}
 		paths = append(paths, unveilPath{dir, "r"})
 	}
 	paths = append(paths, unveilPath{tempDir, "rwc"})
 	if logPath != "" {
-		// Only the file the logger opened. It may have been moved aside
-		// for rotation since then. unveil(2) remembers it by name.
-		if info, err := os.Stat(logPath); err != nil && !os.IsNotExist(err) {
-			return nil, fmt.Errorf("checking the log file: %w", err)
-		} else if info != nil && info.IsDir() {
-			return nil, fmt.Errorf("the log file %s is now a directory", logPath)
+		if err := checkPledgeLog(logPath, true); err != nil {
+			return nil, err
 		}
 		// SIGHUP is already handled. The first unveil hides every other
 		// path, so make the log available from that first call onward.
