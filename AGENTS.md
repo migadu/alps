@@ -41,8 +41,9 @@ make build                                  # build/alps
 ## Checks
 
 CI ([`.github/workflows/build.yml`](.github/workflows/build.yml)) runs on every pull request and
-push to `main`: it builds the frontend and the server on Linux and Windows, fails when
-`frontend/dist` does not match the source, and runs every check below except the browser tests.
+push to `main`. It builds the frontend and server on Linux and Windows, cross-compiles the server
+and `cmd/alps` tests for OpenBSD amd64 and arm64, checks that `frontend/dist` matches the source,
+and runs every check below except the browser tests.
 Run what your change touches before you open a PR:
 
 ```sh
@@ -105,11 +106,11 @@ under `frontend/src` or `plugins/*/frontend` is finished only when the dist is r
 - The panic is then logged (`safego.Log`, or `logPanic` in the root package). A goroutine whose
   result other work waits for answers it instead, and the waiting work raises it again with
   `safego.Raise`, so that no error handling on the way drops it. No test checks either.
-- On OpenBSD, `-pledge` ends the process for a system call that `restrictProcess`
-  (`cmd/alps/pledge_openbsd.go`) does not allow, and hides every path it does not list. A change
-  that, after startup, starts a program, opens a unix socket or uses a file outside the temp
-  directory extends it, or has `checkPledge` refuse the setting. CI only compiles this code: its
-  tests run with `go test ./cmd/alps` on OpenBSD.
+- On OpenBSD, a forbidden system call ends the process in `-pledge enforce` mode and returns
+  `ENOSYS` in `-pledge test` mode. Both modes hide paths outside the allowed set. If a change
+  starts a program, opens a Unix socket or needs another path after startup, update
+  `restrictProcess` or `pledgePaths`, or have `checkPledge` refuse the setting. CI cross-compiles
+  the tests. Run `go test ./cmd/alps` on OpenBSD to exercise the restrictions.
 
 ## Frontend
 

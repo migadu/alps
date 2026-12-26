@@ -251,7 +251,7 @@ alps -version
 
 prints `alps <version> (<commit>) built at <date>` and exits with status 0.
 
-The three values are set when the binary is linked. `make build`, `make install`, `make build-linux` and `make build-freebsd` pass them with `-ldflags -X main.version=... -X main.commit=... -X main.date=...`:
+The Makefile passes all three values to the linker with `-ldflags "-X main.version=... -X main.commit=... -X main.date=..."` for `make build`, `make install` and every cross-build, including `make build-openbsd`.
 
 - `version`: the output of `git describe --tags --always --dirty --match='v*'`, or `dev` outside a git checkout;
 - `commit`: the output of `git rev-parse --short HEAD`, or `unknown`;
@@ -264,6 +264,29 @@ Settings shows the version at the foot of its section list, in muted text, to ev
 ```sh
 curl -sI http://localhost:1323/ | grep -i x-alps-build
 ```
+
+### Packaging a Release
+
+Start at the repository root in a clean checkout of the release tag. Use the [Go version recommended for releases](../README.md#requirements) and the committed `frontend/dist`. The commands below need `zip`, `unzip` and `shasum`. They create a fresh `build/release` directory and stop if it already exists.
+
+```sh
+(
+  set -e
+  make build-freebsd build-linux build-openbsd
+  cd build
+  mkdir release
+  for binary in alps-freebsd-amd64 alps-linux-amd64 alps-openbsd-amd64 alps-openbsd-arm64
+  do
+    zip -Xj "release/$binary.zip" "$binary"
+    unzip -t "release/$binary.zip"
+  done
+  cd release
+  shasum -a 256 alps-*.zip > SHA256SUMS
+  shasum -a 256 -c SHA256SUMS
+)
+```
+
+Each ZIP contains a single executable at its root, with the same name as the archive minus `.zip`. Check `-version` on each target system before publishing the four ZIPs and `SHA256SUMS` together. The OpenBSD executables use `/usr/libexec/ld.so`. On OpenBSD, run `go test ./cmd/alps` from the same tag to check [pledge and unveil](#8-restricting-the-process-on-openbsd). CI cross-compiles these tests on Linux.
 
 ---
 
