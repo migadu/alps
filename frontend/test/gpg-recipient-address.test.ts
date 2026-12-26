@@ -30,6 +30,11 @@ vi.mock('openpgp', () => openpgp);
 
 const { handlePresend } = await import('../../plugins/gpg/frontend/gpg-crypto');
 
+const dictionaries = (modules: Record<string, unknown>) => Object.fromEntries(Object.entries(modules)
+  .map(([path, module]) => [path.slice(path.lastIndexOf('/') + 1, -3), (module as { default: any }).default]));
+const gpgStrings = dictionaries(import.meta.glob('../../plugins/gpg/frontend/i18n/*.ts', { eager: true }));
+const contactStrings = dictionaries(import.meta.glob('../../plugins/carddav/frontend/i18n/*.ts', { eager: true }));
+
 const i18nStore = { t: (key: string) => key };
 
 /** The public key each address has in the address book. */
@@ -159,6 +164,17 @@ describe('an encrypted message to an address that other contacts contain', () =>
 
     expect(alerts).toEqual([]);
     expect((sent as FormData).get('text')).toBe('encrypted for BOB-KEY, MY-KEY-public');
+  });
+});
+
+describe('the alert for a recipient without a key', () => {
+  it.each(Object.keys(gpgStrings))('names the contact field the key goes into, as the contact shows it (%s)', async (code) => {
+    const t = (key: string) => key.split('.').reduce((node, part) => node?.[part], gpgStrings[code]);
+    expect(await send(['nobody@example.com'], 'to', { t })).toBe(false);
+    expect(alerts).toHaveLength(1);
+    const [who, how] = alerts[0].split('\n\n');
+    expect(who).toContain('\nnobody@example.com');
+    expect(how).toContain(contactStrings[code].contacts.publicKey);
   });
 });
 
