@@ -8,10 +8,12 @@
  */
 import type { ComposerInstance, ComposeStore, EnclosedFile } from '../../../frontend/src/store/compose-store';
 import { localFile } from '../../../frontend/src/store/compose-store';
+import '../../../frontend/src/components/ui-confirm';
+import type { UIConfirm } from '../../../frontend/src/components/ui-confirm';
 import { deleteAttachment, newAttachmentId, uploadFile } from '../../../frontend/src/utils/attachment-utils';
 import { cidReferencesOf } from '../../../frontend/src/utils/html-sanitizer';
 import {
-    bareId, contentOf, enclosedIn, getPrivateKey, GPGFailure, isPgpMime, openStored, ownPublicKey, readEnclosed, sealForm,
+    enclosedAttachment, enclosedIn, getPrivateKey, GPGFailure, isPgpMime, openHolder, openStored, ownPublicKey, readEnclosed, sealForm,
 } from './gpg-crypto';
 import type { Asking, Entity } from './gpg-crypto';
 import { mimeEntity } from './gpg-mime';
@@ -113,18 +115,9 @@ export async function handleDraft({ message, mailbox, i18nStore }: any): Promise
             text,
             ...(html && { html }),
             encryptGpg: true,
-            attachments: entity.attachments.map(part => {
-                const contentId = bareId(part.contentId);
-                const inline = shown.has(contentId) && /^image\//i.test(part.mimeType);
-                const filename = part.filename || i18nStore?.t('messageReader.unknownAttachment') || 'attachment';
-                const file = new File([contentOf(part)], filename, { type: part.mimeType });
-                return {
-                    filename, size: file.size, type: part.mimeType,
-                    ...(inline && { inline, contentId }),
-                    enclosed: contentId || `${newAttachmentId()}@alps`,
-                    [localFile]: file,
-                };
-            }),
+            // The draft does not say what its quote was made from.
+            ...(message.Envelope?.InReplyTo?.length && { quotesEncrypted: true }),
+            attachments: entity.attachments.map(part => enclosedAttachment(part, shown, i18nStore)),
         };
     } catch (error) {
         if (!(error instanceof GPGFailure)) console.error('Opening an encrypted draft failed:', error);
@@ -139,8 +132,29 @@ const unlocking = new Set<string>();
 
 export const isUnlocking = (id: string): boolean => unlocking.has(id);
 
+/** Asks whether the lock is to go off in a message that may quote an encrypted one. */
+function confirmUnlock(i18nStore: any): Promise<boolean> {
+    return new Promise(resolve => {
+        const dialog = document.createElement('ui-confirm') as UIConfirm;
+        dialog.heading = i18nStore?.t('gpg.replyUnlockTitle');
+        dialog.message = i18nStore?.t('gpg.replyUnlockConfirm');
+        dialog.confirmText = i18nStore?.t('gpg.replyUnlock');
+        dialog.cancelText = i18nStore?.t('general.cancel');
+        dialog.isDanger = true;
+        dialog.dismissible = true;
+        const answer = (agreed: boolean) => () => {
+            dialog.remove();
+            resolve(agreed);
+        };
+        dialog.addEventListener('confirm', answer(true));
+        dialog.addEventListener('cancel', answer(false));
+        document.body.appendChild(dialog);
+    });
+}
+
 /**
- * Turns a composer's lock on or off.
+ * Turns a composer's lock on or off. Off is asked about first where the
+ * message may quote an encrypted one, which others could then read.
  *
  * Off takes longer once the draft is stored: its files are inside it, and in
  * this page, where the server cannot take them from. They are uploaded, and
@@ -153,7 +167,17 @@ export async function toggleLock(composer: { composeStore: ComposeStore; i18nSto
     const saving = (c: ComposerInstance) => !!c.isSaving && (c.attachments ?? []).some(a => a.uuid || a.partPath || a.enclosed);
     const enclosed = (c: ComposerInstance) => (c.attachments ?? []).filter(a => a.enclosed);
 
-    const start = store.getComposer(id);
+    let start = store.getComposer(id);
+    if (start?.encryptGpg && start.quotesEncrypted) {
+        unlocking.add(id);
+        composer.requestUpdate();
+        const agreed = await confirmUnlock(i18nStore);
+        unlocking.delete(id);
+        composer.requestUpdate();
+        // Closed or sent meanwhile, it stays as it is.
+        start = store.getComposer(id);
+        if (!agreed || !start?.encryptGpg || start.isSending) return;
+    }
     if (!start) return;
     if (!start.encryptGpg || (!saving(start) && !enclosed(start).length)) {
         store.updateComposer(id, { encryptGpg: !start.encryptGpg });
@@ -191,7 +215,7 @@ export async function toggleLock(composer: { composeStore: ComposeStore; i18nSto
             let inside: Entity | undefined;
             for (const attachment of left) {
                 const file: File = attachment[localFile] ?? fileOf(enclosedIn(
-                    inside ??= await openStored(current.draftMailbox!, current.draftUid!, { i18nStore }), attachment));
+                    inside ??= await openHolder(current, { i18nStore }), attachment));
                 uploads.set(attachment.enclosed, { uuid: await uploadFile(file, id), file });
             }
         }

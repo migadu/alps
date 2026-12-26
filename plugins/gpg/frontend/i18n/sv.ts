@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'Meddelandet kunde inte dekrypteras med din GPG-nyckel.',
 
     toggleEncryption: 'Slå på eller av GPG-kryptering',
+    replyUnlockTitle: 'Stänga av kryptering?',
+    replyUnlockConfirm: 'Det här svaret kan citera text från ett krypterat meddelande. Utan kryptering sparas och skickas allt läsbart.',
+    replyUnlock: 'Stäng av',
     decryptedSuccess: 'Meddelandets innehåll var krypterat hela vägen med GPG.',
     unsigned: 'Det dekrypterade innehållet är inte signerat.',
     signatureVerified: 'Signaturen för det dekrypterade innehållet har verifierats med nyckeln',

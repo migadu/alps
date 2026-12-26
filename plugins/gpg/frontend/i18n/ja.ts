@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'GPG鍵でこのメッセージを復号できませんでした。',
 
     toggleEncryption: 'GPG暗号化の切り替え',
+    replyUnlockTitle: '暗号化をオフにしますか？',
+    replyUnlockConfirm: 'この返信には、暗号化されたメッセージの文章が引用されている可能性があります。暗号化をオフにすると、全体が読める状態で保存および送信されます。',
+    replyUnlock: 'オフにする',
     decryptedSuccess: 'このメールの内容はGPGでエンドツーエンド暗号化されていました。',
     unsigned: '復号した内容に署名はありません。',
     signatureVerified: '復号した内容の署名を次の鍵で検証しました。',

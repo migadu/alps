@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'Could not decrypt this message with your GPG key.',
 
     toggleEncryption: 'Toggle GPG Encryption',
+    replyUnlockTitle: 'Turn Off Encryption?',
+    replyUnlockConfirm: 'This reply may quote text from an encrypted message. With encryption off, all of it is saved and sent readable.',
+    replyUnlock: 'Turn Off',
     decryptedSuccess: 'The content of this message was end-to-end encrypted with GPG.',
     unsigned: 'The decrypted content is unsigned.',
     signatureVerified: 'Signature on the decrypted content verified with key',

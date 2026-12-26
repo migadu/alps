@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'Kunne ikke dekryptere beskeden med din GPG-nøgle.',
 
     toggleEncryption: 'Slå GPG-kryptering til/fra',
+    replyUnlockTitle: 'Slå kryptering fra?',
+    replyUnlockConfirm: 'Dette svar citerer muligvis tekst fra en krypteret besked. Når kryptering er slået fra, gemmes og sendes det hele læsbart.',
+    replyUnlock: 'Slå fra',
     decryptedSuccess: 'Indholdet af denne besked var end-to-end-krypteret med GPG.',
     unsigned: 'Det dekrypterede indhold er ikke signeret.',
     signatureVerified: 'Signaturen på det dekrypterede indhold er bekræftet med nøglen',

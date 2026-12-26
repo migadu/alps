@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'Impossible de déchiffrer ce message avec votre clé GPG.',
 
     toggleEncryption: 'Basculer le chiffrement GPG',
+    replyUnlockTitle: 'Désactiver le chiffrement ?',
+    replyUnlockConfirm: 'Cette réponse cite peut-être le texte d\'un message chiffré. Sans chiffrement, tout est enregistré et envoyé en clair.',
+    replyUnlock: 'Désactiver',
     decryptedSuccess: 'Le contenu de ce message a été chiffré de bout en bout avec GPG.',
     unsigned: 'Le contenu déchiffré n’est pas signé.',
     signatureVerified: 'Signature du contenu déchiffré vérifiée avec la clé',

@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'Não foi possível descriptografar esta mensagem com sua chave GPG.',
 
     toggleEncryption: 'Ativar/desativar criptografia GPG',
+    replyUnlockTitle: 'Desativar a criptografia?',
+    replyUnlockConfirm: 'Esta resposta pode citar texto de uma mensagem criptografada. Sem criptografia, tudo é salvo e enviado de forma legível.',
+    replyUnlock: 'Desativar',
     decryptedSuccess: 'O conteúdo desta mensagem foi criptografado de ponta a ponta com GPG.',
     unsigned: 'O conteúdo descriptografado não está assinado.',
     signatureVerified: 'Assinatura do conteúdo descriptografado verificada com a chave',

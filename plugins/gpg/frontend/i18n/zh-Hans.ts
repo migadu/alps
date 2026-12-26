@@ -12,6 +12,9 @@ export default {
     decryptionFailed: '无法使用您的 GPG 密钥解密此邮件。',
 
     toggleEncryption: '切换 GPG 加密',
+    replyUnlockTitle: '关闭加密？',
+    replyUnlockConfirm: '此回复可能引用了加密邮件中的文字。关闭加密后，全部内容将以可读形式保存和发送。',
+    replyUnlock: '关闭',
     decryptedSuccess: '此消息内容已通过 GPG 进行端到端加密。',
     unsigned: '解密后的内容未签名。',
     signatureVerified: '解密后的内容已通过签名验证，所用密钥为',

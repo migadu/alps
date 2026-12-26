@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'Diese Nachricht konnte mit Ihrem GPG-Schlüssel nicht entschlüsselt werden.',
 
     toggleEncryption: 'GPG-Verschlüsselung umschalten',
+    replyUnlockTitle: 'Verschlüsselung ausschalten?',
+    replyUnlockConfirm: 'Diese Antwort zitiert möglicherweise Text aus einer verschlüsselten Nachricht. Ohne Verschlüsselung wird alles lesbar gespeichert und gesendet.',
+    replyUnlock: 'Ausschalten',
     decryptedSuccess: 'Der Inhalt dieser Nachricht wurde mit GPG Ende-zu-Ende verschlüsselt.',
     unsigned: 'Der entschlüsselte Inhalt ist nicht signiert.',
     signatureVerified: 'Signatur des entschlüsselten Inhalts bestätigt mit dem Schlüssel',

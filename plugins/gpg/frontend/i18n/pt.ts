@@ -12,6 +12,9 @@ export default {
     decryptionFailed: 'Não foi possível decifrar esta mensagem com a sua chave GPG.',
 
     toggleEncryption: 'Alternar encriptação GPG',
+    replyUnlockTitle: 'Desativar a encriptação?',
+    replyUnlockConfirm: 'Esta resposta pode citar texto de uma mensagem encriptada. Sem encriptação, tudo é guardado e enviado de forma legível.',
+    replyUnlock: 'Desativar',
     decryptedSuccess: 'O conteúdo desta mensagem foi encriptado ponta a ponta com GPG.',
     unsigned: 'O conteúdo decifrado não está assinado.',
     signatureVerified: 'Assinatura do conteúdo decifrado verificada com a chave',

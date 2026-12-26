@@ -8,7 +8,7 @@ import { cidImagesOf, cidReferencesOf, escapeHtml } from '../../../frontend/src/
 import { shownFingerprint } from '../../../frontend/src/utils/bidi';
 import { fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
 import { encodeMailboxPath } from '../../../frontend/src/utils/folders';
-import { inlinePartsOf } from '../../../frontend/src/utils/attachment-utils';
+import { inlinePartsOf, newAttachmentId } from '../../../frontend/src/utils/attachment-utils';
 import { attachmentSource, localFile, postedAttachments } from '../../../frontend/src/store/compose-store';
 import type { ComposerInstance } from '../../../frontend/src/store/compose-store';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
@@ -301,7 +301,7 @@ export interface Asking {
  * The message's files and the images of its text, read to be encrypted with
  * it. Most often they are parts of the saved draft by now, which the server
  * decodes; one not saved yet is still in this page, and so is one that is
- * inside an encrypted draft, until the page is loaded again.
+ * inside an encrypted message, until the page is loaded again.
  */
 async function readAttachments(composer: ComposerInstance, attachments: any[], html: string, asking: Asking): Promise<EnclosedPart[]> {
     // What the draft holds, once for all of them.
@@ -316,7 +316,7 @@ async function readAttachments(composer: ComposerInstance, attachments: any[], h
     return Promise.all(attachments.map(async attachment => {
         try {
             if (attachment.enclosed && !attachment[localFile]) {
-                const entity = await (inside ??= openStored(composer.draftMailbox!, composer.draftUid!, asking));
+                const entity = await (inside ??= openHolder(composer, asking));
                 return enclosedIn(entity, attachment);
             }
             if (attachment.inline && !bareId(attachment.contentId)) throw new Error('Nothing says where the text shows this part.');
@@ -355,6 +355,14 @@ function partInDraft(draft: any, attachment: any, html: string): string {
     return path;
 }
 
+/** Opens the message that the composer's enclosed files are inside of: its
+ * stored draft, or until there is one, the message it quotes. */
+export async function openHolder(composer: ComposerInstance, asking: Asking): Promise<Entity> {
+    const holder = composer.draftUid ? { mailbox: composer.draftMailbox!, uid: composer.draftUid } : composer.quoteSource;
+    if (!holder) throw new Error('No message holds the enclosed files.');
+    return openStored(holder.mailbox, holder.uid, asking);
+}
+
 /** What an encrypted draft holds of an attachment: by the Content-ID the draft
  * was saved with, or, in a draft from another program, by its name alone. */
 export function enclosedIn(entity: Entity, attachment: any): EnclosedPart {
@@ -374,6 +382,21 @@ export type Entity = Awaited<ReturnType<typeof parseMimeEntity>>;
 
 export function contentOf(part: { content: ArrayBuffer | Uint8Array | string }): Uint8Array<ArrayBuffer> {
     return typeof part.content === 'string' ? new TextEncoder().encode(part.content) : new Uint8Array(part.content);
+}
+
+/** A part of a decrypted message as the composer lists it, with what is in it
+ * kept in the page. It is an image of the text when `shown` names it. */
+export function enclosedAttachment(part: Entity['attachments'][number], shown: Set<string>, i18nStore?: any) {
+    const contentId = bareId(part.contentId);
+    const inline = shown.has(contentId) && /^image\//i.test(part.mimeType);
+    const filename = part.filename || i18nStore?.t('messageReader.unknownAttachment') || 'attachment';
+    const file = new File([contentOf(part)], filename, { type: part.mimeType });
+    return {
+        filename, size: file.size, type: part.mimeType,
+        ...(inline && { inline, contentId }),
+        enclosed: contentId || `${newAttachmentId()}@alps`,
+        [localFile]: file,
+    };
 }
 
 async function readAttachment(composer: ComposerInstance, attachment: any): Promise<EnclosedPart> {
@@ -698,8 +721,16 @@ async function mimeBody(bytes: Uint8Array, payload: any) {
         return html`<alps-button icon="downloadSimple" title=${payload.i18nStore?.t('attachment.download')}
             @click=${() => downloadPart(name, part.content)}><bdi>${name}</bdi></alps-button>`;
     });
-    const body = showsHtml ? entity.html! : textAsHtml(entity.text ?? '');
-    return { body, downloads, inlineParts, keyFiles: enclosedKeyFiles(entity.attachments) };
+    const text = entity.text ?? '';
+    const body = showsHtml ? entity.html! : textAsHtml(text);
+    // A reply quotes what the reader shows, with the images in it.
+    const named = showsHtml ? cidReferencesOf(entity.html!) : new Set<string>();
+    const quote = showsHtml ? {
+        html: entity.html!,
+        attachments: entity.attachments.filter(part => named.has(bareId(part.contentId)))
+            .map(part => enclosedAttachment(part, named, payload.i18nStore)).filter(({ inline }) => inline),
+    } : { text: text.replace(/\r\n/g, '\n').trimEnd() };
+    return { body, downloads, inlineParts, quote, keyFiles: enclosedKeyFiles(entity.attachments) };
 }
 
 export async function handleReaderContent(payload: any) {
@@ -750,10 +781,12 @@ export async function handleReaderContent(payload: any) {
                 + (isHtmlBody(text) ? text : textAsHtml(text))
                 + (payload.isHtml ? after : textAsHtml(after.trimEnd()));
         } else {
-            let inlineParts: Map<string, string>;
-            ({ body, downloads, inlineParts, keyFiles } = await mimeBody(data, payload));
+            const read = await mimeBody(data, payload);
             if (session !== sessionEpoch) return content;
-            payload.inlineParts = inlineParts;
+            ({ body, downloads, keyFiles } = read);
+            payload.inlineParts = read.inlineParts;
+            // Only of a message that is encrypted as a whole.
+            payload.quote = read.quote;
         }
         payload.banners.push(html`
           <alps-banner boxed variant=${status === 'gpg.signatureUnverified' ? 'warning' : 'info'} icon="lock">
@@ -769,7 +802,7 @@ export async function handleReaderContent(payload: any) {
         payload.blockRemoteContent = true;
         // The answer to an encrypted message is encrypted too, unless the
         // user turns the lock off.
-        payload.replyWith = { encryptGpg: true };
+        payload.replyWith = { encryptGpg: true, ...(payload.quote && { quotesEncrypted: true }) };
         return body;
     } catch (e) {
         if (!(e instanceof GPGFailure && e.translationKey === 'gpg.keyLocked')) console.error('Decryption failed:', e);
