@@ -1,4 +1,4 @@
-import { decrypt, generateKey, readMessage } from 'openpgp';
+import { decrypt, generateKey, readKey, readMessage } from 'openpgp';
 import { appendMessage, createAccount, deleteAccount, expect, signInAs, test, toast, waitForSent } from './fixtures';
 
 test("a key attached to a message is saved to the sender's contact, and mail is encrypted to it", async ({ page }) => {
@@ -84,6 +84,18 @@ test("a key attached to a message is saved to the sender's contact, and mail is 
     const block = data.slice(data.indexOf('-----BEGIN PGP MESSAGE-----'), data.indexOf('-----END PGP MESSAGE-----') + 27);
     const opened = await decrypt({ message: await readMessage({ armoredMessage: block }), decryptionKeys: second.privateKey });
     expect(String(opened.data)).toContain('multipart/alternative');
+
+    // The contact shows the key as the fingerprint the notice had.
+    await page.goto('/#/contacts');
+    await page.locator('alps-contacts-list .contact-item', { hasText: 'Ada Lovelace' }).click();
+    const shown = page.locator('alps-contact-view alps-public-key');
+    await expect(shown.locator('bdi')).toHaveText(second.publicKey.getFingerprint());
+    await expect(shown).not.toContainText('BEGIN PGP');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await shown.getByRole('button', { name: 'Copy to clipboard' }).click();
+    await expect(toast(page, 'Copied to clipboard.')).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect((await readKey({ armoredKey: copied })).getFingerprint()).toBe(second.publicKey.getFingerprint());
   } finally {
     await deleteAccount(account.address);
   }

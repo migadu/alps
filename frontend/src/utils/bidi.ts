@@ -21,6 +21,11 @@ export function isolatedEmail(email: string | TemplateResult) {
   return html`<bdi dir="ltr">${email}</bdi>`;
 }
 
+/** A key's fingerprint, which may wrap between its groups. */
+export function shownFingerprint(fingerprint: string) {
+  return html`<bdi dir="ltr">${fingerprint.match(/.{1,8}/g)?.map(group => html`${group}<wbr>`)}</bdi>`;
+}
+
 /** A name, or the address when there is none, for a line that goes on after it. */
 export function isolatedCaption(name: string | null | undefined, email: string) {
   return name ? html`<bdi>${name}</bdi>` : isolatedEmail(email);

@@ -1,7 +1,7 @@
 // Each passphrase step is a form of its own. Moving to confirmation (or back
 // after a mismatch) must not retain the previous form's value or submit latch.
 import { test, expect, allowConsoleErrors, createAccount, deleteAccount, signInAs } from './fixtures';
-import { decryptKey, generateKey, readPrivateKey } from 'openpgp';
+import { decryptKey, generateKey, readKey, readPrivateKey } from 'openpgp';
 
 const accounts: string[] = [];
 test.afterAll(async () => {
@@ -87,7 +87,7 @@ test('GPG passphrase confirmation, cancellation and mismatch retry can reach one
   releaseSave();
   expect((await stored).ok()).toBe(true);
   await expect(pane.getByRole('button', { name: 'Schlüsselpaar löschen', exact: true })).toBeVisible();
-  await expect(pane.locator('.key-info')).toContainText(writes[0].public_key.trim());
+  await expect(pane.locator('alps-public-key bdi')).toHaveText((await readKey({ armoredKey: writes[0].public_key })).getFingerprint());
   expect(writes).toHaveLength(1);
 });
 
@@ -119,7 +119,7 @@ test('a failed keypair read offers Try again, and no new keypair over the stored
 
   refuse = false;
   await pane.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(pane.locator('.key-info')).toHaveText('stored public key');
+  await expect(pane.locator('alps-public-key')).toHaveText('stored public key');
   await expect(pane.getByRole('button', { name: 'Purge Keypair', exact: true })).toBeVisible();
 
   const other = { public_key: 'other public key', encrypted_private_key: 'other private key' };
@@ -147,6 +147,10 @@ test('an imported key keeps its passphrase, and one without a passphrase is give
     await pane.getByRole('textbox', { name: 'Private Key Block', exact: true }).fill(keys.privateKey);
     await pane.getByRole('button', { name: 'Save', exact: true }).click();
   };
+  /** The tab shows the pasted key's fingerprint. */
+  const shows = async (keys: { publicKey: string }) => {
+    await expect(pane.locator('alps-public-key bdi')).toHaveText((await readKey({ armoredKey: keys.publicKey })).getFingerprint());
+  };
   /** The stored private key opens with `secret`, and is not stored open. */
   const storedUnder = async (secret: string) => {
     const { encrypted_private_key } = await (await page.request.get('/gpg/keys')).json();
@@ -155,11 +159,12 @@ test('an imported key keeps its passphrase, and one without a passphrase is give
     expect((await decryptKey({ privateKey, passphrase: secret })).isDecrypted()).toBe(true);
   };
 
-  await paste(await generateKey({ userIDs: [{ email: address }], passphrase: 'its own passphrase' }));
+  const locked = await generateKey({ userIDs: [{ email: address }], passphrase: 'its own passphrase' });
+  await paste(locked);
   await expect(prompt.getByRole('button', { name: 'Unlock', exact: true })).toBeVisible();
   await passphrase.fill('its own passphrase');
   await prompt.getByRole('button', { name: 'Unlock', exact: true }).click();
-  await expect(pane.locator('.key-info')).toContainText('BEGIN PGP PUBLIC KEY BLOCK');
+  await shows(locked);
   await expect(prompt).toHaveCount(0);
   await storedUnder('its own passphrase');
 
@@ -168,7 +173,8 @@ test('an imported key keeps its passphrase, and one without a passphrase is give
   await expect(pane.getByText('No key present')).toBeVisible();
 
   const set = prompt.getByRole('button', { name: 'Set Passphrase', exact: true });
-  await paste(await generateKey({ userIDs: [{ email: address }] }));
+  const open = await generateKey({ userIDs: [{ email: address }] });
+  await paste(open);
   await expect(prompt).toContainText('This private key has no passphrase.');
   await set.click();
   await expect(prompt.locator('.field-error')).toHaveText('Passphrase is required to encrypt your new private key.');
@@ -177,6 +183,6 @@ test('an imported key keeps its passphrase, and one without a passphrase is give
   await expect(passphrase).toHaveValue('');
   await passphrase.fill('a new passphrase');
   await prompt.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(pane.locator('.key-info')).toContainText('BEGIN PGP PUBLIC KEY BLOCK');
+  await shows(open);
   await storedUnder('a new passphrase');
 });

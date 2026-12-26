@@ -3,14 +3,14 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { consume } from '@lit/context';
 import type { Key } from 'openpgp';
 import { i18nContext, I18nStore } from '../../../frontend/src/store/i18n-store';
-import { isolatedEmail, isolatedSentence } from '../../../frontend/src/utils/bidi';
+import { isolatedEmail, isolatedSentence, shownFingerprint } from '../../../frontend/src/utils/bidi';
 import { BACKGROUND_REQUEST, fetchWithTimeout } from '../../../frontend/src/utils/fetch-utils';
 import '../../../frontend/src/components/alps-banner';
 import '../../../frontend/src/components/alps-button';
 import '../../../frontend/src/components/ui-confirm';
 import { contactsService, type ContactPayload } from '../../carddav/frontend/contacts-service';
 import { maxKeyFileSize, type KeyFile } from './gpg-attached-keys';
-import { cardHasAddress, encryptionUser, keyInCards, shownFingerprint } from './gpg-crypto';
+import { cardHasAddress, encryptionUser, keyInCards } from './gpg-crypto';
 
 async function readFile(file: KeyFile): Promise<Uint8Array> {
     if ('content' in file) return file.content;
