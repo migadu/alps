@@ -30,7 +30,7 @@ import { readUserSettings, settingsContext } from '../store/settings-store';
 import type { SettingsStore } from '../store/settings-store';
 import type { QuoteSource } from '../store/compose-store';
 import { QUOTE_ATTRIBUTE } from '../utils/email-quote';
-import { cidFromUrl, escapeHtml, sanitizeMessageHTML, sanitizeQuotedHTML, stripCssUrls, withoutCidReferences } from '../utils/html-sanitizer';
+import { cidFromUrl, cidReferencesOf, escapeHtml, sanitizeMessageHTML, sanitizeQuotedHTML, stripCssUrls, withoutCidReferences } from '../utils/html-sanitizer';
 import type { SanitizeOptions } from '../utils/html-sanitizer';
 import { applyThemeToIframe, htmlToPlainText, setupIframeSizing } from '../utils/reader-utils';
 import {
@@ -63,6 +63,8 @@ interface QuotedMessageOptions {
   themed: () => boolean;
   /** What the quote frame resolves the quote's `cid:` images against. */
   inlineImages: () => Pick<SanitizeOptions, 'mailbox' | 'messageUid' | 'messageStructure'>;
+  /** Where one of the message's own images is, which may be in this page. */
+  source: ImageSource;
   /** The Content-IDs of the parts a save let go: see discardedInlineIds. */
   discarded: () => readonly string[];
   /** Accessible title for the iframe containing the block. */
@@ -182,6 +184,7 @@ const QuotedMessage = TiptapNode.create<QuotedMessageOptions>({
     return {
       themed: () => true,
       inlineImages: () => ({ mailbox: '', messageUid: '' }),
+      source: () => undefined,
       discarded: () => [],
       title: 'Quote',
     };
@@ -295,14 +298,31 @@ const QuotedMessage = TiptapNode.create<QuotedMessageOptions>({
   },
 
   addNodeView() {
-    const { themed, inlineImages, title } = this.options;
-    return ({ node }) => blockFrame('quoted-message', title, themed(),
-      sanitizeMessageHTML(node.attrs.html, { ...inlineImages(), allowRemoteResources: false }));
+    const { themed, inlineImages, source, title } = this.options;
+    return ({ node }) => {
+      const { inlineParts, release } = heldImages(node.attrs.html, source);
+      return blockFrame('quoted-message', title, themed(),
+        sanitizeMessageHTML(node.attrs.html, { ...inlineImages(), inlineParts, allowRemoteResources: false }), release);
+    };
   },
 });
 
+/**
+ * The images of a block that are in this page and not on the server, as those
+ * of an encrypted draft are: a URL for each Content-ID, until `release`.
+ */
+function heldImages(markup: string, source: ImageSource): { inlineParts: Map<string, string>; release: () => void } {
+  const inlineParts = new Map<string, string>();
+  for (const id of cidReferencesOf(markup)) {
+    const image = source(id);
+    if (image instanceof File) inlineParts.set(id, URL.createObjectURL(image));
+    else if (image?.startsWith('data:')) inlineParts.set(id, image);
+  }
+  return { inlineParts, release: () => inlineParts.forEach(url => URL.revokeObjectURL(url)) };
+}
+
 /** A block held whole, shown in a frame that is sized to its content. */
-function blockFrame(className: string, title: string, theme: boolean, srcdoc: string): NodeView {
+function blockFrame(className: string, title: string, theme: boolean, srcdoc: string, release: () => void): NodeView {
   const dom = document.createElement('div');
   dom.className = `held-block ${className}`;
   dom.contentEditable = 'false';
@@ -333,6 +353,7 @@ function blockFrame(className: string, title: string, theme: boolean, srcdoc: st
       const frame = dom.querySelector('iframe') as ObservedFrame | null;
       frame?._ro?.disconnect();
       frame?._widthRo?.disconnect();
+      release();
     },
   };
 }
@@ -346,7 +367,7 @@ function blockFrame(className: string, title: string, theme: boolean, srcdoc: st
  * shown, through the proxy. The embedded ones are parts of this message, found
  * as any image in the body is.
  */
-const SignatureBlock = QuotedMessage.extend<QuotedMessageOptions & { source: ImageSource }>({
+const SignatureBlock = QuotedMessage.extend<QuotedMessageOptions>({
   name: 'signatureBlock',
 
   parseHTML() {
@@ -368,14 +389,18 @@ const SignatureBlock = QuotedMessage.extend<QuotedMessageOptions & { source: Ima
     const { themed, source, title } = this.options;
     return ({ node }) => {
       const partUrls: string[] = [];
+      const { inlineParts, release } = heldImages(node.attrs.html, source);
       const markup = cleanSignature(node.attrs.html, (src) => {
-        const image = cidFromUrl(src) && source(cidFromUrl(src)!);
-        if (typeof image !== 'string') return hostedImage(src) ? src : null;
-        if (!image.startsWith('data:')) partUrls.push(image);
+        const id = cidFromUrl(src);
+        if (!id) return hostedImage(src) ? src : null;
+        if (inlineParts.has(id)) return inlineParts.get(id)!;
+        const image = source(id);
+        if (typeof image !== 'string') return null;
+        partUrls.push(image);
         return image;
       });
       return blockFrame('signature-block', title, themed(),
-        sanitizeMessageHTML(markup, { mailbox: '', messageUid: '', allowRemoteResources: true, partUrls, flush: true }));
+        sanitizeMessageHTML(markup, { mailbox: '', messageUid: '', allowRemoteResources: true, partUrls, flush: true }), release);
     };
   },
 });
@@ -1130,6 +1155,7 @@ export class AlpsMessageComposer extends LitElement {
             messageUid: this.quoteSource?.uid ?? '',
             messageStructure: this.quoteSource?.structure,
           }),
+          source: id => this.imageSource(id),
           discarded: () => this.discardedInlineIds,
           title: this.i18nStore?.t('messageComposer.quote') || 'Quote',
         }),

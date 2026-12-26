@@ -205,6 +205,14 @@ export function uploadFiles(
   }
 }
 
+/** Uploads a file the composer lists already, and answers the server's id for it. */
+export function uploadFile(file: File, composerId: string): Promise<string> {
+  return new Promise((resolve, reject) => uploadFiles(
+    [file], composerId, -1, 0,
+    () => {}, () => {}, (_tempId, uuids) => resolve(uuids[0]), (_tempId, error) => reject(error),
+  ));
+}
+
 /** A part of another message, as a composer names it to the server. */
 export interface CarriedPart {
   name: string;

@@ -201,6 +201,7 @@ describe('the composer', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore, i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     composeStore.updateComposer(instance.id, {
       subject: 'Looms',
       to: ['ada@example.com', 'mary@example.com'],
@@ -287,6 +288,7 @@ describe('the composer', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     const discarding = el._performDiscard();
     expect(store.closeComposer).toHaveBeenCalledWith('c1');
     await flush();
@@ -314,6 +316,7 @@ describe('the composer', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: liveStoreFor(instance), i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     const discarding = el._performDiscard();
     land({ uid: '8', mailbox: 'Drafts' });
     await saving;
@@ -332,6 +335,7 @@ describe('the composer', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: liveStoreFor(instance), i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     const discarding = el._performDiscard();
     land({ uid: '8', mailbox: 'Drafts' });
     await saving;
@@ -349,6 +353,7 @@ describe('the composer', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: liveStoreFor(instance), i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     const discarding = el._performDiscard();
     MessageCache.clear();
     land({ uid: '8', mailbox: 'Drafts' });
@@ -369,6 +374,7 @@ describe('the composer', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     Object.assign(instance, { text: 'Notes, and more' });
     land({ uid: '8', mailbox: 'Drafts' });
     await saving;
@@ -392,6 +398,7 @@ describe('the composer', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     const closing = el._handleCloseClick();
     land({ uid: '8', mailbox: 'Drafts' });
     await saving;
@@ -805,6 +812,7 @@ describe('the mail page, when a draft is saved', () => {
     const save = vi.spyOn(messageOperations, 'saveDraft').mockImplementationOnce(() => new Promise(resolve => { land = resolve; }));
 
     const saving = composer._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     composeStore.updateComposer(instance.id, { bcc: ['later@example.com'] });
     land({ uid: '8', mailbox: 'Drafts' });
     await saving;

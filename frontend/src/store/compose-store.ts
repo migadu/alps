@@ -10,6 +10,8 @@ import { attachmentPartUrl } from '../utils/attachment-url';
 import { DraftFlushError } from '../utils/draft-flush-error';
 import { canonicalRecipient } from '../utils/address-display';
 import { findIdentity, identityAddress, sameAddress } from '../utils/identities';
+import { registry } from '../plugin-registry';
+import type { I18nStore } from './i18n-store';
 
 /**
  * Where a user's unsent drafts are kept, scoped to WHOSE they are.
@@ -52,8 +54,8 @@ export const recipientField = (addrs?: string[]): string => (addrs || []).map(ca
  * save the same draft.
  */
 export const draftContentKey = (c: ComposerInstance): string => JSON.stringify([
-  c.from, c.customFrom, c.subject, c.to, c.cc, c.bcc, c.text, c.format, c.html,
-  (c.attachments || []).map(a => [a._tempId, a.uuid, a.partPath, a.filename]),
+  c.from, c.customFrom, c.subject, c.to, c.cc, c.bcc, c.text, c.format, c.html, !!c.encryptGpg,
+  (c.attachments || []).map(a => [a._tempId, a.uuid, a.partPath, a.enclosed, a.filename]),
 ]);
 
 /** An empty custom field is an unfinished edit. Only undefined selects the menu sender. */
@@ -119,6 +121,18 @@ export const uploadGone = (att: any): any => {
   return gone;
 };
 
+/** The file of an attachment added in this page, an inserted image among
+ * them, until a draft holds it as a part, and of one inside an encrypted
+ * draft. A symbol keeps the File out of local storage. */
+export const localFile = Symbol('localFile');
+
+/** What a save names an attachment by. */
+const sourceKey = (a: any): string | undefined => {
+  if (a.signatureCID) return `signature:${a.signatureCID}`;
+  if (a.uuid) return `uuid:${a.uuid}`;
+  return a.partPath ? `part:${a.partPath}` : undefined;
+};
+
 /**
  * Apply a save's source mapping to the attachments still in the composer.
  * Uploads are consumed and old part paths are replaced on every save, even
@@ -126,11 +140,6 @@ export const uploadGone = (att: any): any => {
  * Keep additions and removals made while the request was out.
  */
 export const reconcileSavedAttachments = (latest: any[], sent: any[], stored: any[]): any[] => {
-  const sourceKey = (a: any): string | undefined => {
-    if (a.signatureCID) return `signature:${a.signatureCID}`;
-    if (a.uuid) return `uuid:${a.uuid}`;
-    return a.partPath ? `part:${a.partPath}` : undefined;
-  };
   const sentKeys = new Set(sent.map(sourceKey));
   const storedFrom = new Map<string, any>();
   for (const { source, ...part } of stored) {
@@ -143,6 +152,30 @@ export const reconcileSavedAttachments = (latest: any[], sent: any[], stored: an
     return stored ? { ...stored, ...(a.contentId && { contentId: a.contentId }), ...(a.inserted && { inserted: true }) } : a;
   });
 };
+
+/** An attachment inside the body of a stored draft: the Content-ID it has
+ * there, and its contents. */
+export interface EnclosedFile {
+  id: string;
+  file: File;
+}
+
+/**
+ * The same after a save whose body holds the files, as an encrypted draft's
+ * does. The server has no part to name for one, and the upload or the earlier
+ * draft it was read from is gone, so its contents stay in this page. One the
+ * save left out is let go, as a part of a draft that is no longer there.
+ */
+export const enclosedAfterSave = (latest: any[], sent: any[], enclosed: Map<any, EnclosedFile>): any[] =>
+  latest.flatMap(a => {
+    const key = sourceKey(a);
+    const from = sent.find(s => s === a || (key !== undefined && sourceKey(s) === key));
+    const held = from && enclosed.get(from);
+    if (!held) return from && (from.uuid || from.partPath) ? [] : [a];
+    if (a.enclosed === held.id && a[localFile] === held.file) return [a];
+    const { uuid: _uuid, partPath: _partPath, ...rest } = a;
+    return [{ ...rest, enclosed: held.id, [localFile]: held.file }];
+  });
 
 const normalizeId = (id: string) => id.replace(/^<|>$/g, '');
 
@@ -191,15 +224,11 @@ export function releaseOmittedUploads(saved: ComposerInstance, sent?: FormData) 
   for (const a of saved.attachments || []) if (a.uuid && !named.has(a.uuid)) void deleteAttachment(a.uuid);
 }
 
-/** The file of an attachment added in this page, an inserted image among
- * them, until a draft holds it. A symbol keeps the File out of local storage. */
-export const localFile = Symbol('localFile');
-
 /**
  * Where an attachment of the composer's is read from: itself, a signature's
  * image as a data URL and one just added as its file, or the URL of the stored
  * part it is. Undefined for one only the server has, an upload no draft holds
- * yet.
+ * yet, and for one inside an encrypted draft once the page has been reloaded.
  */
 export function attachmentSource(c: ComposerInstance, attachment: any): File | string | undefined {
   if (attachment?.signatureImage && signatureImage(attachment.signatureImage)) return attachment.signatureImage;
@@ -323,6 +352,42 @@ export function appendAttachmentFields(formData: FormData, composer: ComposerIns
   }
 }
 
+/** A draft save that was refused in this page, before anything was sent.
+ * `said` when the plugin that refused it has told the user why. */
+export class DraftRefusedError extends Error {
+  readonly said: boolean;
+  constructor(said: boolean) {
+    super('The draft was not saved.');
+    this.name = 'DraftRefusedError';
+    this.said = said;
+  }
+}
+
+/**
+ * Hands the form of a draft save to the plugins, which may answer with
+ * another: an encrypted draft's (see composer:presave in docs/PLUGINS.md).
+ * Shared by the window's saves and the sign-out flush.
+ *
+ * A plugin that fails has not agreed to the form as it is, so nothing is
+ * stored then. Nor is a draft that would lose a file: `enclosed` ones are
+ * inside the stored draft's body, where only the plugin that put them there
+ * can carry them on from.
+ */
+export async function prepareDraft(
+  form: FormData, instance: ComposerInstance, { ask, i18nStore }: { ask: boolean; i18nStore?: I18nStore },
+): Promise<{ form: FormData; enclosed?: Map<any, EnclosedFile> }> {
+  const payload: { enclosed?: Map<any, EnclosedFile>; [key: string]: unknown } = { formData: form, instance, ask, i18nStore };
+  const { results, failed } = await registry.invokeHookSettled('composer:presave', payload);
+  if (results.includes(false)) throw new DraftRefusedError(true);
+  if (failed > 0 || (!payload.enclosed && losesEnclosed(instance))) throw new DraftRefusedError(false);
+  for (const result of results) if (result instanceof FormData) form = result;
+  return { form, enclosed: payload.enclosed };
+}
+
+/** Whether the composer's own form leaves out a file the message lists: one
+ * inside an encrypted draft, which the server cannot be told to take. */
+export const losesEnclosed = (c: ComposerInstance): boolean => postedAttachments(c).some(a => a.enclosed);
+
 const isBlockedAddress = (addr: string): boolean => {
   const lowerEmail = bareAddress(addr);
   return lowerEmail.startsWith('noreply') || 
@@ -366,6 +431,8 @@ export interface ComposerInstance {
   expanded?: boolean;
   zIndex?: number;
   attachments?: any[];
+  /** The gpg plugin's lock: the message is sent, and its draft stored, encrypted. */
+  encryptGpg?: boolean;
   quoteSource?: QuoteSource;
   /** Inline resources a committed text save deliberately left out. */
   discardedInlineIds?: string[];
@@ -569,10 +636,11 @@ export class ComposeStore extends EventTarget {
             // kept by the session it was uploaded in, and this may be another,
             // after the session expired: kept, it made every save and the send
             // fail. So it is listed as one to add again; so is one that was
-            // being added again when the tab went away.
+            // being added again when the tab went away. One inside an
+            // encrypted draft is kept: it is read from there when needed.
             ...recoverUploads(draft, (draft.attachments || [])
               .map(att => (att.uploading && att._replaces ? att._replaces : att))
-              .filter(att => att.inline || (!att.uploading && (att.uuid || att.partPath || att.missing)))
+              .filter(att => att.inline || (!att.uploading && (att.uuid || att.partPath || att.enclosed || att.missing)))
               .map(att => (att.uuid || att.uploading ? uploadGone(att) : att))),
             isSending: false,
             // A save or a deferred close the tab or the session went away in.
@@ -828,6 +896,9 @@ export class ComposeStore extends EventTarget {
       if ('format' in updates && updates.format !== c.format) isDirtyUpdate = true;
       if ((updates.format ?? c.format) === 'html' && 'html' in updates &&
           (updates.html || '') !== (c.html || '')) isDirtyUpdate = true;
+      // The lock decides how the draft is stored. In a pristine composer
+      // there is no draft to store another way.
+      if ('encryptGpg' in updates && !!updates.encryptGpg !== !!c.encryptGpg && !pristine) isDirtyUpdate = true;
 
       const newDirty = 'dirty' in updates ? updates.dirty : (edit && isDirtyUpdate ? true : c.dirty);
       // Content the composer made itself is the message as it opened, while
@@ -951,9 +1022,18 @@ export class ComposeStore extends EventTarget {
         this.updateComposer(id, { isSaving: true });
         try {
           let saved: Awaited<ReturnType<typeof messageOperations.saveDraft>>;
+          let form = this.draftForm(composer);
+          let enclosed: Map<any, EnclosedFile> | undefined;
           try {
-            saved = await messageOperations.saveDraft(this.draftForm(composer), username);
+            // Nothing is asked of a user who is leaving, or has left.
+            ({ form, enclosed } = await prepareDraft(form, composer, { ask: false }));
+            if (this.username !== username) throw new DraftFlushError();
+            saved = await messageOperations.saveDraft(form, username);
           } catch (error) {
+            if (error instanceof DraftRefusedError) {
+              failed = true;
+              continue;
+            }
             if (!(error instanceof MissingUploadsError)) throw error;
             // Kept open, listing those files as ones to add again, so the
             // window's next save stores the rest without them.
@@ -970,14 +1050,16 @@ export class ComposeStore extends EventTarget {
             failed = true;
             continue;
           }
-          releaseOmittedUploads(composer);
+          releaseOmittedUploads(composer, form);
           const current = this.getComposer(id);
           if (current && draftContentKey(current) !== contentKey) {
             // Stored, but not as it is now: record the stored draft, so the
             // next save replaces it, without marking the newer edit clean.
-            let attachments = saved.attachments
-              ? reconcileSavedAttachments(current.attachments || [], composer.attachments || [], saved.attachments)
-              : current.attachments;
+            let attachments = enclosed
+              ? enclosedAfterSave(current.attachments || [], composer.attachments || [], enclosed)
+              : saved.attachments
+                ? reconcileSavedAttachments(current.attachments || [], composer.attachments || [], saved.attachments)
+                : current.attachments;
             // Nor the quote's images the save left out: see keptAfterSave.
             if (attachments) attachments = keptAfterSave(attachments, composer);
             const quoteSource = quoteSourceAfterSave(composer, saved);
@@ -986,7 +1068,7 @@ export class ComposeStore extends EventTarget {
               draftMailbox: saved.mailbox,
               ...(attachments !== current.attachments && { attachments }),
               ...(quoteSource && { quoteSource }),
-              ...discardedInlineAfterSave(current, composer, saved),
+              ...discardedInlineAfterSave(current, composer, enclosed ? {} : saved),
             });
             failed = true;
             continue;

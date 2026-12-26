@@ -65,6 +65,9 @@ interface ThreadMessageItem {
   expanded: boolean;
   /** The last read of its body failed: shown as an error with Try again. */
   loadFailed?: boolean;
+  /** A draft saved again since its body was read, which is that of the draft
+   * before: read again before it is edited. */
+  stale?: boolean;
 }
 
 /** A message that has not been sent: a draft. */
@@ -637,7 +640,7 @@ export class MessageReader extends LitElement {
     const readAgain: ThreadMessageItem[] = [];
     this.threadItems = this.threadItems.map(item => {
       if (this.itemKey(item) !== from) return item;
-      const next = { ...item, mailbox, message: renumbered(item.message) };
+      const next = { ...item, mailbox, message: renumbered(item.message), stale: true };
       if (item.loading || this.bodyLoads.has(from)) readAgain.push(next);
       return next;
     });
@@ -1686,7 +1689,7 @@ export class MessageReader extends LitElement {
       primaryItem.expanded = true;
       this._deferPropertySync = false;
 
-      const read = this.bodyLoads.get(this.itemKey(primaryItem)) ?? this.fetchItemBody(primaryItem);
+      const read = this.bodyLoads.get(this.itemKey(primaryItem)) ?? this.fetchItemBody(primaryItem, false, silent);
       read.then(() => {
         // A reader that has left the page paints nobody. The answer can land
         // after the element is gone — a body still in flight when the user
@@ -1922,8 +1925,10 @@ export class MessageReader extends LitElement {
    * Reads a card's body. `ahead` is a read nobody asked for (see
    * queueItemBody), which the server does on the session's background
    * connection, so the message the user opens next does not wait behind it.
+   * `quiet` is one the user is not waiting for either, or will be asked about
+   * separately: a plugin shows what it can without asking for a passphrase.
    */
-  private async fetchItemBody(item: ThreadMessageItem, ahead = false) {
+  private async fetchItemBody(item: ThreadMessageItem, ahead = false, quiet = false) {
     if (!item.message) return;
     const msg = item.message;
     const mailbox = item.mailbox;
@@ -2039,7 +2044,7 @@ export class MessageReader extends LitElement {
         if (read.RawHtml !== undefined) {
           // Recomputed for THIS body: the sanitizer below is what raises it.
           hasRemoteResources = false;
-          const payload: any = { content: read.RawHtml, isHtml: true, message, mailbox, banners: [], i18nStore: this.i18nStore };
+          const payload: any = { content: read.RawHtml, isHtml: true, message, mailbox, quiet, banners: [], i18nStore: this.i18nStore };
           const hookResults = await registry.invokeHookAsync('reader:content', payload);
           if (!current()) return;
           rawMessageHtml = read.RawHtml;
@@ -2055,7 +2060,7 @@ export class MessageReader extends LitElement {
           // Plain text has nothing remote to load. Kept from an HTML pass, the
           // flag offered "Load remote content" over the text.
           hasRemoteResources = false;
-          const payload: any = { content: read.RawText ?? '', isHtml: false, message, mailbox, preferredView, banners: [], i18nStore: this.i18nStore };
+          const payload: any = { content: read.RawText ?? '', isHtml: false, message, mailbox, preferredView, quiet, banners: [], i18nStore: this.i18nStore };
           const hookResults = await registry.invokeHookAsync('reader:content', payload);
           if (!current()) return;
           content = read.RawText ?? '';
@@ -2102,6 +2107,7 @@ export class MessageReader extends LitElement {
       item.replyWith = replyWith;
       item.hasRemoteResources = hasRemoteResources;
       item.loadFailed = bodyFailed;
+      item.stale = false;
     } catch (e) {
       if (!current()) return;
       Logger.error('Failed to fetch message:', e);
@@ -2179,7 +2185,7 @@ export class MessageReader extends LitElement {
    * Reads a body again whose read failed. Nothing of the failed read was
    * cached, so this asks the server.
    */
-  private async retryItemBody(item: ThreadMessageItem | undefined) {
+  private async retryItemBody(item: ThreadMessageItem | undefined, quiet = false) {
     if (!item || item.loading) return;
     item.loading = true;
     item.loadFailed = false;
@@ -2188,7 +2194,7 @@ export class MessageReader extends LitElement {
       this.loading = true;
       this.loadFailed = false;
     }
-    await this.fetchItemBody(item);
+    await this.fetchItemBody(item, false, quiet);
   }
 
   private loadRemoteResourcesForItem(item: ThreadMessageItem) {
@@ -2634,8 +2640,10 @@ export class MessageReader extends LitElement {
     // it stood, empty, under the stored draft's UID, and the composer's first
     // save replaced the draft, its text and its files, with what was typed.
     const card = isItem ? item : this.threadItems.find(i => this.itemKey(i) === key);
-    if (card && !card.loading && (card.loadFailed || (isItem && !card.content))) {
-      void this.retryItemBody(card);
+    // Nor from the body of the draft before the last save. Whatever a plugin
+    // has to ask for to open a draft it asks for below, and once.
+    if (card && !card.loading && (card.loadFailed || (isItem && !card.content) || (card.stale && !this.bodyLoads.has(key)))) {
+      void this.retryItemBody(card, !asNew);
     }
     if (this.bodyLoads.has(key)) {
       const loaded = await this.loadedItem(key);
@@ -2656,9 +2664,24 @@ export class MessageReader extends LitElement {
       return;
     }
 
-    const content = isItem && item ? item.content : this.content;
-    const mimeType = isItem && item ? item.mimeType : this.mimeType;
-    let rawMessageHtml = isItem && item ? item.rawMessageHtml : this.rawMessageHtml;
+    // An encrypted draft is opened with what is inside it (see reader:draft in
+    // docs/PLUGINS.md). One that stays closed opens no composer: its first
+    // save would replace the draft with an empty one.
+    let inside: { text: string; html?: string; attachments: any[]; [field: string]: unknown } | undefined;
+    if (!asNew) {
+      const { results, failed } = await registry.invokeHookSettled('reader:draft', { message: msg, mailbox, i18nStore: this.i18nStore });
+      if (!current() || this.droppedKeys.has(key)) return;
+      if (failed > 0) {
+        this._sayBodyUnread();
+        return;
+      }
+      if (results.includes(false)) return;
+      inside = results.find(result => result && typeof result === 'object');
+    }
+
+    const content = inside ? inside.text : isItem && item ? item.content : this.content;
+    const mimeType = inside ? (inside.html ? 'text/html' : 'text/plain') : isItem && item ? item.mimeType : this.mimeType;
+    let rawMessageHtml = inside ? inside.html ?? '' : isItem && item ? item.rawMessageHtml : this.rawMessageHtml;
     const itemAttachments = isItem && item ? item.attachments : this.attachments;
     // The draft opens in the format it was saved in, not the compose format:
     // an HTML draft opened in plain text, and a plain-text one was given an
@@ -2666,7 +2689,7 @@ export class MessageReader extends LitElement {
     // "Prefer plain text" reads mail, has its HTML part read for the
     // composer, which saved it without its formatting; if that cannot be
     // read, nothing is opened that could be saved over the draft.
-    const savedAsHtml = !!(isItem && item ? item.hasHtml : this.hasHtml);
+    const savedAsHtml = !!(inside ? inside.html : isItem && item ? item.hasHtml : this.hasHtml);
     if (savedAsHtml && !rawMessageHtml) {
       const read = await this.readDraftHtml(mailbox, String(msg.UID));
       // This extra read belongs to the same opening and account as the
@@ -2695,7 +2718,7 @@ export class MessageReader extends LitElement {
     // as a reply carries the ones its quote shows (see inlinePartsOf). Left
     // out, the next save, which builds the new draft's parts from this one,
     // stored the draft without them, and a send delivered it with broken images.
-    const attachments = carriedParts(itemAttachments || [], msg.BodyStructure, rawMessageHtml || '');
+    const attachments = inside?.attachments ?? carriedParts(itemAttachments || [], msg.BodyStructure, rawMessageHtml || '');
 
     const settings = this.settingsStore?.getState();
     if (asNew) {
@@ -2722,7 +2745,9 @@ export class MessageReader extends LitElement {
       }, { signature: 'none' });
       return;
     }
+    const { text: _text, html: _html, attachments: _attachments, ...fields } = inside ?? {};
     this.composeStore.openComposer({
+      ...fields,
       draftUid: msg.UID.toString(),
       draftMailbox: mailbox,
       ...draftSender(msg.Envelope?.From, ownAddress(settings) || activeUsername() || '', settings?.identities, settings?.allowCustomFrom),
