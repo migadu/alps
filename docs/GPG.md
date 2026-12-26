@@ -194,6 +194,7 @@ In an HTML body, only a block that stands in the message's running text is decry
 - Decrypted text that is an HTML body, opening with a block tag such as `<p dir="auto">` and ending with a tag, is shown as HTML. Earlier versions of ALPS encrypted rich text that way. Any other text is HTML-escaped, with its line breaks kept, so text that only mentions a tag is shown as written.
 - Either way, the result then goes through the reader's HTML sanitizer, as any HTML message does.
 - Remote content is blocked in the whole message, the text around the block included, as in PGP/MIME. The reader does not offer to load it, and **Always load** under **Show Remote Content** does not apply.
+- The decrypted text stays in the reader. A reply, a forward, **Edit as New** and **Edit Draft** start from an HTML body as it was received, with the block still encrypted. A reply to or a forward of a plain-text body with a block quotes none of it.
 
 ### Decryption status
 
