@@ -13,7 +13,7 @@ import { attachmentSource, localFile, postedAttachments } from '../../../fronten
 import type { ComposerInstance } from '../../../frontend/src/store/compose-store';
 import { ownAddress, readUserSettings } from '../../../frontend/src/store/settings-store';
 import { parseWrittenAddress } from '../../../frontend/src/utils/address-display';
-import { findIdentity, sameAddress } from '../../../frontend/src/utils/identities';
+import { sameAddress } from '../../../frontend/src/utils/identities';
 import '../../../frontend/src/components/ui-prompt';
 import { base64Lines, mimeEntity } from './gpg-mime';
 import type { EnclosedPart } from './gpg-mime';
@@ -240,8 +240,9 @@ function offerKey(payload: any, files: KeyFile[]): void {
     const from: Mailbox[] | undefined = payload.message?.Envelope?.From;
     const address = senderAddress(from);
     if (!files.length || !address || !registry.activePlugins?.has('carddav')) return;
-    const settings = readUserSettings();
-    if (sameAddress(address, ownAddress(settings)) || findIdentity(settings.identities, address)) return;
+    // The account's own address is never looked up. An identity's is, as any
+    // other: its key may be another program's, and has to be in a contact.
+    if (sameAddress(address, ownAddress(readUserSettings()))) return;
     payload.banners ??= [];
     payload.banners.push(html`<gpg-key-notice .address=${address} .name=${from![0].Name ?? ''} .files=${files}></gpg-key-notice>`);
 }
