@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: 'Lösenfraserna är inte likadana. Försök igen.',
     missingPublicKeys: 'Kan inte kryptera: publik nyckel saknas för\n{keys}',
     imageUnreadable: 'Meddelandet skickades inte, eftersom en bild i det inte kunde läsas. Försök igen, eller ta bort bilden och infoga den igen.',
-    fileUnreadable: 'Meddelandet skickades inte, eftersom filen ”{name}” inte kunde läsas. Försök igen, eller ta bort filen och bifoga den igen.'
+    fileUnreadable: 'Meddelandet skickades inte, eftersom filen ”{name}” inte kunde läsas. Försök igen, eller ta bort filen och bifoga den igen.',
+    keyLocked: 'Meddelandet är krypterat, och din GPG-nyckel är låst.',
+    draftNotSaved: 'Utkastet är inte sparat.',
+    draftFileUnreadable: 'Filen ”{name}” kunde inte läsas. Försök igen, eller ta bort filen och bifoga den igen.',
+    draftKeyLocked: 'Utkastet är inte sparat. Det innehåller krypterade filer, och din GPG-nyckel är låst.'
   }
 };

@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: 'Adgangssætningerne er ikke ens. Prøv igen.',
     missingPublicKeys: 'Kan ikke kryptere: Der mangler offentlige nøgler for:\n{keys}',
     imageUnreadable: 'Beskeden blev ikke sendt, fordi et billede i den ikke kunne læses. Prøv igen, eller fjern billedet og indsæt det igen.',
-    fileUnreadable: 'Beskeden blev ikke sendt, fordi filen »{name}« ikke kunne læses. Prøv igen, eller fjern filen og vedhæft den igen.'
+    fileUnreadable: 'Beskeden blev ikke sendt, fordi filen »{name}« ikke kunne læses. Prøv igen, eller fjern filen og vedhæft den igen.',
+    keyLocked: 'Denne besked er krypteret, og din GPG-nøgle er låst.',
+    draftNotSaved: 'Kladden er ikke gemt.',
+    draftFileUnreadable: 'Filen »{name}« kunne ikke læses. Prøv igen, eller fjern filen og vedhæft den igen.',
+    draftKeyLocked: 'Kladden er ikke gemt. Den indeholder krypterede filer, og din GPG-nøgle er låst.'
   }
 };

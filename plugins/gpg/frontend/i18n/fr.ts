@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: 'Les mots de passe ne correspondent pas. Veuillez réessayer.',
     missingPublicKeys: 'Impossible de chiffrer : clés publiques manquantes pour :\n{keys}',
     imageUnreadable: 'Le message n\'a pas été envoyé, car une image qu\'il contient n\'a pas pu être lue. Réessayez, ou supprimez l\'image et insérez-la de nouveau.',
-    fileUnreadable: 'Le message n\'a pas été envoyé, car le fichier « {name} » n\'a pas pu être lu. Réessayez, ou supprimez le fichier et joignez-le de nouveau.'
+    fileUnreadable: 'Le message n\'a pas été envoyé, car le fichier « {name} » n\'a pas pu être lu. Réessayez, ou supprimez le fichier et joignez-le de nouveau.',
+    keyLocked: 'Ce message est chiffré, et votre clé GPG est verrouillée.',
+    draftNotSaved: 'Le brouillon n\'est pas enregistré.',
+    draftFileUnreadable: 'Le fichier « {name} » n\'a pas pu être lu. Réessayez, ou supprimez le fichier et joignez-le de nouveau.',
+    draftKeyLocked: 'Le brouillon n\'est pas enregistré. Il contient des fichiers chiffrés, et votre clé GPG est verrouillée.'
   }
 };

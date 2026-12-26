@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: '암호 문구가 일치하지 않습니다. 다시 시도하세요.',
     missingPublicKeys: '암호화할 수 없습니다. 다음 주소의 공개 키가 없습니다:\n{keys}',
     imageUnreadable: '메시지에 있는 이미지를 읽을 수 없어 메시지가 전송되지 않았습니다. 다시 시도하거나, 이미지를 삭제한 후 다시 삽입하세요.',
-    fileUnreadable: '‘{name}’ 파일을 읽을 수 없어 메시지가 전송되지 않았습니다. 다시 시도하거나, 파일을 삭제한 후 다시 첨부하세요.'
+    fileUnreadable: '‘{name}’ 파일을 읽을 수 없어 메시지가 전송되지 않았습니다. 다시 시도하거나, 파일을 삭제한 후 다시 첨부하세요.',
+    keyLocked: '이 메시지는 암호화되어 있으며 GPG 키가 잠겨 있습니다.',
+    draftNotSaved: '초안이 저장되지 않았습니다.',
+    draftFileUnreadable: '‘{name}’ 파일을 읽을 수 없습니다. 다시 시도하거나, 파일을 삭제한 후 다시 첨부하세요.',
+    draftKeyLocked: '초안이 저장되지 않았습니다. 암호화된 파일이 들어 있으며 GPG 키가 잠겨 있습니다.'
   }
 };

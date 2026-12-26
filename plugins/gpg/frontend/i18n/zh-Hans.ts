@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: '加密短语不匹配，请重试。',
     missingPublicKeys: '无法加密：缺少以下收件人的公钥：\n{keys}',
     imageUnreadable: '邮件未发送，因为无法读取其中的一张图片。请重试，或移除该图片后重新插入。',
-    fileUnreadable: '邮件未发送，因为无法读取文件“{name}”。请重试，或移除该文件后重新添加。'
+    fileUnreadable: '邮件未发送，因为无法读取文件“{name}”。请重试，或移除该文件后重新添加。',
+    keyLocked: '此邮件已加密，而您的 GPG 密钥已锁定。',
+    draftNotSaved: '草稿未保存。',
+    draftFileUnreadable: '无法读取文件“{name}”。请重试，或移除该文件后重新添加。',
+    draftKeyLocked: '草稿未保存。其中包含加密文件，而您的 GPG 密钥已锁定。'
   }
 };

@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: 'Lozinke se ne poklapaju. Pokušajte ponovo.',
     missingPublicKeys: 'Nije moguće kriptovati poruku: Nedostaju javni ključevi za:\n{keys}',
     imageUnreadable: 'Poruka nije poslata jer nije bilo moguće pročitati sliku u njoj. Pokušajte ponovo ili uklonite sliku i umetnite je ponovo.',
-    fileUnreadable: 'Poruka nije poslata jer nije bilo moguće pročitati datoteku „{name}“. Pokušajte ponovo ili uklonite datoteku i priložite je ponovo.'
+    fileUnreadable: 'Poruka nije poslata jer nije bilo moguće pročitati datoteku „{name}“. Pokušajte ponovo ili uklonite datoteku i priložite je ponovo.',
+    keyLocked: 'Ova poruka je šifrovana, a vaš GPG ključ je zaključan.',
+    draftNotSaved: 'Nacrt nije sačuvan.',
+    draftFileUnreadable: 'Nije bilo moguće pročitati datoteku „{name}“. Pokušajte ponovo ili uklonite datoteku i priložite je ponovo.',
+    draftKeyLocked: 'Nacrt nije sačuvan. Sadrži šifrovane datoteke, a vaš GPG ključ je zaključan.'
   }
 };

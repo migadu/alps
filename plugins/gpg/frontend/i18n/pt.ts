@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: 'As frases de acesso não coincidem. Por favor, tente novamente.',
     missingPublicKeys: 'Não é possível encriptar: faltam chaves públicas para:\n{keys}',
     imageUnreadable: 'A mensagem não foi enviada porque não foi possível ler uma imagem nela contida. Tente novamente ou remova a imagem e volte a inseri-la.',
-    fileUnreadable: 'A mensagem não foi enviada porque não foi possível ler o ficheiro «{name}». Tente novamente ou remova o ficheiro e volte a anexá-lo.'
+    fileUnreadable: 'A mensagem não foi enviada porque não foi possível ler o ficheiro «{name}». Tente novamente ou remova o ficheiro e volte a anexá-lo.',
+    keyLocked: 'Esta mensagem está cifrada e a sua chave GPG está bloqueada.',
+    draftNotSaved: 'O rascunho não foi guardado.',
+    draftFileUnreadable: 'Não foi possível ler o ficheiro «{name}». Tente novamente ou remova o ficheiro e volte a anexá-lo.',
+    draftKeyLocked: 'O rascunho não foi guardado. Contém ficheiros cifrados e a sua chave GPG está bloqueada.'
   }
 };

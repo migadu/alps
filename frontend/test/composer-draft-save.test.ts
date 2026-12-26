@@ -287,6 +287,7 @@ describe('the answer to a save', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     land({
       uid: '8', mailbox: 'Drafts',
       attachments: [storedPart('ledger.txt', '3', { partPath: '2' }), storedPart('notes.txt', '2', { uuid: 'u1' })],
@@ -315,6 +316,7 @@ describe('the answer to a save', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     await el.updateComplete;
     el._removeAttachment(0);
     land({
@@ -869,6 +871,7 @@ describe('an upload the server no longer holds', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => !!finish, 'the save request');
     const closing = el._handleCloseClick();
     finish(gone('u1'));
     await saving;
@@ -1035,6 +1038,7 @@ describe('an upload the server no longer holds', () => {
     const el = await mount<El>('alps-floating-composer', { instance, composeStore: store, i18nStore });
 
     const saving = el._saveDraft();
+    await waitFor(() => !!answerSave, 'the save request');
     const send = el._handleSend();
     await waitFor(() => toasts.length > 0, 'the undo toast');
     answerSave(gone('u1'));
@@ -1381,6 +1385,7 @@ describe('a rich quote after a committed plain-text save', () => {
     const finish = heldSave();
     const { store, el, id } = await open();
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     MessageCache.clear();
     finish({ uid: '8', mailbox: 'Drafts', attachments: [] });
     await saving;
@@ -1437,6 +1442,7 @@ describe("an answer's quote images after a plain-text save", () => {
     const land = heldSave();
     const { store, id, el, body } = await open();
     const saving = el._saveDraft();
+    await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length > 0, 'the save request');
     await waitFor(() => vi.mocked(messageOperations.saveDraft).mock.calls.length === 1, 'the plain-text save');
 
     await toHtml(store, id, el, body);

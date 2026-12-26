@@ -64,6 +64,10 @@ export default {
         passphraseMismatch: 'De wachtwoordzinnen komen niet overeen. Probeer het opnieuw.',
         missingPublicKeys: 'Versleutelen niet mogelijk. Publieke sleutels ontbreken voor:\n{keys}',
         imageUnreadable: 'Het bericht is niet verzonden, omdat een afbeelding erin niet kon worden gelezen. Probeer het opnieuw, of verwijder de afbeelding en voeg deze opnieuw in.',
-        fileUnreadable: 'Het bericht is niet verzonden, omdat het bestand “{name}” niet kon worden gelezen. Probeer het opnieuw, of verwijder het bestand en voeg het opnieuw bij.'
+        fileUnreadable: 'Het bericht is niet verzonden, omdat het bestand “{name}” niet kon worden gelezen. Probeer het opnieuw, of verwijder het bestand en voeg het opnieuw bij.',
+        keyLocked: 'Dit bericht is versleuteld en je GPG-sleutel is vergrendeld.',
+        draftNotSaved: 'Het concept is niet opgeslagen.',
+        draftFileUnreadable: 'Het bestand “{name}” kon niet worden gelezen. Probeer het opnieuw, of verwijder het bestand en voeg het opnieuw bij.',
+        draftKeyLocked: 'Het concept is niet opgeslagen. Het bevat versleutelde bestanden en je GPG-sleutel is vergrendeld.'
     }
 };

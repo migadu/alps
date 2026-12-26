@@ -65,6 +65,10 @@ export default {
     passphraseMismatch: 'Frasa sandi tidak cocok. Coba lagi.',
     missingPublicKeys: 'Tidak dapat mengenkripsi: kunci publik tidak ditemukan untuk:\n{keys}',
     imageUnreadable: 'Pesan tidak dikirim karena gambar di dalamnya tidak dapat dibaca. Coba lagi, atau hapus gambar itu lalu sisipkan kembali.',
-    fileUnreadable: 'Pesan tidak dikirim karena file “{name}” tidak dapat dibaca. Coba lagi, atau hapus file itu lalu lampirkan kembali.'
+    fileUnreadable: 'Pesan tidak dikirim karena file “{name}” tidak dapat dibaca. Coba lagi, atau hapus file itu lalu lampirkan kembali.',
+    keyLocked: 'Pesan ini terenkripsi, dan kunci GPG Anda terkunci.',
+    draftNotSaved: 'Draf belum disimpan.',
+    draftFileUnreadable: 'File “{name}” tidak dapat dibaca. Coba lagi, atau hapus file itu lalu lampirkan kembali.',
+    draftKeyLocked: 'Draf belum disimpan. Draf ini berisi file terenkripsi, dan kunci GPG Anda terkunci.'
   }
 };

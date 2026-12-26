@@ -3,9 +3,9 @@ import { customElement, eventOptions, property, state } from 'lit/decorators.js'
 import { consume } from '@lit/context';
 import {
   appendAttachmentFields, appendSenderFields, bccRecipients, composeContext,
-  attachmentSource, discardedInlineAfterSave, draftContentKey, incompleteSender, keptAfterSave, localFile,
-  postedAttachments, quoteSourceAfterSave, recoverUploads, releaseOmittedUploads,
-  recipientField, reconcileSavedAttachments, uploadGone,
+  attachmentSource, discardedInlineAfterSave, draftContentKey, DraftRefusedError, enclosedAfterSave, incompleteSender,
+  keptAfterSave, localFile, losesEnclosed, postedAttachments, prepareDraft, quoteSourceAfterSave, recoverUploads,
+  releaseOmittedUploads, recipientField, reconcileSavedAttachments, uploadGone,
 } from '../store/compose-store';
 import type { ComposerInstance, ComposeStore } from '../store/compose-store';
 import { handleAttachClick, abortUpload, deleteAttachment, uploadFiles, clipboardImages, imageTypes } from '../utils/attachment-utils';
@@ -36,6 +36,11 @@ import { motionStyles } from '../utils/motion';
 import { findIdentity, identityAddress, sameAddress, senderLabel } from '../utils/identities';
 const UNDO_TOAST_TIMEOUT_MS = 5000;
 const CUSTOM_SENDER = ':custom:';
+
+/** Stands for an image inside an encrypted draft that this page has not
+ * decrypted, as after it was loaded again: a frame with nothing in it. */
+const UNREAD_IMAGE = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64"><rect x="1" y="1" width="94" height="62" rx="6" fill="none" stroke="#888" stroke-width="2" stroke-dasharray="6 5"/></svg>');
 
 /** A draft on the server: its mailbox, and its UID there. */
 type StoredDraft = { mailbox: string; uid: string };
@@ -89,6 +94,8 @@ export class AlpsFloatingComposer extends LitElement {
    * edits unsaved.
    */
   private storedDraft: { uid: string; key: string } | null = null;
+  /** The last save failed for a reason the user has been told. */
+  private saveRefusalSaid = false;
   /** Set once a discard is under way: no save may store the draft again. */
   private discarding = false;
   /** Uploads already in flight when Save & close hid this window: each one
@@ -278,14 +285,15 @@ export class AlpsFloatingComposer extends LitElement {
    * A save that finds its window gone answers with the draft it stored, as
    * safe as `true`: a discard closes the window without waiting for the save,
    * and deletes that draft once it knows it (see `_performDiscard`).
+   *
+   * With `ask`, for a save the user is waiting for, a plugin may ask for what
+   * it needs, such as a passphrase. The autosave interrupts nobody's typing.
    */
-  private draftSizeRefused = false;
-
-  private _saveDraft(): Promise<boolean | StoredDraft> {
+  private _saveDraft(ask = false): Promise<boolean | StoredDraft> {
     // A save is already in flight; a second one now would race it.
     if (this.savingPromise || this.composeStore?.switchingAccount) return Promise.resolve(false);
-    this.draftSizeRefused = false;
-    const running = this._saveDraftWithoutGoneUploads().finally(() => {
+    this.saveRefusalSaid = false;
+    const running = this._saveDraftWithoutGoneUploads(ask).finally(() => {
       if (this.savingPromise === running) this.savingPromise = null;
     });
     this.savingPromise = running;
@@ -300,18 +308,22 @@ export class AlpsFloatingComposer extends LitElement {
    * server names every upload it lacks at once, so a second refusal is one
    * more let go between the two requests, left to the next autosave.
    */
-  private async _saveDraftWithoutGoneUploads(): Promise<boolean | StoredDraft> {
+  private async _saveDraftWithoutGoneUploads(ask: boolean): Promise<boolean | StoredDraft> {
     const id = this.instance.id;
     for (let attempt = 1; ; attempt++) {
       try {
-        return await this._doSaveDraft();
+        return await this._doSaveDraft(ask);
       } catch (error) {
+        if (error instanceof DraftRefusedError) {
+          this.saveRefusalSaid = error.said;
+          return false;
+        }
         if (error instanceof ComposeAccountChangedError) {
           this._accountChanged();
           return false;
         }
         if (error instanceof MessageTooLargeError) {
-          this.draftSizeRefused = true;
+          this.saveRefusalSaid = true;
           this._toastMessageTooLarge();
           return false;
         }
@@ -358,7 +370,7 @@ export class AlpsFloatingComposer extends LitElement {
     }));
   }
 
-  private async _doSaveDraft(): Promise<boolean | StoredDraft> {
+  private async _doSaveDraft(ask: boolean): Promise<boolean | StoredDraft> {
     const id = this.instance.id;
     const generation = MessageCache.generation();
     const currentInstance = this.composeStore.getComposer(id) || this.instance;
@@ -370,7 +382,7 @@ export class AlpsFloatingComposer extends LitElement {
 
     // Check if we have anything to save
     const hasRecipient = (currentInstance.to?.length || 0) > 0 || (currentInstance.cc?.length || 0) > 0 || (currentInstance.bcc?.length || 0) > 0;
-    const hasAttachments = postedAttachments(currentInstance).some(a => !a.signatureImage && (a.uuid || a.partPath));
+    const hasAttachments = postedAttachments(currentInstance).some(a => !a.signatureImage && (a.uuid || a.partPath || a.enclosed));
     const textIsJustInitial = currentInstance.text?.trim() === currentInstance.initialText?.trim();
     const hasContent = !textIsJustInitial || (currentInstance.subject?.trim().length || 0) > 0 || hasAttachments;
     // Only for a message never stored. A stored draft emptied to blank is
@@ -407,11 +419,14 @@ export class AlpsFloatingComposer extends LitElement {
       const bcc = this._bccRecipients(currentInstance);
       const formData = this._buildFormData(currentInstance, bcc);
       formData.append('save_as_draft', '1');
+      const { form, enclosed } = await prepareDraft(formData, currentInstance, { ask, i18nStore: this.i18nStore });
+      // Discarded, or signed out, meanwhile: there is nothing left to store.
+      if (generation !== MessageCache.generation() || !this.composeStore.getComposer(id)) return false;
 
       // Not known again until this save is answered: one that fails or times
       // out may still have been stored by the server, under a new UID.
       this.storedDraft = null;
-      const result = await messageOperations.saveDraft(formData, this.composeStore.account);
+      const result = await messageOperations.saveDraft(form, this.composeStore.account);
       if (result) this.accountChanged = false;
 
       // A save can finish after sign-out/account switching, or after its
@@ -451,13 +466,14 @@ export class AlpsFloatingComposer extends LitElement {
             size: result.size,
             // A file the request carried: an upload still in flight is not in
             // this draft, and the quote's own images are not files.
-            hasAttachments: (currentInstance.attachments || []).some(a => !a.inline && (a.uuid || a.partPath))
+            // An encrypted draft is listed with the file that holds it.
+            hasAttachments: !!enclosed || (currentInstance.attachments || []).some(a => !a.inline && (a.uuid || a.partPath))
           }
         }));
       }
 
       if (result) {
-        releaseOmittedUploads(currentInstance);
+        releaseOmittedUploads(currentInstance, form);
         // Clean only if nothing changed while the request was out. What was
         // typed meanwhile is not in this draft, and marking it clean let a
         // close, which saves only a dirty composer, or a sign-out drop it.
@@ -467,7 +483,9 @@ export class AlpsFloatingComposer extends LitElement {
           draftUid: result.uid,
           draftMailbox: result.mailbox
         };
-        if (result.attachments) {
+        if (enclosed) {
+          updates.attachments = enclosedAfterSave(latest.attachments || [], currentInstance.attachments || [], enclosed);
+        } else if (result.attachments) {
           // Entry by entry, from the composer as it is now. Each entry this
           // save carried becomes the part it is stored as, which the answer
           // names by the upload or the earlier part it came from; one picked
@@ -484,7 +502,8 @@ export class AlpsFloatingComposer extends LitElement {
         // The quote of a draft being edited follows the draft: see quoteSourceAfterSave.
         const quoteSource = quoteSourceAfterSave(currentInstance, result);
         if (quoteSource) updates.quoteSource = quoteSource;
-        Object.assign(updates, discardedInlineAfterSave(latest, currentInstance, result));
+        // An encrypted draft's structure says nothing of what is inside it.
+        Object.assign(updates, discardedInlineAfterSave(latest, currentInstance, enclosed ? {} : result));
         this.composeStore.updateComposer(this.instance.id, updates);
 
         // If the composer became dirty while saving, or new attachments were added, schedule another save
@@ -619,7 +638,7 @@ export class AlpsFloatingComposer extends LitElement {
     await this.savingPromise?.catch(() => false);
     if (!this.isConnected || !this.composeStore.getComposer(this.instance.id)) return;
     if (this._keepOpenForMissingUploads()) return;
-    if (await this._saveDraft()) {
+    if (await this._saveDraft(true)) {
       if (!this.isConnected || !this.composeStore.getComposer(this.instance.id)) return;
       if (this._keepOpenForMissingUploads(false)) return;
       // Its draft was opened again meanwhile, and the window with it.
@@ -631,7 +650,7 @@ export class AlpsFloatingComposer extends LitElement {
     // Take the window back out of its closing state, or it stays on screen
     // with no way to complete the gesture.
     this.composeStore.updateComposer(this.instance.id, { closing: false } as any);
-    if (this.draftSizeRefused || this.accountChanged) return;
+    if (this.saveRefusalSaid || this.accountChanged) return;
     window.dispatchEvent(new CustomEvent('show-toast', {
       detail: {
         message: this.i18nStore?.t('composer.draftSaveFailedKeepOpen')
@@ -711,9 +730,9 @@ export class AlpsFloatingComposer extends LitElement {
     if (this._keepOpenForMissingUploads()) return;
     const current = this.composeStore.getComposer(this.instance.id) || this.instance;
     if (current.dirty) {
-      const saved = await this._saveDraft();
+      const saved = await this._saveDraft(true);
       if (!saved) {
-        if (this.draftSizeRefused || this.accountChanged) return;
+        if (this.saveRefusalSaid || this.accountChanged) return;
         window.dispatchEvent(new CustomEvent('show-toast', {
           detail: {
             message: this.i18nStore?.t('composer.draftSaveFailedKeepOpen')
@@ -1118,18 +1137,24 @@ export class AlpsFloatingComposer extends LitElement {
       const { results: presendResults, failed: presendFailed } =
         await registry.invokeHookSettled('composer:presend', { composer: this, formData: finalFormData, instance: currentInstance });
       if (this._sendCutShort(id)) return;
-      let abortSend = presendFailed > 0;
+      let unsent = presendFailed > 0;
+      let abortSend = false;
+      let encrypted = false;
       for (const res of presendResults) {
-        if (res instanceof FormData) finalFormData = res;
-        else if (res === false) abortSend = true;
+        if (res instanceof FormData) {
+          finalFormData = res;
+          encrypted ||= res.has('pgp_mime');
+        } else if (res === false) abortSend = true;
       }
+      // Nor does a message go without a file it lists: see prepareDraft.
+      if (!abortSend && !encrypted && losesEnclosed(currentInstance)) unsent = true;
 
-      if (abortSend) {
+      if (abortSend || unsent) {
         this.composeStore.updateComposer(id, { isSending: false, minimized: false });
         this.composeStore.bringComposerToFront(id);
         // A hook that threw refused nothing on purpose, so say so — an aborted
         // send with no explanation reads as the button not working.
-        if (presendFailed > 0) {
+        if (unsent) {
           window.dispatchEvent(new CustomEvent('show-toast', {
             detail: { message: this.i18nStore?.t('composer.presendFailed'), type: 'error', duration: 5000 }
           }));
@@ -1389,7 +1414,9 @@ export class AlpsFloatingComposer extends LitElement {
 
   private _imageSource = (id: string): File | string | undefined => {
     const c = this.composeStore.getComposer(this.instance.id) ?? this.instance;
-    return attachmentSource(c, c.attachments?.find(a => a.inline && a.contentId === id));
+    const image = c.attachments?.find(a => a.inline && a.contentId === id);
+    // The editor lets go of an image with no source, and the message with it.
+    return attachmentSource(c, image) ?? (image?.enclosed ? UNREAD_IMAGE : undefined);
   };
 
   private _pickImages() {
