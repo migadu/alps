@@ -293,6 +293,13 @@ describe('the signature of decrypted content', () => {
       expect(await read()).toContain('gpg.signatureUnverified');
     });
 
+    it('but not when two contacts hold different keys for the sender', async () => {
+      const card = { email: 'ada@example.com', public_key: 'ADA-KEY' };
+      contacts(() => new Response(JSON.stringify({ contacts: [card, card] })));
+      pgp.readKey.mockResolvedValueOnce(key).mockResolvedValueOnce({ ...key, getFingerprint: () => 'another' });
+      expect(await read()).toContain('gpg.signatureUnverified');
+    });
+
     it('as a notice, and a signature that fails with the key as a warning', async () => {
       const variant = async () => {
         const payload = { content, i18nStore, banners: [], message: { Envelope: { From: [sender] } } };
