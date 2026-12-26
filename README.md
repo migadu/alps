@@ -39,7 +39,7 @@ Run the alps backend server:
 
     go run ./cmd/alps -config config.toml
 
-ALPS listens on `[server] addr`, default `:1323`. `alps -version` prints the version, commit and build date.
+ALPS listens on `[server] addr`, default `:1323`. `alps -version` prints the version, commit and build date. On OpenBSD, `-pledge enforce` restricts the process with pledge(2) and unveil(2) ([Operating ALPS](docs/OPERATIONS.md#8-restricting-the-process-on-openbsd)).
 
 ### Building
 
@@ -48,10 +48,13 @@ ALPS listens on `[server] addr`, default `:1323`. `alps -version` prints the ver
 `make build` (the default target) writes `build/alps` with the version, commit and date stamped in for `alps -version`. It does not rebuild the frontend: the binary embeds `frontend/dist` as it is at compile time. The other targets:
 
 - `make build-linux` and `make build-freebsd` cross-compile static amd64 binaries (`CGO_ENABLED=0`) to `build/alps-linux-amd64` and `build/alps-freebsd-amd64`.
+- `make build-openbsd` cross-compiles `build/alps-openbsd-amd64` and `build/alps-openbsd-arm64`. For one architecture, run `make build-openbsd-amd64` or `make build-openbsd-arm64`. Both binaries use the OpenBSD dynamic loader even with cgo disabled.
 - `make install` runs `go install`.
 - `make build-frontend` runs `npm install` and `npm run build` in `frontend`, which rebuilds `frontend/dist` (see below).
 - `make test`, `make test-coverage`, `make test-frontend` and `make test-e2e` run the tests, and `make test-all` runs the Go, frontend unit and browser tests in turn (see [Running the tests](#running-the-tests)).
 - `make clean` removes `build/`, and `make help` lists the targets.
+
+For the release ZIPs and `SHA256SUMS`, see [Packaging a Release](docs/OPERATIONS.md#packaging-a-release).
 
 `./run.sh` rebuilds `frontend/dist` and then runs `go run ./cmd/alps --config config.toml`. It does not run `npm install`, so run that in `frontend` once first.
 
@@ -89,7 +92,7 @@ ALPS has three test tiers:
 - Frontend unit tests (Vitest): `cd frontend && npm install && npm test` (or `make test-frontend`), which typechecks the tests first.
 - Browser tests: `scripts/e2e.sh` (or `make test-e2e`), which needs PostgreSQL with the `pg_trgm` and `btree_gin` extensions, a sora checkout (default `../sora`) and Playwright's Chromium (see [Testing](docs/E2E.md)). It rebuilds `frontend/dist` first, unless `E2E_SKIP_BUILD=1` is set.
 
-`make test-all` runs all three in turn. The [Build workflow](.github/workflows/build.yml) builds ALPS on Linux and Windows and runs the Go tests and the frontend unit tests on every pull request, but not the browser tests, so run those yourself before opening a pull request that touches the interface.
+`make test-all` runs all three in turn. On every pull request, the [Build workflow](.github/workflows/build.yml) builds ALPS on Linux and Windows and runs the Go and frontend unit tests. It also cross-compiles the server and its `cmd/alps` tests for OpenBSD amd64 and arm64. Run `go test ./cmd/alps` on OpenBSD to exercise pledge(2) and unveil(2). Run the browser tests locally before opening a pull request that touches the interface.
 
 ## Documentation
 

@@ -155,6 +155,8 @@ Mail work nobody is waiting on goes through `ctx.Session.DoBackgroundMail(ctx.Re
 
 A `GoPlugin` also serves static files from `plugins/<name>/public/assets` at `GET /plugins/<name>/assets/...`. They are read from disk relative to ALPS's working directory, not embedded in the binary, and served without a session, so put nothing there that needs a sign-in. No in-tree plugin has such a directory.
 
+With [`-pledge` on OpenBSD](OPERATIONS.md#8-restricting-the-process-on-openbsd), install the asset directory before startup without symbolic links in its path. ALPS keeps read access to the asset directories of loaded plugins.
+
 ### Registering the Plugin
 
 To compile your plugin into the ALPS binary, you must import it anonymously in `cmd/alps/plugins.go`:

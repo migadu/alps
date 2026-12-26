@@ -1,5 +1,5 @@
-# Builds the frontend and the server on Linux and Windows, checks that the tracked
-# frontend/dist matches the source, and runs the Go and frontend unit tests.
+# Builds the frontend and the server on Linux and Windows, cross-compiles for OpenBSD,
+# checks that frontend/dist matches the source, and runs the Go and frontend unit tests.
 # The browser tests need sora and PostgreSQL and are not run here (see docs/E2E.md).
 name: Build
 
@@ -64,6 +64,22 @@ jobs:
       - name: Build server
         run: go build ./cmd/alps
 
+      - name: Cross-compile the OpenBSD server and tests (amd64 and arm64)
+        if: runner.os == 'Linux'
+        run: |
+          make build-openbsd
+          for arch in amd64 arm64; do
+            binary="build/alps-openbsd-$arch"
+            go version -m "$binary" | grep -w 'GOOS=openbsd'
+            go version -m "$binary" | grep -w "GOARCH=$arch"
+            GOOS=openbsd GOARCH="$arch" go test -c -o "$RUNNER_TEMP/alps-openbsd-$arch.test" ./cmd/alps
+          done
+
+      # Windows chooses the temp directory from TMP or TEMP, ignoring TMPDIR.
+      - name: Test temp directory and BIMI cache isolation on Windows
+        if: runner.os == 'Windows'
+        run: go test -run '^Test(BIMICache|RunUsesGOTMPDIR)' ./internal/testtemp ./plugins/base
+
   test:
     name: Test
     runs-on: ubuntu-latest
@@ -95,6 +111,9 @@ jobs:
 
       - name: Vet
         run: go vet ./...
+
+      - name: Vet for OpenBSD
+        run: GOOS=openbsd go vet ./cmd/alps
 
       - name: Go tests
         run: go test ./...

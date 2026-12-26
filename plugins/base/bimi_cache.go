@@ -31,15 +31,23 @@ func newBIMICache(root *os.Root, selector, domain string) bimiCache {
 	return bimiCache{root, key, hex.EncodeToString(key[:])[:3] + ".bimi"}
 }
 
-// Work through the opened directory for both requests and cleanup. An
+type bimiCacheOp uint8
+
+const (
+	bimiUpgrade bimiCacheOp = iota // only at startup, before pledge(2)
+	bimiLookup
+	bimiCleanup
+)
+
+// Work through the opened directory for startup, requests and cleanup. An
 // unavailable or unsuitable directory simply leaves lookups uncached.
-func openBIMICache(create bool) (*os.Root, error) {
-	temp, err := os.OpenRoot(os.TempDir())
+func openBIMICache(op bimiCacheOp) (*os.Root, error) {
+	temp, err := openBIMITempDir()
 	if err != nil {
 		return nil, err
 	}
 	defer temp.Close()
-	if create {
+	if op == bimiLookup {
 		if err := temp.Mkdir(bimiCacheDir, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 			return nil, err
 		}
@@ -56,7 +64,7 @@ func openBIMICache(create bool) (*os.Root, error) {
 		return nil, err
 	}
 	info, err := root.Stat(".")
-	if err != nil || !os.SameFile(dir, info) || !privateBIMIDirectory(root, info) {
+	if err != nil || !os.SameFile(dir, info) || !privateBIMIDirectory(root, info, op) {
 		root.Close()
 		return nil, errors.New("BIMI cache needs a private directory")
 	}
@@ -125,7 +133,7 @@ func (c bimiCache) write(answer bimiAnswer, body []byte) {
 }
 
 func cleanupBIMIAvatars() error {
-	root, err := openBIMICache(false)
+	root, err := openBIMICache(bimiCleanup)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

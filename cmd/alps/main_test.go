@@ -3,8 +3,13 @@ package main
 import (
 	"testing"
 
+	"github.com/migadu/alps/internal/testtemp"
 	"github.com/migadu/alps/tlsmanager"
 )
+
+func TestMain(m *testing.M) {
+	testtemp.Run(m)
+}
 
 func TestBuildTLSConfig_DefaultStorageProvider(t *testing.T) {
 	cfg := TLSConfig{

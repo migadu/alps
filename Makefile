@@ -1,9 +1,12 @@
 .PHONY: all clean build build-frontend install build-freebsd build-linux help test test-coverage test-frontend test-e2e test-all site
+.PHONY: build-openbsd build-openbsd-amd64 build-openbsd-arm64
 
 # Binary names
 ALPS_BINARY ?= build/alps
 ALPS_FREEBSD_BINARY ?= build/alps-freebsd-amd64
 ALPS_LINUX_BINARY ?= build/alps-linux-amd64
+ALPS_OPENBSD_AMD64_BINARY ?= build/alps-openbsd-amd64
+ALPS_OPENBSD_ARM64_BINARY ?= build/alps-openbsd-arm64
 
 # Version information
 VERSION ?= $(shell git describe --tags --always --dirty --match='v*' 2>/dev/null || echo "dev")
@@ -36,6 +39,15 @@ build-freebsd:
 # Cross-compile for Linux
 build-linux:
 	CGO_ENABLED=0 GOARCH=amd64 GOOS=linux go build $(LDFLAGS) -o $(ALPS_LINUX_BINARY) ./cmd/alps
+
+# Cross-compile for OpenBSD
+build-openbsd: build-openbsd-amd64 build-openbsd-arm64
+
+build-openbsd-amd64:
+	CGO_ENABLED=0 GOARCH=amd64 GOOS=openbsd go build $(LDFLAGS) -o $(ALPS_OPENBSD_AMD64_BINARY) ./cmd/alps
+
+build-openbsd-arm64:
+	CGO_ENABLED=0 GOARCH=arm64 GOOS=openbsd go build $(LDFLAGS) -o $(ALPS_OPENBSD_ARM64_BINARY) ./cmd/alps
 
 # Clean build artifacts
 clean:
@@ -80,6 +92,8 @@ help:
 	@echo "  install        - Install to GOPATH/bin"
 	@echo "  build-freebsd  - Cross-compile for FreeBSD amd64"
 	@echo "  build-linux    - Cross-compile for Linux amd64"
+	@echo "  build-openbsd  - Cross-compile for OpenBSD amd64 and arm64"
+	@echo "                   Use build-openbsd-amd64 or build-openbsd-arm64 for just one"
 	@echo "  clean          - Remove build artifacts"
 	@echo "  test           - Run the Go tests"
 	@echo "  test-frontend  - Run the frontend unit tests (typecheck, then Vitest)"

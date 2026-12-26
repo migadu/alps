@@ -745,3 +745,21 @@ func (o *Options) RoutesService(service string) bool {
 	}
 	return false
 }
+
+// EachBackend calls f with the mail store of every configured backend and its
+// password options, nil when it has none. The backends that template and
+// autodiscover find are not configured one by one; they are always imap.
+func (o *Options) EachBackend(f func(store provider.Options, password map[string]interface{})) {
+	if o == nil {
+		return
+	}
+	if o.Default != nil {
+		f(o.Default, o.DefaultServices.password)
+	}
+	for domain, store := range o.Domains {
+		f(store, o.DomainServices[domain].password)
+	}
+	for _, route := range o.Routes {
+		f(route.options, route.services.password)
+	}
+}

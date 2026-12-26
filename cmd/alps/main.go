@@ -52,9 +52,16 @@ func run() int {
 		options      alps.Options
 		configFile   string
 		printVersion bool
+		pledgeMode   string
 	)
 	flag.StringVar(&configFile, "config", "", "path to TOML configuration file")
 	flag.BoolVar(&printVersion, "version", false, "print version information and exit")
+	// A Func, so that an empty value is an error and not a server without the
+	// protection it was asked for.
+	flag.Func("pledge", "restrict the process with pledge(2) and unveil(2) before serving, on OpenBSD only; `mode` is enforce or test", func(value string) (err error) {
+		pledgeMode, err = parsePledgeMode(value)
+		return err
+	})
 
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "usage: alps -config <path-to-config.toml>\n")
@@ -62,6 +69,12 @@ func run() int {
 	}
 
 	flag.Parse()
+	// Parsing stops at the first positional argument. Every flag must be read.
+	if flag.NArg() != 0 {
+		fmt.Fprintln(os.Stderr, "Error: unexpected argument (alps accepts only flags)")
+		flag.Usage()
+		return 2
+	}
 
 	if printVersion {
 		fmt.Printf("alps %s (%s) built at %s\n", version, commit, date)
@@ -91,10 +104,20 @@ func run() int {
 		options.Version = version
 	}
 
-	// Apply config file values
+	// With -pledge, unveil must use the configured temp directory.
 	if config.Server.TempDir != "" {
 		if err := os.Setenv("TMPDIR", config.Server.TempDir); err != nil {
+			if pledgeMode != "" {
+				fmt.Fprintf(os.Stderr, "Error: failed to set TMPDIR from [server] temp_dir: %v\n", err)
+				return 1
+			}
 			fmt.Fprintf(os.Stderr, "Warning: failed to set TMPDIR: %v\n", err)
+		}
+	}
+	if pledgeMode != "" {
+		if err := checkPledge(config, &options); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			return 1
 		}
 	}
 
@@ -243,6 +266,14 @@ func run() int {
 	// An event stream lasts until the page goes, and the shutdown below
 	// would wait out its deadline for them.
 	httpServer.RegisterOnShutdown(safego.Func("ending the event streams", safego.Log(logger.Slog()), s.EndEventStreams))
+
+	if pledgeMode != "" {
+		if err := restrictProcess(pledgeMode, os.TempDir(), logger, s.LoadedPluginNames()...); err != nil {
+			logger.Errorf("pledge: %v", err)
+			return 1
+		}
+		logger.Infof("pledge: %s mode, pledge and unveil in effect", pledgeMode)
+	}
 
 	listenerErrors := make(chan error, 1)
 	go func() {
