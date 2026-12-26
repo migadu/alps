@@ -29,7 +29,7 @@ import { sanitizeMessageHTML, sanitizeQuotedHTML } from '../utils/html-sanitizer
 import { formatAddrs, generateQuote } from '../utils/email-quote';
 import { replyContext } from '../utils/reply-context';
 import { carriedParts } from '../utils/attachment-utils';
-import { composeContext, ComposeStore } from '../store/compose-store';
+import { composeContext, ComposeStore, type ComposerInstance } from '../store/compose-store';
 import { Logger } from '../utils/logger';
 import { mailboxOf, messageKey } from '../utils/message-key';
 import { registry } from '../plugin-registry';
@@ -56,6 +56,8 @@ interface ThreadMessageItem {
   hasHtml: boolean;
   hasText: boolean;
   activeBanners: any[];
+  /** What a plugin has a reply to it start with (see the reader:content hook). */
+  replyWith?: Partial<ComposerInstance>;
   allowRemoteResources: boolean;
   hasRemoteResources: boolean;
   isSent: boolean;
@@ -238,7 +240,8 @@ export class MessageReader extends LitElement {
       // carry the inline parts the quote shows: see inlinePartsOf.
       const attachments = carriedParts(action === 'forward' ? this.attachments : [], this.message.BodyStructure, quotedHtml);
 
-      const reply = action === 'reply' || action === 'replyAll' ? replyContext(this.message, this.message.Mailbox || this.mailbox) : {};
+      const reply = action === 'reply' || action === 'replyAll'
+        ? { ...replyContext(this.message, this.message.Mailbox || this.mailbox), ...this.replyWith } : {};
 
       this.composeStore.openComposer({
         subject,
@@ -447,6 +450,7 @@ export class MessageReader extends LitElement {
   /** The open message's body could not be read. See fetchItemBody. */
   @state() private loadFailed = false;
   @state() private activeBanners: any[] = [];
+  private replyWith?: Partial<ComposerInstance>;
   @state() private attachments: any[] = [];
   @state() private allowRemoteResources = false;
   @state() private hasRemoteResources = false;
@@ -1180,6 +1184,7 @@ export class MessageReader extends LitElement {
         this.hasHtml = false;
         this.hasText = false;
         this.activeBanners = [];
+        this.replyWith = undefined;
         this.threadItems = [];
       } else {
         // By key, not UID: a search of all mailboxes lists the same UID from
@@ -1645,6 +1650,7 @@ export class MessageReader extends LitElement {
       this.loading = true;
       this.loadFailed = false;
       this.activeBanners = [];
+      this.replyWith = undefined;
       this.allowRemoteResources = this.settingsStore?.getState().showRemoteContent === 'always';
       this.hasRemoteResources = false;
       this.threadItems = [];
@@ -2012,6 +2018,7 @@ export class MessageReader extends LitElement {
       let rawMessageHtml = item.rawMessageHtml;
       let shownHtml = item.shownHtml;
       let activeBanners = item.activeBanners;
+      let replyWith = item.replyWith;
       let hasRemoteResources = item.hasRemoteResources;
       // Set by a plugin for a body it decrypted, in which nothing remote is
       // loaded: not for a user who always loads it, and not on request.
@@ -2042,6 +2049,7 @@ export class MessageReader extends LitElement {
           }
           activeBanners = payload.banners || [];
           blockRemote = !!payload.blockRemoteContent;
+          replyWith = payload.replyWith;
           content = sanitize(shownHtml);
         } else if (read.RawText !== undefined || encrypted) {
           // Plain text has nothing remote to load. Kept from an HTML pass, the
@@ -2056,6 +2064,7 @@ export class MessageReader extends LitElement {
           }
           activeBanners = payload.banners || [];
           blockRemote = !!payload.blockRemoteContent;
+          replyWith = payload.replyWith;
           if (payload.isHtml) {
             mimeType = 'text/html';
             if (encrypted) {
@@ -2090,6 +2099,7 @@ export class MessageReader extends LitElement {
       item.rawMessageHtml = rawMessageHtml;
       item.shownHtml = shownHtml;
       item.activeBanners = activeBanners;
+      item.replyWith = replyWith;
       item.hasRemoteResources = hasRemoteResources;
       item.loadFailed = bodyFailed;
     } catch (e) {
@@ -2383,6 +2393,7 @@ export class MessageReader extends LitElement {
     this.hasHtml = item.hasHtml;
     this.hasText = item.hasText;
     this.activeBanners = item.activeBanners;
+    this.replyWith = item.replyWith;
     this.allowRemoteResources = item.allowRemoteResources;
     this.hasRemoteResources = item.hasRemoteResources;
     this.loadFailed = !!item.loadFailed;
@@ -2485,7 +2496,8 @@ export class MessageReader extends LitElement {
       // carry the inline parts the quote shows: see inlinePartsOf.
       const attachments = carriedParts(action === 'forward' ? item.attachments : [], item.message.BodyStructure, quotedHtml);
 
-      const reply = action === 'reply' || action === 'replyAll' ? replyContext(item.message, item.mailbox) : {};
+      const reply = action === 'reply' || action === 'replyAll'
+        ? { ...replyContext(item.message, item.mailbox), ...item.replyWith } : {};
 
       this.composeStore.openComposer({
         subject,
