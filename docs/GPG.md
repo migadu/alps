@@ -187,7 +187,9 @@ Use the download buttons below the encryption notice to save individual decrypte
 
 ### Inline PGP
 
-Before the reader shows a message body, the plugin looks for `-----BEGIN PGP MESSAGE-----` in it. If it finds one, it takes the text from there to the first `-----END PGP MESSAGE-----` after it; without such a line, the body is shown as it is, with no banner. It reads that block as an OpenPGP message, and only a block that reads leads it to unlock your private key and decrypt the block. The decrypted text replaces the block, and the message is then shown as HTML. Text around the block is kept.
+Before the reader shows a message body, the plugin looks for `-----BEGIN PGP MESSAGE-----` in it. If it finds one, it takes the text from there to the first `-----END PGP MESSAGE-----` after it; without such a line, the body is shown as it is, with no banner. It reads that block as an OpenPGP message, and only a block that reads leads it to unlock your private key and decrypt the block. The decrypted text replaces the block, and the message is then shown as HTML. Text around the block is kept, and in a plain-text body it is shown as written.
+
+In an HTML body, only a block that stands in the message's running text is decrypted. One anywhere else, such as in a tag, a comment, a link or a form control, is left as it is, with no banner, and your key is not asked for.
 
 - Decrypted text that is an HTML body, opening with a block tag such as `<p dir="auto">` and ending with a tag, is shown as HTML. Earlier versions of ALPS encrypted rich text that way. Any other text is HTML-escaped, with its line breaks kept, so text that only mentions a tag is shown as written.
 - Either way, the result then goes through the reader's HTML sanitizer, as any HTML message does.

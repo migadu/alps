@@ -54,3 +54,41 @@ describe('the text of a decrypted block', () => {
     expect(await read(data)).toBe(shown);
   });
 });
+
+describe('the message around a block', () => {
+  const block = '-----BEGIN PGP MESSAGE-----\nx\n-----END PGP MESSAGE-----';
+  const read = async (content: string, isHtml: boolean) => {
+    openpgp.decrypt.mockResolvedValue({ data: 'Hej' });
+    const payload = { content, isHtml, banners: [] as unknown[], i18nStore };
+    return { body: await handleReaderContent(payload), banners: payload.banners.length };
+  };
+
+  it.each([
+    [`<p>See below.</p><pre>${block}</pre>`, '<p>See below.</p><pre>Hej</pre>'],
+    [`<table><tr><td><font color="red">${block}</font></td></tr></table>`, '<table><tr><td><font color="red">Hej</font></td></tr></table>'],
+    [`${block}<br>-- <br>Ada`, 'Hej<br>-- <br>Ada'],
+    [`<p>alps-block <b title="alps-block">x</b></p><div>${block}</div>`, '<p>alps-block <b title="alps-block">x</b></p><div>Hej</div>'],
+  ])('is kept as HTML when the block stands in its text: %s', async (content, body) => {
+    expect(await read(content, true)).toEqual({ body, banners: 1 });
+  });
+
+  it.each([
+    ['an attribute', `<p title="${block}">Hello</p>`],
+    ['an attribute without quotes', `<p title=${block}>Hello</p>`],
+    ['a tag that does not end', `<p>Hello</p><p title="${block}`],
+    ['a link', `<a href="https://example.com/">${block}</a>`],
+    ['a comment', `<!-- ${block} --><p>Hello</p>`],
+    ['a style sheet', `<style>${block}</style><p>Hello</p>`],
+    ['a form control', `<textarea>${block}</textarea>`],
+    ['a drawing', `<svg><text>${block}</text></svg>`],
+  ])('is shown as received, and no key is asked for, when the block is in %s', async (_name, content) => {
+    expect(await read(content, true)).toEqual({ body: content, banners: 0 });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(openpgp.decrypt).not.toHaveBeenCalled();
+  });
+
+  it('is shown as written in a plain-text body', async () => {
+    const { body } = await read(`Use <b> & "quotes".\r\n\r\n${block}\r\n-- \r\nAda <ada@example.com>\r\n`, false);
+    expect(body).toBe('Use &lt;b&gt; &amp; &quot;quotes&quot;.<br/><br/>Hej<br/>-- <br/>Ada &lt;ada@example.com&gt;');
+  });
+});
