@@ -403,17 +403,17 @@ With Go's built-in resolver, ALPS reads the system's service names before it hid
 
 With `-pledge`, ALPS checks the temp directory before opening the log or setting up the BIMI cache. Startup stops if ALPS cannot set `TMPDIR` from `[server] temp_dir` or if the path does not resolve to an existing directory below the process's root. This also applies inside a chroot. Give ALPS one of its own with `temp_dir`, or all of `/tmp` stays visible to it.
 
-In a chroot(8), the paths are those inside it. `/etc/ssl/cert.pem`, which ALPS reads before it restricts itself, must be there too, or no TLS connection to a mail server can be verified.
+In a chroot(8), absolute paths start at the root of the chroot. ALPS loads trusted CA certificates before it restricts itself so it can verify TLS connections to mail servers. Install the OpenBSD CA bundle at `/etc/ssl/cert.pem` inside the chroot, or set [`SSL_CERT_FILE` or `SSL_CERT_DIR`](CONFIGURATION.md#11-environment-variables) to a bundle or certificate directory inside it.
 
 ### What It Does Not Work With
 
-With `-pledge`, ALPS refuses to start when the configuration has one of these, and names it:
+With `-pledge`, ALPS refuses to start if any of the following settings are in use. The error message names the incompatible settings.
 
-- `[logging] output = "syslog"`, which needs a unix socket;
-- `[tls] provider = "letsencrypt"`, which keeps certificates in `cache_dir`. `provider = "file"` works;
-- `[cluster]`, which has not been tested with it;
-- the maildir provider, even under several levels of `multi`, which needs the maildirs and the password file;
-- a `command` that changes passwords, in `[plugin.password.options]` or in a backend of `multi`, while the plugin is enabled. An `endpoint` works.
+- `[logging] output = "syslog"` needs a Unix socket.
+- `[tls]` with `enabled = true` and `provider = "letsencrypt"`. Let's Encrypt keeps certificates in `cache_dir`. The `"file"` provider works.
+- `[cluster]` with `enabled = true`. Clustering has not been tested with `-pledge`.
+- The maildir provider needs the maildirs and the password file, even under several levels of `multi`.
+- With the password plugin enabled, ALPS refuses a `command` in `[plugin.password.options]` or in a backend of `multi`. An `endpoint` works.
 
 ### Finding What Is Missing
 

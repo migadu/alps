@@ -97,6 +97,10 @@ func TestPledgeNamesWhatItDoesNotWorkWith(t *testing.T) {
 		"endpoint":       {smtp + imap + enabled + "[plugin.password.options]\nendpoint = \"https://api.example.test\"\n", nil},
 		"command unused": {smtp + imap + "[plugin.password.options]\n" + command, nil},
 		"multi of imap":  {smtp + multi + "[provider.multi.default]\n" + imapBackend + "[provider.multi.domains.\"a.test\"]\n" + imapBackend, nil},
+		"explicitly disabled TLS and cluster": {
+			smtp + imap + "[tls]\nenabled = false\nprovider = \"letsencrypt\"\n[cluster]\nenabled = false\n",
+			nil,
+		},
 
 		"syslog":       {smtp + imap + "[logging]\noutput = \"syslog\"\n", []string{`[logging] output = "syslog"`}},
 		"lets encrypt": {smtp + imap + "[tls]\nenabled = true\nprovider = \"letsencrypt\"\n", []string{`[tls] provider = "letsencrypt"`}},
