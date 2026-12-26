@@ -653,7 +653,7 @@ export class MessageReader extends LitElement {
       const accountGeneration = MessageCache.generation();
       const openWasReplaced = !!this.message && this.keyOf(this.message) === from;
       for (const item of readAgain) {
-        void this.fetchItemBody(item, !item.expanded).then(() => {
+        void this.fetchItemBody(item, !item.expanded, true).then(() => {
           // The first body may have been replaced before it could ask for
           // the conversation. Continue that opening from the saved draft.
           if (openWasReplaced && !this._conversation && this.isConnected

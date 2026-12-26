@@ -24,6 +24,7 @@ registry.registerHook('composer:toolbar', (payload: any) => {
             title="${composer.i18nStore?.t('gpg.toggleEncryption')}" 
             icon="lock"
             ?active=${isEncrypted}
+            .pressed=${isEncrypted}
             ?disabled=${isUnlocking(instance.id)}
             @click=${() => toggleLock(composer, instance.id)}>
         </alps-icon-btn>

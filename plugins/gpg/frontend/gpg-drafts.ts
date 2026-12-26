@@ -150,7 +150,7 @@ export const isUnlocking = (id: string): boolean => unlocking.has(id);
 export async function toggleLock(composer: { composeStore: ComposeStore; i18nStore: any; requestUpdate: () => void }, id: string): Promise<void> {
     const { composeStore: store, i18nStore } = composer;
     if (unlocking.has(id)) return;
-    const saving = (c: ComposerInstance) => !!c.isSaving && (c.attachments ?? []).some(a => a.uuid || a.partPath);
+    const saving = (c: ComposerInstance) => !!c.isSaving && (c.attachments ?? []).some(a => a.uuid || a.partPath || a.enclosed);
     const enclosed = (c: ComposerInstance) => (c.attachments ?? []).filter(a => a.enclosed);
 
     const start = store.getComposer(id);

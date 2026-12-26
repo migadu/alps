@@ -348,6 +348,18 @@ describe('the lock', () => {
     expect(now()).toMatchObject({ encryptGpg: false, dirty: false });
   });
 
+  it('exposes its toggle state with aria-pressed', async () => {
+    const { el } = await compose({ encryptGpg: false });
+    const button = () => lock(el).shadowRoot!.querySelector('button')!;
+    expect(button().getAttribute('aria-pressed')).toBe('false');
+    lock(el).click();
+    await update(el, {});
+    expect(button().getAttribute('aria-pressed')).toBe('true');
+    lock(el).click();
+    await update(el, {});
+    expect(button().getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('goes off once the files inside the draft are uploaded, and the next draft names them', async () => {
     const { el, now } = await compose({ attachments: [attached('u1', file('notes.txt', 'milk')), attached('u2', file('list.txt', 'eggs'))] });
     expect(await el._saveDraft()).toBe(true);
@@ -490,6 +502,42 @@ describe('after the page is loaded again', () => {
     await answerPrompt('right');
     await waitFor(() => now().encryptGpg === false, 'the lock to go off');
     expect(await Promise.all([...uploaded.values()].map(f => f.text()))).toEqual(['milk', 'pixels']);
+    expect(now().attachments).toMatchObject([{ uuid: 'up1' }, { uuid: 'up2', inline: true, contentId: 'chart@alps' }]);
+  });
+
+  it('waits for an in-flight save of enclosed files instead of re-reading the superseded draft', async () => {
+    const { store, id, el, now } = await restored();
+    store.updateComposer(id, { subject: 'Engines, again' });
+    expect(await el._saveDraft()).toBe(false);
+    toasts[0].detail.actionFn();
+    await answerPrompt('right');
+    await flush();
+
+    // Hold the replacement POST /messages so the lock is clicked while saving.
+    const baseFetch = globalThis.fetch as typeof fetch;
+    let releaseSave!: () => void;
+    let saveStarted = false;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/messages') {
+        saveStarted = true;
+        await new Promise<void>(resolve => { releaseSave = resolve; });
+      }
+      return baseFetch(url, init);
+    }));
+
+    const saving = el._saveDraft();
+    await waitFor(() => saveStarted, 'the save request');
+    const readsBefore = asked.filter(u => u === '/mailboxes/Drafts/messages/1/raw?part=2').length;
+
+    (el.shadowRoot!.querySelector('alps-icon-btn[icon="lock"]') as El).click();
+    expect(now().encryptGpg).toBe(true);
+    await flush();
+    expect(asked.filter(u => u === '/mailboxes/Drafts/messages/1/raw?part=2')).toHaveLength(readsBefore);
+
+    releaseSave();
+    expect(await saving).toBe(true);
+    await waitFor(() => now().encryptGpg === false, 'the lock to go off');
+    expect(asked.filter(u => u === '/mailboxes/Drafts/messages/1/raw?part=2')).toHaveLength(readsBefore);
     expect(now().attachments).toMatchObject([{ uuid: 'up1' }, { uuid: 'up2', inline: true, contentId: 'chart@alps' }]);
   });
 });
@@ -648,6 +696,40 @@ describe('Edit Draft', () => {
     await update(el, { message: { ...saved, _isAutosaveUpdate: true }, messages: [saved] });
     await waitFor(() => asked.includes('/mailboxes/Drafts/messages/2?view=html') && el.bodyLoads.size === 0, 'the second read');
     expect(el.threadItems[0].activeBanners).toHaveLength(1);
+    expect(prompt()).toBeNull();
+  });
+
+  it('asks for no passphrase when a draft-autosaved event restarts an in-flight read', async () => {
+    await storedDraft({ attachments: [] });
+    const saved = { ...message, UID: '2' };
+    drafts.set('2', drafts.get('1')!);
+    let releaseFirst!: () => void;
+    parts['/mailboxes/Drafts/messages/1?view=html'] = () => new Response(JSON.stringify({ Message: message, Attachments: [] }));
+    parts['/mailboxes/Drafts/messages/2?view=html'] = () => new Response(JSON.stringify({ Message: saved, Attachments: [] }));
+    const baseFetch = globalThis.fetch as typeof fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/mailboxes/Drafts/messages/1?view=html') {
+        asked.push(url);
+        await new Promise<void>(resolve => { releaseFirst = resolve; });
+        return new Response(JSON.stringify({ Message: message, Attachments: [] }));
+      }
+      return baseFetch(url, init);
+    }));
+
+    const el = await mount<El>('alps-message-reader', {
+      settingsStore: Object.assign(new EventTarget(), { getState: () => settings }), i18nStore,
+      composeStore: { openComposer: vi.fn() },
+      mailbox: 'Drafts', mailboxes: [{ Name: 'Drafts', Attrs: ['\\Drafts'] }], messages: [message], message,
+    });
+    await waitFor(() => !!releaseFirst, 'the first read to start');
+
+    window.dispatchEvent(new CustomEvent('draft-autosaved', {
+      detail: { oldUid: '1', oldMailbox: 'Drafts', newUid: '2', mailbox: 'Drafts' },
+    }));
+    await waitFor(() => asked.includes('/mailboxes/Drafts/messages/2?view=html') && el.bodyLoads.size === 0, 'the quiet re-read');
+    expect(prompt()).toBeNull();
+    releaseFirst();
+    await flush();
     expect(prompt()).toBeNull();
   });
 });
