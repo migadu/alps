@@ -1574,10 +1574,7 @@ func (p *IMAPProvider) SearchMessages(mailbox, query string, sortOrder string, p
 	}
 
 	if mailbox == "*" {
-		if p.HasESearchCapability() {
-			return p.searchESearchMessages(query, sortOrder, page, pageSize)
-		}
-		return nil, provider.PageInfo{}, &imap.Error{Type: imap.StatusResponseTypeNo, Code: imap.ResponseCodeCannot, Text: "all-folder search requires MULTISEARCH"}
+		return p.searchESearchMessages(query, sortOrder, page, pageSize)
 	}
 
 	// A NOOP, as ListMessages sends, for mail that arrived since the mailbox
@@ -3088,6 +3085,12 @@ func (p *IMAPProvider) HasESearchCapability() bool {
 	return p.client.Caps().Has(imap.CapMultiSearch)
 }
 
+// hasMultiSearch reports whether the server searches many mailboxes in one
+// ESEARCH command.
+func (p *IMAPProvider) hasMultiSearch() bool {
+	return p.client.Caps().Has(imap.CapMultiSearch)
+}
+
 // searchCandidate is one match from a cross-mailbox search, carrying just
 // enough to order the whole result set before any body is fetched.
 type searchCandidate struct {
@@ -3117,63 +3120,120 @@ func candidateBefore(a, b searchCandidate, sortOrder string) bool {
 	return a.uid < b.uid
 }
 
+// searchSubscribedFolders searches each subscribed folder in turn, for a server
+// without MULTISEARCH. A folder the list shows as empty, or one the server
+// will not select, is skipped; a refused search or a lost connection fails the
+// whole search.
+func (p *IMAPProvider) searchSubscribedFolders(criteria *imap.SearchCriteria) ([]searchCandidate, error) {
+	mailboxes, err := p.ListMailboxes()
+	if err != nil {
+		return nil, err
+	}
+	if criteria == nil {
+		criteria = &imap.SearchCriteria{}
+	}
+	var candidates []searchCandidate
+	for i := range mailboxes {
+		mbox := &mailboxes[i]
+		if !mbox.Subscribed || !selectable(mbox) || mbox.Total == 0 {
+			continue
+		}
+		if err := p.ensureMailboxSelected(mbox.Name); err != nil {
+			if p.ConnectionLost() {
+				return nil, p.lostIf(err)
+			}
+			continue
+		}
+		data, err := p.client.UIDSearch(criteria, nil).Wait()
+		if err != nil {
+			return nil, searchFailed("SEARCH", err)
+		}
+		uids := data.AllUIDs()
+		if len(uids) == 0 {
+			continue
+		}
+		found, err := p.collectCandidates(mbox.Name, uids)
+		if err != nil {
+			return nil, err
+		}
+		candidates = append(candidates, found...)
+	}
+	return candidates, nil
+}
+
+// collectCandidates reads the date of each message uids names in mailbox,
+// selecting it unless it is selected already, so that the matches of every
+// folder can be ordered together before any body is fetched. The date is the
+// one the message gives, or the time it arrived where it gives none.
+func (p *IMAPProvider) collectCandidates(mailbox string, uids []imap.UID) ([]searchCandidate, error) {
+	if err := p.ensureMailboxSelected(mailbox); err != nil {
+		return nil, err
+	}
+	var uidSet imap.UIDSet
+	for _, uid := range uids {
+		uidSet.AddNum(uid)
+	}
+	imapMsgs, err := p.client.Fetch(uidSet, &imap.FetchOptions{
+		Envelope:     true,
+		InternalDate: true,
+		UID:          true,
+	}).Collect()
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch envelopes for %s: %v", mailbox, err)
+	}
+	candidates := make([]searchCandidate, 0, len(imapMsgs))
+	for _, msg := range imapMsgs {
+		var date time.Time
+		if msg.Envelope != nil {
+			date = msg.Envelope.Date
+		}
+		if date.IsZero() {
+			date = msg.InternalDate
+		}
+		candidates = append(candidates, searchCandidate{
+			mailbox: mailbox,
+			uid:     uint32(msg.UID),
+			date:    date,
+		})
+	}
+	return candidates, nil
+}
+
 func (p *IMAPProvider) searchESearchMessages(query string, sortOrder string, page, pageSize int) ([]provider.Message, provider.PageInfo, error) {
 	if p.client == nil {
 		return nil, provider.PageInfo{}, fmt.Errorf("IMAP client not initialized")
 	}
 
-	searchCriteria := prepareIMAPSearch(query)
-
-	// 1. Use ESEARCH (RFC 7377) to search all subscribed mailboxes
-	source := &imap.SearchSource{Subscribed: true}
-
-	// 2. Perform ESEARCH
-	results, err := p.client.MultiSearch(source, searchCriteria, nil).Wait()
-	if err != nil {
-		return nil, provider.PageInfo{}, searchFailed("ESEARCH", err)
-	}
+	criteria := prepareIMAPSearch(query)
 
 	var candidates []searchCandidate
-	for _, data := range results {
-		uids := data.AllUIDs()
-		if len(uids) == 0 {
-			continue
-		}
-
-		if err := p.ensureMailboxSelected(data.Mailbox); err != nil {
-			continue
-		}
-
-		var uidSet imap.UIDSet
-		for _, uid := range uids {
-			uidSet.AddNum(imap.UID(uid))
-		}
-
-		// Phase 1: Lightweight fetch of Envelope and InternalDate to determine order without loading bodies
-		envelopeFetchOptions := imap.FetchOptions{
-			Envelope:     true,
-			InternalDate: true,
-			UID:          true,
-		}
-
-		imapMsgs, err := p.client.Fetch(uidSet, &envelopeFetchOptions).Collect()
+	if p.hasMultiSearch() {
+		// One ESEARCH finds the matches in every subscribed mailbox.
+		results, err := p.client.MultiSearch(&imap.SearchSource{Subscribed: true}, criteria, nil).Wait()
 		if err != nil {
-			return nil, provider.PageInfo{}, fmt.Errorf("failed to fetch envelopes for %s: %v", data.Mailbox, err)
+			return nil, provider.PageInfo{}, searchFailed("ESEARCH", err)
 		}
-
-		for _, msg := range imapMsgs {
-			var date time.Time
-			if msg.Envelope != nil {
-				date = msg.Envelope.Date
+		for _, data := range results {
+			uids := data.AllUIDs()
+			if len(uids) == 0 {
+				continue
 			}
-			if date.IsZero() {
-				date = msg.InternalDate
+			// Selected here so that a folder the server will not select is
+			// left out; collectCandidates would fail the search with it.
+			if err := p.ensureMailboxSelected(data.Mailbox); err != nil {
+				continue
 			}
-			candidates = append(candidates, searchCandidate{
-				mailbox: data.Mailbox,
-				uid:     uint32(msg.UID),
-				date:    date,
-			})
+			found, err := p.collectCandidates(data.Mailbox, uids)
+			if err != nil {
+				return nil, provider.PageInfo{}, err
+			}
+			candidates = append(candidates, found...)
+		}
+	} else {
+		var err error
+		candidates, err = p.searchSubscribedFolders(criteria)
+		if err != nil {
+			return nil, provider.PageInfo{}, err
 		}
 	}
 
