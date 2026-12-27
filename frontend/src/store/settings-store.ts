@@ -135,7 +135,7 @@ export interface SettingsState {
   /** Character shortcuts (q, z and ?); keyboard navigation is always available. */
   keyboardShortcuts: boolean;
   hasThreadCapability?: boolean;
-  hasESearchCapability?: boolean;
+  canSearchAllFolders?: boolean;
   /** Set by the deployment, never written to account preferences. */
   allowCustomFrom?: boolean;
   /** The server pushes news of new mail to the mail page (see services/mail-push). */
@@ -850,8 +850,8 @@ export class SettingsStore extends EventTarget {
           }
         }
 
-        if (data.HasESearchCapability !== undefined) {
-          updates.hasESearchCapability = data.HasESearchCapability;
+        if (data.CanSearchAllFolders !== undefined) {
+          updates.canSearchAllFolders = data.CanSearchAllFolders;
         }
 
         if (data.PushNewMail !== undefined) {

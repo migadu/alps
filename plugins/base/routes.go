@@ -5836,7 +5836,7 @@ func handleSettings(ctx *alps.Context) error {
 
 	var mailboxes []MailboxInfo
 	hasThreadCapability := false
-	hasESearchCapability := false
+	canSearchAllFolders := false
 	err = ctx.Session.DoMailWithContext(ctx.Request.Context(), func(p provider.MailProvider) error {
 		mailboxes, err = listMailboxesWithProvider(p)
 		if err != nil {
@@ -5848,11 +5848,11 @@ func handleSettings(ctx *alps.Context) error {
 		if tc, ok := p.(threadCapable); ok {
 			hasThreadCapability = tc.HasThreadCapability()
 		}
-		type esearchCapable interface {
-			HasESearchCapability() bool
+		type allFolderSearcher interface {
+			CanSearchAllFolders() bool
 		}
-		if ec, ok := p.(esearchCapable); ok {
-			hasESearchCapability = ec.HasESearchCapability()
+		if afs, ok := p.(allFolderSearcher); ok {
+			canSearchAllFolders = afs.CanSearchAllFolders()
 		}
 		return nil
 	})
@@ -5895,16 +5895,16 @@ func handleSettings(ctx *alps.Context) error {
 	}
 
 	return ctx.JSON(http.StatusOK, map[string]interface{}{
-		"Settings":             settings,
-		"DomainDefaults":       inherited,
-		"Branding":             branding,
-		"Mailboxes":            mailboxes,
-		"AutoLogout":           settings.AutoLogout,
-		"MaxAttachmentMiB":     maxAttachmentMiB,
-		"MaxIdentities":        ctx.Server.Options.IdentityLimit(),
-		"AllowCustomFrom":      ctx.Server.Options.SMTP.AllowCustomFrom,
-		"HasThreadCapability":  hasThreadCapability,
-		"HasESearchCapability": hasESearchCapability,
+		"Settings":            settings,
+		"DomainDefaults":      inherited,
+		"Branding":            branding,
+		"Mailboxes":           mailboxes,
+		"AutoLogout":          settings.AutoLogout,
+		"MaxAttachmentMiB":    maxAttachmentMiB,
+		"MaxIdentities":       ctx.Server.Options.IdentityLimit(),
+		"AllowCustomFrom":     ctx.Server.Options.SMTP.AllowCustomFrom,
+		"HasThreadCapability": hasThreadCapability,
+		"CanSearchAllFolders": canSearchAllFolders,
 		// Whether the pages are to open the event stream (see handleEvents).
 		"PushNewMail": ctx.Server.Sessions.PushNewMail(),
 		// The release the server was built as, shown at the foot of the

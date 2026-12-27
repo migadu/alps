@@ -1574,7 +1574,7 @@ func (p *IMAPProvider) SearchMessages(mailbox, query string, sortOrder string, p
 	}
 
 	if mailbox == "*" {
-		return p.searchESearchMessages(query, sortOrder, page, pageSize)
+		return p.searchAllFolders(query, sortOrder, page, pageSize)
 	}
 
 	// A NOOP, as ListMessages sends, for mail that arrived since the mailbox
@@ -3078,11 +3078,10 @@ func (p *IMAPProvider) fetchThreadMembers(mailbox string, uids []uint32) ([]prov
 	return resultMsgs, nil
 }
 
-func (p *IMAPProvider) HasESearchCapability() bool {
-	if p.client == nil {
-		return false
-	}
-	return p.client.Caps().Has(imap.CapMultiSearch)
+// CanSearchAllFolders reports whether the account can search all its
+// folders. Every IMAP account can.
+func (p *IMAPProvider) CanSearchAllFolders() bool {
+	return p.client != nil
 }
 
 // hasMultiSearch reports whether the server searches many mailboxes in one
@@ -3199,7 +3198,7 @@ func (p *IMAPProvider) collectCandidates(mailbox string, uids []imap.UID) ([]sea
 	return candidates, nil
 }
 
-func (p *IMAPProvider) searchESearchMessages(query string, sortOrder string, page, pageSize int) ([]provider.Message, provider.PageInfo, error) {
+func (p *IMAPProvider) searchAllFolders(query string, sortOrder string, page, pageSize int) ([]provider.Message, provider.PageInfo, error) {
 	if p.client == nil {
 		return nil, provider.PageInfo{}, fmt.Errorf("IMAP client not initialized")
 	}

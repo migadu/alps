@@ -320,3 +320,11 @@ func TestSearchAllWithoutAQueryListsEverySubscribedFolder(t *testing.T) {
 		t.Errorf("Total %d, want 3", info.Total)
 	}
 }
+
+func TestEveryIMAPAccountCanSearchAllFolders(t *testing.T) {
+	p := memIMAP(t, &memServer{})
+
+	if !p.CanSearchAllFolders() {
+		t.Error("an account on a server without MULTISEARCH cannot search all its folders")
+	}
+}

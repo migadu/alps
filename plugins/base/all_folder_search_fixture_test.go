@@ -11,7 +11,7 @@ import (
 // refuses '*' itself, so make that capability explicit in this fixture.
 type allFolderSearchFixture struct{ provider.MailProvider }
 
-func (p allFolderSearchFixture) HasESearchCapability() bool { return true }
+func (p allFolderSearchFixture) CanSearchAllFolders() bool { return true }
 func (p allFolderSearchFixture) SearchMessages(mailbox, query, order string, page, size int) ([]provider.Message, provider.PageInfo, error) {
 	if mailbox != "*" {
 		return p.MailProvider.SearchMessages(mailbox, query, order, page, size)
