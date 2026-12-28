@@ -18,6 +18,7 @@ import { SETTINGS_WINDOW_Z } from '../src/components/settings-window';
 import { SettingsStore } from '../src/store/settings-store';
 import { ComposeStore } from '../src/store/compose-store';
 import { registry } from '../src/plugin-registry';
+import { trustedSendersStore } from '../src/store/trusted-senders-store';
 import { deepActiveElement } from '../src/utils/active-element';
 import { cleanup, mount, record, shadow, shadowAll } from './helpers/dom';
 
@@ -457,5 +458,57 @@ describe('an administrator idle default outside the presets', () => {
     const idle = selects.find(select => select.value === '37');
     expect(idle).toBeDefined();
     expect(idle!.options.some((option: { value: string; label: string }) => option.value === '37' && option.label.includes('37'))).toBe(true);
+  });
+});
+
+describe('the reading section', () => {
+  const remoteContent = (el: El) =>
+    shadowAll<El>(el, 'alps-select').find(select => select.label === 'settings.reading.showRemoteContent')!;
+
+  function withRemoteContent(value: 'ask' | 'always' | 'trusted') {
+    const store = settingsStore();
+    store.getState().showRemoteContent = value;
+    return store;
+  }
+
+  it('offers Load from trusted senders between Always ask and Always load', async () => {
+    const el = await page({ category: 'reading' });
+    expect(remoteContent(el).options).toEqual([
+      { value: 'ask', label: 'settings.reading.alwaysAsk' },
+      { value: 'trusted', label: 'settings.reading.loadFromTrusted' },
+      { value: 'always', label: 'settings.reading.alwaysLoad' },
+    ]);
+  });
+
+  it('hides the list unless the setting is trusted', async () => {
+    vi.spyOn(trustedSendersStore, 'load').mockResolvedValue();
+    for (const value of ['ask', 'always'] as const) {
+      const el = await page({ category: 'reading', settingsStore: withRemoteContent(value) });
+      expect(el.shadowRoot!.querySelector('alps-trusted-senders-settings')).toBeNull();
+      cleanup();
+    }
+    const el = await page({ category: 'reading', settingsStore: withRemoteContent('trusted') });
+    // A section of its own, so the window asks about its unsaved form.
+    expect(el.shadowRoot!.querySelector('.settings-content-wrapper > alps-trusted-senders-settings')).toBeTruthy();
+  });
+
+  it('reads the list again when the window opens while the setting is trusted', async () => {
+    const load = vi.spyOn(trustedSendersStore, 'load').mockResolvedValue();
+    await page({ settingsStore: withRemoteContent('ask') });
+    expect(load).not.toHaveBeenCalled();
+    cleanup();
+    await page({ settingsStore: withRemoteContent('trusted') });
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the list when the setting changes to trusted', async () => {
+    const load = vi.spyOn(trustedSendersStore, 'load').mockResolvedValue();
+    const store = settingsStore();
+    const el = await page({ settingsStore: store, category: 'reading' });
+    await el.handleUpdate({ target: { type: 'select-one', value: 'always' } } as unknown as Event, 'showRemoteContent');
+    expect(load).not.toHaveBeenCalled();
+    await el.handleUpdate({ target: { type: 'select-one', value: 'trusted' } } as unknown as Event, 'showRemoteContent');
+    expect(store.updates).toEqual([{ showRemoteContent: 'always' }, { showRemoteContent: 'trusted' }]);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

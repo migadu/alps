@@ -10,6 +10,7 @@ import '../../plugins/gpg/frontend/index';
 import { clearCachedPrivateKey } from '../../plugins/gpg/frontend/gpg-crypto';
 import { registry } from '../src/plugin-registry';
 import { MessageCache } from '../src/utils/message-cache';
+import { trustedSendersStore } from '../src/store/trusted-senders-store';
 import { cleanup, installMatchMedia, installResizeObserver, installScrollIntoView, mount, waitFor } from './helpers/dom';
 
 type El = HTMLElement & Record<string, any>;
@@ -33,21 +34,26 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).startsWith('/gpg/keys')
     ? new Response('{"encrypted_private_key":"key"}')
-    : new Response('{}', { status: 404 })));
+    : url === '/settings/trusted-senders'
+      ? new Response('{"senders":[{"address":"ada@remote.test"}],"limit":200}')
+      : new Response('{}', { status: 404 })));
 });
 
 afterEach(() => {
   cleanup();
   clearCachedPrivateKey();
   MessageCache.clear();
+  window.dispatchEvent(new CustomEvent('session-cleared'));
   registry.setEnabledPlugins(null);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.resetAllMocks();
 });
 
-async function open(view: 'html' | 'text', body: string, showRemoteContent: 'ask' | 'always'): Promise<El> {
+async function open(view: 'html' | 'text', body: string, showRemoteContent: 'ask' | 'always' | 'trusted'): Promise<El> {
   const isHtml = view === 'html';
+  // Ada is a trusted sender.
+  if (showRemoteContent === 'trusted') await trustedSendersStore.load();
   MessageCache.set('INBOX', '5', view, {
     Message: message, Part: { Path: [1], MIMEType: isHtml ? 'text/html' : 'text/plain' }, Attachments: [],
     ...(isHtml ? { RawHtml: body } : { RawText: body }), HasHTML: isHtml, HasText: !isHtml,
@@ -74,7 +80,7 @@ function shown(el: El) {
 
 describe('a decrypted message', () => {
   for (const view of ['html', 'text'] as const) {
-    for (const setting of ['ask', 'always'] as const) {
+    for (const setting of ['ask', 'always', 'trusted'] as const) {
       it(`shows no remote image, as ${view} with remote content set to ${setting}`, async () => {
         const el = await open(view, view === 'html' ? `<p>See below.${image}</p><pre>${block}</pre>` : `${block}\n`, setting);
         expect(el.content).toContain('The engine runs on cards.');

@@ -448,6 +448,8 @@ const LATIN_IN_CYRILLIC = new Set([
   // The square code a phone's camera reads, named in Latin letters in
   // Cyrillic text too.
   'QR',
+  // The example address in the trusted sender field's placeholder.
+  'petar@example.com',
 ]);
 const LATIN_RUN = /[\p{Script=Latin}\d@._:/+-]+/gu;
 
@@ -959,6 +961,8 @@ const SERBIAN_NAMES = new Set([
   // The Settings window, where the inactivity notice sends the user: "u
   // Podešavanjima".
   'Podešavanjima',
+  // The surname of the example person in the trusted sender field's placeholder.
+  'Petrović',
 ]);
 
 /**
@@ -1031,14 +1035,15 @@ describe('Serbian capitals', () => {
  * Names that keep their capital inside a sentence, by language: the folders
  * and pages alps calls by name ("nel Cestino", "Disattivala in Risposta
  * automatica", "dei Filtri"), the Reply-To header, the Bcc field and a
- * contact's Public Key field by their labels, a proper noun, a unit symbol, and the ends of the alphabet.
+ * contact's Public Key field by their labels, a proper noun, a unit symbol, the ends of the alphabet,
+ * and the surname of the example person in the trusted sender field's placeholder.
  */
 const NAMES_IN_SENTENCES: Record<string, string[]> = {
-  it: ['Posta in arrivo', 'Cestino', 'Impostazioni', 'Risposta automatica', 'Filtri', 'Rispondi a', 'Ccn', 'Chiave pubblica', 'Internet', 'A-Z', 'Z-A'],
-  fr: ['Paramètres', 'Réponse automatique', 'Filtres', 'Reply-To', 'Cci', 'Clé publique', 'Internet', 'Ko', 'A-Z', 'Z-A'],
-  es: ['Bandeja de entrada', 'Borradores', 'Papelera', 'Configuración', 'Respuesta automática', 'Filtros', 'Reply-To', 'Clave pública', 'Internet', 'A-Z', 'Z-A'],
+  it: ['Posta in arrivo', 'Cestino', 'Impostazioni', 'Risposta automatica', 'Filtri', 'Rispondi a', 'Ccn', 'Chiave pubblica', 'Internet', 'A-Z', 'Z-A', 'Rossi'],
+  fr: ['Paramètres', 'Réponse automatique', 'Filtres', 'Reply-To', 'Cci', 'Clé publique', 'Internet', 'Ko', 'A-Z', 'Z-A', 'Dupont'],
+  es: ['Bandeja de entrada', 'Borradores', 'Papelera', 'Configuración', 'Respuesta automática', 'Filtros', 'Reply-To', 'Clave pública', 'Internet', 'A-Z', 'Z-A', 'Pérez'],
   // The Drafts folder only after "em": elsewhere "rascunhos" is the plural of a draft.
-  pt: ['Lixo', 'em Rascunhos', 'Definições', 'Resposta automática', 'Filtros', 'Bcc', 'Chave pública', 'Internet', 'A-Z', 'Z-A'],
+  pt: ['Lixo', 'em Rascunhos', 'Definições', 'Resposta automática', 'Filtros', 'Bcc', 'Chave pública', 'Internet', 'A-Z', 'Z-A', 'Silva'],
 };
 
 const nameIn = (name: string) => new RegExp(`(?<![\\p{L}-])${name}(?![\\p{L}-])`, 'gu');
