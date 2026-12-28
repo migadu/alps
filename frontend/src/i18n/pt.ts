@@ -135,7 +135,7 @@ export const pt = {
       alwaysLoad: 'Carregar sempre',
       loadFromTrusted: 'Carregar de remetentes fidedignos',
       trustedSenders: 'Remetentes fidedignos',
-      trustedSendersDesc: 'O conteúdo remoto destes remetentes é carregado automaticamente, exceto se a mensagem tiver falhado a verificação do remetente.',
+      trustedSendersDesc: 'O conteúdo remoto destes remetentes é carregado automaticamente.',
       trustedSendersEmpty: 'Ainda não há remetentes fidedignos.',
       trustedSendersNoMatch: 'Nenhum remetente corresponde.',
       trustedSendersFilter: 'Filtrar remetentes',

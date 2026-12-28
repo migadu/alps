@@ -141,7 +141,7 @@ export const ko = {
       alwaysLoad: '항상 불러오기',
       loadFromTrusted: '신뢰하는 발신자에게서 불러오기',
       trustedSenders: '신뢰하는 발신자',
-      trustedSendersDesc: '이 발신자의 외부 콘텐츠는 자동으로 불러옵니다. 단, 발신자 확인에 실패한 메일은 제외됩니다.',
+      trustedSendersDesc: '이 발신자의 외부 콘텐츠는 자동으로 불러옵니다.',
       trustedSendersEmpty: '아직 신뢰하는 발신자가 없습니다.',
       trustedSendersNoMatch: '일치하는 발신자가 없습니다.',
       trustedSendersFilter: '발신자 필터',

@@ -141,7 +141,7 @@ export const ja = {
       alwaysLoad: '常に読み込む',
       loadFromTrusted: '信頼できる送信者からは読み込む',
       trustedSenders: '信頼できる送信者',
-      trustedSendersDesc: 'これらの送信者からの外部コンテンツは自動的に読み込まれます。ただし、送信者の確認に失敗したメールは除きます。',
+      trustedSendersDesc: 'これらの送信者からの外部コンテンツは自動的に読み込まれます。',
       trustedSendersEmpty: '信頼できる送信者はまだいません。',
       trustedSendersNoMatch: '一致する送信者はいません。',
       trustedSendersFilter: '送信者を絞り込む',

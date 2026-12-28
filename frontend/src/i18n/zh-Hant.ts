@@ -141,7 +141,7 @@ export const zhHant = {
       alwaysLoad: '一律載入',
       loadFromTrusted: '從信任的寄件者載入',
       trustedSenders: '信任的寄件者',
-      trustedSendersDesc: '來自這些寄件者的遠端內容會自動載入，除非郵件未通過寄件者驗證。',
+      trustedSendersDesc: '來自這些寄件者的遠端內容會自動載入。',
       trustedSendersEmpty: '尚無信任的寄件者。',
       trustedSendersNoMatch: '沒有符合的寄件者。',
       trustedSendersFilter: '篩選寄件者',

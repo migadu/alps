@@ -141,7 +141,7 @@ export const id = {
       alwaysLoad: 'Selalu muat',
       loadFromTrusted: 'Muat dari pengirim tepercaya',
       trustedSenders: 'Pengirim tepercaya',
-      trustedSendersDesc: 'Konten jarak jauh dari pengirim ini dimuat otomatis, kecuali pesan gagal dalam verifikasi pengirim.',
+      trustedSendersDesc: 'Konten jarak jauh dari pengirim ini dimuat otomatis.',
       trustedSendersEmpty: 'Belum ada pengirim tepercaya.',
       trustedSendersNoMatch: 'Tidak ada pengirim yang cocok.',
       trustedSendersFilter: 'Saring pengirim',

@@ -138,7 +138,7 @@ export const de: TranslationDictionary = {
       alwaysLoad: 'Immer laden',
       loadFromTrusted: 'Von vertrauenswürdigen Absendern laden',
       trustedSenders: 'Vertrauenswürdige Absender',
-      trustedSendersDesc: 'Externe Inhalte dieser Absender werden automatisch geladen, außer wenn die Absenderprüfung der Nachricht fehlgeschlagen ist.',
+      trustedSendersDesc: 'Externe Inhalte dieser Absender werden automatisch geladen.',
       trustedSendersEmpty: 'Noch keine vertrauenswürdigen Absender.',
       trustedSendersNoMatch: 'Keine passenden Absender.',
       trustedSendersFilter: 'Absender filtern',

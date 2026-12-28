@@ -142,7 +142,7 @@ export const tr = {
       alwaysLoad: 'Her zaman yükle',
       loadFromTrusted: 'Güvenilir gönderenlerden yükle',
       trustedSenders: 'Güvenilir gönderenler',
-      trustedSendersDesc: 'Bu gönderenlerden gelen uzak içerik, iletinin gönderen doğrulamasından geçemediği durumlar dışında otomatik olarak yüklenir.',
+      trustedSendersDesc: 'Bu gönderenlerden gelen uzak içerik otomatik olarak yüklenir.',
       trustedSendersEmpty: 'Henüz güvenilir gönderen yok.',
       trustedSendersNoMatch: 'Eşleşen gönderen yok.',
       trustedSendersFilter: 'Gönderenleri filtrele',

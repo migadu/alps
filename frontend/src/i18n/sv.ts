@@ -144,7 +144,7 @@ export const sv: TranslationDictionary = {
       alwaysLoad: 'Läs alltid in',
       loadFromTrusted: 'Läs in från betrodda avsändare',
       trustedSenders: 'Betrodda avsändare',
-      trustedSendersDesc: 'Externt innehåll från dessa avsändare läses in automatiskt, utom när meddelandet inte klarade avsändarverifieringen.',
+      trustedSendersDesc: 'Externt innehåll från dessa avsändare läses in automatiskt.',
       trustedSendersEmpty: 'Inga betrodda avsändare än.',
       trustedSendersNoMatch: 'Inga avsändare matchar.',
       trustedSendersFilter: 'Filtrera avsändare',

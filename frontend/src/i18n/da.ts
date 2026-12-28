@@ -144,7 +144,7 @@ export const da: TranslationDictionary = {
       alwaysLoad: 'Indlæs altid',
       loadFromTrusted: 'Indlæs fra betroede afsendere',
       trustedSenders: 'Betroede afsendere',
-      trustedSendersDesc: 'Eksternt indhold fra disse afsendere indlæses automatisk, medmindre beskeden ikke bestod afsenderbekræftelsen.',
+      trustedSendersDesc: 'Eksternt indhold fra disse afsendere indlæses automatisk.',
       trustedSendersEmpty: 'Ingen betroede afsendere endnu.',
       trustedSendersNoMatch: 'Ingen afsendere matcher.',
       trustedSendersFilter: 'Filtrer afsendere',

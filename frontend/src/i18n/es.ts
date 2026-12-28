@@ -136,7 +136,7 @@ export const es = {
       alwaysLoad: 'Cargar siempre',
       loadFromTrusted: 'Cargar de remitentes de confianza',
       trustedSenders: 'Remitentes de confianza',
-      trustedSendersDesc: 'El contenido remoto de estos remitentes se carga automáticamente, excepto cuando el mensaje no ha superado la verificación del remitente.',
+      trustedSendersDesc: 'El contenido remoto de estos remitentes se carga automáticamente.',
       trustedSendersEmpty: 'Aún no hay remitentes de confianza.',
       trustedSendersNoMatch: 'Ningún remitente coincide.',
       trustedSendersFilter: 'Filtrar remitentes',

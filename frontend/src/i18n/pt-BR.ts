@@ -142,7 +142,7 @@ export const ptBR = {
       alwaysLoad: 'Carregar sempre',
       loadFromTrusted: 'Carregar de remetentes confiáveis',
       trustedSenders: 'Remetentes confiáveis',
-      trustedSendersDesc: 'O conteúdo remoto desses remetentes é carregado automaticamente, a menos que a mensagem tenha falhado na verificação do remetente.',
+      trustedSendersDesc: 'O conteúdo remoto desses remetentes é carregado automaticamente.',
       trustedSendersEmpty: 'Nenhum remetente confiável ainda.',
       trustedSendersNoMatch: 'Nenhum remetente corresponde.',
       trustedSendersFilter: 'Filtrar remetentes',

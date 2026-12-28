@@ -144,7 +144,7 @@ export const nl: TranslationDictionary = {
             alwaysLoad: 'Altijd laden',
             loadFromTrusted: 'Laden van vertrouwde afzenders',
             trustedSenders: 'Vertrouwde afzenders',
-            trustedSendersDesc: 'Externe inhoud van deze afzenders wordt automatisch geladen, tenzij het bericht niet door de afzendercontrole is gekomen.',
+            trustedSendersDesc: 'Externe inhoud van deze afzenders wordt automatisch geladen.',
             trustedSendersEmpty: 'Nog geen vertrouwde afzenders.',
             trustedSendersNoMatch: 'Geen afzenders gevonden.',
             trustedSendersFilter: 'Afzenders filteren',

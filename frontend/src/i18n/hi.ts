@@ -142,7 +142,7 @@ export const hi = {
       alwaysLoad: 'हमेशा लोड करें',
       loadFromTrusted: 'भरोसेमंद प्रेषकों से लोड करें',
       trustedSenders: 'भरोसेमंद प्रेषक',
-      trustedSendersDesc: 'इन प्रेषकों की बाहरी सामग्री अपने आप लोड होती है, सिवाय उन संदेशों के जो प्रेषक सत्यापन में विफल रहे।',
+      trustedSendersDesc: 'इन प्रेषकों की बाहरी सामग्री अपने आप लोड होती है।',
       trustedSendersEmpty: 'अभी कोई भरोसेमंद प्रेषक नहीं है।',
       trustedSendersNoMatch: 'कोई प्रेषक मेल नहीं खाता।',
       trustedSendersFilter: 'प्रेषक फ़िल्टर करें',

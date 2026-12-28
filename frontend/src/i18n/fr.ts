@@ -136,7 +136,7 @@ export const fr = {
       alwaysLoad: 'Toujours charger',
       loadFromTrusted: 'Charger depuis les expéditeurs de confiance',
       trustedSenders: 'Expéditeurs de confiance',
-      trustedSendersDesc: "Le contenu distant de ces expéditeurs est chargé automatiquement, sauf si la vérification de l'expéditeur a échoué pour ce message.",
+      trustedSendersDesc: 'Le contenu distant de ces expéditeurs est chargé automatiquement.',
       trustedSendersEmpty: 'Aucun expéditeur de confiance pour le moment.',
       trustedSendersNoMatch: 'Aucun expéditeur ne correspond.',
       trustedSendersFilter: 'Filtrer les expéditeurs',

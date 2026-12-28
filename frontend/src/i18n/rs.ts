@@ -137,7 +137,7 @@ export const rs = {
       alwaysLoad: 'Увек учитај',
       loadFromTrusted: 'Учитај од поузданих пошиљалаца',
       trustedSenders: 'Поуздани пошиљаоци',
-      trustedSendersDesc: 'Удаљени садржај од ових пошиљалаца учитава се аутоматски, осим за поруке које нису прошле проверу пошиљаоца.',
+      trustedSendersDesc: 'Удаљени садржај од ових пошиљалаца учитава се аутоматски.',
       trustedSendersEmpty: 'Још нема поузданих пошиљалаца.',
       trustedSendersNoMatch: 'Нема одговарајућих пошиљалаца.',
       trustedSendersFilter: 'Филтрирај пошиљаоце',

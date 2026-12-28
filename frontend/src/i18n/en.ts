@@ -142,7 +142,7 @@ export const en = {
       alwaysLoad: 'Always load',
       loadFromTrusted: 'Load from trusted senders',
       trustedSenders: 'Trusted senders',
-      trustedSendersDesc: 'Remote content from these senders loads automatically, unless the message failed sender verification.',
+      trustedSendersDesc: 'Remote content from these senders loads automatically.',
       trustedSendersEmpty: 'No trusted senders yet.',
       trustedSendersNoMatch: 'No senders match.',
       trustedSendersFilter: 'Filter senders',

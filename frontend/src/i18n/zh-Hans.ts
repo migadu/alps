@@ -143,7 +143,7 @@ export const zhHans: TranslationDictionary = {
       alwaysLoad: '始终加载',
       loadFromTrusted: '从受信任的发件人加载',
       trustedSenders: '受信任的发件人',
-      trustedSendersDesc: '来自这些发件人的远程内容会自动加载，除非邮件未通过发件人验证。',
+      trustedSendersDesc: '来自这些发件人的远程内容会自动加载。',
       trustedSendersEmpty: '暂无受信任的发件人。',
       trustedSendersNoMatch: '没有匹配的发件人。',
       trustedSendersFilter: '筛选发件人',

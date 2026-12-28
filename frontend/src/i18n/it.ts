@@ -136,7 +136,7 @@ export const it = {
       alwaysLoad: 'Carica sempre',
       loadFromTrusted: 'Carica dai mittenti attendibili',
       trustedSenders: 'Mittenti attendibili',
-      trustedSendersDesc: 'I contenuti remoti di questi mittenti vengono caricati automaticamente, tranne quando il messaggio non ha superato la verifica del mittente.',
+      trustedSendersDesc: 'I contenuti remoti di questi mittenti vengono caricati automaticamente.',
       trustedSendersEmpty: 'Ancora nessun mittente attendibile.',
       trustedSendersNoMatch: 'Nessun mittente corrisponde.',
       trustedSendersFilter: 'Filtra mittenti',

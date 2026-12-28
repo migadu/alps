@@ -146,7 +146,7 @@ export const ar = {
       alwaysLoad: 'التحميل دائمًا',
       loadFromTrusted: 'التحميل من المرسلين الموثوقين',
       trustedSenders: 'المرسلون الموثوقون',
-      trustedSendersDesc: 'يُحمَّل المحتوى البعيد من هؤلاء المرسلين تلقائيًا، ما لم تفشل الرسالة في التحقق من المرسل.',
+      trustedSendersDesc: 'يُحمَّل المحتوى البعيد من هؤلاء المرسلين تلقائيًا.',
       trustedSendersEmpty: 'لا يوجد مرسلون موثوقون بعد.',
       trustedSendersNoMatch: 'لا يوجد مرسلون مطابقون.',
       trustedSendersFilter: 'تصفية المرسلين',
