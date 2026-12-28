@@ -342,7 +342,7 @@ Inbound traffic is covered in [TLS.md](TLS.md): the HTTPS listener, the ACME cha
 
 `GET /proxy?url=<absolute http or https URL>` fetches a resource for the message view or a domain logo or favicon hosted on another origin. Only signed-in sessions can use it.
 
-The web app sends a message's remote images, CSS `url()` references, fonts and `srcset` candidates through the proxy, and only when remote content is allowed for that message. Each user chooses under Settings > Reading & Composing > Show Remote Content: **Always ask** (the default) or **Always load**. With Always ask, remote resources stay blocked until the user clicks **Load remote content** for the message. In a message ALPS decrypted they stay blocked under either setting. No configuration key turns the proxy off for everyone.
+The web app sends a message's remote images, CSS `url()` references, fonts and `srcset` candidates through the proxy, and only when remote content is allowed for that message. Each user chooses under Settings > Reading & Composing > Show Remote Content: **Always ask** (the default), **Load from trusted senders** or **Always load**. With Always ask, remote resources stay blocked until the user clicks **Load remote content** for the message. Load from trusted senders loads them for a message from an address on the user's list of trusted senders, unless the mail server marked the message as failing sender verification, and asks for every other message. In a message ALPS decrypted they stay blocked under every setting. No configuration key turns the proxy off for everyone.
 
 How ALPS fetches:
 

@@ -137,7 +137,7 @@ func (s *Session) DomainDefaults(ctx context.Context, opts DomainOptions) Domain
 			}
 		}
 		switch d.ShowRemoteContent {
-		case "ask", "always":
+		case "ask", "trusted", "always":
 		default:
 			d.ShowRemoteContent = ""
 		}
