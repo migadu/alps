@@ -3090,6 +3090,10 @@ func (p *IMAPProvider) hasMultiSearch() bool {
 	return p.client.Caps().Has(imap.CapMultiSearch)
 }
 
+// maxUIDsPerFetch caps the UIDs one FETCH names, so that the command line for
+// scattered matches stays within what a server accepts.
+const maxUIDsPerFetch = 1000
+
 // searchCandidate is one match from a cross-mailbox search, carrying just
 // enough to order the whole result set before any body is fetched.
 type searchCandidate struct {
@@ -3168,32 +3172,34 @@ func (p *IMAPProvider) collectCandidates(mailbox string, uids []imap.UID) ([]sea
 	if err := p.ensureMailboxSelected(mailbox); err != nil {
 		return nil, err
 	}
-	var uidSet imap.UIDSet
-	for _, uid := range uids {
-		uidSet.AddNum(uid)
-	}
-	imapMsgs, err := p.client.Fetch(uidSet, &imap.FetchOptions{
-		Envelope:     true,
-		InternalDate: true,
-		UID:          true,
-	}).Collect()
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch envelopes for %s: %v", mailbox, err)
-	}
-	candidates := make([]searchCandidate, 0, len(imapMsgs))
-	for _, msg := range imapMsgs {
-		var date time.Time
-		if msg.Envelope != nil {
-			date = msg.Envelope.Date
+	candidates := make([]searchCandidate, 0, len(uids))
+	for part := range slices.Chunk(uids, maxUIDsPerFetch) {
+		var uidSet imap.UIDSet
+		for _, uid := range part {
+			uidSet.AddNum(uid)
 		}
-		if date.IsZero() {
-			date = msg.InternalDate
+		imapMsgs, err := p.client.Fetch(uidSet, &imap.FetchOptions{
+			Envelope:     true,
+			InternalDate: true,
+			UID:          true,
+		}).Collect()
+		if err != nil {
+			return nil, fmt.Errorf("failed to fetch envelopes for %s: %v", mailbox, err)
 		}
-		candidates = append(candidates, searchCandidate{
-			mailbox: mailbox,
-			uid:     uint32(msg.UID),
-			date:    date,
-		})
+		for _, msg := range imapMsgs {
+			var date time.Time
+			if msg.Envelope != nil {
+				date = msg.Envelope.Date
+			}
+			if date.IsZero() {
+				date = msg.InternalDate
+			}
+			candidates = append(candidates, searchCandidate{
+				mailbox: mailbox,
+				uid:     uint32(msg.UID),
+				date:    date,
+			})
+		}
 	}
 	return candidates, nil
 }
