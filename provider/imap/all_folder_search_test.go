@@ -7,6 +7,7 @@ package imap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -326,5 +327,56 @@ func TestEveryIMAPAccountCanSearchAllFolders(t *testing.T) {
 
 	if !p.CanSearchAllFolders() {
 		t.Error("an account on a server without MULTISEARCH cannot search all its folders")
+	}
+}
+
+// shortFetchSession refuses a FETCH that names more than 1000 messages, as a
+// server refuses a command line longer than it accepts.
+type shortFetchSession struct {
+	imapserver.Session
+}
+
+func (s shortFetchSession) Fetch(ctx context.Context, w *imapserver.FetchWriter, numSet imap.NumSet, options *imap.FetchOptions) error {
+	if uids, ok := numSet.(imap.UIDSet); ok {
+		n := 0
+		for _, r := range uids {
+			n += int(r.Stop) - int(r.Start) + 1
+		}
+		if n > 1000 {
+			return &imap.Error{Type: imap.StatusResponseTypeBad, Text: "Error in IMAP command UID FETCH: Too long argument"}
+		}
+	}
+	return s.Session.Fetch(ctx, w, numSet, options)
+}
+
+func (s shortFetchSession) MultiSearch(ctx context.Context, source *imap.SearchSource, criteria *imap.SearchCriteria, options *imap.SearchOptions) ([]*imap.SearchData, error) {
+	return s.Session.(imapserver.SessionMultiSearch).MultiSearch(ctx, source, criteria, options)
+}
+
+// A folder with more matches than one FETCH may name is read in parts, with
+// MULTISEARCH and without it.
+func TestSearchAllReadsAFolderWithManyMatchesInParts(t *testing.T) {
+	messages := make([]string, 1001)
+	for i := range messages {
+		messages[i] = datedMessage(fmt.Sprintf("invoice %d", i), "Wed, 03 Sep 2026 08:00:00 +0000")
+	}
+	for name, caps := range map[string]imap.CapSet{
+		"with MULTISEARCH": {imap.CapIMAP4rev1: {}, imap.CapESearch: {}, imap.CapMultiSearch: {}},
+		"without":          {imap.CapIMAP4rev1: {}},
+	} {
+		s := &memServer{
+			caps: caps,
+			wrap: func(inner imapserver.Session) imapserver.Session { return shortFetchSession{inner} },
+		}
+		p := memIMAP(t, s, messages...)
+		subscribe(t, s, "INBOX")
+		msgs, info, err := p.SearchMessages("*", "invoice", "desc", 0, 50)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if info.Total != 1001 || len(msgs) != 50 {
+			t.Errorf("%s: %d rows of %d matches, want 50 of 1001", name, len(msgs), info.Total)
+		}
 	}
 }
