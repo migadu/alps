@@ -243,6 +243,7 @@ export const it = {
     signIn: 'Accedi',
     tooManyAttempts: 'Troppi tentativi di accesso',
     loginFailed: 'Accesso fallito. Controlla le tue credenziali.',
+    addressHasSpaces: "L'indirizzo email non può contenere spazi.",
     tooManyConnections: "Questo account ha troppe connessioni aperte. Chiudi un'altra app di posta o esci dall'account in un altro browser, poi riprova.",
     networkError: 'Si è verificato un errore di rete. Riprova.',
     serviceUnavailable: 'Il servizio non è riuscito a farti accedere in questo momento. Riprova tra un istante.',

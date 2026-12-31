@@ -244,6 +244,7 @@ export const sr = {
     signIn: 'Prijavi se',
     tooManyAttempts: 'Previše pokušaja prijavljivanja',
     loginFailed: 'Prijavljivanje nije uspelo. Proverite svoje podatke.',
+    addressHasSpaces: 'Adresa e-pošte ne sme da sadrži razmake.',
     tooManyConnections: 'Ovaj nalog ima previše otvorenih veza. Zatvorite neki drugi program za poštu ili se odjavite u drugom pregledaču, pa pokušajte ponovo.',
     networkError: 'Došlo je do greške na mreži. Pokušajte ponovo.',
     serviceUnavailable: 'Servis trenutno nije mogao da vas prijavi. Pokušajte ponovo za koji trenutak.',

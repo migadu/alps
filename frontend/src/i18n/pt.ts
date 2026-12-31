@@ -341,6 +341,7 @@ export const pt = {
     signIn: 'Iniciar sessão',
     tooManyAttempts: 'Demasiadas tentativas de início de sessão',
     loginFailed: 'Falha no início de sessão. Verifique as suas credenciais.',
+    addressHasSpaces: 'O endereço de e-mail não pode conter espaços.',
     tooManyConnections: 'Há demasiadas ligações abertas nesta conta. Feche outra aplicação de e-mail ou termine sessão noutro navegador e tente novamente.',
     networkError: 'Ocorreu um erro de rede. Tente novamente.',
     serviceUnavailable: 'O serviço não conseguiu iniciar a sua sessão neste momento. Tente novamente dentro de instantes.',

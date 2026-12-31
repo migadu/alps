@@ -245,6 +245,7 @@ export const de: TranslationDictionary = {
     signIn: 'Anmelden',
     tooManyAttempts: 'Zu viele Anmeldeversuche',
     loginFailed: 'Anmeldung fehlgeschlagen. Bitte überprüfen Sie Ihre Anmeldedaten.',
+    addressHasSpaces: 'Die E-Mail-Adresse darf keine Leerzeichen enthalten.',
     tooManyConnections: 'Für dieses Konto sind zu viele Verbindungen geöffnet. Schließen Sie ein anderes E-Mail-Programm oder melden Sie sich in einem anderen Browser ab, und versuchen Sie es dann erneut.',
     networkError: 'Netzwerkfehler aufgetreten. Bitte versuchen Sie es erneut.',
     serviceUnavailable: 'Der Dienst konnte Sie gerade nicht anmelden. Bitte versuchen Sie es gleich noch einmal.',

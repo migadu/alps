@@ -9,6 +9,7 @@ import './alps-avatar';
 import { motionStyles } from '../utils/motion';
 import { fieldStyles } from '../utils/field-styles';
 import { renderIcon } from '../utils/ui';
+import { invalidLoginName } from '../utils/login-name';
 import './alps-button';
 import './alps-banner';
 import './alps-loader';
@@ -199,10 +200,17 @@ export class SettingsAccounts extends LitElement {
         // Fill tools can set a field without sending an input event. Read
         // the form itself, including a password replaced after typing.
         const data = new FormData(e.currentTarget as HTMLFormElement);
-        const username = String(data.get('username') ?? '').trim();
+        const username = String(data.get('username') ?? '');
         const password = String(data.get('password') ?? '');
         const currentPassword = String(data.get('current_password') ?? '');
         if (!username || !password || !currentPassword) return;
+        // No account signs in with whitespace in its name, and the server
+        // refuses one. The name used to be trimmed here and linked as what
+        // was left; it is now said, with nothing sent, as on the sign-in page.
+        if (invalidLoginName(username)) {
+            this.error = this.i18nStore.t('login.addressHasSpaces');
+            return;
+        }
         this.isSubmitting = true;
         this.error = '';
 
@@ -216,6 +224,8 @@ export class SettingsAccounts extends LitElement {
                 this.error = '';
             } else if (code === 'linked_account_requires_2fa') {
                 this.error = this.i18nStore.t('linkedAccounts.requiresSecondFactor');
+            } else if (code === 'invalid_login_name') {
+                this.error = this.i18nStore.t('login.addressHasSpaces');
             } else if (['wrong_password', 'password_required', 'rate_limited'].includes(code)) {
                 this.error = this.i18nStore.t(`webauthn.errors.${code}`);
             } else {

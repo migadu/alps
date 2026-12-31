@@ -350,6 +350,7 @@ export const da: TranslationDictionary = {
     signIn: 'Log ind',
     tooManyAttempts: 'For mange loginforsøg',
     loginFailed: 'Login mislykkedes. Kontrollér dine loginoplysninger.',
+    addressHasSpaces: 'E-mailadressen må ikke indeholde mellemrum.',
     tooManyConnections: 'Der er for mange åbne forbindelser til denne konto. Luk et andet mailprogram, eller log ud i en anden browser, og prøv igen.',
     networkError: 'Der opstod en netværksfejl. Prøv igen.',
     serviceUnavailable: 'Tjenesten kunne ikke logge dig ind lige nu. Prøv igen om et øjeblik.',

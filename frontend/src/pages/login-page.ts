@@ -5,6 +5,7 @@ import { composeContext, ComposeStore } from '../store/compose-store';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { renderIcon } from '../utils/ui';
 import { takeLoginNotice, type LoginNotice } from '../utils/login-notice';
+import { invalidLoginName } from '../utils/login-name';
 
 import '../components/alps-auth-card';
 import '../components/alps-banner';
@@ -181,6 +182,9 @@ export class LoginPage extends LitElement {
 
   @state() private notice: LoginNotice | null = null;
   @state() private username = '';
+  /** The name was refused for what it holds (see {@link refuseName}), and has
+   * not been typed again since. */
+  @state() private nameRefused = false;
   @state() private password = '';
   /**
    * "Stay signed in after closing the browser". Ticked, the session's cookies
@@ -267,6 +271,17 @@ export class LoginPage extends LitElement {
     }).format(minutes ? Math.ceil(seconds / 60) : seconds);
   }
 
+  /** Says that the name holds whitespace, and marks its field. */
+  private refuseName() {
+    this.error = this.i18nStore?.t('login.addressHasSpaces');
+    this.nameRefused = true;
+  }
+
+  private handleNameInput(e: Event) {
+    this.username = (e.target as HTMLInputElement).value;
+    this.nameRefused = false;
+  }
+
   private async handleSubmit(e: Event) {
     e.preventDefault();
     if (this.isSubmitting) return;
@@ -275,6 +290,13 @@ export class LoginPage extends LitElement {
     const form = this.shadowRoot?.querySelector('form');
     if (form && !form.checkValidity()) {
       form.reportValidity();
+      return;
+    }
+
+    // No account signs in with whitespace in its name, and the server refuses
+    // one. Said here, with nothing sent, so the user corrects it in the field.
+    if (invalidLoginName(this.username)) {
+      this.refuseName();
       return;
     }
 
@@ -344,6 +366,12 @@ export class LoginPage extends LitElement {
           // to retype one that works.
           this.error = this.i18nStore?.t('login.tooManyConnections');
           this.isRateLimited = false;
+        } else if (data.code === 'invalid_login_name') {
+          // The server draws the same line as the check above. Should it ever
+          // refuse a name this page let through, that is still no wrong
+          // password, and "check your credentials" would not say what to fix.
+          this.refuseName();
+          this.isRateLimited = false;
         } else if (response.status >= 500) {
           // The server could not answer, or a proxy before it could not
           // reach it. The password was never looked at: the server's own
@@ -412,7 +440,8 @@ export class LoginPage extends LitElement {
                 class="native-input field"
                 placeholder="${this.i18nStore?.t('login.emailPlaceholder')}"
                 .value=${this.username}
-                @input=${(e: Event) => this.username = (e.target as HTMLInputElement).value}
+                @input=${this.handleNameInput}
+                aria-invalid=${this.nameRefused ? 'true' : 'false'}
                 required
                 autocomplete="username"
               />

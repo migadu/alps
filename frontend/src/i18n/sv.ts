@@ -350,6 +350,7 @@ export const sv: TranslationDictionary = {
     signIn: 'Logga in',
     tooManyAttempts: 'För många inloggningsförsök',
     loginFailed: 'Inloggningen misslyckades. Kontrollera adressen och lösenordet.',
+    addressHasSpaces: 'E-postadressen får inte innehålla mellanslag.',
     tooManyConnections: 'Kontot har för många öppna anslutningar. Stäng en annan e-postapp eller logga ut i en annan webbläsare och försök igen.',
     networkError: 'Ett nätverksfel uppstod. Försök igen.',
     serviceUnavailable: 'Det gick inte att logga in dig just nu. Försök igen om en stund.',
