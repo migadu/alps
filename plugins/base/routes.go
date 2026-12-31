@@ -1961,6 +1961,24 @@ func handleLogin(ctx *alps.Context) error {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Login name too long"})
 	}
 
+	// A name with whitespace in it is refused for the name, before the limits
+	// kept under it and the mail server are asked (see alps.CheckLoginName).
+	// The code is the sign-in page's, to say so in the user's language. A
+	// login token's name is refused below, where its password would be, which
+	// clears the token.
+	if !restoredFromToken {
+		if err := alps.CheckLoginName(username); err != nil {
+			ctx.Server.Logger().Slog().Warn("sign-in failed",
+				"user", username,
+				"ip", ctx.ClientIP(),
+				"reason", "invalid name")
+			return ctx.JSON(http.StatusBadRequest, map[string]string{
+				"error": "Login name must not contain whitespace",
+				"code":  "invalid_login_name",
+			})
+		}
+	}
+
 	// Check rate limiting before attempting login
 	if ctx.Server.RateLimiter != nil {
 		allowed, reason, retryAfter := ctx.Server.RateLimiter.CheckLoginAllowed(ctx.Request, username)
@@ -5933,6 +5951,12 @@ func handleAddAccount(ctx *alps.Context) error {
 
 	if username == "" || password == "" {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Username and password are required"})
+	}
+
+	// Linking signs in to the other account under this name, which is held to
+	// the rule a name at the sign-in form is (see alps.CheckLoginName).
+	if alps.CheckLoginName(username) != nil {
+		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "invalid_login_name"})
 	}
 
 	if ctx.Server.Options.LoginKey == nil {

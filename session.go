@@ -1816,6 +1816,14 @@ func (sm *SessionManager) Put(username, password string) (*Session, error) {
 }
 
 func (sm *SessionManager) put(username, password string, signedIn time.Time, verifiedFactorID string) (*Session, error) {
+	// A name that is refused opens no session, whoever asks for one: the
+	// sign-in form, a login token, a linked account. It is refused as a wrong
+	// password is, so that a token or a link that holds such a name is let go
+	// of, and not tried again as one the mail server could not check.
+	if err := CheckLoginName(username); err != nil {
+		return nil, provider.AuthError{Cause: err}
+	}
+
 	// Connect to provider for authentication check
 	p, err := sm.connectProvider(username, password)
 	if err != nil {

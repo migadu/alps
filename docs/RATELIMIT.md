@@ -4,7 +4,7 @@ ALPS includes a multi-tier rate limiter that limits how often passwords, authent
 
 ## Tiers of Protection
 
-Sign-in names can be up to 512 bytes. A longer name receives HTTP 400 even when the rate limiter is off. The rate limiter checks three levels, in this order. A request must pass every check to proceed. The username tier applies only to a request that names an account.
+Sign-in names can be up to 512 bytes. A longer name receives HTTP 400 even when the rate limiter is off. So does a name that holds whitespace or a control character, with the code `invalid_login_name`: no account signs in with one, so it is refused before the limiter or the mail server is asked, and counts as no attempt. The rate limiter checks three levels, in this order. A request must pass every check to proceed. The username tier applies only to a request that names an account.
 
 ### 1. Global Rate Limits
 Protects the server from a large volume of sign-in attempts, regardless of the source IP or target username.
