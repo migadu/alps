@@ -98,6 +98,55 @@ describe('settings-accounts link form', () => {
     expect(el.shadowRoot!.querySelector('form')).toBeNull();
   });
 
+  // No account signs in with whitespace in its name, and the server refuses
+  // one. The form used to trim the name and link the account under what was
+  // left; it now leaves the name as typed and says what is wrong with it.
+  it.each([
+    ['a space after it', 'other@example.test '],
+    ['a space before it', ' other@example.test'],
+    ['a space inside it', 'other @example.test'],
+    ['a tab', 'other@example.test\t'],
+  ])('does not link a name with whitespace in it, and says why: %s', async (_what, name) => {
+    const addAccount = vi.fn(async () => {});
+    const i18nStore = new I18nStore();
+    const el = await mount<El>('settings-accounts', { i18nStore, linkedAccountsStore: makeStore(addAccount) });
+    shadow<HTMLElement>(el, 'alps-button').click();
+    await el.updateComplete;
+
+    shadow<HTMLInputElement>(el, '#link-account-username').value = name;
+    shadow<HTMLInputElement>(el, '#link-account-password').value = 'secret';
+    shadow<HTMLInputElement>(el, '#link-account-current-password').value = 'owner-secret';
+    shadow<HTMLFormElement>(el, 'form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    await el.updateComplete;
+
+    expect(addAccount).not.toHaveBeenCalled();
+    // In words, not the key a dictionary without the message would show.
+    const said = shadow(el, '[role="alert"]').textContent ?? '';
+    expect(said).toContain(i18nStore.t('login.addressHasSpaces'));
+    expect(said).not.toContain('addressHasSpaces');
+    expect(shadow<HTMLInputElement>(el, '#link-account-username').value).toBe(name);
+  });
+
+  it('says the same when it is the server that refuses the name', async () => {
+    const addAccount = vi.fn(async () => { throw new Error('invalid_login_name'); });
+    const i18nStore = new I18nStore();
+    const el = await mount<El>('settings-accounts', { i18nStore, linkedAccountsStore: makeStore(addAccount) });
+    shadow<HTMLElement>(el, 'alps-button').click();
+    await el.updateComplete;
+
+    shadow<HTMLInputElement>(el, '#link-account-username').value = 'other@example.test';
+    shadow<HTMLInputElement>(el, '#link-account-password').value = 'secret';
+    shadow<HTMLInputElement>(el, '#link-account-current-password').value = 'owner-secret';
+    shadow<HTMLFormElement>(el, 'form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    await el.updateComplete;
+
+    const said = shadow(el, '[role="alert"]').textContent ?? '';
+    expect(said).toContain(i18nStore.t('login.addressHasSpaces'));
+    expect(said).not.toContain('invalid_login_name');
+  });
+
   it('syncs aria-invalid on invalid/input, clears whitespace-only username, and clears error on cancel', async () => {
     const addAccount = vi.fn(async () => { throw new Error('Bad credentials'); });
     const el = await mount<El>('settings-accounts', {
