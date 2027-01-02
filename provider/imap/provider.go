@@ -3279,8 +3279,13 @@ func later(date, other time.Time, sortOrder string) bool {
 }
 
 // mergeCandidates merges the folders' matches, each folder's in order, into
-// the first limit of the whole search.
+// the first limit of the whole search, or all of them where they are fewer.
 func mergeCandidates(folders [][]searchCandidate, sortOrder string, limit int) []searchCandidate {
+	found := 0
+	for _, matches := range folders {
+		found += len(matches)
+	}
+	limit = min(limit, found)
 	merged := make([]searchCandidate, 0, limit)
 	next := make([]int, len(folders))
 	for len(merged) < limit {

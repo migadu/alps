@@ -1477,10 +1477,12 @@ func handleGetMailbox(ctx *alps.Context) error {
 
 	page := 0
 	if pageStr := ctx.QueryParam("page"); pageStr != "" {
-		var err error
-		if page, err = strconv.Atoi(pageStr); err != nil || page < 0 {
+		// 32 bits, so that the place of its first message is a number too.
+		index, err := strconv.ParseInt(pageStr, 10, 32)
+		if err != nil || index < 0 {
 			return alps.NewHTTPError(http.StatusBadRequest, "invalid page index")
 		}
+		page = int(index)
 	}
 
 	settings, err := readSettings(ctx)

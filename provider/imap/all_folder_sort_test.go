@@ -195,3 +195,14 @@ func TestSearchAllWithSortShowsEachMatchOnce(t *testing.T) {
 		}
 	}
 }
+
+// The merged list is as long as the matches there are, whatever page is asked
+// for.
+func TestMergeCandidatesHoldsTheMatchesAlone(t *testing.T) {
+	folders := [][]searchCandidate{{{mailbox: "INBOX", uid: 1}, {mailbox: "INBOX", uid: 2}}, nil, {{mailbox: "Archive", uid: 1}}}
+	for limit, want := range map[int]int{0: 0, 2: 2, 3: 3, 1_000_000: 3} {
+		if merged := mergeCandidates(folders, "desc", limit); len(merged) != want || cap(merged) != want {
+			t.Errorf("limit %d: %d matches in room for %d, want %d", limit, len(merged), cap(merged), want)
+		}
+	}
+}
