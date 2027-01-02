@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'lit';
 import { SettingsStore, activeUsername, clearSessionSettings, readUserSettings } from '../src/store/settings-store';
 import { domainImage } from '../src/utils/branding';
+import { trustedSendersStore } from '../src/store/trusted-senders-store';
 import { renderIcon, setIconSet } from '../src/utils/ui';
 
 const USER = 'ada@example.com';
@@ -264,6 +265,31 @@ describe('signing in', () => {
     expect(activeUsername()).toBe(USER);
     expect(JSON.parse(localStorage.getItem(`alps_settings_${USER}`)!).signature).toBe('Ada');
     expect(changed).toHaveLength(1);
+  });
+
+  it('reads the trusted senders with the record when remote content loads from them', async () => {
+    signedIn();
+    const calls = serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, { Settings: { language: 'en', show_remote_content: 'trusted' } }),
+      'GET /settings/trusted-senders': () => json(200, { senders: [{ address: 'ada@example.com' }], limit: 200 }),
+    });
+    const store = new SettingsStore();
+    await vi.waitFor(() => expect(trustedSendersStore.has('ada@example.com')).toBe(true));
+    expect(store.getState().showRemoteContent).toBe('trusted');
+    expect(calls.map(c => c.key)).toEqual(['GET /session', 'GET /settings', 'GET /settings/trusted-senders']);
+  });
+
+  it('leaves the trusted senders unread when remote content does not load from them', async () => {
+    signedIn();
+    const calls = serve({
+      'GET /session': () => json(200, { Username: USER }),
+      'GET /settings': () => json(200, { Settings: { language: 'en', show_remote_content: 'ask' } }),
+    });
+    const store = new SettingsStore();
+    await vi.waitFor(() => expect(store.recordRead).toBe(true));
+    expect(calls.map(c => c.key)).toEqual(['GET /session', 'GET /settings']);
+    expect(trustedSendersStore.getState().loaded).toBe(false);
   });
 
   it('takes push for off once the push service has found it so', async () => {

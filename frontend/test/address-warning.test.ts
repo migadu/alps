@@ -40,7 +40,9 @@ import '../src/components/alps-recipient-pill';
 import '../src/components/alps-address-input';
 import '../src/components/alps-thread-card';
 import '../src/components/message-list';
+import '../src/components/message-reader';
 import '../src/components/alps-floating-composer';
+import '../src/components/alps-trusted-senders-settings';
 
 // The emoji picker builds its whole grid when it connects, which takes jsdom
 // seconds per composer. Nothing here opens it.

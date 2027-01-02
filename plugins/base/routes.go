@@ -90,6 +90,7 @@ func registerRoutes(p *alps.GoPlugin) {
 	p.GET("/settings", handleSettings)
 	p.PUT("/settings", handleSettings)
 	registerDAVSettingsRoutes(p)
+	registerTrustedSendersRoutes(p)
 
 	// WebAuthn
 	p.GET("/settings/2fa", handleSetupPage)
@@ -1988,8 +1989,33 @@ func handleLogin(ctx *alps.Context) error {
 		}
 	}
 
+	// Whitespace around a name the user gives is dropped, so that the limits
+	// kept under the name and the session are the account's. A login token's
+	// name is used as the token holds it.
+	if !restoredFromToken {
+		username = alps.TrimLoginName(username)
+	}
+
 	if len(username) > alps.MaxLoginNameBytes {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Login name too long"})
+	}
+
+	// A name with whitespace in it is refused for the name, before the limits
+	// kept under it and the mail server are asked (see alps.CheckLoginName).
+	// The code is the sign-in page's, to say so in the user's language. A
+	// login token's name is refused below, where its password would be, which
+	// clears the token.
+	if !restoredFromToken {
+		if err := alps.CheckLoginName(username); err != nil {
+			ctx.Server.Logger().Slog().Warn("sign-in failed",
+				"user", username,
+				"ip", ctx.ClientIP(),
+				"reason", "invalid name")
+			return ctx.JSON(http.StatusBadRequest, map[string]string{
+				"error": "Login name must not contain whitespace",
+				"code":  "invalid_login_name",
+			})
+		}
 	}
 
 	// Check rate limiting before attempting login
@@ -5974,12 +6000,19 @@ func handleSettingsAccounts(ctx *alps.Context) error {
 }
 
 func handleAddAccount(ctx *alps.Context) error {
-	username := ctx.FormValue("username")
+	username := alps.TrimLoginName(ctx.FormValue("username"))
 	password := ctx.FormValue("password")
 	displayName := ctx.FormValue("display_name")
 
 	if username == "" || password == "" {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Username and password are required"})
+	}
+
+	// Linking signs in to the other account under this name, which is trimmed
+	// and held to the rule as a name at the sign-in form is (see
+	// alps.CheckLoginName).
+	if alps.CheckLoginName(username) != nil {
+		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "invalid_login_name"})
 	}
 
 	if ctx.Server.Options.LoginKey == nil {

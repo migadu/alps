@@ -40,6 +40,10 @@ import { renderLinkedText } from '../utils/linkify';
 import { interceptMailtoClicks, openMailtoFromClick } from '../utils/mailto';
 import './alps-thread-card';
 import { motionStyles, scrollOptions } from '../utils/motion';
+import { trustedSendersStore } from '../store/trusted-senders-store';
+import { offersAlwaysLoad, remoteContentAllowed, senderAddressOf, trustedSenderName } from '../utils/remote-content';
+import { addressText, mixedScriptStyles } from '../utils/address-display';
+import { isolatedSentence } from '../utils/bidi';
 
 
 /** What a plugin has a reply quote in place of the message as it was received. */
@@ -72,6 +76,8 @@ interface ThreadMessageItem {
   quote?: ReplyQuote;
   allowRemoteResources: boolean;
   hasRemoteResources: boolean;
+  /** Its body response, and with it the sender verdict, has arrived. */
+  verdictKnown?: boolean;
   isSent: boolean;
   mailbox: string;
   expanded: boolean;
@@ -493,6 +499,8 @@ export class MessageReader extends LitElement {
   @state() private attachments: any[] = [];
   @state() private allowRemoteResources = false;
   @state() private hasRemoteResources = false;
+  /** The cards whose sender is being added to the trusted senders. */
+  @state() private addingSenders = new Set<string>();
   @state() private rawMessageHtml = '';
   private shownHtml = '';
   @state() private isScrolled = false;
@@ -591,6 +599,7 @@ export class MessageReader extends LitElement {
     window.addEventListener('external-message-flags-changed', this._handleExternalFlagsChanged);
     window.addEventListener('draft-discarded', this._handleDraftDiscarded);
     window.addEventListener('draft-autosaved', this._handleDraftAutosaved);
+    trustedSendersStore.addEventListener('change', this._handleTrustedSendersChange);
     this.updateComplete.then(() => {
       if (!this.isConnected) return;
       this.settingsStore?.addEventListener('change', this._handleSettingsChange);
@@ -600,6 +609,7 @@ export class MessageReader extends LitElement {
   disconnectedCallback() {
     this.conversationGeneration++;
     this.settingsStore?.removeEventListener('change', this._handleSettingsChange);
+    trustedSendersStore.removeEventListener('change', this._handleTrustedSendersChange);
     window.removeEventListener('external-message-flags-changed', this._handleExternalFlagsChanged);
     // A timer that outlived the element would mark mail read for a reader
     // nobody is looking at.
@@ -762,6 +772,7 @@ export class MessageReader extends LitElement {
     motionStyles,
     popupStyles,
     messageActionsStyles,
+    mixedScriptStyles,
     css`
     :host {
       display: flex;
@@ -1665,7 +1676,8 @@ export class MessageReader extends LitElement {
         hasHtml: false,
         hasText: false,
         activeBanners: [],
-        allowRemoteResources: this.allowRemoteResources,
+        // Its own until its body arrives (see fetchItemBody), never the open card's.
+        allowRemoteResources: this.settingsStore?.getState().showRemoteContent === 'always',
         hasRemoteResources: false,
         isSent: (this.mailbox || '').toLowerCase() === sentMailbox.toLowerCase() || (m.Mailbox || '').toLowerCase() === sentMailbox.toLowerCase(),
         mailbox: m.Mailbox || this.mailbox,
@@ -2064,13 +2076,23 @@ export class MessageReader extends LitElement {
       let replyWith = item.replyWith;
       let quote = item.quote;
       let hasRemoteResources = item.hasRemoteResources;
+      // Decided for this message once its own body response, with the
+      // sender verdict, is in; a load the user asked for stays.
+      const verdictKnown = !!read.Message;
+      const allowRemote = item.allowRemoteResources || remoteContentAllowed({
+        setting: this.settingsStore?.getState().showRemoteContent ?? 'ask',
+        from: senderAddressOf(message),
+        verdictKnown,
+        verdictFailed: !!(read.Message?.HasBimiFailed || msg.HasBimiFailed),
+        isTrusted: address => trustedSendersStore.has(address),
+      });
       // Set by a plugin for a body it decrypted, in which nothing remote is
       // loaded: not for a user who always loads it, and not on request.
       let blockRemote = false;
       const sanitize = (html: string) => sanitizeMessageHTML(html, {
         mailbox: mailbox,
         messageUid: message?.UID,
-        allowRemoteResources: item.allowRemoteResources && !blockRemote,
+        allowRemoteResources: allowRemote && !blockRemote,
         messageStructure: message?.BodyStructure,
         onRemoteResourceBlocked: () => { if (!blockRemote) hasRemoteResources = true; }
       });
@@ -2148,6 +2170,8 @@ export class MessageReader extends LitElement {
       item.replyWith = replyWith;
       item.quote = quote;
       item.hasRemoteResources = hasRemoteResources;
+      item.allowRemoteResources = allowRemote;
+      item.verdictKnown = verdictKnown;
       item.loadFailed = bodyFailed;
       item.stale = false;
     } catch (e) {
@@ -2168,6 +2192,9 @@ export class MessageReader extends LitElement {
         if (live) item.expanded = live.expanded;
         if (this.isConnected && !this._deferPropertySync && this.isOpenItem(item)) this.showOpenItem(item);
         this.updateThreadItemReference(item);
+        // The list may have arrived while this read was out, after its
+        // decision above and before the item could hear of it.
+        this.loadIfTrusted(item);
       }
     }
   }
@@ -2265,6 +2292,54 @@ export class MessageReader extends LitElement {
       }
       this.updateThreadItemReference(item);
     }
+  }
+
+  /** Whether the item's remote-content banner offers "Always load from". */
+  private offersAlwaysLoadFor(item: ThreadMessageItem | undefined): boolean {
+    // Until the list is in, a listed sender would be offered it too.
+    if (!item || !trustedSendersStore.getState().loaded) return false;
+    return offersAlwaysLoad({
+      setting: this.settingsStore?.getState().showRemoteContent ?? 'ask',
+      from: senderAddressOf(item.message),
+      verdictKnown: !!item.verdictKnown,
+      verdictFailed: !!item.message?.HasBimiFailed,
+      isTrusted: address => trustedSendersStore.has(address),
+    });
+  }
+
+  /** Lists the item's sender as trusted, then loads its remote content. */
+  private async alwaysLoadFrom(item: ThreadMessageItem) {
+    const address = senderAddressOf(item.message);
+    const key = this.itemKey(item);
+    if (!address || this.addingSenders.has(key)) return;
+    this.addingSenders = new Set(this.addingSenders).add(key);
+    try {
+      await trustedSendersStore.add({ address, name: trustedSenderName(item.message?.Envelope?.From?.[0]?.Name, address) });
+    } catch (e) {
+      const code = (e as Error).message;
+      // Listed already, from another tab: read the list again.
+      if (code === 'trusted_sender_exists') void trustedSendersStore.load().catch(() => { });
+      else {
+        Logger.error('Failed to add a trusted sender:', e);
+        // The content still loads below; only the listing failed.
+        window.dispatchEvent(new CustomEvent('show-toast', {
+          detail: { i18nKey: code === 'trusted_senders_full' ? 'toast.trustedSendersFull' : 'toast.trustedSenderAddFailed', type: 'error' },
+        }));
+      }
+    } finally {
+      const adding = new Set(this.addingSenders);
+      adding.delete(key);
+      this.addingSenders = adding;
+    }
+    const live = this.threadItems.find(entry => this.itemKey(entry) === key);
+    if (live) this.loadRemoteResourcesForItem(live);
+  }
+
+  private renderAlwaysLoadFrom(item: ThreadMessageItem | undefined) {
+    const address = senderAddressOf(item?.message);
+    if (!item || !address || !this.offersAlwaysLoadFor(item)) return '';
+    // One span: the button lays its content out as flex items, which would drop the space.
+    return html`<alps-button slot="action" variant="normal" ?busy=${this.addingSenders.has(this.itemKey(item))} @click=${() => this.alwaysLoadFrom(item)}><span>${isolatedSentence(this.i18nStore, 'messageReader.alwaysLoadFrom', { sender: addressText(address) })}</span></alps-button>`;
   }
 
   private async toggleItemStar(item: ThreadMessageItem) {
@@ -2609,6 +2684,35 @@ export class MessageReader extends LitElement {
     this.applyThemeToAllIframes();
   };
 
+  /** Loads what the list now allows, and redraws the "Always load from" offers. */
+  private _handleTrustedSendersChange = () => {
+    this.loadNewlyTrusted();
+    this.requestUpdate();
+  };
+
+  /**
+   * Loads the remote content of each message the list now lets load, each
+   * decided on its own sender and its own verdict. A message whose body has
+   * not arrived is decided when it does (fetchItemBody).
+   */
+  private loadNewlyTrusted() {
+    for (const item of this.threadItems) this.loadIfTrusted(item);
+  }
+
+  /** Loads the item's remote content if the list now lets it load. */
+  private loadIfTrusted(item: ThreadMessageItem) {
+    if (this.settingsStore?.getState().showRemoteContent !== 'trusted') return;
+    if (!item.verdictKnown || !item.hasRemoteResources || item.allowRemoteResources) return;
+    const allowed = remoteContentAllowed({
+      setting: 'trusted',
+      from: senderAddressOf(item.message),
+      verdictKnown: true,
+      verdictFailed: !!item.message?.HasBimiFailed,
+      isTrusted: address => trustedSendersStore.has(address),
+    });
+    if (allowed) this.loadRemoteResourcesForItem(item);
+  }
+
   /**
    * Handles the load event of the message content iframe.
    * Injects a ResizeObserver into the iframe's document body to dynamically adjust
@@ -2911,8 +3015,11 @@ export class MessageReader extends LitElement {
         .mailbox=${this.mailbox}
         .canToggleRead=${this.canToggleReadFor(item)}
         .showSenderAvatars=${this.showSenderAvatars}
+        .offerAlwaysLoad=${this.offersAlwaysLoadFor(item)}
+        .addingSender=${this.addingSenders.has(this.itemKey(item))}
         @toggle-expansion=${(e: CustomEvent) => this.toggleItemExpansion(e.detail.item)}
         @load-remote-resources=${(e: CustomEvent) => this.loadRemoteResourcesForItem(e.detail.item)}
+        @always-load-from=${(e: CustomEvent) => this.alwaysLoadFrom(e.detail.item)}
         @retry-body=${(e: CustomEvent) => this.retryItemBody(e.detail.item)}
         @toggle-star=${(e: CustomEvent) => this.toggleItemStar(e.detail.item)}
         @delete-item=${(e: CustomEvent) => this.deleteItem(e.detail.item)}
@@ -3250,6 +3357,7 @@ export class MessageReader extends LitElement {
             <alps-banner variant="privacy">
               <span>${this.i18nStore?.t('messageReader.remoteContentWarning')}</span>
               <alps-button slot="action" variant="normal" @click=${this.loadRemoteResources}>${this.i18nStore?.t('messageReader.loadRemoteContent')}</alps-button>
+              ${this.renderAlwaysLoadFrom(this.threadItems.find(entry => this.isOpenItem(entry)))}
             </alps-banner>
           ` : ''}
           ${this.message?.Flags?.includes(FLAG_DRAFT) ? html`

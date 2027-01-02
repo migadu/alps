@@ -18,6 +18,9 @@ import './alps-setting-group';
 import './settings-accounts';
 import './alps-webauthn-settings';
 import './alps-identities-settings';
+import './alps-trusted-senders-settings';
+import { trustedSendersStore } from '../store/trusted-senders-store';
+import { Logger } from '../utils/logger';
 import './ui-confirm';
 
 import { loadComponent, registry } from '../plugin-registry';
@@ -315,6 +318,12 @@ export class SettingsWindow extends LitElement {
     window.addEventListener('resize', this._handleResize);
     window.addEventListener('plugins-updated', this.handlePluginsUpdated);
     this._syncState();
+    // Read again on every open: another session may have changed it.
+    if (this.settingsState.showRemoteContent === 'trusted') this.loadTrustedSenders();
+  }
+
+  private loadTrustedSenders() {
+    trustedSendersStore.load().catch(e => Logger.error('Failed to read the trusted senders', e));
   }
 
   disconnectedCallback() {
@@ -503,6 +512,7 @@ export class SettingsWindow extends LitElement {
     }
 
     this.settingsStore.updateSettings({ [key]: val } as any);
+    if (key === 'showRemoteContent' && val === 'trusted') this.loadTrustedSenders();
   }
 
   private renderSection(id: string, icon: string, label: string | undefined, category: string) {
@@ -727,10 +737,12 @@ export class SettingsWindow extends LitElement {
           <alps-select label="${this.i18nStore?.t('settings.reading.showRemoteContent')}" @change=${(e: Event) => this.handleUpdate(e, 'showRemoteContent')} .value=${this.settingsState.showRemoteContent}
             .options=${[
             {value: "ask", label: this.i18nStore?.t('settings.reading.alwaysAsk') || "ask"},
+            {value: "trusted", label: this.i18nStore?.t('settings.reading.loadFromTrusted') || "trusted"},
             {value: "always", label: this.i18nStore?.t('settings.reading.alwaysLoad') || "always"}
           ]}>
           </alps-select>
         </alps-setting-group>
+        ${this.settingsState.showRemoteContent === 'trusted' ? html`<alps-trusted-senders-settings></alps-trusted-senders-settings>` : ''}
         <alps-setting-group label="${this.i18nStore?.t('settings.reading.markReadTimeout')}">
           <alps-select label="${this.i18nStore?.t('settings.reading.markReadTimeout')}" @change=${(e: Event) => this.handleUpdate(e, 'markReadTimeout')} .value=${this.settingsState.markReadTimeout.toString()}
             .options=${[

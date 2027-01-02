@@ -5,6 +5,7 @@ import { setIconSet } from '../utils/ui';
 import { domainConfigured, domainImage } from '../utils/branding';
 import { Logger } from '../utils/logger';
 import { DEFAULT_MAX_IDENTITIES, identitiesFrom, sameAddress, type Identity } from '../utils/identities';
+import { trustedSendersStore } from './trusted-senders-store';
 
 /**
  * Where the signed-in username is recorded for code that needs it before, or
@@ -96,7 +97,8 @@ export interface SettingsState {
   messagesPerPage: number;
   preferredView: 'html' | 'text';
   markReadTimeout: number;
-  showRemoteContent: 'always' | 'ask';
+  /** `trusted` loads it from the trusted senders (see trusted-senders-store). */
+  showRemoteContent: 'always' | 'ask' | 'trusted';
   composeFormat: 'html' | 'text';
   /** A new message window opens maximized, where the screen has room for the choice. */
   composeMaximized: boolean;
@@ -985,6 +987,11 @@ export class SettingsStore extends EventTarget {
       }
     }
     if (epoch !== this.epoch) return;
+
+    // Read with the settings, so that it is in when the first message opens.
+    if (readOk && this.state.showRemoteContent === 'trusted') {
+      trustedSendersStore.load().catch(e => Logger.error('Failed to read the trusted senders', e));
+    }
 
     if (needLanguage && !this.unsaved.has('language')) {
       this.markUnsaved('language');
