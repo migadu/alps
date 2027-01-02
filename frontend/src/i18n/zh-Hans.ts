@@ -363,6 +363,7 @@ export const zhHans: TranslationDictionary = {
     signIn: '登录',
     tooManyAttempts: '登录尝试次数过多',
     loginFailed: '登录失败，请检查您的登录凭据。',
+    addressHasSpaces: '电子邮件地址不能包含空格。',
     tooManyConnections: '此账户打开的连接数过多，请关闭其它邮件应用，或在其它浏览器中退出登录，然后再试。',
     networkError: '发生网络错误，请重试。',
     serviceUnavailable: '服务暂时无法为您登录。请稍后再试。',

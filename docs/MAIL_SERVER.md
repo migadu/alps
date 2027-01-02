@@ -34,6 +34,8 @@ ALPS signs in with the IMAP `LOGIN` command, sending the username and password t
 | `NO [UNAVAILABLE]`, `NO [SERVERBUG]`, `NO [PRIVACYREQUIRED]`, `BAD`, or a lost connection | 503 `{"error":"Mail service temporarily unavailable","code":"service_unavailable"}` |
 | `NO [LIMIT]` | 503 `{"error":"connection_limit"}`: the account holds as many connections as the server allows |
 
+Whitespace around a username is dropped before it is used, at sign-in and when another account is linked. A username that then still holds whitespace or a control character is not sent to the server: the sign-in gets 400 `{"error":"Login name must not contain whitespace","code":"invalid_login_name"}`, and the sign-in page says so before it sends anything. Linking another account refuses such a name the same way. A mail server that would tidy the name up is not asked to, so an account has one name. A browser that holds a login token from an earlier version for a name with whitespace, around it or in it, is signed out and signs in again, and an account linked under one is linked again.
+
 A server that lists `LOGINDISABLED` on the connection ALPS opens is not sent the credentials at all: ALPS closes the connection, and the sign-in gets the same 503. `PRIVACYREQUIRED` and `LOGINDISABLED` both say that the server wants a protected connection, so check the scheme of `server` (above).
 
 Only the plain `NO` counts as a failed attempt for the username in ALPS's own sign-in limits (see [RATELIMIT.md](RATELIMIT.md#limits-set-by-the-mail-server)). ALPS's log line for such a refusal (`sign-in failed`, reason `bad credentials`) carries the server's answer in `error`; the browser gets only the 401.

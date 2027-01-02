@@ -365,6 +365,7 @@ export const nl: TranslationDictionary = {
         signIn: 'Inloggen',
         tooManyAttempts: 'Te veel inlogpogingen',
         loginFailed: 'Inloggen is mislukt. Controleer je inloggegevens.',
+        addressHasSpaces: 'Het e-mailadres mag geen spaties bevatten.',
         tooManyConnections: 'Er zijn te veel verbindingen open voor dit account. Sluit een andere e-mailapp of meld je af in een andere browser, en probeer het opnieuw.',
         networkError: 'Er is een netwerkfout opgetreden. Probeer het nog eens.',
         serviceUnavailable: 'Het inloggen is zojuist niet gelukt. Probeer het zo meteen opnieuw.',

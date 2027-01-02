@@ -258,6 +258,7 @@ export const fr = {
     signIn: 'Se connecter',
     tooManyAttempts: 'Trop de tentatives de connexion',
     loginFailed: 'Échec de la connexion. Veuillez vérifier vos identifiants.',
+    addressHasSpaces: "L'adresse e-mail ne peut pas contenir d'espaces.",
     tooManyConnections: "Trop de connexions sont ouvertes sur ce compte. Fermez une autre application de messagerie ou déconnectez-vous dans un autre navigateur, puis réessayez.",
     networkError: "Une erreur de réseau s'est produite. Veuillez réessayer.",
     serviceUnavailable: "Le service n'a pas pu vous connecter pour le moment. Veuillez réessayer dans un instant.",
