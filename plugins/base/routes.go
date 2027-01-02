@@ -1607,16 +1607,12 @@ func handleGetMailbox(ctx *alps.Context) error {
 		// takes that connection for one step at a time: a draft saved or a
 		// conversation opened meanwhile has its turn after the folder being
 		// searched, not after all of them, and a search the browser has given
-		// up on ends with that folder.
-		readMail := ctx.Session.DoMailWithContext
+		// up on, or whose user has signed out, ends with that folder.
 		var allFolders *provider.AllFolderSearch
-		if mbox.Name() == allMailboxes {
-			readMail = ctx.Session.DoBackgroundMail
-			if searches {
-				allFolders = &provider.AllFolderSearch{Query: query, SortOrder: sortOrder, Page: page, PageSize: messagesPerPage}
-				if err := allowAllFolderSearchTime(ctx); err != nil {
-					return err
-				}
+		if searches && mbox.Name() == allMailboxes {
+			allFolders = &provider.AllFolderSearch{Query: query, SortOrder: sortOrder, Page: page, PageSize: messagesPerPage}
+			if err := allowAllFolderSearchTime(ctx); err != nil {
+				return err
 			}
 		}
 		var providerMsgs []provider.Message
@@ -1670,9 +1666,13 @@ func handleGetMailbox(ctx *alps.Context) error {
 			}
 			return nil
 		}
-		err = readMail(ctx.Request.Context(), read)
-		for err == nil && allFolders != nil && !allFolders.Done {
-			err = readMail(ctx.Request.Context(), read)
+		if allFolders != nil {
+			err = ctx.Session.DoBackgroundMailInSteps(ctx.Request.Context(), func(p provider.MailProvider) (bool, error) {
+				err := read(p)
+				return allFolders.Done, err
+			})
+		} else {
+			err = ctx.Session.DoMailWithContext(ctx.Request.Context(), read)
 		}
 		// A sign-in the server refused at the account's connection limit is
 		// a provider.LimitError too, but no search was refused. The session

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,13 +109,15 @@ func TestHTTP_OtherWorkGoesBetweenTheFoldersOfASearchOfAll(t *testing.T) {
 		}{
 			{"a draft", "POST", "/messages", url.Values{"save_as_draft": {"1"}, "to": {"ada@remote.test"}, "subject": {"Notes"}, "text": {"Draft"}}},
 			{"a check for new mail", "GET", "/mailboxes/INBOX/status", nil},
+			{"a conversation", "GET", "/mailboxes/INBOX/messages/{uid}/thread", nil},
 		} {
 			t.Run(work.name+" "+name, func(t *testing.T) {
 				const folders = 50
 				s, steps := newSteppedSearchServer(t, folders, adjust)
+				path := strings.Replace(work.path, "{uid}", uidOfSubject(t, s, "Engines"), 1)
 				search := s.ask("GET", "/mailboxes/%2A?query=engines", nil)
 				<-steps.started
-				other := s.ask(work.method, work.path, work.body)
+				other := s.ask(work.method, path, work.body)
 				go func() {
 					for range folders {
 						time.Sleep(10 * time.Millisecond)
@@ -166,6 +169,24 @@ func TestHTTP_AnAbandonedSearchOfAllFoldersEndsWithItsStep(t *testing.T) {
 	case step := <-steps.started:
 		t.Errorf("step %d was begun for nobody", step)
 	case <-time.After(300 * time.Millisecond):
+	}
+}
+
+// So does one whose user signs out meanwhile. On a session that has ended, each
+// step would sign in to the mail server again.
+func TestHTTP_ASearchOfAllFoldersEndsWithItsSession(t *testing.T) {
+	s, steps := newSteppedSearchServer(t, 3, nil)
+	search := s.ask("GET", "/mailboxes/%2A?query=engines", nil)
+	<-steps.started
+	s.expect(s.do("DELETE", "/session", nil), http.StatusOK)
+	for range 3 {
+		steps.goOn <- struct{}{}
+	}
+	s.expect(<-search, http.StatusServiceUnavailable)
+	select {
+	case step := <-steps.started:
+		t.Errorf("step %d was begun after the sign-out", step)
+	default:
 	}
 }
 
