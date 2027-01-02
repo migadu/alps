@@ -90,6 +90,7 @@ func registerRoutes(p *alps.GoPlugin) {
 	p.GET("/settings", handleSettings)
 	p.PUT("/settings", handleSettings)
 	registerDAVSettingsRoutes(p)
+	registerTrustedSendersRoutes(p)
 
 	// WebAuthn
 	p.GET("/settings/2fa", handleSetupPage)

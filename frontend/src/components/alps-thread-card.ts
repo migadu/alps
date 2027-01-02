@@ -11,6 +11,8 @@ import { applyThemeToIframe, extractSnippet, setupIframeSizing } from '../utils/
 import { renderLinkedText } from '../utils/linkify';
 import { interceptMailtoClicks, openMailtoFromClick } from '../utils/mailto';
 import { addressText, addressWarning, mixedScriptStyles } from '../utils/address-display';
+import { isolatedSentence } from '../utils/bidi';
+import { senderAddressOf } from '../utils/remote-content';
 
 import './alps-recipient-pill';
 import './alps-attachment-list';
@@ -62,6 +64,11 @@ export class AlpsThreadCard extends LitElement {
    * the folder being read may not offer the toggle at all.
    */
   @property({ type: Boolean }) canToggleRead = false;
+
+  /** Whether the remote-content banner offers "Always load from {sender}". The reader decides. */
+  @property({ type: Boolean }) offerAlwaysLoad = false;
+  /** Whether the sender is being added, which the button shows busy. */
+  @property({ type: Boolean }) addingSender = false;
 
   static styles = [motionStyles, mixedScriptStyles, css`
     :host {
@@ -480,6 +487,14 @@ export class AlpsThreadCard extends LitElement {
     }));
   }
 
+  private handleAlwaysLoadFrom() {
+    this.dispatchEvent(new CustomEvent('always-load-from', {
+      detail: { item: this.item },
+      bubbles: true,
+      composed: true
+    }));
+  }
+
   private handleEditDraftClick() {
     this.dispatchEvent(new CustomEvent('edit-draft-for-item', {
       detail: { item: this.item },
@@ -501,6 +516,7 @@ export class AlpsThreadCard extends LitElement {
     const dateFormat = this.settingsStore?.getState()?.dateFormat || 'auto';
     const hourFormat = String(this.settingsStore?.getState()?.hourFormat || 'auto');
     const dateStr = msg.Envelope?.Date ? formatFullDate(msg.Envelope.Date, dateFormat, hourFormat) : '';
+    const senderAddress = senderAddressOf(msg);
 
     return html`
       <div class="reader-meta">
@@ -561,6 +577,9 @@ export class AlpsThreadCard extends LitElement {
           <alps-banner class="notice" variant="privacy">
             <span>${this.i18nStore?.t('messageReader.remoteContentWarning')}</span>
             <alps-button slot="action" variant="normal" @click=${this.handleLoadRemoteResources}>${this.i18nStore?.t('messageReader.loadRemoteContent')}</alps-button>
+            ${this.offerAlwaysLoad ? html`
+              <alps-button slot="action" variant="normal" ?busy=${this.addingSender} @click=${this.handleAlwaysLoadFrom}><span>${isolatedSentence(this.i18nStore, 'messageReader.alwaysLoadFrom', { sender: addressText(senderAddress ?? '') })}</span></alps-button>
+            ` : ''}
           </alps-banner>
         ` : ''}
         ${msg.Flags?.includes(FLAG_DRAFT) ? html`
