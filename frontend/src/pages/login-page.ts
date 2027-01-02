@@ -5,7 +5,7 @@ import { composeContext, ComposeStore } from '../store/compose-store';
 import { i18nContext, I18nStore } from '../store/i18n-store';
 import { renderIcon } from '../utils/ui';
 import { takeLoginNotice, type LoginNotice } from '../utils/login-notice';
-import { invalidLoginName } from '../utils/login-name';
+import { invalidLoginName, trimLoginName } from '../utils/login-name';
 
 import '../components/alps-auth-card';
 import '../components/alps-banner';
@@ -286,6 +286,13 @@ export class LoginPage extends LitElement {
     e.preventDefault();
     if (this.isSubmitting) return;
 
+    // Whitespace around the name is dropped, in the field too, so that what
+    // is sent is what the user sees. Before the form is validated: a name of
+    // nothing else is a missing one.
+    this.username = trimLoginName(this.username);
+    const nameField = this.shadowRoot?.querySelector<HTMLInputElement>('#username');
+    if (nameField) nameField.value = this.username;
+
     // Validate native inputs
     const form = this.shadowRoot?.querySelector('form');
     if (form && !form.checkValidity()) {
@@ -293,8 +300,9 @@ export class LoginPage extends LitElement {
       return;
     }
 
-    // No account signs in with whitespace in its name, and the server refuses
-    // one. Said here, with nothing sent, so the user corrects it in the field.
+    // No account signs in with whitespace inside its name, and the server
+    // refuses one. Said here, with nothing sent, so the user corrects it in
+    // the field.
     if (invalidLoginName(this.username)) {
       this.refuseName();
       return;

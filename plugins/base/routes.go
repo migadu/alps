@@ -1957,6 +1957,13 @@ func handleLogin(ctx *alps.Context) error {
 		}
 	}
 
+	// Whitespace around a name the user gives is dropped, so that the limits
+	// kept under the name and the session are the account's. A login token's
+	// name is used as the token holds it.
+	if !restoredFromToken {
+		username = alps.TrimLoginName(username)
+	}
+
 	if len(username) > alps.MaxLoginNameBytes {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Login name too long"})
 	}
@@ -5945,7 +5952,7 @@ func handleSettingsAccounts(ctx *alps.Context) error {
 }
 
 func handleAddAccount(ctx *alps.Context) error {
-	username := ctx.FormValue("username")
+	username := alps.TrimLoginName(ctx.FormValue("username"))
 	password := ctx.FormValue("password")
 	displayName := ctx.FormValue("display_name")
 
@@ -5953,8 +5960,9 @@ func handleAddAccount(ctx *alps.Context) error {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Username and password are required"})
 	}
 
-	// Linking signs in to the other account under this name, which is held to
-	// the rule a name at the sign-in form is (see alps.CheckLoginName).
+	// Linking signs in to the other account under this name, which is trimmed
+	// and held to the rule as a name at the sign-in form is (see
+	// alps.CheckLoginName).
 	if alps.CheckLoginName(username) != nil {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "invalid_login_name"})
 	}
