@@ -50,9 +50,16 @@ describe('the task list', () => {
         const expected = new Date(2026, 1, 5).toLocaleDateString('pt-PT', { month: 'short', day: 'numeric' });
         const el = await list([due], { i18nStore: portuguese });
         expect(shadow(el, '.due').textContent).toBe(expected);
-        const page = document.createElement('tasks-page') as El;
-        page.i18nStore = portuguese;
-        expect(page.formatDue(due)).toBe(expected);
+        // The page goes by today's date, and names the year of a due date in
+        // another one.
+        vi.useFakeTimers({ now, toFake: ['Date'] });
+        try {
+            const page = document.createElement('tasks-page') as El;
+            page.i18nStore = portuguese;
+            expect(page.formatDue(due)).toBe(expected);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('groups rows by when they are due, each group in order', async () => {
