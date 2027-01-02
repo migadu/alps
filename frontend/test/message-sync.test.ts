@@ -1543,6 +1543,85 @@ describe('polling', () => {
       expect(listingsAsked()).toEqual(['/mailboxes/INBOX?page=0', '/mailboxes/INBOX?page=0', '/mailboxes/Archive?page=0']);
     });
 
+    // The server runs a search of every folder on the session's other
+    // connection, where no folder's listing waits for it.
+    it('sends a folder\'s listing while a search of every folder is out', async () => {
+      const hold: { listing?: Promise<void> } = {};
+      movingServer(hold);
+      const svc = service();
+      const search = held();
+      hold.listing = search.waiting;
+      const searching = svc.fetch('*', 0, 'looms');
+      await vi.advanceTimersByTimeAsync(0);
+
+      const read = svc.fetch('Archive', 0);
+      await vi.advanceTimersByTimeAsync(500);
+      await read;
+      expect(listingsAsked()).toEqual(['/mailboxes/*?page=0&query=looms', '/mailboxes/Archive?page=0']);
+
+      search.answer();
+      await vi.advanceTimersByTimeAsync(500);
+      await searching;
+    });
+
+    it('keeps a search of every folder waiting for the one out, and only the newest is sent', async () => {
+      const hold: { listing?: Promise<void> } = {};
+      movingServer(hold);
+      const svc = service();
+      const first = held();
+      hold.listing = first.waiting;
+      const searches = [svc.fetch('*', 0, 'lo'), svc.fetch('*', 0, 'loo'), svc.fetch('*', 0, 'looms')];
+      await vi.advanceTimersByTimeAsync(0);
+      expect(listingsAsked()).toEqual(['/mailboxes/*?page=0&query=lo']);
+
+      first.answer();
+      await vi.advanceTimersByTimeAsync(500);
+      await Promise.all(searches);
+      expect(listingsAsked()).toEqual(['/mailboxes/*?page=0&query=lo', '/mailboxes/*?page=0&query=looms']);
+    });
+
+    // In its place, the poll dropped the search's answer and searched again.
+    it('leaves a search of every folder that is out alone when the poll comes round', async () => {
+      const hold: { listing?: Promise<void> } = {};
+      movingServer(hold);
+      const svc = service();
+      svc.start(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      const search = held();
+      hold.listing = search.waiting;
+      const seen = events(svc);
+      const searching = svc.fetch('*', 0, 'looms');
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(listingsAsked().filter((url) => url.includes('*'))).toHaveLength(1);
+
+      search.answer();
+      await vi.advanceTimersByTimeAsync(500);
+      await searching;
+      expect(seen.filter((e) => e.type === 'sync-success').map((e) => e.detail.background)).toEqual([false]);
+      expect(listingsAsked().filter((url) => url.includes('*'))).toHaveLength(1);
+
+      // The next one reads the view again, as before.
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(listingsAsked().filter((url) => url.includes('*'))).toHaveLength(2);
+    });
+
+    // One folder after another can take longer than any one of them may.
+    it('waits longer for a search of every folder than for a folder', async () => {
+      fetchMock.mockImplementation((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      }));
+      for (const [mailbox, seconds] of [['Archive', 25], ['*', 55]] as const) {
+        const svc = service();
+        const seen = events(svc);
+        const read = svc.fetch(mailbox, 0, 'looms');
+        await vi.advanceTimersByTimeAsync(seconds * 1000 - 1);
+        expect(seen.map(e => e.type), mailbox).not.toContain('sync-error');
+        await vi.advanceTimersByTimeAsync(501);
+        await read;
+        expect(seen.map(e => e.type), mailbox).toContain('sync-error');
+      }
+    });
+
     it('sends the poll\'s listing only once the listing out has come back', async () => {
       const hold: { listing?: Promise<void> } = {};
       movingServer(hold);

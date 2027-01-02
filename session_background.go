@@ -152,6 +152,43 @@ func (s *Session) DoBackgroundMail(ctx context.Context, f func(provider.MailProv
 	return s.DoMailWithContext(ctx, f)
 }
 
+// DoBackgroundMailInSteps runs step as DoBackgroundMail does, over and over
+// until it is done, for an operation that takes long and can be let go of
+// between its parts. Other work that waits for the connection has its turn
+// after the step being run. Nothing more is begun once the request is gone or
+// the session has ended: on a session that has ended, each step would sign in
+// to the mail server again.
+func (s *Session) DoBackgroundMailInSteps(ctx context.Context, step func(provider.MailProvider) (done bool, err error)) error {
+	for {
+		done := false
+		err := s.DoBackgroundMail(ctx, func(p provider.MailProvider) error {
+			var err error
+			done, err = step(p)
+			return err
+		})
+		if err != nil || done {
+			return err
+		}
+		if s.hasEnded() {
+			// Answered as a lost connection is, which leaves the sign-in to
+			// the browser's next request (see Server.handleError).
+			return fmt.Errorf("the session ended during the operation: %w", ErrMailProviderUnavailable)
+		}
+	}
+}
+
+// hasEnded reports whether the session was closed, or its time ran out.
+func (s *Session) hasEnded() bool {
+	select {
+	case <-s.closed:
+		return true
+	default:
+	}
+	s.background.mu.Lock()
+	defer s.background.mu.Unlock()
+	return s.background.ended
+}
+
 // doBackgroundMail runs f on the background connection, and reports whether it
 // did. It did not when the session had no connection for it, nor when the
 // connection failed under f: the caller runs f on the session's own connection

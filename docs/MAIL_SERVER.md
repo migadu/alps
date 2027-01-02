@@ -77,9 +77,9 @@ ALPS needs an IMAP4rev1 (RFC 3501) or IMAP4rev2 (RFC 9051) server. It uses each 
 | `METADATA` or `METADATA-SERVER` (RFC 5464) | The per-account records (section 2) | The records last for one connection only |
 | `UIDPLUS` (RFC 4315) | The new UID of a saved draft (APPENDUID) and of moved or copied messages (COPYUID), and `UID EXPUNGE`, which removes only the messages being deleted | Before each APPEND, ALPS reads the folder's UIDNEXT with STATUS and then finds the new copy by its Message-ID. A permanent delete ends with a plain `EXPUNGE`, which removes every message in that folder marked `\Deleted`, including ones another client marked and could still undelete. |
 | `MOVE` (RFC 6851) | Moving messages between folders | COPY, then the same delete as above, with its plain `EXPUNGE` when the server also lacks UIDPLUS |
-| `SORT` (RFC 5256) | Listing by message date | Flat listings and searches sorted by date come back in UID order, the order mail was filed in. Threaded listings are dated by ALPS from the message envelopes. |
+| `SORT` (RFC 5256) | Listing by message date | Flat listings and searches sorted by date come back in UID order, the order mail was filed in. Threaded listings are dated by ALPS from the message envelopes. Search All without `MULTISEARCH` reads the date of every match before it shows a page. |
 | `THREAD=REFS`, `THREAD=REFERENCES` or `THREAD=ORDEREDSUBJECT` (REFERENCES and ORDEREDSUBJECT: RFC 5256) | Conversations, built with the first algorithm the server lists in the order REFS, REFERENCES, ORDEREDSUBJECT | Flat listings only |
-| `MULTISEARCH` (RFC 7377) | Search All: one search across all subscribed folders | No Search All button. A search of `*` is refused with HTTP 400. `ESEARCH` (RFC 4731) alone is not enough. |
+| `MULTISEARCH` (RFC 7377) | Search All: one search across all subscribed folders | Search All searches each subscribed folder in turn. |
 | `LIST-EXTENDED` (RFC 5258) or `LIST-STATUS` (RFC 5819) | Folders and subscriptions in one `LIST ... RETURN (SUBSCRIBED)`, with the counts as well under LIST-STATUS. Where the server also lists `SPECIAL-USE` (RFC 6154), the `RETURN` asks for `SPECIAL-USE` too, so that the special-use attributes (section 4) come with it | A plain LIST followed by an LSUB. A server that lists these but answers `RETURN` with `BAD` gets a plain LIST from then on, for as long as that connection is open. |
 | `NAMESPACE` (RFC 2342) | Telling other users' and shared folders from the user's own. The sidebar shows them under "Shared folders". | Every folder counts as the user's own, and only top-level folders are looked at for Sent and Drafts (section 4) |
 | `ACL` (RFC 4314) | Folder sharing, and `MYRIGHTS` on other people's folders, so that only the actions the user may take are offered there | No sharing. Other people's folders are shown without the actions that need a right. |
@@ -117,7 +117,7 @@ Messages are listed by message date unless the user picks the order mail arrived
 
 ### Searching All Folders
 
-With `MULTISEARCH`, the search-results banner offers **Search All**. ALPS sends one `ESEARCH IN (subscribed)`, so unsubscribed folders are not searched. See [SEARCH.md](SEARCH.md#searching-all-folders) for the query syntax and how the results are listed.
+The search-results banner offers **Search All** on every IMAP account. With `MULTISEARCH`, ALPS sends one `ESEARCH IN (subscribed)`. Without it, ALPS selects and searches each subscribed folder in turn; with `SORT`, each folder answers its matches in date order, and ALPS reads the dates of only those that can reach the page shown. Unsubscribed folders are not searched. See [SEARCH.md](SEARCH.md#searching-all-folders) for the query syntax and how the results are listed.
 
 ### Folder Sharing (ACL)
 

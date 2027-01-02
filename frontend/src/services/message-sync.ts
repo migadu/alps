@@ -89,6 +89,12 @@ const RELIST_AFTER_MS = 10 * 60 * 1000;
  * subscribed, searches, and news a tab did not hear.
  */
 const PUSHED_POLL_SPACING = 3;
+/**
+ * How long the page waits for a search of every folder, which a mail server
+ * without MULTISEARCH is asked for one folder after another. It is less than
+ * the 60 seconds the server gives an answer by default (`write_timeout_sec`).
+ */
+const ALL_MAILBOXES_TIMEOUT_MS = 55 * 1000;
 /** How many listings {@link MessageSyncService} keeps; the one read longest ago goes first. */
 const MAX_KEPT_LISTINGS = 30;
 
@@ -190,9 +196,11 @@ export class MessageSyncService extends EventTarget {
    * The listing request out at the server, if any, the poll's and the
    * check-for-new-mail button's as well as a foreground one: one asked for
    * meanwhile waits for it, and a newer one takes the place of one waiting
-   * (see {@link fetch} and {@link backgroundSync}).
+   * (see {@link fetch} and {@link backgroundSync}). A search of every folder
+   * is held apart (`search`): the server runs it on the session's other
+   * connection, where no folder's listing waits for it.
    */
-  private listingOut: Promise<void> | null = null;
+  private listingOut: { folder: Promise<void> | null; search: Promise<void> | null } = { folder: null, search: null };
 
   /**
    * What changed in the rows on screen while a listing was out, in order: a
@@ -1117,8 +1125,9 @@ export class MessageSyncService extends EventTarget {
       // is out waits here instead, and a newer one takes its place before it
       // is sent, so only the first and the latest are sent. The one out is not
       // aborted: the server would read it all the same.
-      while (this.listingOut) {
-        await this.listingOut;
+      const queue = mailbox === ALL_MAILBOXES ? 'search' : 'folder';
+      while (this.listingOut[queue]) {
+        await this.listingOut[queue];
         if (this.currentFetchId !== fetchId) return;
       }
 
@@ -1134,15 +1143,15 @@ export class MessageSyncService extends EventTarget {
       const url = this.listingURL(mailbox, page, query, checkStatus);
 
       const mailboxReadId = ++this.mailboxReadId;
-      const request = fetchWithTimeout(url);
+      const request = fetchListing(url, mailbox);
       const out = request.then(() => {}, () => {});
-      this.listingOut = out;
+      this.listingOut[queue] = out;
       sentAt = this.listingSent();
       let response: Response;
       try {
         response = await request;
       } finally {
-        if (this.listingOut === out) this.listingOut = null;
+        if (this.listingOut[queue] === out) this.listingOut[queue] = null;
       }
       if (this.currentFetchId !== fetchId) return; // Prevent race conditions
 
@@ -1327,6 +1336,11 @@ export class MessageSyncService extends EventTarget {
     // that landed after the user had clicked into another folder dispatched
     // `sync-success` with the PREVIOUS folder's messages — the list snapping
     // back to what you just navigated away from, once every polling interval.
+    //
+    // A search of every folder can still be out when the poll comes round.
+    // The poll leaves it alone: in its place, it would drop that answer and
+    // have every folder searched again.
+    if (scheduled && this.currentMailbox === ALL_MAILBOXES && this.listingOut.search) return true;
     const fetchId = ++this.currentFetchId;
     const generation = this.pollGeneration;
     const superseded = () => this.currentFetchId !== fetchId || (scheduled && generation !== this.pollGeneration);
@@ -1383,20 +1397,21 @@ export class MessageSyncService extends EventTarget {
       // and the newest of those is the one sent. The server reads a session's
       // listings one after another, so a listing sent beside another only
       // waited there.
-      while (this.listingOut) {
-        await this.listingOut;
+      const queue = mailbox === ALL_MAILBOXES ? 'search' : 'folder';
+      while (this.listingOut[queue]) {
+        await this.listingOut[queue];
         if (superseded()) return true;
       }
       sentAt = this.listingSent();
       const mailboxReadId = ++this.mailboxReadId;
-      const request = fetchWithTimeout(url);
+      const request = fetchListing(url, mailbox);
       const out = request.then(() => {}, () => {});
-      this.listingOut = out;
+      this.listingOut[queue] = out;
       let response: Response;
       try {
         response = await request;
       } finally {
-        if (this.listingOut === out) this.listingOut = null;
+        if (this.listingOut[queue] === out) this.listingOut[queue] = null;
       }
       if (superseded()) return true;
 
@@ -1490,6 +1505,11 @@ function changeNumber(value: unknown): string | null | undefined {
   if (typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value)
     && (value.length < 19 || value <= '9223372036854775807')) return value;
   return null;
+}
+
+/** Asks for a page of `mailbox`, and waits longer for a search of every folder. */
+function fetchListing(url: string, mailbox: string): Promise<Response> {
+  return fetchWithTimeout(url, {}, mailbox === ALL_MAILBOXES ? ALL_MAILBOXES_TIMEOUT_MS : undefined);
 }
 
 /** Whether a check's answer is the counts held; neither unknown. */

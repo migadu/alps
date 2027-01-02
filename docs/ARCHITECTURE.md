@@ -50,7 +50,7 @@ The Go backend is responsible for session management, protocol parsing, and serv
 ALPS keeps no shared connection pool.
 - When a user signs in, the `SessionManager` creates an in-memory `Session` and opens the session's own connection to the mail server. A lost connection is reopened. A connection that work on it panicked on is closed, and the next request opens another: the panic may have left an answer on it half read. The work that panicked fails, and is not run again.
 - Later HTTP requests find this `Session` through the `alps_session` cookie.
-- By default (`[server] background_connection = true`), a session also opens one background connection for work the user is not waiting for: new-mail checks, sender verdicts, draft saves, push. It is opened when first needed and closed after 1 minute unused. If the server refuses it, that work runs on the session's own connection.
+- By default (`[server] background_connection = true`), a session also opens one background connection for work the user is not waiting for: new-mail checks, sender verdicts, draft saves, push. A search of all folders runs there too, so that what the user opens meanwhile does not wait for it. It is opened when first needed and closed after 1 minute unused. If the server refuses it, that work runs on the session's own connection.
 - SMTP is not pooled either. Each send dials the server, authenticates, runs and quits. Transient failures (a failed connection, a temporary 4xx reply) are retried, up to 3 attempts in all.
 - Each session has its own in-memory cache (`[cache] enabled`, on by default; `ttl_minutes`, default 10; `max_part_kib`, default 1024).
 

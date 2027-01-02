@@ -131,6 +131,12 @@ func (s *threadedSession) SetMetadata(ctx context.Context, mailbox string, entri
 	return s.Session.(imapserver.SessionMetadata).SetMetadata(ctx, mailbox, entries)
 }
 
+// MultiSearch passes a multi-mailbox ESEARCH through as well; a server offers
+// it only when these tests list imap.CapMultiSearch.
+func (s *threadedSession) MultiSearch(ctx context.Context, source *imap.SearchSource, criteria *imap.SearchCriteria, options *imap.SearchOptions) ([]*imap.SearchData, error) {
+	return s.Session.(imapserver.SessionMultiSearch).MultiSearch(ctx, source, criteria, options)
+}
+
 // Move passes MOVE through too; a server offers it only when these tests list
 // imap.CapMove.
 func (s *threadedSession) Move(ctx context.Context, w *imapserver.MoveWriter, numSet imap.NumSet, dest string) error {

@@ -3,6 +3,7 @@ package imap
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"log"
@@ -1574,10 +1575,7 @@ func (p *IMAPProvider) SearchMessages(mailbox, query string, sortOrder string, p
 	}
 
 	if mailbox == "*" {
-		if p.HasESearchCapability() {
-			return p.searchESearchMessages(query, sortOrder, page, pageSize)
-		}
-		return nil, provider.PageInfo{}, &imap.Error{Type: imap.StatusResponseTypeNo, Code: imap.ResponseCodeCannot, Text: "all-folder search requires MULTISEARCH"}
+		return p.searchAllFolders(query, sortOrder, page, pageSize)
 	}
 
 	// A NOOP, as ListMessages sends, for mail that arrived since the mailbox
@@ -3081,12 +3079,21 @@ func (p *IMAPProvider) fetchThreadMembers(mailbox string, uids []uint32) ([]prov
 	return resultMsgs, nil
 }
 
-func (p *IMAPProvider) HasESearchCapability() bool {
-	if p.client == nil {
-		return false
-	}
+// CanSearchAllFolders reports whether the account can search all its
+// folders. Every IMAP account can.
+func (p *IMAPProvider) CanSearchAllFolders() bool {
+	return p.client != nil
+}
+
+// hasMultiSearch reports whether the server searches many mailboxes in one
+// ESEARCH command.
+func (p *IMAPProvider) hasMultiSearch() bool {
 	return p.client.Caps().Has(imap.CapMultiSearch)
 }
+
+// maxUIDsPerFetch caps the UIDs one FETCH names, so that the command line for
+// scattered matches stays within what a server accepts.
+const maxUIDsPerFetch = 1000
 
 // searchCandidate is one match from a cross-mailbox search, carrying just
 // enough to order the whole result set before any body is fetched.
@@ -3117,50 +3124,279 @@ func candidateBefore(a, b searchCandidate, sortOrder string) bool {
 	return a.uid < b.uid
 }
 
-func (p *IMAPProvider) searchESearchMessages(query string, sortOrder string, page, pageSize int) ([]provider.Message, provider.PageInfo, error) {
+// allFolderProgress is how far a search of every folder has come. A step
+// changes it only once it has succeeded.
+type allFolderProgress struct {
+	criteria *imap.SearchCriteria
+	// folders are the ones still to be searched.
+	folders []folderToSearch
+	// found is what each folder searched has, in order, and total how many
+	// matches there are. With SORT, found holds only the matches that can be
+	// on the page asked for or before it.
+	found [][]searchCandidate
+	total int
+}
+
+// folderToSearch is a folder a search of every folder has yet to read.
+type folderToSearch struct {
+	name string
+	// matches are its matches, where MULTISEARCH has found them.
+	matches []imap.UID
+}
+
+// SearchAllFoldersStep does the next step of a search of every subscribed
+// folder: first it finds the folders, then it reads one of them at each step,
+// and at the last the rows of the page.
+func (p *IMAPProvider) SearchAllFoldersStep(search *provider.AllFolderSearch) error {
 	if p.client == nil {
-		return nil, provider.PageInfo{}, fmt.Errorf("IMAP client not initialized")
+		return fmt.Errorf("IMAP client not initialized")
+	}
+	progress, begun := search.Progress.(*allFolderProgress)
+	if !begun {
+		progress, err := p.beginAllFolderSearch(search.Query)
+		if err != nil {
+			return err
+		}
+		search.Progress = progress
+		return nil
 	}
 
-	searchCriteria := prepareIMAPSearch(query)
+	keep := (search.Page + 1) * search.PageSize
+	if len(progress.folders) > 0 {
+		found, total, err := p.searchFolder(progress.folders[0], progress.criteria, search.SortOrder, keep)
+		if err != nil {
+			return err
+		}
+		progress.folders = progress.folders[1:]
+		progress.found = append(progress.found, found)
+		progress.total += total
+		return nil
+	}
 
-	// 1. Use ESEARCH (RFC 7377) to search all subscribed mailboxes
-	source := &imap.SearchSource{Subscribed: true}
-
-	// 2. Perform ESEARCH
-	results, err := p.client.MultiSearch(source, searchCriteria, nil).Wait()
+	messages, err := p.readCandidates(pageOf(mergeCandidates(progress.found, search.SortOrder, keep), search.Page, search.PageSize))
 	if err != nil {
-		return nil, provider.PageInfo{}, searchFailed("ESEARCH", err)
+		return err
+	}
+	search.Messages, search.Info, search.Done = messages, provider.PageInfo{Total: progress.total}, true
+	return nil
+}
+
+// beginAllFolderSearch answers the folders a search of every folder is to
+// read. With MULTISEARCH one ESEARCH finds the matches in all the subscribed
+// folders, and those that have any are read for the dates; without it each
+// subscribed folder is searched, but for one the list shows as empty.
+func (p *IMAPProvider) beginAllFolderSearch(query string) (*allFolderProgress, error) {
+	if err := ValidateSearch(query); err != nil {
+		return nil, err
+	}
+	progress := &allFolderProgress{criteria: prepareIMAPSearch(query)}
+	if p.hasMultiSearch() {
+		results, err := p.client.MultiSearch(&imap.SearchSource{Subscribed: true}, progress.criteria, nil).Wait()
+		if err != nil {
+			return nil, searchFailed("ESEARCH", err)
+		}
+		for _, data := range results {
+			if uids := data.AllUIDs(); len(uids) > 0 {
+				progress.folders = append(progress.folders, folderToSearch{name: data.Mailbox, matches: uids})
+			}
+		}
+		return progress, nil
 	}
 
-	var candidates []searchCandidate
-	for _, data := range results {
-		uids := data.AllUIDs()
-		if len(uids) == 0 {
-			continue
+	mailboxes, err := p.ListMailboxes()
+	if err != nil {
+		return nil, err
+	}
+	if progress.criteria == nil {
+		progress.criteria = &imap.SearchCriteria{}
+	}
+	for i := range mailboxes {
+		mbox := &mailboxes[i]
+		if mbox.Subscribed && selectable(mbox) && mbox.Total != 0 {
+			progress.folders = append(progress.folders, folderToSearch{name: mbox.Name})
 		}
+	}
+	return progress, nil
+}
 
-		if err := p.ensureMailboxSelected(data.Mailbox); err != nil {
-			continue
+// searchFolder answers folder's matches in order, and how many there are. A
+// folder the server will not select has none; a refused search or a lost
+// connection is an error. With SORT, it answers only the matches that can be
+// among the first keep.
+func (p *IMAPProvider) searchFolder(folder folderToSearch, criteria *imap.SearchCriteria, sortOrder string, keep int) ([]searchCandidate, int, error) {
+	if err := p.ensureMailboxSelected(folder.name); err != nil {
+		if p.ConnectionLost() {
+			return nil, 0, p.lostIf(err)
 		}
+		return nil, 0, nil
+	}
+	uids := folder.matches
+	if uids == nil {
+		if p.client.Caps().Has(imap.CapSort) {
+			return p.sortedCandidates(folder.name, criteria, sortOrder, keep)
+		}
+		data, err := p.client.UIDSearch(criteria, nil).Wait()
+		if err != nil {
+			return nil, 0, searchFailed("SEARCH", err)
+		}
+		if uids = data.AllUIDs(); len(uids) == 0 {
+			return nil, 0, nil
+		}
+	}
+	found, err := p.collectCandidates(folder.name, uids)
+	if err != nil {
+		return nil, 0, err
+	}
+	sort.Slice(found, func(i, j int) bool {
+		return candidateBefore(found[i], found[j], sortOrder)
+	})
+	return found, len(found), nil
+}
 
-		var uidSet imap.UIDSet
+// sortedCandidates answers the selected mailbox's matches in the order the
+// server sorts them by date, and how many there are. It reads the dates of the
+// first keep only, plus those past them that share the last one's date, and
+// two more for settleDates.
+func (p *IMAPProvider) sortedCandidates(mailbox string, criteria *imap.SearchCriteria, sortOrder string, keep int) ([]searchCandidate, int, error) {
+	data, err := p.client.UIDSort(&imapclient.SortOptions{
+		SearchCriteria: criteria,
+		SortCriteria: []imap.SortCriterion{
+			{Key: imap.SortKeyDate, Reverse: sortOrder != "asc"},
+		},
+	}).Wait()
+	if err != nil {
+		return nil, 0, searchFailed("SORT", err)
+	}
+	uids := data.UIDs
+	if len(uids) == 0 {
+		return nil, 0, nil
+	}
+
+	end := len(uids)
+	if keep > 0 && keep+2 < end {
+		end = keep + 2
+	}
+	dates := make(map[uint32]searchCandidate, end)
+	read := func(uids []imap.UID) error {
+		found, err := p.collectCandidates(mailbox, uids)
+		for _, c := range found {
+			dates[c.uid] = c
+		}
+		return err
+	}
+	if err := read(uids[:end]); err != nil {
+		return nil, 0, err
+	}
+	inOrder := func() []searchCandidate {
+		found := make([]searchCandidate, 0, len(dates))
 		for _, uid := range uids {
-			uidSet.AddNum(imap.UID(uid))
+			if c, ok := dates[uint32(uid)]; ok { // else expunged since the sort
+				found = append(found, c)
+			}
 		}
+		return found
+	}
+	found := inOrder()
+	for end < len(uids) && len(found) > keep && found[len(found)-1].date.Equal(found[keep-1].date) {
+		next := min(end+keep, len(uids))
+		if err := read(uids[end:next]); err != nil {
+			return nil, 0, err
+		}
+		end = next
+		found = inOrder()
+	}
 
-		// Phase 1: Lightweight fetch of Envelope and InternalDate to determine order without loading bodies
-		envelopeFetchOptions := imap.FetchOptions{
+	// Tied matches go in UID order, as candidateBefore puts them.
+	for i := 0; i < len(found); {
+		j := i + 1
+		for j < len(found) && found[j].date.Equal(found[i].date) {
+			j++
+		}
+		slices.SortFunc(found[i:j], func(a, b searchCandidate) int { return cmp.Compare(a.uid, b.uid) })
+		i = j
+	}
+	settleDates(found, sortOrder)
+	return found, len(uids), nil
+}
+
+// settleDates gives a match whose date is out of step with the two before it,
+// or the two after it, in the server's order the date of its neighbour on that
+// side, so that it is shown where the server sorts it: a match the server
+// dates otherwise than alps, such as one whose Date header only the server can
+// read.
+func settleDates(found []searchCandidate, sortOrder string) {
+	own := make([]time.Time, len(found))
+	for i, c := range found {
+		own[i] = c.date
+	}
+	// apart reports whether matches a and b, a first, are out of step.
+	apart := func(a, b int) bool { return later(own[a], own[b], sortOrder) }
+	for i := range found {
+		switch {
+		case i >= 2 && apart(i-1, i) && apart(i-2, i):
+			found[i].date = own[i-1]
+		case i+2 < len(own) && apart(i, i+1) && apart(i, i+2):
+			found[i].date = own[i+1]
+		}
+	}
+}
+
+// later reports whether date comes after other in sortOrder.
+func later(date, other time.Time, sortOrder string) bool {
+	if sortOrder == "asc" {
+		return date.After(other)
+	}
+	return date.Before(other)
+}
+
+// mergeCandidates merges the folders' matches, each folder's in order, into
+// the first limit of the whole search, or all of them where they are fewer.
+func mergeCandidates(folders [][]searchCandidate, sortOrder string, limit int) []searchCandidate {
+	found := 0
+	for _, matches := range folders {
+		found += len(matches)
+	}
+	limit = min(limit, found)
+	merged := make([]searchCandidate, 0, limit)
+	next := make([]int, len(folders))
+	for len(merged) < limit {
+		best := -1
+		for f, found := range folders {
+			if next[f] < len(found) && (best < 0 || candidateBefore(found[next[f]], folders[best][next[best]], sortOrder)) {
+				best = f
+			}
+		}
+		if best < 0 {
+			break
+		}
+		merged = append(merged, folders[best][next[best]])
+		next[best]++
+	}
+	return merged
+}
+
+// collectCandidates reads the date of each message uids names in mailbox,
+// selecting it unless it is selected already, so that the matches of every
+// folder can be ordered together before any body is fetched. The date is the
+// one the message gives, or the time it arrived where it gives none.
+func (p *IMAPProvider) collectCandidates(mailbox string, uids []imap.UID) ([]searchCandidate, error) {
+	if err := p.ensureMailboxSelected(mailbox); err != nil {
+		return nil, err
+	}
+	candidates := make([]searchCandidate, 0, len(uids))
+	for part := range slices.Chunk(uids, maxUIDsPerFetch) {
+		var uidSet imap.UIDSet
+		for _, uid := range part {
+			uidSet.AddNum(uid)
+		}
+		imapMsgs, err := p.client.Fetch(uidSet, &imap.FetchOptions{
 			Envelope:     true,
 			InternalDate: true,
 			UID:          true,
-		}
-
-		imapMsgs, err := p.client.Fetch(uidSet, &envelopeFetchOptions).Collect()
+		}).Collect()
 		if err != nil {
-			return nil, provider.PageInfo{}, fmt.Errorf("failed to fetch envelopes for %s: %v", data.Mailbox, err)
+			return nil, fmt.Errorf("failed to fetch envelopes for %s: %v", mailbox, err)
 		}
-
 		for _, msg := range imapMsgs {
 			var date time.Time
 			if msg.Envelope != nil {
@@ -3170,41 +3406,36 @@ func (p *IMAPProvider) searchESearchMessages(query string, sortOrder string, pag
 				date = msg.InternalDate
 			}
 			candidates = append(candidates, searchCandidate{
-				mailbox: data.Mailbox,
+				mailbox: mailbox,
 				uid:     uint32(msg.UID),
 				date:    date,
 			})
 		}
 	}
+	return candidates, nil
+}
 
-	// Sort globally by date descending (or ascending if requested).
-	//
-	// Date alone is not a total order: bulk mail arrives sharing a timestamp
-	// to the second, and every page of this search is produced by a fresh
-	// sort. Two requests that disagreed about how to order the tied messages
-	// would cut the page boundary in different places, so a reader paging
-	// through would see one message twice and another not at all. Mailbox and
-	// UID settle the tie, and they identify a message uniquely.
-	sort.Slice(candidates, func(i, j int) bool {
-		return candidateBefore(candidates[i], candidates[j], sortOrder)
-	})
-
-	total := len(candidates)
-	from := page * pageSize
-	to := from + pageSize
-	if from >= total {
-		return nil, provider.PageInfo{Total: total}, nil
+// searchAllFolders does a search of every folder, all its steps at once.
+func (p *IMAPProvider) searchAllFolders(query string, sortOrder string, page, pageSize int) ([]provider.Message, provider.PageInfo, error) {
+	search := &provider.AllFolderSearch{Query: query, SortOrder: sortOrder, Page: page, PageSize: pageSize}
+	for !search.Done {
+		if err := p.SearchAllFoldersStep(search); err != nil {
+			return nil, provider.PageInfo{}, err
+		}
 	}
-	if to > total {
-		to = total
-	}
+	return search.Messages, search.Info, nil
+}
 
-	paginated := candidates[from:to]
-	if len(paginated) == 0 {
-		return nil, provider.PageInfo{Total: total}, nil
-	}
+// pageOf answers the matches of a page, which has none past the last.
+func pageOf(candidates []searchCandidate, page, pageSize int) []searchCandidate {
+	from := min(page*pageSize, len(candidates))
+	return candidates[from:min(from+pageSize, len(candidates))]
+}
 
-	// Phase 2: Full fetch ONLY for the paginated slice
+// readCandidates reads the rows of the matches of one page, in their order.
+// One that is gone by now, or whose folder the server will not select any
+// more, is left out.
+func (p *IMAPProvider) readCandidates(paginated []searchCandidate) ([]provider.Message, error) {
 	type pageItem struct {
 		candidate searchCandidate
 		origIndex int
@@ -3239,6 +3470,9 @@ func (p *IMAPProvider) searchESearchMessages(query string, sortOrder string, pag
 	pageMsgs := make([]provider.Message, len(paginated))
 	for mboxName, items := range byMailbox {
 		if err := p.ensureMailboxSelected(mboxName); err != nil {
+			if p.ConnectionLost() {
+				return nil, p.lostIf(err)
+			}
 			continue
 		}
 
@@ -3249,7 +3483,7 @@ func (p *IMAPProvider) searchESearchMessages(query string, sortOrder string, pag
 
 		imapMsgs, err := p.client.Fetch(uidSet, &fullFetchOptions).Collect()
 		if err != nil {
-			return nil, provider.PageInfo{}, fmt.Errorf("failed to fetch messages for %s: %v", mboxName, err)
+			return nil, p.lostIf(fmt.Errorf("failed to fetch messages for %s: %w", mboxName, err))
 		}
 
 		msgMap := make(map[uint32]*imapclient.FetchMessageBuffer, len(imapMsgs))
@@ -3271,7 +3505,7 @@ func (p *IMAPProvider) searchESearchMessages(query string, sortOrder string, pag
 		}
 	}
 
-	return finalMsgs, provider.PageInfo{Total: total}, nil
+	return finalMsgs, nil
 }
 
 // fallBackToFlat decides what to do when a threaded page could not be built,

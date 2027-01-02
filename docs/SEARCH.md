@@ -76,11 +76,11 @@ _Matches emails from "alice@example.com" AND with "project" in the subject AND c
 
 ## Searching All Folders
 
-A search covers only the folder on screen. When the mail server supports `MULTISEARCH` (RFC 7377), the search-results banner offers a **Search All** button. It runs the same query across every folder the mail server lists as subscribed. Unsubscribed folders are not searched.
+A search covers only the folder on screen. On an IMAP account, the search-results banner offers a **Search All** button. It runs the same query across every folder the mail server lists as subscribed. Unsubscribed folders are not searched.
 
 The results appear under "All Folders" as one flat list, not grouped into conversations, and each row shows the name of the folder it is in. They are ordered by message date (the Date header, or the arrival time when that is missing) following the list's sort order, newest first by default. The offer to select every match ("Select all … in …") is not made there, and **Clear search** returns to the Inbox.
 
-On a server without `MULTISEARCH` there is no Search All button. The all-folders view (`#/mailbox/*`), opened from its URL on such a server, is refused with HTTP 400 `{"error":"cannot"}`, and the list reads **Could not load this folder.**
+When the mail server supports `MULTISEARCH` (RFC 7377), ALPS searches all the subscribed folders with one command. Otherwise it searches each subscribed folder in turn, which takes longer the more folders and matches there are, most of all on a server without `SORT` or a full-text index. The search runs on the session's background connection, so folders and messages can be opened meanwhile. It uses the connection for one folder at a time, after the one `MULTISEARCH` command where the server has it: a draft saved, a conversation opened or a check for new mail has its turn between two folders. With `background_connection` off, or when the mail server opens no second connection, it runs on the session's own, and whatever else the user does has its turn between two folders. The page waits up to 55 seconds for the results, and then reads **Could not load this folder.** A search the page no longer waits for, or whose user has signed out, ends with the folder it has reached.
 
 ## How Results Are Listed
 
