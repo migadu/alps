@@ -1,4 +1,4 @@
-import{S as e,T as t,b as n,f as r,h as i,o as a,u as o,y as s}from"./lit-B0-dox5c.js";import"./alps-button-D0TjERvu.js";import{a as c,t as l}from"./alps-loader-BCZ5eJm4.js";import{E as u}from"./settings-store-DkEtN8NR.js";import{c as d,o as f,s as p}from"./fetch-utils-DyOktLNb.js";import{en as m,rn as h,tn as g,vt as _}from"./index-Bk7bW5GU.js";var v=class extends s{constructor(...e){super(...e),this.loading=!0,this.responding=!1,this.loadError=``,this.answerNotice=``,this.reviewedMessages=new Set,this.generation=0}static{this.styles=t`
+import{S as e,T as t,b as n,f as r,h as i,o as a,u as o,y as s}from"./lit-B0-dox5c.js";import"./alps-button-D0TjERvu.js";import{a as c,t as l}from"./alps-loader-BCZ5eJm4.js";import{E as u}from"./settings-store-DkEtN8NR.js";import{c as d,o as f,s as p}from"./fetch-utils-DyOktLNb.js";import{en as m,rn as h,tn as g,vt as _}from"./index-BzUDmXcl.js";var v=class extends s{constructor(...e){super(...e),this.loading=!0,this.responding=!1,this.loadError=``,this.answerNotice=``,this.reviewedMessages=new Set,this.generation=0}static{this.styles=t`
         :host {
             display: block;
             height: 100%;
