@@ -1336,6 +1336,11 @@ export class MessageSyncService extends EventTarget {
     // that landed after the user had clicked into another folder dispatched
     // `sync-success` with the PREVIOUS folder's messages — the list snapping
     // back to what you just navigated away from, once every polling interval.
+    //
+    // A search of every folder can still be out when the poll comes round.
+    // The poll leaves it alone: in its place, it would drop that answer and
+    // have every folder searched again.
+    if (scheduled && this.currentMailbox === ALL_MAILBOXES && this.listingOut.search) return true;
     const fetchId = ++this.currentFetchId;
     const generation = this.pollGeneration;
     const superseded = () => this.currentFetchId !== fetchId || (scheduled && generation !== this.pollGeneration);

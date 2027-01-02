@@ -1580,6 +1580,31 @@ describe('polling', () => {
       expect(listingsAsked()).toEqual(['/mailboxes/*?page=0&query=lo', '/mailboxes/*?page=0&query=looms']);
     });
 
+    // In its place, the poll dropped the search's answer and searched again.
+    it('leaves a search of every folder that is out alone when the poll comes round', async () => {
+      const hold: { listing?: Promise<void> } = {};
+      movingServer(hold);
+      const svc = service();
+      svc.start(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      const search = held();
+      hold.listing = search.waiting;
+      const seen = events(svc);
+      const searching = svc.fetch('*', 0, 'looms');
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(listingsAsked().filter((url) => url.includes('*'))).toHaveLength(1);
+
+      search.answer();
+      await vi.advanceTimersByTimeAsync(500);
+      await searching;
+      expect(seen.filter((e) => e.type === 'sync-success').map((e) => e.detail.background)).toEqual([false]);
+      expect(listingsAsked().filter((url) => url.includes('*'))).toHaveLength(1);
+
+      // The next one reads the view again, as before.
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(listingsAsked().filter((url) => url.includes('*'))).toHaveLength(2);
+    });
+
     // One folder after another can take longer than any one of them may.
     it('waits longer for a search of every folder than for a folder', async () => {
       fetchMock.mockImplementation((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
