@@ -251,3 +251,17 @@ func TestDomainDefaultsExtendedValidation(t *testing.T) {
 		t.Fatalf("out-of-range/unknown fields accepted = %+v", unknown)
 	}
 }
+
+func TestDomainDefaultsShowRemoteContent(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"show_remote_content": %q}`, r.URL.Query().Get("value"))
+	}))
+	defer server.Close()
+
+	for value, want := range map[string]string{"ask": "ask", "trusted": "trusted", "always": "always", "bogus": ""} {
+		got := (&Session{address: "user@example.org"}).DomainDefaults(context.Background(), DomainOptions{DefaultsEndpoint: server.URL + "/?value=" + value})
+		if got.ShowRemoteContent != want {
+			t.Errorf("show_remote_content %q became %q, want %q", value, got.ShowRemoteContent, want)
+		}
+	}
+}

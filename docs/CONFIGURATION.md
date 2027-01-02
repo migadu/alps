@@ -437,7 +437,7 @@ Defaults are requested only when the store reports no `base.settings` entry. Eve
 | `date_format` | String | `"auto"`, `"YYYY-MM-DD"`, `"MM/DD/YYYY"`, or `"DD.MM.YYYY"`. Unknown values are ignored. |
 | `week_start` | Integer | `0` (Sunday) or `1` (Monday). Other values are ignored. |
 | `calendar_display_zone` | String | Named IANA time zone (up to 64 characters, e.g. `"Europe/Zurich"`; `"Local"` is rejected). Unknown zones are ignored. |
-| `show_remote_content` | String | `"ask"` or `"always"`. Unknown values are ignored. |
+| `show_remote_content` | String | `"ask"`, `"trusted"` or `"always"`. Unknown values are ignored. |
 | `compose_format` | String | `"html"` or `"text"`. Unknown values are ignored. |
 | `preferred_view` | String | `"html"` or `"text"`. Unknown values are ignored. |
 | `layout` | String | `"vertical"`, `"horizontal"`, or `"full"`. Unknown values are ignored. |

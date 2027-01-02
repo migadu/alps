@@ -143,6 +143,7 @@ Every file and folder below the user's maildir, `alps_store.json` included, is o
 
 - `base.settings`: the account's ALPS settings: preferences, identities, signature, folder order and the folders unsubscribed in ALPS.
 - `base.signature`: a formatted signature too large for `base.settings`.
+- `base.trusted_senders`: the senders whose remote content loads without asking (see [ARCHITECTURE.md](ARCHITECTURE.md#4-stateless-persistence-imap-metadata)).
 - `gpg_keys`: the GPG keyring, a public key and an encrypted private key (see [GPG.md](GPG.md)).
 - `linked_accounts`: linked accounts, their passwords encrypted with `login_key` (see [SESSIONS.md](SESSIONS.md)).
 - `webauthn`: the security-key record (see [WEBAUTHN.md](WEBAUTHN.md)).
