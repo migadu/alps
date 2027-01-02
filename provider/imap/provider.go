@@ -3124,62 +3124,133 @@ func candidateBefore(a, b searchCandidate, sortOrder string) bool {
 	return a.uid < b.uid
 }
 
-// searchSubscribedFolders searches each subscribed folder in turn, for a server
-// without MULTISEARCH, and answers each folder's matches in order and how many
-// there are. A folder the list shows as empty, or one the server will not
-// select, is skipped; a refused search or a lost connection fails the whole
-// search. With SORT, it answers only the matches that can be among the first
-// keep.
-func (p *IMAPProvider) searchSubscribedFolders(criteria *imap.SearchCriteria, sortOrder string, keep int) ([][]searchCandidate, int, error) {
+// allFolderProgress is how far a search of every folder has come. A step
+// changes it only once it has succeeded.
+type allFolderProgress struct {
+	criteria *imap.SearchCriteria
+	// folders are the ones still to be searched.
+	folders []folderToSearch
+	// found is what each folder searched has, in order, and total how many
+	// matches there are. With SORT, found holds only the matches that can be
+	// on the page asked for or before it.
+	found [][]searchCandidate
+	total int
+}
+
+// folderToSearch is a folder a search of every folder has yet to read.
+type folderToSearch struct {
+	name string
+	// matches are its matches, where MULTISEARCH has found them.
+	matches []imap.UID
+}
+
+// SearchAllFoldersStep does the next step of a search of every subscribed
+// folder: first it finds the folders, then it reads one of them at each step,
+// and at the last the rows of the page.
+func (p *IMAPProvider) SearchAllFoldersStep(search *provider.AllFolderSearch) error {
+	if p.client == nil {
+		return fmt.Errorf("IMAP client not initialized")
+	}
+	progress, begun := search.Progress.(*allFolderProgress)
+	if !begun {
+		progress, err := p.beginAllFolderSearch(search.Query)
+		if err != nil {
+			return err
+		}
+		search.Progress = progress
+		return nil
+	}
+
+	keep := (search.Page + 1) * search.PageSize
+	if len(progress.folders) > 0 {
+		found, total, err := p.searchFolder(progress.folders[0], progress.criteria, search.SortOrder, keep)
+		if err != nil {
+			return err
+		}
+		progress.folders = progress.folders[1:]
+		progress.found = append(progress.found, found)
+		progress.total += total
+		return nil
+	}
+
+	messages, err := p.readCandidates(pageOf(mergeCandidates(progress.found, search.SortOrder, keep), search.Page, search.PageSize))
+	if err != nil {
+		return err
+	}
+	search.Messages, search.Info, search.Done = messages, provider.PageInfo{Total: progress.total}, true
+	return nil
+}
+
+// beginAllFolderSearch answers the folders a search of every folder is to
+// read. With MULTISEARCH one ESEARCH finds the matches in all the subscribed
+// folders, and those that have any are read for the dates; without it each
+// subscribed folder is searched, but for one the list shows as empty.
+func (p *IMAPProvider) beginAllFolderSearch(query string) (*allFolderProgress, error) {
+	if err := ValidateSearch(query); err != nil {
+		return nil, err
+	}
+	progress := &allFolderProgress{criteria: prepareIMAPSearch(query)}
+	if p.hasMultiSearch() {
+		results, err := p.client.MultiSearch(&imap.SearchSource{Subscribed: true}, progress.criteria, nil).Wait()
+		if err != nil {
+			return nil, searchFailed("ESEARCH", err)
+		}
+		for _, data := range results {
+			if uids := data.AllUIDs(); len(uids) > 0 {
+				progress.folders = append(progress.folders, folderToSearch{name: data.Mailbox, matches: uids})
+			}
+		}
+		return progress, nil
+	}
+
 	mailboxes, err := p.ListMailboxes()
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	if criteria == nil {
-		criteria = &imap.SearchCriteria{}
+	if progress.criteria == nil {
+		progress.criteria = &imap.SearchCriteria{}
 	}
-	sorts := p.client.Caps().Has(imap.CapSort)
-	var folders [][]searchCandidate
-	total := 0
 	for i := range mailboxes {
 		mbox := &mailboxes[i]
-		if !mbox.Subscribed || !selectable(mbox) || mbox.Total == 0 {
-			continue
+		if mbox.Subscribed && selectable(mbox) && mbox.Total != 0 {
+			progress.folders = append(progress.folders, folderToSearch{name: mbox.Name})
 		}
-		if err := p.ensureMailboxSelected(mbox.Name); err != nil {
-			if p.ConnectionLost() {
-				return nil, 0, p.lostIf(err)
-			}
-			continue
+	}
+	return progress, nil
+}
+
+// searchFolder answers folder's matches in order, and how many there are. A
+// folder the server will not select has none; a refused search or a lost
+// connection is an error. With SORT, it answers only the matches that can be
+// among the first keep.
+func (p *IMAPProvider) searchFolder(folder folderToSearch, criteria *imap.SearchCriteria, sortOrder string, keep int) ([]searchCandidate, int, error) {
+	if err := p.ensureMailboxSelected(folder.name); err != nil {
+		if p.ConnectionLost() {
+			return nil, 0, p.lostIf(err)
 		}
-		if sorts {
-			found, matches, err := p.sortedCandidates(mbox.Name, criteria, sortOrder, keep)
-			if err != nil {
-				return nil, 0, err
-			}
-			folders = append(folders, found)
-			total += matches
-			continue
+		return nil, 0, nil
+	}
+	uids := folder.matches
+	if uids == nil {
+		if p.client.Caps().Has(imap.CapSort) {
+			return p.sortedCandidates(folder.name, criteria, sortOrder, keep)
 		}
 		data, err := p.client.UIDSearch(criteria, nil).Wait()
 		if err != nil {
 			return nil, 0, searchFailed("SEARCH", err)
 		}
-		uids := data.AllUIDs()
-		if len(uids) == 0 {
-			continue
+		if uids = data.AllUIDs(); len(uids) == 0 {
+			return nil, 0, nil
 		}
-		found, err := p.collectCandidates(mbox.Name, uids)
-		if err != nil {
-			return nil, 0, err
-		}
-		sort.Slice(found, func(i, j int) bool {
-			return candidateBefore(found[i], found[j], sortOrder)
-		})
-		folders = append(folders, found)
-		total += len(found)
 	}
-	return folders, total, nil
+	found, err := p.collectCandidates(folder.name, uids)
+	if err != nil {
+		return nil, 0, err
+	}
+	sort.Slice(found, func(i, j int) bool {
+		return candidateBefore(found[i], found[j], sortOrder)
+	})
+	return found, len(found), nil
 }
 
 // sortedCandidates answers the selected mailbox's matches in the order the
@@ -3344,76 +3415,27 @@ func (p *IMAPProvider) collectCandidates(mailbox string, uids []imap.UID) ([]sea
 	return candidates, nil
 }
 
+// searchAllFolders does a search of every folder, all its steps at once.
 func (p *IMAPProvider) searchAllFolders(query string, sortOrder string, page, pageSize int) ([]provider.Message, provider.PageInfo, error) {
-	if p.client == nil {
-		return nil, provider.PageInfo{}, fmt.Errorf("IMAP client not initialized")
-	}
-
-	criteria := prepareIMAPSearch(query)
-
-	var candidates []searchCandidate
-	var total int
-	if p.hasMultiSearch() {
-		// One ESEARCH finds the matches in every subscribed mailbox.
-		results, err := p.client.MultiSearch(&imap.SearchSource{Subscribed: true}, criteria, nil).Wait()
-		if err != nil {
-			return nil, provider.PageInfo{}, searchFailed("ESEARCH", err)
-		}
-		for _, data := range results {
-			uids := data.AllUIDs()
-			if len(uids) == 0 {
-				continue
-			}
-			// Selected here so that a folder the server will not select is
-			// left out; collectCandidates would fail the search with it.
-			if err := p.ensureMailboxSelected(data.Mailbox); err != nil {
-				continue
-			}
-			found, err := p.collectCandidates(data.Mailbox, uids)
-			if err != nil {
-				return nil, provider.PageInfo{}, err
-			}
-			candidates = append(candidates, found...)
-		}
-		total = len(candidates)
-
-		// Sort globally by date descending (or ascending if requested).
-		//
-		// Date alone is not a total order: bulk mail arrives sharing a timestamp
-		// to the second, and every page of this search is produced by a fresh
-		// sort. Two requests that disagreed about how to order the tied messages
-		// would cut the page boundary in different places, so a reader paging
-		// through would see one message twice and another not at all. Mailbox and
-		// UID settle the tie, and they identify a message uniquely.
-		sort.Slice(candidates, func(i, j int) bool {
-			return candidateBefore(candidates[i], candidates[j], sortOrder)
-		})
-	} else {
-		keep := (page + 1) * pageSize
-		folders, matches, err := p.searchSubscribedFolders(criteria, sortOrder, keep)
-		if err != nil {
+	search := &provider.AllFolderSearch{Query: query, SortOrder: sortOrder, Page: page, PageSize: pageSize}
+	for !search.Done {
+		if err := p.SearchAllFoldersStep(search); err != nil {
 			return nil, provider.PageInfo{}, err
 		}
-		candidates = mergeCandidates(folders, sortOrder, keep)
-		total = matches
 	}
+	return search.Messages, search.Info, nil
+}
 
-	// Without MULTISEARCH, there can be fewer candidates than matches.
-	from := page * pageSize
-	to := from + pageSize
-	if from >= len(candidates) {
-		return nil, provider.PageInfo{Total: total}, nil
-	}
-	if to > len(candidates) {
-		to = len(candidates)
-	}
+// pageOf answers the matches of a page, which has none past the last.
+func pageOf(candidates []searchCandidate, page, pageSize int) []searchCandidate {
+	from := min(page*pageSize, len(candidates))
+	return candidates[from:min(from+pageSize, len(candidates))]
+}
 
-	paginated := candidates[from:to]
-	if len(paginated) == 0 {
-		return nil, provider.PageInfo{Total: total}, nil
-	}
-
-	// Phase 2: Full fetch ONLY for the paginated slice
+// readCandidates reads the rows of the matches of one page, in their order.
+// One that is gone by now, or whose folder the server will not select any
+// more, is left out.
+func (p *IMAPProvider) readCandidates(paginated []searchCandidate) ([]provider.Message, error) {
 	type pageItem struct {
 		candidate searchCandidate
 		origIndex int
@@ -3448,6 +3470,9 @@ func (p *IMAPProvider) searchAllFolders(query string, sortOrder string, page, pa
 	pageMsgs := make([]provider.Message, len(paginated))
 	for mboxName, items := range byMailbox {
 		if err := p.ensureMailboxSelected(mboxName); err != nil {
+			if p.ConnectionLost() {
+				return nil, p.lostIf(err)
+			}
 			continue
 		}
 
@@ -3458,7 +3483,7 @@ func (p *IMAPProvider) searchAllFolders(query string, sortOrder string, page, pa
 
 		imapMsgs, err := p.client.Fetch(uidSet, &fullFetchOptions).Collect()
 		if err != nil {
-			return nil, provider.PageInfo{}, fmt.Errorf("failed to fetch messages for %s: %v", mboxName, err)
+			return nil, p.lostIf(fmt.Errorf("failed to fetch messages for %s: %w", mboxName, err))
 		}
 
 		msgMap := make(map[uint32]*imapclient.FetchMessageBuffer, len(imapMsgs))
@@ -3480,7 +3505,7 @@ func (p *IMAPProvider) searchAllFolders(query string, sortOrder string, page, pa
 		}
 	}
 
-	return finalMsgs, provider.PageInfo{Total: total}, nil
+	return finalMsgs, nil
 }
 
 // fallBackToFlat decides what to do when a threaded page could not be built,

@@ -523,6 +523,45 @@ type PartialLister interface {
 	ListMailboxesPartial() (mailboxes []Mailbox, unlisted []string, err error)
 }
 
+// AllFolderSearcher is implemented by a provider that searches every folder
+// ("*") a step at a time, no more than one folder to a step. Other work can
+// have the connection between two steps, and a search nobody waits for any
+// more ends with the step it is at.
+type AllFolderSearcher interface {
+	// SearchAllFoldersStep does the next step of search, and sets its Done
+	// with the last one. A step that fails leaves search as it was, so that it
+	// can be done again, on another connection to the same account too.
+	SearchAllFoldersStep(search *AllFolderSearch) error
+}
+
+// AllFolderSearch is a search of every folder under way: what is asked, and
+// once it is Done, the answer, as SearchMessages gives both.
+type AllFolderSearch struct {
+	Query, SortOrder string
+	Page, PageSize   int
+
+	Done     bool
+	Messages []Message
+	Info     PageInfo
+
+	// Progress is the provider's own, kept from one step to the next.
+	Progress any
+}
+
+// SearchAllFoldersStep does the next step of search on p: all of it at once
+// where p is no AllFolderSearcher.
+func SearchAllFoldersStep(p MailProvider, search *AllFolderSearch) error {
+	if s, ok := p.(AllFolderSearcher); ok {
+		return s.SearchAllFoldersStep(search)
+	}
+	messages, info, err := p.SearchMessages("*", search.Query, search.SortOrder, search.Page, search.PageSize)
+	if err != nil {
+		return err
+	}
+	search.Messages, search.Info, search.Done = messages, info, true
+	return nil
+}
+
 // ConnectionReporter is implemented by a provider that knows when its
 // connection to the mail server has ended. A session then opens another,
 // whatever the error of the operation that found it gone says. A provider

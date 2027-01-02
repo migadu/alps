@@ -1598,19 +1598,36 @@ func handleGetMailbox(ctx *alps.Context) error {
 		}
 	}
 	if !hit {
+		searches := query != "" || settings.MessageSortCriteria == "date"
 		// A search of every folder can take as long as all of them together,
 		// and selects each in turn. It runs on the session's background
 		// connection, so that what the user opens meanwhile does not wait
-		// behind it, and the folder on screen stays selected on the other.
+		// behind it, and the folder on screen stays selected on the other. It
+		// takes that connection for one step at a time: a draft saved or a
+		// conversation opened meanwhile has its turn after the folder being
+		// searched, not after all of them, and a search the browser has given
+		// up on ends with that folder.
 		readMail := ctx.Session.DoMailWithContext
+		var allFolders *provider.AllFolderSearch
 		if mbox.Name() == allMailboxes {
 			readMail = ctx.Session.DoBackgroundMail
+			if searches {
+				allFolders = &provider.AllFolderSearch{Query: query, SortOrder: sortOrder, Page: page, PageSize: messagesPerPage}
+				if err := allowAllFolderSearchTime(ctx); err != nil {
+					return err
+				}
+			}
 		}
 		var providerMsgs []provider.Message
-		err = readMail(ctx.Request.Context(), func(p provider.MailProvider) error {
+		read := func(p provider.MailProvider) error {
 			var err error
 			var pageInfo provider.PageInfo
-			if query != "" || settings.MessageSortCriteria == "date" {
+			if allFolders != nil {
+				if err := provider.SearchAllFoldersStep(p, allFolders); err != nil || !allFolders.Done {
+					return err
+				}
+				providerMsgs, pageInfo = allFolders.Messages, allFolders.Info
+			} else if searches {
 				providerMsgs, pageInfo, err = p.SearchMessages(mbox.Name(), query, sortOrder, page, messagesPerPage)
 			} else {
 				providerMsgs, pageInfo, err = p.ListMessages(mbox.Name(), sortOrder, page, messagesPerPage)
@@ -1651,7 +1668,11 @@ func handleGetMailbox(ctx *alps.Context) error {
 				})
 			}
 			return nil
-		})
+		}
+		err = readMail(ctx.Request.Context(), read)
+		for err == nil && allFolders != nil && !allFolders.Done {
+			err = readMail(ctx.Request.Context(), read)
+		}
 		// A sign-in the server refused at the account's connection limit is
 		// a provider.LimitError too, but no search was refused. The session
 		// has ended with it, and handleError says the mail server is
@@ -4145,6 +4166,22 @@ func handleCancelAttachment(ctx *alps.Context) error {
 		a.Remove()
 	}
 	return ctx.JSON(http.StatusOK, nil)
+}
+
+// allFolderSearchTime is how long the answer to a search of every folder may
+// take. The page waits a little less (ALL_MAILBOXES_TIMEOUT_MS in
+// message-sync.ts).
+const allFolderSearchTime = time.Minute
+
+// allowAllFolderSearchTime gives the answer allFolderSearchTime, where
+// write_timeout_sec is shorter. Cut off there, the browser would ask again,
+// and have every folder searched again each time.
+func allowAllFolderSearchTime(ctx *alps.Context) error {
+	deadline := time.Now().Add(max(allFolderSearchTime, ctx.Server.Options.WriteTimeout))
+	if err := http.NewResponseController(ctx.Response).SetWriteDeadline(deadline); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return fmt.Errorf("failed to set the deadline of a search of all folders: %w", err)
+	}
+	return nil
 }
 
 // allMailboxes is the name a search across every folder is viewed under. It

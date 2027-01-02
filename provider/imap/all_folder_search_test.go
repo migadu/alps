@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -378,5 +380,72 @@ func TestSearchAllReadsAFolderWithManyMatchesInParts(t *testing.T) {
 		if info.Total != 1001 || len(msgs) != 50 {
 			t.Errorf("%s: %d rows of %d matches, want 50 of 1001", name, len(msgs), info.Total)
 		}
+	}
+}
+
+// selectCommand is a SELECT as the client sends it.
+var selectCommand = regexp.MustCompile(`(?m)^\S+ SELECT `)
+
+// A search of every folder is done a step at a time, and no step selects more
+// than one folder but the last, which reads the rows of the page. Between two
+// steps the connection can be used for something else, in another folder, and
+// a step that failed can be done again.
+func TestSearchAllReadsOneFolderAtAStep(t *testing.T) {
+	for name, caps := range map[string]imap.CapSet{
+		"with MULTISEARCH": {imap.CapIMAP4rev1: {}, imap.CapESearch: {}, imap.CapMultiSearch: {}},
+		"with SORT":        {imap.CapIMAP4rev1: {}, imap.CapSort: {}},
+		"with neither":     {imap.CapIMAP4rev1: {}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &memServer{caps: caps}
+			p := invoiceAccount(t, s)
+			whole, info, err := p.SearchMessages("*", "invoice", "desc", 0, 50)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			search := &provider.AllFolderSearch{Query: "invoice", SortOrder: "desc", PageSize: 50}
+			steps := 0
+			for !search.Done {
+				before := len(s.traffic.String())
+				if err := p.SearchAllFoldersStep(search); err != nil {
+					t.Fatal(err)
+				}
+				if selected := len(selectCommand.FindAllString(s.traffic.String()[before:], -1)); selected > 1 && !search.Done {
+					t.Errorf("step %d selected %d folders", steps, selected)
+				}
+				steps++
+				if err := p.ensureMailboxSelected("Hidden"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if steps != 4 {
+				t.Errorf("%d steps, want one to find the folders, one for each of the two, and one for the rows", steps)
+			}
+			if got, want := foundIn(search.Messages), foundIn(whole); !slices.Equal(got, want) || search.Info != info {
+				t.Errorf("a step at a time found %q of %d, all at once %q of %d", got, search.Info.Total, want, info.Total)
+			}
+		})
+	}
+}
+
+// A connection that ends under a step leaves the search as it was: the step is
+// done again on another, and nothing is counted twice or left out.
+func TestSearchAllGoesOnWhereAConnectionEnded(t *testing.T) {
+	s := &memServer{}
+	p := invoiceAccount(t, s)
+	search := &provider.AllFolderSearch{Query: "invoice", SortOrder: "desc", PageSize: 50}
+	for step := range 4 {
+		lost := memIMAP(t, s)
+		lost.client.Close()
+		if err := lost.SearchAllFoldersStep(search); err == nil {
+			t.Fatalf("step %d succeeded without a connection", step)
+		}
+		if err := p.SearchAllFoldersStep(search); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := foundIn(search.Messages); !search.Done || search.Info.Total != 2 || !slices.Equal(got, []string{"Archive/1", "INBOX/1"}) {
+		t.Errorf("found %q of %d, want the invoices in Archive and INBOX", got, search.Info.Total)
 	}
 }
