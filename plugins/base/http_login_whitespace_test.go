@@ -78,20 +78,17 @@ func (s *testServer) renameLoginToken(key *fernet.Key, login string) {
 	s.t.Fatal("this browser holds no login token")
 }
 
-// A name with whitespace in it is no name an account signs in with. The
+// A name with whitespace inside it is no name an account signs in with. The
 // sign-in is refused for the name, before the mail server is asked, and the
-// browser is given no session. It used to go to the mail server as it was
-// typed, and one that tidies the name up signed the user in to a session that
-// could not send: see TestSessionManager_ANameWithWhitespaceOpensNoSession.
+// browser is given no session.
 func TestHTTP_ALoginNameWithWhitespaceIsRefused(t *testing.T) {
 	for _, c := range []struct{ name, login string }{
-		{"a space after it", testUser + " "},
-		{"a space before it", " " + testUser},
 		{"a space inside it", "ada @example.com"},
-		{"a tab", testUser + "\t"},
-		{"a line break", testUser + "\n"},
-		{"a no-break space", testUser + "\u00a0"},
+		{"a tab inside it", "ada\t@example.com"},
+		{"a line break inside it", "ada@example.com\nbob@example.com"},
+		{"a no-break space inside it", "ada\u00a0@example.com"},
 		{"angle brackets and a space", "<" + testUser + " >"},
+		{"a NUL after it", testUser + "\x00"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s, asked, _ := newTidyingServer(t)
@@ -110,6 +107,57 @@ func TestHTTP_ALoginNameWithWhitespaceIsRefused(t *testing.T) {
 				t.Error("the browser was given a session")
 			}
 		})
+	}
+}
+
+// Whitespace around a name, as a paste or a phone's keyboard leaves it, is
+// dropped, and the session is the account's under its one name. It used to go
+// to the mail server as it was typed, and one that tidies the name up signed
+// the user in to a session that could not send: see
+// TestSessionManager_ANameWithWhitespaceOpensNoSession.
+func TestHTTP_WhitespaceAroundALoginNameIsDropped(t *testing.T) {
+	for _, c := range []struct{ name, login string }{
+		{"a space after it", testUser + " "},
+		{"a space before it", " " + testUser},
+		{"a tab", testUser + "\t"},
+		{"a line break", testUser + "\r\n"},
+		{"a no-break space", testUser + "\u00a0"},
+		{"a byte order mark", "\ufeff" + testUser},
+		{"a next line", testUser + "\u0085"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, _, _ := newTidyingServer(t)
+
+			s.expect(s.do("POST", "/session", map[string]string{"username": c.login, "password": testPassword}), http.StatusOK)
+			r := s.do("GET", "/session", nil)
+			s.expect(r, http.StatusOK)
+			var session struct{ Username string }
+			r.json(t, &session)
+			if session.Username != testUser {
+				t.Errorf("signed in as %q, want %q", session.Username, testUser)
+			}
+		})
+	}
+}
+
+// The name is trimmed before the limits kept under it are asked: attempts for
+// an account count together, whatever whitespace came with its name.
+func TestHTTP_AttemptsCountUnderTheNameWithoutWhitespace(t *testing.T) {
+	s, config := newLimitedServer(t, nil)
+	around := []string{"", " ", "\t", "\u00a0"}
+	for i := range config.UsernameFailsPerQuarter {
+		login := around[i%len(around)] + testUser + around[(i+1)%len(around)]
+		s.expect(s.do("POST", "/session", map[string]string{"username": login, "password": "wrong"}), http.StatusUnauthorized)
+	}
+	s.expect(s.do("POST", "/session", map[string]string{"username": testUser, "password": testPassword}), http.StatusTooManyRequests)
+}
+
+// A name of nothing but whitespace is no name.
+func TestHTTP_ALoginNameOfWhitespaceIsMissing(t *testing.T) {
+	s, asked, _ := newTidyingServer(t)
+	s.expect(s.do("POST", "/session", map[string]string{"username": "  ", "password": testPassword}), http.StatusBadRequest)
+	if n := asked.Load(); n != 0 {
+		t.Errorf("the mail server was asked %d times", n)
 	}
 }
 
@@ -151,7 +199,7 @@ func TestHTTP_LinkingANameWithWhitespaceIsRefused(t *testing.T) {
 	before := asked.Load()
 
 	r := s.do("POST", "/accounts", url.Values{
-		"username":         {bobUser + " "},
+		"username":         {strings.Replace(bobUser, "@", " @", 1)},
 		"password":         {bobPassword},
 		"current_password": {testPassword},
 	})
@@ -163,5 +211,31 @@ func TestHTTP_LinkingANameWithWhitespaceIsRefused(t *testing.T) {
 	}
 	if n := asked.Load() - before; n != 0 {
 		t.Errorf("the mail server was asked %d times", n)
+	}
+}
+
+// Whitespace around the name is dropped there too, and the account is linked
+// under its one name.
+func TestHTTP_LinkingDropsWhitespaceAroundTheName(t *testing.T) {
+	s, _, _ := newTidyingServer(t)
+	s.addBob()
+	s.login()
+	s.giveSecondFactor()
+
+	s.expect(s.do("POST", "/accounts", url.Values{
+		"username":         {" " + bobUser + " "},
+		"password":         {bobPassword},
+		"current_password": {testPassword},
+	}), http.StatusOK)
+	r := s.do("GET", "/accounts", nil)
+	s.expect(r, http.StatusOK)
+	var linked struct {
+		Accounts []struct {
+			Username string `json:"username"`
+		} `json:"accounts"`
+	}
+	r.json(t, &linked)
+	if len(linked.Accounts) != 1 || linked.Accounts[0].Username != bobUser {
+		t.Errorf("linked %+v, want %q alone", linked.Accounts, bobUser)
 	}
 }
