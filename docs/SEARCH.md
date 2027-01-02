@@ -80,7 +80,7 @@ A search covers only the folder on screen. On an IMAP account, the search-result
 
 The results appear under "All Folders" as one flat list, not grouped into conversations, and each row shows the name of the folder it is in. They are ordered by message date (the Date header, or the arrival time when that is missing) following the list's sort order, newest first by default. The offer to select every match ("Select all … in …") is not made there, and **Clear search** returns to the Inbox.
 
-When the mail server supports `MULTISEARCH` (RFC 7377), ALPS searches all the subscribed folders with one command. Otherwise it searches each subscribed folder in turn.
+When the mail server supports `MULTISEARCH` (RFC 7377), ALPS searches all the subscribed folders with one command. Otherwise it searches each subscribed folder in turn, which takes longer the more folders and matches there are, most of all on a server without `SORT` or a full-text index. The search runs on the session's background connection, so folders and messages can be opened meanwhile. The page waits up to 55 seconds for the results, and then reads **Could not load this folder.**
 
 ## How Results Are Listed
 

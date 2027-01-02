@@ -1598,8 +1598,16 @@ func handleGetMailbox(ctx *alps.Context) error {
 		}
 	}
 	if !hit {
+		// A search of every folder can take as long as all of them together,
+		// and selects each in turn. It runs on the session's background
+		// connection, so that what the user opens meanwhile does not wait
+		// behind it, and the folder on screen stays selected on the other.
+		readMail := ctx.Session.DoMailWithContext
+		if mbox.Name() == allMailboxes {
+			readMail = ctx.Session.DoBackgroundMail
+		}
 		var providerMsgs []provider.Message
-		err = ctx.Session.DoMailWithContext(ctx.Request.Context(), func(p provider.MailProvider) error {
+		err = readMail(ctx.Request.Context(), func(p provider.MailProvider) error {
 			var err error
 			var pageInfo provider.PageInfo
 			if query != "" || settings.MessageSortCriteria == "date" {
